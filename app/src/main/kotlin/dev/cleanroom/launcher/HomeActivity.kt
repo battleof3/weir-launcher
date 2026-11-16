@@ -87,6 +87,7 @@ class HomeActivity : ComponentActivity() {
     private var storedFavs: List<Fav> = emptyList()
     private var visibleFavs: List<AppEntry> = emptyList()
     private var model: ListModel = AppListBuilder.build(emptyList(), false, emptyMap(), 0)
+    private var searchUsage: Map<EntryKey, Int> = emptyMap()
     private var usageSnapshot: Map<EntryKey, Int> = emptyMap()
     private var bars: Insets = Insets.NONE
     private var imeBottom = 0
@@ -276,7 +277,7 @@ class HomeActivity : ComponentActivity() {
     }
 
     private fun initWallpaperHint() {
-        if (Build.VERSION.SDK_INT < 27) return
+        if (Build.VERSION.SDK_INT < 31) return // colour hints are public from Android 12
         val wm = getSystemService(android.app.WallpaperManager::class.java) ?: return
         fun read(c: android.app.WallpaperColors?) {
             wallpaperLight = c != null && c.colorHints and android.app.WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0
@@ -530,6 +531,7 @@ class HomeActivity : ComponentActivity() {
         closeReorder()
         if (listShown) hideList(false)
         mode = Mode.SEARCH
+        searchUsage = app.usage.counts(System.currentTimeMillis()) // once per search session, not per keystroke
         updateScrubberVisibility()
         searchPanel.animate().cancel()
         searchPanel.visibility = View.VISIBLE
@@ -567,7 +569,7 @@ class HomeActivity : ComponentActivity() {
                 }))
             }
         } else {
-            val hits = app.search.search(entries, q, app.usage.counts(now))
+            val hits = app.search.search(entries, q, searchUsage)
             if (hits.isEmpty()) {
                 listOfNotNull(
                     SearchItem.Message(getString(R.string.search_no_results)),

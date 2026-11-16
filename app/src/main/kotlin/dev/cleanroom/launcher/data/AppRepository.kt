@@ -172,7 +172,7 @@ class AppRepository(
     /** Asks the platform to switch a paused work profile back on (spec 01 §7). */
     fun requestUnpause(e: AppEntry): Boolean = try {
         val user = userFor(e.key.serial) ?: throw IllegalStateException("no user")
-        userManager.requestQuietModeEnabled(false, user)
+        if (android.os.Build.VERSION.SDK_INT >= 28) userManager.requestQuietModeEnabled(false, user) else false
     } catch (ex: Exception) { false }
 
     // The platform lists nothing for a paused profile, so work entries are remembered on disk (labels here, icons in
