@@ -16,6 +16,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 import java.util.concurrent.Executors
 
 /** Process-wide singletons. Everything that touches disk or the package manager runs on [io]. */
@@ -30,6 +32,7 @@ class LauncherApp : Application() {
     lateinit var icons: IconLoader
     lateinit var normalizer: LabelNormalizer
     lateinit var search: SearchEngine
+    lateinit var notifications: dev.cleanroom.launcher.notif.NotificationStore
 
     override fun onCreate() {
         super.onCreate()
@@ -42,6 +45,8 @@ class LauncherApp : Application() {
         repo = AppRepository(this, scope, io, normalizer, favourites)
         icons = IconLoader(repo, scope, (resources.displayMetrics.density * 48).toInt())
         repo.onPackageTouched = { icons.evict(it) }
+        notifications = dev.cleanroom.launcher.notif.NotificationStore(this)
+        scope.launch { settings.state.filterNotNull().collect { notifications.setEnabled(it.notificationsOn) } }
         favourites.load()
         usage.load(System.currentTimeMillis())
         repo.start()

@@ -173,6 +173,11 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
             .apply()
     }
 
+    /** The one-time hint on Home offering to show notifications (spec 06 §1.4); never returns once set. */
+    var notifHintDone: Boolean
+        get() = prefs.getBoolean(K_NOTIF_HINT, false)
+        set(v) { prefs.edit().putBoolean(K_NOTIF_HINT, v).apply() }
+
     var homePromptShown: Boolean
         get() = prefs.getBoolean(K_PROMPT, false)
         set(v) { prefs.edit().putBoolean(K_PROMPT, v).apply() }
@@ -185,6 +190,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         const val K_PROMPT = "home_prompt_shown"
         const val K_DOT = "dot_shown"
         const val K_NOTIF = "notifications_on"
+        const val K_NOTIF_HINT = "notifications_hint_done"
         const val K_NOTIF_HIDE = "notifications_hide_text"
         const val K_CONTACTS = "search_contacts"
         const val K_SETTINGS_SEARCH = "search_settings"
