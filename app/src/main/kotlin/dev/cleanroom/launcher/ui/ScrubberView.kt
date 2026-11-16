@@ -173,6 +173,8 @@ class ScrubberView(context: Context) : View(context) {
                 fingerY = e.y
                 selected = rawIndex(e.y)
                 parent?.requestDisallowInterceptTouchEvent(true)
+                // The bulge is already visible in the first frame after the touch (the animator's first frame would still be 0).
+                if (touchAnim < 0.3f) touchAnim = 0.3f
                 animateTo(1f, 100)
                 performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 lastTick = System.currentTimeMillis()

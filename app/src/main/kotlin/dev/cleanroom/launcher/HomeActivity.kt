@@ -52,6 +52,8 @@ import dev.cleanroom.launcher.dot.DotHome
 import dev.cleanroom.launcher.list.AppRow
 import dev.cleanroom.launcher.list.AppListBuilder
 import dev.cleanroom.launcher.list.ListModel
+import dev.cleanroom.launcher.list.DAY_MS
+import dev.cleanroom.launcher.list.NEW_APP_DAYS
 import dev.cleanroom.launcher.list.StripItem
 import dev.cleanroom.launcher.model.AppEntry
 import dev.cleanroom.launcher.model.EntryKey
@@ -537,11 +539,25 @@ class HomeActivity : ComponentActivity(), SearchHost {
         layoutFavs()
     }
 
+    private var modelEntries: List<AppEntry>? = null
+    private var modelMostUsed = false
+    private var modelExpires = 0L // when the first app now in the "new" section ages out
+
     private fun refreshListModel(snapshot: Boolean) {
-        if (snapshot) usageSnapshot = app.usage.counts(System.currentTimeMillis())
-        model = AppListBuilder.build(entries, settings.mostUsedFirst, usageSnapshot, System.currentTimeMillis())
-        if (entriesLoaded) { scrubber.items = model.stripItems; saveStrip(model.stripItems) }
-        listAdapter.submit(model.rows, animate = listShown && !snapshot)
+        val now = System.currentTimeMillis()
+        var usageChanged = false
+        if (snapshot) { val c = app.usage.counts(now); usageChanged = c != usageSnapshot; usageSnapshot = c }
+        // Opening the list again must not sort ~1,000 rows on the main thread (150 ms on the first touch after a start)
+        // when nothing that the order depends on changed (entries, order setting, usage in most-used mode, a new app aging out).
+        val unchanged = entries === modelEntries && settings.mostUsedFirst == modelMostUsed && now < modelExpires &&
+            !(usageChanged && settings.mostUsedFirst)
+        if (!unchanged || !snapshot) {
+            model = AppListBuilder.build(entries, settings.mostUsedFirst, usageSnapshot, now)
+            modelEntries = entries; modelMostUsed = settings.mostUsedFirst
+            modelExpires = entries.filter { it.firstInstallTime > now - NEW_APP_DAYS * DAY_MS }.minOfOrNull { it.firstInstallTime + NEW_APP_DAYS * DAY_MS } ?: Long.MAX_VALUE
+            if (entriesLoaded) { scrubber.items = model.stripItems; saveStrip(model.stripItems) }
+            listAdapter.submit(model.rows, animate = listShown && !snapshot)
+        }
         if (listShown && !scrubbing) updateHighlightFromScroll()
     }
 
@@ -674,6 +690,20 @@ class HomeActivity : ComponentActivity(), SearchHost {
         } else {
             lm.startSmoothScroll(CenterScroller(this, offset).also { it.targetPosition = row })
         }
+        if (stripIndex >= model.stripItems.size - 1) keepAtEnd()
+    }
+
+    /**
+     * The more marker means the true end of the list (spec 02 §2a/§4): the centring above can stop short when the layout
+     * changed under it (insets, row heights settling), so once the layout has settled any remaining distance is scrolled.
+     */
+    private val endFix = Runnable {
+        if (listShown && scrubber.highlightIndex >= model.stripItems.size - 1 && listRv.canScrollVertically(1) &&
+            listRv.scrollState == RecyclerView.SCROLL_STATE_IDLE) listRv.scrollBy(0, listRv.height)
+    }
+    private fun keepAtEnd() {
+        listRv.removeCallbacks(endFix)
+        for (d in longArrayOf(0, 50, 200, 450)) listRv.postDelayed(endFix, d)
     }
 
     private class CenterScroller(context: Context, private val offset: Int) : LinearSmoothScroller(context) {
