@@ -1,6 +1,6 @@
 # Questions for the spec team
 
-Numbered; answered questions are kept and marked. Questions 1–5 were answered in `handoff/answers/001-questions-1-5.md` (marked below).
+Numbered; answered questions are kept and marked. Questions 1–5 and 6–10 were answered in `handoff/answers/001-questions-1-5.md` (marked below).
 
 1. **Status: answered (answer 001).** Example only; ICU Any-Latin + accent folding accepted, fallback on API 26–28 accepted. Spec 01 §3 says "Яндекс" files under `Y`. The platform's ICU "Any-Latin" transliteration
    renders `Я` as `Â`, which folds to `A`, so on a real device this label would go under `A` (and "yan" would
@@ -22,11 +22,13 @@ Numbered; answered questions are kept and marked. Questions 1–5 were answered 
 
 ## Task 002
 
-6. **05 §7:** the menu panel covers the bottom-right corner, so the button's shake/halo is hidden when the menu opens.
+6. **Status: answered (answer 002: either is fine; record the choice in DECISIONS).** **05 §7:** the menu panel covers the bottom-right corner, so the button's shake/halo is hidden when the menu opens.
    Should the button be drawn above the panel while it is open, or is the halo alone enough? (Current: panel on top.)
-7. **05 §2/§5:** with the tap action unassigned, a screen-reader double tap opens the picker like a tap. Confirm.
-8. **07 §6.2 / 04 §8:** on devices without a handler for `market://search` the app-store row is hidden even when "no apps
+7. **Status: answered (answer 002: confirmed, screen-reader double tap behaves like a tap and opens the picker).** **05 §2/§5:** with the tap action unassigned, a screen-reader double tap opens the picker like a tap. Confirm.
+8. **Status: answered (answer 002: hide the row when no installed app can handle it; keep the package-visibility entries).** **07 §6.2 / 04 §8:** on devices without a handler for `market://search` the app-store row is hidden even when "no apps
    match" is shown. Intended?
-9. **06:** the optional panel thumbnails and last-messages list are not built; wanted for this milestone?
-10. **06 §1:** after granting access, tapping "Turn on" on the Home hint once showed the explanation dialog although access was
+9. **Status: answered (answer 002: not needed this milestone; listed as optional in STATUS).** **06:** the optional panel thumbnails and last-messages list are not built; wanted for this milestone?
+10. **Status: answered (answer 002: yes, re-check access at the moment of the tap; if granted, switch on, show previews, no dialog).** **06 §1:** after granting access, tapping "Turn on" on the Home hint once showed the explanation dialog although access was
     granted (not reproduced). Is re-checking access at tap time the right behaviour?
+
+Questions 6–10 were answered in `handoff/answers/002-questions-6-10.md` (marked above). The same answer file confirms that the Cyrillic index letter (QA r2 part 1) stands as covered by answer 001 item 1.
