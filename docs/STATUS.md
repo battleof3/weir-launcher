@@ -4,6 +4,52 @@ Updated 2026-11-16 (task 002 merged, QA round 2 fixes merged). Build: `./gradlew
 restricted network, use an installed Gradle 8.14.3: `gradle assembleDebug test lint`). Sample apps: `:samples`; notification
 test app: `:notifier` (debug only, broadcast `dev.cleanroom.notifier.CMD`).
 
+# QA round 4 fixes (2026-11-16)
+
+Feedback: `qa-r4-part1..4`, answer 004. Workers: **r4-core** (task 001 items, cold start, first touch), **r4-dot** (spec 05 start-up state and
+accessibility, search order), **r4-notif** (spec 06 crash, access flow, row jumps, last-messages setting); branches `work/r4-*`, notes
+`docs/worker-notes/r4-*.md`, screenshots `docs/screenshots/r4-*.png`. The lead merged all three (conflicts only in DECISIONS and one
+`HomeActivity` block, combined by hand), ran `gradle assembleDebug test lint` (pass) and a final check on the merged build
+(`r4-final-home.png`, `r4-final-search.png`).
+
+What changed per area:
+* Task 001: more marker on 3-button navigation now reaches the true end (post-layout correction; root layout step not identified); cold-start
+  reveal gated on persisted favourite icons, dot shown with the reveal, no placeholder icons; first strip touch (list model not rebuilt when
+  unchanged, bulge starts at once); reorder returns Home at the top; strip uses the lift-off (ACTION_UP) position.
+* Spec 05: dot state/label and launching an assigned app work from the first frame after a process start (icon cache + direct resolve);
+  content behind panels hidden from accessibility; picker shortcuts control keeps focus and announces its state; paused work profile gesture
+  launches like a tap (answer 004 item 2, no code change, DECISIONS).
+* Spec 06: crash cause was a preview change delivered as `notifyItemChanged` during the item animator's insert animation (fixed by in-place
+  row updates); quick Back on the access screen no longer opens the system list (2.5 s rule removed); preview rows no longer squeeze or
+  overlap on cold start, PIN unlock and return to Home; last-messages list is behind a setting, default off (answer 004 item 3).
+* Spec 07: upward stacking removed; sections read top to bottom apps, contacts, settings, messages, web last (answer 004 item 1).
+
+## Cold start (force-stop, Home; `tools/coldstart.sh`; emulator `phone`; 10 runs per cell)
+| condition | build | strip+favourites+dot in the same frame | within one frame | gap strip..dot (median) |
+|---|---|---|---|---|
+| plain, 7 favs | before (479cbe6, r4-core) | 0 of 10 | 1 of 10 | 288 ms |
+| plain, 7 favs | after (worker) / merged (lead) | 4 of 10 / 4 of 10 | 10 of 10 / 9 of 10 | 32 / 16 ms |
+| plain, 25 favs | before | 0 of 10 | 0 of 10 | 260 ms |
+| plain, 25 favs | after / merged | 9 of 10 / 7 of 10 | 10 of 10 / 9 of 10 | 0 / 0 ms |
+| work profile + 1,100 rows, 7 favs | before / after (worker) | 0 -> 8 of 10 | 4 -> 10 of 10 | 287 -> 0 ms |
+| work profile + 1,100 rows, 25 favs | before / after (worker) | 0 -> 10 of 10 | 1 -> 10 of 10 | 274 -> 0 ms |
+Favourites visible after Home (logcat/recording, median): plain 7 favs 871 -> 694 ms (worker), merged 768 ms (recording frame time, different clock).
+First strip touch to first list frame: median 329 -> 46 ms (12 runs). Not same-frame in every run: a remaining one-frame (up to ~100 ms) difference with
+the strip first in the other plain runs; cause not found. A touch before the entry list has loaded (1.2-2.6 s with 1,100 rows) still waits for the entries.
+
+Run counts for intermittent items: cold-start crash (06 #5) 0 crashes in 200 cold starts on the notif branch with Notifier + Twin previews
+(80 gesture, 80 three-button, 40 three-button + work profile); before: 7 in 70. Dot start-up (05 #34): about 100 force-stop/kill runs, about 60
+touches that reached the launcher window, all ran their action. Quick Back on the access screen: 15 runs (0.3-3 s). Preview-row jump: 10 runs
+each for cold start, PIN unlock, return to Home. The lead's 30 cold starts on the merged build (no preview rows on screen, my test setup was wrong)
+had 0 FATAL lines and the launcher in front 30 of 30; they do not by themselves test the crash fix.
+
+Corrections to earlier claims: STATUS round 3 said strip and favourites appear in the same frame (QA r4: 1 of 15 runs) - now 4-10 of 10 depending on the
+condition, not always; "search results stack upward" (round 3) is removed; DECISIONS 9 / round 3 "last-messages list IS built" now agree: built,
+optional setting, default off.
+Not verified: a full reboot for 05 #34; message rows on screen for spec 07 criteria 1/44 ("hello", "tomorrow"; unit tests only: the emulator's
+Messages app does not write the SMS provider); screen-reader probe on search, reorder and the notification panel; health row with a healthy listener.
+Test conditions reproduced: 3-button navigation, managed work profile (also paused), accessibility probe, keyguard PIN (notif).
+
 # QA round 3 fixes (2026-11-16)
 
 Feedback: `qa-r3-part1..4`, answer 003 (question 11: keep pinyin; QUESTIONS updated). Workers: **r3-core** (task 001 items,

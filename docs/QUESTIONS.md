@@ -37,3 +37,7 @@ Questions 6–10 were answered in `handoff/answers/002-questions-6-10.md` (marke
     transliterator only knows the Chinese (pinyin) reading of Han characters, so "東京 Metro" is filed under D ("dong jing"), not T (Japanese "Tokyo"/"Toukyou").
     Choosing the Japanese reading needs a Japanese dictionary (several thousand entries) that we do not want to ship. Which reading is intended: the
     device-language reading, always pinyin, or is a small hand-made Japanese table acceptable for the most common label words? Current choice: pinyin.
+
+## Round 4
+No new questions. Answer 004 settled three points (search result order, dot gesture for an app in a paused work profile, optional notification-panel
+extras); QUESTIONS 9 is superseded by answer 004 item 3 (the last-messages list is kept behind an off-by-default setting; thumbnails stay out).
