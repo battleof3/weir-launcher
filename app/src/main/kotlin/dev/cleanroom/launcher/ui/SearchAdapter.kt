@@ -173,7 +173,7 @@ class SearchAdapter(
                 ctx.getString(R.string.search_show_more, it.extra), null) { act.onShowMore() }
             is SearchItem.Permission -> {
                 val msg = if (it.section == Section.CONTACTS) R.string.search_perm_contacts else R.string.search_perm_messages
-                simple(h, ctx.getDrawable(R.drawable.ic_lock_open)!!, ctx.getString(msg), null) { act.onPermission(it.section) }
+                simple(h, ctx.getDrawable(R.drawable.ic_lock_open)!!, ctx.getString(msg), ctx.getString(R.string.search_perm_sub)) { act.onPermission(it.section) }
                 (h as RowHolder).row.setOnLongClickListener { v -> act.onPermissionLong(it.section, v); true }
             }
         }

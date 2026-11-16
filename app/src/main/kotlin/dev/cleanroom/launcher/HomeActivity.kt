@@ -491,6 +491,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         searchPanel.visibility = View.VISIBLE
         searchPanel.alpha = 0f
         searchPanel.animate().alpha(1f).setDuration(150).start()
+        hint.visibility = View.GONE // the favourites hint must not shine through the result list
         searchCtl.onOpen()
         searchPanel.open(initial, window)
         refreshSearch(initial)
@@ -500,6 +501,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (mode != Mode.SEARCH) return
         mode = Mode.HOME
         searchCtl.onClose()
+        refreshFavourites()
         searchPanel.reset()
         searchPanel.animate().cancel()
         if (animate) {
