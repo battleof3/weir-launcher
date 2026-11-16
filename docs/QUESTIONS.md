@@ -41,3 +41,8 @@ Questions 6–10 were answered in `handoff/answers/002-questions-6-10.md` (marke
 ## Round 4
 No new questions. Answer 004 settled three points (search result order, dot gesture for an app in a paused work profile, optional notification-panel
 extras); QUESTIONS 9 is superseded by answer 004 item 3 (the last-messages list is kept behind an off-by-default setting; thumbnails stay out).
+
+## Round 5
+No blocking questions. For the record (chosen, see DECISIONS "Round 5"): Chrome, the default browser on the emulator image, does not handle the web-search action, so with the Chrome default the web row
+goes through the unrestricted path (the system picks a handler, here the Google app) as task 003 C07.2 prescribes; if the owner wants Chrome to run the search itself, the row would need a view of a search URL, which
+C07.2 rules out. Hold-for-menu beyond the far distance does not open the menu (A05.8); swipe directions in right-to-left layouts mean screen directions (B06.1).

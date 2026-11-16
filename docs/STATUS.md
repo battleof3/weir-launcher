@@ -1,8 +1,138 @@
 # Status
 
-Updated 2026-11-16 (task 002 merged, QA round 2 fixes merged). Build: `./gradlew assembleDebug test lint` (if the wrapper cannot fetch Gradle in a
+Updated 2026-11-16 (round 5: task 003 and QA round 5 fixes merged). Build: `./gradlew assembleDebug test lint` (if the wrapper cannot fetch Gradle in a
 restricted network, use an installed Gradle 8.14.3: `gradle assembleDebug test lint`). Sample apps: `:samples`; notification
 test app: `:notifier` (debug only, broadcast `dev.cleanroom.notifier.CMD`).
+
+# Round 5: QA round 5 fixes and task 003 (2026-11-16)
+
+Feedback: `qa-r5-part1..4`, task 003, answer 005. Workers: **r5-core** (task 001 feedback, name), **r5-dot** (part A, spec 05 feedback), **r5-notif**
+(part B, spec 06 feedback, test notifier), **r5-search** (part C, spec 07 feedback); branches `work/r5-*`, notes `docs/worker-notes/r5-*.md`, screenshots
+`docs/screenshots/003/` (task 003) and `docs/screenshots/r5/` (feedback). The lead did the groundwork first (all new settings, storage, settings rows,
+name Weir), merged core, dot, notif, search (conflicts only in `strings.xml` and DECISIONS, both additive), and ran `gradle assembleDebug test lint`
+(pass; also `:notifier` and `:a11yprobe`). Every APK (app, notifier, probe, samples) is signed with the committed debug keystore; `install -r` over the
+previous build worked.
+
+## What changed per QA r5 item
+* Part 1 (task 001, all PASS): a strip touch before the entry list has loaded (even a quick tap) now opens the list at once and scrolls to that
+  letter when the entries arrive (core; 10/10 quick taps and 10/10 1 s holds in the QA setting, 17 of 18 on the merged build: the miss was the first start after the
+  emulator booted). Entry loading is cheaper (label normalisation). Not changed: the wallpaper-only time before the reveal and grey icons on the first
+  list opening (both noted by QA as acceptable); no disk cache of the entries (stale data risk).
+* Part 2 (spec 05): FAIL 16 fixed (gesture timing used the processing time of events; now `MotionEvent.eventTime`; 31/31 taps under load, 0 early long presses,
+  12 of them delivered 100-400 ms late); S1 picker "Current" tag fixed; the options menu keeps the button's corner clear and "Hide the button" is no longer under it.
+* Part 3 (spec 06): cold-start and PIN-unlock plain-then-jump fixed (reveal waits up to 600 ms for the first notification snapshot; rows keep their height under the
+  keyguard; 12/12 cold starts and 20 unlocks without jump); burst of 20 shows only the final preview (250 ms quiet period, 700 ms cap; 13/13); Home is hidden from
+  screen readers while the panel is open and panel entries have Dismiss, Channel settings and Snooze actions. Crash regression: 0 crashes in 105 cold starts
+  (gesture navigation) + 60 with a work profile running.
+* Part 4 (spec 07): FAIL 7 fixed (the "refused permanently" flag was cleared on every refresh; now an asked flag per permission; 12/12 contacts-row runs and 6/6 messages-row runs
+  opened App info on the first tap); "No apps match" row aligned with the other rows (150 px, title at x 175).
+* STATUS wording: the last-messages setting is DECISIONS round 2 item 7 plus the round 4 entry (earlier text said "DECISIONS 9" and, in the round 2 / task 002 sections,
+  only "the last-messages list IS built"; it is built behind a setting, off by default).
+
+## Task 003 by section
+* A05.1-A05.8 (dot button): picker note, button side setting, button in the app list, three extra menu rows with 10 original symbols, flashlight, lock (accessibility
+  service), pause/resume work apps, plain long press shakes, far-distance rule after a long press. Freeing memory is deliberately not provided (see below).
+* B06.1-B06.8 (notifications): swipe right opens / swipe left dismisses on favourites, app-list swipe and preview-style settings, ongoing never shown, group preview setting,
+  action buttons, inline reply, no clear all, call/progress setting, hide text required, long press chooser (channel settings, snooze 1 min / 15 min / 1 h / 4 h).
+* C07.1-C07.7 (search): Enter with no app results, web search through the browser's own action (engine setting and URL building removed), direct call with permission on first
+  tap, contact search on by default with first-use permission, app-store row setting, result density, no open-address row.
+
+## Task 003 criteria (T1-T60)
+Screenshots are in `docs/screenshots/003/` (names are prefixes of the files); "notes" = `docs/worker-notes/r5-<worker>.md`.
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| T1 | verified on emulator | T1-picker-tip |
+| T2 | verified on emulator | T2-strip-left-button-right |
+| T3 | verified on emulator | T3-strip-left-button-left |
+| T4 | verified on emulator | T4-applist-button |
+| T5 | verified on emulator | T5-tap-in-list-clock |
+| T6 | verified on emulator | T6-menu-in-list |
+| T7 | verified on emulator | T7-menu |
+| T8 | verified on emulator | T8-hidden-message |
+| T9 | verified on emulator | T9-icon-chooser |
+| T10 | verified on emulator | T10-settings-opened |
+| T11 | verified on emulator (torch on/off via gesture; the image has a flash unit). Torch turned on from quick settings: unit test only. No-flash device: not verifiable here (picker filter `hasFlash`) | T11 via logs; notes r5-dot |
+| T12 | verified on emulator (dialog, message, screen off with the service on). Real unlock after lock: not verifiable here | T12-assign-explanation-dialog, T12-screen-off |
+| T13 | verified on emulator | T1-picker-tip |
+| T14 | verified on emulator (work credential unlock screen: not verifiable, profile has no lock) | T14-work-paused-list, T14-work-resumed-list |
+| T15 | not verifiable here: no work-profile tile on the image; the gesture reads the live quiet state and the repository follows the profile broadcasts, exercised via a second gesture | - |
+| T16 | verified on emulator | T16-no-work-profile-message |
+| T17 | verified on emulator (halo and shake); haptic tick by unit test | notes r5-dot |
+| T18 | verified on emulator + unit test | T18-longpress-small-move |
+| T19 | verified on emulator + unit test | T19-slide-up-runs-swipe |
+| T20 | verified on emulator + unit test | T20-slide-left-unassigned-nothing |
+| T21 | verified on emulator | T21-swipe-right-opens-panel |
+| T22 | verified on emulator | T22-swipe-left-next-becomes-preview |
+| T23 | verified on emulator | T23-short-swipes-spring-back |
+| T24 | verified on emulator | T24-a11y-open-notifications-action (a11yprobe, not a real screen reader) |
+| T25 | verified on emulator | T25-applist-defaults-expand-control |
+| T26 | verified on emulator | T26-applist-swipes-right-opens-panel |
+| T27 | verified on emulator | T27-applist-indicator-only |
+| T28 | verified on emulator | T28-panel-ordinary-min-nobadge-not-ongoing |
+| T29 | verified on emulator | T29-ongoing-only-no-preview |
+| T30 | verified on emulator | T30-update-to-ongoing-removes-preview-and-panel |
+| T31 | verified on emulator | T31-summary/-newest/-oldest |
+| T32 | verified on emulator | T32-after-swipe-left-group-cleared |
+| T33 | verified on emulator | T33-auto-group-summary-setting |
+| T34 | verified on emulator | T34-action-update-panel-stays |
+| T35 | verified on emulator | T35-open-action-activity-opened, T35-back-home-panel-closed |
+| T36 | verified on emulator | T36-reply-field-above-keyboard, T36-reply-sent-panel-updated |
+| T37 | verified on emulator | any panel shot |
+| T38 | verified on emulator | T38-call-progress-off-no-preview |
+| T39 | verified on emulator | T39-progress-advanced |
+| T40 | verified on emulator | T40-call-swipe-springs-back |
+| T41 | verified on emulator | T41-hide-text-favourites, T41-hide-text-panel-full-text |
+| T42 | verified on emulator | T42-long-press-chooser, T42-channel-settings |
+| T43 | verified on emulator | T43-snooze-removed, T43-snooze-reappeared (1 min snooze) |
+| T44 | verified on emulator | T44-enter-opens-contact |
+| T45 | verified on emulator | T45-enter-opens-setting |
+| T46 | verified on emulator | T46-web-row-enter-hint |
+| T47 | verified on emulator | T47-enter-launches-top-app |
+| T48 | verified on emulator | T48-default-browser-restricted (Chrome, the image default, does not handle the web-search action, so the unrestricted fallback applies) |
+| T49 | verified on emulator | T49-T60-web-off-no-address-row |
+| T50 | verified on emulator | T50-chooser |
+| T51 | verified on emulator | T51-web-row-google-app; "not installed" case checked by disabling the Google app, not uninstalling |
+| T52 | verified on emulator | T52-call-permission-dialog |
+| T53 | verified on emulator | T53-granted-call-placed |
+| T54 | verified on emulator | T54-denied-dialer-filled |
+| T55 | verified on emulator | T55-one-char-no-dialog, T55-second-char-dialog; also on the merged build (r5/merged-search.png) |
+| T56 | verified on emulator | T56-granted-contacts-shown (weak shot: contacts sit below 50 app rows); contacts also seen in the later runs |
+| T57 | verified on emulator | T57-denied-permission-row, T57-reopened-row-no-dialog |
+| T58 | verified on emulator | T58-store-off-nomatch, T58-store-off-apps-match |
+| T59 | verified on emulator | T59-density-fewest-a/b, -standard, -most-a/b + unit test densityCaps |
+| T60 | verified on emulator | T60-example-com-no-address-row |
+
+Amended criteria of specs 05, 06 and 07 (05 #4, #14, #21; 06 #7, #12, #15, #20, #23, #24, #27, #32, #35; 07 #5, #6, #11, #12, #35-42): checked through the T criteria that replace
+them and by the unit tests (`GestureRecognizerTest`, `NotifEngineTest`, `SearchSourcesTest`, ...), updated for the new rules. Regressions of task 001: the whole
+list was checked by QA on 1cb2f0b; on the merged build the lead re-checked Home, the app list with the dot button, search, the strip touch before load (17 of 18)
+and the contacts prompt; the other task 001 criteria were not re-run in full (the code they exercise changed little: strip touch before load, entry loading).
+
+## Not verified here
+* 3-button navigation for the new notification panel parts (action buttons, reply field) and a managed work profile paused/resumed after the notification changes (notif);
+  the dot menu corner was checked with 3-button navigation. RTL layouts (notif, dot).
+* T15, real unlock after the lock action, work-profile credential unlock, no-flash device, flashlight on from quick settings (unit test only).
+* The merged build's dot quick-tap-at-start test (31/31 on the dot branch) was not repeated after the merge; the gesture code was not touched by the other branches.
+
+## Not in this round
+* **Freeing memory** as a button action: left out on purpose (A05.5): from Android 14 an app can only end its own background processes, before that only cached
+  processes could be ended, which the system reclaims itself, and apps restart at once, so no action could do what its name promises. If recent apps is added later
+  the user can close apps there.
+* Suggested replies and choice-only reply actions in the panel; custom text on the dot button; showing the button in search; picture thumbnails in the panel.
+
+## Cold start (before = 6d14bcf groundwork build, after = r5-core final; tools/coldstart.sh, 10 runs per cell, ms after the system's Home start; emulator, host load about 10 before and 15.6 after, so absolute numbers are not comparable)
+| condition | build | first draw | favourites reveal | strip drawn | entries loaded | strip+favs+dot same frame |
+|---|---|---|---|---|---|---|
+| plain 7 favs | before / after | 462 / 696 | 643 / 960 | 666 / 980 | 1598 / 2508 | 4 / 4 of 10 |
+| plain 25 favs | before / after | 523 / 610 | 704 / 889 | 788 / 1069 | 1734 / 2607 | 9 / 8 of 10 |
+| work + ~1,300 rows, 7 favs | before / after | 487 / 602 | 686 / 812 | 722 / 890 | 2318 / 2368 | 10 / 9 of 10 |
+| work + ~1,300 rows, 25 favs | before / after | 454 / 502 | 640 / 777 | 777 / 870 | 2206 / 2145 | 8 / 8 of 10 |
+Honest reading: the code before the reveal was not changed for speed; the "after" medians are later in most cells, which the heavier load alone could explain but this run cannot
+prove. The notification reveal wait (up to 600 ms for the first snapshot, only when notifications are on) is not part of these runs (notifications off). Back-to-back A/B of entries
+loaded (work profile, 10 runs each, alternated): median about 1.96 s before, 1.76 s after.
+
+Test conditions reproduced this round: 3-button navigation (dot), managed work profile incl. paused/removed/re-added (dot, notif, search), accessibility probe (dot, notif), PIN keyguard
+(notif), permanently denied permissions (search). Run counts are given per item above and in the notes files.
 
 # QA round 4 fixes (2026-11-16)
 

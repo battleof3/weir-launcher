@@ -348,3 +348,79 @@ Dated entries for choices where the spec left room. Criterion numbers refer to t
   changed row (preview text over the next label). Preview changes now never go through it. A row grows smoothly (own 160 ms height animation, content
   drawn clipped to the growing row) when a preview arrives while Home is in front. Since Round 5 the cold-start snapshot is awaited before the reveal (see Round 5) and the keyguard keeps the rows' height,
   so these two cases no longer change height at all; a change right after returning from the background is applied in one frame at full height.
+
+## Round 5 – QA round 5 fixes and task 003 (2026-11-16)
+
+Task 003 amends specs 05, 06 and 07; where it differs from an earlier entry above, this section wins (favourites rows have no expand control; no clear-all in the panel; no engine setting or open-address row; contact search on by default; ongoing notifications never shown).
+
+### Lead / groundwork
+- Name: **Weir**, only in the `app_name` string resource and the README heading (answer 005); package name unchanged.
+- Contact search default is now on. It uses a new preference key (`search_contacts_v2`) so an earlier stored value, which was only the old default, is not carried over.
+- All new settings are in `Settings`/`SettingsStore` and read live (no restart). `Settings.webEngine` was removed with the engine list (C07.2).
+- Hide notification text, last-messages and the other notification switches sit together in the Notifications group of the settings screen.
+
+### Core (r5-core)
+- A strip touch before the entries are loaded opens the list layer immediately (empty) and scrolls to the touched section
+  (matched by letter, not index; letter gone: list end) when the entries arrive; a quick tap leaves the list open there.
+- Entry list is not cached on disk (stale data and live activity infos needed); load time reduced by cheaper normalisation.
+
+### Dot button (r5-dot)
+1. **Quick tap after a start (QA r5 16).** Gesture timing decisions use the MotionEvent's `eventTime`, never the time the main thread
+   processed the event; timers that fire late are corrected at release (see notes). Thresholds unchanged (150/300/1300 ms).
+2. **Far distance (A05.8):** 5 touch slops (100 px at the QA device's 20 px slop, about 40 dp), never smaller than the 3-slop commit distance
+   (`DotTiming.FAR_SLOPS >= COMMIT_SLOPS`, unit-tested). Beyond it, release runs the swipe of the dominant axis of the total displacement or,
+   if unassigned, nothing (no menu). Preview beyond far: that swipe's icon, or the normal icon when unassigned; back within far: long-press icon.
+3. **Hold-for-menu beyond the far distance:** the menu does not open if the finger is beyond the far distance at the 1300 ms threshold
+   (and the touch stays a slide); within it, the menu opens as before. Reason: sliding away is the cancel gesture, so it must never end in a menu.
+4. **Plain long press (A05.7):** tick, shake and bright halo at the platform long-press timeout, then the menu.
+5. **Button side (A05.2):** `dotLeft = dotWithStrip && stripLeft`. Favourites keep a side column clear of the button on the button's edge
+   (68 dp = 12 dp margin + 56 dp touch) and of the strip on the strip's edge (40 dp), both over the full height. Strip band shortening and the
+   shared exclusion allowance apply only when both are on the same edge.
+6. **App list (A05.3):** same corner and fade as Home. Same edge: list side column widened like favourites. Opposite edge: the list keeps its width
+   and gets bottom padding of button column + 4 dp (list not clipped to the padding) so the last row can be scrolled clear of the button.
+   Menu/picker return reopens the menu in the view it was opened from (Home or app list) only if that view is showing.
+   Built-in actions run from the current view: open app list while in the list scrolls it to the top; open search closes the list and opens search;
+   settings, camera, shade, quick settings, lock, flashlight, work toggle behave as on Home.
+7. **Menu layout (QA r5 visual):** extra rows after the gesture rows in the order change icon, open settings, hide the button; the band of the
+   button (margin + touch + 8 dp above the inset) is free of rows. Hide closes the menu and shows a message (6 s with an action, 3.5 s without).
+8. **Icon chooser (A05.4):** "Follow the tap action" (default) plus 10 symbols: dot, ring, plus, star, heart, bolt, diamond, moon, sun, drop
+   (vector drawables, white strokes/fills tinted by the button's icon colour). Stored in `dot.db` table `meta` (key `icon`), survives restarts and updates
+   (db v1 to v2). After choosing or Back the menu returns after 250 ms like after the picker. Label stays the tap action's.
+9. **Flashlight (A05.5):** camera with a flash unit (back facing preferred); `CameraManager.TorchCallback` on the main handler, started when the
+   action is assigned or Home sees it assigned; a gesture sets the opposite of the reported state; unavailable torch: message "The flashlight isn't
+   available right now". Not listed without a flash unit.
+10. **Lock (A05.5):** route = accessibility service (`LockService`, Android 9+), declared with no window content, no event types, no gestures.
+    Explanation dialog at assignment (assignment is kept if the user says "Not now"); at gesture time with access off: message with "Open settings"
+    (Accessibility settings). Device-admin route rejected: it forces PIN rather than biometrics at the next unlock.
+11. **Freeing memory: not provided (A05.5).** On Android 14+ an app can only end its own background processes; before that only cached processes could be
+    ended, which the system reclaims anyway and apps restart at once (battery, slower next launch). Nothing could do what the name promises, so no action.
+12. **Work profile action (A05.6):** `UserManager.requestQuietModeEnabled`; works for the default home app without extra permission from Android 10
+    (API 29); not offered below. Listed only with a managed profile (user type "managed" where the platform reports it, API 35+, otherwise any other
+    profile). With several managed profiles: if any is running the action pauses all running ones, if all are paused it resumes all. Messages:
+    "There is no work profile on this device" (none), "The work profile can't be changed right now" (platform refused). Resume needing the work
+    credential: the platform's own unlock screen, no dialog or error from the launcher. Not recorded as usage. Symbol does not show the paused state.
+
+### Notifications (r5-notif)
+- **Sideways swipes, directions (B06.1).** Directions are screen directions, not layout directions: swipe right (dx > 0) opens the panel, swipe left dismisses, also in right-to-left layouts (the launcher's own list is not mirrored). Commit rule unchanged: more than one third of the row width or a fling in that direction; otherwise it springs back. After a committed right swipe the row springs back and the panel opens. A non-dismissable preview resists a left swipe (25 % travel) and springs back, but a right swipe still opens the panel.
+- **App-list rows.** Setting appListSwipes on: same as favourites (`RowPreview.split`). Setting appListPreview = indicator: the row shows only the accent dot next to the label, row height 52 dp (same as hide-text rows); chevron/swipes/custom actions unchanged; spoken description keeps the preview text (only hide-notification-text silences it).
+- **Ongoing (B06.3).** Excluded = `ongoing` flag or `FLAG_FOREGROUND_SERVICE`; navigation-category notifications that are not ongoing stay "background" (panel only).
+- **Call/progress (B06.6).** A notification is call/progress if category call, CallStyle or call-type extra, or progress extras (max > 0 or indeterminate). The row preview shows its title and text only; the panel shows the bar (determinate: max/value; indeterminate: moving bar).
+- **Group preview (B06.4).** A group competes with the app's other notifications as before (best eligible child, new ones first). Once the group has at least two eligible children (not min importance, not badges off): summary = the app's own summary text if it has a title or text, else the newest child; newest/oldest = by post time among eligible children. With one eligible child the child is shown. App-defined = a non-automatic summary exists and the system did not set the group key: swiping the preview dismisses summary and all children (all cancelled explicitly). Automatic group: only the shown notification.
+- **Action buttons / reply (B06.5).** Actions without title or intent and contextual (system-generated) actions are hidden; an action whose remote inputs offer only choices is hidden. Up to all actions in one row of equal-width buttons. Sending uses `ActivityOptions` with `MODE_BACKGROUND_ACTIVITY_START_ALLOWED` on API 34+. A cancelled intent shows "That action is no longer available". Reply: field with IME action Send, Send control dimmed and ignored while blank; success closes the field, shows a toast "Sent"; failure toast "Could not send the reply", text kept. The reply text lives only in the EditText; it is cleared when the panel reopens.
+- **Panel position with keyboard.** With the keyboard up the card sits directly above it (bottom aligned, max 60 % of the screen height or the space), otherwise anchored to the row as before.
+- **Long press (B06.8).** Chooser (system dialog) lists "Channel settings" and "Snooze" and leaves out an option that cannot be carried out (channel settings: no channel or other profile; snooze: not dismissable or listener not connected). Snooze opens a second list: 1 minute, 15 minutes, 1 hour, 4 hours (1 minute is deliberately short so that the return can be verified). Screen-reader custom actions on each entry: Dismiss, Channel settings, Snooze (same availability).
+- **Coalescing.** Quiet period 250 ms after the last change, ceiling 700 ms after the first change of a burst; the snapshot on listener connect, settings changes and the launcher's own dismissals publish at once. A single post is therefore on the row about 0.3 s after it arrives.
+- **Cold-start reveal.** With notifications on, the favourites reveal also waits for the first notification snapshot (`NotificationStore.synced`), but never longer than the existing 600 ms grace. Row growth that arrives later animates 160 ms.
+- **Keyguard (06 §10.2).** While `isKeyguardLocked`, rows with a preview keep their final height and draw only the label; no title, text, time, chevron or dot, no swipes, no spoken notification text. At the end of the keyguard the content appears without any layout change.
+- **Screen readers.** `applyModalA11y()` is also called directly when the panel opens and closes.
+
+
+### Search (r5-search)
+- Web search: no search engine or URL of our own; `ACTION_WEB_SEARCH` with `SearchManager.QUERY` (trimmed). Default browser found with the https view probe (browsable, default activities); restricted to it only if it handles the web-search action; Google app target restricted to its package when installed and handling the action, else same as the browser path. Row hidden when no activity handles the action (`<queries>` already lists the action). Row subtitle: target app label ("Web" when unrestricted).
+- Enter with no app results: the hint sits on the first Contact, Setting, Message or Web row in display order and Enter performs that row's tap; computed from the rows on screen at the time of the press (never waits).
+- Permission memory: per permission "asked" flag (prefs `search_permissions`, key `asked/<permission>`); permanent refusal = asked and no rationale. Contacts/messages rows: request, and a denial that returns within 700 ms (`INSTANT_MS`) without rationale opens App info in the same tap. Call button: permanent refusal goes to the dialer without asking. Flags are dropped on grant and once per process end with reason PERMISSION_CHANGE (API 30+). App info is opened with CLEAR_TASK.
+- First-use contacts request: when the query reaches 2 characters, contact search is on, permission missing and `contactsPermissionAsked` false: set the flag, request; on grant the search re-runs with the current text; the permission row is shown meanwhile and afterwards.
+- "No apps match" is a regular row with an empty icon column (same 150 px height, title column).
+- Hint on contact, setting and message rows is a second text line "Press Go to open" in the accent colour; contact rows grow by one line when carrying it.
+
+DECISIONS.md edit made in place: the line 'Permission "refused permanently": an instant answer without rationale goes to app details; else the next tap does.' replaced by a pointer to the new rule. Entry 16's "optional extra app-store row ... not shown" is unchanged (the store-row setting concerns the row at the end of the apps area for no-match; with matches the row is still not shown, see T58 apps-match shot).
