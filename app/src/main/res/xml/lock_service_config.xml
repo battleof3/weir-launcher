@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Declared for one purpose only: performing the global "lock screen" action. It reads no window content,
+     listens to no events and requests no other capability. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:canRetrieveWindowContent="false"
+    android:canPerformGestures="false"
+    android:description="@string/lock_service_description"
+    android:summary="@string/lock_service_summary" />

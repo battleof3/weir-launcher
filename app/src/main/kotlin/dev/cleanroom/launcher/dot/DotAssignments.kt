@@ -40,8 +40,11 @@ sealed class DotAction {
             const val CAMERA = "launch_camera"
             const val SETTINGS = "open_settings"
             const val QUICK_SETTINGS = "open_quick_settings"
-            /** The picker lists them in this order. */
-            val ALL = listOf(SEARCH, APP_LIST, SHADE, CAMERA, QUICK_SETTINGS, SETTINGS)
+            const val FLASHLIGHT = "toggle_flashlight"
+            const val LOCK_SCREEN = "lock_screen"
+            const val WORK_PROFILE = "toggle_work_profile"
+            /** The picker lists them in this order (the last three only where the device offers them, see [DotBuiltins.available]). */
+            val ALL = listOf(SEARCH, APP_LIST, SHADE, CAMERA, QUICK_SETTINGS, SETTINGS, FLASHLIGHT, LOCK_SCREEN, WORK_PROFILE)
         }
     }
 }
@@ -99,15 +102,27 @@ object DotLogic {
 }
 
 /** Disk access for the assignments, in its own small database so that the favourites database is untouched. IO thread only. */
-class DotDb(context: Context) : SQLiteOpenHelper(context, "dot.db", null, 1) {
+class DotDb(context: Context) : SQLiteOpenHelper(context, "dot.db", null, 2) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             "CREATE TABLE assignments (gesture TEXT PRIMARY KEY NOT NULL, kind TEXT NOT NULL, component TEXT, pkg TEXT, " +
                 "shortcut_id TEXT, serial INTEGER, builtin TEXT, missing_since INTEGER)",
         )
+        createMeta(db)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    private fun createMeta(db: SQLiteDatabase) = db.execSQL("CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY NOT NULL, v TEXT)")
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) { if (oldVersion < 2) createMeta(db) }
+
+    /** The button icon choice (003 A05.4): a symbol id, or null for "follow the tap action". */
+    fun readIcon(): String? = readableDatabase.rawQuery("SELECT v FROM meta WHERE k = 'icon'", null).use { if (it.moveToFirst()) it.getString(0) else null }
+
+    fun writeIcon(id: String?) {
+        val db = writableDatabase
+        if (id == null) db.delete("meta", "k = 'icon'", null)
+        else db.insertWithOnConflict("meta", null, ContentValues().apply { put("k", "icon"); put("v", id) }, SQLiteDatabase.CONFLICT_REPLACE)
+    }
 
     fun read(): DotMap = readableDatabase.rawQuery(
         "SELECT gesture, kind, component, pkg, shortcut_id, serial, builtin, missing_since FROM assignments", null,
@@ -158,7 +173,16 @@ class DotAssignmentsStore(private val db: DotDb, private val scope: CoroutineSco
     /** null until loaded from disk. */
     val state: StateFlow<DotMap?> = _state
 
-    fun load() { scope.launch(io) { _state.update { it ?: db.read() } } }
+    /** The chosen button symbol id, or null for "follow the tap action". Meaningful once [state] is non-null. */
+    private val _icon = MutableStateFlow<String?>(null)
+    val icon: StateFlow<String?> = _icon
+
+    fun load() { scope.launch(io) { val i = db.readIcon(); _icon.value = i; _state.update { it ?: db.read() } } }
+
+    fun setIcon(id: String?) {
+        _icon.value = id
+        scope.launch(io) { db.writeIcon(id) }
+    }
 
     fun get(g: Gesture): DotAction? = _state.value?.get(g)?.action
     fun isAssigned(g: Gesture) = _state.value?.containsKey(g) == true

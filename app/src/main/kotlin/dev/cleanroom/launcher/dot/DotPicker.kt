@@ -43,6 +43,9 @@ object DotBuiltins {
             DotAction.Builtin.SHADE -> R.string.dot_b_shade
             DotAction.Builtin.CAMERA -> R.string.dot_b_camera
             DotAction.Builtin.QUICK_SETTINGS -> R.string.dot_b_quick
+            DotAction.Builtin.FLASHLIGHT -> R.string.dot_b_flash
+            DotAction.Builtin.LOCK_SCREEN -> R.string.dot_b_lock
+            DotAction.Builtin.WORK_PROFILE -> R.string.dot_b_work
             else -> R.string.dot_b_settings
         },
     )
@@ -53,7 +56,20 @@ object DotBuiltins {
         DotAction.Builtin.SHADE -> R.drawable.ic_dot_shade
         DotAction.Builtin.CAMERA -> R.drawable.ic_dot_camera
         DotAction.Builtin.QUICK_SETTINGS -> R.drawable.ic_dot_quick
+        DotAction.Builtin.FLASHLIGHT -> R.drawable.ic_dot_flashlight
+        DotAction.Builtin.LOCK_SCREEN -> R.drawable.ic_dot_lock
+        DotAction.Builtin.WORK_PROFILE -> R.drawable.ic_dot_work
         else -> R.drawable.ic_settings
+    }
+
+    /** Actions the picker lists on this device: no flashlight without a flash unit, no work action without a work profile. */
+    fun available(context: Context, torch: DotTorch): List<String> = DotAction.Builtin.ALL.filter {
+        when (it) {
+            DotAction.Builtin.FLASHLIGHT -> torch.hasFlash
+            DotAction.Builtin.LOCK_SCREEN -> LockService.supported
+            DotAction.Builtin.WORK_PROFILE -> DotWork.offered(context)
+            else -> true
+        }
     }
 }
 
@@ -68,6 +84,8 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
     var onChoose: (DotAction) -> Unit = {}
     var onClear: () -> Unit = {}
     var onBack: () -> Unit = {}
+    /** The built-in actions to list on this device. */
+    var builtins: () -> List<String> = { DotAction.Builtin.ALL }
 
     private sealed interface Item {
         val key: String
@@ -77,10 +95,12 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         class App(val entry: AppEntry) : Item { override val key get() = "a" + entry.key.id }
         class Shortcut(val info: ShortcutInfo, val serial: Long, var icon: Bitmap?) : Item { override val key get() = "s$serial/${info.`package`}/${info.id}" }
         class Note(val text: Int, val owner: String) : Item { override val key get() = "n$owner" }
+        data object Tip : Item { override val key = "tip" }
     }
 
     private var gesture = Gesture.TAP
     private var current: DotAction? = null
+    private var showTip = false
     private var apps: List<AppEntry> = emptyList()
     private val expanded = HashSet<String>()
     private val shortcutRows = HashMap<String, List<Item>>() // by app key id; Note rows for none / unavailable
@@ -147,9 +167,12 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
 
     val isOpen get() = visibility == View.VISIBLE
 
-    fun open(g: Gesture, cur: DotAction?, ordered: List<AppEntry>) {
-        gesture = g; current = cur; apps = ordered
+    /** [tip]: the picker was opened by tapping the unassigned button: it also says how to reach the options menu (003 A05.1). */
+    fun open(g: Gesture, cur: DotAction?, ordered: List<AppEntry>, tip: Boolean = false) {
+        gesture = g; current = cur; apps = ordered; showTip = tip
         expanded.clear(); shortcutRows.clear()
+        // Nothing of an earlier visit may survive: rows are rebound from scratch (QA r5 S1: stale "Current" marks).
+        items = emptyList(); sigs = emptyList(); list.adapter?.notifyDataSetChanged()
         field.setText("")
         title.text = context.getString(R.string.dot_picker_title, context.getString(DotButton.gestureLabel(g)).lowercase())
         rebuild()
@@ -177,8 +200,9 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         val text = field.text.toString().trim()
         val out = ArrayList<Item>()
         val cur = current
+        if (showTip && text.isEmpty()) out.add(Item.Tip)
         if (cur != null && text.isEmpty()) out.add(Item.Clear)
-        val builtins = DotAction.Builtin.ALL.filter { text.isEmpty() || DotBuiltins.name(context, it).contains(text, ignoreCase = true) }
+        val builtins = builtins().filter { text.isEmpty() || DotBuiltins.name(context, it).contains(text, ignoreCase = true) }
         if (builtins.isNotEmpty()) {
             out.add(Item.Header(R.string.dot_picker_actions))
             builtins.forEach { out.add(Item.Builtin(it)) }
@@ -200,13 +224,21 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
     /** What a row shows besides its key, so that the diff rebinds exactly the rows whose look changed. */
     private fun sig(i: Item): String = when (i) {
         is Item.App -> i.key + (i.entry.key.id in expanded) + isCurrent(i)
-        is Item.Shortcut -> i.key + (i.icon != null)
+        is Item.Shortcut -> i.key + (i.icon != null) + isCurrent(i)
+        is Item.Builtin -> i.key + isCurrent(i)
         else -> i.key
     }
 
     private fun isCurrent(i: Item.App): Boolean {
         val c = current
         return c is DotAction.App && c.component == i.entry.key.component && c.serial == i.entry.key.serial
+    }
+
+    private fun isCurrent(i: Item.Builtin) = (current as? DotAction.Builtin)?.builtinId == i.id
+
+    private fun isCurrent(i: Item.Shortcut): Boolean {
+        val c = current
+        return c is DotAction.Shortcut && c.shortcutId == i.info.id && c.packageName == i.info.`package` && c.serial == i.serial
     }
 
     private var sigs: List<String> = emptyList()
@@ -275,6 +307,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         override fun getItemViewType(position: Int) = when (items[position]) {
             is Item.Header -> 0
             is Item.Note -> 1
+            is Item.Tip -> 3
             else -> 2
         }
 
@@ -288,9 +321,15 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
                     textSize = 13f; setTextColor(context.getColor(R.color.on_surface_dim))
                     setPadding(dpi(88f), dpi(4f), dpi(24f), dpi(8f))
                 }
+                3 -> TextView(context).apply {
+                    textSize = 14f; setTextColor(Color.WHITE); setText(R.string.dot_picker_tip)
+                    setPadding(dpi(24f), dpi(12f), dpi(24f), dpi(12f))
+                    background = GradientDrawable().apply { setColor(0x1FFFFFFF); cornerRadius = context.dp(12f) }
+                }
                 else -> Row(context)
             }
             v.layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            if (viewType == 3) (v.layoutParams as RecyclerView.LayoutParams).setMargins(dpi(16f), dpi(4f), dpi(16f), dpi(8f))
             return object : RecyclerView.ViewHolder(v) {}
         }
 
@@ -298,12 +337,14 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
             when (val it = items[position]) {
                 is Item.Header -> (h.itemView as TextView).setText(it.text)
                 is Item.Note -> (h.itemView as TextView).setText(it.text)
+                is Item.Tip -> Unit
                 is Item.Clear -> (h.itemView as Row).bind(
                     null, R.drawable.ic_dot_unset, context.getString(R.string.dot_picker_clear), false, 0, false,
                 ) { onClear() }
                 is Item.Builtin -> (h.itemView as Row).bind(
                     null, DotBuiltins.symbol(it.id), DotBuiltins.name(context, it.id),
                     (current as? DotAction.Builtin)?.builtinId == it.id, 0, false,
+                    sub = if (it.id == DotAction.Builtin.LOCK_SCREEN) context.getString(R.string.dot_picker_needs_access) else null,
                 ) { onChoose(DotAction.Builtin(it.id)) }
                 is Item.App -> {
                     val e = it.entry
@@ -333,6 +374,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         private val icon = ImageView(context)
         private val name = TextView(context)
         private val mark = TextView(context)
+        private val subText = TextView(context)
         private val chevron = ImageView(context)
         val chevronView: View get() = chevron
 
@@ -341,8 +383,10 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
             minimumHeight = dpi(56f)
             setBackgroundResource(android.R.drawable.list_selector_background)
             addView(icon, LayoutParams(dpi(36f), dpi(36f)))
-            name.apply { textSize = 16f; setTextColor(Color.WHITE); maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(dpi(16f), 0, dpi(8f), 0) }
-            addView(name, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            name.apply { textSize = 16f; setTextColor(Color.WHITE); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+            subText.apply { textSize = 12f; setTextColor(context.getColor(R.color.on_surface_dim)); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+            val names = LinearLayout(context).apply { orientation = VERTICAL; setPadding(dpi(16f), 0, dpi(8f), 0); addView(name); addView(subText) }
+            addView(names, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             mark.apply { textSize = 12f; setTextColor(context.getColor(R.color.accent)); setText(R.string.dot_picker_current) }
             addView(mark)
             chevron.apply {
@@ -355,8 +399,9 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
 
         fun bind(
             bmp: Bitmap?, symbol: Int, label: String, isCurrent: Boolean, indent: Int, expandable: Boolean,
-            isExpanded: Boolean = false, onExpand: (() -> Unit)? = null, spokenLabel: String = label, onClick: () -> Unit,
+            isExpanded: Boolean = false, onExpand: (() -> Unit)? = null, spokenLabel: String = label, sub: String? = null, onClick: () -> Unit,
         ) {
+            subText.text = sub; subText.visibility = if (sub == null) View.GONE else View.VISIBLE
             setPadding(dpi(24f) + indent, dpi(4f), dpi(8f), dpi(4f))
             if (bmp != null) { icon.setImageBitmap(bmp); icon.clearColorFilter(); icon.setPadding(0, 0, 0, 0) }
             else if (symbol != 0) { icon.setImageResource(symbol); icon.setColorFilter(Color.WHITE); icon.setPadding(dpi(6f), dpi(6f), dpi(6f), dpi(6f)) }
@@ -380,7 +425,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
                     return super.performAccessibilityAction(host, action, args)
                 }
             })
-            contentDescription = spokenLabel + if (isCurrent) ", " + context.getString(R.string.dot_picker_current) else ""
+            contentDescription = spokenLabel + (if (sub != null) ", $sub" else "") + if (isCurrent) ", " + context.getString(R.string.dot_picker_current) else ""
             setOnClickListener { onClick() }
         }
     }

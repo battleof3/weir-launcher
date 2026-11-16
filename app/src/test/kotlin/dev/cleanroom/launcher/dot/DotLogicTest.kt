@@ -80,3 +80,27 @@ class DotLogicTest {
         assertEquals(m, DotLogic.reconcile(m, emptyList(), ok, 1L, packageGone = { _, _ -> true }))
     }
 }
+
+class TorchStateTest {
+    @Test fun offTurnsOnAndOnTurnsOff() {
+        val t = TorchState()
+        t.onChanged(false); assertEquals(true, t.target())
+        t.onChanged(true); assertEquals(false, t.target())
+    }
+
+    @Test fun torchTurnedOnElsewhereIsTurnedOff() { // for example from quick settings
+        val t = TorchState()
+        t.onChanged(true)
+        assertEquals(false, t.target())
+    }
+
+    @Test fun unavailableTorchHasNoTargetUntilItReportsAgain() {
+        val t = TorchState()
+        t.onChanged(false); t.onUnavailable()
+        assertNull(t.target())
+        t.onChanged(false)
+        assertEquals(true, t.target())
+    }
+
+    @Test fun unknownStateCountsAsOff() { assertEquals(true, TorchState().target()) }
+}

@@ -165,6 +165,18 @@
             </intent-filter>
         </service>
 
+        <!-- Lock-screen action of the dot button (05 A05.5). Performs the global lock action only; reads no window content. -->
+        <service
+            android:name=".dot.LockService"
+            android:exported="true"
+            android:label="@string/lock_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/lock_service_config" />
+        </service>
+
         <activity
             android:name=".SettingsActivity"
             android:exported="false"
