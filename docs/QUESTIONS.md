@@ -1,0 +1,22 @@
+# Questions for the spec team
+
+Numbered; answered questions are kept and marked. All are **open** so far (the app carries on with the
+choice described).
+
+1. **Status: open.** Spec 01 §3 says "Яндекс" files under `Y`. The platform's ICU "Any-Latin" transliteration
+   renders `Я` as `Â`, which folds to `A`, so on a real device this label would go under `A` (and "yan" would
+   not match it through transliteration). Is `Y` a requirement (then a Russian/BGN-style scheme is needed),
+   or an example? Current choice: ICU Any-Latin, then accent folding. On Android 8–9 (API 26–28) the ICU
+   Transliterator class does not exist, so non-Latin labels use the spec's fallback (filed under `#`,
+   matched directly on their own characters).
+2. **Status: open.** Spec 04 §3 tier 5 compares the query with "the label's prefix of the same length". With that
+   literal rule "spotfy" (6 letters) is 2 edits from "Spotif", so it would not find "Spotify" although the
+   acceptance criteria say it must. Current choice: compare with label prefixes (from the start and from each
+   word start) whose length is the query length ±the allowed edits, and take the smallest distance.
+3. **Status: open.** "map" in "Google Maps" fits both tier 3 (word start) and tier 4 (substring). Current choice:
+   the best tier applies (3), as spec 04 §3 says.
+4. **Status: open.** Spec 01 §6: if an app is uninstalled while the launcher is not running, the launcher cannot
+   tell that from "temporarily unavailable". Current choice: its favourite slot is kept for 14 days like any
+   unavailable app (it is not shown). Should uninstalls detected at start be dropped at once?
+5. **Status: open.** Spec 04 §1 asks for a way to open search when the swipe-down setting is "notification shade".
+   Chosen: swipe up on Home (see DECISIONS). Is that acceptable next to the favourites list's own scrolling?
