@@ -12,6 +12,11 @@ data class RowPreview(
     val indicatorOnly: Boolean = false,
     /** Task 003 B06.1: swipe right opens the panel, swipe left dismisses, no expand control. */
     val split: Boolean = false,
+    /**
+     * The keyguard is up (06 §10.2): nothing of the notification is drawn or spoken, but the row keeps the height it will
+     * have, so that nothing jumps when the keyguard ends (QA r5, plain-then-jump after unlock).
+     */
+    val masked: Boolean = false,
 ) {
     val indicator get() = hide || indicatorOnly
 

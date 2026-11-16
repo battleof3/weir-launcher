@@ -1057,12 +1057,12 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     /** What a row shows: nothing while the feature is off, the keyguard is up, or the app is unavailable (06 §9.8, §10.2). */
     private fun previewFor(e: AppEntry, list: Boolean = false): RowPreview? {
-        if (!settings.notificationsOn || e.dimmed || keyguardLocked) return null
+        if (!settings.notificationsOn || e.dimmed) return null
         val info = previewMap[AppId(e.packageName, e.key.serial)] ?: return null
         // Favourites always use the sideways swipes and the full preview; the app list follows its two settings (003 B06.1, B06.2).
         return RowPreview(info, settings.hideNotificationText,
             indicatorOnly = list && settings.appListPreview == AppListPreview.INDICATOR,
-            split = !list || settings.appListSwipes)
+            split = !list || settings.appListSwipes, masked = keyguardLocked)
     }
 
     /** Row height changes animate only while Home has been in front for a moment (06 §9.6: on return, one frame). */

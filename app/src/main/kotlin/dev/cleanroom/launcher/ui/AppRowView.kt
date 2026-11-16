@@ -78,10 +78,10 @@ class AppRowView(
     var onExpand: (() -> Unit)? = null
     var onSwipeDismiss: ((List<String>) -> Unit)? = null
     /** Favourite-style rows (B06.1) have no expand control: swipe right opens the panel instead. */
-    private val expandShown get() = rp != null && rp?.split != true
+    private val expandShown get() = rp != null && rp?.split != true && rp?.masked != true
     private val swipe: HorizontalSwipe = HorizontalSwipe(
         this,
-        enabled = { rp != null },
+        enabled = { rp != null && rp?.masked != true },
         dismissable = { rp?.info?.dismissable == true },
         onDismiss = { rp?.info?.dismissKeys?.let { k -> onSwipeDismiss?.invoke(k) }; postDelayed({ if (alpha == 0f) swipe.reset() }, 600) },
         onStart = { cancelLongPress(); isPressed = false },
@@ -142,6 +142,7 @@ class AppRowView(
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
                 super.onInitializeAccessibilityNodeInfo(host, info)
                 val p = rp ?: return
+                if (p.masked) return
                 if (p.info.dismissable) info.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat(
                     R.id.a11y_dismiss_notification, context.getString(R.string.a11y_dismiss_notification)))
                 info.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat(
@@ -193,7 +194,7 @@ class AppRowView(
     private fun prepareTexts() {
         val p = rp
         titleText = null; timeText = null; timeW = 0f
-        if (p == null || p.indicator) return
+        if (p == null || p.indicator || p.masked) return
         val i = p.info
         if (!i.title.isNullOrBlank() && i.title != label) titleText = i.title
         if (i.showWhen) { timeText = RelativeTime.format(System.currentTimeMillis(), i.whenMs); timeW = timePaint.measureText(timeText) }
@@ -209,7 +210,7 @@ class AppRowView(
     private fun description(text: String, sub: String?, work: Boolean) {
         val p = rp
         val extra = when {
-            p == null -> null
+            p == null || p.masked -> null
             p.hide -> context.getString(R.string.a11y_has_notifications)
             else -> listOfNotNull(p.info.title, p.info.text).joinToString(": ")
         }
@@ -233,7 +234,7 @@ class AppRowView(
         val labelAvail = if (p != null && !p.indicator && timeW > 0f) avail - timeW - dpi(8f) else avail
         shownLabel = TextUtils.ellipsize(label, labelPaint, labelAvail.coerceAtLeast(0f), TextUtils.TruncateAt.END)
         textLayout = null
-        if (p != null && !p.indicator && avail > 0) {
+        if (p != null && !p.indicator && !p.masked && avail > 0) {
             val txt = p.info.text ?: ""
             val lines = if (titleText != null) 1 else 2
             val shown = if (titleText != null) TextUtils.ellipsize(titleText, titlePaint, avail, TextUtils.TruncateAt.END) else null
@@ -304,6 +305,10 @@ class AppRowView(
     private var dragged = false
 
     private fun drawPreview(c: Canvas, p: RowPreview, tx: Float, h: Float) {
+        if (p.masked) { // keyguard: only the label, at the place it will have
+            drawLabel(c, tx, if (p.indicator) h / 2f + labelPaint.textSize * 0.35f else dp(26f))
+            return
+        }
         // Expand control: a chevron in its own 48 dp column at the row's end (06 §6.5).
         if (!p.split) {
             val cx = width - endInset - expandW / 2f
@@ -346,7 +351,7 @@ class AppRowView(
             onHandleDown?.invoke()
             return true
         }
-        if (rp != null) {
+        if (rp != null && rp?.masked != true) {
             if (expandShown && ev.actionMasked == MotionEvent.ACTION_DOWN && ev.x >= width - endInset - expandW && (endInset == 0 || ev.x < width - endInset)) {
                 expandDown = true; expandPressed = true; invalidate()
                 return true

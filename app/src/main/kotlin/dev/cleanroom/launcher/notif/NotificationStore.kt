@@ -154,6 +154,7 @@ class NotificationStore(private val app: Application) {
     private fun publishNow() {
         _synced.value = enabled && listener != null
         _previews.value = if (enabled) engine.previews() else emptyMap()
+        Log.d(TAG, "published ${_previews.value.size} previews") // counts only, never content (§10)
         _revision.value = _revision.value + 1
     }
 
