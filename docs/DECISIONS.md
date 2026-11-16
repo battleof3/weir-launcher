@@ -130,3 +130,14 @@ Dated entries for choices where the spec left room. Criterion numbers refer to t
 - Slower sources debounce 150 ms; settings search is immediate. With matching apps no optional app-store row at the end.
 - Permission "refused permanently": an instant answer without rationale goes to app details; else the next tap does.
 - Notification hint: one-time, on Home, never returns once dismissed or acted on (06 §1 item 7 choice).
+
+## 2026-11-16 Round 2 – search sources
+
+1. NFC gate: `FeatureGate.requiredFeature` marks every settings entry that is NFC related (action, title, keywords or key contain "nfc": the curated page, the NFC screen items, contactless payments, "Launch via NFC", developer NFC logs) as needing `android.hardware.nfc`; `SettingsSearch.canOpen` drops them when `hasSystemFeature` is false. Other hardware pages (Bluetooth, Wi-Fi, telephony) are not gated: 07 §3.4 only names NFC and they resolve on the emulator; a resolve check remains the general rule.
+2. Settings screens now open with `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TASK`, so an already open screen is replaced and gets the new highlight extras. Side effect: Back from that screen returns to Home.
+3. "Auto-rotate screen" highlight: we send key `auto_rotate` on the Display screen, the same two extras as for working entries ("Screen timeout" is highlighted by the same code). This Settings build does not scroll to / highlight that item; nothing more is under our control, left as is.
+4. All search rows share one icon column (centre 43 dp) and one title start (70 dp): contact photo and message icon were re-padded to match the app row layout.
+5. The app-store row is a standard row (new original vector `ic_store`, title in the common column, no subtitle). It stays hidden when nothing handles `market://search` (answer 8); `<queries>` unchanged.
+6. The search panel's menu button opens launcher settings with `EXTRA_SHOW_SEARCH_GROUP`; the settings screen scrolls so the Search group header is at the top (clamped to the end of the scroll range, so the group sits at the bottom).
+7. "Show N more" uses the chevron-down drawable (`ic_dot_chevron`), not the three-dot icon (kept only for the panel's menu button).
+8. 3-button navigation: the bottom inset already feeds the search panel padding (`bars` max IME); the emulator does not draw a bar even with the overlay enabled (headless), so this is verified by code reading only.

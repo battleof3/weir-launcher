@@ -249,7 +249,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             visibility = View.GONE
             onQueryChanged = { refreshSearch(it) }
             onGo = { goTopResult() }
-            onMore = { openLauncherSettings() }
+            onMore = { startActivity(Intent(this@HomeActivity, SettingsActivity::class.java).putExtra(Intents.EXTRA_SHOW_SEARCH_GROUP, true)) }
         }
         searchCtl.attach(searchAdapter, searchPanel)
         root.addView(searchPanel, FrameLayout.LayoutParams(-1, -1))
