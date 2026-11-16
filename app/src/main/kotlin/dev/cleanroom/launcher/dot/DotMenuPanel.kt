@@ -123,17 +123,24 @@ class DotMenuPanel(
             setText(R.string.dot_not_set)
         }
         row.addView(icon); row.addView(value)
+        val notSet = context.getString(R.string.dot_not_set)
+        // Default first: the resolver may answer at once (cached), and its answer must not be overwritten afterwards.
+        row.contentDescription = rowDescription(name, null, notSet)
         if (action != null) {
             val d = resolve(action) { r ->
                 value.text = r.name
                 icon.setImageBitmap(r.list); icon.visibility = View.VISIBLE
                 if (r.listMono) icon.setColorFilter(Color.WHITE) else icon.clearColorFilter()
-                row.contentDescription = name + ", " + r.spoken
+                row.contentDescription = rowDescription(name, r.spoken, notSet)
             }
-            row.contentDescription = name + ", " + context.getString(R.string.dot_not_set)
             d
-        } else row.contentDescription = name + ", " + context.getString(R.string.dot_not_set)
+        }
         return row
+    }
+
+    companion object {
+        /** What a screen reader says for a gesture row: the gesture and its assignment, "not set" only if unassigned (05 §6, §11). */
+        fun rowDescription(gesture: String, spoken: String?, notSet: String) = gesture + ", " + (spoken?.takeIf { it.isNotBlank() } ?: notSet)
     }
 
     private fun plainRow(text: Int, run: () -> Unit) = TextView(context).apply {

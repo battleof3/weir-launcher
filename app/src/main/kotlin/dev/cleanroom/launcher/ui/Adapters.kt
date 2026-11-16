@@ -30,6 +30,9 @@ class RowCallbacks(
 
 private const val PREVIEW_PAYLOAD = "preview"
 
+/** Hosts return false while the launcher is not in front: a change then applies at once, in one frame (06 §9.6). */
+typealias PreviewAnimation = () -> Boolean
+
 private fun AppRowView.wireNotifications(e: AppEntry, cb: RowCallbacks) {
     onExpand = { cb.onExpand(e, this) }
     onSwipeDismiss = { key -> cb.onDismissPreview(e, key) }
@@ -44,6 +47,7 @@ class AppListAdapter(
     private val previewFor: (AppEntry) -> RowPreview? = { null },
 ) : RecyclerView.Adapter<RowHolder>() {
 
+    var animatePreviews: PreviewAnimation = { true }
     private val shown = HashMap<String, RowPreview?>()
 
     /** Px kept free at each row's end for the letter strip's touch area (06 §6.5). */
@@ -89,7 +93,7 @@ class AppListAdapter(
     override fun onBindViewHolder(h: RowHolder, i: Int, payloads: MutableList<Any>) {
         if (payloads.isNotEmpty() && payloads.all { it == PREVIEW_PAYLOAD }) {
             val e = (rows[i] as? AppRow)?.entry ?: (rows[i] as? NewAppRow)?.entry ?: return
-            h.row.setPreview(previewFor(e), animate = true)
+            h.row.setPreview(previewFor(e), animate = animatePreviews())
         } else super.onBindViewHolder(h, i, payloads)
     }
 
@@ -125,6 +129,7 @@ class FavouritesAdapter(
     private val cb: RowCallbacks,
     private val previewFor: (AppEntry) -> RowPreview? = { null },
 ) : RecyclerView.Adapter<RowHolder>() {
+    var animatePreviews: PreviewAnimation = { true }
     private val shown = HashMap<String, RowPreview?>()
 
     /** Px kept free at each row's end for the letter strip's touch area (06 §6.5). */
@@ -146,7 +151,7 @@ class FavouritesAdapter(
     }
 
     override fun onBindViewHolder(h: RowHolder, i: Int, payloads: MutableList<Any>) {
-        if (payloads.isNotEmpty() && payloads.all { it == PREVIEW_PAYLOAD }) h.row.setPreview(previewFor(items[i]), animate = true)
+        if (payloads.isNotEmpty() && payloads.all { it == PREVIEW_PAYLOAD }) h.row.setPreview(previewFor(items[i]), animate = animatePreviews())
         else super.onBindViewHolder(h, i, payloads)
     }
     var items: List<AppEntry> = emptyList()

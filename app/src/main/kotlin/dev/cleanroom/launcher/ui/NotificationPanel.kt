@@ -106,7 +106,8 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
         adapter.submit(entries, animate = false)
         clear.visibility = if (store.canClearAll(id)) VISIBLE else GONE
 
-        val h = height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+        // Never-laid-out (GONE) panel has height 0: use the parent's real height (display metrics exclude the navigation bar).
+        val h = height.takeIf { it > 0 } ?: (parent as? View)?.height?.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
         val gap = dpi(6f)
         val below = h - insetBottom - anchor.bottom - gap
         val above = anchor.top - insetTop - gap

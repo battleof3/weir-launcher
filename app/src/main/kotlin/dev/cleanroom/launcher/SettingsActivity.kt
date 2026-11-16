@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.LinearLayout
@@ -34,6 +35,10 @@ class SettingsActivity : ComponentActivity() {
     /** Set while the user is in the system's notification-access screen after turning the feature on (06 §1). */
     private var awaitingAccess = false
 
+    private var accessStartedAt = 0L
+    private val accessScreen = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        NotificationAccess.fallbackIfClosedAtOnce(this, accessStartedAt)
+    }
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { render() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -113,7 +118,7 @@ class SettingsActivity : ComponentActivity() {
             else { explainNotificationAccess(); false } // the switch stays off until access is really granted (06 §1.3)
         }
         if (s.notificationsOn && (application as LauncherApp).notifications.broken.value) {
-            row(R.string.setting_notif_broken, null) { NotificationAccess.openAccessScreen(this) }
+            row(R.string.setting_notif_broken, null) { accessStartedAt = NotificationAccess.openAccessScreen(this, accessScreen) }
         }
         switchRow(R.string.setting_notif_hide, R.string.setting_notif_hide_note, s.hideNotificationText) { on ->
             store.update { it.copy(hideNotificationText = on) }
@@ -153,7 +158,7 @@ class SettingsActivity : ComponentActivity() {
             .setMessage(R.string.notif_explain_message)
             .setPositiveButton(R.string.notif_explain_continue) { _, _ ->
                 awaitingAccess = true
-                NotificationAccess.openAccessScreen(this)
+                accessStartedAt = NotificationAccess.openAccessScreen(this, accessScreen)
             }
             .setNeutralButton(R.string.notif_explain_details) { _, _ -> NotificationAccess.openAppDetails(this) }
             .setNegativeButton(android.R.string.cancel, null)
@@ -162,6 +167,13 @@ class SettingsActivity : ComponentActivity() {
     }
 
     // ------------------------------------------------------------------ building blocks
+
+    /** Plain grey press ripple; no theme selector, so no focus/selected tint can show (round 3 visual 2). */
+    private fun View.setPressBackground() {
+        background = android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x33FFFFFF), null, android.graphics.drawable.ColorDrawable(Color.WHITE))
+        defaultFocusHighlightEnabled = false
+    }
 
     private fun header() {
         val bar = LinearLayout(this).apply {
@@ -172,7 +184,7 @@ class SettingsActivity : ComponentActivity() {
         bar.addView(ImageButton(this).apply {
             setImageResource(R.drawable.ic_arrow_back)
             contentDescription = getString(R.string.settings_back)
-            setBackgroundResource(android.R.drawable.list_selector_background)
+            setPressBackground()
             setOnClickListener { finish() }
         }, LinearLayout.LayoutParams(dpi(48f), dpi(48f)))
         bar.addView(TextView(this).apply {
@@ -200,7 +212,7 @@ class SettingsActivity : ComponentActivity() {
             minimumHeight = dpi(64f)
             isClickable = true
             alpha = if (enabled) 1f else 0.45f
-            setBackgroundResource(android.R.drawable.list_selector_background)
+            setPressBackground()
             if (enabled) setOnClickListener { onClick() } else isEnabled = false
         }
         r.addView(TextView(this).apply { setText(title); textSize = 17f; setTextColor(Color.WHITE) })
@@ -221,7 +233,7 @@ class SettingsActivity : ComponentActivity() {
             setPadding(dpi(24f), dpi(14f), dpi(24f), dpi(14f))
             minimumHeight = dpi(64f)
             isClickable = true
-            setBackgroundResource(android.R.drawable.list_selector_background)
+            setPressBackground()
         }
         val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         texts.addView(TextView(this).apply { setText(title); textSize = 17f; setTextColor(Color.WHITE) })

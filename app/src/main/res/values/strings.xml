@@ -119,6 +119,9 @@
     <string name="dot_picker_shortcuts_none">No shortcuts</string>
     <string name="dot_picker_shortcuts_unavailable">Shortcuts are available when this launcher is the default home app</string>
     <string name="dot_picker_expand">Show shortcuts</string>
+    <string name="dot_picker_collapse">Hide shortcuts</string>
+    <string name="dot_picker_state_open">Shortcuts shown</string>
+    <string name="dot_picker_state_closed">Shortcuts hidden</string>
     <string name="dot_unavailable">Can\u2019t open that right now</string>
     <string name="dot_a11y_picker">Choose an action</string>
     <!-- 06 notifications -->

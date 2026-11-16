@@ -195,7 +195,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         )
         root = RootLayout(this)
 
-        favAdapter = FavouritesAdapter(app.icons, callbacks, ::previewFor)
+        favAdapter = FavouritesAdapter(app.icons, callbacks, ::previewFor).also { it.animatePreviews = { previewAnimOk } }
         favs = RecyclerView(this).apply {
             defaultFocusHighlightEnabled = false // the platform focus highlight would veil the whole screen after key events
             layoutManager = LinearLayoutManager(context)
@@ -223,7 +223,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         }
         root.addView(topScrim, FrameLayout.LayoutParams(-1, dpi(48f), Gravity.TOP))
 
-        listAdapter = AppListAdapter(app.icons, callbacks, getDrawable(R.drawable.ic_settings)!!, "…", ::previewFor)
+        listAdapter = AppListAdapter(app.icons, callbacks, getDrawable(R.drawable.ic_settings)!!, "…", ::previewFor).also { it.animatePreviews = { previewAnimOk } }
         listRv = RecyclerView(this).apply {
             defaultFocusHighlightEnabled = false // the platform focus highlight would veil the whole screen after key events
             layoutManager = LinearLayoutManager(context)
@@ -436,6 +436,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         settings = s
         verifyAccess()
         applyPreviews()
+        root.removeCallbacks(enableAnim); root.postDelayed(enableAnim, 400)
         updateHint()
         if (mode == Mode.SEARCH) searchCtl.refresh(searchPanel.field.text.toString())
         scrubber.leftSide = s.stripLeft
@@ -807,6 +808,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         sheet?.dismiss()
         notifPanel.close()
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) { }
+        root.removeCallbacks(enableAnim); root.removeCallbacks(keyguardPoll)
+        previewAnimOk = false
         if (awayFromHome) { // after launching something, coming back shows plain Home
             awayFromHome = false
             resetToHome(animate = false)
@@ -820,7 +823,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) settle()
+        if (hasFocus) { settle(); applyPreviews() }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -910,11 +913,20 @@ class HomeActivity : ComponentActivity(), SearchHost {
         return RowPreview(info, settings.hideNotificationText)
     }
 
+    /** Row height changes animate only while Home has been in front for a moment (06 §9.6: on return, one frame). */
+    private var previewAnimOk = false
+    private val enableAnim = Runnable { previewAnimOk = true }
+    private val keyguardPoll = Runnable { applyPreviews() }
+
     private fun applyPreviews() {
         if (!::favAdapter.isInitialized) return
         val changed = favAdapter.refreshPreviews()
         listAdapter.refreshPreviews()
-        if (changed) layoutFavs(animate = true)
+        if (changed) layoutFavs(animate = previewAnimOk)
+        // While the platform still reports the keyguard (unlock animation), look again soon: the end of it must show
+        // the previews at once even if no broadcast reaches us (06 §10.2).
+        root.removeCallbacks(keyguardPoll)
+        if (keyguardLocked && settings.notificationsOn) root.postDelayed(keyguardPoll, 150)
     }
 
     /** Access revoked in system settings: the toggle turns off and held data goes (06 §1.6). */
@@ -944,6 +956,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         settle()
         verifyAccess()
         applyPreviews()
+        root.removeCallbacks(enableAnim); root.postDelayed(enableAnim, 400)
         updateHint()
         if (mode == Mode.SEARCH) searchCtl.onResume() // permission or settings may have changed meanwhile
     }

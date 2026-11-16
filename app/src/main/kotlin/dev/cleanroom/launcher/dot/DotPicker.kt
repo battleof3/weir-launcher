@@ -3,6 +3,9 @@ package dev.cleanroom.launcher.dot
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.ShortcutInfo
+import androidx.core.view.AccessibilityDelegateCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -317,6 +320,20 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
             chevron.visibility = if (expandable) View.VISIBLE else View.GONE
             chevron.rotation = if (isExpanded) 180f else 0f
             chevron.setOnClickListener { onExpand?.invoke() }
+            // A screen reader must tell open from closed: label, state and the expand/collapse action follow the state.
+            chevron.contentDescription = context.getString(if (isExpanded) R.string.dot_picker_collapse else R.string.dot_picker_expand)
+            ViewCompat.setStateDescription(chevron, context.getString(if (isExpanded) R.string.dot_picker_state_open else R.string.dot_picker_state_closed))
+            ViewCompat.setAccessibilityDelegate(chevron, object : AccessibilityDelegateCompat() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.addAction(if (isExpanded) AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_COLLAPSE
+                        else AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_EXPAND)
+                }
+                override fun performAccessibilityAction(host: View, action: Int, args: android.os.Bundle?): Boolean {
+                    if (action == AccessibilityNodeInfoCompat.ACTION_EXPAND || action == AccessibilityNodeInfoCompat.ACTION_COLLAPSE) { onExpand?.invoke(); return true }
+                    return super.performAccessibilityAction(host, action, args)
+                }
+            })
             contentDescription = spokenLabel + if (isCurrent) ", " + context.getString(R.string.dot_picker_current) else ""
             setOnClickListener { onClick() }
         }
