@@ -66,7 +66,7 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
         card.orientation = LinearLayout.VERTICAL
         card.elevation = dp(12f)
         card.isClickable = true // swallow touches inside the card
-        card.background = GradientDrawable().apply { setColor(0xF2262B32.toInt()); cornerRadius = dp(20f) }
+        card.background = GradientDrawable().apply { setColor(0xFF262B32.toInt()); cornerRadius = dp(20f) }
         card.clipToOutline = true
 
         val header = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }

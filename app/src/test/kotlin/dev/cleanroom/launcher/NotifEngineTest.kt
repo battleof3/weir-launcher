@@ -5,6 +5,7 @@ import dev.cleanroom.launcher.notif.NotifData
 import dev.cleanroom.launcher.notif.NotifEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -121,7 +122,8 @@ class NotifEngineTest {
     @Test fun summaryHiddenWhileChildrenPresent() {
         val e = group3()
         assertEquals(listOf("c1", "c2", "c3"), e.pl())
-        assertEquals("sum", e.pv()) // three new children: the summary text tells best what is new
+        assertNotEquals("sum", e.pv()) // never the summary while children exist (DECISIONS)
+        assertEquals("c3", e.pv()) // best child: the newest of the equally ranked children
     }
     @Test fun sortKeysOrderChildren() {
         val e = engine(n("c1", group = "g", sort = "b"), n("c2", group = "g", sort = "a"), n("c3", group = "g"))

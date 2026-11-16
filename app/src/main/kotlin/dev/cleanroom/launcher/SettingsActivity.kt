@@ -101,10 +101,10 @@ class SettingsActivity : ComponentActivity() {
         }
 
         group(R.string.group_notifications)
-        switchRow(R.string.setting_notif, R.string.setting_notif_note, s.notificationsOn) { on ->
-            if (!on) store.update { it.copy(notificationsOn = false) }
-            else if (NotificationAccess.isGranted(this)) store.update { it.copy(notificationsOn = true) }
-            else explainNotificationAccess()
+        switchRowChecked(R.string.setting_notif, R.string.setting_notif_note, s.notificationsOn) { on ->
+            if (!on) { store.update { it.copy(notificationsOn = false) }; true }
+            else if (NotificationAccess.isGranted(this)) { store.update { it.copy(notificationsOn = true) }; true } // checked now, no dialog
+            else { explainNotificationAccess(); false } // the switch stays off until access is really granted (06 §1.3)
         }
         if (s.notificationsOn && (application as LauncherApp).notifications.broken.value) {
             row(R.string.setting_notif_broken, null) { NotificationAccess.openAccessScreen(this) }
@@ -202,7 +202,11 @@ class SettingsActivity : ComponentActivity() {
         content.addView(r, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
-    private fun switchRow(title: Int, note: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+    private fun switchRow(title: Int, note: Int, checked: Boolean, onChange: (Boolean) -> Unit) =
+        switchRowChecked(title, note, checked) { onChange(it); true }
+
+    /** [onChange] returns whether the new state is accepted; if not, the switch is drawn off/on as before at once. */
+    private fun switchRowChecked(title: Int, note: Int, checked: Boolean, onChange: (Boolean) -> Boolean) {
         val r = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -223,7 +227,7 @@ class SettingsActivity : ComponentActivity() {
         r.setOnClickListener {
             val on = !sw.isChecked
             sw.isChecked = on
-            onChange(on)
+            if (!onChange(on)) sw.isChecked = !on
         }
         content.addView(r, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }

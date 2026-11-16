@@ -130,3 +130,24 @@ Dated entries for choices where the spec left room. Criterion numbers refer to t
 - Slower sources debounce 150 ms; settings search is immediate. With matching apps no optional app-store row at the end.
 - Permission "refused permanently": an instant answer without rationale goes to app details; else the next tap does.
 - Notification hint: one-time, on Home, never returns once dismissed or acted on (06 §1 item 7 choice).
+
+## Round 2 – notifications (2026-11-16)
+1. Expand control (06 §6.5): 52 dp wide, full row height (at least 52 dp), in its own column. Both lists reserve the
+   letter strip's touch area (72 dp + 4 dp from the screen edge) at the row's end: `AppRowView.endInset` =
+   max(0, 76 dp - the list's right padding). The control sits fully left of the strip, in the app list and on Home
+   (Home's favourites were also overlapped by the strip's touch area, which made the usable width about 43 dp). No inset when the
+   strip is on the left. Preview text and the time label shrink to make room.
+2. Do Not Disturb (06 §3.1/§3.4): the interruption filter (`matchesInterruptionFilter`) is no longer used. A notification
+   is hidden only when the ranking carries the suppressed effect "notification list" (the display option that hides it from the shade),
+   or when its app is suspended. A merely silenced notification stays in the shade and stays eligible.
+3. App-defined groups (06 §5.3): the summary is never the preview while children exist; the best child is used (new ones first,
+   then the usual order). Without children the summary is an ordinary row. This matches the earlier DECISIONS entry.
+4. Settings switch (06 §1.3): the notification switch is reverted at once when the explanation dialog opens; it turns on
+   only after access exists (`switchRowChecked`).
+5. "Turn on" on the Home hint (answer 10): access is checked at the tap. If granted, the feature is switched on, no dialog or settings
+   screen is shown, and the hint is marked as done. Otherwise the hint opens settings with the explanation as before.
+   The settings toggle checks access at the tap too.
+6. Panel background: solid 0xFF262B32 with elevation (was 95 % alpha). The scrim behind stays translucent.
+7. Optional panel extras (thumbnails, last-messages list): left out (answer 9).
+8. Three-button navigation: insets are taken from `systemBars()`, so the favourites, panel (`insetBottom`), dot button and hint
+   already respect a bottom navigation bar. Could not be run on the emulator (see worker notes).
