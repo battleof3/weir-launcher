@@ -20,7 +20,7 @@ See `README.md`. In short (`ANDROID_HOME=/opt/android-sdk` or `local.properties`
 
 * `./gradlew assembleDebug`, `test` and `lint` succeed (lint: 0 errors, about 30 warnings), also **offline** from a fresh
   `git clone` into `/tmp` with only `ANDROID_HOME` set.
-* 40+ unit tests (offline) cover: normalisation and index letters, natural and tie-break sort order, most-used order, list
+* 38 unit tests (offline) cover: normalisation and index letters, natural and tie-break sort order, most-used order, list
   sections / extra section / strip mapping, matching tiers, initials not matching, typo thresholds, ranking, the 50-result cap,
   the empty-query suggestion merge (sources, 15-minute and 14-day windows, de-duplication, trimming order), and the favourites
   reconcile rules (14-day memory, restore in place, single-activity migration, profile read failure).
