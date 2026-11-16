@@ -314,12 +314,35 @@ def build_entries(pkg, acts):
             log("entry_dropped_data_only")
             continue
         pub = [x for f in a["filters"] if not f["data"] for x in f["actions"] if x.startswith("android.settings.")]
+        if a["name"].rsplit(".", 1)[-1] in NEEDS_EXTRAS_CLASSES or any(x in NEEDS_EXTRAS_ACTIONS for x in actions_all):
+            log("entry_dropped_needs_extras")  # cannot be opened without a package / channel / rule id
+            continue
         entries[frag].append({
             "action": pub[0] if pub else None,
             "component": pkg + "/" + a["name"],
             "label": a["label"],
         })
     return entries, action_frag
+
+
+# Screens that only work with extras a launcher cannot supply (package name, channel id, rule id, listener
+# component): they open and close at once with a toast, so they are never entry points (round 3, criterion 23).
+NEEDS_EXTRAS_ACTIONS = {
+    "android.settings.CHANNEL_NOTIFICATION_SETTINGS",
+    "android.settings.APP_NOTIFICATION_SETTINGS",
+    "android.settings.APP_NOTIFICATION_BUBBLE_SETTINGS",
+    "android.settings.NOTIFICATION_LISTENER_DETAIL_SETTINGS",
+    "android.settings.ZEN_MODE_SCHEDULE_RULE_SETTINGS",
+    "android.settings.ZEN_MODE_EVENT_RULE_SETTINGS",
+}
+NEEDS_EXTRAS_CLASSES = {
+    "ChannelPanelActivity",
+    "Settings$AppNotificationSettingsActivity",
+    "Settings$AppBubbleNotificationSettingsActivity",
+    "Settings$NotificationAccessDetailsActivity",
+    "Settings$ZenModeScheduleRuleSettingsActivity",
+    "Settings$ZenModeEventRuleSettingsActivity",
+}
 
 
 # ----------------------------------------------------------------------------- preference xml

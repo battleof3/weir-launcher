@@ -1,0 +1,70 @@
+0 About phone |resolve com.android.settings/.Settings$MyDeviceInfoActivity | com.android.settings/.Settings$MyDeviceInfoActivity 
+1 SIM lock settings |COMP  | com.android.settings/.Settings$IccLockSettingsActivity 
+2 Display |resolve com.android.settings/.Settings$DisplaySettingsActivity | com.android.settings/.Settings$DisplaySettingsActivity 
+3 Wi‑Fi settings |COMP  | com.android.settings/.Settings$WifiAPITestActivity 
+4 Wi‑Fi preferences |resolve com.android.settings/.Settings$ConfigureWifiSettingsActivity | com.android.settings/.Settings$ConfigureWifiSettingsActivity 
+5 Wi‑Fi hotspot |COMP  | com.android.settings/.Settings$WifiTetherSettingsActivity 
+6 Multiple users |resolve com.android.settings/.Settings$UserSettingsActivity | com.android.settings/.Settings$UserSettingsActivity 
+7 Text-to-speech output |COMP  | com.android.settings/.Settings$TextToSpeechSettingsActivity 
+8 System |COMP  | com.android.settings/.Settings$SystemDashboardActivity 
+9 Media |resolve com.android.settings/.Settings$MediaControlsSettingsActivity | com.android.settings/.Settings$MediaControlsSettingsActivity 
+10 Security |resolve com.android.settings/.Settings$SecurityDashboardActivity | com.google.android.permissioncontroller/com.android.permissioncontroller.safetycenter.ui.SafetyCenterActivity 
+11 More security settings |COMP  | com.android.settings/.Settings$MoreSecurityPrivacySettingsActivity 
+12 More security & privacy |resolve com.android.settings/.Settings$MoreSecurityPrivacySettingsActivity | com.android.settings/.Settings$MoreSecurityPrivacySettingsActivity 
+13 Advanced memory protection beta |resolve com.android.settings/.Settings$MemtagPageActivity | com.android.settings/.Settings$MemtagPageActivity 
+14 Lock screen |resolve com.android.settings/.Settings$LockScreenSettingsActivity | com.android.settings/.Settings$LockScreenSettingsActivity 
+15 Regional preferences |resolve com.android.settings/.Settings$RegionalPreferencesActivity | com.android.settings/.Settings$RegionalPreferencesActivity 
+16 Privacy |resolve com.android.settings/.Settings$PrivacyDashboardActivity | com.google.android.permissioncontroller/com.android.permissioncontroller.safetycenter.ui.SafetyCenterActivity 
+17 Controls |resolve com.google.android.permissioncontroller/com.android.permissioncontroller.safetycenter.ui.SafetyCenterActivity | com.google.android.permissioncontroller/com.android.permissioncontroller.safetycenter.ui.SafetyCenterActivity 
+18 Sound & vibration |resolve com.android.settings/.Settings$SoundSettingsActivity | com.android.settings/.Settings$SoundSettingsActivity 
+19 Notifications |resolve com.android.settings/.Settings$ConfigureNotificationSettingsActivity | com.android.settings/.Settings$ConfigureNotificationSettingsActivity 
+20 Do Not Disturb |resolve com.android.settings/.Settings$ZenModeSettingsActivity | com.android.settings/.Settings$ZenModeSettingsActivity 
+21 Schedules |resolve com.android.settings/.Settings$ZenModeAutomationSettingsActivity | com.android.settings/.Settings$ZenModeAutomationSettingsActivity 
+22 Contactless payments |resolve com.android.settings/.Settings$PaymentSettingsActivity | com.google.android.apps.nexuslauncher/.NexusLauncherActivity 
+23 Internet |resolve com.android.settings/.Settings$NetworkProviderSettingsActivity | com.android.settings/.Settings$NetworkProviderSettingsActivity 
+24 Network & internet |resolve com.android.settings/.Settings$NetworkDashboardActivity | com.android.settings/.Settings$NetworkDashboardActivity 
+25 Hotspot & tethering |resolve com.android.settings/.Settings$TetherSettingsActivity | com.android.settings/.Settings$TetherSettingsActivity 
+26 Satellite Messaging |COMP No activity found | com.google.android.apps.nexuslauncher/.NexusLauncherActivity 
+27 Mobile network |resolve com.android.settings/.Settings$MobileNetworkActivity | com.android.settings/.Settings$MobileNetworkActivity 
+28 Developer options |resolve com.android.settings/.development.DevelopmentSettingsDisabledActivity | com.google.android.apps.nexuslauncher/.NexusLauncherActivity 
+29 Location services |resolve com.android.settings/.Settings$ScanningSettingsActivity | com.android.settings/.Settings$ScanningSettingsActivity 
+30 Location |resolve com.android.settings/.Settings$LocationSettingsActivity | com.android.settings/.Settings$LocationSettingsActivity 
+31 Languages |resolve com.android.settings/.Settings$LocalePickerActivity | com.android.settings/.Settings$LocalePickerActivity 
+32 Languages |resolve com.android.settings/.Settings$LanguageSettingsActivity | com.android.settings/.Settings$LanguageSettingsActivity 
+33 Languages & input |resolve com.android.settings/.Settings$LanguageSettingsActivity | com.android.settings/.Settings$LanguageSettingsActivity 
+34 Spell checker |COMP  | com.android.settings/.Settings$SpellCheckersSettingsActivity 
+35 Physical keyboard |resolve com.android.settings/.Settings$PhysicalKeyboardActivity | com.android.settings/.Settings$PhysicalKeyboardActivity 
+36 Keyboard |COMP  | com.android.settings/.Settings$KeyboardSettingsActivity 
+37 Settings |resolve com.android.settings/.homepage.SettingsHomepageActivity | com.android.settings/.homepage.SettingsHomepageActivity 
+38 Press & hold power button |resolve com.android.settings/.Settings$PowerMenuSettingsActivity | com.android.settings/.Settings$PowerMenuSettingsActivity 
+39 One-handed mode |resolve com.android.settings/.Settings$OneHandedSettingsActivity | com.android.settings/.Settings$OneHandedSettingsActivity 
+40 Gesture Navigation Sensitivity |COMP  | com.android.settings/.Settings$GestureNavigationSettingsActivity 
+41 Button navigation |COMP  | com.android.settings/.Settings$ButtonNavigationSettingsActivity 
+42 Battery |COMP  | com.android.settings/.Settings$PowerUsageSummaryActivity 
+43 Battery Saver |resolve com.android.settings/.Settings$BatterySaverSettingsActivity | com.android.settings/.Settings$BatterySaverSettingsActivity 
+44 Screen saver |resolve com.android.settings/.Settings$DreamSettingsActivity | com.android.settings/.Settings$DreamSettingsActivity 
+45 Auto-rotate screen |resolve com.android.settings/.Settings$SmartAutoRotateSettingsActivity | com.android.settings/.Settings$SmartAutoRotateSettingsActivity 
+46 Night Light |COMP No activity found | com.google.android.apps.nexuslauncher/.NexusLauncherActivity 
+47 Adaptive brightness |resolve com.android.settings/.Settings$AdaptiveBrightnessActivity | com.android.settings/.Settings$AdaptiveBrightnessActivity 
+48 Dark theme |resolve com.android.settings/.Settings$DarkThemeSettingsActivity | com.android.settings/.Settings$DarkThemeSettingsActivity 
+49 Storage |resolve com.android.settings/.Settings$StorageDashboardActivity | com.android.settings/.Settings$StorageDashboardActivity 
+50 Date & time |resolve com.android.settings/.Settings$DateTimeSettingsActivity | com.android.settings/.Settings$DateTimeSettingsActivity 
+51 Data usage |resolve com.android.settings/.Settings$DataUsageSummaryActivity | com.android.settings/.Settings$DataUsageSummaryActivity 
+52 NFC |resolve com.android.settings/.Settings$NfcSettingsActivity | com.android.settings/.Settings$NfcSettingsActivity 
+53 Connected devices |resolve com.android.settings/.Settings$ConnectedDeviceDashboardActivity | com.android.settings/.Settings$ConnectedDeviceDashboardActivity 
+54 Connection preferences |COMP  | com.android.settings/.Settings$AdvancedConnectedDeviceActivity 
+55 Fingerprint |resolve com.android.settings/.Settings$FingerprintSettingsActivity | com.android.settings/.password.ChooseLockGeneric 
+56 Face Unlock |resolve com.android.settings/.Settings$FaceSettingsActivity | com.google.android.apps.nexuslauncher/.NexusLauncherActivity 
+57 Backup |COMP  | com.android.settings/.Settings$PrivacySettingsActivity 
+58 Apps |COMP  | com.android.settings/.Settings$AppDashboardActivity 
+59 Opening links |resolve com.android.settings/.Settings$ManageDomainUrlsActivity | com.android.settings/.Settings$ManageDomainUrlsActivity 
+60 Digital assistant app |resolve com.android.settings/.Settings$ManageAssistActivity | com.android.settings/.Settings$ManageAssistActivity 
+61 Passwords & accounts |resolve com.android.settings/.Settings$AccountDashboardActivity | com.android.settings/.Settings$AccountDashboardActivity 
+62 Accessibility |resolve com.android.settings/.Settings$AccessibilitySettingsActivity | com.android.settings/.Settings$AccessibilitySettingsActivity 
+63 Extra dim |resolve com.android.settings/.Settings$ReduceBrightColorsSettingsActivity | com.android.settings/.Settings$ReduceBrightColorsSettingsActivity 
+64 Color correction |COMP  | com.android.settings/.Settings$AccessibilityDaltonizerSettingsActivity 
+65 Display size and text |resolve com.android.settings/.Settings$TextReadingSettingsActivity | com.android.settings/.Settings$TextReadingSettingsActivity 
+66 Color contrast |COMP No activity found | com.google.android.apps.nexuslauncher/.NexusLauncherActivity 
+67 Color and motion |resolve com.android.settings/.Settings$ColorAndMotionActivity | com.android.settings/.Settings$ColorAndMotionActivity 
+68 Caption preferences |resolve com.android.settings/.Settings$CaptioningSettingsActivity | com.android.settings/.Settings$CaptioningSettingsActivity 
+69 Vision Settings |resolve com.android.settings/.accessibility.AccessibilitySettingsForSetupWizardActivity | com.android.settings/.homepage.DeepLinkHomepageActivity 
