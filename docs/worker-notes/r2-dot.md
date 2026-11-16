@@ -1,0 +1,7 @@
+# r2-dot worker notes
+1. Crit. 17: DotGestures.kt delays the early-long-press run by 120 ms; verified in a screen recording (search icon with halo on the button, then search). docs/screenshots/r2-dot-early-longpress-flash.png.
+2. Fling: ReleaseSpeed (DotGestures.kt) + DotButton feeds it; tests in GestureRecognizerTest. Emulator: 50 px in 80 ms and in 300 ms (167 px/s) both ran swipe up: r2-dot-fling-commit.png.
+3. Halos: effects view below menu/picker, fadeOutNow() on execute. r2-dot-menu-no-halo-over-rows.png shows the menu with no halo/disc over rows. Decision in DECISIONS.md.
+4. A11y labels: DotMenuPanel, DotPicker, DotResolver, string dot_work_label. Not verified with TalkBack (code only; no work profile on this emulator).
+5. Density: after `wm density 500` the button rescaled without process restart (r2-dot-density500.png). Strip letters and favourite rows are HomeActivity's: it must re-create/re-measure them in onConfigurationChanged (the strip looked unscaled in the shot). I added one line in HomeActivity.onConfigurationChanged: dot.onConfigurationChanged().
+Not verified: 3-button/gesture nav on this headless emulator draws no navigation bar (overlays enabled, screenshots r2-dot-3button-nav.png / gesture-nav.png show the same layout); inset logic untouched. Note: ./gradlew cannot fetch the wrapper distribution through the proxy (403 on redirect); `gradle` (8.14.3) was used instead.

@@ -156,6 +156,8 @@ class GestureRecognizerTest {
     @Test fun earlyLongPressDecidedOnRelease() { // criterion 17
         assign(Gesture.TAP, Gesture.LONG_PRESS)
         down(); env.advance(220); r.onUp(0f, 0f, 0f)
+        assertEquals(listOf("tick", "halo:soft", "preview:long_press"), out.log) // the flash is seen first
+        env.advance(DotTiming.EARLY_RUN_DELAY_MS)
         assertEquals(listOf("tick", "halo:soft", "preview:long_press", "run:long_press"), out.log)
         env.advance(500)
         assertEquals("preview:normal", out.log.last())
@@ -349,5 +351,27 @@ class GestureRecognizerTest {
         assertEquals(300L, DotTiming.LONG_PRESS_REGISTERED_MS)
         assertEquals(1300L, DotTiming.HOLD_FOR_MENU_MS)
         assertEquals(3f, DotTiming.COMMIT_SLOPS)
+    }
+
+    @Test fun releaseSpeedIgnoresEarlierSlowPart() {
+        val v = ReleaseSpeed()
+        v.add(0, 0f, 0f); v.add(500, 0f, -5f); v.add(1000, 0f, -10f)   // slow start: 10 px/s
+        v.add(1060, 0f, -30f); v.add(1100, 0f, -50f)                    // last 100 ms: 40 px in 100 ms
+        assertEquals(400f, v.speed(), 1f)
+    }
+
+    @Test fun releaseSpeedOfShortFlickIsAboveMinimum() {
+        val v = ReleaseSpeed()
+        for (i in 0..5) v.add(i * 20L, 0f, -i * 10f)  // 50 px in 100 ms = 500 px/s
+        assertTrue(v.speed() > 125f)
+        assertEquals(0f, ReleaseSpeed().speed(), 0f)
+    }
+
+    @Test fun shortFlickAboveMinimumCommits() {
+        assign(Gesture.TAP, Gesture.SWIPE_UP)
+        down(); r.onMove(0f, -10f); r.onMove(0f, -25f); r.onMove(0f, -50f)
+        env.advance(80)
+        r.onUp(0f, -50f, 160f) // 2.5 slops, above the 100 px/s minimum of this test config
+        assertEquals(listOf("run:swipe_up"), out.runs())
     }
 }

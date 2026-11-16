@@ -43,8 +43,38 @@ object DotTiming {
     const val PREVIEW_HOLD_AFTER_RELEASE_MS = 350L
     /** Flash of the action icon for tap, double tap and early long press (§8). */
     const val FLASH_MS = 450L
+    /** Early long press: the action starts this long after the release so that the icon flash is seen (§8). */
+    const val EARLY_RUN_DELAY_MS = 120L
     /** A tap reported within this long after a swipe ran is ignored (§3). */
     const val SWIPE_TAP_SUPPRESS_MS = 400L
+}
+
+/**
+ * Release speed over the final window of a gesture (spec 05 §4): the average speed between the oldest sample no more
+ * than [windowMs] before the last one and the last sample, so earlier slow movement does not dilute a flick.
+ */
+class ReleaseSpeed(private val windowMs: Long = 100L) {
+    private val t = LongArray(CAP); private val x = FloatArray(CAP); private val y = FloatArray(CAP)
+    private var n = 0
+
+    fun clear() { n = 0 }
+
+    fun add(time: Long, px: Float, py: Float) {
+        if (n == CAP) { System.arraycopy(t, 1, t, 0, CAP - 1); System.arraycopy(x, 1, x, 0, CAP - 1); System.arraycopy(y, 1, y, 0, CAP - 1); n-- }
+        t[n] = time; x[n] = px; y[n] = py; n++
+    }
+
+    /** Speed in px/s; 0 with fewer than two samples. */
+    fun speed(): Float {
+        if (n < 2) return 0f
+        val last = n - 1
+        var first = last - 1
+        while (first > 0 && t[last] - t[first - 1] <= windowMs) first--
+        val dt = (t[last] - t[first]).coerceAtLeast(1L)
+        return hypot(x[last] - x[first], y[last] - y[first]) * 1000f / dt
+    }
+
+    private companion object { const val CAP = 64 }
 }
 
 /** Platform values the recogniser needs; injected so that the state machine is a pure, testable class. */
@@ -169,7 +199,7 @@ class DotGestureRecognizer(
                 dropPendingTap()
                 out.tick(); out.halo(false)
                 setPreview(Gesture.LONG_PRESS, flash = true)
-                out.run(Gesture.LONG_PRESS)
+                env.post(DotTiming.EARLY_RUN_DELAY_MS) { out.run(Gesture.LONG_PRESS) }
                 return
             }
             else -> { onTap(); return }

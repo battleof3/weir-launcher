@@ -23,6 +23,7 @@ class DotEffectsView(context: Context) : View(context) {
     private class Halo(val cx: Float, val cy: Float, val inner: Float, val strength: HaloStrength) { var p = 0f }
 
     private val halos = ArrayList<Halo>()
+    private val running = ArrayList<android.animation.Animator>()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     init {
@@ -34,16 +35,27 @@ class DotEffectsView(context: Context) : View(context) {
     fun halo(cx: Float, cy: Float, inner: Float, strength: HaloStrength) {
         val h = Halo(cx, cy, inner, strength)
         halos.add(h)
+        animate().cancel(); alpha = 1f
         ValueAnimator.ofFloat(0f, 1f).apply {
+            running.add(this)
             duration = strength.durationMs
             interpolator = null // linear time; the curves are applied in onDraw
             addUpdateListener { h.p = it.animatedValue as Float; invalidate() }
             addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(a: android.animation.Animator) { halos.remove(h); invalidate() }
+                override fun onAnimationEnd(a: android.animation.Animator) { halos.remove(h); running.remove(a); invalidate() }
             })
             start()
         }
     }
+
+    /** Ends all running halos quickly (about 80 ms), e.g. when the action's screen opens. */
+    fun fadeOutNow() {
+        if (halos.isEmpty()) return
+        animate().cancel()
+        animate().alpha(0f).setDuration(80).withEndAction { clearHalos(); alpha = 1f }.start()
+    }
+
+    fun clearHalos() { for (a in running.toList()) a.cancel(); halos.clear(); invalidate() }
 
     override fun onDraw(c: Canvas) {
         for (h in halos) {

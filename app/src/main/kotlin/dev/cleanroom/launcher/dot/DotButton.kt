@@ -81,11 +81,12 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
 
     private val face = Face(context)
     private var tracker: VelocityTracker? = null
+    private val releaseSpeed = ReleaseSpeed()
     private var shaker: ObjectAnimator? = null
 
     /** Drawn diameter and touch size. */
-    val faceSize = dpi(52f)
-    val touchSize = dpi(56f)
+    val faceSize get() = dpi(52f)
+    val touchSize get() = dpi(56f)
     /** Inner radius of the halos: 85% of the button's radius (spec 05 §7). */
     val haloInnerRadius get() = 0.85f * faceSize / 2f
 
@@ -94,6 +95,13 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
         isClickable = true; isFocusable = true
         addView(face, LayoutParams(faceSize, faceSize, android.view.Gravity.CENTER))
         contentDescription = context.getString(R.string.dot_label_unset)
+    }
+
+    /** Display size or font scale changed: take the new density into account (sizes are read live). */
+    fun onDensityChanged() {
+        (face.layoutParams as LayoutParams).apply { width = faceSize; height = faceSize }
+        face.elevation = dp(4f)
+        requestLayout(); face.requestLayout(); face.invalidate()
     }
 
     override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(touchSize, touchSize).also {
@@ -130,14 +138,15 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
                 parent?.requestDisallowInterceptTouchEvent(true)
                 tracker?.recycle()
                 tracker = VelocityTracker.obtain().also { it.addMovement(e) }
+                releaseSpeed.clear(); addSamples(e)
                 face.pressed(true)
                 recogniser.onDown(e.rawX, e.rawY)
             }
-            MotionEvent.ACTION_MOVE -> { tracker?.addMovement(e); recogniser.onMove(e.rawX, e.rawY) }
+            MotionEvent.ACTION_MOVE -> { tracker?.addMovement(e); addSamples(e); recogniser.onMove(e.rawX, e.rawY) }
             MotionEvent.ACTION_UP -> {
-                tracker?.addMovement(e)
+                tracker?.addMovement(e); addSamples(e)
                 tracker?.computeCurrentVelocity(1000)
-                val speed = hypot(tracker?.xVelocity ?: 0f, tracker?.yVelocity ?: 0f)
+                val speed = maxOf(hypot(tracker?.xVelocity ?: 0f, tracker?.yVelocity ?: 0f), releaseSpeed.speed())
                 face.pressed(false)
                 recogniser.onUp(e.rawX, e.rawY, speed)
                 tracker?.recycle(); tracker = null
@@ -149,6 +158,11 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
             }
         }
         return true
+    }
+
+    private fun addSamples(e: MotionEvent) {
+        for (i in 0 until e.historySize) releaseSpeed.add(e.getHistoricalEventTime(i), e.getHistoricalX(i), e.getHistoricalY(i))
+        releaseSpeed.add(e.eventTime, e.x, e.y)
     }
 
     /** Screen-reader activation (and any other synthesised click) runs the tap action. */

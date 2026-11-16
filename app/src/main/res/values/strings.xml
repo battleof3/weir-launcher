@@ -106,6 +106,7 @@
     <string name="dot_b_camera">Open camera</string>
     <string name="dot_b_quick">Open quick settings</string>
     <string name="dot_b_settings">Open launcher settings</string>
+    <string name="dot_work_label">%1$s, work profile</string>
     <string name="dot_not_set">Not set</string>
     <string name="dot_hide_button">Hide the button</string>
     <string name="dot_hide_note">Turn it back on in the launcher settings.</string>

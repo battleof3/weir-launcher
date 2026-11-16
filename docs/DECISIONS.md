@@ -161,3 +161,9 @@ Dated entries for choices where the spec left room. Criterion numbers refer to t
 6. The search panel's menu button opens launcher settings with `EXTRA_SHOW_SEARCH_GROUP`; the settings screen scrolls so the Search group header is at the top (clamped to the end of the scroll range, so the group sits at the bottom).
 7. "Show N more" uses the chevron-down drawable (`ic_dot_chevron`), not the three-dot icon (kept only for the panel's menu button).
 8. 3-button navigation: the bottom inset already feeds the search panel padding (`bars` max IME); the emulator does not draw a bar even with the overlay enabled (headless), so this is verified by code reading only.
+## 2026-11-16 Round 2 – dot button
+1. Early long press: the action starts 120 ms after the release (DotTiming.EARLY_RUN_DELAY_MS) so the icon flash is visible; tick and soft halo still play at release.
+2. Swipe commit by speed uses the average speed over the final 100 ms of samples (ReleaseSpeed, incl. historical points), or the VelocityTracker value if higher; either above the platform minimum fling velocity commits.
+3. Halo view now sits below the options menu and picker; it fades out within 80 ms when an assigned action starts. Answer 6: the menu panel stays on top of the button/halo; the panel opening is the feedback.
+4. Spoken labels: menu rows are "Gesture, Action" (also for assigned rows); work-profile copies add ", work profile" (string dot_work_label) in picker rows, menu rows and custom actions.
+5. Display size: DotButton sizes are read live; DotController.onConfigurationChanged() re-applies sizes and margins (called from HomeActivity.onConfigurationChanged).
