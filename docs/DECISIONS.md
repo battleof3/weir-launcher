@@ -130,3 +130,24 @@ Dated entries for choices where the spec left room. Criterion numbers refer to t
 - Slower sources debounce 150 ms; settings search is immediate. With matching apps no optional app-store row at the end.
 - Permission "refused permanently": an instant answer without rationale goes to app details; else the next tap does.
 - Notification hint: one-time, on Home, never returns once dismissed or acted on (06 §1 item 7 choice).
+
+## 2026-11-16 Round 2 – task 001 and cross-cutting
+
+1. Status-bar icons over a light wallpaper: the platform colour hints (and the overall colours) describe the whole picture, and
+   reading the pixels needs READ_EXTERNAL_STORAGE (denied), so the top strip cannot be measured. On the QA wallpaper the colours are
+   dark overall while the top is near white. Decision: icons are dark when the hint says dark text or the weighted luminance of the
+   wallpaper colours is >= 0.5 (`WallpaperTone`); otherwise white icons sit on a soft top scrim (black 45% to transparent over the
+   status-bar height + 24 dp, Home only). Over a dark top the scrim is invisible; over a light top it makes the icons legible.
+2. Grey veil: not reproduced (stress run: list open/close and Home pressed during fades, settings launched during a fade; dark
+   area stayed RGB 15,15,25). Defence: `settle()` cancels the list, Home and search fades and sets alpha/visibility from the current
+   mode on onStop, onResume, onNewIntent and window focus.
+3. Cold start: favourites and strip are revealed together with one 150 ms fade once favourites and the full entry list are
+   ready; after a 600 ms grace time whatever is ready is shown (never later than the old behaviour plus the grace time).
+4. Han characters: platform ICU only offers the Chinese reading (Han-Latin); no general Japanese solution without a large
+   dictionary. Behaviour kept ("東京" files under D). Question 11 added to QUESTIONS.md.
+5. Hint with unavailable favourites: the hint shows whenever no favourite is on Home (none saved, or all saved ones temporarily
+   unavailable). It is only text; stored favourites are untouched and return in place. While the entry list is still loading the
+   hint stays hidden, so it cannot flash on cold start.
+6. Display size / font size change: HomeActivity still handles the configuration itself but calls `recreate()` when density or font
+   scale changes, restoring the open list (section) or search (query). Reorder screen and menus close. The dot button is rebuilt
+   with the Activity (r2-dot may add its own handling inside dot/).

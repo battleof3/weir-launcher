@@ -67,6 +67,7 @@ import dev.cleanroom.launcher.ui.SearchAdapter
 import dev.cleanroom.launcher.ui.SearchPanel
 import dev.cleanroom.launcher.ui.SheetActions
 import dev.cleanroom.launcher.ui.Source
+import dev.cleanroom.launcher.ui.WallpaperTone
 import dev.cleanroom.launcher.ui.dp
 import dev.cleanroom.launcher.ui.dpi
 import kotlinx.coroutines.flow.filterNotNull
@@ -94,6 +95,11 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private var quick: List<AppEntry>? = null
     private var stripPinned = false // strip keeps the user's own letter emphasised until the list is scrolled by hand
     private var wallpaperLight = false
+    private var revealed = false // Home's content (favourites and strip) may be shown: both are ready, or the grace time ran out
+    private var revealedOnce = false
+    private var revealing = false
+    private var lastDensity = 0
+    private var lastFontScale = 0f
 
     private var settings = Settings()
     private var entries: List<AppEntry> = emptyList()
@@ -109,6 +115,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     private lateinit var root: RootLayout
     private lateinit var homeLayer: FrameLayout
+    private lateinit var topScrim: View
     private lateinit var favs: RecyclerView
     private lateinit var hint: TextView
     private lateinit var listLayer: FrameLayout
@@ -140,6 +147,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         app = application as LauncherApp
+        lastDensity = resources.configuration.densityDpi; lastFontScale = resources.configuration.fontScale
         WindowCompat.setDecorFitsSystemWindows(window, false)
         if (Build.VERSION.SDK_INT >= 28) window.attributes.layoutInDisplayCutoutMode =
             WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
@@ -167,6 +175,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         lifecycleScope.launch { app.repo.quickFavourites.filterNotNull().collect { quick = it; refreshFavourites(); checkReady() } }
         lifecycleScope.launch { app.repo.entries.filterNotNull().collect { entries = it; entriesLoaded = true; onEntriesChanged() } }
         initWallpaperHint()
+        // One build-up step: favourites and strip appear together; after the grace time whatever is ready is shown.
+        root.postDelayed({ revealed = true; updateScrubberVisibility() }, REVEAL_GRACE_MS)
         lifecycleScope.launch { app.dot.state.filterNotNull().collect { dot.onAssignments(it) } }
         app.onDotPackageTouched = { dot.onPackageTouched(it) }
         if (intent.getBooleanExtra(Intents.EXTRA_OPEN_DOT_MENU, false)) openDotMenuFromIntent(intent)
@@ -206,6 +216,11 @@ class HomeActivity : ComponentActivity(), SearchHost {
             visibility = View.INVISIBLE // until settings and favourites are loaded
         }
         root.addView(homeLayer, FrameLayout.LayoutParams(-1, -1))
+        topScrim = View(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x73000000, 0x00000000))
+            isClickable = false
+        }
+        root.addView(topScrim, FrameLayout.LayoutParams(-1, dpi(48f), Gravity.TOP))
 
         listAdapter = AppListAdapter(app.icons, callbacks, getDrawable(R.drawable.ic_settings)!!, "…", ::previewFor)
         listRv = RecyclerView(this).apply {
@@ -324,12 +339,29 @@ class HomeActivity : ComponentActivity(), SearchHost {
         ready = true
         updateScrubberVisibility()
         maybePromptHome()
+        tryRestore()
+    }
+
+    /** After a display-size change the Activity is recreated; the list or search that was open comes back (item 6). */
+    private fun tryRestore() {
+        val r = pendingRestore ?: return
+        if (!ready || !entriesLoaded) return
+        pendingRestore = null
+        if (r.search != null) openSearch(r.search)
+        else if (r.stripIndex >= 1) { showList(false); scrollListTo(r.stripIndex, jump = true); scrubber.highlightIndex = r.stripIndex; stripPinned = true }
+        else if (r.stripIndex == 0) showList(false)
+        settle()
     }
 
     private fun updateScrubberVisibility() {
         // Nothing on the strip until its letters are known; Home's content is fully hidden under search and reorder.
-        scrubber.visibility = if (ready && entriesLoaded && mode != Mode.SEARCH && !reorderShown) View.VISIBLE else View.GONE
-        val homeVisible = ready && mode != Mode.SEARCH && !reorderShown
+        scrubber.visibility = if (ready && revealed && entriesLoaded && mode != Mode.SEARCH && !reorderShown) View.VISIBLE else View.GONE
+        revealed = revealed || (ready && entriesLoaded)
+        val homeVisible = ready && revealed && mode != Mode.SEARCH && !reorderShown
+        if (homeVisible && !revealedOnce) {
+            revealedOnce = true
+            if (!listShown) fadeInHome()
+        }
         homeLayer.visibility = if (homeVisible) View.VISIBLE else View.INVISIBLE
         homeLayer.importantForAccessibility =
             if (homeVisible) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
@@ -338,17 +370,46 @@ class HomeActivity : ComponentActivity(), SearchHost {
         updateHint()
     }
 
+    private fun fadeInHome() {
+        revealing = true
+        homeLayer.alpha = 0f; scrubber.alpha = 0f
+        scrubber.animate().alpha(1f).setDuration(REVEAL_FADE_MS).start()
+        homeLayer.animate().alpha(1f).setDuration(REVEAL_FADE_MS).withEndAction { revealing = false }.start()
+    }
+
+    /**
+     * Puts every fade-driven view into the state its mode implies. Run when Home comes back (resume, new intent, focus)
+     * and when the Activity stops, so a fade cut short by a launch can never leave a veil behind (item 2).
+     */
+    private fun settle() {
+        if (!::searchPanel.isInitialized || revealing) return
+        listLayer.animate().cancel(); homeLayer.animate().cancel(); searchPanel.animate().cancel()
+        listLayer.alpha = if (listShown) 1f else 0f
+        listLayer.visibility = if (listShown) View.VISIBLE else View.INVISIBLE
+        homeLayer.alpha = if (listShown) 0f else 1f
+        scrubber.alpha = 1f
+        val searching = mode == Mode.SEARCH
+        searchPanel.alpha = 1f
+        searchPanel.visibility = if (searching) View.VISIBLE else View.GONE
+        updateScrubberVisibility()
+    }
+
     /** Dark status-bar icons when the wallpaper asks for dark text and Home itself is showing. */
     private fun updateBarAppearance() {
         val light = wallpaperLight && mode == Mode.HOME && !listShown && !reorderShown
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = light
+        // White icons need a soft darkening behind them unless the wallpaper is known to be dark at the top (DECISIONS r2 #1).
+        if (::topScrim.isInitialized) topScrim.visibility = if (!light && mode == Mode.HOME && !listShown && !reorderShown) View.VISIBLE else View.GONE
     }
 
     private fun initWallpaperHint() {
-        if (Build.VERSION.SDK_INT < 31) return // colour hints are public from Android 12
+        if (Build.VERSION.SDK_INT < 27) return // WallpaperColors are public from Android 8.1
         val wm = getSystemService(android.app.WallpaperManager::class.java) ?: return
         fun read(c: android.app.WallpaperColors?) {
-            wallpaperLight = c != null && c.colorHints and android.app.WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0
+            wallpaperLight = c != null && WallpaperTone.isLight(
+                Build.VERSION.SDK_INT >= 31 && c.colorHints and android.app.WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0,
+                c.primaryColor.toArgb(), c.secondaryColor?.toArgb(), c.tertiaryColor?.toArgb(),
+            )
             updateBarAppearance()
         }
         try {
@@ -388,6 +449,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         updateScrubberVisibility()
         dot.onEntriesChanged()
         refreshListModel(snapshot = false)
+        tryRestore()
         if (mode == Mode.SEARCH) refreshSearch(searchPanel.field.text.toString())
         // Rows that were showing a placeholder (or a just-evicted icon) draw again and reload it; warm the rest.
         for (rv in listOf(favs, listRv, searchPanel.results)) for (i in 0 until rv.childCount) rv.getChildAt(i).invalidate()
@@ -398,7 +460,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val byKey = (if (entriesLoaded) entries else quick ?: emptyList()).associateBy { it.key }
         visibleFavs = storedFavs.mapNotNull { byKey[it.key] }
         favAdapter.submit(visibleFavs)
-        hint.visibility = if (favsLoaded && storedFavs.isEmpty()) View.VISIBLE else View.GONE
+        // Shown when no favourite is on Home: none saved, or all saved ones are temporarily unavailable (DECISIONS r2 #5).
+        hint.visibility = if (favsLoaded && visibleFavs.isEmpty() && (storedFavs.isEmpty() || entriesLoaded)) View.VISIBLE else View.GONE
         layoutFavs()
     }
 
@@ -425,6 +488,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         }
         notifHint.requestLayout()
         scrubber.insetTop = bars.top
+        topScrim.layoutParams.height = bars.top + dpi(24f); topScrim.requestLayout()
         scrubber.insetBottom = bars.bottom
         dot.applyInsets(bars, settings.stripLeft)
         scrubber.extraBottom = if (settings.dotShown) dot.bandReserve else 0
@@ -713,6 +777,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             notifPanel.close()
             if (reorderShown || mode != Mode.HOME || listShown) resetToHome(animate = false)
             else favs.smoothScrollToPosition(0)
+            settle()
         }
     }
 
@@ -730,6 +795,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     override fun onStop() {
         super.onStop()
+        settle()
         sheet?.dismiss()
         notifPanel.close()
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) { }
@@ -744,8 +810,23 @@ class HomeActivity : ComponentActivity(), SearchHost {
         super.onDestroy()
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) settle()
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        if (newConfig.densityDpi != lastDensity || newConfig.fontScale != lastFontScale) {
+            // Display size or font size changed: every pixel size is derived from them, so rebuild the views (item 6).
+            pendingRestore = Restore(
+                if (mode == Mode.SEARCH) searchPanel.field.text.toString() else null,
+                if (listShown) scrubber.highlightIndex else -1,
+            )
+            lastDensity = newConfig.densityDpi; lastFontScale = newConfig.fontScale
+            recreate()
+            return
+        }
         hint.setText(R.string.favourites_hint)
         searchPanel.field.hint = getString(R.string.search_hint)
         layoutFavs()
@@ -851,6 +932,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     override fun onResume() {
         super.onResume()
+        settle()
         verifyAccess()
         applyPreviews()
         updateHint()
@@ -896,8 +978,13 @@ class HomeActivity : ComponentActivity(), SearchHost {
         return super.dispatchTouchEvent(ev)
     }
 
+    private class Restore(val search: String?, val stripIndex: Int)
+
     private companion object {
         const val SUGGESTED_FAVOURITES = 9
+        const val REVEAL_GRACE_MS = 600L
+        const val REVEAL_FADE_MS = 150L
+        var pendingRestore: Restore? = null
     }
 
 }
