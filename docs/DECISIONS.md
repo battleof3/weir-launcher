@@ -189,7 +189,7 @@ Dated entries for choices where the spec left room. Criterion numbers refer to t
    screen is shown, and the hint is marked as done. Otherwise the hint opens settings with the explanation as before.
    The settings toggle checks access at the tap too.
 6. Panel background: solid 0xFF262B32 with elevation (was 95 % alpha). The scrim behind stays translucent.
-7. Optional panel extras (thumbnails, last-messages list): left out (answer 9).
+7. Optional panel extras: the last-messages list is built and sits behind a launcher setting, off by default (answer 004 item 3, see Round 4 r4-notif); picture thumbnails are not built.
 8. Three-button navigation: insets are taken from `systemBars()`, so the favourites, panel (`insetBottom`), dot button and hint
    already respect a bottom navigation bar. Could not be run on the emulator (see worker notes).
 
@@ -239,20 +239,22 @@ Dated entries for choices where the spec left room. Criterion numbers refer to t
   resume, no endless loop. `onConnected` cancels the wait and clears `broken`; `onDisconnected` clears all previews at once. The
   settings screen reads `broken` when it is drawn and shows the row "Notifications are not reaching the launcher. Tap to open
   notification access."
-- **Last-messages list IS built (QA finding B).** The panel shows a conversation entry as the sender's name plus its last messages (the last
-  three are shown, each with sender). This is the optional extra of 06 §7 "What it lists" item 3 and was kept because it works and was accepted by QA.
-  STATUS must say "built", not "left out". Picture thumbnails are not built (answer 9: not needed now).
-- **Health row tap (QA finding C).** `NotificationAccess.openAccessScreen` falls back to the general notification-access list when the
-  detail screen cannot be started (ActivityNotFoundException, SecurityException, any other start failure) and also when the detail screen
-  ends within `DETAIL_MIN_LIFETIME_MS` = 2.5 s of being opened (the system closes it at once when the listener component is unusable;
-  detected through the result callback of `SettingsActivity`). Cost: a user who backs out of the detail screen in under 2.5 s also gets the
-  list; acceptable. Verified with the component disabled (`pm disable`): list opens. With a healthy listener the detail screen stays.
+- **Last-messages list (answer 004 item 3, replaces answer 002 item 9 for this list).** Built, as an optional setting "Show last messages of
+  conversations in the panel" (SettingsActivity, notifications group), default OFF. Off: a conversation is listed like any other notification
+  (title and text row, 06 §7 item 3). On: the entry shows the last three messages, each with its sender. Entry order is the same in both modes
+  (06 §5). Read when the panel binds an entry (the panel is built at open), so a change applies without restart. Picture thumbnails are not built.
+- **Health row tap and settings toggle flow (QA r4 FAIL 3).** The "detail screen ended within 2.5 s, so open the list" rule (`DETAIL_MIN_LIFETIME_MS`)
+  is removed: it also fired when the user declined by pressing Back quickly. `NotificationAccess.openAccessScreen` now decides beforehand:
+  if the listener component is disabled or not resolvable (`getComponentEnabledSetting`, `queryIntentServices`) it opens the general
+  notification-access list, otherwise the detail screen; the list is also used if starting the detail screen fails. Nothing observes what the user does on the
+  detail screen: a Back, quick or slow, returns to launcher settings with the toggle off and nothing else happens. Both the toggle flow and the health row use this check.
 - **Keyguard (06 §10.2).** Previews are hidden only while `KeyguardManager.isKeyguardLocked`. Home re-evaluates it in `onResume`, on
   window focus gain, on `ACTION_USER_PRESENT`/`SCREEN_OFF` (already) and by polling every 150 ms while the keyguard is still reported and
   the feature is on (the unlock animation can end without any broadcast reaching a stopped activity). `addKeyguardLockedStateListener`
   was tried and rejected: it needs a signature permission (SecurityException).
-- **Return to Home (06 §9.6).** Preview height changes animate only after Home has been resumed for 400 ms (`previewAnimOk`); while stopped
-  or just resumed, text and row height change in the same frame. Padding animation of the favourites follows the same flag.
+- **Return to Home (06 §9.6).** Preview height changes animate only after Home has been resumed for 400 ms (`previewAnimOk`) and only when the change
+  is not the first published snapshot of the process and not caused by the keyguard going away (see Round 4 r4-notif); otherwise text and row
+  height change in the same frame. Padding animation of the favourites follows the same flag.
 - **Dot menu row description (05 §6, §11).** "<gesture>, <assignment>"; "Not set" only when unassigned. The default text is now set
   before the resolver is asked (the resolver can answer synchronously from cache and its answer was overwritten: that was the regression).
 - **Picker (05 §11).** The shortcuts control says "Hide shortcuts" when open, "Show shortcuts" when closed, has a state description
@@ -331,3 +333,17 @@ Dated entries for choices where the spec left room. Criterion numbers refer to t
 4. **Picker shortcuts control:** the list is updated with DiffUtil instead of notifyDataSetChanged so the row and control
    keep their view (and accessibility focus); the control's label and state change at once (before shortcuts load) and the
    new state is announced.
+
+## Round 4 (r4-notif)
+
+- **Cold-start crash ("Called attach on a child which is not detached", QA r4 FAIL 5).** Cause: a preview change was sent to the favourites
+  list as `notifyItemChanged` while the item animator was still running the insert animation of the freshly added rows; the next layout pass
+  then got a holder from scrap that was no longer attached. Reproduced on the previous build in 7 of 70 and 1 of 60 cold starts (slow starts right after install are worst);
+  with the item animator removed it did not occur (0 of 50), with the fix 0 of 200 (r4-notif.md). Fix: rows that are on screen are updated in place
+  (`AppRowView.setPreview`, no adapter notification; the rows below follow when the row's own height changes); `notifyItemChanged` is only the
+  fallback for rows not on screen or while adapter updates are pending. `PreviewItemAnimator` turns change animations off and does not
+  animate the moves of other rows for such a fallback change. The letter-strip inset change no longer uses `notifyDataSetChanged`.
+- **No clipped or overlapping preview rows (QA r4 N1, N2, round 3 issue 3).** The platform's move animation of the rows below (120 ms) lagged behind the
+  changed row (preview text over the next label). Preview changes now never go through it. A row grows smoothly (own 160 ms height animation, content
+  drawn clipped to the growing row) only when a preview arrives while Home is in front and has been for 400 ms. The first published snapshot after process start,
+  the end of the keyguard, and any change while Home is not (yet) settled are applied in one frame at full height.

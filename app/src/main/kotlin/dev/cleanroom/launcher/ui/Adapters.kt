@@ -3,6 +3,7 @@ package dev.cleanroom.launcher.ui
 import android.graphics.drawable.Drawable
 import android.view.View
 import android.view.ViewGroup
+import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import dev.cleanroom.launcher.R
@@ -29,6 +30,51 @@ class RowCallbacks(
 )
 
 private const val PREVIEW_PAYLOAD = "preview"
+private const val INSET_PAYLOAD = "inset"
+
+/**
+ * Item animator for the favourites and the app list. Rows animate their own height when a preview comes or goes
+ * (AppRowView), so the platform's move animation of the rows below must not run for such a change: it would leave them
+ * at their old positions while the changed row is already tall (the preview text then overlaps the next label).
+ * Change animations are off: they keep two holders for one position, which raced with notifyDataSetChanged and
+ * crashed the layout ("Called attach on a child which is not detached", QA round 4).
+ */
+class PreviewItemAnimator : DefaultItemAnimator() {
+    private var suppressMoves = false
+
+    init { supportsChangeAnimations = false }
+
+    /** Moves caused by the next layout pass are applied at once. */
+    fun suppressMovesForNextLayout() { suppressMoves = true }
+    fun layoutDone() { suppressMoves = false }
+
+    override fun animateMove(holder: RecyclerView.ViewHolder, fromX: Int, fromY: Int, toX: Int, toY: Int): Boolean {
+        if (suppressMoves) { dispatchMoveFinished(holder); return false }
+        return super.animateMove(holder, fromX, fromY, toX, toY)
+    }
+}
+
+/** Keeps a reference to the list view so that preview changes can tell its animator about them. */
+private class PreviewHost {
+    private var rv: RecyclerView? = null
+    private val layoutListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> (rv?.itemAnimator as? PreviewItemAnimator)?.layoutDone() }
+    fun attach(v: RecyclerView) { rv = v; v.addOnLayoutChangeListener(layoutListener) }
+    fun detach(v: RecyclerView) { v.removeOnLayoutChangeListener(layoutListener); if (rv === v) rv = null }
+    fun previewsChanging() { (rv?.itemAnimator as? PreviewItemAnimator)?.suppressMovesForNextLayout() }
+
+    /**
+     * Changes the row at adapter position [i]. A row that is on screen is updated in place: no adapter notification, so
+     * the item animator is not involved (a notification while the animator was still running the rows' insert
+     * animation crashed the layout on cold start: "Called attach on a child which is not detached", QA round 4), and
+     * the rows below simply follow when the row's own height changes. Rows that are not on screen, and any change while
+     * adapter updates are still waiting for their layout pass, are rebound through [notify].
+     */
+    fun update(i: Int, direct: (RowHolder) -> Unit, notify: () -> Unit) {
+        val v = rv
+        val h = if (v != null && !v.hasPendingAdapterUpdates() && !v.isComputingLayout) v.findViewHolderForAdapterPosition(i) as? RowHolder else null
+        if (h != null) direct(h) else { previewsChanging(); notify() }
+    }
+}
 
 /** Hosts return false while the launcher is not in front: a change then applies at once, in one frame (06 §9.6). */
 typealias PreviewAnimation = () -> Boolean
@@ -49,17 +95,23 @@ class AppListAdapter(
 
     var animatePreviews: PreviewAnimation = { true }
     private val shown = HashMap<String, RowPreview?>()
+    private val host = PreviewHost()
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) = host.attach(recyclerView)
+    override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) = host.detach(recyclerView)
 
     /** Px kept free at each row's end for the letter strip's touch area (06 §6.5). */
     var endInset = 0
-        set(v) { if (field != v) { field = v; notifyDataSetChanged() } }
+        set(v) { if (field != v) { field = v; for (i in 0 until itemCount) host.update(i, { it.row.endInset = v }) { notifyItemChanged(i, INSET_PAYLOAD) } } }
 
     /** Redraws only the rows whose preview changed since the last call (06 §9.5). */
     fun refreshPreviews() {
         for (i in rows.indices) {
             val e = (rows[i] as? AppRow)?.entry ?: (rows[i] as? NewAppRow)?.entry ?: continue
             val p = previewFor(e)
-            if (shown[e.key.id] != p) { shown[e.key.id] = p; notifyItemChanged(i, PREVIEW_PAYLOAD) }
+            if (shown[e.key.id] != p) {
+                shown[e.key.id] = p
+                host.update(i, { it.row.setPreview(p, animate = animatePreviews()) }) { notifyItemChanged(i, PREVIEW_PAYLOAD) }
+            }
         }
     }
 
@@ -105,9 +157,10 @@ class AppListAdapter(
     })
 
     override fun onBindViewHolder(h: RowHolder, i: Int, payloads: MutableList<Any>) {
-        if (payloads.isNotEmpty() && payloads.all { it == PREVIEW_PAYLOAD }) {
+        if (payloads.isNotEmpty() && payloads.all { it == PREVIEW_PAYLOAD || it == INSET_PAYLOAD }) {
             val e = (rows[i] as? AppRow)?.entry ?: (rows[i] as? NewAppRow)?.entry ?: return
-            h.row.setPreview(previewFor(e), animate = animatePreviews())
+            h.row.endInset = endInset
+            if (PREVIEW_PAYLOAD in payloads) h.row.setPreview(previewFor(e), animate = animatePreviews())
         } else super.onBindViewHolder(h, i, payloads)
     }
 
@@ -145,10 +198,13 @@ class FavouritesAdapter(
 ) : RecyclerView.Adapter<RowHolder>() {
     var animatePreviews: PreviewAnimation = { true }
     private val shown = HashMap<String, RowPreview?>()
+    private val host = PreviewHost()
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) = host.attach(recyclerView)
+    override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) = host.detach(recyclerView)
 
     /** Px kept free at each row's end for the letter strip's touch area (06 §6.5). */
     var endInset = 0
-        set(v) { if (field != v) { field = v; notifyDataSetChanged() } }
+        set(v) { if (field != v) { field = v; for (i in 0 until itemCount) host.update(i, { it.row.endInset = v }) { notifyItemChanged(i, INSET_PAYLOAD) } } }
 
     /** Sum of the final row heights (px), used by Home's grow-upward-then-scroll layout (03 §1). */
     fun contentHeight(ctx: android.content.Context): Int = items.sumOf { RowPreview.heightPx(ctx, 44f, previewFor(it)) }
@@ -159,14 +215,19 @@ class FavouritesAdapter(
         for (i in items.indices) {
             val e = items[i]
             val p = previewFor(e)
-            if (shown[e.key.id] != p) { shown[e.key.id] = p; notifyItemChanged(i, PREVIEW_PAYLOAD); any = true }
+            if (shown[e.key.id] != p) {
+                shown[e.key.id] = p; any = true
+                host.update(i, { it.row.setPreview(p, animate = animatePreviews()) }) { notifyItemChanged(i, PREVIEW_PAYLOAD) }
+            }
         }
         return any
     }
 
     override fun onBindViewHolder(h: RowHolder, i: Int, payloads: MutableList<Any>) {
-        if (payloads.isNotEmpty() && payloads.all { it == PREVIEW_PAYLOAD }) h.row.setPreview(previewFor(items[i]), animate = animatePreviews())
-        else super.onBindViewHolder(h, i, payloads)
+        if (payloads.isNotEmpty() && payloads.all { it == PREVIEW_PAYLOAD || it == INSET_PAYLOAD }) {
+            h.row.endInset = endInset
+            if (PREVIEW_PAYLOAD in payloads) h.row.setPreview(previewFor(items[i]), animate = animatePreviews())
+        } else super.onBindViewHolder(h, i, payloads)
     }
     var items: List<AppEntry> = emptyList()
         private set

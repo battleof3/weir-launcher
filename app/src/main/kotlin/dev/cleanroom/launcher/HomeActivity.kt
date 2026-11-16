@@ -14,6 +14,7 @@ import dev.cleanroom.launcher.notif.AppId
 import dev.cleanroom.launcher.notif.NotificationAccess
 import dev.cleanroom.launcher.notif.PreviewInfo
 import dev.cleanroom.launcher.ui.NotificationPanel
+import dev.cleanroom.launcher.ui.PreviewItemAnimator
 import dev.cleanroom.launcher.ui.RowPreview
 import android.app.role.RoleManager
 import android.content.Context
@@ -196,7 +197,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (intent.getBooleanExtra(Intents.EXTRA_OPEN_DOT_MENU, false)) openDotMenuFromIntent(intent)
         firstRunSession = !app.settings.homePromptShown
         lifecycleScope.launch { app.notifications.previews.collect { previewMap = it; applyPreviews() } }
-        lifecycleScope.launch { app.notifications.revision.collect { notifPanel.refresh() } }
+        lifecycleScope.launch { app.notifications.revision.collect { if (it > 0) snapshotSeen = true; notifPanel.refresh() } }
     }
 
     private fun loadCachedStrip() {
@@ -224,13 +225,13 @@ class HomeActivity : ComponentActivity(), SearchHost {
         )
         root = RootLayout(this)
 
-        favAdapter = FavouritesAdapter(app.icons, callbacks, ::previewFor).also { it.animatePreviews = { previewAnimOk } }
+        favAdapter = FavouritesAdapter(app.icons, callbacks, ::previewFor).also { it.animatePreviews = { previewAnimNow } }
         favs = RecyclerView(this).apply {
             defaultFocusHighlightEnabled = false // the platform focus highlight would veil the whole screen after key events
             layoutManager = LinearLayoutManager(context)
             adapter = favAdapter
             clipToPadding = true // rows stay clear of the status bar and the navigation area
-            itemAnimator?.apply { removeDuration = 120; addDuration = 120; moveDuration = 120 }
+            itemAnimator = PreviewItemAnimator().apply { removeDuration = 120; addDuration = 120; moveDuration = 120 }
             favItemAnimator = itemAnimator
             itemAnimator = null // the first fill must not fade its rows in a second time; restored once Home is revealed
         }
@@ -254,13 +255,13 @@ class HomeActivity : ComponentActivity(), SearchHost {
         }
         root.addView(topScrim, FrameLayout.LayoutParams(-1, dpi(48f), Gravity.TOP))
 
-        listAdapter = AppListAdapter(app.icons, callbacks, getDrawable(R.drawable.ic_settings)!!, "…", ::previewFor).also { it.animatePreviews = { previewAnimOk } }
+        listAdapter = AppListAdapter(app.icons, callbacks, getDrawable(R.drawable.ic_settings)!!, "…", ::previewFor).also { it.animatePreviews = { previewAnimNow } }
         listRv = RecyclerView(this).apply {
             defaultFocusHighlightEnabled = false // the platform focus highlight would veil the whole screen after key events
             layoutManager = LinearLayoutManager(context)
             adapter = listAdapter
             clipToPadding = true
-            itemAnimator?.apply { addDuration = 120; removeDuration = 120; moveDuration = 120 }
+            itemAnimator = PreviewItemAnimator().apply { addDuration = 120; removeDuration = 120; moveDuration = 120 }
             addOnScrollListener(object : RecyclerView.OnScrollListener() {
                 override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) = updateHighlightFromScroll()
                 override fun onScrollStateChanged(rv: RecyclerView, state: Int) {
@@ -327,6 +328,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         root.viewTreeObserver.addOnGlobalLayoutListener { applyModalA11y() }
 
         notifPanel = NotificationPanel(this, app.notifications).apply {
+            showLastMessages = { settings.showLastMessages }
             onOpened = { awayFromHome = true }
         }
         root.addView(notifPanel, FrameLayout.LayoutParams(-1, -1))
@@ -1056,14 +1058,26 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     /** Row height changes animate only while Home has been in front for a moment (06 §9.6: on return, one frame). */
     private var previewAnimOk = false
+    private var previewAnimNow = false
     private val enableAnim = Runnable { previewAnimOk = true }
     private val keyguardPoll = Runnable { applyPreviews() }
 
+    /**
+     * The first published set of notifications of this process (cold start) and the end of the keyguard are not
+     * "a preview arriving while the user looks": rows then appear at full height in one frame (QA r4, N1/N2).
+     */
+    private var snapshotSeen = false
+    private var lastKeyguard = false
+
     private fun applyPreviews() {
         if (!::favAdapter.isInitialized) return
+        val kg = keyguardLocked
+        val calm = previewAnimOk && snapshotSeen && kg == lastKeyguard
+        lastKeyguard = kg
+        previewAnimNow = calm
         val changed = favAdapter.refreshPreviews()
         listAdapter.refreshPreviews()
-        if (changed) layoutFavs(animate = previewAnimOk)
+        if (changed) layoutFavs(animate = calm)
         // While the platform still reports the keyguard (unlock animation), look again soon: the end of it must show
         // the previews at once even if no broadcast reaches us (06 §10.2).
         root.removeCallbacks(keyguardPoll)
