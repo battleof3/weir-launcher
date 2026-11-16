@@ -1,0 +1,217 @@
+package dev.cleanroom.launcher.notif
+
+import android.app.Application
+import android.app.PendingIntent
+import android.content.ComponentName
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.UserManager
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import android.util.Log
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * Holds the active notifications in memory (spec 06 §10: never on disk, never in logs) and publishes what the rows and
+ * the panel need. Everything runs on the main thread, where the listener service delivers its callbacks.
+ * Changes are coalesced for [COALESCE_MS] so that bursts do not flicker (§9.5).
+ */
+class NotificationStore(private val app: Application) {
+    private val engine = NotifEngine()
+    private val handler = Handler(Looper.getMainLooper())
+    private val userManager = app.getSystemService(UserManager::class.java)
+    private val intents = HashMap<String, Array<PendingIntent?>>()
+
+    private var listener: NotificationListenerService? = null
+    private var enabled = false
+
+    /** Previews by app, empty while the feature is off or the listener is disconnected. */
+    private val _previews = MutableStateFlow<Map<AppId, PreviewInfo>>(emptyMap())
+    val previews: StateFlow<Map<AppId, PreviewInfo>> = _previews
+
+    /** Bumped whenever the notification set changed; an open panel re-reads its list. */
+    private val _revision = MutableStateFlow(0)
+    val revision: StateFlow<Int> = _revision
+
+    private val _connected = MutableStateFlow(false)
+    val connected: StateFlow<Boolean> = _connected
+
+    /** True when access is granted and the feature is on, but recovery of the listener did not work (§1.7). */
+    private val _broken = MutableStateFlow(false)
+    val broken: StateFlow<Boolean> = _broken
+
+    private var publishScheduled = false
+    private val publishTask = Runnable { publishScheduled = false; publishNow() }
+    private val healthTask = Runnable { healthStep() }
+    private var healthStage = 0
+
+    // ------------------------------------------------------------------ settings
+
+    fun setEnabled(on: Boolean) {
+        if (on == enabled) return
+        enabled = on
+        if (on) { listener?.let { resync(it) } } else clearAll()
+    }
+
+    // ------------------------------------------------------------------ listener callbacks
+
+    fun onConnected(l: NotificationListenerService) {
+        listener = l
+        _connected.value = true
+        _broken.value = false
+        handler.removeCallbacks(healthTask); healthStage = 0
+        if (enabled) resync(l)
+    }
+
+    fun onDisconnected() {
+        listener = null
+        _connected.value = false
+        clearAll() // stale previews must never stay on screen (§9.7)
+    }
+
+    fun onPosted(l: NotificationListenerService, sbn: StatusBarNotification, ranking: NotificationListenerService.RankingMap?) {
+        if (!enabled) return
+        val r = NotificationListenerService.Ranking()
+        val has = ranking?.getRanking(sbn.key, r) == true
+        store(sbn, if (has) r else null)?.let { engine.post(it) }
+        schedulePublish()
+    }
+
+    fun onRemoved(key: String) {
+        if (!enabled) return
+        engine.remove(key); intents.remove(key)
+        schedulePublish()
+    }
+
+    private var resyncScheduled = false
+
+    /** Ranking changes (importance, badge, Do Not Disturb, ...) re-apply the rules to everything (§9.3), coalesced. */
+    fun onRanking(l: NotificationListenerService) {
+        if (!enabled || resyncScheduled) return
+        resyncScheduled = true
+        handler.postDelayed({ resyncScheduled = false; listener?.let { if (enabled) resync(it) } }, COALESCE_MS)
+    }
+
+    private fun resync(l: NotificationListenerService) {
+        try {
+            val list = l.activeNotifications ?: emptyArray()
+            val ranking = l.currentRanking
+            val r = NotificationListenerService.Ranking()
+            val data = ArrayList<NotifData>(list.size)
+            intents.clear()
+            for (sbn in list) {
+                val has = ranking.getRanking(sbn.key, r)
+                store(sbn, if (has) r else null)?.let { data.add(it) }
+            }
+            engine.sync(data)
+        } catch (e: Exception) {
+            Log.w(TAG, "snapshot failed: ${e.javaClass.simpleName}")
+        }
+        schedulePublish()
+    }
+
+    private fun store(sbn: StatusBarNotification, r: NotificationListenerService.Ranking?): NotifData? = try {
+        val serial = userManager.getSerialNumberForUser(sbn.user)
+        intents[sbn.key] = arrayOf(sbn.notification.contentIntent, sbn.notification.fullScreenIntent)
+        NotifConverter.convert(sbn, r, serial)
+    } catch (e: Exception) { null }
+
+    private fun clearAll() {
+        engine.clear(); intents.clear()
+        handler.removeCallbacks(publishTask); publishScheduled = false
+        publishNow()
+    }
+
+    // ------------------------------------------------------------------ publishing
+
+    private fun schedulePublish() {
+        if (publishScheduled) return
+        publishScheduled = true
+        handler.postDelayed(publishTask, COALESCE_MS)
+    }
+
+    private fun publishNow() {
+        _previews.value = if (enabled) engine.previews() else emptyMap()
+        _revision.value = _revision.value + 1
+    }
+
+    // ------------------------------------------------------------------ queries and actions for the UI
+
+    fun panel(app: AppId): List<PanelEntry> = if (enabled) engine.panel(app) else emptyList()
+    fun canClearAll(app: AppId) = enabled && engine.canClearAll(app)
+    fun markSeen(app: AppId) { engine.markSeen(app); publishNow() }
+
+    /** Dismisses [keys] for real in the system and in the launcher's own view, at once (§8). */
+    fun dismiss(keys: Collection<String>) = execute(engine.planDismiss(keys))
+
+    fun clearAll(app: AppId) = execute(engine.planClearAll(app))
+
+    private fun execute(plan: DismissPlan) {
+        if (plan.cancel.isNotEmpty()) {
+            try {
+                listener?.cancelNotifications(plan.cancel.toTypedArray())
+            } catch (e: Exception) {
+                Log.w(TAG, "cancel failed: ${e.javaClass.simpleName}") // no content in logs (§10)
+            }
+        }
+        engine.remove(plan.drop); plan.drop.forEach { intents.remove(it) }
+        handler.removeCallbacks(publishTask); publishScheduled = false
+        publishNow()
+    }
+
+    /**
+     * Sends the content intent, else the full-screen intent. Returns false if there is none or it was cancelled.
+     * Auto-cancel notifications are dismissed afterwards (§7).
+     */
+    fun open(key: String, options: Bundle?): Boolean {
+        val d = engine.get(key) ?: return false
+        val pis = intents[key] ?: return false
+        val pi = pis[0] ?: pis[1] ?: return false
+        try {
+            pi.send(app, 0, null, null, null, null, options)
+        } catch (e: PendingIntent.CanceledException) {
+            return false
+        } catch (e: Exception) {
+            return false
+        }
+        if (d.autoCancel) dismiss(listOf(key))
+        return true
+    }
+
+    fun channelId(key: String): String? = engine.get(key)?.channelId
+    fun userHandle(serial: Long) = userManager.getUserForSerialNumber(serial)
+
+    // ------------------------------------------------------------------ listener health (§1.7)
+
+    /**
+     * Called when the home screen comes to the front with the feature on and access granted. If the listener is not
+     * connected after [WAIT_BIND_MS], asks the platform to rebind it; if it is still not connected after
+     * [WAIT_REBIND_MS], flags the problem so that settings can tell the user.
+     */
+    fun checkHealth(granted: Boolean) {
+        handler.removeCallbacks(healthTask)
+        if (!enabled || !granted || _connected.value) { healthStage = 0; if (_connected.value) _broken.value = false; return }
+        healthStage = 0
+        handler.postDelayed(healthTask, WAIT_BIND_MS)
+    }
+
+    private fun healthStep() {
+        if (!enabled || _connected.value) { _broken.value = false; return }
+        if (healthStage == 0) {
+            healthStage = 1
+            try { NotificationListenerService.requestRebind(ComponentName(app, LauncherNotificationListener::class.java)) } catch (_: Exception) { }
+            handler.postDelayed(healthTask, WAIT_REBIND_MS)
+        } else {
+            _broken.value = true
+        }
+    }
+
+    companion object {
+        private const val TAG = "LauncherNotifs"
+        const val COALESCE_MS = 150L
+        const val WAIT_BIND_MS = 4000L
+        const val WAIT_REBIND_MS = 6000L
+    }
+}

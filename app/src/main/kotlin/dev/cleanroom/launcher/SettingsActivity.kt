@@ -47,6 +47,10 @@ class SettingsActivity : ComponentActivity() {
             WindowInsetsCompat.CONSUMED
         }
         render()
+        if (intent.getBooleanExtra(Intents.EXTRA_NOTIF_FLOW, false)) {
+            intent.removeExtra(Intents.EXTRA_NOTIF_FLOW)
+            if (NotificationAccess.isGranted(this)) store.update { it.copy(notificationsOn = true) } else explainNotificationAccess()
+        }
     }
 
     override fun onResume() {
@@ -101,6 +105,9 @@ class SettingsActivity : ComponentActivity() {
             if (!on) store.update { it.copy(notificationsOn = false) }
             else if (NotificationAccess.isGranted(this)) store.update { it.copy(notificationsOn = true) }
             else explainNotificationAccess()
+        }
+        if (s.notificationsOn && (application as LauncherApp).notifications.broken.value) {
+            row(R.string.setting_notif_broken, null) { NotificationAccess.openAccessScreen(this) }
         }
         switchRow(R.string.setting_notif_hide, R.string.setting_notif_hide_note, s.hideNotificationText) { on ->
             store.update { it.copy(hideNotificationText = on) }

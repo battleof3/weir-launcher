@@ -120,4 +120,14 @@
     <string name="dot_picker_expand">Show shortcuts</string>
     <string name="dot_unavailable">Can\u2019t open that right now</string>
     <string name="dot_a11y_picker">Choose an action</string>
+    <!-- 06 notifications -->
+    <string name="a11y_dismiss_notification">Dismiss notification</string>
+    <string name="a11y_open_panel">Open notifications</string>
+    <string name="a11y_has_notifications">has notifications</string>
+    <string name="notif_panel_clear">Clear all</string>
+    <string name="notif_panel_title">%1$s notifications</string>
+    <string name="notif_open_failed">Could not open this notification</string>
+    <string name="notif_hint_text">Show each app\u2019s notifications on its row?</string>
+    <string name="notif_hint_turn_on">Turn on</string>
+    <string name="notif_hint_dismiss">Dismiss</string>
 </resources>

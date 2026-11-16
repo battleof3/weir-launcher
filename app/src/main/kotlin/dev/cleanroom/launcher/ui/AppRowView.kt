@@ -11,7 +11,15 @@ import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.RippleDrawable
+import android.animation.ValueAnimator
+import android.text.Layout
+import android.text.StaticLayout
 import android.text.TextPaint
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.core.view.AccessibilityDelegateCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import dev.cleanroom.launcher.notif.RelativeTime
 import android.text.TextUtils
 import android.view.MotionEvent
 import android.view.View
@@ -30,6 +38,8 @@ class AppRowView(
     context: Context,
     rowHeightDp: Float = 44f,
     private val markerColumn: Boolean = false,
+    /** Whether this row can show notification previews (favourites and the app list only, 06 §6.1). */
+    private val previews: Boolean = false,
 ) : View(context) {
 
     var entry: AppEntry? = null
@@ -45,7 +55,32 @@ class AppRowView(
     private var handle = false
     var onHandleDown: (() -> Unit)? = null
 
+    private val plainDp = rowHeightDp
     private val rowH = dpi(rowHeightDp)
+    private var curH = rowH.toFloat()
+    private var heightAnim: ValueAnimator? = null
+    private var rp: RowPreview? = null
+    private var textLayout: StaticLayout? = null
+    private var titleText: CharSequence? = null
+    private var titleShown: CharSequence? = null
+    private var timeText: String? = null
+    private var timeW = 0f
+    private val expandW = dpi(48f)
+    private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+    private var slideX = 0f
+    private var slideY = 0f
+    private var slid = false
+    private var expandDown = false
+    private var expandPressed = false
+    var onExpand: (() -> Unit)? = null
+    var onSwipeDismiss: ((String) -> Unit)? = null
+    private val swipe: HorizontalSwipe = HorizontalSwipe(
+        this,
+        enabled = { rp != null },
+        dismissable = { rp?.info?.dismissable == true },
+        onDismiss = { rp?.info?.key?.let { k -> onSwipeDismiss?.invoke(k) }; postDelayed({ if (alpha == 0f) swipe.reset() }, 600) },
+        onStart = { cancelLongPress(); isPressed = false },
+    )
     private val iconSize = dpi(30f)
     private val markerW = if (markerColumn) dpi(34f) else 0
     private val padStart = dpi(if (markerColumn) 16f else 28f)
@@ -68,22 +103,89 @@ class AppRowView(
     private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; strokeWidth = context.dp(2.5f); strokeCap = Paint.Cap.ROUND }
     private val iconRect = RectF()
+    private val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xF2FFFFFF.toInt(); textSize = context.dp(13f); typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        setShadowLayer(context.dp(3f), 0f, context.dp(1f), 0xCC000000.toInt())
+    }
+    private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xCCFFFFFF.toInt(); textSize = context.dp(13f)
+        setShadowLayer(context.dp(3f), 0f, context.dp(1f), 0xCC000000.toInt())
+    }
+    private val timePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xB3FFFFFF.toInt(); textSize = context.dp(12f)
+        setShadowLayer(context.dp(3f), 0f, context.dp(1f), 0xCC000000.toInt())
+    }
+    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.accent) }
+    private val chevron = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = context.dp(2.2f); strokeCap = Paint.Cap.ROUND
+        setShadowLayer(context.dp(3f), 0f, context.dp(1f), 0xCC000000.toInt())
+    }
+    private val pressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33FFFFFF }
 
     init {
         foreground = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, ColorDrawable(Color.WHITE))
         isClickable = true
         isLongClickable = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+        if (previews) ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                val p = rp ?: return
+                if (p.info.dismissable) info.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                    R.id.a11y_dismiss_notification, context.getString(R.string.a11y_dismiss_notification)))
+                info.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                    R.id.a11y_open_notification_panel, context.getString(R.string.a11y_open_panel)))
+            }
+            override fun performAccessibilityAction(host: View, action: Int, args: android.os.Bundle?): Boolean {
+                val p = rp
+                when (action) {
+                    R.id.a11y_dismiss_notification -> { if (p != null && p.info.dismissable) onSwipeDismiss?.invoke(p.info.key); return true }
+                    R.id.a11y_open_notification_panel -> { if (p != null) onExpand?.invoke(); return true }
+                }
+                return super.performAccessibilityAction(host, action, args)
+            }
+        })
     }
 
     fun bind(
         e: AppEntry, marker: String?, sub: String?, loader: IconLoader, showHandle: Boolean = false,
+        preview: RowPreview? = null,
     ) {
         entry = e; markerText = marker; label = e.label; subtitle = sub; drawable = null
         dimmed = e.dimmed; icons = loader; handle = showHandle
-        description(e.label, sub, e.isWork)
         ensureIcon(e, loader)
+        setPreview(if (previews) preview else null, animate = false)
+    }
+
+    /** Shows, changes or removes the preview; the row grows or shrinks smoothly when [animate] (06 §6.3). */
+    fun setPreview(p: RowPreview?, animate: Boolean) {
+        rp = p
+        swipe.reset()
+        expandDown = false; expandPressed = false
+        val e = entry
+        if (e != null) description(e.label, subtitle, e.isWork)
+        prepareTexts()
+        val target = RowPreview.heightPx(context, plainDp, p).toFloat()
+        heightAnim?.cancel()
+        if (animate && isAttachedToWindow && width > 0 && target != curH) {
+            heightAnim = ValueAnimator.ofFloat(curH, target).apply {
+                duration = 160
+                addUpdateListener { curH = it.animatedValue as Float; requestLayout() }
+                start()
+            }
+        } else if (target != curH) {
+            curH = target; requestLayout()
+        }
         relayoutText(); invalidate()
+    }
+
+    private fun prepareTexts() {
+        val p = rp
+        titleText = null; timeText = null; timeW = 0f
+        if (p == null || p.hide) return
+        val i = p.info
+        if (!i.title.isNullOrBlank() && i.title != label) titleText = i.title
+        if (i.showWhen) { timeText = RelativeTime.format(System.currentTimeMillis(), i.whenMs); timeW = timePaint.measureText(timeText) }
     }
 
     /** A row that is not an app (the launcher's own settings entry). */
@@ -94,7 +196,13 @@ class AppRowView(
     }
 
     private fun description(text: String, sub: String?, work: Boolean) {
-        contentDescription = listOfNotNull(text, if (work) context.getString(R.string.work_suffix) else null, sub)
+        val p = rp
+        val extra = when {
+            p == null -> null
+            p.hide -> context.getString(R.string.a11y_has_notifications)
+            else -> listOfNotNull(p.info.title, p.info.text).joinToString(": ")
+        }
+        contentDescription = listOfNotNull(text, if (work) context.getString(R.string.work_suffix) else null, sub, extra)
             .joinToString(", ")
     }
 
@@ -108,12 +216,24 @@ class AppRowView(
 
     private fun relayoutText() {
         if (width == 0) return
-        val avail = (width - textStart() - (if (handle) handleW else dpi(12f))).coerceAtLeast(0).toFloat()
-        shownLabel = TextUtils.ellipsize(label, labelPaint, avail, TextUtils.TruncateAt.END)
+        val p = rp
+        val right = if (handle) handleW else if (p != null) expandW else dpi(12f)
+        val avail = (width - textStart() - right).coerceAtLeast(0).toFloat()
+        val labelAvail = if (p != null && !p.hide && timeW > 0f) avail - timeW - dpi(8f) else avail
+        shownLabel = TextUtils.ellipsize(label, labelPaint, labelAvail.coerceAtLeast(0f), TextUtils.TruncateAt.END)
+        textLayout = null
+        if (p != null && !p.hide && avail > 0) {
+            val txt = p.info.text ?: ""
+            val lines = if (titleText != null) 1 else 2
+            val shown = if (titleText != null) TextUtils.ellipsize(titleText, titlePaint, avail, TextUtils.TruncateAt.END) else null
+            titleShown = shown
+            textLayout = StaticLayout.Builder.obtain(txt.replace('\n', ' '), 0, txt.replace('\n', ' ').length, textPaint, avail.toInt())
+                .setMaxLines(lines).setEllipsize(TextUtils.TruncateAt.END).setAlignment(Layout.Alignment.ALIGN_NORMAL).build()
+        }
         shownSubtitle = subtitle?.let { TextUtils.ellipsize(it, subPaint, avail, TextUtils.TruncateAt.END) }
     }
 
-    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), rowH)
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), curH.toInt())
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { relayoutText() }
 
@@ -142,7 +262,10 @@ class AppRowView(
             c.drawCircle(ix + iconSize / 2f, iy + iconSize / 2f, iconSize * 0.42f, placeholder)
         }
         val tx = textStart().toFloat()
-        if (shownSubtitle != null) {
+        val p = rp
+        if (p != null) {
+            drawPreview(c, p, tx, h)
+        } else if (shownSubtitle != null) {
             drawLabel(c, tx, h / 2f - dp(2f))
             c.drawText(shownSubtitle!!, 0, shownSubtitle!!.length, tx, h / 2f + dp(16f), subPaint)
         } else {
@@ -161,17 +284,40 @@ class AppRowView(
         if (!dimmed) c.drawText(shownLabel, 0, shownLabel.length, x, y, labelPaint)
     }
 
-    private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private var downX = 0f
     private var downY = 0f
     private var dragged = false
+
+    private fun drawPreview(c: Canvas, p: RowPreview, tx: Float, h: Float) {
+        // Expand control: a chevron in its own 48 dp column at the row's end (06 §6.5).
+        val cx = width - expandW / 2f
+        if (expandPressed) c.drawCircle(cx, h / 2f, dp(22f), pressPaint)
+        c.drawLine(cx - dp(7f), h / 2f - dp(3f), cx, h / 2f + dp(4f), chevron)
+        c.drawLine(cx, h / 2f + dp(4f), cx + dp(7f), h / 2f - dp(3f), chevron)
+        if (p.hide) {
+            drawLabel(c, tx, h / 2f + labelPaint.textSize * 0.35f)
+            val lx = tx + labelPaint.measureText(shownLabel, 0, shownLabel.length) + dp(10f)
+            c.drawCircle(lx, h / 2f - dp(1f), dp(4f), dotPaint)
+            return
+        }
+        drawLabel(c, tx, dp(26f))
+        timeText?.let { c.drawText(it, width - expandW - dp(2f) - timeW, dp(25f), timePaint) }
+        var y = dp(32f)
+        titleShown?.let {
+            c.drawText(it, 0, it.length, tx, y + dp(13f), titlePaint)
+            y += dp(17f)
+        }
+        textLayout?.let { l ->
+            c.save(); c.translate(tx, y); l.draw(c); c.restore()
+        }
+    }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(ev: MotionEvent): Boolean {
         // A touch that travels beyond the slop in any direction is a drag, never a tap or long press (spec 01 §5).
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> { downX = ev.x; downY = ev.y; dragged = false }
-            MotionEvent.ACTION_MOVE -> if (!dragged && (abs(ev.x - downX) > slop || abs(ev.y - downY) > slop) && !handle) {
+            MotionEvent.ACTION_MOVE -> if (!dragged && (abs(ev.x - downX) > slop || abs(ev.y - downY) > slop) && !handle && rp == null) {
                 dragged = true
                 val c = MotionEvent.obtain(ev); c.action = MotionEvent.ACTION_CANCEL
                 super.onTouchEvent(c); c.recycle()
@@ -182,6 +328,36 @@ class AppRowView(
         if (handle && ev.actionMasked == MotionEvent.ACTION_DOWN && ev.x >= width - handleW) {
             onHandleDown?.invoke()
             return true
+        }
+        if (rp != null) {
+            if (ev.actionMasked == MotionEvent.ACTION_DOWN && ev.x >= width - expandW) {
+                expandDown = true; expandPressed = true; invalidate()
+                return true
+            }
+            if (expandDown) {
+                when (ev.actionMasked) {
+                    MotionEvent.ACTION_UP -> {
+                        val inside = ev.x >= width - expandW && ev.y in 0f..height.toFloat()
+                        expandDown = false; expandPressed = false; invalidate()
+                        if (inside) onExpand?.invoke()
+                    }
+                    MotionEvent.ACTION_CANCEL -> { expandDown = false; expandPressed = false; invalidate() }
+                }
+                return true
+            }
+            if (swipe.handle(ev)) return true
+        }
+        if (previews) {
+            // A sideways slide over a row is not a tap: it must neither launch the app nor react (06 §8.1).
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { slideX = ev.x; slideY = ev.y; slid = false }
+                MotionEvent.ACTION_MOVE -> if (!slid && (kotlin.math.abs(ev.x - slideX) > slop || kotlin.math.abs(ev.y - slideY) > slop)) {
+                    slid = true
+                    val c = MotionEvent.obtain(ev); c.action = MotionEvent.ACTION_CANCEL
+                    super.onTouchEvent(c); c.recycle()
+                }
+            }
+            if (slid) { if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) slid = false; return true }
         }
         return super.onTouchEvent(ev)
     }

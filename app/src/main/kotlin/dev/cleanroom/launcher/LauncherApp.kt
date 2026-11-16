@@ -20,6 +20,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import java.util.concurrent.Executors
 
@@ -38,6 +39,7 @@ class LauncherApp : Application() {
     lateinit var dot: DotAssignmentsStore
     lateinit var dotShortcuts: DotShortcuts
     lateinit var dotResolver: DotResolver
+    lateinit var notifications: dev.cleanroom.launcher.notif.NotificationStore
 
     override fun onCreate() {
         super.onCreate()
@@ -57,6 +59,8 @@ class LauncherApp : Application() {
             dot.reconcile(entries, ok, now, repo::packageGone, dotShortcuts::isGone)
         }
         dot.load()
+        notifications = dev.cleanroom.launcher.notif.NotificationStore(this)
+        scope.launch { settings.state.filterNotNull().collect { notifications.setEnabled(it.notificationsOn) } }
         favourites.load()
         scope.launch(io) { // runs right after the favourites are read, before the full load below
             favourites.state.value?.let { repo.loadQuick(it) }
