@@ -29,7 +29,8 @@ object NotifConverter {
         var importance = NotifData.IMPORTANCE_DEFAULT
         var badge = true
         if (ranking != null) {
-            hidden = ranking.suppressedVisualEffects and SUPPRESSED_EFFECT_LIST != 0 ||
+            // Do Not Disturb: filtered out by the current policy, or explicitly hidden from the list (design choice).
+            hidden = ranking.suppressedVisualEffects and SUPPRESSED_EFFECT_LIST != 0 || !ranking.matchesInterruptionFilter() ||
                 (Build.VERSION.SDK_INT >= 28 && ranking.isSuspended)
             importance = ranking.importance
             badge = ranking.canShowBadge()
