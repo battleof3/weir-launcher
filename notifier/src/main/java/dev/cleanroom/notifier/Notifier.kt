@@ -12,7 +12,23 @@ import android.media.session.MediaSession
 import android.os.Build
 import android.os.Bundle
 
-/** Posts/cancels notifications from extras; shared by the UI, the broadcast receiver and `am start`. */
+/**
+ * Posts/cancels notifications from extras; shared by the UI, the broadcast receiver and `am start`.
+ *
+ * Commands: `adb shell am broadcast -a dev.cleanroom.notifier.CMD -n dev.cleanroom.notifier/.CmdReceiver --es cmd <cmd> [extras]`
+ *   post        id (int, default 1), title, text, channel (min|default|high|nobadge), kind (plain|conversation|media|progress|call|actions|reply),
+ *               ongoing, autocancel, onlyalert, ts (show time), group, summary (bool), sort, nointent, fullscreen,
+ *               sender (conversation); progress: value (int 0-100), indet (bool); actions/reply: n (counter, internal)
+ *               kind=actions : two buttons: "Update" (re-posts the notification with a counter in the text, stays posted) and "Open" (opens MainActivity)
+ *               kind=reply   : one reply action (free-form RemoteInput); the receiver re-posts the notification with "Received: <text>"
+ *               kind=call    : ongoing, category call, actions "Answer" and "Hang up" (hang up cancels)
+ *               kind=progress: ongoing determinate bar at `value` (default 40), or indeterminate with indet=true
+ *   cancel      id | cancelall | channels
+ *   scenario    name = group3 (summary + 3 children at once) | group3slow (summary, then children 2 s apart, 5 s total)
+ *                       | auto5 | burst20 | background4 | mixed | ongoing_only | actions | call | progress | progress_indet
+ *   policy      effects (int)   Do Not Disturb display effects
+ * The "opened notification N" status of MainActivity shows which content/action intent started it.
+ */
 object Notifier {
     const val ACTION_CMD = "dev.cleanroom.notifier.CMD"
     const val EXTRA_OPENED = "opened"
@@ -40,6 +56,8 @@ object Notifier {
             "scenario" -> scenario(c, e.getString("name") ?: "")
             "channels" -> ensureChannels(c)
             // DND display option: effects=256 hides notifications from the shade (needs `cmd notification allow_dnd`).
+            "progress" -> post(c, b("id" to e.getInt("id", 5), "title" to "Download", "text" to "Progress ${e.getInt("value", 40)} percent",
+                "kind" to "progress", "value" to e.getInt("value", 40), "indet" to e.getBoolean("indet", false)))
             "policy" -> c.getSystemService(NotificationManager::class.java).notificationPolicy =
                 NotificationManager.Policy(0, 0, 0, e.getInt("effects", 0))
         }
@@ -64,6 +82,19 @@ object Notifier {
                 post(c, b("id" to 402, "title" to "Min channel", "text" to "silent", "channel" to "min"))
                 post(c, b("id" to 403, "title" to "No badge", "text" to "no badge channel", "channel" to "nobadge"))
             }
+            "group3slow" -> {
+                val h = android.os.Handler(android.os.Looper.getMainLooper())
+                post(c, b("id" to 100, "title" to "Group summary", "text" to "3 new messages", "group" to "g1", "summary" to true))
+                post(c, b("id" to 101, "title" to "Child 1", "text" to "Message 1 (oldest)", "group" to "g1"))
+                h.postDelayed({ post(c, b("id" to 102, "title" to "Child 2", "text" to "Message 2", "group" to "g1")) }, 2000)
+                h.postDelayed({ post(c, b("id" to 103, "title" to "Child 3", "text" to "Message 3 (newest)", "group" to "g1")) }, 4000)
+            }
+            "ongoing_only" -> post(c, b("id" to 601, "title" to "Ongoing only", "text" to "background work", "ongoing" to true))
+            "actions" -> post(c, b("id" to 701, "title" to "Two actions", "text" to "Tap Update or Open", "kind" to "actions"))
+            "reply" -> post(c, b("id" to 702, "title" to "Chat reply", "text" to "Write something", "kind" to "reply"))
+            "call" -> post(c, b("id" to 703, "title" to "Call from Alice", "text" to "Ongoing call", "kind" to "call"))
+            "progress" -> post(c, b("id" to 704, "title" to "Download", "text" to "Progress 40 percent", "kind" to "progress"))
+            "progress_indet" -> post(c, b("id" to 705, "title" to "Preparing", "text" to "Please wait", "kind" to "progress", "indet" to true))
             "mixed" -> {
                 post(c, b("id" to 501, "title" to "Default one", "text" to "default importance"))
                 post(c, b("id" to 502, "title" to "High one", "text" to "high importance", "channel" to "high"))
@@ -117,12 +148,56 @@ object Notifier {
                 nb.addAction(play)
                 nb.setStyle(Notification.MediaStyle().setMediaSession(s.sessionToken).setShowActionsInCompactView(0))
             }
-            "progress" -> nb.setProgress(100, 40, false).setOngoing(true)
+            "progress" -> {
+                val indet = e.getBoolean("indet", false)
+                nb.setProgress(100, e.getInt("value", 40), indet).setOngoing(true)
+            }
+            "call" -> {
+                nb.setCategory(Notification.CATEGORY_CALL).setOngoing(true)
+                nb.addAction(act(c, "Answer", pending(c, id + 200000, id)))
+                nb.addAction(act(c, "Hang up", broadcast(c, id + 300000, "hangup", id)))
+            }
+            "actions" -> {
+                val n = e.getInt("n", 0)
+                if (n > 0) nb.setContentText("Updated $n time(s) by the action")
+                nb.addAction(act(c, "Update", broadcast(c, id + 400000, "update", id, n + 1)))
+                nb.addAction(act(c, "Open", pending(c, id + 500000, id)))
+            }
+            "reply" -> {
+                val ri = android.app.RemoteInput.Builder("reply_text").setLabel("Reply").build()
+                val a = Notification.Action.Builder(Icon.createWithResource(c, android.R.drawable.ic_menu_send), "Reply",
+                    broadcast(c, id + 600000, "reply", id, mutable = true)).addRemoteInput(ri).build()
+                nb.addAction(a)
+            }
         }
         val noIntent = e.getBoolean("nointent", false)
         if (!noIntent) nb.setContentIntent(pending(c, id, id))
         else if (e.getBoolean("fullscreen", false)) nb.setFullScreenIntent(pending(c, id, id), true)
         nm.notify(id, nb.build())
+    }
+
+    private fun act(c: Context, title: String, pi: PendingIntent) =
+        Notification.Action.Builder(Icon.createWithResource(c, android.R.drawable.ic_menu_info_details), title, pi).build()
+
+    /** Broadcast to [ActionReceiver]; mutable only for the reply (the platform fills in the remote input results). */
+    private fun broadcast(c: Context, req: Int, what: String, id: Int, n: Int = 0, mutable: Boolean = false): PendingIntent {
+        val i = Intent(c, ActionReceiver::class.java).putExtra("what", what).putExtra("id", id).putExtra("n", n)
+        i.data = android.net.Uri.parse("notifier://a/$req")
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or if (mutable) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE
+        return PendingIntent.getBroadcast(c, req, i, flags)
+    }
+
+    /** Called by [ActionReceiver]. */
+    fun onAction(c: Context, i: Intent) {
+        val id = i.getIntExtra("id", 1)
+        when (i.getStringExtra("what")) {
+            "update" -> post(c, b("id" to id, "title" to "Two actions", "text" to "x", "kind" to "actions", "n" to i.getIntExtra("n", 1), "onlyalert" to true))
+            "hangup" -> c.getSystemService(NotificationManager::class.java).cancel(id)
+            "reply" -> {
+                val r = android.app.RemoteInput.getResultsFromIntent(i)?.getCharSequence("reply_text")?.toString()
+                post(c, b("id" to id, "title" to "Chat reply", "text" to "Received: ${r ?: "(nothing)"}", "kind" to "reply", "onlyalert" to true))
+            }
+        }
     }
 
     private fun pending(c: Context, req: Int, opened: Int?): PendingIntent {
