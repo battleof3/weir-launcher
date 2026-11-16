@@ -2,8 +2,11 @@ package dev.cleanroom.launcher.notif
 
 import android.app.Application
 import android.app.PendingIntent
+import android.content.Intent
+import android.os.Build
 import android.content.ComponentName
 import android.os.Bundle
+import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
 import android.os.UserManager
@@ -16,13 +19,16 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * Holds the active notifications in memory (spec 06 §10: never on disk, never in logs) and publishes what the rows and
  * the panel need. Everything runs on the main thread, where the listener service delivers its callbacks.
- * Changes are coalesced for [COALESCE_MS] so that bursts do not flicker (§9.5).
+ * Changes are coalesced (quiet period [QUIET_MS], ceiling [MAX_HOLD_MS]) so that bursts do not flicker (§9.5).
  */
 class NotificationStore(private val app: Application) {
     private val engine = NotifEngine()
     private val handler = Handler(Looper.getMainLooper())
     private val userManager = app.getSystemService(UserManager::class.java)
     private val intents = HashMap<String, Array<PendingIntent?>>()
+    /** The platform actions behind [NotifData.actions], by notification key (memory only). */
+    private val actionRefs = HashMap<String, List<Pair<Int, android.app.Notification.Action>>>()
+    private val coalescer = Coalescer(QUIET_MS, MAX_HOLD_MS)
 
     private var listener: NotificationListenerService? = null
     private var enabled = false
@@ -43,7 +49,11 @@ class NotificationStore(private val app: Application) {
     val broken: StateFlow<Boolean> = _broken
 
     private var publishScheduled = false
-    private val publishTask = Runnable { publishScheduled = false; publishNow() }
+    private val publishTask = Runnable { publishScheduled = false; coalescer.published(); publishNow() }
+
+    /** True once the notification set of this process has been read (listener connected and snapshot published). */
+    private val _synced = MutableStateFlow(false)
+    val synced: StateFlow<Boolean> = _synced
     private val healthTask = Runnable { healthStep() }
     private var healthStage = 0
 
@@ -52,7 +62,14 @@ class NotificationStore(private val app: Application) {
     fun setEnabled(on: Boolean) {
         if (on == enabled) return
         enabled = on
-        if (on) { listener?.let { resync(it) } } else clearAll()
+        if (on) { listener?.let { resync(it, immediate = true) } } else clearAll()
+    }
+
+    /** Live settings that change what is shown (B06.4, B06.6): applied at once, no restart. */
+    fun setOptions(showCallProgress: Boolean, groupPreview: dev.cleanroom.launcher.data.GroupPreview) {
+        if (engine.showCallProgress == showCallProgress && engine.groupPreview == groupPreview) return
+        engine.showCallProgress = showCallProgress; engine.groupPreview = groupPreview
+        if (enabled) { handler.removeCallbacks(publishTask); publishScheduled = false; coalescer.published(); publishNow() }
     }
 
     // ------------------------------------------------------------------ listener callbacks
@@ -62,7 +79,7 @@ class NotificationStore(private val app: Application) {
         _connected.value = true
         _broken.value = false
         handler.removeCallbacks(healthTask); healthStage = 0
-        if (enabled) resync(l)
+        if (enabled) resync(l, immediate = true) // the first look at the shade must not wait: Home may be waiting for it
     }
 
     fun onDisconnected() {
@@ -81,7 +98,7 @@ class NotificationStore(private val app: Application) {
 
     fun onRemoved(key: String) {
         if (!enabled) return
-        engine.remove(key); intents.remove(key)
+        engine.remove(key); intents.remove(key); actionRefs.remove(key)
         schedulePublish()
     }
 
@@ -91,16 +108,16 @@ class NotificationStore(private val app: Application) {
     fun onRanking(l: NotificationListenerService) {
         if (!enabled || resyncScheduled) return
         resyncScheduled = true
-        handler.postDelayed({ resyncScheduled = false; listener?.let { if (enabled) resync(it) } }, COALESCE_MS)
+        handler.postDelayed({ resyncScheduled = false; listener?.let { if (enabled) resync(it) } }, QUIET_MS)
     }
 
-    private fun resync(l: NotificationListenerService) {
+    private fun resync(l: NotificationListenerService, immediate: Boolean = false) {
         try {
             val list = l.activeNotifications ?: emptyArray()
             val ranking = l.currentRanking
             val r = NotificationListenerService.Ranking()
             val data = ArrayList<NotifData>(list.size)
-            intents.clear()
+            intents.clear(); actionRefs.clear()
             for (sbn in list) {
                 val has = ranking.getRanking(sbn.key, r)
                 store(sbn, if (has) r else null)?.let { data.add(it) }
@@ -109,44 +126,45 @@ class NotificationStore(private val app: Application) {
         } catch (e: Exception) {
             Log.w(TAG, "snapshot failed: ${e.javaClass.simpleName}")
         }
-        schedulePublish()
+        if (immediate) { handler.removeCallbacks(publishTask); publishScheduled = false; coalescer.published(); publishNow() }
+        else schedulePublish()
     }
 
     private fun store(sbn: StatusBarNotification, r: NotificationListenerService.Ranking?): NotifData? = try {
         val serial = userManager.getSerialNumberForUser(sbn.user)
         intents[sbn.key] = arrayOf(sbn.notification.contentIntent, sbn.notification.fullScreenIntent)
+        NotifConverter.actionsOf(sbn.notification).let { if (it.isEmpty()) actionRefs.remove(sbn.key) else actionRefs[sbn.key] = it }
         NotifConverter.convert(sbn, r, serial)
     } catch (e: Exception) { null }
 
     private fun clearAll() {
-        engine.clear(); intents.clear()
-        handler.removeCallbacks(publishTask); publishScheduled = false
+        engine.clear(); intents.clear(); actionRefs.clear()
+        handler.removeCallbacks(publishTask); publishScheduled = false; coalescer.published()
         publishNow()
     }
 
     // ------------------------------------------------------------------ publishing
 
     private fun schedulePublish() {
-        if (publishScheduled) return
+        handler.removeCallbacks(publishTask) // every change restarts the quiet period (bounded by the coalescer's ceiling)
         publishScheduled = true
-        handler.postDelayed(publishTask, COALESCE_MS)
+        handler.postDelayed(publishTask, coalescer.onChange(SystemClock.uptimeMillis()))
     }
 
     private fun publishNow() {
+        _synced.value = enabled && listener != null
         _previews.value = if (enabled) engine.previews() else emptyMap()
+        Log.d(TAG, "published ${_previews.value.size} previews") // counts only, never content (§10)
         _revision.value = _revision.value + 1
     }
 
     // ------------------------------------------------------------------ queries and actions for the UI
 
     fun panel(app: AppId): List<PanelEntry> = if (enabled) engine.panel(app) else emptyList()
-    fun canClearAll(app: AppId) = enabled && engine.canClearAll(app)
     fun markSeen(app: AppId) { engine.markSeen(app); publishNow() }
 
     /** Dismisses [keys] for real in the system and in the launcher's own view, at once (§8). */
     fun dismiss(keys: Collection<String>) = execute(engine.planDismiss(keys))
-
-    fun clearAll(app: AppId) = execute(engine.planClearAll(app))
 
     private fun execute(plan: DismissPlan) {
         if (plan.cancel.isNotEmpty()) {
@@ -156,8 +174,8 @@ class NotificationStore(private val app: Application) {
                 Log.w(TAG, "cancel failed: ${e.javaClass.simpleName}") // no content in logs (§10)
             }
         }
-        engine.remove(plan.drop); plan.drop.forEach { intents.remove(it) }
-        handler.removeCallbacks(publishTask); publishScheduled = false
+        engine.remove(plan.drop); plan.drop.forEach { intents.remove(it); actionRefs.remove(it) }
+        handler.removeCallbacks(publishTask); publishScheduled = false; coalescer.published()
         publishNow()
     }
 
@@ -180,6 +198,51 @@ class NotificationStore(private val app: Application) {
         return true
     }
 
+    /** What happened when an action was sent (B06.5). */
+    enum class SendResult { SENT, CANCELLED, GONE }
+
+    /**
+     * Sends the pending intent of action [index] of [key]. Never dismisses: the platform applies no auto-cancel to action
+     * taps, and the app updates the notification itself (§9). With [reply] text, the free-form remote input is filled in
+     * (platform helper, source marked as free-form input). The text is never logged or stored.
+     */
+    fun sendAction(key: String, index: Int, options: Bundle?, reply: String? = null): SendResult {
+        val a = actionRefs[key]?.firstOrNull { it.first == index }?.second ?: return SendResult.GONE
+        val pi = a.actionIntent ?: return SendResult.GONE
+        var fill: Intent? = null
+        if (reply != null) {
+            val inputs = a.remoteInputs ?: return SendResult.GONE
+            val free = inputs.firstOrNull { it.allowFreeFormInput } ?: return SendResult.GONE
+            fill = Intent()
+            val results = Bundle().apply { putCharSequence(free.resultKey, reply) }
+            android.app.RemoteInput.addResultsToIntent(inputs, fill, results)
+            if (Build.VERSION.SDK_INT >= 28) android.app.RemoteInput.setResultsSource(fill, android.app.RemoteInput.SOURCE_FREE_FORM_INPUT)
+        }
+        return try {
+            pi.send(app, 0, fill, null, null, null, options)
+            SendResult.SENT
+        } catch (e: PendingIntent.CanceledException) {
+            SendResult.CANCELLED
+        } catch (e: Exception) {
+            Log.w(TAG, "action failed: ${e.javaClass.simpleName}")
+            SendResult.CANCELLED
+        }
+    }
+
+    /** Snoozes [key] for [ms] through the listener (B06.8); it leaves the launcher's view at once. False if not possible. */
+    fun snooze(key: String, ms: Long): Boolean {
+        val l = listener ?: return false
+        val d = engine.get(key) ?: return false
+        if (!d.dismissable) return false
+        try { l.snoozeNotification(key, ms) } catch (e: Exception) { Log.w(TAG, "snooze failed: ${e.javaClass.simpleName}"); return false }
+        engine.remove(key); intents.remove(key); actionRefs.remove(key)
+        handler.removeCallbacks(publishTask); publishScheduled = false; coalescer.published()
+        publishNow()
+        return true
+    }
+
+    fun canSnooze() = listener != null
+    fun get(key: String) = engine.get(key)
     fun channelId(key: String): String? = engine.get(key)?.channelId
     fun userHandle(serial: Long) = userManager.getUserForSerialNumber(serial)
 
@@ -210,7 +273,9 @@ class NotificationStore(private val app: Application) {
 
     companion object {
         private const val TAG = "LauncherNotifs"
-        const val COALESCE_MS = 150L
+        /** A burst is published once, this long after its last change; never later than [MAX_HOLD_MS] after its first. */
+        const val QUIET_MS = 250L
+        const val MAX_HOLD_MS = 700L
         const val WAIT_BIND_MS = 4000L
         const val WAIT_REBIND_MS = 6000L
     }

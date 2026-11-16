@@ -45,6 +45,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.LinearSmoothScroller
 import androidx.recyclerview.widget.RecyclerView
+import dev.cleanroom.launcher.data.AppListPreview
 import dev.cleanroom.launcher.data.Fav
 import dev.cleanroom.launcher.data.Settings
 import dev.cleanroom.launcher.data.SwipeDown
@@ -207,7 +208,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (intent.getBooleanExtra(Intents.EXTRA_OPEN_DOT_MENU, false)) openDotMenuFromIntent(intent)
         firstRunSession = !app.settings.homePromptShown
         lifecycleScope.launch { app.notifications.previews.collect { previewMap = it; applyPreviews() } }
-        lifecycleScope.launch { app.notifications.revision.collect { if (it > 0) snapshotSeen = true; notifPanel.refresh() } }
+        lifecycleScope.launch { app.notifications.revision.collect { notifPanel.refresh() } }
+        // Home waits for the first look at the shade (within the grace time), so previews are there from the first frame.
+        lifecycleScope.launch { app.notifications.synced.collect { if (it) { snapshotSeen = true; updateScrubberVisibility() } } }
     }
 
     private fun loadCachedStrip() {
@@ -231,11 +234,11 @@ class HomeActivity : ComponentActivity(), SearchHost {
             onLongClick = { e, v, s -> showOptions(e, v, s) },
             onSettings = { startActivity(Intent(this, SettingsActivity::class.java)) },
             onExpand = { e, v -> openPanel(e, v) },
-            onDismissPreview = { _, key -> app.notifications.dismiss(listOf(key)) },
+            onDismissPreview = { _, keys -> app.notifications.dismiss(keys) },
         )
         root = RootLayout(this)
 
-        favAdapter = FavouritesAdapter(app.icons, callbacks, ::previewFor).also { it.animatePreviews = { previewAnimNow } }
+        favAdapter = FavouritesAdapter(app.icons, callbacks) { previewFor(it, list = false) }.also { it.animatePreviews = { previewAnimNow } }
         favs = RecyclerView(this).apply {
             defaultFocusHighlightEnabled = false // the platform focus highlight would veil the whole screen after key events
             layoutManager = LinearLayoutManager(context)
@@ -265,7 +268,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         }
         root.addView(topScrim, FrameLayout.LayoutParams(-1, dpi(48f), Gravity.TOP))
 
-        listAdapter = AppListAdapter(app.icons, callbacks, getDrawable(R.drawable.ic_settings)!!, "…", ::previewFor).also { it.animatePreviews = { previewAnimNow } }
+        listAdapter = AppListAdapter(app.icons, callbacks, getDrawable(R.drawable.ic_settings)!!, "…") { previewFor(it, list = true) }.also { it.animatePreviews = { previewAnimNow } }
         listRv = RecyclerView(this).apply {
             defaultFocusHighlightEnabled = false // the platform focus highlight would veil the whole screen after key events
             layoutManager = LinearLayoutManager(context)
@@ -340,6 +343,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         notifPanel = NotificationPanel(this, app.notifications).apply {
             showLastMessages = { settings.showLastMessages }
             onOpened = { awayFromHome = true }
+            onClose = { applyModalA11y() }
         }
         root.addView(notifPanel, FrameLayout.LayoutParams(-1, -1))
 
@@ -406,7 +410,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun updateScrubberVisibility() {
         // Nothing on the strip until its letters are known; Home's content is fully hidden under search and reorder.
         val stripKnown = entriesLoaded || cachedStrip != null
-        revealed = revealed || (ready && stripKnown && favIconsReady())
+        revealed = revealed || (ready && stripKnown && favIconsReady() && (!settings.notificationsOn || snapshotSeen))
         scrubber.visibility = if (ready && revealed && stripKnown && mode != Mode.SEARCH && !reorderShown) View.VISIBLE else View.GONE
         val homeVisible = ready && revealed && mode != Mode.SEARCH && !reorderShown
         if (homeVisible && !revealedOnce) {
@@ -482,6 +486,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             override fun onDraw() { Perf.once("revealDraw") }
         })
         revealing = true
+        previewAnimOk = true // a preview arriving after this point grows its row smoothly
         homeLayer.alpha = 0f; scrubber.alpha = 0f
         scrubber.animate().alpha(1f).setDuration(REVEAL_FADE_MS).start()
         homeLayer.animate().alpha(1f).setDuration(REVEAL_FADE_MS).withEndAction { revealing = false; favs.itemAnimator = favItemAnimator }.start()
@@ -619,6 +624,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         searchPanel.applyInsets(l, r, bars.top, bars.bottom, imeBottom)
         reorderPanel.applyInsets(l, bars.top, r, bars.bottom)
         notifPanel.applyInsets(l, bars.top, r, bars.bottom)
+        notifPanel.applyIme(imeBottom)
         (notifHint.layoutParams as FrameLayout.LayoutParams).apply {
             topMargin = bars.top + dpi(12f); marginStart = sideL + dpi(12f); marginEnd = sideR + dpi(12f)
         }
@@ -1094,10 +1100,13 @@ class HomeActivity : ComponentActivity(), SearchHost {
     }
 
     /** What a row shows: nothing while the feature is off, the keyguard is up, or the app is unavailable (06 §9.8, §10.2). */
-    private fun previewFor(e: AppEntry): RowPreview? {
-        if (!settings.notificationsOn || e.dimmed || keyguardLocked) return null
+    private fun previewFor(e: AppEntry, list: Boolean = false): RowPreview? {
+        if (!settings.notificationsOn || e.dimmed) return null
         val info = previewMap[AppId(e.packageName, e.key.serial)] ?: return null
-        return RowPreview(info, settings.hideNotificationText)
+        // Favourites always use the sideways swipes and the full preview; the app list follows its two settings (003 B06.1, B06.2).
+        return RowPreview(info, settings.hideNotificationText,
+            indicatorOnly = list && settings.appListPreview == AppListPreview.INDICATOR,
+            split = !list || settings.appListSwipes, masked = keyguardLocked)
     }
 
     /** Row height changes animate only while Home has been in front for a moment (06 §9.6: on return, one frame). */
@@ -1116,7 +1125,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun applyPreviews() {
         if (!::favAdapter.isInitialized) return
         val kg = keyguardLocked
-        val calm = previewAnimOk && snapshotSeen && kg == lastKeyguard
+        // Rows grow smoothly whenever the user can see Home: a preview arriving late after a cold start, or the end of the
+        // keyguard (r5: no plain-then-jump). Only a return from the background shows the current state in one frame (§9.6).
+        val calm = (previewAnimOk && revealedOnce) || (lastKeyguard && !kg)
         lastKeyguard = kg
         previewAnimNow = calm
         val changed = favAdapter.refreshPreviews()
@@ -1148,6 +1159,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         v.getLocationInWindow(a); root.getLocationInWindow(r)
         val rect = Rect(a[0] - r[0], a[1] - r[1], a[0] - r[0] + v.width, a[1] - r[1] + v.height)
         notifPanel.show(AppId(e.packageName, e.key.serial), e.label, rect)
+        applyModalA11y() // Home behind the panel is hidden from screen readers at once, not on the next layout pass
     }
 
     override fun onResume() {

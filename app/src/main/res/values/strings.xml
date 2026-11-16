@@ -154,7 +154,6 @@
     <string name="a11y_dismiss_notification">Dismiss notification</string>
     <string name="a11y_open_panel">Open notifications</string>
     <string name="a11y_has_notifications">has notifications</string>
-    <string name="notif_panel_clear">Clear all</string>
     <string name="notif_panel_title">%1$s notifications</string>
     <string name="notif_open_failed">Could not open this notification</string>
     <string name="notif_hint_text">Show each app\u2019s notifications on its row?</string>
@@ -220,4 +219,23 @@
     <string name="sym_moon">Moon</string>
     <string name="sym_sun">Sun</string>
     <string name="sym_drop">Drop</string>
+    <!-- r5-notif -->
+    <string name="notif_action_gone">That action is no longer available</string>
+    <string name="notif_reply_hint">Reply</string>
+    <string name="notif_reply_send">Send</string>
+    <string name="notif_reply_sent">Sent</string>
+    <string name="notif_reply_failed">Could not send the reply</string>
+    <string name="notif_chooser_channel">Channel settings</string>
+    <string name="notif_chooser_snooze">Snooze</string>
+    <string name="notif_snooze_title">Snooze for</string>
+    <string name="notif_snooze_1m">1 minute</string>
+    <string name="notif_snooze_15m">15 minutes</string>
+    <string name="notif_snooze_1h">1 hour</string>
+    <string name="notif_snooze_4h">4 hours</string>
+    <string name="notif_snooze_failed">Could not snooze this notification</string>
+    <string name="a11y_notif_dismiss">Dismiss</string>
+    <string name="a11y_notif_reply">Reply to %1$s</string>
+    <string name="a11y_notif_action">%1$s</string>
+    <string name="a11y_notif_progress">Progress %1$d percent</string>
+    <string name="a11y_notif_progress_unknown">In progress</string>
 </resources>

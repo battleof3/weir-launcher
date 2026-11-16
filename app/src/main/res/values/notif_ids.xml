@@ -2,4 +2,7 @@
 <resources>
     <item name="a11y_dismiss_notification" type="id" />
     <item name="a11y_open_notification_panel" type="id" />
+    <item name="a11y_panel_dismiss" type="id" />
+    <item name="a11y_panel_channel" type="id" />
+    <item name="a11y_panel_snooze" type="id" />
 </resources>

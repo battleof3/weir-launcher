@@ -1,9 +1,17 @@
 package dev.cleanroom.launcher.notif
 
+import dev.cleanroom.launcher.data.GroupPreview
+
 /** One app in one profile (serial = device-wide user serial number, like EntryKey). */
 data class AppId(val pkg: String, val serial: Long)
 
 data class Msg(val sender: String?, val text: String)
+
+/**
+ * One action button of a notification (spec 06 B06.5). [index] is the position in the platform's action array,
+ * [reply] marks an action with a free-form text input. Only titles are kept here; the intents stay in the store.
+ */
+data class ActionInfo(val index: Int, val title: String, val reply: Boolean)
 
 /**
  * Everything the engine needs to know about one active notification: a plain copy of the platform fields (spec 06).
@@ -41,10 +49,18 @@ data class NotifData(
     val hasFullScreenIntent: Boolean = false,
     val autoCancel: Boolean = false,
     val channelId: String? = null,
+    /** The system set the group key (automatic group), as opposed to the app's own group. */
+    val autoGrouped: Boolean = false,
+    val actions: List<ActionInfo> = emptyList(),
+    val progressMax: Int = 0,
+    val progressValue: Int = 0,
+    val progressIndeterminate: Boolean = false,
 ) {
     val isSummary get() = groupKey != null && summaryFlag
     val dismissable get() = !ongoing && !noClear
     val hasContent get() = !title.isNullOrBlank() || !text.isNullOrBlank() || messages.isNotEmpty()
+    /** A summary with no title and no text is never shown (§4.3). */
+    val summaryUsable get() = !title.isNullOrBlank() || !text.isNullOrBlank()
 
     override fun toString() = "NotifData(#${key.hashCode().toString(16)}, ${app.pkg})"
 
@@ -63,6 +79,8 @@ data class PreviewInfo(
     val showWhen: Boolean,
     val conversation: Boolean,
     val dismissable: Boolean,
+    /** What a swipe on the row dismisses: the shown notification, or a whole app-defined group (B06.4). */
+    val dismissKeys: List<String>,
     /** Number of listed notifications in the panel (0 if none; the expand control opens the panel). */
     val panelCount: Int,
 )
@@ -97,6 +115,10 @@ class NotifEngine {
     private val slots = LinkedHashMap<String, Slot>()
     private var counter = 0L
     private val seen = HashMap<AppId, Long>()
+
+    /** B06.6 and B06.4 settings, read live by the store. */
+    var showCallProgress = false
+    var groupPreview = GroupPreview.SUMMARY
 
     val size get() = slots.size
     fun get(key: String): NotifData? = slots[key]?.data
@@ -136,13 +158,19 @@ class NotifEngine {
 
     // ------------------------------------------------------------------ classification (§3)
 
-    /** Never shown anywhere: hidden by the system, the auto-summary, media, calls, nothing to show (§3.1, §4.4). */
-    fun isExcluded(n: NotifData) = n.hiddenBySystem || n.autoSummary || n.media || n.call
+    /**
+     * Never shown anywhere: hidden by the system, the auto-summary, media (§3.1, §4.4); ongoing ones (B06.3); calls and
+     * progress notifications unless the setting is on (B06.6, which also lets ongoing ones of those kinds through).
+     */
+    fun isExcluded(n: NotifData): Boolean {
+        if (n.hiddenBySystem || n.autoSummary || n.media) return true
+        val callOrProgress = n.call || n.progress
+        if (callOrProgress) return !showCallProgress
+        return n.ongoing || n.foregroundService
+    }
 
-    /** Reachable in the panel, but never takes the row's preview (§3.2, §3.3). */
-    fun isBackground(n: NotifData) =
-        n.ongoing || n.foregroundService || n.progress || n.navigation ||
-            n.importance <= NotifData.IMPORTANCE_MIN || !n.canShowBadge
+    /** Reachable in the panel, but never takes the row's preview: lowest level, badges off, navigation (§3.2, §3.3). */
+    fun isBackground(n: NotifData) = n.navigation || n.importance <= NotifData.IMPORTANCE_MIN || !n.canShowBadge
 
     private fun isNew(n: Slot) = n.seq > (seen[n.data.app] ?: 0L)
 
@@ -198,34 +226,63 @@ class NotifEngine {
 
     // ------------------------------------------------------------------ preview (§5)
 
+    /** What a row shows: [data] is the notification whose text is shown, [dismissKeys] what a swipe dismisses. */
+    class Shown(val data: NotifData, val dismissKeys: List<String>)
+
+    private val byTime = Comparator<Slot> { a, b ->
+        val c = a.data.postTime.compareTo(b.data.postTime)
+        if (c != 0) c else a.data.key.compareTo(b.data.key)
+    }
+
     /** The notification shown on the row of [app], or null. */
-    fun preview(app: AppId): NotifData? {
-        class Cand(val show: NotifData, val rep: Slot, val fresh: Boolean)
+    fun preview(app: AppId): NotifData? = previewShown(app)?.data
+
+    fun previewShown(app: AppId): Shown? {
+        class Cand(val show: Slot, val keys: List<String>, val rep: Slot, val fresh: Boolean)
         val cands = ArrayList<Cand>()
+        val all = appSlots(app)
         for (u in units(app)) {
             val childrenOfGroup = u.filter { !it.data.isSummary && it.data.groupKey != null }
             if (childrenOfGroup.isEmpty()) {
                 val s = u[0]
-                if (!isBackground(s.data)) cands.add(Cand(s.data, s, isNew(s)))
+                if (!isBackground(s.data)) cands.add(Cand(s, listOf(s.data.key), s, isNew(s)))
                 continue
             }
             val prev = childrenOfGroup.filter { !isBackground(it.data) }
             if (prev.isEmpty()) continue
+            val gk = childrenOfGroup[0].data.groupKey
             val best = prev.minWithOrNull { x, y -> general.compare(x.data, y.data) }!!
             val fresh = prev.filter { isNew(it) }
-            // The summary is never the preview while children exist: the best (newest qualifying) child is used.
             val bestFresh = fresh.minWithOrNull { x, y -> general.compare(x.data, y.data) }
-            cands.add(Cand((bestFresh ?: best).data, bestFresh ?: best, fresh.isNotEmpty()))
+            // The group's summary, if it is the app's own and has something to show (the auto-summary never counts).
+            val summary = all.firstOrNull { it.data.groupKey == gk && it.data.isSummary && !it.data.autoSummary && !it.data.hiddenBySystem &&
+                !it.data.media && it.data.summaryUsable }
+            val appDefined = !childrenOfGroup[0].data.autoGrouped && all.any { it.data.groupKey == gk && it.data.isSummary && !it.data.autoSummary }
+            val show: Slot = when {
+                prev.size < 2 -> bestFresh ?: best
+                groupPreview == GroupPreview.NEWEST -> prev.maxWithOrNull(byTime)!!
+                groupPreview == GroupPreview.OLDEST -> prev.minWithOrNull(byTime)!!
+                summary != null && appDefined -> summary
+                else -> bestFresh ?: best // no usable summary: the newest child instead, never empty
+            }
+            // An app-defined group goes away as a whole; an automatic group only loses the notification shown (§8, B06.4).
+            val keys = if (appDefined) (all.filter { it.data.groupKey == gk && it.data.isSummary && !it.data.autoSummary }.map { it.data.key } +
+                childrenOfGroup.map { it.data.key }) else listOf(show.data.key)
+            cands.add(Cand(show, keys, bestFresh ?: best, fresh.isNotEmpty()))
         }
         if (cands.isEmpty()) return null
         val pool = cands.filter { it.fresh }.ifEmpty { cands }
-        return pool.minWithOrNull { x, y -> general.compare(x.rep.data, y.rep.data) }!!.show
+        val c = pool.minWithOrNull { x, y -> general.compare(x.rep.data, y.rep.data) }!!
+        return Shown(c.show.data, c.keys)
     }
 
     fun previewInfo(app: AppId): PreviewInfo? {
-        val p = preview(app) ?: return null
+        val sh = previewShown(app) ?: return null
+        val p = sh.data
+        // Dismissable if anything the swipe would remove can be dismissed.
+        val dismissable = sh.dismissKeys.any { slots[it]?.data?.dismissable == true }
         return PreviewInfo(p.key, p.title, p.text ?: p.messages.lastOrNull()?.text, p.whenMs, p.showWhen, p.conversation,
-            p.dismissable, panel(app).size)
+            dismissable, sh.dismissKeys, panel(app).size)
     }
 
     /** Previews of every app that has one. */
@@ -247,7 +304,9 @@ class NotifEngine {
         val drop = LinkedHashSet<String>()
         for (t in targets) { cancel.add(t.key); drop.add(t.key) }
         for (t in targets) if (t.isSummary) {
-            all().filter { it.app == t.app && it.groupKey == t.groupKey && !it.isSummary }.forEach { drop.add(it.key) }
+            all().filter { it.app == t.app && it.groupKey == t.groupKey && !it.isSummary }.forEach {
+                drop.add(it.key); if (it.dismissable) cancel.add(it.key)
+            }
         }
         val touched = targets.filter { !it.isSummary && it.groupKey != null }.map { it.app to it.groupKey }.distinct()
         for ((app, g) in touched) {
@@ -259,9 +318,4 @@ class NotifEngine {
         }
         return DismissPlan(cancel.toList(), drop)
     }
-
-    /** Clear all in the panel: every dismissable listed notification of the app (§7.6). */
-    fun planClearAll(app: AppId): DismissPlan = planDismiss(panel(app).filter { it.n.dismissable }.map { it.n.key })
-
-    fun canClearAll(app: AppId) = panel(app).any { it.n.dismissable }
 }

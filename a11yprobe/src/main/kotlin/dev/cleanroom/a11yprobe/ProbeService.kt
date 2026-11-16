@@ -14,6 +14,7 @@ import android.view.accessibility.AccessibilityNodeInfo
  * Commands: adb shell am broadcast -a dev.cleanroom.a11yprobe.CMD --es cmd dump|focus|click|expand|collapse [--es text TEXT]
  *   dump: every visible-to-user node of the launcher windows, with focus / importance / actions (tag A11YP)
  *   focus TEXT: puts accessibility focus on the first node whose text, description or state contains TEXT
+ *   perform TEXT --es label LABEL: performs the custom action (screen-reader action menu entry) with that label
  *   click TEXT / expand TEXT / collapse TEXT: performs the action on that node (as a screen reader's double tap would)
  */
 class ProbeService : AccessibilityService() {
@@ -26,6 +27,11 @@ class ProbeService : AccessibilityService() {
                 "click" -> act(text) { it.performAction(AccessibilityNodeInfo.ACTION_CLICK) }
                 "expand" -> act(text) { it.performAction(AccessibilityNodeInfo.ACTION_EXPAND) }
                 "collapse" -> act(text) { it.performAction(AccessibilityNodeInfo.ACTION_COLLAPSE) }
+                "perform" -> act(text) { n -> // perform the custom action whose label contains --es label LABEL
+                    val label = i.getStringExtra("label").orEmpty()
+                    val a = n.actionList.firstOrNull { it.label?.contains(label, true) == true }
+                    if (a == null) false else n.performAction(a.id)
+                }
                 "focused" -> Log.d(TAG, "focused: " + (findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)?.let { describe(it) } ?: "NONE"))
             }
         }

@@ -36,7 +36,7 @@ class MainActivity : Activity() {
         btn("Post no-intent autocancel (id 6)", cmd("cmd" to "post", "id" to 6, "nointent" to true))
         btn("Post autocancel (id 7)", cmd("cmd" to "post", "id" to 7, "autocancel" to true))
         btn("Post ongoing (id 8)", cmd("cmd" to "post", "id" to 8, "ongoing" to true))
-        for (s in listOf("group3", "auto5", "burst20", "background4", "mixed"))
+        for (s in listOf("group3", "group3slow", "auto5", "burst20", "background4", "mixed", "ongoing_only", "actions", "reply", "call", "progress", "progress_indet"))
             btn("Scenario $s", cmd("cmd" to "scenario", "name" to s))
         btn("Create channels", cmd("cmd" to "channels"))
         btn("Cancel id 1", cmd("cmd" to "cancel", "id" to 1))
