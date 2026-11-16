@@ -21,6 +21,12 @@ class HorizontalSwipe(
     private val onDismiss: () -> Unit,
     /** Called once when the swipe starts, so the host can cancel its own press/long-press handling. */
     private val onStart: () -> Unit = {},
+    /**
+     * Task 003 B06.1: when true, the two directions differ. A swipe to the right (screen direction, whatever the layout
+     * direction) past the commit rule calls [onOpen] and the view returns to rest; a swipe to the left dismisses.
+     */
+    private val split: () -> Boolean = { false },
+    private val onOpen: () -> Unit = {},
 ) {
     private val cfg = ViewConfiguration.get(view.context)
     private var tracker: VelocityTracker? = null
@@ -52,7 +58,7 @@ class HorizontalSwipe(
                         onStart()
                     } else return false
                 }
-                view.translationX = if (dismissable()) dx else dx * 0.25f
+                view.translationX = if (dismissable() || (split() && dx > 0)) dx else dx * 0.25f
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -64,7 +70,10 @@ class HorizontalSwipe(
                     val dx = view.translationX
                     val far = abs(dx) > view.width / 3f
                     val fling = abs(vx) > cfg.scaledMinimumFlingVelocity * 4 && vx * dx > 0
-                    if (ev.actionMasked == MotionEvent.ACTION_UP && dismissable() && (far || fling)) {
+                    val committed = ev.actionMasked == MotionEvent.ACTION_UP && (far || fling)
+                    if (committed && split() && dx > 0) {
+                        springBack(); onOpen()
+                    } else if (committed && dismissable()) {
                         val sign = if (dx > 0) 1f else -1f
                         view.animate().translationX(sign * view.width).alpha(0f).setDuration(120).withEndAction { onDismiss() }.start()
                     } else springBack()

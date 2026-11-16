@@ -26,7 +26,7 @@ class RowCallbacks(
     /** The expand control of a row with a preview was tapped (06 §6.5). */
     val onExpand: (AppEntry, View) -> Unit = { _, _ -> },
     /** A row's previewed notification was swiped away (06 §8.1). */
-    val onDismissPreview: (AppEntry, String) -> Unit = { _, _ -> },
+    val onDismissPreview: (AppEntry, List<String>) -> Unit = { _, _ -> },
 )
 
 private const val PREVIEW_PAYLOAD = "preview"
@@ -81,7 +81,7 @@ typealias PreviewAnimation = () -> Boolean
 
 private fun AppRowView.wireNotifications(e: AppEntry, cb: RowCallbacks) {
     onExpand = { cb.onExpand(e, this) }
-    onSwipeDismiss = { key -> cb.onDismissPreview(e, key) }
+    onSwipeDismiss = { keys -> cb.onDismissPreview(e, keys) }
 }
 
 /** The alphabetical app list (spec 01). Rows are fixed height so the strip can centre sections exactly. */

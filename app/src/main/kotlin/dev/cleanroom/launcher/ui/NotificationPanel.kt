@@ -2,6 +2,17 @@ package dev.cleanroom.launcher.ui
 
 import android.annotation.SuppressLint
 import android.app.ActivityOptions
+import android.app.AlertDialog
+import android.os.Bundle
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.widget.ProgressBar
+import androidx.core.view.AccessibilityDelegateCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import dev.cleanroom.launcher.notif.ActionInfo
 import android.content.Context
 import android.content.Intent
 import android.graphics.Canvas
@@ -50,11 +61,16 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
     var onOpened: () -> Unit = {}
 
     private var app: AppId? = null
+    private var anchor = Rect()
     private var insetTop = 0
     private var insetBottom = 0
+    private var ime = 0
+    /** The entry whose reply field is open, and a counter that makes views forget typed text when the panel reopens. */
+    private var replyKey: String? = null
+    private var session = 0
+    private var chooser: AlertDialog? = null
     private val adapter = PanelAdapter()
     private val title = TextView(context)
-    private val clear = TextView(context)
     private val card = CappedLinearLayout(context)
     private val list = RecyclerView(context).apply { defaultFocusHighlightEnabled = false }
 
@@ -74,21 +90,13 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
 
         val header = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         title.apply { setTextColor(Color.WHITE); textSize = 16f; typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-        clear.apply {
-            setText(R.string.notif_panel_clear)
-            setTextColor(context.getColor(R.color.accent)); textSize = 14f; typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER; minHeight = dpi(48f); minWidth = dpi(64f)
-            setPadding(dpi(12f), 0, dpi(12f), 0)
-            background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, ColorDrawable(Color.WHITE))
-            setOnClickListener { app?.let { store.clearAll(it); refresh() } }
-        }
         header.addView(title, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dpi(18f) })
-        header.addView(clear, LinearLayout.LayoutParams(-2, dpi(48f)).apply { marginEnd = dpi(6f) })
         card.addView(header, LinearLayout.LayoutParams(-1, dpi(52f)))
 
         list.layoutManager = LinearLayoutManager(context)
         list.adapter = adapter
         list.overScrollMode = OVER_SCROLL_NEVER
+        (list.itemAnimator as? androidx.recyclerview.widget.DefaultItemAnimator)?.supportsChangeAnimations = false // entries update in place (progress, text)
         list.itemAnimator?.apply { removeDuration = 160; moveDuration = 160; addDuration = 120 }
         card.addView(list, LinearLayout.LayoutParams(-1, -2))
         addView(card, LayoutParams(-1, -2))
@@ -99,6 +107,13 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
         setPadding(l, 0, r, 0)
     }
 
+    /** Height of the keyboard (0 when hidden): the card then sits above it so a reply stays visible while typing. */
+    fun applyIme(bottom: Int) {
+        if (bottom == ime) return
+        ime = bottom
+        if (app != null) layoutCard()
+    }
+
     /** Opens the panel for [id], anchored to [anchor] (in this view's coordinates). */
     fun show(id: AppId, label: String, anchor: Rect) {
         app = id
@@ -106,25 +121,10 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
         store.markSeen(id)
         val entries = store.panel(id)
         if (entries.isEmpty()) { app = null; return }
+        session++; replyKey = null
         adapter.submit(entries, animate = false)
-        clear.visibility = if (store.canClearAll(id)) VISIBLE else GONE
-
-        // Never-laid-out (GONE) panel has height 0: use the parent's real height (display metrics exclude the navigation bar).
-        val h = height.takeIf { it > 0 } ?: (parent as? View)?.height?.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
-        val gap = dpi(6f)
-        val below = h - insetBottom - anchor.bottom - gap
-        val above = anchor.top - insetTop - gap
-        val wanted = (h * 0.5f).toInt()
-        val lp = card.layoutParams as LayoutParams
-        lp.marginStart = dpi(12f); lp.marginEnd = dpi(12f)
-        if (below >= min(wanted, above) || below >= above) {
-            lp.gravity = Gravity.TOP; lp.topMargin = anchor.bottom + gap; lp.bottomMargin = 0
-            card.maxHeightPx = max(dpi(120f), min((h * 0.6f).toInt(), below))
-        } else {
-            lp.gravity = Gravity.BOTTOM; lp.bottomMargin = h - anchor.top + gap; lp.topMargin = 0
-            card.maxHeightPx = max(dpi(120f), min((h * 0.6f).toInt(), above))
-        }
-        card.layoutParams = lp
+        this.anchor = Rect(anchor)
+        layoutCard()
         visibility = VISIBLE
         alpha = 0f
         card.scaleY = 0.92f
@@ -132,8 +132,40 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
         card.animate().cancel(); card.animate().scaleY(1f).setDuration(140).start()
     }
 
+    private fun layoutCard() {
+        // Never-laid-out (GONE) panel has height 0: use the parent's real height (display metrics exclude the navigation bar).
+        val h = height.takeIf { it > 0 } ?: (parent as? View)?.height?.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+        val gap = dpi(6f)
+        val lp = card.layoutParams as LayoutParams
+        lp.marginStart = dpi(12f); lp.marginEnd = dpi(12f)
+        if (ime > 0) { // keyboard up: just above it, whatever the anchor
+            lp.gravity = Gravity.BOTTOM; lp.bottomMargin = ime + gap; lp.topMargin = 0
+            card.maxHeightPx = max(dpi(120f), min((h * 0.6f).toInt(), h - ime - insetTop - 2 * gap))
+        } else {
+            val below = h - insetBottom - anchor.bottom - gap
+            val above = anchor.top - insetTop - gap
+            val wanted = (h * 0.5f).toInt()
+            if (below >= min(wanted, above) || below >= above) {
+                lp.gravity = Gravity.TOP; lp.topMargin = anchor.bottom + gap; lp.bottomMargin = 0
+                card.maxHeightPx = max(dpi(120f), min((h * 0.6f).toInt(), below))
+            } else {
+                lp.gravity = Gravity.BOTTOM; lp.bottomMargin = h - anchor.top + gap; lp.topMargin = 0
+                card.maxHeightPx = max(dpi(120f), min((h * 0.6f).toInt(), above))
+            }
+        }
+        card.layoutParams = lp
+    }
+
+    private fun hideKeyboard() {
+        context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(windowToken, 0)
+        findFocus()?.clearFocus()
+    }
+
     fun close() {
         if (app == null) return
+        chooser?.dismiss(); chooser = null
+        hideKeyboard()
+        replyKey = null
         app = null
         animate().cancel()
         animate().alpha(0f).setDuration(120).withEndAction { if (app == null) visibility = GONE }.start()
@@ -145,8 +177,69 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
         val id = app ?: return
         val entries = store.panel(id)
         if (entries.isEmpty()) { close(); return }
+        if (replyKey != null && entries.none { it.n.key == replyKey }) replyKey = null
         adapter.submit(entries, animate = true)
-        clear.visibility = if (store.canClearAll(id)) VISIBLE else GONE
+    }
+
+    // ------------------------------------------------------------------ actions (B06.5)
+
+    private fun actionOptions(): Bundle? {
+        if (Build.VERSION.SDK_INT < 34) return null
+        return ActivityOptions.makeBasic()
+            .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle()
+    }
+
+    private fun sendAction(e: PanelEntry, a: ActionInfo) {
+        if (a.reply) { openReply(e); return }
+        if (store.sendAction(e.n.key, a.index, actionOptions()) != NotificationStore.SendResult.SENT)
+            Toast.makeText(context, R.string.notif_action_gone, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun openReply(e: PanelEntry) {
+        replyKey = e.n.key
+        adapter.notifyItemRangeChanged(0, adapter.itemCount, REPLY_PAYLOAD)
+    }
+
+    private fun sendReply(e: PanelEntry, a: ActionInfo, text: String): Boolean {
+        if (text.isBlank()) return false
+        return when (store.sendAction(e.n.key, a.index, actionOptions(), text)) {
+            NotificationStore.SendResult.SENT -> {
+                hideKeyboard()
+                replyKey = null
+                adapter.notifyItemRangeChanged(0, adapter.itemCount, REPLY_PAYLOAD)
+                Toast.makeText(context, R.string.notif_reply_sent, Toast.LENGTH_SHORT).show()
+                true
+            }
+            else -> { Toast.makeText(context, R.string.notif_reply_failed, Toast.LENGTH_SHORT).show(); false } // text stays
+        }
+    }
+
+    // ------------------------------------------------------------------ long press (B06.8)
+
+    private fun canChannelSettings(e: PanelEntry) =
+        e.n.channelId != null && store.userHandle(e.n.app.serial) == Process.myUserHandle()
+
+    private fun canSnooze(e: PanelEntry) = e.n.dismissable && store.canSnooze()
+
+    private fun showChooser(e: PanelEntry) {
+        val labels = ArrayList<String>(); val acts = ArrayList<() -> Unit>()
+        if (canChannelSettings(e)) { labels.add(context.getString(R.string.notif_chooser_channel)); acts.add { channelSettings(e) } }
+        if (canSnooze(e)) { labels.add(context.getString(R.string.notif_chooser_snooze)); acts.add { snoozeChooser(e) } }
+        if (labels.isEmpty()) return // an option that cannot be carried out is left out; with none left, nothing happens
+        chooser?.dismiss()
+        chooser = AlertDialog.Builder(context).setItems(labels.toTypedArray()) { _, i -> acts[i]() }.show()
+    }
+
+    private fun snoozeChooser(e: PanelEntry) {
+        val names = intArrayOf(R.string.notif_snooze_1m, R.string.notif_snooze_15m, R.string.notif_snooze_1h, R.string.notif_snooze_4h)
+        val ms = longArrayOf(60_000L, 15 * 60_000L, 60 * 60_000L, 4 * 60 * 60_000L)
+        chooser?.dismiss()
+        chooser = AlertDialog.Builder(context).setTitle(R.string.notif_snooze_title)
+            .setItems(Array(names.size) { context.getString(names[it]) }) { _, i -> snooze(e, ms[i]) }.show()
+    }
+
+    private fun snooze(e: PanelEntry, ms: Long) {
+        if (store.snooze(e.n.key, ms)) refresh() else Toast.makeText(context, R.string.notif_snooze_failed, Toast.LENGTH_SHORT).show()
     }
 
     private fun open(e: PanelEntry, v: View) {
@@ -160,10 +253,10 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
         }
     }
 
-    /** Long press: the system's settings for the notification's channel; nothing if that cannot be opened here. */
+    /** The system's settings for the notification's channel; nothing if that cannot be opened here. */
     private fun channelSettings(e: PanelEntry) {
         val ch = e.n.channelId ?: return
-        if (store.userHandle(e.n.app.serial) != Process.myUserHandle()) return
+        if (!canChannelSettings(e)) return
         try {
             context.startActivity(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, e.n.app.pkg).putExtra(Settings.EXTRA_CHANNEL_ID, ch)
@@ -173,6 +266,8 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
     }
 
     // ------------------------------------------------------------------ list
+
+    private val REPLY_PAYLOAD = "reply"
 
     private inner class PanelAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         var items: List<PanelEntry> = emptyList()
@@ -199,19 +294,31 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
             val v = h.itemView as PanelItemView
             v.bind(e)
             v.setOnClickListener { open(e, v) }
-            v.setOnLongClickListener { channelSettings(e); true }
+            v.setOnLongClickListener { showChooser(e); true }
             v.onDismiss = { store.dismiss(listOf(e.n.key)); refresh() }
         }
     }
 
-    /** One notification: title, time, and more text than the row preview (or the last messages of a conversation). */
+    /**
+     * One notification: title, time, more text than the row preview (or the last messages of a conversation), a progress
+     * bar, its action buttons and, while it is being answered, the reply field.
+     */
     @SuppressLint("ViewConstructor")
     private inner class PanelItemView(context: Context) : LinearLayout(context) {
         private val head = TextView(context)
         private val time = TextView(context)
         private val body = TextView(context)
+        private val progress = ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal)
+        private val actions = LinearLayout(context)
+        private val replyRow = LinearLayout(context)
+        private val edit = EditText(context)
+        private val send = TextView(context)
         private var grouped = false
         private var dismissable = true
+        private var entry: PanelEntry? = null
+        private var boundKey: String? = null
+        private var boundSession = -1
+        private var replyAction: ActionInfo? = null
         var onDismiss: () -> Unit = {}
         private val bar = Paint().apply { color = context.getColor(R.color.accent) }
         private val swipe: HorizontalSwipe = HorizontalSwipe(
@@ -231,12 +338,87 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
             time.apply { setTextColor(0xB3FFFFFF.toInt()); textSize = 12f; setPadding(dpi(8f), 0, 0, 0) }
             top.addView(head, LayoutParams(0, -2, 1f)); top.addView(time, LayoutParams(-2, -2))
             body.apply { setTextColor(0xD9FFFFFF.toInt()); textSize = 13f; maxLines = 4; ellipsize = TextUtils.TruncateAt.END }
+            progress.apply {
+                progressTintList = ColorStateList.valueOf(context.getColor(R.color.accent))
+                progressBackgroundTintList = ColorStateList.valueOf(0x33FFFFFF)
+                indeterminateTintList = ColorStateList.valueOf(context.getColor(R.color.accent))
+                importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            actions.orientation = HORIZONTAL
+            replyRow.apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            edit.apply {
+                setTextColor(Color.WHITE); setHintTextColor(0x99FFFFFF.toInt()); textSize = 14f
+                hint = context.getString(R.string.notif_reply_hint)
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                imeOptions = EditorInfo.IME_ACTION_SEND
+                maxLines = 4
+                backgroundTintList = ColorStateList.valueOf(context.getColor(R.color.accent))
+                setOnEditorActionListener { _, id, _ -> if (id == EditorInfo.IME_ACTION_SEND) { doSend(); true } else false }
+                addTextChangedListener(object : android.text.TextWatcher {
+                    override fun afterTextChanged(s: android.text.Editable?) { updateSend() }
+                    override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) = Unit
+                    override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) = Unit
+                })
+            }
+            send.apply {
+                text = context.getString(R.string.notif_reply_send)
+                setTextColor(context.getColor(R.color.accent)); textSize = 14f; typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER; minHeight = dpi(48f); minWidth = dpi(64f)
+                setPadding(dpi(12f), 0, dpi(12f), 0)
+                background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, ColorDrawable(Color.WHITE))
+                isClickable = true
+                setOnClickListener { doSend() }
+                ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
+                    override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                        super.onInitializeAccessibilityNodeInfo(host, info)
+                        info.className = "android.widget.Button"
+                        if (edit.text.isNullOrBlank()) info.isEnabled = false
+                    }
+                })
+            }
+            replyRow.addView(edit, LayoutParams(0, -2, 1f))
+            replyRow.addView(send, LayoutParams(-2, dpi(48f)))
             addView(top, LayoutParams(-1, -2)); addView(body, LayoutParams(-1, -2))
+            addView(progress, LayoutParams(-1, dpi(6f)).apply { topMargin = dpi(8f) })
+            addView(actions, LayoutParams(-1, -2))
+            addView(replyRow, LayoutParams(-1, -2))
+
+            ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    val e = entry ?: return
+                    if (e.n.dismissable) info.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                        R.id.a11y_panel_dismiss, context.getString(R.string.a11y_notif_dismiss)))
+                    if (canChannelSettings(e)) info.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                        R.id.a11y_panel_channel, context.getString(R.string.notif_chooser_channel)))
+                    if (canSnooze(e)) info.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                        R.id.a11y_panel_snooze, context.getString(R.string.notif_chooser_snooze)))
+                }
+                override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
+                    val e = entry
+                    if (e != null) when (action) {
+                        R.id.a11y_panel_dismiss -> { if (e.n.dismissable) onDismiss(); return true }
+                        R.id.a11y_panel_channel -> { channelSettings(e); return true }
+                        R.id.a11y_panel_snooze -> { snoozeChooser(e); return true }
+                    }
+                    return super.performAccessibilityAction(host, action, args)
+                }
+            })
+        }
+
+        private fun updateSend() { send.alpha = if (edit.text.isNullOrBlank()) 0.4f else 1f }
+
+        private fun doSend() {
+            val e = entry ?: return
+            val a = replyAction ?: return
+            val t = edit.text.toString()
+            if (sendReply(e, a, t)) edit.setText("") // memory only: gone once sent; kept when sending failed
         }
 
         fun bind(e: PanelEntry) {
             swipe.reset()
             val n = e.n
+            entry = e
             grouped = e.grouped
             dismissable = n.dismissable
             setPadding(dpi(if (grouped) 28f else 18f), dpi(10f), dpi(18f), dpi(10f))
@@ -246,8 +428,58 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
             body.visibility = if (text.isNullOrBlank() || (n.title.isNullOrBlank() && text == head.text)) GONE else VISIBLE
             time.visibility = if (n.showWhen) VISIBLE else GONE
             if (n.showWhen) time.text = RelativeTime.format(System.currentTimeMillis(), n.whenMs)
-            contentDescription = listOfNotNull(n.title, n.text).joinToString(": ")
+
+            // Progress (B06.6): live, updated in place.
+            val hasProgress = n.progressMax > 0 || n.progressIndeterminate
+            progress.visibility = if (hasProgress) VISIBLE else GONE
+            if (hasProgress) {
+                progress.isIndeterminate = n.progressIndeterminate
+                if (!n.progressIndeterminate) { progress.max = n.progressMax; progress.progress = n.progressValue }
+            }
+            val progressSpeech = when {
+                !hasProgress -> null
+                n.progressIndeterminate -> context.getString(R.string.a11y_notif_progress_unknown)
+                else -> context.getString(R.string.a11y_notif_progress, (100L * n.progressValue / n.progressMax).toInt().coerceIn(0, 100))
+            }
+            contentDescription = listOfNotNull(listOfNotNull(n.title, n.text).joinToString(": ").ifEmpty { null }, progressSpeech)
+                .joinToString(", ")
+
+            // Action buttons and the reply control (B06.5): rebuilt only when the set of actions changes.
+            val sig = n.actions
+            if (boundKey != n.key || actions.tag != sig) {
+                actions.tag = sig
+                actions.removeAllViews()
+                for (a in sig) actions.addView(actionButton(e, a), LayoutParams(0, dpi(48f), 1f))
+            }
+            actions.visibility = if (sig.isEmpty()) GONE else VISIBLE
+            replyAction = sig.firstOrNull { it.reply }
+
+            if (boundKey != n.key || boundSession != session) { edit.setText(""); boundKey = n.key; boundSession = session }
+            val reply = replyKey == n.key && replyAction != null
+            if (reply && replyRow.visibility != VISIBLE) {
+                replyRow.visibility = VISIBLE
+                edit.requestFocus()
+                edit.post { context.getSystemService(InputMethodManager::class.java).showSoftInput(edit, InputMethodManager.SHOW_IMPLICIT) }
+            } else if (!reply) replyRow.visibility = GONE
+            updateSend()
             invalidate()
+        }
+
+        private fun actionButton(e: PanelEntry, a: ActionInfo) = TextView(context).apply {
+            text = a.title; contentDescription = a.title
+            setTextColor(context.getColor(R.color.accent)); textSize = 13f; typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            setPadding(dpi(2f), 0, dpi(8f), 0)
+            background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, ColorDrawable(Color.WHITE))
+            isClickable = true
+            setOnClickListener { sendAction(entry ?: e, a) }
+            ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.className = "android.widget.Button"
+                    if (a.reply) info.contentDescription = context.getString(R.string.a11y_notif_reply, a.title)
+                }
+            })
         }
 
         override fun onDraw(c: Canvas) {

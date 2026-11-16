@@ -61,7 +61,7 @@ class LauncherApp : Application() {
         }
         dot.load()
         notifications = dev.cleanroom.launcher.notif.NotificationStore(this)
-        scope.launch { settings.state.filterNotNull().collect { notifications.setEnabled(it.notificationsOn) } }
+        scope.launch { settings.state.filterNotNull().collect { notifications.setOptions(it.showCallProgress, it.groupPreview); notifications.setEnabled(it.notificationsOn) } }
         favourites.load()
         scope.launch(io) { // runs right after the favourites are read, before the full load below
             favourites.state.value?.let { repo.loadQuick(it) }

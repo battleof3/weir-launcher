@@ -11,6 +11,24 @@ object NotifConverter {
     private const val SUPPRESSED_EFFECT_LIST = 256 // SUPPRESSED_EFFECT_NOTIFICATION_LIST
     private const val EXTRA_CALL_TYPE = "android.callType"
 
+    /**
+     * The actions the panel shows (B06.5): the app's own, with a title and an intent; no system-generated contextual
+     * ones; an action whose remote input only offers preset choices is left out. Index = position in the platform array.
+     */
+    fun actionsOf(n: Notification): List<Pair<Int, Notification.Action>> {
+        val out = ArrayList<Pair<Int, Notification.Action>>()
+        val acts = n.actions ?: return out
+        for ((i, a) in acts.withIndex()) {
+            if (a == null || a.actionIntent == null) continue
+            if (Build.VERSION.SDK_INT >= 29 && a.isContextual) continue
+            if (a.title.isNullOrBlank()) continue
+            val ri = a.remoteInputs
+            if (ri != null && ri.isNotEmpty() && ri.none { it.allowFreeFormInput }) continue
+            out.add(i to a)
+        }
+        return out
+    }
+
     fun convert(sbn: StatusBarNotification, ranking: NotificationListenerService.Ranking?, serial: Long): NotifData {
         val n = sbn.notification
         val ex = n.extras
@@ -71,6 +89,13 @@ object NotifConverter {
             hasContentIntent = n.contentIntent != null, hasFullScreenIntent = n.fullScreenIntent != null,
             autoCancel = flags and Notification.FLAG_AUTO_CANCEL != 0,
             channelId = n.channelId,
+            autoGrouped = sbn.overrideGroupKey != null,
+            actions = actionsOf(n).map { (i, a) ->
+                ActionInfo(i, a.title.toString(), a.remoteInputs?.any { it.allowFreeFormInput } == true)
+            },
+            progressMax = ex.getInt(Notification.EXTRA_PROGRESS_MAX, 0),
+            progressValue = ex.getInt(Notification.EXTRA_PROGRESS, 0),
+            progressIndeterminate = ex.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false),
         )
     }
 }
