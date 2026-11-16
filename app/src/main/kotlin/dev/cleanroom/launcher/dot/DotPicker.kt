@@ -94,7 +94,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
 
     init {
         visibility = View.GONE
-        setBackgroundColor(0xF2121519.toInt())
+        setBackgroundColor(0xFF121519.toInt())
         isClickable = true
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val bar = LinearLayout(context).apply {

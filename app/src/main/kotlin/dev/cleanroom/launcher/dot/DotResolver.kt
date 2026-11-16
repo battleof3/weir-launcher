@@ -47,9 +47,10 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
     fun load(a: DotAction, entries: Map<EntryKey, AppEntry>, done: (DotResolved) -> Unit) {
         cache[a.id]?.let { done(it); return }
         app.scope.launch {
-            val r = withContext(Dispatchers.IO) { try { resolve(a, entries) } catch (e: Exception) { fallback(a) } }
-            cache[a.id] = r
-            done(r)
+            val real = withContext(Dispatchers.IO) { try { resolve(a, entries) } catch (e: Exception) { null } }
+            // A placeholder is shown but not cached, so the next refresh (entries loaded after a cold start) tries again.
+            if (real != null) cache[a.id] = real
+            done(real ?: fallback(a))
         }
     }
 
@@ -81,11 +82,11 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
         else -> symbol(R.drawable.ic_dot_unset, a.builtinId)
     }
 
-    private fun resolve(a: DotAction, entries: Map<EntryKey, AppEntry>): DotResolved = when (a) {
+    private fun resolve(a: DotAction, entries: Map<EntryKey, AppEntry>): DotResolved? = when (a) {
         is DotAction.Builtin -> builtin(a)
         is DotAction.App -> {
             val e = entries[EntryKey(a.component, a.serial)]
-            if (e == null) fallback(a) else forEntry(e, e.label, context.getString(R.string.dot_open_app, e.label))
+            if (e == null) null else forEntry(e, e.label, context.getString(R.string.dot_open_app, e.label))
         }
         is DotAction.Shortcut -> {
             val si = shortcuts.find(a.packageName, a.shortcutId, a.serial)
@@ -97,7 +98,7 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
                 hostRes != null && hostRes.mono -> DotResolved(name, name, hostRes.button, true, own ?: hostRes.list, false)
                 own != null -> DotResolved(name, name, own, false, own, false)
                 hostRes != null -> hostRes
-                else -> fallback(a)
+                else -> null
             }
         }
     }
