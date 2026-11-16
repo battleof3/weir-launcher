@@ -64,6 +64,10 @@ class AppRowView(
     private var timeText: String? = null
     private var timeW = 0f
     private val expandW = dpi(48f)
+    private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+    private var slideX = 0f
+    private var slideY = 0f
+    private var slid = false
     private var expandDown = false
     private var expandPressed = false
     var onExpand: (() -> Unit)? = null
@@ -315,6 +319,18 @@ class AppRowView(
                 return true
             }
             if (swipe.handle(ev)) return true
+        }
+        if (previews) {
+            // A sideways slide over a row is not a tap: it must neither launch the app nor react (06 §8.1).
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { slideX = ev.x; slideY = ev.y; slid = false }
+                MotionEvent.ACTION_MOVE -> if (!slid && (kotlin.math.abs(ev.x - slideX) > slop || kotlin.math.abs(ev.y - slideY) > slop)) {
+                    slid = true
+                    val c = MotionEvent.obtain(ev); c.action = MotionEvent.ACTION_CANCEL
+                    super.onTouchEvent(c); c.recycle()
+                }
+            }
+            if (slid) { if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) slid = false; return true }
         }
         return super.onTouchEvent(ev)
     }
