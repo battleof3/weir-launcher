@@ -1,0 +1,132 @@
+package dev.cleanroom.launcher.ui
+
+import android.app.Dialog
+import android.content.Context
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.VelocityTracker
+import android.view.View
+import android.view.ViewConfiguration
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import dev.cleanroom.launcher.LauncherApp
+import dev.cleanroom.launcher.R
+import dev.cleanroom.launcher.model.AppEntry
+import kotlin.math.abs
+
+class SheetActions(
+    val onDetails: () -> Unit,
+    val onUninstall: () -> Unit,
+    val onToggleFavourite: () -> Unit,
+    val onReorder: (() -> Unit)?,
+)
+
+/** The options sheet (spec 01 §5): header with icon and label, then action rows. Swipe down, Back or tap outside closes it. */
+object OptionsSheet {
+    fun show(context: Context, entry: AppEntry, isFavourite: Boolean, bottomInset: Int, actions: SheetActions): Dialog {
+        val app = context.applicationContext as LauncherApp
+        val dialog = Dialog(context, R.style.Theme_Launcher_Sheet)
+        val root = SheetLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(context.getColor(R.color.surface))
+                val r = context.dp(20f)
+                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+            }
+            setPadding(0, dpi(8f), 0, bottomInset + dpi(8f))
+            onDismiss = { dialog.dismiss() }
+        }
+
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dpi(24f), dpi(12f), dpi(24f), dpi(12f))
+        }
+        val icon = ImageView(context).apply { layoutParams = LinearLayout.LayoutParams(dpi(44f), dpi(44f)) }
+        app.icons.cached(entry)?.let { icon.setImageBitmap(it) } ?: app.icons.load(entry) {
+            app.icons.cached(entry)?.let { b -> icon.setImageBitmap(b) }
+        }
+        icon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        val title = TextView(context).apply {
+            text = entry.label; textSize = 20f; setTextColor(Color.WHITE); maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dpi(16f), 0, 0, 0)
+        }
+        header.addView(icon); header.addView(title)
+        root.addView(header)
+
+        fun action(text: Int, sub: Int? = null, enabled: Boolean = true, run: () -> Unit) {
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dpi(24f), dpi(12f), dpi(24f), dpi(12f))
+                minimumHeight = dpi(52f)
+                gravity = Gravity.CENTER_VERTICAL
+                isEnabled = enabled
+                alpha = if (enabled) 1f else 0.45f
+                setBackgroundResource(android.R.drawable.list_selector_background)
+            }
+            row.addView(TextView(context).apply { setText(text); textSize = 16f; setTextColor(Color.WHITE) })
+            if (sub != null) row.addView(TextView(context).apply { setText(sub); textSize = 13f; setTextColor(context.getColor(R.color.on_surface_dim)) })
+            if (enabled) row.setOnClickListener { dialog.dismiss(); run() } else row.isClickable = false
+            root.addView(row)
+        }
+        action(R.string.sheet_app_info) { actions.onDetails() }
+        if (entry.canUninstall) action(R.string.sheet_uninstall) { actions.onUninstall() }
+        else action(R.string.sheet_uninstall, R.string.sheet_uninstall_system, enabled = false) {}
+        action(if (isFavourite) R.string.sheet_remove_favourite else R.string.sheet_add_favourite) { actions.onToggleFavourite() }
+        actions.onReorder?.let { r -> action(R.string.sheet_reorder) { r() } }
+
+        dialog.setContentView(root)
+        dialog.setCanceledOnTouchOutside(true)
+        dialog.window?.apply {
+            setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
+            setGravity(Gravity.BOTTOM)
+            setDimAmount(0.5f)
+        }
+        dialog.show()
+        return dialog
+    }
+
+    /** Vertical layout that closes itself when dragged down. */
+    private class SheetLayout(context: Context) : LinearLayout(context) {
+        var onDismiss: () -> Unit = {}
+        private val slop = ViewConfiguration.get(context).scaledTouchSlop
+        private var downY = 0f
+        private var downX = 0f
+        private var dragging = false
+        private var tracker: VelocityTracker? = null
+
+        override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { downY = e.rawY; downX = e.rawX; dragging = false; tracker = VelocityTracker.obtain(); tracker?.addMovement(e) }
+                MotionEvent.ACTION_MOVE -> {
+                    tracker?.addMovement(e)
+                    val dy = e.rawY - downY
+                    if (dy > slop && dy > abs(e.rawX - downX)) { dragging = true; return true }
+                }
+            }
+            return false
+        }
+
+        override fun onTouchEvent(e: MotionEvent): Boolean {
+            tracker?.addMovement(e)
+            when (e.actionMasked) {
+                MotionEvent.ACTION_MOVE -> if (dragging) translationY = (e.rawY - downY).coerceAtLeast(0f)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    tracker?.computeCurrentVelocity(1000)
+                    val vy = tracker?.yVelocity ?: 0f
+                    tracker?.recycle(); tracker = null
+                    if (dragging && (translationY > height / 4f || vy > 1500f)) onDismiss()
+                    else animate().translationY(0f).setDuration(150).start()
+                    dragging = false
+                }
+            }
+            return true
+        }
+    }
+}

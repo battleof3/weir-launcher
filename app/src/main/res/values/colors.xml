@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="surface">#FF1F2328</color>
+    <color name="on_surface">#FFFFFFFF</color>
+    <color name="on_surface_dim">#B3FFFFFF</color>
+    <color name="accent">#FF5CD6C0</color>
+    <color name="scrim_list">#99000000</color>
+    <color name="scrim_panel">#CC000000</color>
+    <color name="icon_background">#FF1F2D3D</color>
+</resources>

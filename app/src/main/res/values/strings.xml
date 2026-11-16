@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Launcher (working title)</string>
+
+    <string name="favourites_hint">No favourites yet.\nOpen the app list with the letter strip, then long-press an app and choose “Add to favourites”.</string>
+    <string name="strip_description">Letter strip</string>
+
+    <string name="settings_entry">Launcher settings</string>
+    <string name="more_section">More</string>
+
+    <string name="sheet_app_info">App info</string>
+    <string name="sheet_uninstall">Uninstall</string>
+    <string name="sheet_uninstall_system">System apps can’t be uninstalled</string>
+    <string name="sheet_add_favourite">Add to favourites</string>
+    <string name="sheet_remove_favourite">Remove from favourites</string>
+    <string name="sheet_reorder">Reorder favourites</string>
+    <string name="work_suffix">work profile</string>
+
+    <string name="too_many_favourites">More than 9 favourites may need scrolling on Home</string>
+    <string name="launch_failed">Couldn’t open that app</string>
+    <string name="action_failed">That action isn’t available</string>
+
+    <string name="search_hint">Search apps</string>
+    <string name="search_clear">Clear</string>
+    <string name="search_enter_hint">Press Go to open</string>
+    <string name="search_reason_recent">Opened from search a moment ago</string>
+    <string name="search_reason_frequent">Often opened from search</string>
+    <string name="search_reason_new">New on this device</string>
+    <string name="search_no_results">No apps match</string>
+    <string name="search_store">Search the app store for “%1$s”</string>
+
+    <string name="reorder_title">Reorder favourites</string>
+    <string name="reorder_done">Done</string>
+    <string name="reorder_handle">Drag to reorder</string>
+    <string name="reorder_move_up">Move up</string>
+    <string name="reorder_move_down">Move down</string>
+
+    <string name="home_prompt_title">Use as your home app?</string>
+    <string name="home_prompt_message">Make this launcher your default home screen so the Home button opens it.</string>
+    <string name="home_prompt_yes">Choose</string>
+    <string name="home_prompt_no">Not now</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="setting_order">Order inside a letter</string>
+    <string name="setting_order_alpha">Strictly alphabetical</string>
+    <string name="setting_order_used">Most-used first</string>
+    <string name="setting_strip">Letter strip on Home</string>
+    <string name="setting_strip_shown">Shown</string>
+    <string name="setting_strip_hidden">Hidden (still works by touch)</string>
+    <string name="setting_swipe">Swipe down on Home</string>
+    <string name="setting_swipe_search">Open search</string>
+    <string name="setting_swipe_shade">Pull down the notification shade</string>
+    <string name="setting_swipe_shade_note">Search then opens with a swipe up on Home.</string>
+    <string name="setting_side">Letter strip side</string>
+    <string name="setting_side_right">Right</string>
+    <string name="setting_side_left">Left</string>
+</resources>

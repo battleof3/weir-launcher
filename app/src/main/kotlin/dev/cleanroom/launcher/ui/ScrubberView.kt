@@ -1,0 +1,238 @@
+package dev.cleanroom.launcher.ui
+
+import android.animation.ValueAnimator
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.Typeface
+import android.os.Build
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.View
+import android.view.animation.DecelerateInterpolator
+import dev.cleanroom.launcher.R
+import dev.cleanroom.launcher.list.StripItem
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.max
+
+/**
+ * The letter strip (spec 02). The view is wider than its touch area so the bulge and the letter bubble
+ * can be drawn toward the screen centre; touches outside the touch area fall through to the views below.
+ */
+@SuppressLint("ViewConstructor")
+class ScrubberView(context: Context) : View(context) {
+
+    interface Listener {
+        fun onScrubStart(index: Int)
+        fun onScrubSelect(index: Int)
+        fun onScrubEnd(index: Int)
+    }
+
+    var listener: Listener? = null
+
+    var items: List<StripItem> = listOf(StripItem.Favourites, StripItem.More)
+        set(v) {
+            if (touching) { pendingItems = v; return } // applied after release (spec 02 §9)
+            field = v; invalidate()
+        }
+    private var pendingItems: List<StripItem>? = null
+
+    var leftSide = false
+        set(v) { field = v; updateExclusion(); invalidate() }
+    /** Strip drawn at rest (on Home: the user setting; in the app list: always). */
+    var restVisible = true
+        set(v) { field = v; invalidate() }
+    /** Item emphasised while not touched (the section at the list's centre, or the favourites marker). */
+    var highlightIndex = 0
+        set(v) { if (field != v) { field = v; invalidate() } }
+    var insetTop = 0
+        set(v) { field = v; updateExclusion(); invalidate() }
+    var insetBottom = 0
+        set(v) { field = v; updateExclusion(); invalidate() }
+
+    val touchWidth = dpi(72f) // about 1.5 x the 48dp minimum touch size
+    private val restSizePx = context.dp(12f)
+    private val restOffset = context.dp(18f)
+    private val reach = 3.5f
+
+    private var touching = false
+    private var selected = 0
+    private var fingerY = 0f
+    private var touchAnim = 0f
+    private var lastTick = 0L
+    private val animator = ValueAnimator()
+
+    private val accent = context.getColor(R.color.accent)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        setShadowLayer(context.dp(3f), 0f, context.dp(1f), 0xCC000000.toInt())
+    }
+    private val bubblePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent; setShadowLayer(context.dp(6f), 0f, context.dp(2f), 0x66000000) }
+    private val bubbleText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.BLACK; textAlign = Paint.Align.CENTER; textSize = context.dp(40f)
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+
+    init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        setLayerType(LAYER_TYPE_NONE, null)
+    }
+
+    // ---- geometry
+    private fun bandTop(): Float = insetTop + 0.25f * (height - insetTop - insetBottom)
+    private fun bandBottom(): Float = height - insetBottom - dp(8f)
+    private fun slot(): Float = (bandBottom() - bandTop()) / items.size
+    private fun edgeX(): Float = if (leftSide) 0f else width.toFloat()
+    private val towardCentre get() = if (leftSide) 1f else -1f
+
+    fun hits(x: Float, y: Float): Boolean {
+        val inX = if (leftSide) x <= touchWidth else x >= width - touchWidth
+        return inX && y >= bandTop() - slot() / 2 && y <= bandBottom() + slot() / 2
+    }
+
+    /** Touch area in this view's coordinates, for hosts that need to ignore gestures there. */
+    fun touchRect(): Rect {
+        val l = if (leftSide) 0 else width - touchWidth
+        return Rect(l, bandTop().toInt(), l + touchWidth, bandBottom().toInt())
+    }
+
+    private fun updateExclusion() {
+        if (Build.VERSION.SDK_INT < 29 || width == 0) return
+        val r = touchRect()
+        // The platform only honours a limited height per edge: keep the lower part of the band.
+        r.top = max(r.top, r.bottom - dpi(200f))
+        systemGestureExclusionRects = listOf(r)
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        updateExclusion()
+    }
+
+    // ---- selection with hysteresis (15% of a slot)
+    private fun rawIndex(y: Float): Int = floor((y - bandTop()) / slot()).toInt().coerceIn(0, items.size - 1)
+
+    private fun updateSelection(y: Float): Boolean {
+        val raw = rawIndex(y)
+        if (raw == selected) return false
+        val s = slot()
+        val ok = when {
+            raw > selected + 1 || raw < selected - 1 -> true
+            raw > selected -> y >= bandTop() + raw * s + 0.15f * s
+            else -> y <= bandTop() + (raw + 1) * s - 0.15f * s
+        }
+        if (!ok) return false
+        selected = raw
+        return true
+    }
+
+    private fun tick() {
+        val now = System.currentTimeMillis()
+        if (now - lastTick < 30) return
+        lastTick = now
+        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+    }
+
+    private fun animateTo(target: Float, ms: Long) {
+        animator.cancel()
+        animator.setFloatValues(touchAnim, target)
+        animator.duration = ms
+        animator.interpolator = DecelerateInterpolator()
+        animator.removeAllUpdateListeners()
+        animator.addUpdateListener { touchAnim = it.animatedValue as Float; invalidate() }
+        animator.start()
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                if (!hits(e.x, e.y)) return false
+                touching = true
+                fingerY = e.y
+                selected = rawIndex(e.y)
+                parent?.requestDisallowInterceptTouchEvent(true)
+                animateTo(1f, 100)
+                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                lastTick = System.currentTimeMillis()
+                listener?.onScrubStart(selected)
+                invalidate()
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!touching) return false
+                fingerY = e.y
+                if (updateSelection(e.y)) {
+                    tick()
+                    listener?.onScrubSelect(selected)
+                }
+                invalidate()
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (!touching) return false
+                touching = false
+                animateTo(0f, 225)
+                pendingItems?.let { items = it; pendingItems = null }
+                listener?.onScrubEnd(selected.coerceAtMost(items.size - 1))
+                invalidate()
+                return true
+            }
+        }
+        return touching
+    }
+
+    private fun glyph(i: StripItem) = when (i) {
+        StripItem.Favourites -> "★"
+        StripItem.More -> "…"
+        is StripItem.Letter -> i.letter
+    }
+
+    override fun onDraw(c: Canvas) {
+        if (height == 0) return
+        val vis = if (restVisible) 1f else touchAnim
+        if (vis <= 0.01f) return
+        val n = items.size
+        val s = slot()
+        val top = bandTop()
+        val ex = edgeX()
+        for (i in 0 until n) {
+            val cy = top + (i + 0.5f) * s
+            val d = abs(cy - fingerY) / s
+            val w = if (touchAnim > 0f && d < reach) 0.5f * (1f + cos(PI.toFloat() * d / reach)) * touchAnim else 0f
+            val scale = 1f + 1.25f * w
+            val x = ex + towardCentre * (restOffset + 2f * restSizePx * w)
+            val isSel = touching && i == selected
+            val isHigh = !touching && i == highlightIndex
+            paint.textSize = restSizePx * scale
+            paint.typeface = if (isSel || isHigh) Typeface.create(Typeface.DEFAULT, Typeface.BOLD) else Typeface.DEFAULT
+            val base = when {
+                isSel -> Color.WHITE
+                isHigh -> accent
+                else -> 0xB3FFFFFF.toInt()
+            }
+            val a = (Color.alpha(base) * vis).toInt()
+            paint.color = (base and 0x00FFFFFF) or (a shl 24)
+            c.drawText(glyph(items[i]), x, cy + paint.textSize * 0.35f, paint)
+        }
+        if (touchAnim > 0.01f) {
+            // Letter indicator beside the finger, on the centre side so the thumb doesn't cover it.
+            val r = dp(38f)
+            val bx = ex + towardCentre * (touchWidth + dp(64f))
+            val by = fingerY.coerceIn(insetTop + r, height - insetBottom - r)
+            bubblePaint.alpha = (255 * touchAnim).toInt()
+            bubbleText.alpha = (255 * touchAnim).toInt()
+            c.drawCircle(bx, by, r * (0.85f + 0.15f * touchAnim), bubblePaint)
+            c.drawText(glyph(items[selected.coerceIn(0, n - 1)]), bx, by + bubbleText.textSize * 0.35f, bubbleText)
+        }
+    }
+
+    override fun onDetachedFromWindow() { animator.cancel(); super.onDetachedFromWindow() }
+
+}

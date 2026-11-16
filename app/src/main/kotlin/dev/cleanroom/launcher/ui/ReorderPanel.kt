@@ -1,0 +1,123 @@
+package dev.cleanroom.launcher.ui
+
+import android.animation.ValueAnimator
+import android.content.Context
+import android.graphics.Color
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.recyclerview.widget.ItemTouchHelper
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import dev.cleanroom.launcher.R
+import dev.cleanroom.launcher.data.IconLoader
+import dev.cleanroom.launcher.model.AppEntry
+import dev.cleanroom.launcher.model.EntryKey
+
+/** Reorder favourites (spec 03 §6): drag handles, accessibility move actions, each drop saved at once. Rows launch nothing. */
+class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayout(context) {
+    var onOrder: (List<EntryKey>) -> Unit = {}
+    var onDone: () -> Unit = {}
+
+    private val items = ArrayList<AppEntry>()
+    private var highlight: EntryKey? = null
+    private val list = RecyclerView(context)
+    private val title = TextView(context)
+    private val done = Button(context)
+    private lateinit var touch: ItemTouchHelper
+
+    private val adapter = object : RecyclerView.Adapter<RowHolder>() {
+        override fun getItemCount() = items.size
+        override fun onCreateViewHolder(p: ViewGroup, t: Int): RowHolder {
+            val v = AppRowView(p.context, 56f).apply {
+                layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                isClickable = false // tapping a row does nothing
+                isLongClickable = false
+                foreground = null
+            }
+            val h = RowHolder(v)
+            v.onHandleDown = { touch.startDrag(h) }
+            ViewCompat.addAccessibilityAction(v, context.getString(R.string.reorder_move_up)) { _, _ -> move(h, -1) }
+            ViewCompat.addAccessibilityAction(v, context.getString(R.string.reorder_move_down)) { _, _ -> move(h, 1) }
+            return h
+        }
+
+        override fun onBindViewHolder(h: RowHolder, i: Int) {
+            val e = items[i]
+            h.row.bind(e, null, null, icons, showHandle = true)
+            h.row.setBackgroundColor(Color.TRANSPARENT)
+            if (e.key == highlight) {
+                highlight = null
+                ValueAnimator.ofArgb(0x665CD6C0, 0x005CD6C0).apply {
+                    duration = 1400; startDelay = 200
+                    addUpdateListener { h.row.setBackgroundColor(it.animatedValue as Int) }
+                    start()
+                }
+            }
+        }
+    }
+
+    private fun move(h: RowHolder, by: Int): Boolean {
+        val from = h.bindingAdapterPosition
+        val to = from + by
+        if (from < 0 || to !in items.indices) return false
+        items.add(to, items.removeAt(from))
+        adapter.notifyItemMoved(from, to)
+        onOrder(items.map { it.key })
+        return true
+    }
+
+    init {
+        orientation = VERTICAL
+        setBackgroundColor(context.getColor(R.color.scrim_panel))
+        isClickable = true
+        val bar = LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dpi(24f), dpi(8f), dpi(16f), dpi(8f))
+        }
+        title.apply {
+            setText(R.string.reorder_title); textSize = 20f; setTextColor(Color.WHITE)
+            layoutParams = LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        done.apply { setText(R.string.reorder_done); setOnClickListener { onDone() } }
+        bar.addView(title); bar.addView(done)
+        addView(bar)
+
+        list.layoutManager = LinearLayoutManager(context)
+        list.adapter = adapter
+        list.clipToPadding = false
+        list.layoutParams = LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+        touch = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0) {
+            override fun isLongPressDragEnabled() = false
+            override fun onMove(rv: RecyclerView, a: RecyclerView.ViewHolder, b: RecyclerView.ViewHolder): Boolean {
+                val from = a.bindingAdapterPosition; val to = b.bindingAdapterPosition
+                items.add(to, items.removeAt(from))
+                adapter.notifyItemMoved(from, to)
+                return true
+            }
+            override fun onSwiped(h: RecyclerView.ViewHolder, d: Int) = Unit
+            override fun clearView(rv: RecyclerView, h: RecyclerView.ViewHolder) {
+                super.clearView(rv, h)
+                onOrder(items.map { it.key }) // each drop is saved immediately
+            }
+        })
+        touch.attachToRecyclerView(list)
+        addView(list)
+    }
+
+    fun open(favourites: List<AppEntry>, highlightKey: EntryKey?) {
+        items.clear(); items.addAll(favourites)
+        highlight = highlightKey
+        adapter.notifyDataSetChanged()
+        highlightKey?.let { k -> items.indexOfFirst { it.key == k }.takeIf { it >= 0 }?.let { list.scrollToPosition(it) } }
+    }
+
+    fun applyInsets(l: Int, t: Int, r: Int, b: Int) {
+        setPadding(l, t, r, 0)
+        list.setPadding(0, 0, 0, b)
+    }
+}

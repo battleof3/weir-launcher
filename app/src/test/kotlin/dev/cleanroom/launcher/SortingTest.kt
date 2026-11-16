@@ -67,3 +67,55 @@ class SortingTest {
 
     @Test fun usageMapKeyType() { assertEquals("0/x", EntryKey("x", 0).id) }
 }
+
+class FavouritesLogicTest {
+    private val day = DAY_MS
+    private fun fav(e: dev.cleanroom.launcher.model.AppEntry, since: Long? = null) =
+        dev.cleanroom.launcher.data.Fav(e.key, e.packageName, since)
+
+    private fun rec(f: List<dev.cleanroom.launcher.data.Fav>, e: List<dev.cleanroom.launcher.model.AppEntry>, now: Long, ok: Set<Long> = setOf(0L, 10L)) =
+        dev.cleanroom.launcher.data.FavouritesLogic.reconcile(f, e, ok, now)
+
+    @Test fun unavailableIsRememberedThenRestoredInPlace() {
+        val a = entry("A"); val b = entry("B"); val c = entry("C")
+        val favs = listOf(fav(a), fav(b), fav(c))
+        val gone = rec(favs, listOf(a, c), 1000)
+        assertEquals(listOf(a.key, b.key, c.key), gone.map { it.key }) // slot kept
+        assertEquals(1000L, gone[1].missingSince)
+        val back = rec(gone, listOf(a, b, c), 5000)
+        assertNull(back[1].missingSince)
+        assertEquals(listOf(a.key, b.key, c.key), back.map { it.key })
+    }
+
+    @Test fun discardedAfter14Days() {
+        val a = entry("A"); val b = entry("B")
+        val gone = rec(listOf(fav(a), fav(b)), listOf(a), 0)
+        assertEquals(2, rec(gone, listOf(a), 14 * day).size)
+        assertEquals(listOf(a.key), rec(gone, listOf(a), 14 * day + 1).map { it.key })
+    }
+
+    @Test fun failedProfileLeftUntouched() {
+        val w = entry("W", work = true)
+        val f = listOf(fav(w))
+        assertEquals(f, rec(f, emptyList(), 10 * day, ok = setOf(0L)))
+    }
+
+    @Test fun movesToSingleRemainingActivity() {
+        val old = entry("App", comp = "p/.Old")
+        val new = entry("App", comp = "p/.New")
+        val r = rec(listOf(fav(old)), listOf(new), 0)
+        assertEquals(listOf(new.key), r.map { it.key })
+    }
+
+    @Test fun removedWhenSeveralActivitiesRemain() {
+        val old = entry("App", comp = "p/.Old")
+        val n1 = entry("App1", comp = "p/.N1"); val n2 = entry("App2", comp = "p/.N2")
+        assertTrue(rec(listOf(fav(old)), listOf(n1, n2), 0).isEmpty())
+    }
+
+    @Test fun workAndPersonalAreSeparateFavourites() {
+        val p = entry("Same", comp = "p/.A"); val w = entry("Same", comp = "p/.A", work = true)
+        val r = rec(listOf(fav(p), fav(w)), listOf(p, w), 0)
+        assertEquals(2, r.size)
+    }
+}
