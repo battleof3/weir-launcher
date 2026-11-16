@@ -20,7 +20,7 @@ class MessagesSource(private val context: Context) {
         context.checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
 
     /** Blocking; run off the main thread. Newest first, at most 4. */
-    fun search(query: String): List<MessageHit> {
+    fun search(query: String, limit: Int = SearchLayout.MESSAGES_MAX): List<MessageHit> {
         val q = query.trim()
         if (q.isEmpty() || !hasPermission()) return emptyList()
         val out = ArrayList<MessageHit>()
@@ -30,7 +30,7 @@ class MessagesSource(private val context: Context) {
                 arrayOf("_id", "thread_id", "address", "body", "date", "type"),
                 SmsText.SELECTION, arrayOf(SmsText.selectionArg(q)), "date DESC",
             )?.use { c ->
-                while (c.moveToNext() && out.size < SearchLayout.MESSAGES_MAX) {
+                while (c.moveToNext() && out.size < limit) {
                     val body = c.getString(3) ?: continue
                     out.add(MessageHit(c.getLong(0), c.getLong(1), c.getString(2).orEmpty(), body, c.getLong(4),
                         sent = c.getInt(5) != Telephony.Sms.MESSAGE_TYPE_INBOX))

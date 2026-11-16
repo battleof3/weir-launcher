@@ -78,8 +78,8 @@ class SettingsSearch(private val context: Context, normalizer: LabelNormalizer) 
     private fun fixHyphens(s: String) = s.replace('‑', '-').replace('‐', '-')
 
     /** Ranked rows for [query]; blocking, call off the main thread. */
-    fun search(query: String): List<SettingsEntry> =
-        matcher.search(entries(), query, SearchLayout.SETTINGS_MAX, ::canOpen)
+    fun search(query: String, limit: Int = SearchLayout.SETTINGS_MAX): List<SettingsEntry> =
+        matcher.search(entries(), query, limit, ::canOpen)
 
     fun stillMatches(query: String, e: SettingsEntry) = matcher.stillMatches(query, e)
 

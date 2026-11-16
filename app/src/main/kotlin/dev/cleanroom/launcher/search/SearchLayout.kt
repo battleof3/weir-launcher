@@ -1,5 +1,7 @@
 package dev.cleanroom.launcher.search
 
+import dev.cleanroom.launcher.data.Density
+
 /** What a slower section currently holds. [query] is the trimmed text the rows were computed for. */
 class SectionData<T>(val query: String, val rows: List<T>, val permissionMissing: Boolean = false)
 
@@ -11,9 +13,13 @@ class LayoutInput(
     val contactsOn: Boolean,
     val settingsOn: Boolean,
     val messagesOn: Boolean,
-    val engine: WebEngine,
-    val browserAvailable: Boolean,
+    /** The web row is on in the settings and some app handles the web-search action (C07.2). */
+    val webRowShown: Boolean,
+    /** Name of where the web row sends the search (browser or Google app). */
+    val webTarget: String,
+    /** The store intent resolves and the app-store row setting is on (C07.5). */
     val storeAvailable: Boolean,
+    val density: Density,
     val contacts: SectionData<ContactHit>?,
     val settings: SectionData<SettingsEntry>?,
     val messages: SectionData<MessageHit>?,
@@ -23,7 +29,6 @@ class LayoutInput(
 
 /** Section layout, caps and Enter target rules of spec 07 §1 and §6. */
 object SearchLayout {
-    const val CONTACTS_COLLAPSED = 3
     const val CONTACTS_MAX = 50
     const val SETTINGS_MAX = 5
     const val MESSAGES_MAX = 4
@@ -44,17 +49,18 @@ object SearchLayout {
             } else if (c.rows.isNotEmpty()) {
                 tail.add(SearchItem.Header(Section.CONTACTS))
                 val all = c.rows.take(CONTACTS_MAX)
-                if (i.contactsExpanded || all.size <= CONTACTS_COLLAPSED) all.forEach { tail.add(SearchItem.Contact(it)) }
+                val cap = i.density.contacts
+                if (i.contactsExpanded || all.size <= cap) all.forEach { tail.add(SearchItem.Contact(it)) }
                 else {
-                    all.take(CONTACTS_COLLAPSED).forEach { tail.add(SearchItem.Contact(it)) }
-                    tail.add(SearchItem.ShowMore(all.size - CONTACTS_COLLAPSED))
+                    all.take(cap).forEach { tail.add(SearchItem.Contact(it)) }
+                    tail.add(SearchItem.ShowMore(all.size - cap))
                 }
             }
         }
         // Device settings
         if (i.settingsOn && longEnough && i.settings != null && i.settings.rows.isNotEmpty()) {
             tail.add(SearchItem.Header(Section.SETTINGS))
-            i.settings.rows.take(SETTINGS_MAX).forEach { tail.add(SearchItem.Setting(it)) }
+            i.settings.rows.take(i.density.settings).forEach { tail.add(SearchItem.Setting(it)) }
         }
         // Messages
         if (i.messagesOn && longEnough && i.messages != null) {
@@ -63,12 +69,11 @@ object SearchLayout {
                 tail.add(SearchItem.Header(Section.MESSAGES)); tail.add(SearchItem.Permission(Section.MESSAGES))
             } else if (m.rows.isNotEmpty()) {
                 tail.add(SearchItem.Header(Section.MESSAGES))
-                m.rows.take(MESSAGES_MAX).forEach { tail.add(SearchItem.Sms(it)) }
+                m.rows.take(i.density.messages).forEach { tail.add(SearchItem.Sms(it)) }
             }
         }
 
         // Apps area
-        val webShown = i.engine != WebEngine.OFF && i.browserAvailable
         if (i.apps.isNotEmpty()) {
             out.addAll(i.apps)
         } else {
@@ -77,15 +82,27 @@ object SearchLayout {
         }
         out.addAll(tail)
 
-        if (webShown) {
+        if (i.webRowShown) {
             out.add(SearchItem.Header(Section.WEB))
-            AddressDetector.toUrl(q)?.let { out.add(SearchItem.AddressRow(it)) }
-            out.add(SearchItem.WebRow(q, i.engine, enterTarget = i.apps.isEmpty()))
+            out.add(SearchItem.WebRow(q, i.webTarget, false))
+        }
+        if (i.apps.isEmpty()) {
+            // C07.1: with no app results the hint sits on the first contact, setting, message or web row.
+            val idx = out.indexOfFirst { it is SearchItem.Contact || it is SearchItem.Setting || it is SearchItem.Sms || it is SearchItem.WebRow }
+            if (idx >= 0) out[idx] = when (val t = out[idx]) {
+                is SearchItem.Contact -> SearchItem.Contact(t.hit, true)
+                is SearchItem.Setting -> SearchItem.Setting(t.entry, true)
+                is SearchItem.Sms -> SearchItem.Sms(t.hit, true)
+                is SearchItem.WebRow -> SearchItem.WebRow(t.query, t.target, true)
+                else -> t
+            }
         }
         return out
     }
 
-    /** The row Enter acts on: the top app, else the web row, else nothing (§6.1). */
-    fun enterTarget(items: List<SearchItem>): SearchItem? =
-        items.firstOrNull { it is SearchItem.Result } ?: items.firstOrNull { it is SearchItem.WebRow }
+    /** The row Enter acts on: the top app, else the row carrying the hint (first contact, setting, message or web row), else nothing (C07.1). */
+    fun enterTarget(items: List<SearchItem>): SearchItem? = items.firstOrNull {
+        it is SearchItem.Result || (it is SearchItem.Contact && it.enterTarget) || (it is SearchItem.Setting && it.enterTarget) ||
+            (it is SearchItem.Sms && it.enterTarget) || (it is SearchItem.WebRow && it.enterTarget)
+    }
 }

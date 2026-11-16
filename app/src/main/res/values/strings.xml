@@ -185,4 +185,6 @@
     <string name="search_more_options">Search settings</string>
     <string name="search_work_badge">Work</string>
     <string name="search_cancel">Cancel</string>
+    <!-- r5-search -->
+    <string name="search_web_target_any">Web</string>
 </resources>

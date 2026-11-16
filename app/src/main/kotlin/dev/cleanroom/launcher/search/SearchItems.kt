@@ -31,11 +31,10 @@ sealed interface SearchItem {
     class Message(val text: String) : SearchItem
     class StoreAction(val query: String) : SearchItem
     class Header(val section: Section) : SearchItem
-    class Contact(val hit: ContactHit) : SearchItem
+    class Contact(val hit: ContactHit, val enterTarget: Boolean = false) : SearchItem
     class ShowMore(val extra: Int) : SearchItem
     class Permission(val section: Section) : SearchItem
-    class Setting(val entry: SettingsEntry) : SearchItem
-    class Sms(val hit: MessageHit) : SearchItem
-    class AddressRow(val url: String) : SearchItem
-    class WebRow(val query: String, val engine: WebEngine, val enterTarget: Boolean) : SearchItem
+    class Setting(val entry: SettingsEntry, val enterTarget: Boolean = false) : SearchItem
+    class Sms(val hit: MessageHit, val enterTarget: Boolean = false) : SearchItem
+    class WebRow(val query: String, val target: String, val enterTarget: Boolean) : SearchItem
 }

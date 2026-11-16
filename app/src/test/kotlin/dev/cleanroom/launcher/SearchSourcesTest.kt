@@ -1,5 +1,7 @@
 package dev.cleanroom.launcher
 
+import dev.cleanroom.launcher.data.Density
+import dev.cleanroom.launcher.data.WebTarget
 import dev.cleanroom.launcher.search.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -86,17 +88,17 @@ class SearchLayoutTest {
     private fun input(
         text: String = "test", apps: List<SearchItem.Result> = apps(1),
         contacts: SectionData<ContactHit>? = null, settings: SectionData<SettingsEntry>? = null,
-        messages: SectionData<MessageHit>? = null, engine: WebEngine = WebEngine.DUCKDUCKGO,
-        expanded: Boolean = false, browser: Boolean = true, store: Boolean = true,
+        messages: SectionData<MessageHit>? = null, web: Boolean = true, density: Density = Density.STANDARD,
+        expanded: Boolean = false, store: Boolean = true,
         cOn: Boolean = true, sOn: Boolean = true, mOn: Boolean = true,
-    ) = LayoutInput(text, apps, cOn, sOn, mOn, engine, browser, store, contacts, settings, messages, expanded, "none")
+    ) = LayoutInput(text, apps, cOn, sOn, mOn, web, "Web", store, density, contacts, settings, messages, expanded, "none")
 
     private fun kinds(l: List<SearchItem>) = l.map {
         when (it) {
             is SearchItem.Result -> "app"; is SearchItem.Message -> "nomatch"; is SearchItem.StoreAction -> "store"
             is SearchItem.Header -> "h:" + it.section.name.lowercase(); is SearchItem.Contact -> "contact"
             is SearchItem.ShowMore -> "more"; is SearchItem.Permission -> "perm"; is SearchItem.Setting -> "setting"
-            is SearchItem.Sms -> "sms"; is SearchItem.AddressRow -> "addr"; is SearchItem.WebRow -> "web"
+            is SearchItem.Sms -> "sms"; is SearchItem.WebRow -> "web"
         }
     }
 
@@ -122,7 +124,7 @@ class SearchLayoutTest {
     }
 
     @Test fun inactiveSectionsHidden() {
-        val l = SearchLayout.build(input(settings = st, sOn = false, engine = WebEngine.OFF))
+        val l = SearchLayout.build(input(settings = st, sOn = false, web = false))
         assertEquals(listOf("app"), kinds(l))
     }
 
@@ -137,13 +139,6 @@ class SearchLayoutTest {
         assertFalse(kinds(three).contains("more"))
         val many = SearchLayout.build(input(text = "al", contacts = SectionData("al", (1..80).map { contact("A$it") }), expanded = true))
         assertEquals(50, kinds(many).count { it == "contact" })
-    }
-
-    @Test fun settingsMessagesCaps() {
-        val s = SectionData("t", (1..9).map { item("T$it") })
-        val m = SectionData("t", (1..9L).map { sms(it) })
-        val l = kinds(SearchLayout.build(input(settings = s, messages = m)))
-        assertEquals(5, l.count { it == "setting" }); assertEquals(4, l.count { it == "sms" })
     }
 
     @Test fun permissionRow() {
@@ -186,21 +181,66 @@ class SearchLayoutTest {
     }
 
     @Test fun enterTargets() {
-        val none = SearchLayout.build(input(apps = emptyList(), settings = st))
-        assertTrue(SearchLayout.enterTarget(none) is SearchItem.WebRow) // not the setting
-        val off = SearchLayout.build(input(apps = emptyList(), settings = st, engine = WebEngine.OFF))
-        assertNull(SearchLayout.enterTarget(off))
+        // C07.1: with no app results the hint sits on the first contact / setting / message / web row, in display order.
+        val setting = SearchLayout.build(input(apps = emptyList(), settings = st))
+        assertTrue(SearchLayout.enterTarget(setting) is SearchItem.Setting)
+        val contact = SearchLayout.build(input(apps = emptyList(), settings = st, contacts = SectionData("test", listOf(contact("A")))))
+        assertTrue(SearchLayout.enterTarget(contact) is SearchItem.Contact)
+        val sms = SearchLayout.build(input(apps = emptyList(), messages = SectionData("test", listOf(sms(1)))))
+        assertTrue(SearchLayout.enterTarget(sms) is SearchItem.Sms)
+        val webOnly = SearchLayout.build(input(apps = emptyList()))
+        assertTrue(SearchLayout.enterTarget(webOnly) is SearchItem.WebRow)
+        // only one row carries the hint
+        assertEquals(1, contact.count { (it is SearchItem.Contact && it.enterTarget) || (it is SearchItem.Setting && it.enterTarget) || (it is SearchItem.WebRow && it.enterTarget) })
+        // never moves onto permission, header, show-more, store or no-apps rows
+        val perm = SearchLayout.build(input(apps = emptyList(), contacts = SectionData("test", emptyList(), true), web = false))
+        assertNull(SearchLayout.enterTarget(perm))
+        assertNull(SearchLayout.enterTarget(SearchLayout.build(input(apps = emptyList(), web = false))))
+        // contact arriving later moves the hint up above the web row
+        val early = SearchLayout.build(input(apps = emptyList()))
+        assertTrue(SearchLayout.enterTarget(early) is SearchItem.WebRow)
+        val later = SearchLayout.build(input(apps = emptyList(), contacts = SectionData("test", listOf(contact("A")))))
+        assertTrue(SearchLayout.enterTarget(later) is SearchItem.Contact)
+        assertFalse((later.last() as SearchItem.WebRow).enterTarget)
+        // with apps, the top app only
+        assertTrue(SearchLayout.enterTarget(SearchLayout.build(input(settings = st, contacts = SectionData("test", listOf(contact("A")))))) is SearchItem.Result)
         assertTrue(SearchLayout.build(input(text = "  ", apps = emptyList())).isEmpty())
     }
 
-    @Test fun engineOffNoWebRowAndNoBrowserNoWebRow() {
-        assertFalse(kinds(SearchLayout.build(input(engine = WebEngine.OFF))).contains("web"))
-        assertFalse(kinds(SearchLayout.build(input(browser = false))).contains("web"))
+    @Test fun showMoreRowNeverTakesHint() {
+        val cs = SectionData("al", (1..9).map { contact("Al$it") })
+        val l = SearchLayout.build(input(text = "al", apps = emptyList(), contacts = cs, web = false))
+        val t = SearchLayout.enterTarget(l) as SearchItem.Contact
+        assertEquals("Al1", t.hit.name)
     }
 
-    @Test fun addressRowAboveSearchRow() {
+    @Test fun webRowOffOrNothingHandlesItHidesRow() {
+        assertFalse(kinds(SearchLayout.build(input(web = false))).contains("web"))
+    }
+
+    @Test fun noAddressRow() {
         val l = kinds(SearchLayout.build(input(text = "example.com", apps = emptyList())))
-        assertEquals(listOf("nomatch", "store", "h:web", "addr", "web"), l)
+        assertEquals(listOf("nomatch", "store", "h:web", "web"), l)
+    }
+
+    @Test fun storeRowSetting() {
+        assertEquals(listOf("nomatch", "h:web", "web"), kinds(SearchLayout.build(input(apps = emptyList(), store = false))))
+        assertEquals(listOf("app", "h:web", "web"), kinds(SearchLayout.build(input(store = false))))
+    }
+
+    @Test fun densityCaps() {
+        val cs = SectionData("al", (1..6).map { contact("Al$it") })
+        val ss = SectionData("al", (1..10).map { item("Al$it") })
+        val ms = SectionData("al", (1..7L).map { sms(it) })
+        fun counts(d: Density): List<Int> {
+            val k = kinds(SearchLayout.build(input(text = "al", contacts = cs, settings = ss, messages = ms, density = d)))
+            return listOf(k.count { it == "contact" }, k.count { it == "more" }, k.count { it == "setting" }, k.count { it == "sms" })
+        }
+        assertEquals(listOf(2, 1, 3, 2), counts(Density.FEWEST))
+        assertEquals(listOf(3, 1, 5, 4), counts(Density.STANDARD))
+        assertEquals(listOf(5, 1, 8, 6), counts(Density.MOST))
+        val expanded = kinds(SearchLayout.build(input(text = "al", contacts = cs, density = Density.FEWEST, expanded = true)))
+        assertEquals(6, expanded.count { it == "contact" })
     }
 
     @Test fun webIsAlwaysLastAndStoreNeverBelow() {
@@ -309,27 +349,6 @@ class SmsTextTest {
     }
 }
 
-class AddressDetectorTest {
-    @Test fun addresses() {
-        assertEquals("https://example.com", AddressDetector.toUrl("example.com"))
-        assertEquals("https://example.com/a/b?x=1", AddressDetector.toUrl("example.com/a/b?x=1"))
-        assertEquals("https://www.bbc.co.uk", AddressDetector.toUrl(" www.bbc.co.uk "))
-        assertEquals("http://foo.bar/x", AddressDetector.toUrl("http://foo.bar/x"))
-        assertEquals("https://localhost:8080/x", AddressDetector.toUrl("https://localhost:8080/x"))
-        assertEquals("https://example.com:8080", AddressDetector.toUrl("example.com:8080"))
-    }
-
-    @Test fun notAddresses() {
-        assertNull(AddressDetector.toUrl("weather paris"))
-        assertNull(AddressDetector.toUrl("example.com foo"))
-        assertNull(AddressDetector.toUrl("example"))
-        assertNull(AddressDetector.toUrl("file.zzzz"))
-        assertNull(AddressDetector.toUrl("3.14"))
-        assertNull(AddressDetector.toUrl("https://"))
-        assertNull(AddressDetector.toUrl(""))
-    }
-}
-
 class PhoneChoiceTest {
     @Test fun rules() {
         assertTrue(PhoneChoice.of(emptyList()) is PhoneChoice.None)
@@ -343,11 +362,32 @@ class PhoneChoiceTest {
     }
 }
 
-class WebEngineTest {
-    @Test fun urls() {
-        assertEquals("https://www.bing.com/search?q=weather%20paris", WebEngine.BING.urlFor(" weather paris "))
-        assertNull(WebEngine.OFF.urlFor("x"))
-        assertEquals(listOf("Off", "Bing", "Brave Search", "DuckDuckGo", "Google", "Startpage"), WebEngine.entries.map { it.label })
-        assertEquals(WebEngine.DUCKDUCKGO, WebEngine.fromId(null))
+class WebOpenerPlanTest {
+    private val yes = { _: String -> true }
+    private val no = { _: String -> false }
+
+    @Test fun defaultBrowserThatHandlesSearchIsRestricted() =
+        assertEquals("br.owser", WebOpener.decide(WebTarget.BROWSER, false, "br.owser", yes).pkg)
+
+    @Test fun browserWithoutSearchSupportIsUnrestricted() =
+        assertNull(WebOpener.decide(WebTarget.BROWSER, false, "br.owser", no).pkg)
+
+    @Test fun noDefaultBrowserIsUnrestricted() =
+        assertNull(WebOpener.decide(WebTarget.BROWSER, false, null, yes).pkg)
+
+    @Test fun googleTargetRestrictedToGoogleApp() =
+        assertEquals(GoogleApp.PACKAGE, WebOpener.decide(WebTarget.GOOGLE, true, "br.owser", yes).pkg)
+
+    @Test fun googleRemovedFallsBackToBrowserBehaviour() {
+        assertEquals("br.owser", WebOpener.decide(WebTarget.GOOGLE, false, "br.owser", yes).pkg)
+        assertNull(WebOpener.decide(WebTarget.GOOGLE, false, null, yes).pkg)
+    }
+}
+
+class PermissionRulesTest {
+    @Test fun permanentRefusalNeedsAskedAndNoRationale() {
+        assertFalse(PermissionRules.permanentlyRefused(asked = false, rationale = false)) // never asked: dialog will show
+        assertFalse(PermissionRules.permanentlyRefused(asked = true, rationale = true))   // denied once: dialog shows again
+        assertTrue(PermissionRules.permanentlyRefused(asked = true, rationale = false))   // no dialog any more: App info / dialer
     }
 }
