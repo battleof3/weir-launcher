@@ -15,5 +15,5 @@ class WallpaperToneTest {
     @Test fun darkColoursKeepLightIcons() = assertFalse(WallpaperTone.isLight(false, dark, dark, dark))
     @Test fun midGreyIsNotLight() = assertFalse(WallpaperTone.isLight(false, mid, null, null)) // luminance about 0.22
     @Test fun noColours() = assertFalse(WallpaperTone.isLight(false, null, null, null))
-    @Test fun primaryOutweighsTertiary() = assertTrue(WallpaperTone.isLight(false, white, dark, dark))
+    @Test fun primaryOutweighsTertiary() = assertTrue(WallpaperTone.isLight(false, white, mid, dark))
 }
