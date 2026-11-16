@@ -51,6 +51,7 @@ class LauncherApp : Application() {
         search = SearchEngine(normalizer)
         repo = AppRepository(this, scope, io, normalizer, favourites)
         icons = IconLoader(repo, scope, (resources.displayMetrics.density * 48).toInt())
+        scope.launch(io) { icons.preloadPersisted(java.io.File(filesDir, "fav-icons")) } // before the favourites resolve
         dot = DotAssignmentsStore(DotDb(this), scope, io)
         dotShortcuts = DotShortcuts(this)
         dotResolver = DotResolver(this, this, dotShortcuts)

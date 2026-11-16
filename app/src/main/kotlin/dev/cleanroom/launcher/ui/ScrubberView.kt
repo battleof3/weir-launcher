@@ -192,6 +192,12 @@ class ScrubberView(context: Context) : View(context) {
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 if (!touching) return false
+                if (e.actionMasked == MotionEvent.ACTION_UP) {
+                    // The lift-off point decides, also when the last MOVE was reported elsewhere (fast swipes): spec 02 §4.
+                    fingerY = e.y
+                    val raw = rawIndex(e.y)
+                    if (raw != selected) { selected = raw; listener?.onScrubSelect(selected) }
+                }
                 touching = false
                 animateTo(0f, 225)
                 pendingItems?.let { items = it; pendingItems = null }

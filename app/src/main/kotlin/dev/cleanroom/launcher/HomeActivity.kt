@@ -101,6 +101,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private var revealed = false // Home's content (favourites and strip) may be shown: both are ready, or the grace time ran out
     private var revealedOnce = false
     private var revealing = false
+    private var favItemAnimator: RecyclerView.ItemAnimator? = null
     private var lastDensity = 0
     private var lastFontScale = 0f
 
@@ -228,6 +229,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
             adapter = favAdapter
             clipToPadding = true // rows stay clear of the status bar and the navigation area
             itemAnimator?.apply { removeDuration = 120; addDuration = 120; moveDuration = 120 }
+            favItemAnimator = itemAnimator
+            itemAnimator = null // the first fill must not fade its rows in a second time; restored once Home is revealed
         }
         hint = TextView(this).apply {
             setText(R.string.favourites_hint)
@@ -388,7 +391,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun updateScrubberVisibility() {
         // Nothing on the strip until its letters are known; Home's content is fully hidden under search and reorder.
         val stripKnown = entriesLoaded || cachedStrip != null
-        revealed = revealed || (ready && stripKnown)
+        revealed = revealed || (ready && stripKnown && favIconsReady())
         scrubber.visibility = if (ready && revealed && stripKnown && mode != Mode.SEARCH && !reorderShown) View.VISIBLE else View.GONE
         val homeVisible = ready && revealed && mode != Mode.SEARCH && !reorderShown
         if (homeVisible && !revealedOnce) {
@@ -433,7 +436,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         revealing = true
         homeLayer.alpha = 0f; scrubber.alpha = 0f
         scrubber.animate().alpha(1f).setDuration(REVEAL_FADE_MS).start()
-        homeLayer.animate().alpha(1f).setDuration(REVEAL_FADE_MS).withEndAction { revealing = false }.start()
+        homeLayer.animate().alpha(1f).setDuration(REVEAL_FADE_MS).withEndAction { revealing = false; favs.itemAnimator = favItemAnimator }.start()
     }
 
     /**
@@ -482,7 +485,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     /** The dot button shows on plain Home only, and fades while the strip is touched (spec 05 §1). */
     private fun refreshDot() {
         if (!::dot.isInitialized) return
-        dot.setShown(settings.dotShown && ready && mode == Mode.HOME && !listShown && !reorderShown && !scrubbing)
+        dot.setShown(settings.dotShown && ready && revealed && mode == Mode.HOME && !listShown && !reorderShown && !scrubbing)
     }
 
     private fun applySettings(s: Settings) {
@@ -515,13 +518,19 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (mode == Mode.SEARCH) refreshSearch(searchPanel.field.text.toString())
         // Rows that were showing a placeholder (or a just-evicted icon) draw again and reload it; warm the rest.
         for (rv in listOf(favs, listRv, searchPanel.results)) for (i in 0 until rv.childCount) rv.getChildAt(i).invalidate()
+        app.icons.onChanged = { for (i in 0 until favs.childCount) favs.getChildAt(i).invalidate() }
         app.icons.prefetch(visibleFavs); app.icons.prefetch(entries)
     }
+
+    /** Home is revealed with the favourites' real icons (persisted from the last run); the grace time covers a failure. */
+    private fun favIconsReady() = visibleFavs.all { app.icons.cached(it) != null }
 
     private fun refreshFavourites() {
         val byKey = (if (entriesLoaded) entries else quick ?: emptyList()).associateBy { it.key }
         visibleFavs = storedFavs.mapNotNull { byKey[it.key] }
+        if (!revealed) for (e in visibleFavs) if (app.icons.cached(e) == null) app.icons.load(e) { if (!revealed) updateScrubberVisibility() }
         favAdapter.submit(visibleFavs)
+        if (entriesLoaded) app.icons.keepOnDisk(visibleFavs)
         // Shown when no favourite is on Home: none saved, or all saved ones are temporarily unavailable (DECISIONS r2 #5).
         hint.setText(if (storedFavs.isEmpty()) R.string.favourites_hint else R.string.favourites_unavailable_hint)
         hint.visibility = if (favsLoaded && visibleFavs.isEmpty() && (storedFavs.isEmpty() || entriesLoaded)) View.VISIBLE else View.GONE
@@ -753,6 +762,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
         reorderShown = false
         reorderPanel.visibility = View.GONE
         updateScrubberVisibility()
+        // A new order leaves the favourites list wherever the moves put it: Home comes back with the list at its top.
+        favs.stopScroll(); favs.scrollToPosition(0)
+        favs.post { favs.scrollToPosition(0) }
     }
 
     private fun toast(res: Int) = Toast.makeText(this, res, Toast.LENGTH_SHORT).show()
