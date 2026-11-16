@@ -34,10 +34,16 @@ class DotMenuPanel(
 
     var onGesture: (Gesture) -> Unit = {}
     var onHideButton: () -> Unit = {}
+    var onChangeIcon: () -> Unit = {}
+    var onOpenSettings: () -> Unit = {}
     var onClosed: () -> Unit = {}
 
     private val sheet = SheetLayout(context)
     private var bottomInset = 0
+    /** Height from the screen's bottom (above the inset) that the button occupies: no row sits there (QA r5). */
+    private var spotHeight = 0
+    private val scroll = MaxHeightScroll(context)
+    private val rows = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     val isOpen get() = visibility == View.VISIBLE
 
     init {
@@ -50,20 +56,30 @@ class DotMenuPanel(
         addView(sheet, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
     }
 
-    fun setInsets(bottom: Int) { bottomInset = bottom }
+    fun setInsets(bottom: Int, spot: Int) { bottomInset = bottom; spotHeight = spot }
 
     fun open(assignments: DotMap) {
         sheet.removeAllViews()
+        scroll.removeAllViews()
         sheet.translationY = 0f
         sheet.background = GradientDrawable().apply {
             setColor(context.getColor(R.color.surface))
             val r = context.dp(20f)
             cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
         }
-        sheet.setPadding(0, dpi(8f), 0, bottomInset + dpi(8f))
+        // The bottom corner where the button sits stays clear of rows: a stray tap there must not hide the button.
+        sheet.setPadding(0, dpi(8f), 0, bottomInset + spotHeight)
         sheet.addView(header())
-        for (g in Gesture.entries) sheet.addView(row(g, assignments[g]?.action))
-        sheet.addView(plainRow(R.string.dot_hide_button) { close(notify = false); onHideButton() })
+        rows.removeAllViews()
+        for (g in Gesture.entries) rows.addView(row(g, assignments[g]?.action))
+        rows.addView(plainRow(R.string.dot_change_icon, R.drawable.ic_sym_star) { onChangeIcon() })
+        rows.addView(plainRow(R.string.dot_open_launcher_settings, R.drawable.ic_settings) { close(notify = false); onOpenSettings() })
+        rows.addView(plainRow(R.string.dot_hide_button, R.drawable.ic_dot_unset) { close(notify = false); onHideButton() })
+        (rows.parent as? ViewGroup)?.removeView(rows)
+        scroll.removeAllViews(); scroll.addView(rows)
+        scroll.scrollTo(0, 0)
+        sheet.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        sheet.scroll = scroll
         visibility = View.VISIBLE
         alpha = 0f
         animate().cancel(); animate().alpha(1f).setDuration(120).start()
@@ -143,18 +159,37 @@ class DotMenuPanel(
         fun rowDescription(gesture: String, spoken: String?, notSet: String) = gesture + ", " + (spoken?.takeIf { it.isNotBlank() } ?: notSet)
     }
 
-    private fun plainRow(text: Int, run: () -> Unit) = TextView(context).apply {
-        setText(text); textSize = 16f; setTextColor(context.getColor(R.color.on_surface_dim))
+    private fun plainRow(text: Int, symbol: Int, run: () -> Unit) = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(dpi(24f + 40f), dpi(8f), dpi(24f), dpi(8f))
+        setPadding(dpi(24f), dpi(8f), dpi(24f), dpi(8f))
         minimumHeight = dpi(52f)
         setBackgroundResource(android.R.drawable.list_selector_background)
         setOnClickListener { run() }
+        addView(ImageView(context).apply {
+            setImageResource(symbol); setColorFilter(context.getColor(R.color.on_surface_dim))
+            layoutParams = LinearLayout.LayoutParams(dpi(24f), dpi(24f))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        })
+        addView(TextView(context).apply {
+            setText(text); textSize = 16f; setTextColor(context.getColor(R.color.on_surface_dim))
+            setPadding(dpi(16f), 0, 0, 0)
+        })
+        contentDescription = context.getString(text)
+    }
+
+    /** Scroll view that never grows beyond about two thirds of the screen, so that small screens can still reach every row. */
+    private class MaxHeightScroll(context: Context) : ScrollView(context) {
+        override fun onMeasure(w: Int, h: Int) {
+            val max = (resources.displayMetrics.heightPixels * 0.62f).toInt()
+            super.onMeasure(w, MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST))
+        }
     }
 
     /** Vertical layout that closes itself when dragged down. */
     private class SheetLayout(context: Context) : LinearLayout(context) {
         var onDismiss: () -> Unit = {}
+        var scroll: ScrollView? = null
         private val slop = ViewConfiguration.get(context).scaledTouchSlop
         private var downY = 0f
         private var downX = 0f
@@ -169,7 +204,7 @@ class DotMenuPanel(
                 MotionEvent.ACTION_MOVE -> {
                     tracker?.addMovement(e)
                     val dy = e.rawY - downY
-                    if (dy > slop && dy > abs(e.rawX - downX)) { dragging = true; return true }
+                    if (dy > slop && dy > abs(e.rawX - downX) && scroll?.canScrollVertically(-1) != true) { dragging = true; return true }
                 }
             }
             return false

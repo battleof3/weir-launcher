@@ -112,6 +112,9 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
         DotAction.Builtin.CAMERA -> symbol(R.drawable.ic_dot_camera, context.getString(R.string.dot_b_camera))
         DotAction.Builtin.QUICK_SETTINGS -> symbol(R.drawable.ic_dot_quick, context.getString(R.string.dot_b_quick))
         DotAction.Builtin.SETTINGS -> symbol(R.drawable.ic_settings, context.getString(R.string.dot_b_settings))
+        DotAction.Builtin.FLASHLIGHT -> symbol(R.drawable.ic_dot_flashlight, context.getString(R.string.dot_b_flash))
+        DotAction.Builtin.LOCK_SCREEN -> symbol(R.drawable.ic_dot_lock, context.getString(R.string.dot_b_lock))
+        DotAction.Builtin.WORK_PROFILE -> symbol(R.drawable.ic_dot_work, context.getString(R.string.dot_b_work))
         else -> symbol(R.drawable.ic_dot_unset, a.builtinId)
     }
 

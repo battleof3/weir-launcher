@@ -47,6 +47,12 @@ object DotTiming {
     const val EARLY_RUN_DELAY_MS = 120L
     /** A tap reported within this long after a swipe ran is ignored (§3). */
     const val SWIPE_TAP_SUPPRESS_MS = 400L
+    /**
+     * Far distance of 003 A05.8: after a long press registered (long-press action assigned), a displacement beyond this
+     * many slops makes the release a swipe (or a cancel) instead of the long-press action. Not smaller than
+     * [COMMIT_SLOPS] so that a wobble never counts.
+     */
+    const val FAR_SLOPS = 5f
 }
 
 /**
@@ -126,6 +132,8 @@ class DotGestureRecognizer(
     private var lastX = 0f
     private var lastY = 0f
     private var previewing = false     // a non-normal icon is shown
+    private var previewG: Gesture? = null
+    private var menuSkipped = false    // hold-for-menu passed while the finger was beyond the far distance
     private var pendingTap = false     // first tap released, waiting for a second one
     private var lastSwipeAt = Long.MIN_VALUE / 2
 
@@ -140,12 +148,17 @@ class DotGestureRecognizer(
     /** True when a click the platform reports now should be dropped (a swipe ran within 400 ms; §3). */
     fun shouldIgnorePlatformTap(): Boolean = env.now() - lastSwipeAt < DotTiming.SWIPE_TAP_SUPPRESS_MS
 
-    fun onDown(x: Float, y: Float) {
+    /**
+     * [time] is the event's own time stamp (uptime base). All decisions that compare "how long was it held" use event
+     * times, never the moment the main thread got round to the event: a stall at start-up (class loading, JIT, first
+     * layout) must not turn a 60 ms tap into an early long press (QA r5, criterion 16).
+     */
+    fun onDown(x: Float, y: Float, time: Long = env.now()) {
         cancelTimers()
         cancel(::tPreviewReset)
-        if (previewing) { previewing = false; out.preview(null) }
-        active = true; ended = false; dragging = false; registered = false
-        downT = env.now(); downX = x; downY = y; lastX = x; lastY = y
+        if (previewing) { previewing = false; previewG = null; out.preview(null) }
+        active = true; ended = false; dragging = false; registered = false; menuSkipped = false
+        downT = time; downX = x; downY = y; lastX = x; lastY = y
         lpAssigned = assigned(Gesture.LONG_PRESS)
         if (lpAssigned) {
             tRegister = env.post(DotTiming.LONG_PRESS_REGISTERED_MS) { onRegister() }
@@ -155,14 +168,22 @@ class DotGestureRecognizer(
         }
     }
 
-    fun onMove(x: Float, y: Float) {
+    fun onMove(x: Float, y: Float, time: Long = env.now()) {
         if (!active || ended) return
         lastX = x; lastY = y
-        if (registered) return // after registration the finger may move freely (§6)
         val dx = x - downX; val dy = y - downY
         val d = hypot(dx, dy)
+        if (registered && time - downT >= DotTiming.LONG_PRESS_REGISTERED_MS) {
+            // After registration the finger may move within the far distance; beyond it release means "swipe" (003 A05.8).
+            if (d > farDistance()) {
+                val g = Gesture.swipeFor(dx, dy)
+                setPreview(if (assigned(g)) g else null)
+            } else setPreview(Gesture.LONG_PRESS)
+            return
+        }
         if (!dragging && d > cfg.slop) {
             dragging = true
+            if (registered) { registered = false; setPreview(null) } // the timer was late: this movement came before 300 ms
             cancel(::tLongPress); cancel(::tRegister); cancel(::tMenu)
             dropPendingTap()
         }
@@ -176,13 +197,23 @@ class DotGestureRecognizer(
     }
 
     /** [speed]: release speed in px/s (magnitude of the velocity vector). */
-    fun onUp(x: Float, y: Float, speed: Float) {
+    fun onUp(x: Float, y: Float, speed: Float, time: Long = env.now()) {
         if (!active) return
         active = false
         cancelTimers()
         if (ended) { schedulePreviewReset(); return }
         lastX = x; lastY = y
         val now = env.now()
+        val held = time - downT
+        if (!dragging) {
+            // Timers may have run late (main thread busy) or not yet: the event times decide, not the timers.
+            if (lpAssigned) {
+                if (registered && held < DotTiming.TAP_CUTOFF_MS) { registered = false; setPreview(null) }
+                else if (!registered && held >= DotTiming.LONG_PRESS_REGISTERED_MS) registered = true
+            } else if (held >= cfg.longPressTimeoutMs) { // the long-press timer had not run yet
+                ended = true; dropPendingTap(); out.tick(); out.shake(); out.halo(true); out.openMenu(); return
+            }
+        }
         when {
             dragging -> {
                 val dx = x - downX; val dy = y - downY
@@ -193,8 +224,16 @@ class DotGestureRecognizer(
                     if (assigned(g)) out.run(g)
                 }
             }
-            registered -> out.run(Gesture.LONG_PRESS)
-            lpAssigned && now - downT >= DotTiming.TAP_CUTOFF_MS -> {
+            registered -> {
+                val dx = x - downX; val dy = y - downY
+                if (hypot(dx, dy) > farDistance()) {
+                    // Slid away after the long press: that direction's swipe runs instead, or nothing at all (A05.8).
+                    val g = Gesture.swipeFor(dx, dy)
+                    lastSwipeAt = now
+                    if (assigned(g)) out.run(g)
+                } else out.run(Gesture.LONG_PRESS)
+            }
+            lpAssigned && held >= DotTiming.TAP_CUTOFF_MS -> {
                 // Early long press, decided on release (150..300 ms).
                 dropPendingTap()
                 out.tick(); out.halo(false)
@@ -213,14 +252,14 @@ class DotGestureRecognizer(
         active = false; ended = true
         cancelTimers()
         cancel(::tPreviewReset)
-        if (previewing) { previewing = false; out.preview(null) }
+        if (previewing) { previewing = false; previewG = null; out.preview(null) }
     }
 
     /** Drops timers and any pending state (view detached or button hidden). */
     fun reset() {
         cancelTimers(); cancel(::tTapWait); cancel(::tPreviewReset)
         pendingTap = false; active = false
-        if (previewing) { previewing = false; out.preview(null) }
+        if (previewing) { previewing = false; previewG = null; out.preview(null) }
     }
 
     // ---- taps
@@ -253,7 +292,9 @@ class DotGestureRecognizer(
         if (!active || dragging || ended) return
         ended = true
         dropPendingTap()
-        out.tick(); out.openMenu()
+        // 003 A05.7: the plain long press plays the same feedback as hold for menu.
+        out.tick(); out.shake(); out.halo(true)
+        out.openMenu()
     }
 
     private fun onRegister() {
@@ -268,6 +309,7 @@ class DotGestureRecognizer(
     private fun onHoldForMenu() {
         tMenu = null
         if (!active || !registered || ended) return
+        if (hypot(lastX - downX, lastY - downY) > farDistance()) { menuSkipped = true; return } // sliding away: no menu (DECISIONS)
         ended = true
         out.tick()
         setPreview(null)
@@ -275,15 +317,18 @@ class DotGestureRecognizer(
         out.openMenu()
     }
 
+    private fun farDistance() = cfg.slop * DotTiming.FAR_SLOPS
+
     // ---- preview
 
     private fun setPreview(g: Gesture?, flash: Boolean = false) {
         cancel(::tPreviewReset)
         if (g == null) {
-            if (previewing) { previewing = false; out.preview(null) }
+            if (previewing) { previewing = false; previewG = null; out.preview(null) }
             return
         }
-        previewing = true
+        if (previewing && previewG == g && !flash) return
+        previewing = true; previewG = g
         out.preview(g)
         if (flash) tPreviewReset = env.post(DotTiming.FLASH_MS) { tPreviewReset = null; clearPreview() }
     }
@@ -294,7 +339,7 @@ class DotGestureRecognizer(
         tPreviewReset = env.post(DotTiming.PREVIEW_HOLD_AFTER_RELEASE_MS) { tPreviewReset = null; clearPreview() }
     }
 
-    private fun clearPreview() { if (previewing) { previewing = false; out.preview(null) } }
+    private fun clearPreview() { if (previewing) { previewing = false; previewG = null; out.preview(null) } }
 
     private fun cancelTimers() { cancel(::tLongPress); cancel(::tRegister); cancel(::tMenu) }
 

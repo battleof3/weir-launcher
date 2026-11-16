@@ -50,6 +50,7 @@ import dev.cleanroom.launcher.data.Settings
 import dev.cleanroom.launcher.data.SwipeDown
 import dev.cleanroom.launcher.dot.DotController
 import dev.cleanroom.launcher.dot.DotHome
+import dev.cleanroom.launcher.dot.DotView
 import dev.cleanroom.launcher.list.AppRow
 import dev.cleanroom.launcher.list.AppListBuilder
 import dev.cleanroom.launcher.list.ListModel
@@ -145,7 +146,15 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     private val rowH get() = dpi(44f)
     private val stripReserve get() = dpi(40f)
-    private val favReserve get() = if (settings.dotShown) max(stripReserve, dot.sideColumn) else stripReserve
+    /** 003 A05.2: the button follows a left strip only when the setting is on; otherwise it stays bottom right. */
+    private val dotLeft get() = settings.dotWithStrip && settings.stripLeft
+    /** Button and strip on the same edge: the strip's band ends above the button and the exclusion allowance is shared. */
+    private val dotWithStripEdge get() = settings.dotShown && dotLeft == settings.stripLeft
+    /** Width kept free on a side for the strip and, on the button's side, for the button (favourites never sit under it). */
+    private fun sideReserve(left: Boolean): Int =
+        max(if (settings.stripLeft == left) stripReserve else 0, if (settings.dotShown && dotLeft == left) dot.sideColumn else 0)
+    /** Extra room at the list's end so that its last row clears a button on the edge opposite the strip (A05.3). */
+    private val listEndExtra get() = if (settings.dotShown && !dotWithStripEdge) dot.sideColumn + dpi(4f) else 0
 
     private val homeRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
 
@@ -193,6 +202,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // One build-up step: favourites and strip appear together; after the grace time whatever is ready is shown.
         root.postDelayed({ revealed = true; updateScrubberVisibility() }, REVEAL_GRACE_MS)
         lifecycleScope.launch { app.dot.state.filterNotNull().collect { dot.onAssignments(it) } }
+        lifecycleScope.launch { app.dot.icon.collect { dot.onIcon(it) } }
         app.onDotPackageTouched = { dot.onPackageTouched(it) }
         if (intent.getBooleanExtra(Intents.EXTRA_OPEN_DOT_MENU, false)) openDotMenuFromIntent(intent)
         firstRunSession = !app.settings.homePromptShown
@@ -429,6 +439,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (reorderShown && open(reorderPanel)) modal.add(reorderPanel)
         if (dot.menu.isOpen) modal.add(dot.menu)
         if (dot.picker.isOpen) modal.add(dot.picker)
+        if (dot.chooser.isOpen) modal.add(dot.chooser)
         if (notifPanel.isOpen && open(notifPanel)) modal.add(notifPanel)
         var topModal = -1
         for (i in 0 until root.childCount) if (root.getChildAt(i) in modal) topModal = i
@@ -522,7 +533,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
     /** The dot button shows on plain Home only, and fades while the strip is touched (spec 05 §1). */
     private fun refreshDot() {
         if (!::dot.isInitialized) return
-        dot.setShown(settings.dotShown && ready && revealed && mode == Mode.HOME && !listShown && !reorderShown && !scrubbing)
+        // On Home and in the app list, not in search or the reorder screen (003 A05.3).
+        dot.setShown(settings.dotShown && ready && revealed && (mode == Mode.HOME || mode == Mode.LIST) && !reorderShown && !scrubbing)
     }
 
     private fun applySettings(s: Settings) {
@@ -599,9 +611,10 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     private fun applyInsets() {
         val l = bars.left; val r = bars.right
-        val sideL = l + if (settings.stripLeft) stripReserve else 0
-        val sideR = r + if (settings.stripLeft) 0 else stripReserve
-        listRv.setPadding(sideL, bars.top, sideR, bars.bottom)
+        val sideL = l + sideReserve(true)
+        val sideR = r + sideReserve(false)
+        listRv.setPadding(sideL, bars.top, sideR, bars.bottom + listEndExtra)
+        listRv.clipToPadding = listEndExtra == 0
         listAdapter.endInset = if (settings.stripLeft) 0 else max(0, scrubber.touchWidth + dpi(4f) - sideR)
         searchPanel.applyInsets(l, r, bars.top, bars.bottom, imeBottom)
         reorderPanel.applyInsets(l, bars.top, r, bars.bottom)
@@ -613,9 +626,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
         scrubber.insetTop = bars.top
         topScrim.layoutParams.height = bars.top + dpi(24f); topScrim.requestLayout()
         scrubber.insetBottom = bars.bottom
-        dot.applyInsets(bars, settings.stripLeft)
-        scrubber.extraBottom = if (settings.dotShown) dot.bandReserve else 0
-        scrubber.exclusionReserve = if (settings.dotShown) dot.exclusionHeight else 0
+        dot.applyInsets(bars, dotLeft)
+        scrubber.extraBottom = if (dotWithStripEdge) dot.bandReserve else 0
+        scrubber.exclusionReserve = if (dotWithStripEdge) dot.exclusionHeight else 0
         layoutFavs()
     }
 
@@ -623,8 +636,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun layoutFavs(animate: Boolean = false) {
         val h = root.height
         if (h == 0) return
-        val sideL = bars.left + if (settings.stripLeft) favReserve else 0
-        val sideR = bars.right + if (settings.stripLeft) 0 else favReserve
+        val sideL = bars.left + sideReserve(true)
+        val sideR = bars.right + sideReserve(false)
         favAdapter.endInset = if (settings.stripLeft) 0 else max(0, scrubber.touchWidth + dpi(4f) - sideR)
         val usableTop = bars.top
         val usableBottom = h - bars.bottom
@@ -1062,6 +1075,14 @@ class HomeActivity : ComponentActivity(), SearchHost {
         override fun toast(res: Int) = this@HomeActivity.toast(res)
         override fun resetToHome() = this@HomeActivity.resetToHome(animate = false)
         override fun homeShowing() = ready && mode == Mode.HOME && !listShown && !reorderShown
+        override fun currentView() = when {
+            !ready || reorderShown || mode == Mode.SEARCH -> DotView.OTHER
+            mode == Mode.LIST || listShown -> DotView.LIST
+            else -> DotView.HOME
+        }
+        override fun openAccessibilitySettings() = launchSystem(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        override fun openAppInfo() = launchSystem(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", packageName, null)))
+        private fun launchSystem(i: Intent) { try { startActivity(i); awayFromHome = true } catch (e: Exception) { toast(R.string.action_failed) } }
     }
 
     // ------------------------------------------------------------------ notifications (spec 06)

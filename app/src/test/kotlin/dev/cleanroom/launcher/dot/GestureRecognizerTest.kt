@@ -121,9 +121,9 @@ class GestureRecognizerTest {
         down(); env.advance(399)
         assertTrue("menu" !in out.log)
         env.advance(2)
-        assertEquals(listOf("tick", "menu"), out.log)
+        assertEquals(listOf("tick", "shake", "halo:bright", "menu"), out.log) // 003 A05.7: same feedback as hold for menu
         r.onUp(0f, 0f, 0f); env.advance(1000)
-        assertEquals(listOf("tick", "menu"), out.log)
+        assertEquals(listOf("tick", "shake", "halo:bright", "menu"), out.log)
     }
 
     @Test fun releaseJustBeforeLongPressTimeoutIsATap() {
@@ -201,18 +201,91 @@ class GestureRecognizerTest {
         assertEquals(listOf("run:swipe_up"), out.runs())
     }
 
-    @Test fun movingAfterRegistrationStaysALongPress() { // criterion 21
+    @Test fun movingAfterRegistrationWithinFarDistanceStaysALongPress() { // criterion 21 as amended (T18)
         assign(Gesture.LONG_PRESS, Gesture.SWIPE_RIGHT)
         down(); env.advance(400)
-        r.onMove(200f, 0f); env.advance(300)
-        r.onUp(200f, 0f, 3000f)
+        r.onMove(40f, 0f); env.advance(300) // far distance is 5 slops = 50
+        r.onUp(40f, 0f, 3000f)
         assertEquals(listOf("run:long_press"), out.runs())
     }
 
-    @Test fun movingAfterRegistrationStillOpensMenuAtThreshold() {
+    @Test fun movingAfterRegistrationWithinFarDistanceStillOpensMenuAtThreshold() {
         assign(Gesture.LONG_PRESS)
-        down(); env.advance(400); r.onMove(300f, 300f); env.advance(1000)
+        down(); env.advance(400); r.onMove(30f, 30f); env.advance(1000)
         assertTrue("menu" in out.log)
+    }
+
+    @Test fun farDistanceIsNotSmallerThanTheCommitDistance() {
+        assertTrue(DotTiming.FAR_SLOPS >= DotTiming.COMMIT_SLOPS)
+    }
+
+    @Test fun slidingBeyondFarAfterLongPressRunsTheSwipeInstead() { // T19
+        assign(Gesture.LONG_PRESS, Gesture.SWIPE_UP)
+        down(); env.advance(400)
+        r.onMove(0f, -60f); env.advance(200)
+        r.onUp(0f, -60f, 0f)
+        assertEquals(listOf("run:swipe_up"), out.runs())
+        assertTrue("menu" !in out.log)
+    }
+
+    @Test fun slidingBeyondFarInAnUnassignedDirectionCancelsEverything() { // T20
+        assign(Gesture.LONG_PRESS, Gesture.TAP)
+        down(); env.advance(400)
+        r.onMove(-80f, 0f); env.advance(200)
+        r.onUp(-80f, 0f, 0f)
+        env.advance(2000)
+        assertTrue(out.runs().isEmpty())
+        assertTrue("menu" !in out.log)
+    }
+
+    @Test fun beyondFarThresholdHoldDoesNotOpenMenuAndTouchStaysASlide() {
+        assign(Gesture.LONG_PRESS, Gesture.SWIPE_UP)
+        down(); env.advance(400); r.onMove(0f, -70f); env.advance(1500)
+        assertTrue("menu" !in out.log)
+        r.onUp(0f, -70f, 0f)
+        assertEquals(listOf("run:swipe_up"), out.runs())
+    }
+
+    @Test fun previewFollowsFarDistanceAfterLongPress() { // A05.8 icon preview
+        assign(Gesture.LONG_PRESS, Gesture.SWIPE_UP)
+        down(); env.advance(400)
+        assertEquals("preview:long_press", out.log.last())
+        r.onMove(0f, -60f)
+        assertEquals("preview:swipe_up", out.log.last())
+        r.onMove(-80f, 0f) // unassigned direction: normal icon
+        assertEquals("preview:normal", out.log.last())
+        r.onMove(5f, 0f) // back within the far distance
+        assertEquals("preview:long_press", out.log.last())
+    }
+
+    // ---- late timers and late events (QA r5 criterion 16): decisions use event times
+    @Test fun quickTapIsATapEvenIfTheMainThreadStalledPastRegistration() {
+        assign(Gesture.TAP, Gesture.LONG_PRESS)
+        down()
+        env.advance(450) // the UP event sat in the queue; the 300 ms timer already ran
+        r.onUp(0f, 0f, 0f, time = 60)
+        assertEquals(listOf("run:tap"), out.runs())
+        assertTrue("preview:normal" in out.log) // the premature long-press icon was taken back
+    }
+
+    @Test fun earlyLongPressUsesEventTimeNotProcessingTime() {
+        assign(Gesture.TAP, Gesture.LONG_PRESS)
+        down(); env.advance(200); r.onUp(0f, 0f, 0f, time = 90)
+        assertEquals(listOf("run:tap"), out.runs())
+    }
+
+    @Test fun lateRegistrationTimerStillTreatsReleaseAfterThreeHundredAsLongPress() {
+        assign(Gesture.LONG_PRESS)
+        down(); env.advance(100)
+        r.onUp(0f, 0f, 0f, time = 700) // events carry times; the register timer had not run
+        assertEquals(listOf("run:long_press"), out.runs())
+    }
+
+    @Test fun moveEventFromBeforeRegistrationStillCancelsLongPress() {
+        assign(Gesture.LONG_PRESS, Gesture.SWIPE_UP)
+        down(); env.advance(450) // registered by the timer; a queued move happened at 100 ms
+        r.onMove(0f, -50f, time = 100); r.onUp(0f, -50f, 0f, time = 130)
+        assertEquals(listOf("run:swipe_up"), out.runs())
     }
 
     // ---- double tap (criteria 22, 23)
@@ -285,7 +358,7 @@ class GestureRecognizerTest {
 
     @Test fun oneGesturePerTouchAfterMenu() {
         down(); env.advance(500); r.onUp(0f, 0f, 0f); env.advance(500)
-        assertEquals(listOf("tick", "menu"), out.log)
+        assertEquals(listOf("tick", "shake", "halo:bright", "menu"), out.log)
     }
 
     // ---- preview thresholds (criterion 25, 27)

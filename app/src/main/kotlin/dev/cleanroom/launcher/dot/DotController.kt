@@ -40,7 +40,14 @@ interface DotHome {
     fun resetToHome()
     /** True when plain Home is showing (not the list, search, reorder). */
     fun homeShowing(): Boolean
+    /** Which of the views that carry the button is showing (003 A05.3). */
+    fun currentView(): DotView
+    fun openAccessibilitySettings()
+    fun openAppInfo()
 }
+
+/** The views that show the button (Home and the app list); [OTHER] is search, reorder or not ready. */
+enum class DotView { HOME, LIST, OTHER }
 
 /**
  * Glue of the dot button: owns its views, the assignments' icons, launching of assigned actions, the options menu and
@@ -53,13 +60,20 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
     /** False until the stored assignments are read: the button is not drawn before (it would show the wrong state). */
     private var loaded = false
     private var wantShown = false
-    private var stripLeft = false
+    /** The button sits in the bottom-left corner (it follows a left letter strip, or not: Home decides). */
+    private var onLeft = false
     private var shown = false
+    /** The chosen button symbol id, or null to follow the tap action (003 A05.4). */
+    private var iconChoice: String? = null
+    private val symbolIcons = HashMap<String, DotIcon>()
 
     val effects = DotEffectsView(ctx)
     val button = DotButton(ctx, this)
     val menu = DotMenuPanel(ctx) { a, cb -> app.dotResolver.load(a, entryMap(), cb) }
     val picker = DotPicker(ctx, app, app.dotShortcuts)
+    val chooser = DotIconChooser(ctx)
+    val snack = DotSnack(ctx)
+    val torch = DotTorch(ctx)
 
     private var pickerFromMenu = false
     private var pickerOpenedAt = 0L
@@ -70,6 +84,8 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
         DotIcon(b, true)
     }
     private var returnToMenu: Runnable? = null
+    /** The view (Home or app list) the menu was opened in; the return after the picker or chooser goes back there (A05.3). */
+    private var origin = DotView.HOME
 
     private fun entryMap(): Map<EntryKey, AppEntry> = home.entries().associateBy { it.key }
 
@@ -78,13 +94,25 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
         root.addView(button, FrameLayout.LayoutParams(button.touchSize, button.touchSize, Gravity.BOTTOM or Gravity.RIGHT))
         root.addView(effects, FrameLayout.LayoutParams(-1, -1)) // below the menu and picker: no halo over their rows
         root.addView(menu, FrameLayout.LayoutParams(-1, -1))
+        root.addView(chooser, FrameLayout.LayoutParams(-1, -1))
         root.addView(picker, FrameLayout.LayoutParams(-1, -1))
+        root.addView(snack, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         button.visibility = View.GONE
+        picker.builtins = { DotBuiltins.available(ctx, torch) }
         menu.onGesture = { g -> menu.close(notify = false); openPicker(g, fromMenu = true) }
-        menu.onHideButton = { app.settings.update { it.copy(dotShown = false) }; home.toast(R.string.dot_hide_note) }
+        menu.onHideButton = {
+            app.settings.update { it.copy(dotShown = false) }
+            snack.show(ctx.getString(R.string.dot_hide_note))
+        }
+        menu.onChangeIcon = { menu.close(notify = false); chooser.open(iconChoice); pickerOpenedAt = SystemClock.elapsedRealtime() }
+        menu.onOpenSettings = { cancelPending(); home.openSettings() }
+        chooser.onChoose = { id -> app.dot.setIcon(id); closeChooser() }
+        chooser.onBack = { closeChooser() }
         picker.onChoose = { a ->
             app.dot.assign(pickerGesture, a)
-            closePicker(wantMenu = true)
+            if (a is DotAction.Builtin && a.builtinId == DotAction.Builtin.FLASHLIGHT) torch.start()
+            if (a is DotAction.Builtin && a.builtinId == DotAction.Builtin.LOCK_SCREEN && !LockService.enabled(ctx)) askLockAccess()
+            else closePicker(wantMenu = true)
         }
         picker.onClear = { app.dot.clear(pickerGesture); closePicker(wantMenu = true) }
         picker.onBack = { closePicker(wantMenu = true) }
@@ -110,21 +138,24 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
         val lp = button.layoutParams as FrameLayout.LayoutParams
         lp.width = button.touchSize; lp.height = button.touchSize
         button.layoutParams = lp
-        applyInsets(lastBars, stripLeft)
+        applyInsets(lastBars, onLeft)
         menu.requestLayout()
     }
 
-    fun applyInsets(bars: Insets, stripLeft: Boolean) {
-        this.stripLeft = stripLeft
+    /** [buttonLeft]: the button sits in the bottom-left corner (setting "move the button with the strip" and a left strip). */
+    fun applyInsets(bars: Insets, buttonLeft: Boolean) {
+        this.onLeft = buttonLeft
         lastBars = bars
         val lp = button.layoutParams as FrameLayout.LayoutParams
-        lp.gravity = Gravity.BOTTOM or if (stripLeft) Gravity.LEFT else Gravity.RIGHT
+        lp.gravity = Gravity.BOTTOM or if (buttonLeft) Gravity.LEFT else Gravity.RIGHT
         lp.bottomMargin = bars.bottom + margin
-        lp.leftMargin = if (stripLeft) bars.left + margin else 0
-        lp.rightMargin = if (stripLeft) 0 else bars.right + margin
+        lp.leftMargin = if (buttonLeft) bars.left + margin else 0
+        lp.rightMargin = if (buttonLeft) 0 else bars.right + margin
         button.layoutParams = lp
         picker.setInsets(bars.left, bars.top, bars.right, bars.bottom)
-        menu.setInsets(bars.bottom)
+        menu.setInsets(bars.bottom, margin + button.touchSize + ctx.dpi(8f))
+        chooser.setInsets(bars.bottom)
+        snack.setInsets(bars.bottom + margin + button.touchSize + ctx.dpi(8f), bars.left + ctx.dpi(16f), bars.right + ctx.dpi(84f))
     }
 
     /** True when the point (in Home's root coordinates) is on the visible button. */
@@ -155,8 +186,16 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
 
     // ---- assignments and icons
 
+    /** The icon choice changed (or was read): the button shows it at once. */
+    fun onIcon(id: String?) {
+        iconChoice = id?.takeIf { DotSymbols.find(it) != null }
+        if (loaded) { refreshButton(animate = true); if (wantShown) setShown(true) }
+    }
+
     fun onAssignments(m: DotMap) {
         assignments = m
+        iconChoice = app.dot.icon.value?.takeIf { DotSymbols.find(it) != null }
+        if (m.values.any { (it.action as? DotAction.Builtin)?.builtinId == DotAction.Builtin.FLASHLIGHT }) torch.start()
         loaded = true
         ensureResolved()
         refreshButton(animate = true)
@@ -166,6 +205,7 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
     /** Assignments are known and, if tap is assigned, its icon is (from memory, the saved copy or a direct lookup). */
     private fun tapFaceReady(): Boolean {
         if (!loaded) return false
+        if (iconChoice != null) return true // a chosen symbol needs no lookup
         val tap = assignments[Gesture.TAP]?.action ?: return true
         return app.dotResolver.cached(tap) != null || tap.id in attempted
     }
@@ -196,7 +236,14 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
 
     override fun isAssigned(g: Gesture) = assignments.containsKey(g)
     override fun iconFor(g: Gesture): DotIcon? = assignments[g]?.action?.let { app.dotResolver.cached(it)?.buttonIcon }
-    override fun normalIcon(): DotIcon = iconFor(Gesture.TAP) ?: unsetIcon
+    override fun normalIcon(): DotIcon = iconChoice?.let { symbolIcon(it) } ?: iconFor(Gesture.TAP) ?: unsetIcon
+
+    private fun symbolIcon(id: String): DotIcon? = symbolIcons[id] ?: DotSymbols.find(id)?.let { sym ->
+        val px = ctx.dpi(48f)
+        val b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+        ctx.getDrawable(sym.drawable)!!.also { it.setBounds(0, 0, px, px); it.draw(Canvas(b)) }
+        DotIcon(b, true).also { symbolIcons[id] = it }
+    }
     override fun spokenName(g: Gesture): String? = assignments[g]?.action?.let { app.dotResolver.cached(it)?.spoken }
 
     override fun halo(button: DotButton, strength: HaloStrength) {
@@ -238,6 +285,16 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
                 DotAction.Builtin.QUICK_SETTINGS -> home.expandQuickSettings()
                 DotAction.Builtin.SETTINGS -> home.openSettings()
                 DotAction.Builtin.CAMERA -> if (!home.startExternal(Intent(MediaStore.ACTION_IMAGE_CAPTURE), button)) home.toast(R.string.dot_unavailable)
+                DotAction.Builtin.FLASHLIGHT -> if (torch.toggle() == DotTorch.Result.UNAVAILABLE) home.toast(R.string.dot_msg_flash_unavailable)
+                DotAction.Builtin.LOCK_SCREEN -> if (!LockService.lock(ctx)) {
+                    snack.show(ctx.getString(R.string.dot_msg_lock_missing), ctx.getString(R.string.dot_msg_open_system)) { home.openAccessibilitySettings() }
+                }
+                DotAction.Builtin.WORK_PROFILE -> when (DotWork.toggle(ctx)) {
+                    DotWork.Result.NONE -> home.toast(R.string.dot_msg_no_work)
+                    DotWork.Result.REFUSED -> home.toast(R.string.dot_msg_work_refused)
+                    else -> Unit
+                }
+                else -> Unit
             }
         }
     }
@@ -245,8 +302,9 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
     // ---- menu and picker
 
     override fun openMenu() {
-        if (picker.isOpen || menu.isOpen) return
+        if (picker.isOpen || menu.isOpen || chooser.isOpen) return
         cancelPending()
+        origin = home.currentView()
         menu.open(assignments)
     }
 
@@ -264,7 +322,8 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
         pickerGesture = g
         pickerFromMenu = fromMenu
         pickerOpenedAt = SystemClock.elapsedRealtime()
-        picker.open(g, assignments[g]?.action, home.orderedEntries())
+        if (!fromMenu) origin = home.currentView()
+        picker.open(g, assignments[g]?.action, home.orderedEntries(), tip = !fromMenu)
     }
 
     /** After a choice, removal or Back: close the picker and, once and within 5 minutes, reopen the menu 250 ms later. */
@@ -273,8 +332,30 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
         val back = pickerFromMenu && wantMenu && SystemClock.elapsedRealtime() - pickerOpenedAt <= RETURN_WINDOW_MS
         pickerFromMenu = false
         if (!back) return
-        returnToMenu = Runnable { returnToMenu = null; if (home.homeShowing() && !picker.isOpen) openMenu() }
+        scheduleMenuReturn()
+    }
+
+    /** About 250 ms later the menu comes back, in the view it was opened from (A05.3). */
+    private fun scheduleMenuReturn() {
+        returnToMenu = Runnable { returnToMenu = null; if (home.currentView() == origin && !picker.isOpen && !chooser.isOpen) openMenu() }
         handler.postDelayed(returnToMenu!!, 250)
+    }
+
+    private fun closeChooser() {
+        chooser.close()
+        if (SystemClock.elapsedRealtime() - pickerOpenedAt <= RETURN_WINDOW_MS) scheduleMenuReturn() else Unit
+    }
+
+    /** First assignment of the lock action: say what the access is for and offer the system screen (A05.5). */
+    private fun askLockAccess() {
+        android.app.AlertDialog.Builder(ctx)
+            .setTitle(R.string.dot_lock_dialog_title)
+            .setMessage(R.string.dot_lock_dialog_message)
+            .setPositiveButton(R.string.dot_lock_dialog_open) { _, _ -> home.openAccessibilitySettings() }
+            .setNeutralButton(R.string.dot_lock_dialog_info) { _, _ -> home.openAppInfo() }
+            .setNegativeButton(R.string.dot_lock_dialog_later, null)
+            .setOnDismissListener { closePicker(wantMenu = true) }
+            .show()
     }
 
     private fun cancelPending() { returnToMenu?.let { handler.removeCallbacks(it) }; returnToMenu = null }
@@ -284,17 +365,19 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
         cancelPending()
         pickerFromMenu = false
         picker.close()
+        chooser.close()
         menu.close(notify = false)
     }
 
     /** Back: closes the picker (returning to the menu) or the menu. True if something was closed. */
     fun onBack(): Boolean {
+        if (chooser.isOpen) { closeChooser(); return true }
         if (picker.isOpen) { closePicker(wantMenu = true); return true }
         if (menu.isOpen) { menu.close(); return true }
         return false
     }
 
-    val overlayOpen get() = picker.isOpen || menu.isOpen
+    val overlayOpen get() = picker.isOpen || menu.isOpen || chooser.isOpen
 
     fun onOrderChanged() { if (picker.isOpen) picker.updateApps(home.orderedEntries()) }
 

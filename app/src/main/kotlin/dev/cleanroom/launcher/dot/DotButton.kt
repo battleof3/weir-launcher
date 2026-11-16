@@ -140,15 +140,15 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
                 tracker = VelocityTracker.obtain().also { it.addMovement(e) }
                 releaseSpeed.clear(); addSamples(e)
                 face.pressed(true)
-                recogniser.onDown(e.rawX, e.rawY)
+                recogniser.onDown(e.rawX, e.rawY, e.eventTime)
             }
-            MotionEvent.ACTION_MOVE -> { tracker?.addMovement(e); addSamples(e); recogniser.onMove(e.rawX, e.rawY) }
+            MotionEvent.ACTION_MOVE -> { tracker?.addMovement(e); addSamples(e); recogniser.onMove(e.rawX, e.rawY, e.eventTime) }
             MotionEvent.ACTION_UP -> {
                 tracker?.addMovement(e); addSamples(e)
                 tracker?.computeCurrentVelocity(1000)
                 val speed = maxOf(hypot(tracker?.xVelocity ?: 0f, tracker?.yVelocity ?: 0f), releaseSpeed.speed())
                 face.pressed(false)
-                recogniser.onUp(e.rawX, e.rawY, speed)
+                recogniser.onUp(e.rawX, e.rawY, speed, e.eventTime)
                 tracker?.recycle(); tracker = null
             }
             MotionEvent.ACTION_CANCEL -> {
