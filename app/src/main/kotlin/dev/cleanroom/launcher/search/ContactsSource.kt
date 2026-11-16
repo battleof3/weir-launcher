@@ -73,7 +73,7 @@ class ContactsSource(private val context: Context) {
     /** The phone numbers of a contact, super-primary flagged. Blocking. */
     fun numbers(id: Long, work: Boolean): List<PhoneNumber> {
         val base = if (work) {
-            if (Build.VERSION.SDK_INT >= 30) Phone.ENTERPRISE_CONTENT_URI else return emptyList()
+            if (Build.VERSION.SDK_INT >= 34) Phone.ENTERPRISE_CONTENT_URI else return emptyList()
         } else Phone.CONTENT_URI
         val proj = arrayOf(Phone.NUMBER, Phone.TYPE, Phone.LABEL, Phone.IS_SUPER_PRIMARY)
         val out = ArrayList<PhoneNumber>()
