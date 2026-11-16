@@ -1,0 +1,84 @@
+package dev.cleanroom.launcher.list
+
+import dev.cleanroom.launcher.model.AppEntry
+import dev.cleanroom.launcher.model.EntryKey
+
+const val NEW_APP_DAYS = 3L
+const val NEW_APP_LIMIT = 10
+const val DAY_MS = 24L * 60 * 60 * 1000
+
+sealed interface Row {
+    val id: String
+}
+
+/** [marker] is the index letter, set only on the first entry of a section. */
+class AppRow(val entry: AppEntry, val marker: String?) : Row {
+    override val id get() = "a:" + entry.key.id
+}
+
+/** Entry shown in the extra section (also stays in its letter section). */
+class NewAppRow(val entry: AppEntry) : Row {
+    override val id get() = "n:" + entry.key.id
+}
+
+/** The launcher's own settings entry, first row of the extra section. */
+object SettingsRow : Row {
+    override val id get() = "settings"
+}
+
+class Section(val letter: String, val firstRow: Int)
+
+class ListModel(val rows: List<Row>, val sections: List<Section>, val extraRow: Int) {
+    /** Strip items: favourites marker, sections, more marker. Index into this list = strip index. */
+    val stripItems: List<StripItem> =
+        listOf(StripItem.Favourites) + sections.map { StripItem.Letter(it.letter) } + StripItem.More
+
+    /** Row index the list should centre for a strip index (not valid for the favourites marker). */
+    fun rowForStrip(stripIndex: Int): Int = when {
+        stripIndex <= 0 -> 0
+        stripIndex >= stripItems.size - 1 -> extraRow
+        else -> sections[stripIndex - 1].firstRow
+    }
+
+    /** Strip index of the section containing [row]. */
+    fun stripForRow(row: Int): Int {
+        if (row >= extraRow) return stripItems.size - 1
+        var idx = 0
+        for (i in sections.indices) if (sections[i].firstRow <= row) idx = i + 1
+        return idx.coerceAtLeast(if (sections.isEmpty()) 0 else 1)
+    }
+}
+
+sealed interface StripItem {
+    data object Favourites : StripItem
+    data class Letter(val letter: String) : StripItem
+    data object More : StripItem
+}
+
+object AppListBuilder {
+    fun build(
+        entries: List<AppEntry>,
+        mostUsed: Boolean,
+        usage: Map<EntryKey, Int>,
+        now: Long,
+    ): ListModel {
+        val order = if (mostUsed) mostUsedOrder(usage) else AlphabeticalOrder
+        val groups = entries.groupBy { it.norm.indexLetter }
+        val letters = ('A'..'Z').toList()
+        val ordered = listOf('#') + letters
+        val rows = ArrayList<Row>(entries.size + 12)
+        val sections = ArrayList<Section>()
+        for (l in ordered) {
+            val g = groups[l] ?: continue
+            sections.add(Section(l.toString(), rows.size))
+            g.sortedWith(order).forEachIndexed { i, e -> rows.add(AppRow(e, if (i == 0) l.toString() else null)) }
+        }
+        val extra = rows.size
+        rows.add(SettingsRow)
+        entries.filter { it.firstInstallTime > now - NEW_APP_DAYS * DAY_MS }
+            .sortedWith(compareByDescending<AppEntry> { it.firstInstallTime }.then(AlphabeticalOrder))
+            .take(NEW_APP_LIMIT)
+            .forEach { rows.add(NewAppRow(it)) }
+        return ListModel(rows, sections, extra)
+    }
+}
