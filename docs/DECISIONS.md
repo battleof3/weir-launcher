@@ -45,10 +45,14 @@ Dated entries for choices where the spec left room. Criterion numbers refer to t
     **Alternative search entry in shade mode (criterion 48): swipe up on Home** (counts only when the favourites list
     can't scroll further down). Hardware search key, `onSearchRequested` and hardware-keyboard typing on Home also open
     search.
-16. **Search layout:** the field sits at the bottom just above the keyboard and results stack upward from it (first result
-    nearest the field), so the Enter target is never covered and everything is in thumb reach. Because of this layout the
-    optional "swipe down on results to close" is **not implemented**; results scroll hides the keyboard (criterion 59).
-    The optional extra app-store row at the end of a non-empty list is not shown.
+16. **Search layout (revised in round 4, answer 004 item 1):** the field stays at the bottom just above the keyboard
+    (or the navigation bar), the result list above it reads top to bottom in spec order: apps (best match first, at the
+    top, where Enter's target is never covered by the keyboard), contacts, device settings, messages, web last. With no app
+    match: the "no apps match" message only if no other section but web has rows, then the app-store row, then the other
+    sections, then web. Short lists therefore sit at the top with free space above the field; long lists scroll and the
+    keyboard hides on scroll (criterion 59). The upward stacking of round 3 (reversed layout, `SearchStack`) is removed. The
+    optional "swipe down on results to close" is still not implemented. The optional extra app-store row at the end of a
+    non-empty list is not shown.
 17. **Typo tier details:** see QUESTIONS 2. Matching of non-Latin scripts runs on the transliteration and, for queries
     containing non-ASCII characters, also on the lower-cased original characters (CJK: 1 edit from 4 characters).
 18. **Ranking inside a tier:** usage (28-day count) descending, then (typo tier only) fewer edits, then alphabetical, as
@@ -217,10 +221,7 @@ Dated entries for choices where the spec left room. Criterion numbers refer to t
 2. Paused work profile (spec 01 §5/§7): a tap on a dimmed row launches through `LauncherApps.startMainActivity` like any row;
    the platform shows its own "Unpause work apps?" dialog. The launcher no longer calls `requestQuietModeEnabled` anywhere
    (`AppRepository.requestUnpause` deleted). Dimmed launches are not recorded in usage.
-3. Search results stack upward from the field (DECISIONS 16 is now true): `LinearLayoutManager(reverseLayout = true)` and
-   `SearchStack.order()` turns the top-down section list into adapter order (apps first, best result at the bottom next to the
-   field; each other section reversed so it reads top-down with its header above its rows; the web block moves first when
-   no app matched, because then it is the Enter target). `SearchController.go()` still uses adapter position 0.
+3. (Removed in round 4: search results no longer stack upward; see item 16.)
 4. Hint when favourites are saved but all unavailable: "Your favourites are unavailable right now. They come back as soon as
    their apps do." (string `favourites_unavailable_hint`); "No favourites yet" text only when none are saved.
 5. Legibility over a light wallpaper: favourite and list labels get one extra wide soft halo pass (10 dp radius, 80 % black)
@@ -293,3 +294,23 @@ Dated entries for choices where the spec left room. Criterion numbers refer to t
 7. Row changes do not use row order; no layout code touched.
 
 
+
+## Round 4 (r4-dot)
+
+1. **Dot button before the app list has loaded.** The button face (icon, names, spoken label) of every assignment is saved
+   in `cacheDir/dot-faces` when it is resolved and read back synchronously at the next start; it is re-resolved once per
+   process (stale copies are replaced). Resolving and launching an assigned app go straight to `LauncherApps`
+   (`AppRepository.resolveDirect`, and for a paused profile the entry remembered on disk) instead of the loaded list. The
+   button is not shown until the stored assignments are read and, if tap is assigned, its face is known, so the
+   not-set-up symbol never appears while an assignment exists. An assigned app that really is gone keeps the 14-day rule and
+   the "Can't open that right now" message.
+2. **Dot gesture on an app in a paused work profile (answer 004 item 2):** launches exactly like a tap on its list entry (the
+   platform's "Unpause work apps?" dialog); the assignment is kept. Checked on the emulator, also right after a process
+   start. The "does nothing, with a short message" rule of spec 05 section 10 applies to the other temporarily unavailable
+   cases of 01 section 6 only.
+3. **Screen readers and panels:** while a full-screen panel (app list, search, reorder, dot menu, dot picker, notification
+   panel) is open, every root child below it in z-order gets NO_HIDE_DESCENDANTS (`HomeActivity.applyModalA11y`), restored
+   on close. The options sheet is a dialog window and was left as is.
+4. **Picker shortcuts control:** the list is updated with DiffUtil instead of notifyDataSetChanged so the row and control
+   keep their view (and accessibility focus); the control's label and state change at once (before shortcuts load) and the
+   new state is announced.

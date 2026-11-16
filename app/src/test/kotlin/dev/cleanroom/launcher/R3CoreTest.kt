@@ -40,32 +40,3 @@ class FirstSeenStoreTest {
         assertEquals(0L, s.timeFor("12|x/y", 50))
     }
 }
-
-class SearchStackTest {
-    private fun h(s: Section) = SearchItem.Header(s)
-    private fun m(t: String) = SearchItem.Message(t)
-    private fun web() = SearchItem.WebRow("q", WebEngine.entries.first { it != WebEngine.OFF }, true)
-
-    @Test fun sectionsAreReversedSoTheyReadTopDownAndAppsStayFirst() {
-        fun r(n: String) = SearchItem.Result(dev.cleanroom.launcher.model.AppEntry(dev.cleanroom.launcher.model.EntryKey("a/$n", 0), "a", n, false, 0, false, true, normalizer.normalize(n)), null)
-        val a = r("a1"); val b = r("a2")
-        val c1 = SearchItem.ShowMore(1); val c2 = SearchItem.ShowMore(2)
-        val ch = h(Section.CONTACTS)
-        val wh = h(Section.WEB); val w = web()
-        val out = SearchStack.order(listOf(a, b, ch, c1, c2, wh, w))
-        // adapter order, bottom to top: apps, contacts block reversed, web block reversed
-        assertEquals(listOf(a, b, c2, c1, ch, w, wh), out)
-    }
-
-    @Test fun webBlockComesFirstWhenNoAppResult() {
-        val wh = h(Section.WEB); val w = web()
-        val ch = h(Section.CONTACTS); val c1 = SearchItem.ShowMore(1)
-        val out = SearchStack.order(listOf(ch, c1, wh, w))
-        assertEquals(listOf(w, wh, c1, ch), out)
-    }
-
-    @Test fun plainListIsUnchanged() {
-        val l = listOf(m("x"), m("y"))
-        assertEquals(l, SearchStack.order(l))
-    }
-}

@@ -5,7 +5,7 @@ android {
     namespace = "dev.cleanroom.a11yprobe"
     compileSdk = 36
     buildToolsVersion = "37.0.0"
-    defaultConfig { applicationId = "dev.cleanroom.a11yprobe"; minSdk = 26; targetSdk = 34; versionCode = 1; versionName = "1" }
+    defaultConfig { applicationId = "dev.cleanroom.a11yprobe"; minSdk = 30; targetSdk = 34; versionCode = 1; versionName = "1" }
     signingConfigs {
         // One throwaway development key for every build of every module, so each APK installs over the previous one.
         create("shared") {
