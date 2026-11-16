@@ -1,23 +1,38 @@
 package dev.cleanroom.launcher
 
+import android.Manifest
 import android.app.AlertDialog
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
+import android.view.Gravity
 import android.view.ViewGroup
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import dev.cleanroom.launcher.data.SettingsStore
 import dev.cleanroom.launcher.data.SwipeDown
+import dev.cleanroom.launcher.notif.NotificationAccess
+import dev.cleanroom.launcher.search.WebEngine
 import dev.cleanroom.launcher.ui.dpi
 
-/** The four settings of this round. Changes are applied by the home screen as soon as it sees them. */
+/** The launcher's settings, in groups. Changes are applied by the home screen as soon as it sees them. */
 class SettingsActivity : ComponentActivity() {
-    private lateinit var store: dev.cleanroom.launcher.data.SettingsStore
+    private lateinit var store: SettingsStore
     private lateinit var content: LinearLayout
+
+    /** Set while the user is in the system's notification-access screen after turning the feature on (06 §1). */
+    private var awaitingAccess = false
+
+    private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { render() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,13 +49,23 @@ class SettingsActivity : ComponentActivity() {
         render()
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (awaitingAccess) { // back from the system screen: on if access was granted, otherwise nothing more happens
+            awaitingAccess = false
+            if (NotificationAccess.isGranted(this)) store.update { it.copy(notificationsOn = true) }
+        } else if (store.current().notificationsOn && !NotificationAccess.isGranted(this)) {
+            store.update { it.copy(notificationsOn = false) } // access was revoked in system settings (06 §1.6)
+        }
+        render()
+    }
+
     private fun render() {
         content.removeAllViews()
         val s = store.current()
-        content.addView(TextView(this).apply {
-            setText(R.string.settings_title); textSize = 28f; setTextColor(Color.WHITE)
-            setPadding(dpi(24f), dpi(24f), dpi(24f), dpi(16f))
-        })
+        header()
+
+        group(R.string.group_home)
         row(R.string.setting_order, if (s.mostUsedFirst) R.string.setting_order_used else R.string.setting_order_alpha) {
             choose(R.string.setting_order, listOf(R.string.setting_order_alpha, R.string.setting_order_used), if (s.mostUsedFirst) 1 else 0) { i ->
                 store.update { it.copy(mostUsedFirst = i == 1) }
@@ -62,20 +87,137 @@ class SettingsActivity : ComponentActivity() {
                 store.update { it.copy(stripLeft = i == 1) }
             }
         }
+
+        group(R.string.group_gestures)
+        switchRow(R.string.setting_dot_show, R.string.setting_dot_show_note, s.dotShown) { on -> store.update { it.copy(dotShown = on) } }
+        row(R.string.setting_dot_gestures, null, if (s.dotShown) R.string.setting_dot_gestures_note else R.string.setting_dot_gestures_off,
+            enabled = s.dotShown) {
+            startActivity(Intent(this, HomeActivity::class.java).putExtra(Intents.EXTRA_OPEN_DOT_MENU, true))
+            finish()
+        }
+
+        group(R.string.group_notifications)
+        switchRow(R.string.setting_notif, R.string.setting_notif_note, s.notificationsOn) { on ->
+            if (!on) store.update { it.copy(notificationsOn = false) }
+            else if (NotificationAccess.isGranted(this)) store.update { it.copy(notificationsOn = true) }
+            else explainNotificationAccess()
+        }
+        switchRow(R.string.setting_notif_hide, R.string.setting_notif_hide_note, s.hideNotificationText) { on ->
+            store.update { it.copy(hideNotificationText = on) }
+        }
+
+        group(R.string.group_search)
+        switchRow(R.string.setting_contacts, R.string.setting_contacts_note, s.searchContacts) { on ->
+            store.update { it.copy(searchContacts = on) }
+            if (on && !granted(Manifest.permission.READ_CONTACTS)) permission.launch(Manifest.permission.READ_CONTACTS)
+        }
+        switchRow(R.string.setting_device_settings, R.string.setting_device_settings_note, s.searchSettings) { on ->
+            store.update { it.copy(searchSettings = on) }
+        }
+        if (BuildConfig.SMS_SEARCH) {
+            switchRow(R.string.setting_messages, R.string.setting_messages_note, s.searchMessages) { on ->
+                store.update { it.copy(searchMessages = on) }
+                if (on && !granted(Manifest.permission.READ_SMS)) permission.launch(Manifest.permission.READ_SMS)
+            }
+        }
+        row(R.string.setting_web, null, null, valueText = s.webEngine.label) {
+            val all = WebEngine.entries
+            AlertDialog.Builder(this)
+                .setTitle(R.string.setting_web)
+                .setSingleChoiceItems(all.map { it.label }.toTypedArray(), all.indexOf(s.webEngine)) { d, which ->
+                    store.update { it.copy(webEngine = all[which]) }; d.dismiss(); render()
+                }
+                .show()
+        }
     }
 
-    private fun row(title: Int, value: Int, note: Int? = null, onClick: () -> Unit) {
+    private fun granted(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+
+    /** 06 §1.3: explain first, then open the system's notification-access screen. */
+    private fun explainNotificationAccess() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.notif_explain_title)
+            .setMessage(R.string.notif_explain_message)
+            .setPositiveButton(R.string.notif_explain_continue) { _, _ ->
+                awaitingAccess = true
+                NotificationAccess.openAccessScreen(this)
+            }
+            .setNeutralButton(R.string.notif_explain_details) { _, _ -> NotificationAccess.openAppDetails(this) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .setOnDismissListener { render() }
+            .show()
+    }
+
+    // ------------------------------------------------------------------ building blocks
+
+    private fun header() {
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dpi(8f), dpi(8f), dpi(24f), dpi(8f))
+        }
+        bar.addView(ImageButton(this).apply {
+            setImageResource(R.drawable.ic_arrow_back)
+            contentDescription = getString(R.string.settings_back)
+            setBackgroundResource(android.R.drawable.list_selector_background)
+            setOnClickListener { finish() }
+        }, LinearLayout.LayoutParams(dpi(48f), dpi(48f)))
+        bar.addView(TextView(this).apply {
+            setText(R.string.settings_title); textSize = 28f; setTextColor(Color.WHITE)
+            setPadding(dpi(8f), 0, 0, 0)
+        })
+        content.addView(bar)
+    }
+
+    private fun group(title: Int) {
+        content.addView(TextView(this).apply {
+            setText(title); textSize = 13f; setTextColor(getColor(R.color.accent)); isAllCaps = true
+            setPadding(dpi(24f), dpi(24f), dpi(24f), dpi(4f))
+        })
+    }
+
+    private fun row(
+        title: Int, value: Int?, note: Int? = null, valueText: String? = null, enabled: Boolean = true, onClick: () -> Unit,
+    ) {
         val r = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dpi(24f), dpi(14f), dpi(24f), dpi(14f))
             minimumHeight = dpi(64f)
             isClickable = true
+            alpha = if (enabled) 1f else 0.45f
             setBackgroundResource(android.R.drawable.list_selector_background)
-            setOnClickListener { onClick() }
+            if (enabled) setOnClickListener { onClick() } else isEnabled = false
         }
         r.addView(TextView(this).apply { setText(title); textSize = 17f; setTextColor(Color.WHITE) })
-        r.addView(TextView(this).apply { setText(value); textSize = 14f; setTextColor(getColor(R.color.accent)) })
+        if (value != null) r.addView(TextView(this).apply { setText(value); textSize = 14f; setTextColor(getColor(R.color.accent)) })
+        if (valueText != null) r.addView(TextView(this).apply { text = valueText; textSize = 14f; setTextColor(getColor(R.color.accent)) })
         if (note != null) r.addView(TextView(this).apply { setText(note); textSize = 13f; setTextColor(getColor(R.color.on_surface_dim)) })
+        content.addView(r, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+
+    private fun switchRow(title: Int, note: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+        val r = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dpi(24f), dpi(14f), dpi(24f), dpi(14f))
+            minimumHeight = dpi(64f)
+            isClickable = true
+            setBackgroundResource(android.R.drawable.list_selector_background)
+        }
+        val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        texts.addView(TextView(this).apply { setText(title); textSize = 17f; setTextColor(Color.WHITE) })
+        texts.addView(TextView(this).apply { setText(note); textSize = 13f; setTextColor(getColor(R.color.on_surface_dim)) })
+        r.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val sw = Switch(this).apply {
+            isChecked = checked
+            isClickable = false // the whole row is the target
+        }
+        r.addView(sw)
+        r.setOnClickListener {
+            val on = !sw.isChecked
+            sw.isChecked = on
+            onChange(on)
+        }
         content.addView(r, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
@@ -87,5 +229,4 @@ class SettingsActivity : ComponentActivity() {
             }
             .show()
     }
-
 }

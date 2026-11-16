@@ -6,6 +6,7 @@ import dev.cleanroom.launcher.list.DAY_MS
 import dev.cleanroom.launcher.model.AppEntry
 import dev.cleanroom.launcher.model.EntryKey
 import dev.cleanroom.launcher.search.SearchLaunch
+import dev.cleanroom.launcher.search.WebEngine
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -115,6 +116,16 @@ data class Settings(
     val stripShownOnHome: Boolean = true,
     val swipeDown: SwipeDown = SwipeDown.SEARCH,
     val stripLeft: Boolean = false,
+    // 05
+    val dotShown: Boolean = true,
+    // 06
+    val notificationsOn: Boolean = false,
+    val hideNotificationText: Boolean = false,
+    // 07
+    val searchContacts: Boolean = false,
+    val searchSettings: Boolean = true,
+    val searchMessages: Boolean = false,
+    val webEngine: WebEngine = WebEngine.DUCKDUCKGO,
 )
 
 class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispatcher) {
@@ -132,10 +143,17 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         prefs.getBoolean(K_STRIP_SHOWN, true),
         if (prefs.getString(K_SWIPE, "search") == "shade") SwipeDown.SHADE else SwipeDown.SEARCH,
         prefs.getBoolean(K_LEFT, false),
+        prefs.getBoolean(K_DOT, true),
+        prefs.getBoolean(K_NOTIF, false),
+        prefs.getBoolean(K_NOTIF_HIDE, false),
+        prefs.getBoolean(K_CONTACTS, false),
+        prefs.getBoolean(K_SETTINGS_SEARCH, true),
+        prefs.getBoolean(K_SMS, false),
+        WebEngine.fromId(prefs.getString(K_WEB, null)),
     )
 
     /** Synchronous read for the settings screen, which is allowed to wait for its own small prefs file. */
-    fun current(): Settings = _state.value ?: Settings()
+    fun current(): Settings = _state.value ?: read()
 
     fun update(f: (Settings) -> Settings) {
         val n = f(current())
@@ -145,6 +163,13 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
             .putBoolean(K_STRIP_SHOWN, n.stripShownOnHome)
             .putString(K_SWIPE, if (n.swipeDown == SwipeDown.SHADE) "shade" else "search")
             .putBoolean(K_LEFT, n.stripLeft)
+            .putBoolean(K_DOT, n.dotShown)
+            .putBoolean(K_NOTIF, n.notificationsOn)
+            .putBoolean(K_NOTIF_HIDE, n.hideNotificationText)
+            .putBoolean(K_CONTACTS, n.searchContacts)
+            .putBoolean(K_SETTINGS_SEARCH, n.searchSettings)
+            .putBoolean(K_SMS, n.searchMessages)
+            .putString(K_WEB, n.webEngine.id)
             .apply()
     }
 
@@ -158,5 +183,12 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         const val K_SWIPE = "swipe_down"
         const val K_LEFT = "strip_left"
         const val K_PROMPT = "home_prompt_shown"
+        const val K_DOT = "dot_shown"
+        const val K_NOTIF = "notifications_on"
+        const val K_NOTIF_HIDE = "notifications_hide_text"
+        const val K_CONTACTS = "search_contacts"
+        const val K_SETTINGS_SEARCH = "search_settings"
+        const val K_SMS = "search_messages"
+        const val K_WEB = "web_engine"
     }
 }

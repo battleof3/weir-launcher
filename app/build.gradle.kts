@@ -17,7 +17,11 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+        // Message search (READ_SMS) can be left out: ./gradlew assembleDebug -PnoSms. The setting is then hidden.
+        val sms = !project.hasProperty("noSms")
+        buildConfigField("boolean", "SMS_SEARCH", sms.toString())
     }
+    buildFeatures { buildConfig = true }
     buildTypes {
         release { isMinifyEnabled = false }
     }
@@ -26,6 +30,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     sourceSets {
+        // READ_SMS lives in its own manifest overlay so a build can leave it out (-PnoSms).
+        val smsManifest = if (project.hasProperty("noSms")) "src/nosms/AndroidManifest.xml" else "src/sms/AndroidManifest.xml"
+        getByName("debug").manifest.srcFile(smsManifest)
+        getByName("release").manifest.srcFile(smsManifest)
         getByName("main").java.srcDir("src/main/kotlin")
         getByName("test").java.srcDir("src/test/kotlin")
     }

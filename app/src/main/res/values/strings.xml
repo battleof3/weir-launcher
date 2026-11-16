@@ -54,4 +54,37 @@
     <string name="setting_side">Letter strip side</string>
     <string name="setting_side_right">Right</string>
     <string name="setting_side_left">Left</string>
+
+    <!-- Round 3: settings groups (05, 06, 07) -->
+    <string name="settings_back">Back</string>
+    <string name="group_home">Home and app list</string>
+    <string name="group_gestures">Dot button</string>
+    <string name="group_notifications">Notifications</string>
+    <string name="group_search">Search</string>
+
+    <string name="setting_dot_show">Show the dot button on Home</string>
+    <string name="setting_dot_show_note">A round button in the bottom corner. Its gestures run actions you choose.</string>
+    <string name="setting_dot_gestures">Dot button gestures</string>
+    <string name="setting_dot_gestures_note">Choose what each gesture does</string>
+    <string name="setting_dot_gestures_off">Turned off: switch the button on to set up its gestures</string>
+
+    <string name="setting_notif">Show notifications in the launcher</string>
+    <string name="setting_notif_note">Previews on favourites and in the app list. Notification text stays on this device.</string>
+    <string name="setting_notif_hide">Hide notification text</string>
+    <string name="setting_notif_hide_note">Rows show only that an app has notifications; the panel still shows everything.</string>
+    <string name="setting_notif_broken">Notifications are not reaching the launcher. Tap to open notification access.</string>
+    <string name="notif_explain_title">Show notifications here?</string>
+    <string name="notif_explain_message">The launcher can show a short preview of each app\u2019s notifications on its row, and let you open or dismiss them without the shade.\n\nNotification text stays on this device: it is kept in memory only and never saved or sent anywhere.\n\nThe next screen is a system screen where you allow notification access for this launcher. On Android 13 and later, an app installed outside a store may be blocked from this until you open its system details page, choose the \u22ee menu and allow restricted settings.</string>
+    <string name="notif_explain_continue">Continue</string>
+    <string name="notif_explain_details">App details</string>
+
+    <string name="setting_contacts">Search contacts</string>
+    <string name="setting_contacts_note">Asks for permission to read contacts. Turning this off does not remove the permission; do that in system settings.</string>
+    <string name="setting_device_settings">Search device settings</string>
+    <string name="setting_device_settings_note">Jump straight to a system setting</string>
+    <string name="setting_messages">Search text messages</string>
+    <string name="setting_messages_note">Asks for permission to read SMS. Turning this off does not remove the permission; do that in system settings.</string>
+    <string name="setting_web">Web search engine</string>
+    <string name="setting_on">On</string>
+    <string name="setting_off">Off</string>
 </resources>
