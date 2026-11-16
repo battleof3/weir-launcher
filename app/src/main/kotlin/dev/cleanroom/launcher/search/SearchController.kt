@@ -350,9 +350,8 @@ class SearchController(
     override fun onPermission(s: Section) {
         val perm = if (s == Section.CONTACTS) Manifest.permission.READ_CONTACTS else Manifest.permission.READ_SMS
         if (requesting) return
-        if (PermissionRules.permanentlyRefused(PermissionRules.asked(prefs, perm), activity.shouldShowRequestPermissionRationale(perm))) {
-            openDetails(); return
-        }
+        // Remembered as refused permanently: the platform answers at once without a dialog, and the same tap goes to App info
+        // (the answer is recognised by its speed). If the platform state was reset from outside, the dialog simply shows.
         askPermission(perm) { granted ->
             if (granted) refresh(lastText) // the permission row is replaced by matching rows without retyping
             else if (instantDenied) openDetails()
@@ -362,7 +361,7 @@ class SearchController(
     private fun openDetails() {
         try {
             ctx.startActivity(Intent(SysSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) // a stale sub-page from an earlier visit must not show
         } catch (e: Exception) { toast(R.string.action_failed) }
     }
 
@@ -378,6 +377,6 @@ class SearchController(
 
     private companion object {
         const val DEBOUNCE_MS = 150L
-        const val INSTANT_MS = 350L
+        const val INSTANT_MS = 700L
     }
 }
