@@ -28,6 +28,8 @@ import dev.cleanroom.launcher.ui.dpi
 class SettingsActivity : ComponentActivity() {
     private lateinit var store: SettingsStore
     private lateinit var content: LinearLayout
+    private lateinit var scroll: ScrollView
+    private var searchGroupHeader: TextView? = null
 
     /** Set while the user is in the system's notification-access screen after turning the feature on (06 §1). */
     private var awaitingAccess = false
@@ -39,7 +41,7 @@ class SettingsActivity : ComponentActivity() {
         store = (application as LauncherApp).settings
         WindowCompat.setDecorFitsSystemWindows(window, false)
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val scroll = ScrollView(this).apply { addView(content) }
+        scroll = ScrollView(this).apply { addView(content) }
         setContentView(scroll)
         ViewCompat.setOnApplyWindowInsetsListener(scroll) { v, insets ->
             val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -47,6 +49,10 @@ class SettingsActivity : ComponentActivity() {
             WindowInsetsCompat.CONSUMED
         }
         render()
+        if (intent.getBooleanExtra(Intents.EXTRA_SHOW_SEARCH_GROUP, false)) {
+            intent.removeExtra(Intents.EXTRA_SHOW_SEARCH_GROUP)
+            scroll.post { searchGroupHeader?.let { scroll.scrollTo(0, (it.top - dpi(8f)).coerceAtLeast(0)) } }
+        }
         if (intent.getBooleanExtra(Intents.EXTRA_NOTIF_FLOW, false)) {
             intent.removeExtra(Intents.EXTRA_NOTIF_FLOW)
             if (NotificationAccess.isGranted(this)) store.update { it.copy(notificationsOn = true) } else explainNotificationAccess()
@@ -177,7 +183,9 @@ class SettingsActivity : ComponentActivity() {
     }
 
     private fun group(title: Int) {
-        content.addView(TextView(this).apply {
+        val header = TextView(this)
+        if (title == R.string.group_search) searchGroupHeader = header
+        content.addView(header.apply {
             setText(title); textSize = 13f; setTextColor(getColor(R.color.accent)); isAllCaps = true
             setPadding(dpi(24f), dpi(24f), dpi(24f), dpi(4f))
         })

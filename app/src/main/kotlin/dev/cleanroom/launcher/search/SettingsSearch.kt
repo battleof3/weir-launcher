@@ -94,7 +94,8 @@ class SettingsSearch(private val context: Context, normalizer: LabelNormalizer) 
             else -> return null
         }
         
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // A fresh task each time, so an already open screen cannot keep its old state and the new extras arrive (§3.3).
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         if (e.key != null) { // §3.3: highlight key in the two forms the settings app reads
             i.putExtra(ARG_KEY, e.key)
             i.putExtra(ARG_BUNDLE, Bundle().apply { putString(ARG_KEY, e.key) })
@@ -102,9 +103,15 @@ class SettingsSearch(private val context: Context, normalizer: LabelNormalizer) 
         return i
     }
 
+    private fun hardwarePresent(e: SettingsEntry): Boolean {
+        val f = FeatureGate.requiredFeature(e) ?: return true
+        return try { context.packageManager.hasSystemFeature(f) } catch (ex: Exception) { true }
+    }
+
     /** §3.4: the entry's intent resolves to a default activity; cached per screen except for developer options. */
     private fun canOpen(e: SettingsEntry): Boolean {
         if (e.dev && !devEnabled) return false
+        if (!hardwarePresent(e)) return false
         val key = e.open.cacheKey
         val cached = canOpenCache[key]
         if (cached != null) return cached

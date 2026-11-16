@@ -107,7 +107,7 @@ class SearchAdapter(
     override fun getItemViewType(i: Int) = when (items[i]) {
         is SearchItem.Result -> T_APP
         is SearchItem.Message -> T_MSG
-        is SearchItem.StoreAction -> T_STORE
+        is SearchItem.StoreAction -> T_SIMPLE
         is SearchItem.Header -> T_HEADER
         is SearchItem.Contact -> T_CONTACT
         is SearchItem.Sms -> T_SMS
@@ -150,10 +150,8 @@ class SearchAdapter(
                 v.setOnLongClickListener { _ -> act.onAppLong(it.entry, v); true }
             }
             is SearchItem.Message -> (h.itemView as TextView).text = it.text
-            is SearchItem.StoreAction -> (h.itemView as TextView).apply {
-                text = context.getString(R.string.search_store, it.query)
-                setOnClickListener { _ -> act.onStore(it.query) }
-            }
+            is SearchItem.StoreAction -> simple(h, ctx.getDrawable(R.drawable.ic_store)!!,
+                ctx.getString(R.string.search_store, it.query), null) { act.onStore(it.query) }
             is SearchItem.Header -> (h.itemView as TextView).setText(when (it.section) {
                 Section.CONTACTS -> R.string.search_section_contacts
                 Section.SETTINGS -> R.string.search_section_settings
@@ -169,7 +167,7 @@ class SearchAdapter(
             is SearchItem.WebRow -> simple(h, ctx.getDrawable(R.drawable.ic_web)!!,
                 ctx.getString(R.string.search_web_row, it.query),
                 if (it.enterTarget) ctx.getString(R.string.search_hint_enter, it.engine.label) else it.engine.label) { act.onWeb(it.query) }
-            is SearchItem.ShowMore -> simple(h, ctx.getDrawable(R.drawable.ic_more)!!,
+            is SearchItem.ShowMore -> simple(h, ctx.getDrawable(R.drawable.ic_dot_chevron)!!,
                 ctx.getString(R.string.search_show_more, it.extra), null) { act.onShowMore() }
             is SearchItem.Permission -> {
                 val msg = if (it.section == Section.CONTACTS) R.string.search_perm_contacts else R.string.search_perm_messages
@@ -228,7 +226,7 @@ class ContactRow(context: Context) : LinearLayout(context) {
         minimumHeight = dpi(60f)
         foreground = ripple(context)
         isClickable = true
-        setPadding(dpi(28f), 0, dpi(8f), 0)
+        setPadding(dpi(23f), 0, dpi(8f), 0) // photo centre at 43 dp like every row icon
         val frame = android.widget.FrameLayout(context)
         frame.addView(photo, android.widget.FrameLayout.LayoutParams(dpi(40f), dpi(40f)))
         photo.scaleType = ImageView.ScaleType.FIT_CENTER
@@ -237,7 +235,7 @@ class ContactRow(context: Context) : LinearLayout(context) {
             textSize = 16f; setTextColor(Color.WHITE); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             setShadowLayer(context.dp(4f), 0f, context.dp(1f), 0xCC000000.toInt())
         }
-        addView(name, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dpi(12f) })
+        addView(name, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dpi(7f) }) // title at 70 dp
         for ((b, res, desc) in listOf(Triple(call, R.drawable.ic_call, R.string.search_call), Triple(msg, R.drawable.ic_message, R.string.search_message))) {
             b.setImageResource(res)
             b.contentDescription = context.getString(desc)
@@ -297,7 +295,7 @@ class SmsRow(context: Context) : LinearLayout(context) {
         minimumHeight = dpi(64f)
         foreground = ripple(context)
         isClickable = true
-        setPadding(dpi(28f), dpi(6f), dpi(16f), dpi(6f))
+        setPadding(dpi(25f), dpi(6f), dpi(16f), dpi(6f)) // icon centre 43 dp
         icon.setImageResource(R.drawable.ic_message)
         icon.setPadding(dpi(8f), dpi(8f), dpi(8f), dpi(8f))
         addView(icon, LayoutParams(dpi(36f), dpi(36f)))
@@ -305,7 +303,7 @@ class SmsRow(context: Context) : LinearLayout(context) {
         top.apply { textSize = 15f; setTextColor(Color.WHITE); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         snippet.apply { textSize = 13f; setTextColor(context.getColor(R.color.on_surface_dim)); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         col.addView(top); col.addView(snippet)
-        addView(col, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dpi(12f) })
+        addView(col, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dpi(9f) }) // title at 70 dp
     }
 
     fun bind(h: MessageHit, act: SearchActions) {
