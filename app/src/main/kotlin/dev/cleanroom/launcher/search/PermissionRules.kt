@@ -23,6 +23,7 @@ object PermissionRules {
      * reason; the platform's state is then fresh, so the "asked" memory is dropped once for each such event.
      */
     fun forgetAfterPermissionChange(ctx: Context, prefs: SharedPreferences) {
+        if (android.os.Build.VERSION.SDK_INT < 30) return
         try {
             val am = ctx.getSystemService(ActivityManager::class.java)
             val last = am.getHistoricalProcessExitReasons(ctx.packageName, 0, 10)
