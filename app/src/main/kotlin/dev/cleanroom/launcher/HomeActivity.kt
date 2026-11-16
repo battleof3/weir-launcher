@@ -333,6 +333,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         notifPanel = NotificationPanel(this, app.notifications).apply {
             showLastMessages = { settings.showLastMessages }
             onOpened = { awayFromHome = true }
+            onClose = { applyModalA11y() }
         }
         root.addView(notifPanel, FrameLayout.LayoutParams(-1, -1))
 
@@ -1114,6 +1115,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         v.getLocationInWindow(a); root.getLocationInWindow(r)
         val rect = Rect(a[0] - r[0], a[1] - r[1], a[0] - r[0] + v.width, a[1] - r[1] + v.height)
         notifPanel.show(AppId(e.packageName, e.key.serial), e.label, rect)
+        applyModalA11y() // Home behind the panel is hidden from screen readers at once, not on the next layout pass
     }
 
     override fun onResume() {
