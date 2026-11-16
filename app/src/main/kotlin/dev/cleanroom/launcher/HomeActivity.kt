@@ -748,6 +748,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         super.onConfigurationChanged(newConfig)
         hint.setText(R.string.favourites_hint)
         searchPanel.field.hint = getString(R.string.search_hint)
+        dot.onConfigurationChanged()
         layoutFavs()
     }
 

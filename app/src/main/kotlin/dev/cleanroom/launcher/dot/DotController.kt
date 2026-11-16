@@ -73,9 +73,9 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
     /** Adds the views to Home's root, in the right z-order (menu and picker above the content, the halo above everything). */
     fun attach(root: FrameLayout) {
         root.addView(button, FrameLayout.LayoutParams(button.touchSize, button.touchSize, Gravity.BOTTOM or Gravity.RIGHT))
+        root.addView(effects, FrameLayout.LayoutParams(-1, -1)) // below the menu and picker: no halo over their rows
         root.addView(menu, FrameLayout.LayoutParams(-1, -1))
         root.addView(picker, FrameLayout.LayoutParams(-1, -1))
-        root.addView(effects, FrameLayout.LayoutParams(-1, -1))
         button.visibility = View.GONE
         menu.onGesture = { g -> menu.close(notify = false); openPicker(g, fromMenu = true) }
         menu.onHideButton = { app.settings.update { it.copy(dotShown = false) }; home.toast(R.string.dot_hide_note) }
@@ -99,8 +99,21 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
     /** Height the button's touch area takes from the gesture-exclusion allowance of its edge. */
     val exclusionHeight get() = button.touchSize
 
+    private var lastBars: Insets = Insets.NONE
+
+    /** Density, font scale or screen layout changed: re-size the button and re-apply the margins. */
+    fun onConfigurationChanged() {
+        button.onDensityChanged()
+        val lp = button.layoutParams as FrameLayout.LayoutParams
+        lp.width = button.touchSize; lp.height = button.touchSize
+        button.layoutParams = lp
+        applyInsets(lastBars, stripLeft)
+        menu.requestLayout()
+    }
+
     fun applyInsets(bars: Insets, stripLeft: Boolean) {
         this.stripLeft = stripLeft
+        lastBars = bars
         val lp = button.layoutParams as FrameLayout.LayoutParams
         lp.gravity = Gravity.BOTTOM or if (stripLeft) Gravity.LEFT else Gravity.RIGHT
         lp.bottomMargin = bars.bottom + margin
@@ -188,6 +201,7 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
     }
 
     private fun execute(a: DotAction) {
+        effects.fadeOutNow() // the halo belongs to the button: it must not linger over the screen the action opens
         when (a) {
             is DotAction.App -> {
                 val e = home.entries().firstOrNull { it.key.component == a.component && it.key.serial == a.serial }

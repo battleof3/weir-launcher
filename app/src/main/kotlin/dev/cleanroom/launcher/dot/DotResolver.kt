@@ -86,7 +86,7 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
         is DotAction.Builtin -> builtin(a)
         is DotAction.App -> {
             val e = entries[EntryKey(a.component, a.serial)]
-            if (e == null) null else forEntry(e, e.label, context.getString(R.string.dot_open_app, e.label))
+            if (e == null) null else forEntry(e, e.label, context.getString(R.string.dot_open_app, workLabel(e.label, e.isWork)))
         }
         is DotAction.Shortcut -> {
             val si = shortcuts.find(a.packageName, a.shortcutId, a.serial)
@@ -94,14 +94,17 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
             val host = entries.values.firstOrNull { it.packageName == a.packageName && it.key.serial == a.serial }
             val own = si?.let { shortcuts.icon(it) }?.let { toBitmap(it, size) }
             val hostRes = host?.let { forEntry(it, name, name) }
+            val spoken = if (host != null) workLabel(name, host.isWork) else name
             when {
-                hostRes != null && hostRes.mono -> DotResolved(name, name, hostRes.button, true, own ?: hostRes.list, false)
-                own != null -> DotResolved(name, name, own, false, own, false)
-                hostRes != null -> hostRes
+                hostRes != null && hostRes.mono -> DotResolved(name, spoken, hostRes.button, true, own ?: hostRes.list, false)
+                own != null -> DotResolved(name, spoken, own, false, own, false)
+                hostRes != null -> DotResolved(name, spoken, hostRes.button, hostRes.mono, hostRes.list, hostRes.listMono)
                 else -> null
             }
         }
     }
+
+    private fun workLabel(label: String, isWork: Boolean) = workLabel(context, label, isWork)
 
     private fun forEntry(e: AppEntry, name: String, spoken: String): DotResolved {
         val colour = app.repo.loadIcon(e, size) ?: vector(R.drawable.ic_dot_unset)
@@ -161,5 +164,11 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
                 }
             }
         }
+    }
+
+    companion object {
+        /** A label that tells the work-profile copy of an app from the personal one (screen readers). */
+        fun workLabel(context: Context, label: String, isWork: Boolean) =
+            if (isWork) context.getString(R.string.dot_work_label, label) else label
     }
 }

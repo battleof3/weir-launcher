@@ -128,9 +128,9 @@ class DotMenuPanel(
                 value.text = r.name
                 icon.setImageBitmap(r.list); icon.visibility = View.VISIBLE
                 if (r.listMono) icon.setColorFilter(Color.WHITE) else icon.clearColorFilter()
-                row.contentDescription = name + ", " + r.name
+                row.contentDescription = name + ", " + r.spoken
             }
-            row.contentDescription = name
+            row.contentDescription = name + ", " + context.getString(R.string.dot_not_set)
             d
         } else row.contentDescription = name + ", " + context.getString(R.string.dot_not_set)
         return row

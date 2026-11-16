@@ -264,7 +264,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
                     val c = current
                     (h.itemView as Row).bind(
                         bmp, 0, e.label, c is DotAction.App && c.component == e.key.component && c.serial == e.key.serial,
-                        0, true, e.key.id in expanded, { toggle(e) },
+                        0, true, e.key.id in expanded, { toggle(e) }, DotResolver.workLabel(context, e.label, e.isWork),
                     ) { onChoose(DotAction.App(e.key.component, e.key.serial)) }
                 }
                 is Item.Shortcut -> {
@@ -306,7 +306,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
 
         fun bind(
             bmp: Bitmap?, symbol: Int, label: String, isCurrent: Boolean, indent: Int, expandable: Boolean,
-            isExpanded: Boolean = false, onExpand: (() -> Unit)? = null, onClick: () -> Unit,
+            isExpanded: Boolean = false, onExpand: (() -> Unit)? = null, spokenLabel: String = label, onClick: () -> Unit,
         ) {
             setPadding(dpi(24f) + indent, dpi(4f), dpi(8f), dpi(4f))
             if (bmp != null) { icon.setImageBitmap(bmp); icon.clearColorFilter(); icon.setPadding(0, 0, 0, 0) }
@@ -317,7 +317,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
             chevron.visibility = if (expandable) View.VISIBLE else View.GONE
             chevron.rotation = if (isExpanded) 180f else 0f
             chevron.setOnClickListener { onExpand?.invoke() }
-            contentDescription = label + if (isCurrent) ", " + context.getString(R.string.dot_picker_current) else ""
+            contentDescription = spokenLabel + if (isCurrent) ", " + context.getString(R.string.dot_picker_current) else ""
             setOnClickListener { onClick() }
         }
     }
