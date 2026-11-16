@@ -22,7 +22,11 @@ import androidx.core.view.WindowInsetsCompat
 import dev.cleanroom.launcher.data.SettingsStore
 import dev.cleanroom.launcher.data.SwipeDown
 import dev.cleanroom.launcher.notif.NotificationAccess
-import dev.cleanroom.launcher.search.WebEngine
+import dev.cleanroom.launcher.data.AppListPreview
+import dev.cleanroom.launcher.data.Density
+import dev.cleanroom.launcher.data.GroupPreview
+import dev.cleanroom.launcher.data.WebTarget
+import dev.cleanroom.launcher.search.GoogleApp
 import dev.cleanroom.launcher.ui.dpi
 
 /** The launcher's settings, in groups. Changes are applied by the home screen as soon as it sees them. */
@@ -101,6 +105,7 @@ class SettingsActivity : ComponentActivity() {
 
         group(R.string.group_gestures)
         switchRow(R.string.setting_dot_show, R.string.setting_dot_show_note, s.dotShown) { on -> store.update { it.copy(dotShown = on) }; render() }
+        switchRow(R.string.setting_dot_with_strip, R.string.setting_dot_with_strip_note, s.dotWithStrip) { on -> store.update { it.copy(dotWithStrip = on) } }
         row(R.string.setting_dot_gestures, null, if (s.dotShown) R.string.setting_dot_gestures_note else R.string.setting_dot_gestures_off,
             enabled = s.dotShown) {
             startActivity(Intent(this, HomeActivity::class.java).putExtra(Intents.EXTRA_OPEN_DOT_MENU, true))
@@ -120,6 +125,27 @@ class SettingsActivity : ComponentActivity() {
             store.update { it.copy(hideNotificationText = on) }
         }
 
+        switchRow(R.string.setting_applist_swipes, R.string.setting_applist_swipes_note, s.appListSwipes) { on ->
+            store.update { it.copy(appListSwipes = on) }
+        }
+        row(R.string.setting_applist_preview,
+            if (s.appListPreview == AppListPreview.FULL) R.string.setting_applist_preview_full else R.string.setting_applist_preview_indicator) {
+            choose(R.string.setting_applist_preview, listOf(R.string.setting_applist_preview_full, R.string.setting_applist_preview_indicator),
+                if (s.appListPreview == AppListPreview.FULL) 0 else 1) { i ->
+                store.update { it.copy(appListPreview = if (i == 0) AppListPreview.FULL else AppListPreview.INDICATOR) }
+            }
+        }
+        row(R.string.setting_group_preview, when (s.groupPreview) {
+            GroupPreview.SUMMARY -> R.string.setting_group_preview_summary
+            GroupPreview.NEWEST -> R.string.setting_group_preview_newest
+            GroupPreview.OLDEST -> R.string.setting_group_preview_oldest
+        }) {
+            choose(R.string.setting_group_preview, listOf(R.string.setting_group_preview_summary, R.string.setting_group_preview_newest, R.string.setting_group_preview_oldest),
+                s.groupPreview.ordinal) { i -> store.update { it.copy(groupPreview = GroupPreview.entries[i]) } }
+        }
+        switchRow(R.string.setting_call_progress, R.string.setting_call_progress_note, s.showCallProgress) { on ->
+            store.update { it.copy(showCallProgress = on) }
+        }
         switchRow(R.string.setting_notif_last, R.string.setting_notif_last_note, s.showLastMessages) { on ->
             store.update { it.copy(showLastMessages = on) }
         }
@@ -138,14 +164,25 @@ class SettingsActivity : ComponentActivity() {
                 if (on && !granted(Manifest.permission.READ_SMS)) permission.launch(Manifest.permission.READ_SMS)
             }
         }
-        row(R.string.setting_web, null, null, valueText = s.webEngine.label) {
-            val all = WebEngine.entries
-            AlertDialog.Builder(this)
-                .setTitle(R.string.setting_web)
-                .setSingleChoiceItems(all.map { it.label }.toTypedArray(), all.indexOf(s.webEngine)) { d, which ->
-                    store.update { it.copy(webEngine = all[which]) }; d.dismiss(); render()
-                }
-                .show()
+        switchRow(R.string.setting_web, R.string.setting_web_note, s.webSearchRow) { on -> store.update { it.copy(webSearchRow = on) } }
+        // The Google app is offered only while it is installed and handles the web-search action (C07.2).
+        val googleOk = GoogleApp.usable(this)
+        val target = if (s.webTarget == WebTarget.GOOGLE && googleOk) WebTarget.GOOGLE else WebTarget.BROWSER
+        row(R.string.setting_web_target, if (target == WebTarget.GOOGLE) R.string.setting_web_target_google else R.string.setting_web_target_browser,
+            enabled = s.webSearchRow) {
+            if (!googleOk) choose(R.string.setting_web_target, listOf(R.string.setting_web_target_browser), 0) { }
+            else choose(R.string.setting_web_target, listOf(R.string.setting_web_target_browser, R.string.setting_web_target_google), target.ordinal) { i ->
+                store.update { it.copy(webTarget = WebTarget.entries[i]) }
+            }
+        }
+        switchRow(R.string.setting_store_row, R.string.setting_store_row_note, s.appStoreRow) { on -> store.update { it.copy(appStoreRow = on) } }
+        row(R.string.setting_density, when (s.density) {
+            Density.FEWEST -> R.string.setting_density_fewest
+            Density.STANDARD -> R.string.setting_density_standard
+            Density.MOST -> R.string.setting_density_most
+        }) {
+            choose(R.string.setting_density, listOf(R.string.setting_density_fewest, R.string.setting_density_standard, R.string.setting_density_most),
+                s.density.ordinal) { i -> store.update { it.copy(density = Density.entries[i]) } }
         }
     }
 

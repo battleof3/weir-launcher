@@ -1,4 +1,4 @@
-# Launcher (working title)
+# Weir
 
 An open-source Android home-screen launcher built around one idea: opening an app should take one thumb
 and a second. Home shows a short list of favourite apps; every other app is one gesture away through a

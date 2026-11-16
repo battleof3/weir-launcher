@@ -111,6 +111,24 @@ class UsageStore(private val db: Db, private val scope: CoroutineScope, private 
 
 enum class SwipeDown { SEARCH, SHADE }
 
+/** Task 003 B06.2: how an app-list row shows its notification preview. */
+enum class AppListPreview(val id: String) { FULL("full"), INDICATOR("indicator");
+    companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s } ?: FULL } }
+
+/** Task 003 B06.4: which text a group's preview shows. */
+enum class GroupPreview(val id: String) { SUMMARY("summary"), NEWEST("newest"), OLDEST("oldest");
+    companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s } ?: SUMMARY } }
+
+/** Task 003 C07.2: where web searches go. GOOGLE is only honoured while the Google app is usable. */
+enum class WebTarget(val id: String) { BROWSER("browser"), GOOGLE("google");
+    companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s } ?: BROWSER } }
+
+/** Task 003 C07.6: result density; the caps are fixed by the owner. */
+enum class Density(val id: String, val contacts: Int, val settings: Int, val messages: Int) {
+    FEWEST("fewest", 2, 3, 2), STANDARD("standard", 3, 5, 4), MOST("most", 5, 8, 6);
+    companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s } ?: STANDARD }
+}
+
 data class Settings(
     val mostUsedFirst: Boolean = false,
     val stripShownOnHome: Boolean = true,
@@ -118,14 +136,31 @@ data class Settings(
     val stripLeft: Boolean = false,
     // 05
     val dotShown: Boolean = true,
+    /** A05.2: the button follows the strip to the left edge. Off: always bottom right. */
+    val dotWithStrip: Boolean = false,
     // 06
     val notificationsOn: Boolean = false,
     val hideNotificationText: Boolean = false,
+    /** B06.2: app-list rows use the favourites' swipes (right opens the panel, left dismisses). */
+    val appListSwipes: Boolean = false,
+    val appListPreview: AppListPreview = AppListPreview.FULL,
+    /** B06.4 */
+    val groupPreview: GroupPreview = GroupPreview.SUMMARY,
+    /** B06.6: call-style and progress notifications may show. */
+    val showCallProgress: Boolean = false,
     // 07
-    val searchContacts: Boolean = false,
+    val searchContacts: Boolean = true,
     val searchSettings: Boolean = true,
     val searchMessages: Boolean = false,
+    /** Search-worker removes this (C07.2: no engine setting); kept only so the old code compiles until then. */
     val webEngine: WebEngine = WebEngine.DUCKDUCKGO,
+    /** C07.2 */
+    val webSearchRow: Boolean = true,
+    val webTarget: WebTarget = WebTarget.BROWSER,
+    /** C07.5 */
+    val appStoreRow: Boolean = true,
+    /** C07.6 */
+    val density: Density = Density.STANDARD,
     /** 06 §7 optional extra: last messages of conversations in the panel. Off by default (answer 004 item 3). */
     val showLastMessages: Boolean = false,
 )
@@ -146,12 +181,21 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         if (prefs.getString(K_SWIPE, "search") == "shade") SwipeDown.SHADE else SwipeDown.SEARCH,
         prefs.getBoolean(K_LEFT, false),
         prefs.getBoolean(K_DOT, true),
+        prefs.getBoolean(K_DOT_WITH_STRIP, false),
         prefs.getBoolean(K_NOTIF, false),
         prefs.getBoolean(K_NOTIF_HIDE, false),
-        prefs.getBoolean(K_CONTACTS, false),
+        prefs.getBoolean(K_APPLIST_SWIPES, false),
+        AppListPreview.fromId(prefs.getString(K_APPLIST_PREVIEW, null)),
+        GroupPreview.fromId(prefs.getString(K_GROUP_PREVIEW, null)),
+        prefs.getBoolean(K_CALL_PROGRESS, false),
+        prefs.getBoolean(K_CONTACTS, true),
         prefs.getBoolean(K_SETTINGS_SEARCH, true),
         prefs.getBoolean(K_SMS, false),
         WebEngine.fromId(prefs.getString(K_WEB, null)),
+        prefs.getBoolean(K_WEB_ROW, true),
+        WebTarget.fromId(prefs.getString(K_WEB_TARGET, null)),
+        prefs.getBoolean(K_STORE_ROW, true),
+        Density.fromId(prefs.getString(K_DENSITY, null)),
         prefs.getBoolean(K_LAST_MSGS, false),
     )
 
@@ -167,6 +211,15 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
             .putString(K_SWIPE, if (n.swipeDown == SwipeDown.SHADE) "shade" else "search")
             .putBoolean(K_LEFT, n.stripLeft)
             .putBoolean(K_DOT, n.dotShown)
+            .putBoolean(K_DOT_WITH_STRIP, n.dotWithStrip)
+            .putBoolean(K_APPLIST_SWIPES, n.appListSwipes)
+            .putString(K_APPLIST_PREVIEW, n.appListPreview.id)
+            .putString(K_GROUP_PREVIEW, n.groupPreview.id)
+            .putBoolean(K_CALL_PROGRESS, n.showCallProgress)
+            .putBoolean(K_WEB_ROW, n.webSearchRow)
+            .putString(K_WEB_TARGET, n.webTarget.id)
+            .putBoolean(K_STORE_ROW, n.appStoreRow)
+            .putString(K_DENSITY, n.density.id)
             .putBoolean(K_NOTIF, n.notificationsOn)
             .putBoolean(K_NOTIF_HIDE, n.hideNotificationText)
             .putBoolean(K_CONTACTS, n.searchContacts)
@@ -182,6 +235,11 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         get() = prefs.getBoolean(K_NOTIF_HINT, false)
         set(v) { prefs.edit().putBoolean(K_NOTIF_HINT, v).apply() }
 
+    /** C07.4: the launcher asks for the contacts permission on its own only once (first time a search could show contacts). */
+    var contactsPermissionAsked: Boolean
+        get() = prefs.getBoolean(K_CONTACTS_ASKED, false)
+        set(v) { prefs.edit().putBoolean(K_CONTACTS_ASKED, v).apply() }
+
     var homePromptShown: Boolean
         get() = prefs.getBoolean(K_PROMPT, false)
         set(v) { prefs.edit().putBoolean(K_PROMPT, v).apply() }
@@ -196,7 +254,18 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         const val K_NOTIF = "notifications_on"
         const val K_NOTIF_HINT = "notifications_hint_done"
         const val K_NOTIF_HIDE = "notifications_hide_text"
-        const val K_CONTACTS = "search_contacts"
+        // New key: the default changed to on (task 003 C07.4), so earlier stored "off" values (which were only defaults) are not carried over.
+        const val K_CONTACTS = "search_contacts_v2"
+        const val K_CONTACTS_ASKED = "contacts_permission_asked"
+        const val K_DOT_WITH_STRIP = "dot_with_strip"
+        const val K_APPLIST_SWIPES = "applist_swipes"
+        const val K_APPLIST_PREVIEW = "applist_preview"
+        const val K_GROUP_PREVIEW = "group_preview"
+        const val K_CALL_PROGRESS = "notif_call_progress"
+        const val K_WEB_ROW = "web_search_row"
+        const val K_WEB_TARGET = "web_target"
+        const val K_STORE_ROW = "store_row"
+        const val K_DENSITY = "result_density"
         const val K_SETTINGS_SEARCH = "search_settings"
         const val K_SMS = "search_messages"
         const val K_WEB = "web_engine"

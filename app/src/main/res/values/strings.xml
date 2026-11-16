@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Launcher (working title)</string>
+    <string name="app_name">Weir</string>
 
     <string name="favourites_unavailable_hint">Your favourites are unavailable right now.\nThey come back as soon as their apps do.</string>
     <string name="favourites_hint">No favourites yet.\nOpen the app list with the letter strip, then long-press an app and choose “Add to favourites”.</string>
@@ -63,8 +63,8 @@
     <string name="group_notifications">Notifications</string>
     <string name="group_search">Search</string>
 
-    <string name="setting_dot_show">Show the dot button on Home</string>
-    <string name="setting_dot_show_note">A round button in the bottom corner. Its gestures run actions you choose.</string>
+    <string name="setting_dot_show">Show the dot button</string>
+    <string name="setting_dot_show_note">A round button in the bottom corner of Home and the app list. Its gestures run actions you choose.</string>
     <string name="setting_dot_gestures">Dot button gestures</string>
     <string name="setting_dot_gestures_note">Choose what each gesture does</string>
     <string name="setting_dot_gestures_off">Turned off: switch the button on to set up its gestures</string>
@@ -87,7 +87,30 @@
     <string name="setting_device_settings_note">Jump straight to a system setting</string>
     <string name="setting_messages">Search text messages</string>
     <string name="setting_messages_note">Asks for permission to read SMS. Turning this off does not remove the permission; do that in system settings.</string>
-    <string name="setting_web">Web search engine</string>
+    <string name="setting_web">Web search row</string>
+    <string name="setting_web_note">Offers to search the web for the query in your browser. The launcher has no search engine of its own.</string>
+    <string name="setting_web_target">Web searches go to</string>
+    <string name="setting_web_target_browser">Default browser</string>
+    <string name="setting_web_target_google">Google app</string>
+    <string name="setting_store_row">Show the app-store search row</string>
+    <string name="setting_store_row_note">A row at the end of the apps that searches the app store for the query.</string>
+    <string name="setting_density">Result density</string>
+    <string name="setting_density_fewest">Fewest (2 contacts, 3 settings, 2 messages)</string>
+    <string name="setting_density_standard">Standard (3 contacts, 5 settings, 4 messages)</string>
+    <string name="setting_density_most">Most (5 contacts, 8 settings, 6 messages)</string>
+    <string name="setting_dot_with_strip">Move the dot button with the letter strip</string>
+    <string name="setting_dot_with_strip_note">Off: the button stays in the bottom-right corner. On: it sits in the corner on the letter strip\'s side.</string>
+    <string name="setting_applist_swipes">Use the favourites\' swipes in the app list</string>
+    <string name="setting_applist_swipes_note">Swipe right on a row with a notification opens its panel, swipe left dismisses it. Off: an expand control opens the panel and either swipe dismisses.</string>
+    <string name="setting_applist_preview">App-list preview style</string>
+    <string name="setting_applist_preview_full">Full text preview</string>
+    <string name="setting_applist_preview_indicator">Indicator only</string>
+    <string name="setting_group_preview">Group preview text</string>
+    <string name="setting_group_preview_summary">The group\'s summary</string>
+    <string name="setting_group_preview_newest">The newest message</string>
+    <string name="setting_group_preview_oldest">The oldest message</string>
+    <string name="setting_call_progress">Show call and progress notifications</string>
+    <string name="setting_call_progress_note">Calls and notifications with a progress bar are normally left to the system shade.</string>
     <string name="setting_on">On</string>
     <string name="setting_off">Off</string>
 
