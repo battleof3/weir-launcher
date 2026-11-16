@@ -1,0 +1,189 @@
+package dev.cleanroom.launcher.dot
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import dev.cleanroom.launcher.data.MISSING_KEEP_DAYS
+import dev.cleanroom.launcher.list.DAY_MS
+import dev.cleanroom.launcher.model.AppEntry
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** What a gesture runs (spec 05 §2). */
+sealed class DotAction {
+    /** Stable id of the identity, for caches. */
+    abstract val id: String
+
+    /** An app activity in one profile (profile = per-device user serial number). */
+    data class App(val component: String, val serial: Long) : DotAction() {
+        val packageName: String get() = component.substringBefore('/')
+        override val id get() = "app:$serial/$component"
+    }
+
+    data class Shortcut(val packageName: String, val shortcutId: String, val serial: Long) : DotAction() {
+        override val id get() = "shortcut:$serial/$packageName/$shortcutId"
+    }
+
+    /** One of the launcher's own actions; [id] is one of [Builtin] constants and never changes between versions. */
+    data class Builtin(val builtinId: String) : DotAction() {
+        override val id get() = "builtin:$builtinId"
+
+        companion object {
+            const val SEARCH = "open_search"
+            const val APP_LIST = "open_app_list"
+            const val SHADE = "pull_down_shade"
+            const val CAMERA = "launch_camera"
+            const val SETTINGS = "open_settings"
+            const val QUICK_SETTINGS = "open_quick_settings"
+            /** The picker lists them in this order. */
+            val ALL = listOf(SEARCH, APP_LIST, SHADE, CAMERA, QUICK_SETTINGS, SETTINGS)
+        }
+    }
+}
+
+/** A stored assignment. [missingSince] is set while the app is temporarily unavailable (spec 05 §10). */
+data class DotAssignment(val action: DotAction, val missingSince: Long? = null)
+
+typealias DotMap = Map<Gesture, DotAssignment>
+
+object DotLogic {
+    /**
+     * Applies spec 05 §10 after the app list changed. Only profiles in [okSerials] are touched.
+     * [packageGone]: the package is definitely not installed there. [shortcutGone]: the shortcut was seen to be removed
+     * (null/false when unknown).
+     */
+    fun reconcile(
+        map: DotMap, entries: List<AppEntry>, okSerials: Set<Long>, now: Long,
+        packageGone: (String, Long) -> Boolean = { _, _ -> false },
+        shortcutGone: (String, String, Long) -> Boolean = { _, _, _ -> false },
+    ): DotMap {
+        val present = entries.mapTo(HashSet()) { it.key }
+        val out = LinkedHashMap<Gesture, DotAssignment>()
+        for ((g, a) in map) {
+            when (val act = a.action) {
+                is DotAction.Builtin -> out[g] = a
+                is DotAction.App -> {
+                    if (act.serial !in okSerials) { out[g] = a; continue }
+                    val key = dev.cleanroom.launcher.model.EntryKey(act.component, act.serial)
+                    if (key in present) { out[g] = if (a.missingSince != null) a.copy(missingSince = null) else a; continue }
+                    val sameApp = entries.filter { it.packageName == act.packageName && it.key.serial == act.serial }
+                    if (sameApp.isNotEmpty()) {
+                        // Installed, but this activity is gone: follow it only if the app has exactly one launcher activity (03 §8).
+                        sameApp.singleOrNull()?.let { out[g] = DotAssignment(DotAction.App(it.key.component, act.serial)) }
+                        continue
+                    }
+                    keepOrDrop(out, g, a, now, packageGone(act.packageName, act.serial))
+                }
+                is DotAction.Shortcut -> {
+                    if (act.serial !in okSerials) { out[g] = a; continue }
+                    if (entries.any { it.packageName == act.packageName && it.key.serial == act.serial }) {
+                        if (shortcutGone(act.packageName, act.shortcutId, act.serial)) continue
+                        out[g] = if (a.missingSince != null) a.copy(missingSince = null) else a
+                    } else keepOrDrop(out, g, a, now, packageGone(act.packageName, act.serial))
+                }
+            }
+        }
+        return out
+    }
+
+    private fun keepOrDrop(out: MutableMap<Gesture, DotAssignment>, g: Gesture, a: DotAssignment, now: Long, gone: Boolean) {
+        if (gone) return // uninstalled: cleared at once
+        val since = a.missingSince ?: now
+        if (now - since <= MISSING_KEEP_DAYS * DAY_MS) out[g] = a.copy(missingSince = since)
+    }
+}
+
+/** Disk access for the assignments, in its own small database so that the favourites database is untouched. IO thread only. */
+class DotDb(context: Context) : SQLiteOpenHelper(context, "dot.db", null, 1) {
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE assignments (gesture TEXT PRIMARY KEY NOT NULL, kind TEXT NOT NULL, component TEXT, pkg TEXT, " +
+                "shortcut_id TEXT, serial INTEGER, builtin TEXT, missing_since INTEGER)",
+        )
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+
+    fun read(): DotMap = readableDatabase.rawQuery(
+        "SELECT gesture, kind, component, pkg, shortcut_id, serial, builtin, missing_since FROM assignments", null,
+    ).use { c ->
+        val m = LinkedHashMap<Gesture, DotAssignment>()
+        while (c.moveToNext()) {
+            val g = Gesture.fromId(c.getString(0)) ?: continue
+            val action: DotAction = when (c.getString(1)) {
+                "app" -> DotAction.App(c.getString(2), c.getLong(5))
+                "shortcut" -> DotAction.Shortcut(c.getString(3), c.getString(4), c.getLong(5))
+                "builtin" -> DotAction.Builtin(c.getString(6))
+                else -> continue
+            }
+            m[g] = DotAssignment(action, if (c.isNull(7)) null else c.getLong(7))
+        }
+        m
+    }
+
+    fun write(g: Gesture, a: DotAssignment?) {
+        val db = writableDatabase
+        if (a == null) { db.delete("assignments", "gesture = ?", arrayOf(g.id)); return }
+        val v = ContentValues().apply {
+            put("gesture", g.id)
+            when (val x = a.action) {
+                is DotAction.App -> { put("kind", "app"); put("component", x.component); put("pkg", x.packageName); put("serial", x.serial) }
+                is DotAction.Shortcut -> { put("kind", "shortcut"); put("pkg", x.packageName); put("shortcut_id", x.shortcutId); put("serial", x.serial) }
+                is DotAction.Builtin -> { put("kind", "builtin"); put("builtin", x.builtinId) }
+            }
+            if (a.missingSince != null) put("missing_since", a.missingSince) else putNull("missing_since")
+        }
+        db.insertWithOnConflict("assignments", null, v, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun replaceAll(m: DotMap) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("assignments", null, null)
+            m.forEach { (g, a) -> write(g, a) }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+}
+
+/** In-memory truth for the UI; every change is written promptly on the IO thread (like favourites, spec 03 §8). */
+class DotAssignmentsStore(private val db: DotDb, private val scope: CoroutineScope, private val io: CoroutineDispatcher) {
+    private val _state = MutableStateFlow<DotMap?>(null)
+    /** null until loaded from disk. */
+    val state: StateFlow<DotMap?> = _state
+
+    fun load() { scope.launch(io) { _state.update { it ?: db.read() } } }
+
+    fun get(g: Gesture): DotAction? = _state.value?.get(g)?.action
+    fun isAssigned(g: Gesture) = _state.value?.containsKey(g) == true
+
+    fun assign(g: Gesture, a: DotAction) {
+        _state.update { (it ?: return) + (g to DotAssignment(a)) }
+        scope.launch(io) { db.write(g, DotAssignment(a)) }
+    }
+
+    fun clear(g: Gesture) {
+        _state.update { (it ?: return) - g }
+        scope.launch(io) { db.write(g, null) }
+    }
+
+    /** Called on the IO thread after each app-list reload (see AppRepository.onReconciled). */
+    fun reconcile(
+        entries: List<AppEntry>, okSerials: Set<Long>, now: Long,
+        packageGone: (String, Long) -> Boolean, shortcutGone: (String, String, Long) -> Boolean,
+    ) {
+        val cur = _state.value ?: return
+        if (cur.isEmpty()) return
+        val next = DotLogic.reconcile(cur, entries, okSerials, now, packageGone, shortcutGone)
+        if (next != cur) {
+            _state.update { next }
+            db.replaceAll(next)
+        }
+    }
+}

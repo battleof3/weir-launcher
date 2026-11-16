@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Screen-reader custom actions of the dot button (05 §11). -->
+    <item name="dot_action_swipe_up" type="id" />
+    <item name="dot_action_swipe_down" type="id" />
+    <item name="dot_action_swipe_left" type="id" />
+    <item name="dot_action_swipe_right" type="id" />
+    <item name="dot_action_double_tap" type="id" />
+    <item name="dot_action_long_press" type="id" />
+    <item name="dot_action_menu" type="id" />
+</resources>

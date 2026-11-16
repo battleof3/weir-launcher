@@ -54,6 +54,12 @@ class AppRepository(
     /** Called (on the main thread) when a package's icon/label may have changed. */
     var onPackageTouched: ((String) -> Unit)? = null
 
+    /** Called on the IO thread after each reload, with the entries, the profiles read successfully and the time (spec 05 §10). */
+    var onReconciled: ((List<AppEntry>, Set<Long>, Long) -> Unit)? = null
+
+    /** Platform activity record for an entry (icon layers for the dot button). */
+    fun infoFor(key: EntryKey): LauncherActivityInfo? = infos[key]
+
     fun start() {
         launcherApps.registerCallback(object : LauncherApps.Callback() {
             override fun onPackageRemoved(packageName: String, user: UserHandle) {
@@ -142,6 +148,7 @@ class AppRepository(
         val all = perProfile.values.flatten()
         infos.keys.retainAll(all.mapTo(HashSet()) { it.key })
         favourites.reconcile(all, okSerials, System.currentTimeMillis()) { pkg, serial -> packageGone(pkg, serial) }
+        onReconciled?.invoke(all, okSerials, System.currentTimeMillis())
         val pkgs = synchronized(touchedPkgs) { touchedPkgs.toList().also { touchedPkgs.clear() } }
         scope.launch { // main thread: evict stale icons, then publish
             pkgs.forEach { onPackageTouched?.invoke(it) }
@@ -211,7 +218,7 @@ class AppRepository(
     } catch (e: Exception) { emptyList() }
 
     /** True only when the package is definitely not installed in that (unlocked, running) profile. */
-    private fun packageGone(pkg: String, serial: Long): Boolean {
+    fun packageGone(pkg: String, serial: Long): Boolean {
         val user = userManager.getUserForSerialNumber(serial) ?: return false
         if (!userManager.isUserUnlocked(user) || userManager.isQuietModeEnabled(user)) return false
         return try {

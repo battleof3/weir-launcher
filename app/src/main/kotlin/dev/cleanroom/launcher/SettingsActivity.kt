@@ -89,7 +89,7 @@ class SettingsActivity : ComponentActivity() {
         }
 
         group(R.string.group_gestures)
-        switchRow(R.string.setting_dot_show, R.string.setting_dot_show_note, s.dotShown) { on -> store.update { it.copy(dotShown = on) } }
+        switchRow(R.string.setting_dot_show, R.string.setting_dot_show_note, s.dotShown) { on -> store.update { it.copy(dotShown = on) }; render() }
         row(R.string.setting_dot_gestures, null, if (s.dotShown) R.string.setting_dot_gestures_note else R.string.setting_dot_gestures_off,
             enabled = s.dotShown) {
             startActivity(Intent(this, HomeActivity::class.java).putExtra(Intents.EXTRA_OPEN_DOT_MENU, true))
