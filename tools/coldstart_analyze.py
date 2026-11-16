@@ -18,6 +18,8 @@ def markers(logfile):
 # regions in 1080x2400 px (x0,y0,x1,y1)
 REG = {'strip': (1000, 700, 1080, 2000), 'favs': (60, 1000, 800, 1700), 'dot': (900, 2230, 1070, 2380)}
 
+if os.environ.get('COLDSTART_DOT'): REG['dot'] = tuple(int(v) for v in os.environ['COLDSTART_DOT'].split(','))  # e.g. 900,2100,1070,2270 with 3-button navigation
+
 def frames(video):
     # native timestamps, scaled by 1/4
     p = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v', '-show_entries', 'frame=pts_time', '-of', 'csv=p=0', video], capture_output=True, text=True)

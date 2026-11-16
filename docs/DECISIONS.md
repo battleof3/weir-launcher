@@ -141,8 +141,9 @@ Dated entries for choices where the spec left room. Criterion numbers refer to t
 2. Grey veil: not reproduced (stress run: list open/close and Home pressed during fades, settings launched during a fade; dark
    area stayed RGB 15,15,25). Defence: `settle()` cancels the list, Home and search fades and sets alpha/visibility from the current
    mode on onStop, onResume, onNewIntent and window focus.
-3. Cold start: favourites and strip are revealed together with one 150 ms fade once favourites and the full entry list are
-   ready; after a 600 ms grace time whatever is ready is shown (never later than the old behaviour plus the grace time).
+3. Cold start: favourites, strip and dot button are revealed together with one 150 ms fade once the favourites (with their real
+   icons, see Round 4 r4-core) and the strip letters (cached from the last run) are ready; after a 600 ms grace time whatever is
+   ready is shown.
 4. Han characters: platform ICU only offers the Chinese reading (Han-Latin); no general Japanese solution without a large
    dictionary. Behaviour kept ("東京" files under D). Question 11 added to QUESTIONS.md.
 5. Hint with unavailable favourites: the hint shows whenever no favourite is on Home (none saved, or all saved ones temporarily
@@ -293,3 +294,19 @@ Dated entries for choices where the spec left room. Criterion numbers refer to t
 7. Row changes do not use row order; no layout code touched.
 
 
+
+## Round 4 (r4-core)
+1. Favourite icons are persisted (`files/fav-icons/*.png`, the bitmaps the rows draw) and read into the icon cache at process start on
+   the IO thread. Home is revealed only when every visible favourite has its icon in the cache (or after the 600 ms grace time), so
+   there are no grey placeholders. `IconLoader.keepOnDisk` keeps exactly the current favourites on disk and, once per process,
+   reloads each icon from the platform and replaces a persisted one that differs (an app updated while the launcher was dead).
+2. The dot button is shown only after Home is revealed (`refreshDot` checks `revealed`), so it fades in with strip and favourites.
+   The favourites list has no item animator until the reveal has finished (the first fill used to fade rows in a second time).
+3. Opening the list from the strip no longer rebuilds and re-sorts the model when entries, order setting, (in most-used mode) usage
+   and the "new" section's next expiry are unchanged. The rebuild cost 150 to 200 ms on the main thread at the first touch.
+4. At touch-down the strip bulge starts at 30 % so it is visible in the first frame (the animator's first frame is 0).
+5. Lift-off: ACTION_UP's own y decides the selected item (spec 02 §4) even when the last MOVE differs; sliding up to the favourites
+   marker with one fast swipe therefore leaves the list.
+6. More marker: after the centring scroll, `keepAtEnd()` scrolls any remaining distance (at 0, 50, 200, 450 ms, when idle), so the
+   list ends at its true end whatever the layout did meanwhile (QA: 45 px short with 3-button navigation and a work profile).
+7. Leaving the reorder screen puts the favourites list back at its top.
