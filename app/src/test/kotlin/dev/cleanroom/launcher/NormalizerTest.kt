@@ -17,6 +17,15 @@ class NormalizerTest {
         assertEquals('#', letter(""))
     }
 
+    @Test fun whitespaceRunsCollapse() {
+        val n = normalizer.normalize("  Foo \t\n  Bar\u000B Baz ")
+        assertEquals("foo bar baz", n.sortKey)
+        assertEquals("foobarbaz", n.matchKey)
+        assertEquals("foobarbaz", n.rawKey)
+        assertEquals("foobar", normalizer.normalizeQuery(" Foo   bar "))
+        assertEquals(listOf(0, 3, 6), n.wordStarts.toList())
+    }
+
     @Test fun trimsAndFolds() {
         assertEquals("cafe", normalizer.normalize("  Café ").matchKey)
         assertEquals("strasse", normalizer.normalize("Straße").matchKey)

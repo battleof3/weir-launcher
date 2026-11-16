@@ -549,8 +549,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         updateScrubberVisibility()
         dot.onEntriesChanged()
         refreshListModel(snapshot = false)
-        if (pendingSelect > 0 && scrubbing) onSelect(pendingSelect.coerceAtMost(model.stripItems.size - 1))
-        pendingSelect = -1
+        applyPendingSelect()
         tryRestore()
         if (mode == Mode.SEARCH) refreshSearch(searchPanel.field.text.toString())
         // Rows that were showing a placeholder (or a just-evicted icon) draw again and reload it; warm the rest.
@@ -591,7 +590,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             modelEntries = entries; modelMostUsed = settings.mostUsedFirst
             modelExpires = entries.filter { it.firstInstallTime > now - NEW_APP_DAYS * DAY_MS }.minOfOrNull { it.firstInstallTime + NEW_APP_DAYS * DAY_MS } ?: Long.MAX_VALUE
             if (entriesLoaded) { scrubber.items = model.stripItems; saveStrip(model.stripItems) }
-            listAdapter.submit(model.rows, animate = listShown && !snapshot)
+            listAdapter.submit(model.rows, animate = listShown && !snapshot && pendingSelect == null)
         }
         if (listShown && !scrubbing) updateHighlightFromScroll()
     }
@@ -647,10 +646,34 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     // ------------------------------------------------------------------ strip <-> list
 
-    private var pendingSelect = -1
+    private var pendingSelect: StripItem? = null // touch on the strip (cached letters) before the entries are read
+
+    /** The entries have arrived: put the list where the last strip touch during the load asked for (spec 02 §2 item 1). */
+    private fun applyPendingSelect() {
+        val item = pendingSelect ?: return
+        pendingSelect = null
+        val idx = model.stripItems.indexOf(item).let { i ->
+            if (i >= 0) i else if (item is StripItem.Favourites) 0 else model.stripItems.size - 1 // letter gone: the next best is the end
+        }
+        if (idx <= 0) { if (listShown) { hideList(true); scrubber.highlightIndex = 0 } }
+        else {
+            if (!listShown) showList(false)
+            scrollListTo(idx, jump = true)
+            scrubber.highlightIndex = idx
+            if (!scrubbing) stripPinned = true
+        }
+    }
 
     private fun onSelect(index: Int) {
-        if (!entriesLoaded) { pendingSelect = index; return } // strip drawn from the cached letters; the list is not there yet
+        if (!entriesLoaded) {
+            // Strip drawn from the cached letters; the list is not there yet. Open the list layer at once (empty, with the
+            // bulge on the strip) and scroll to the section when the entries arrive.
+            val item = scrubber.items.getOrNull(index) ?: return
+            pendingSelect = item
+            if (item == StripItem.Favourites) { hideList(true); scrubber.highlightIndex = 0 }
+            else { showList(true); scrubber.highlightIndex = index }
+            return
+        }
         if (index <= 0) { // favourites marker: Home, nothing else
             hideList(true)
             scrubber.highlightIndex = 0

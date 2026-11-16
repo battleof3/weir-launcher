@@ -79,6 +79,8 @@ class LauncherApp : Application() {
         val icu: android.icu.text.Transliterator? by lazy {
             try { android.icu.text.Transliterator.getInstance("Any-Latin") } catch (e: Exception) { null }
         }
+        // Created on a spare thread right away: the first non-Latin label would otherwise wait for it on the label-loading thread.
+        Thread({ try { icu } catch (e: Exception) { } }, "icu-warm").start()
         // ICU transliterators are not thread safe; labels (IO thread) and queries (main thread) share this one.
         return Transliterator { s ->
             val t = icu ?: throw IllegalStateException("transliteration unavailable")

@@ -26,11 +26,11 @@ class LabelNormalizer(private val transliterator: Transliterator?) {
 
     fun normalize(label: String): NormalizedLabel {
         val trimmed = label.trim()
-        val sortKey = text(trimmed).replace(WS, " ")
+        val sortKey = squeeze(text(trimmed), " ")
         val match = StringBuilder()
         val starts = ArrayList<Int>()
         for (piece in pieces(trimmed)) {
-            val n = text(piece).replace(WS, "")
+            val n = squeeze(text(piece), "")
             if (n.isEmpty()) continue
             starts.add(match.length)
             match.append(n)
@@ -41,9 +41,9 @@ class LabelNormalizer(private val transliterator: Transliterator?) {
     }
 
     /** Normalised form of a search query: whitespace removed, no word starts needed. */
-    fun normalizeQuery(query: String): String = text(query.trim()).replace(WS, "")
+    fun normalizeQuery(query: String): String = squeeze(text(query.trim()), "")
 
-    fun rawOf(s: String): String = s.trim().lowercase(Locale.ROOT).replace(WS, "")
+    fun rawOf(s: String): String = squeeze(s.trim().lowercase(Locale.ROOT), "")
 
     /** Transliterate, lower-case (locale independent), fold accents to ASCII. */
     private fun text(s: String): String {
@@ -98,8 +98,26 @@ class LabelNormalizer(private val transliterator: Transliterator?) {
         return out
     }
 
+    /** Replaces each run of ASCII white space (the regex class \\s) by [with]; hand-written because ~1,000 labels are read at every cold start. */
+    private fun squeeze(s: String, with: String): String {
+        var i = 0
+        val n = s.length
+        while (i < n && !isWs(s[i])) i++
+        if (i == n) return s
+        val sb = StringBuilder(n)
+        sb.append(s, 0, i)
+        while (i < n) {
+            if (isWs(s[i])) {
+                while (i < n && isWs(s[i])) i++
+                sb.append(with)
+            } else sb.append(s[i++])
+        }
+        return sb.toString()
+    }
+
+    private fun isWs(c: Char) = c == ' ' || c == '\t' || c == '\n' || c == '\u000B' || c == '\u000C' || c == '\r'
+
     private companion object {
-        val WS = Regex("\\s+")
         val MARKS = Regex("\\p{M}+")
     }
 }

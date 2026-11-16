@@ -9,4 +9,9 @@ object Perf {
     fun once(name: String) {
         if (seen.add(name)) Log.i("LauncherPerf", name)
     }
+
+    /** Logs a duration once per name and process, e.g. "loadList 3120 ms"; the first word is the marker name. */
+    fun span(name: String, startNanos: Long) {
+        if (seen.add("span:$name")) Log.i("LauncherPerf", "$name span ${(System.nanoTime() - startNanos) / 1_000_000} ms")
+    }
 }

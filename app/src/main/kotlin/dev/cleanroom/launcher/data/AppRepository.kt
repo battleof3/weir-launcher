@@ -114,6 +114,7 @@ class AppRepository(
     }
 
     private fun loadAll() {
+        val t0 = System.nanoTime()
         val okSerials = HashSet<Long>()
         val current = HashSet<Long>()
         for (user in launcherApps.profiles) {
@@ -137,7 +138,12 @@ class AppRepository(
                     okSerials.add(serial)
                     continue
                 }
-                val list = launcherApps.getActivityList(null, user).mapNotNull { info -> toEntry(info, serial, isWork, false) }
+                val tq = System.nanoTime()
+                val infosList = launcherApps.getActivityList(null, user)
+                dev.cleanroom.launcher.Perf.span("query$serial", tq)
+                val tm = System.nanoTime()
+                val list = infosList.mapNotNull { info -> toEntry(info, serial, isWork, false) }
+                dev.cleanroom.launcher.Perf.span("toEntries$serial", tm)
                 perProfile[serial] = list
                 if (isWork) firstSeen.retainOnly(serial, list.mapTo(HashSet()) { serial.toString() + "|" + it.key.component })
                 okSerials.add(serial)
@@ -150,8 +156,13 @@ class AppRepository(
         saveWork()
         val all = perProfile.values.flatten()
         infos.keys.retainAll(all.mapTo(HashSet()) { it.key })
+        dev.cleanroom.launcher.Perf.span("profilesRead", t0)
+        dev.cleanroom.launcher.Perf.span("labels", System.nanoTime() - labelNs)
+        dev.cleanroom.launcher.Perf.span("normalize", System.nanoTime() - normNs)
+        val tr = System.nanoTime()
         favourites.reconcile(all, okSerials, System.currentTimeMillis()) { pkg, serial -> packageGone(pkg, serial) }
         onReconciled?.invoke(all, okSerials, System.currentTimeMillis())
+        dev.cleanroom.launcher.Perf.span("reconcile", tr)
         val pkgs = synchronized(touchedPkgs) { touchedPkgs.toList().also { touchedPkgs.clear() } }
         scope.launch { // main thread: evict stale icons, then publish
             pkgs.forEach { onPackageTouched?.invoke(it) }
@@ -237,16 +248,24 @@ class AppRepository(
         if (cn.packageName == context.packageName && cn.className == HomeActivity::class.java.name) return null
         val key = EntryKey(cn.flattenToString(), serial)
         infos[key] = info
+        val tl = System.nanoTime()
         val label = info.label?.toString().orEmpty().ifBlank { cn.packageName }
+        labelNs += System.nanoTime() - tl
+        val tn = System.nanoTime()
+        val norm = normalizer.normalize(label)
+        normNs += System.nanoTime() - tn
         return AppEntry(
             key, cn.packageName, label, isWork,
             // Work copies: the platform value is the personal copy's (see FirstSeenStore); personal ones are exact.
             if (isWork) firstSeen.timeFor(serial.toString() + "|" + cn.flattenToString(), System.currentTimeMillis()) else info.firstInstallTime,
             dimmed,
             canUninstall = app.flags and ApplicationInfo.FLAG_SYSTEM == 0,
-            norm = normalizer.normalize(label),
+            norm = norm,
         )
     }
+
+    private var labelNs = 0L
+    private var normNs = 0L
 
     /**
      * Resolves one assigned activity without waiting for the full load (dot button, spec 05 §1/§5): a targeted
