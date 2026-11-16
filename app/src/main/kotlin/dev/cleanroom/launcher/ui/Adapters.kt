@@ -69,7 +69,10 @@ class AppListAdapter(
     fun submit(new: List<Row>, animate: Boolean) {
         val old = rows
         rows = new
-        if (!animate) { notifyDataSetChanged(); return }
+        if (!animate) {
+            if (sameRows(old, new)) return // reopening the list with an unchanged model must not rebind every row
+            notifyDataSetChanged(); return
+        }
         DiffUtil.calculateDiff(object : DiffUtil.Callback() {
             override fun getOldListSize() = old.size
             override fun getNewListSize() = new.size
@@ -83,6 +86,17 @@ class AppListAdapter(
                 }
             }
         }).dispatchUpdatesTo(this)
+    }
+
+    private fun sameRows(a: List<Row>, b: List<Row>): Boolean {
+        if (a.size != b.size) return false
+        for (i in a.indices) {
+            val x = a[i]; val y = b[i]
+            if (x.id != y.id) return false
+            if (x is AppRow && y is AppRow && !(x.marker == y.marker && x.entry.sameContent(y.entry))) return false
+            if (x is NewAppRow && y is NewAppRow && !x.entry.sameContent(y.entry)) return false
+        }
+        return true
     }
 
     override fun getItemCount() = rows.size

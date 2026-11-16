@@ -46,6 +46,7 @@ class AppRepository(
     private val perProfile = HashMap<Long, List<AppEntry>>()
     private val infos = ConcurrentHashMap<EntryKey, LauncherActivityInfo>()
     private var reloadJob: Job? = null
+    private val firstSeen = FirstSeenStore(java.io.File(context.filesDir, "work-first-seen.tsv"))
 
     private val _entries = MutableStateFlow<List<AppEntry>?>(null)
     /** null until the first load finished. */
@@ -138,12 +139,14 @@ class AppRepository(
                 }
                 val list = launcherApps.getActivityList(null, user).mapNotNull { info -> toEntry(info, serial, isWork, false) }
                 perProfile[serial] = list
+                if (isWork) firstSeen.retainOnly(serial, list.mapTo(HashSet()) { serial.toString() + "|" + it.key.component })
                 okSerials.add(serial)
             } catch (e: Exception) {
                 // Keep what we knew about this profile (spec 01 §6).
             }
         }
         perProfile.keys.retainAll(current)
+        firstSeen.save()
         saveWork()
         val all = perProfile.values.flatten()
         infos.keys.retainAll(all.mapTo(HashSet()) { it.key })
@@ -175,12 +178,6 @@ class AppRepository(
         }
         scope.launch { if (_entries.value == null) _quick.value = out }
     }
-
-    /** Asks the platform to switch a paused work profile back on (spec 01 §7). */
-    fun requestUnpause(e: AppEntry): Boolean = try {
-        val user = userFor(e.key.serial) ?: throw IllegalStateException("no user")
-        if (android.os.Build.VERSION.SDK_INT >= 28) userManager.requestQuietModeEnabled(false, user) else false
-    } catch (ex: Exception) { false }
 
     // The platform lists nothing for a paused profile, so work entries are remembered on disk (labels here, icons in
     // IconLoader) to keep them in the list, dimmed, even after a restart while the profile is paused (spec 01 §6).
@@ -242,7 +239,10 @@ class AppRepository(
         infos[key] = info
         val label = info.label?.toString().orEmpty().ifBlank { cn.packageName }
         return AppEntry(
-            key, cn.packageName, label, isWork, info.firstInstallTime, dimmed,
+            key, cn.packageName, label, isWork,
+            // Work copies: the platform value is the personal copy's (see FirstSeenStore); personal ones are exact.
+            if (isWork) firstSeen.timeFor(serial.toString() + "|" + cn.flattenToString(), System.currentTimeMillis()) else info.firstInstallTime,
+            dimmed,
             canUninstall = app.flags and ApplicationInfo.FLAG_SYSTEM == 0,
             norm = normalizer.normalize(label),
         )

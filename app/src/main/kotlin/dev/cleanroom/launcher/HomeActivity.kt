@@ -52,6 +52,7 @@ import dev.cleanroom.launcher.dot.DotHome
 import dev.cleanroom.launcher.list.AppRow
 import dev.cleanroom.launcher.list.AppListBuilder
 import dev.cleanroom.launcher.list.ListModel
+import dev.cleanroom.launcher.list.StripItem
 import dev.cleanroom.launcher.model.AppEntry
 import dev.cleanroom.launcher.model.EntryKey
 import dev.cleanroom.launcher.search.SearchController
@@ -95,6 +96,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private var quick: List<AppEntry>? = null
     private var stripPinned = false // strip keeps the user's own letter emphasised until the list is scrolled by hand
     private var wallpaperLight = false
+    private var cachedStrip: List<StripItem>? = null // letters of the last run: the strip can be drawn before the entries are read
+    private val stripFile by lazy { java.io.File(filesDir, "strip-letters.txt") }
     private var revealed = false // Home's content (favourites and strip) may be shown: both are ready, or the grace time ran out
     private var revealedOnce = false
     private var revealing = false
@@ -158,8 +161,13 @@ class HomeActivity : ComponentActivity(), SearchHost {
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false
         }
+        Perf.once("activityCreate")
         buildViews()
+        loadCachedStrip()
         setContentView(root)
+        root.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean { Perf.once("firstDraw"); root.viewTreeObserver.removeOnPreDrawListener(this); return true }
+        })
 
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -175,8 +183,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
         lifecycleScope.launch { app.settings.state.filterNotNull().collect { settingsLoaded = true; applySettings(it) } }
         lifecycleScope.launch { app.favourites.state.filterNotNull().collect { storedFavs = it; favsLoaded = true; refreshFavourites(); checkReady() } }
-        lifecycleScope.launch { app.repo.quickFavourites.filterNotNull().collect { quick = it; refreshFavourites(); checkReady() } }
-        lifecycleScope.launch { app.repo.entries.filterNotNull().collect { entries = it; entriesLoaded = true; onEntriesChanged() } }
+        lifecycleScope.launch { app.repo.quickFavourites.filterNotNull().collect { Perf.once("quickLoaded"); quick = it; refreshFavourites(); checkReady() } }
+        lifecycleScope.launch { app.repo.entries.filterNotNull().collect { Perf.once("entriesLoaded"); entries = it; entriesLoaded = true; onEntriesChanged() } }
         initWallpaperHint()
         // One build-up step: favourites and strip appear together; after the grace time whatever is ready is shown.
         root.postDelayed({ revealed = true; updateScrubberVisibility() }, REVEAL_GRACE_MS)
@@ -186,6 +194,21 @@ class HomeActivity : ComponentActivity(), SearchHost {
         firstRunSession = !app.settings.homePromptShown
         lifecycleScope.launch { app.notifications.previews.collect { previewMap = it; applyPreviews() } }
         lifecycleScope.launch { app.notifications.revision.collect { notifPanel.refresh() } }
+    }
+
+    private fun loadCachedStrip() {
+        val letters = try { if (stripFile.exists()) stripFile.readText().trim() else "" } catch (e: Exception) { "" }
+        if (letters.isEmpty()) return
+        val items = listOf<StripItem>(StripItem.Favourites) + letters.map { StripItem.Letter(it.toString()) } + StripItem.More
+        cachedStrip = items
+        scrubber.items = items
+    }
+
+    private fun saveStrip(items: List<StripItem>) {
+        val letters = items.filterIsInstance<StripItem.Letter>().joinToString("") { it.letter }
+        if (letters.isEmpty() || cachedStrip?.filterIsInstance<StripItem.Letter>()?.joinToString("") { it.letter } == letters) return
+        cachedStrip = items
+        try { stripFile.writeText(letters) } catch (e: Exception) { /* best effort */ }
     }
 
     private fun buildViews() {
@@ -364,8 +387,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     private fun updateScrubberVisibility() {
         // Nothing on the strip until its letters are known; Home's content is fully hidden under search and reorder.
-        scrubber.visibility = if (ready && revealed && entriesLoaded && mode != Mode.SEARCH && !reorderShown) View.VISIBLE else View.GONE
-        revealed = revealed || (ready && entriesLoaded)
+        val stripKnown = entriesLoaded || cachedStrip != null
+        revealed = revealed || (ready && stripKnown)
+        scrubber.visibility = if (ready && revealed && stripKnown && mode != Mode.SEARCH && !reorderShown) View.VISIBLE else View.GONE
         val homeVisible = ready && revealed && mode != Mode.SEARCH && !reorderShown
         if (homeVisible && !revealedOnce) {
             revealedOnce = true
@@ -377,9 +401,35 @@ class HomeActivity : ComponentActivity(), SearchHost {
         updateBarAppearance()
         refreshDot()
         updateHint()
+        warmList()
+    }
+
+    private var warmed = false
+    /**
+     * The first touch on the strip must not pay for the first draw of the list: once Home has appeared and the list rows
+     * exist, the list layer is drawn once at an alpha that cannot be seen (about 1/255), then hidden again.
+     */
+    private fun warmList() {
+        if (warmed || !revealedOnce || !entriesLoaded || !::listLayer.isInitialized) return
+        warmed = true
+        root.postDelayed({
+            if (listShown || mode != Mode.HOME) return@postDelayed
+            listLayer.alpha = 0.004f; listLayer.visibility = View.VISIBLE
+            scrubber.warmUp()
+            root.postDelayed({
+                if (!listShown) { listLayer.visibility = View.INVISIBLE; listLayer.alpha = 0f }
+            }, 150)
+        }, 700)
     }
 
     private fun fadeInHome() {
+        Perf.once("favsReveal")
+        root.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean { Perf.once("revealPreDraw"); root.viewTreeObserver.removeOnPreDrawListener(this); return true }
+        })
+        root.viewTreeObserver.addOnDrawListener(object : android.view.ViewTreeObserver.OnDrawListener {
+            override fun onDraw() { Perf.once("revealDraw") }
+        })
         revealing = true
         homeLayer.alpha = 0f; scrubber.alpha = 0f
         scrubber.animate().alpha(1f).setDuration(REVEAL_FADE_MS).start()
@@ -459,6 +509,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         updateScrubberVisibility()
         dot.onEntriesChanged()
         refreshListModel(snapshot = false)
+        if (pendingSelect > 0 && scrubbing) onSelect(pendingSelect.coerceAtMost(model.stripItems.size - 1))
+        pendingSelect = -1
         tryRestore()
         if (mode == Mode.SEARCH) refreshSearch(searchPanel.field.text.toString())
         // Rows that were showing a placeholder (or a just-evicted icon) draw again and reload it; warm the rest.
@@ -471,6 +523,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         visibleFavs = storedFavs.mapNotNull { byKey[it.key] }
         favAdapter.submit(visibleFavs)
         // Shown when no favourite is on Home: none saved, or all saved ones are temporarily unavailable (DECISIONS r2 #5).
+        hint.setText(if (storedFavs.isEmpty()) R.string.favourites_hint else R.string.favourites_unavailable_hint)
         hint.visibility = if (favsLoaded && visibleFavs.isEmpty() && (storedFavs.isEmpty() || entriesLoaded)) View.VISIBLE else View.GONE
         layoutFavs()
     }
@@ -478,7 +531,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun refreshListModel(snapshot: Boolean) {
         if (snapshot) usageSnapshot = app.usage.counts(System.currentTimeMillis())
         model = AppListBuilder.build(entries, settings.mostUsedFirst, usageSnapshot, System.currentTimeMillis())
-        scrubber.items = model.stripItems
+        if (entriesLoaded) { scrubber.items = model.stripItems; saveStrip(model.stripItems) }
         listAdapter.submit(model.rows, animate = listShown && !snapshot)
         if (listShown && !scrubbing) updateHighlightFromScroll()
     }
@@ -534,7 +587,10 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     // ------------------------------------------------------------------ strip <-> list
 
+    private var pendingSelect = -1
+
     private fun onSelect(index: Int) {
+        if (!entriesLoaded) { pendingSelect = index; return } // strip drawn from the cached letters; the list is not there yet
         if (index <= 0) { // favourites marker: Home, nothing else
             hideList(true)
             scrubber.highlightIndex = 0
@@ -550,6 +606,10 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (listShown) return
         listShown = true
         mode = Mode.LIST
+        Perf.once("showList")
+        listLayer.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean { Perf.once("listDrawn"); listLayer.viewTreeObserver.removeOnPreDrawListener(this); return true }
+        })
         updateBarAppearance()
         refreshListModel(snapshot = true) // usage may reorder only when the list is (re)opened
         scrubber.restVisible = true
@@ -632,15 +692,13 @@ class HomeActivity : ComponentActivity(), SearchHost {
     // ------------------------------------------------------------------ launching and options
 
     private fun launchEntry(e: AppEntry, v: View, fromSearch: Boolean) {
-        if (e.dimmed) { // paused work profile: ask the platform to switch it back on (spec 01 §7)
-            if (!app.repo.requestUnpause(e)) toast(R.string.action_failed)
-            return
-        }
         notifPanel.close()
         val bounds = Rect().also { v.getGlobalVisibleRect(it) }
         val opts = ActivityOptions.makeScaleUpAnimation(v, 0, 0, v.width.coerceAtLeast(1), v.height.coerceAtLeast(1)).toBundle()
+        // A dimmed row (paused work profile) is launched like any other: the platform answers with its own unpause prompt
+        // and the launcher adds nothing of its own (spec 01 §5 and §7).
         if (app.repo.launch(e, bounds, opts)) {
-            app.usage.record(e.key, System.currentTimeMillis(), fromSearch)
+            if (!e.dimmed) app.usage.record(e.key, System.currentTimeMillis(), fromSearch)
             awayFromHome = true
         } else {
             toast(R.string.launch_failed)
@@ -846,7 +904,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             recreate()
             return
         }
-        hint.setText(R.string.favourites_hint)
+        refreshFavourites()
         searchPanel.field.hint = getString(R.string.search_hint)
         dot.onConfigurationChanged()
         layoutFavs()
