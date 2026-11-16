@@ -1,0 +1,324 @@
+package dev.cleanroom.launcher.ui
+
+import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.RippleDrawable
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.TextUtils
+import android.text.format.DateUtils
+import android.text.style.StyleSpan
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.RecyclerView
+import dev.cleanroom.launcher.R
+import dev.cleanroom.launcher.data.IconLoader
+import dev.cleanroom.launcher.search.ContactHit
+import dev.cleanroom.launcher.search.ContactPhotos
+import dev.cleanroom.launcher.search.MessageHit
+import dev.cleanroom.launcher.search.Section
+import dev.cleanroom.launcher.search.SearchItem
+import dev.cleanroom.launcher.search.SettingsEntry
+import dev.cleanroom.launcher.search.SmsText
+import dev.cleanroom.launcher.model.AppEntry
+
+/** Everything a tap on a search row can do; implemented by the search controller. */
+interface SearchActions {
+    fun onApp(e: AppEntry, v: View)
+    fun onAppLong(e: AppEntry, v: View)
+    fun onStore(q: String)
+    fun onContact(h: ContactHit, v: View)
+    fun onContactLong(h: ContactHit, v: View)
+    fun onCall(h: ContactHit, v: View)
+    fun onMessage(h: ContactHit, v: View)
+    fun onShowMore()
+    fun onPermission(s: Section)
+    fun onPermissionLong(s: Section, v: View)
+    fun onSetting(e: SettingsEntry)
+    fun onSms(h: MessageHit)
+    fun onAddress(url: String)
+    fun onWeb(q: String)
+    /** Supplies the photo bitmap if cached, else starts loading and calls [done] on the main thread. */
+    fun photo(uri: String?, done: () -> Unit): android.graphics.Bitmap?
+    fun senderName(address: String): String
+    fun workBadged(b: Drawable): Drawable
+    fun query(): String
+}
+
+/** The search result list: app rows (spec 04) and the rows of the extra sources (spec 07). */
+class SearchAdapter(
+    private val icons: IconLoader,
+    private val act: SearchActions,
+) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+
+    var items: List<SearchItem> = emptyList()
+        private set
+
+    fun submit(new: List<SearchItem>) {
+        val old = items
+        items = new
+        DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+            override fun getOldListSize() = old.size
+            override fun getNewListSize() = new.size
+            override fun areItemsTheSame(a: Int, b: Int) = idOf(old[a]) == idOf(new[b])
+            override fun areContentsTheSame(a: Int, b: Int) = contentOf(old[a]) == contentOf(new[b])
+        }).dispatchUpdatesTo(this)
+    }
+
+    private fun idOf(i: SearchItem): String = when (i) {
+        is SearchItem.Result -> "app/" + i.entry.key.id
+        is SearchItem.Message -> "msg"
+        is SearchItem.StoreAction -> "store"
+        is SearchItem.Header -> "h/" + i.section
+        is SearchItem.Contact -> "c/" + i.hit.lookupKey + i.hit.isWork
+        is SearchItem.ShowMore -> "more"
+        is SearchItem.Permission -> "perm/" + i.section
+        is SearchItem.Setting -> "s/" + i.entry.title + "/" + i.entry.key
+        is SearchItem.Sms -> "sms/" + i.hit.id
+        is SearchItem.AddressRow -> "addr"
+        is SearchItem.WebRow -> "web"
+    }
+
+    private fun contentOf(i: SearchItem): String = when (i) {
+        is SearchItem.Result -> i.entry.label + "|" + i.subtitle
+        is SearchItem.Message -> i.text
+        is SearchItem.StoreAction -> i.query
+        is SearchItem.Contact -> i.hit.name + i.hit.hasNumber + i.hit.photoUri
+        is SearchItem.ShowMore -> i.extra.toString()
+        is SearchItem.Setting -> i.entry.screenTitle.orEmpty()
+        is SearchItem.Sms -> i.hit.body + i.hit.date
+        is SearchItem.AddressRow -> i.url
+        is SearchItem.WebRow -> i.query + i.engine + i.enterTarget
+        else -> ""
+    }
+
+    override fun getItemCount() = items.size
+    override fun getItemViewType(i: Int) = when (items[i]) {
+        is SearchItem.Result -> T_APP
+        is SearchItem.Message -> T_MSG
+        is SearchItem.StoreAction -> T_STORE
+        is SearchItem.Header -> T_HEADER
+        is SearchItem.Contact -> T_CONTACT
+        is SearchItem.Sms -> T_SMS
+        else -> T_SIMPLE // settings, web, address, permission, show more
+    }
+
+    override fun onCreateViewHolder(p: ViewGroup, t: Int): RecyclerView.ViewHolder {
+        val lp = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        val ctx = p.context
+        return when (t) {
+            T_APP, T_SIMPLE -> RowHolder(AppRowView(ctx, 60f).apply { layoutParams = lp })
+            T_CONTACT -> object : RecyclerView.ViewHolder(ContactRow(ctx).apply { layoutParams = lp }) {}
+            T_SMS -> object : RecyclerView.ViewHolder(SmsRow(ctx).apply { layoutParams = lp }) {}
+            T_HEADER -> object : RecyclerView.ViewHolder(TextView(ctx).apply {
+                layoutParams = lp
+                textSize = 12f
+                isAllCaps = true
+                letterSpacing = 0.08f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(ctx.getColor(R.color.accent))
+                setPadding(ctx.dpi(28f), ctx.dpi(14f), ctx.dpi(28f), ctx.dpi(2f))
+            }) {}
+            else -> object : RecyclerView.ViewHolder(TextView(ctx).apply {
+                layoutParams = lp
+                textSize = 16f
+                setPadding(ctx.dpi(28f), ctx.dpi(14f), ctx.dpi(28f), ctx.dpi(14f))
+                setTextColor(ctx.getColor(if (t == T_MSG) R.color.on_surface_dim else R.color.accent))
+                minHeight = ctx.dpi(48f)
+            }) {}
+        }
+    }
+
+    override fun onBindViewHolder(h: RecyclerView.ViewHolder, i: Int) {
+        val ctx = h.itemView.context
+        when (val it = items[i]) {
+            is SearchItem.Result -> {
+                val v = (h as RowHolder).row
+                v.bind(it.entry, null, it.subtitle, icons)
+                v.setOnClickListener { _ -> act.onApp(it.entry, v) }
+                v.setOnLongClickListener { _ -> act.onAppLong(it.entry, v); true }
+            }
+            is SearchItem.Message -> (h.itemView as TextView).text = it.text
+            is SearchItem.StoreAction -> (h.itemView as TextView).apply {
+                text = context.getString(R.string.search_store, it.query)
+                setOnClickListener { _ -> act.onStore(it.query) }
+            }
+            is SearchItem.Header -> (h.itemView as TextView).setText(when (it.section) {
+                Section.CONTACTS -> R.string.search_section_contacts
+                Section.SETTINGS -> R.string.search_section_settings
+                Section.MESSAGES -> R.string.search_section_messages
+                Section.WEB -> R.string.search_section_web
+            })
+            is SearchItem.Contact -> (h.itemView as ContactRow).bind(it.hit, act)
+            is SearchItem.Sms -> (h.itemView as SmsRow).bind(it.hit, act)
+            is SearchItem.Setting -> simple(h, ctx.getDrawable(R.drawable.ic_settings)!!, it.entry.title,
+                it.entry.screenTitle ?: ctx.getString(R.string.search_settings_subtitle)) { act.onSetting(it.entry) }
+            is SearchItem.AddressRow -> simple(h, ctx.getDrawable(R.drawable.ic_link)!!,
+                ctx.getString(R.string.search_web_open, it.url.substringAfter("://")), it.url) { act.onAddress(it.url) }
+            is SearchItem.WebRow -> simple(h, ctx.getDrawable(R.drawable.ic_web)!!,
+                ctx.getString(R.string.search_web_row, it.query),
+                if (it.enterTarget) ctx.getString(R.string.search_hint_enter, it.engine.label) else it.engine.label) { act.onWeb(it.query) }
+            is SearchItem.ShowMore -> simple(h, ctx.getDrawable(R.drawable.ic_more)!!,
+                ctx.getString(R.string.search_show_more, it.extra), null) { act.onShowMore() }
+            is SearchItem.Permission -> {
+                val msg = if (it.section == Section.CONTACTS) R.string.search_perm_contacts else R.string.search_perm_messages
+                simple(h, ctx.getDrawable(R.drawable.ic_lock_open)!!, ctx.getString(msg), null) { act.onPermission(it.section) }
+                (h as RowHolder).row.setOnLongClickListener { v -> act.onPermissionLong(it.section, v); true }
+            }
+        }
+    }
+
+    private fun simple(h: RecyclerView.ViewHolder, icon: Drawable, title: String, sub: String?, click: () -> Unit) {
+        val v = (h as RowHolder).row
+        v.bindCustom(title, null, icon.mutate(), sub)
+        v.setOnClickListener { click() }
+        v.setOnLongClickListener(null)
+        v.isLongClickable = false
+    }
+
+    private companion object {
+        const val T_APP = 0; const val T_MSG = 1; const val T_STORE = 2; const val T_HEADER = 3
+        const val T_CONTACT = 4; const val T_SMS = 5; const val T_SIMPLE = 6
+    }
+}
+
+/** Coloured circle with the first letter of the name; the colour comes from the name (spec 07 §2.4). */
+class LetterDrawable(private val letter: String, name: String) : Drawable() {
+    private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val hue = ((name.lowercase().hashCode() and 0x7fffffff) % 360).toFloat()
+        color = Color.HSVToColor(floatArrayOf(hue, 0.45f, 0.62f))
+    }
+    private val fg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textAlign = Paint.Align.CENTER }
+    override fun draw(c: Canvas) {
+        val b = bounds
+        c.drawCircle(b.exactCenterX(), b.exactCenterY(), b.width() / 2f, bg)
+        fg.textSize = b.height() * 0.46f
+        c.drawText(letter, b.exactCenterX(), b.exactCenterY() - (fg.descent() + fg.ascent()) / 2f, fg)
+    }
+    override fun setAlpha(a: Int) { bg.alpha = a }
+    override fun setColorFilter(cf: android.graphics.ColorFilter?) {}
+    @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+}
+
+private fun ripple(ctx: Context) =
+    RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, ColorDrawable(Color.WHITE))
+
+/** Contact row: picture, name, and call/message buttons when the contact has a number (spec 07 §2.4). */
+class ContactRow(context: Context) : LinearLayout(context) {
+    private val photo = ImageView(context)
+    private val name = TextView(context)
+    private val call = ImageView(context)
+    private val msg = ImageView(context)
+    private var bound: ContactHit? = null
+
+    init {
+        orientation = HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dpi(60f)
+        foreground = ripple(context)
+        isClickable = true
+        setPadding(dpi(28f), 0, dpi(8f), 0)
+        val frame = android.widget.FrameLayout(context)
+        frame.addView(photo, android.widget.FrameLayout.LayoutParams(dpi(40f), dpi(40f)))
+        photo.scaleType = ImageView.ScaleType.FIT_CENTER
+        addView(frame, LayoutParams(dpi(40f), dpi(40f)))
+        name.apply {
+            textSize = 16f; setTextColor(Color.WHITE); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            setShadowLayer(context.dp(4f), 0f, context.dp(1f), 0xCC000000.toInt())
+        }
+        addView(name, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dpi(12f) })
+        for ((b, res, desc) in listOf(Triple(call, R.drawable.ic_call, R.string.search_call), Triple(msg, R.drawable.ic_message, R.string.search_message))) {
+            b.setImageResource(res)
+            b.contentDescription = context.getString(desc)
+            b.setColorFilter(context.getColor(R.color.accent))
+            b.setPadding(dpi(12f), dpi(12f), dpi(12f), dpi(12f))
+            b.background = ripple(context)
+            addView(b, LayoutParams(dpi(48f), dpi(48f)))
+        }
+    }
+
+    fun bind(h: ContactHit, act: SearchActions) {
+        bound = h
+        val label = h.name.ifBlank { context.getString(R.string.search_unnamed_contact) }
+        name.text = label
+        contentDescription = label
+        val letter = label.trim().firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()?.toString() ?: "#"
+        val size = dpi(40f)
+        fun render(bmp: android.graphics.Bitmap?): Drawable {
+            val out = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+            val c = Canvas(out)
+            if (bmp != null) {
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+                paint.shader = android.graphics.BitmapShader(bmp, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP)
+                val m = android.graphics.Matrix()
+                val sc = size.toFloat() / minOf(bmp.width, bmp.height)
+                m.setScale(sc, sc)
+                m.postTranslate((size - bmp.width * sc) / 2f, (size - bmp.height * sc) / 2f)
+                paint.shader.setLocalMatrix(m)
+                c.drawCircle(size / 2f, size / 2f, size / 2f, paint)
+            } else {
+                LetterDrawable(letter, h.name).apply { setBounds(0, 0, size, size) }.draw(c)
+            }
+            val d = android.graphics.drawable.BitmapDrawable(resources, out)
+            return if (h.isWork) act.workBadged(d) else d
+        }
+        photo.setImageDrawable(render(null))
+        val bmp = act.photo(h.photoUri) { if (bound === h) photo.setImageDrawable(render(act.photo(h.photoUri) {})) }
+        if (bmp != null) photo.setImageDrawable(render(bmp))
+        val phone = if (h.hasNumber) VISIBLE else GONE
+        call.visibility = phone; msg.visibility = phone
+        setOnClickListener { act.onContact(h, this) }
+        setOnLongClickListener { act.onContactLong(h, this); true }
+        call.setOnClickListener { act.onCall(h, this) }
+        msg.setOnClickListener { act.onMessage(h, this) }
+    }
+}
+
+/** Message row: sender, relative time and a one-line snippet (spec 07 §4.4). */
+class SmsRow(context: Context) : LinearLayout(context) {
+    private val icon = ImageView(context)
+    private val top = TextView(context)
+    private val snippet = TextView(context)
+
+    init {
+        orientation = HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dpi(64f)
+        foreground = ripple(context)
+        isClickable = true
+        setPadding(dpi(28f), dpi(6f), dpi(16f), dpi(6f))
+        icon.setImageResource(R.drawable.ic_message)
+        icon.setPadding(dpi(8f), dpi(8f), dpi(8f), dpi(8f))
+        addView(icon, LayoutParams(dpi(36f), dpi(36f)))
+        val col = LinearLayout(context).apply { orientation = VERTICAL }
+        top.apply { textSize = 15f; setTextColor(Color.WHITE); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        snippet.apply { textSize = 13f; setTextColor(context.getColor(R.color.on_surface_dim)); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        col.addView(top); col.addView(snippet)
+        addView(col, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dpi(12f) })
+    }
+
+    fun bind(h: MessageHit, act: SearchActions) {
+        val who = act.senderName(h.address)
+        val whenText = DateUtils.getRelativeTimeSpanString(h.date, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS,
+            DateUtils.FORMAT_ABBREV_RELATIVE)
+        top.text = "$who · $whenText"
+        val s = SmsText.snippet(h.body, act.query(), if (h.sent) context.getString(R.string.search_sent_marker) else null)
+        val sp = SpannableString(s.text)
+        if (s.matchStart >= 0) sp.setSpan(StyleSpan(Typeface.BOLD), s.matchStart, s.matchEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        snippet.text = sp
+        contentDescription = "$who, $whenText, ${s.text}"
+        setOnClickListener { act.onSms(h) }
+    }
+
+}

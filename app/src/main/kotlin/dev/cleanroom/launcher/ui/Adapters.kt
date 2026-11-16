@@ -3,7 +3,6 @@ package dev.cleanroom.launcher.ui
 import android.graphics.drawable.Drawable
 import android.view.View
 import android.view.ViewGroup
-import android.widget.TextView
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import dev.cleanroom.launcher.R
@@ -108,58 +107,5 @@ class FavouritesAdapter(private val icons: IconLoader, private val cb: RowCallba
         v.bind(e, null, null, icons)
         v.setOnClickListener { cb.onClick(e, v) }
         v.setOnLongClickListener { cb.onLongClick(e, v, Source.FAVOURITE); true }
-    }
-}
-
-sealed interface SearchItem {
-    class Result(val entry: AppEntry, val subtitle: String?) : SearchItem
-    class Message(val text: String) : SearchItem
-    class StoreAction(val query: String) : SearchItem
-}
-
-class SearchAdapter(
-    private val icons: IconLoader,
-    private val cb: RowCallbacks,
-    private val onStore: (String) -> Unit,
-) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
-    var items: List<SearchItem> = emptyList()
-        private set
-
-    fun submit(new: List<SearchItem>) { items = new; notifyDataSetChanged() }
-
-    override fun getItemCount() = items.size
-    override fun getItemViewType(i: Int) = when (items[i]) {
-        is SearchItem.Result -> 0
-        is SearchItem.Message -> 1
-        is SearchItem.StoreAction -> 2
-    }
-
-    override fun onCreateViewHolder(p: ViewGroup, t: Int): RecyclerView.ViewHolder {
-        val lp = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        if (t == 0) return RowHolder(AppRowView(p.context, 60f).apply { layoutParams = lp })
-        val tv = TextView(p.context).apply {
-            layoutParams = lp
-            textSize = 16f
-            setPadding(p.dpi(28f), p.dpi(14f), p.dpi(28f), p.dpi(14f))
-            setTextColor(p.context.getColor(if (t == 1) R.color.on_surface_dim else R.color.accent))
-            minHeight = p.dpi(48f)
-        }
-        return object : RecyclerView.ViewHolder(tv) {}
-    }
-
-    override fun onBindViewHolder(h: RecyclerView.ViewHolder, i: Int) {
-        when (val it = items[i]) {
-            is SearchItem.Result -> {
-                val v = (h as RowHolder).row
-                v.bind(it.entry, null, it.subtitle, icons)
-                v.setOnClickListener { _ -> cb.onClick(it.entry, v) }
-                v.setOnLongClickListener { _ -> cb.onLongClick(it.entry, v, Source.SEARCH); true }
-            }
-            is SearchItem.Message -> (h.itemView as TextView).text = it.text
-            is SearchItem.StoreAction -> (h.itemView as TextView).apply {
-                text = context.getString(R.string.search_store, it.query)
-                setOnClickListener { _ -> onStore(it.query) }
-            }
-        }
     }
 }

@@ -39,8 +39,8 @@ import dev.cleanroom.launcher.list.AppListBuilder
 import dev.cleanroom.launcher.list.ListModel
 import dev.cleanroom.launcher.model.AppEntry
 import dev.cleanroom.launcher.model.EntryKey
-import dev.cleanroom.launcher.search.Reason
-import dev.cleanroom.launcher.search.Suggestions
+import dev.cleanroom.launcher.search.SearchController
+import dev.cleanroom.launcher.search.SearchHost
 import dev.cleanroom.launcher.ui.AppListAdapter
 import dev.cleanroom.launcher.ui.FavouritesAdapter
 import dev.cleanroom.launcher.ui.OptionsSheet
@@ -49,7 +49,6 @@ import dev.cleanroom.launcher.ui.RootLayout
 import dev.cleanroom.launcher.ui.RowCallbacks
 import dev.cleanroom.launcher.ui.ScrubberView
 import dev.cleanroom.launcher.ui.SearchAdapter
-import dev.cleanroom.launcher.ui.SearchItem
 import dev.cleanroom.launcher.ui.SearchPanel
 import dev.cleanroom.launcher.ui.SheetActions
 import dev.cleanroom.launcher.ui.Source
@@ -64,7 +63,7 @@ import kotlin.math.max
  * The single home activity. Three states layered over the wallpaper: Home (favourites), the app list and search,
  * plus the reorder screen as an overlay of Home. The letter strip bridges Home and the app list.
  */
-class HomeActivity : ComponentActivity() {
+class HomeActivity : ComponentActivity(), SearchHost {
 
     private enum class Mode { HOME, LIST, SEARCH }
 
@@ -101,6 +100,9 @@ class HomeActivity : ComponentActivity() {
     private lateinit var favAdapter: FavouritesAdapter
     private lateinit var listAdapter: AppListAdapter
     private lateinit var searchAdapter: SearchAdapter
+    private lateinit var searchCtl: SearchController
+    private var permCallback: ((Boolean) -> Unit)? = null
+    private val permRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { permCallback?.invoke(it) }
 
     private val rowH get() = dpi(44f)
     private val stripReserve get() = dpi(56f)
@@ -202,12 +204,15 @@ class HomeActivity : ComponentActivity() {
         }
         root.addView(listLayer, FrameLayout.LayoutParams(-1, -1))
 
-        searchAdapter = SearchAdapter(app.icons, callbacks, ::openStoreSearch)
+        searchCtl = SearchController(this, app, this)
+        searchAdapter = SearchAdapter(app.icons, searchCtl)
         searchPanel = SearchPanel(this, searchAdapter).apply {
             visibility = View.GONE
             onQueryChanged = { refreshSearch(it) }
             onGo = { goTopResult() }
+            onMore = { openLauncherSettings() }
         }
+        searchCtl.attach(searchAdapter, searchPanel)
         root.addView(searchPanel, FrameLayout.LayoutParams(-1, -1))
 
         reorderPanel = ReorderPanel(this, app.icons).apply {
@@ -257,6 +262,7 @@ class HomeActivity : ComponentActivity() {
 
     private fun applySettings(s: Settings) {
         settings = s
+        if (mode == Mode.SEARCH) searchCtl.refresh(searchPanel.field.text.toString())
         scrubber.leftSide = s.stripLeft
         scrubber.restVisible = listShown || s.stripShownOnHome
         (scrubber.layoutParams as FrameLayout.LayoutParams).gravity = if (s.stripLeft) Gravity.START else Gravity.END
@@ -485,6 +491,7 @@ class HomeActivity : ComponentActivity() {
         searchPanel.visibility = View.VISIBLE
         searchPanel.alpha = 0f
         searchPanel.animate().alpha(1f).setDuration(150).start()
+        searchCtl.onOpen()
         searchPanel.open(initial, window)
         refreshSearch(initial)
     }
@@ -492,6 +499,7 @@ class HomeActivity : ComponentActivity() {
     private fun closeSearch(animate: Boolean) {
         if (mode != Mode.SEARCH) return
         mode = Mode.HOME
+        searchCtl.onClose()
         searchPanel.reset()
         searchPanel.animate().cancel()
         if (animate) {
@@ -506,41 +514,28 @@ class HomeActivity : ComponentActivity() {
 
     private fun refreshSearch(text: String) {
         if (mode != Mode.SEARCH) return
-        val now = System.currentTimeMillis()
-        val q = app.search.query(text)
-        val items: List<SearchItem> = if (q.isEmpty) {
-            Suggestions.build(app.usage.searchHistory(), entries, now).map {
-                SearchItem.Result(it.entry, getString(when (it.reason) {
-                    Reason.RECENT_SEARCH -> R.string.search_reason_recent
-                    Reason.FREQUENT_SEARCH -> R.string.search_reason_frequent
-                    Reason.NEW_APP -> R.string.search_reason_new
-                }))
-            }
-        } else {
-            val hits = app.search.search(entries, q, app.usage.counts(now))
-            if (hits.isEmpty()) {
-                listOfNotNull(
-                    SearchItem.Message(getString(R.string.search_no_results)),
-                    if (storeIntent(text.trim()).resolveActivity(packageManager) != null) SearchItem.StoreAction(text.trim()) else null,
-                )
-            } else hits.mapIndexed { i, h -> SearchItem.Result(h.entry, if (i == 0) getString(R.string.search_enter_hint) else null) }
-        }
-        searchAdapter.submit(items)
-        searchPanel.results.scrollToPosition(0)
+        searchCtl.refresh(text)
     }
 
     private fun goTopResult() {
-        if (mode != Mode.SEARCH || searchPanel.field.text.isBlank()) return
-        val first = searchAdapter.items.firstOrNull() as? SearchItem.Result ?: return
-        val v = searchPanel.results.findViewHolderForAdapterPosition(0)?.itemView ?: window.decorView
-        launchEntry(first.entry, v, true)
+        if (mode != Mode.SEARCH) return
+        searchCtl.go()
     }
 
-    private fun storeIntent(q: String) = Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=" + Uri.encode(q)))
+    // SearchHost -------------------------------------------------------------
 
-    private fun openStoreSearch(q: String) {
-        try { startActivity(storeIntent(q)); awayFromHome = true } catch (e: Exception) { toast(R.string.action_failed) }
+    override fun entries() = entries
+    override fun launchApp(e: AppEntry, v: View) = launchEntry(e, v, true)
+    override fun appOptions(e: AppEntry, v: View) = showOptions(e, v, Source.SEARCH)
+    override fun opened(closeNow: Boolean) {
+        awayFromHome = true
+        if (closeNow) resetToHome(animate = false)
     }
+    override fun requestPermission(permission: String, onResult: (Boolean) -> Unit) {
+        permCallback = onResult
+        permRequest.launch(permission)
+    }
+    override fun openLauncherSettings() { startActivity(Intent(this, SettingsActivity::class.java)) }
 
     // ------------------------------------------------------------------ system interaction
 
@@ -566,6 +561,11 @@ class HomeActivity : ComponentActivity() {
         closeReorder()
         closeSearch(animate)
         hideList(animate)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (mode == Mode.SEARCH) searchCtl.onResume() // permission or settings may have changed meanwhile
     }
 
     override fun onStop() {

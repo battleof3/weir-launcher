@@ -31,6 +31,8 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
 
     var onQueryChanged: (String) -> Unit = {}
     var onGo: () -> Unit = {}
+    /** Overflow button: quick way to the Search group of the launcher settings (spec 07 §7). */
+    var onMore: (View) -> Unit = {}
 
     val results = RecyclerView(context)
     val field = EditText(context)
@@ -44,7 +46,7 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
         setBackgroundColor(context.getColor(R.color.scrim_panel))
         isClickable = true
 
-        results.layoutManager = LinearLayoutManager(context, RecyclerView.VERTICAL, true)
+        results.layoutManager = LinearLayoutManager(context, RecyclerView.VERTICAL, false)
         results.adapter = adapter
         results.clipToPadding = false
         results.itemAnimator = null
@@ -73,7 +75,7 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
             background = GradientDrawable().apply { setColor(0x33FFFFFF); cornerRadius = context.dp(28f) }
             setPadding(dpi(20f), 0, dpi(52f), 0)
             minHeight = dpi(52f)
-            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpi(52f))
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpi(52f)).apply { marginEnd = dpi(48f) }
             setOnEditorActionListener { _, actionId, ev ->
                 val enter = ev != null && ev.keyCode == KeyEvent.KEYCODE_ENTER && ev.action == KeyEvent.ACTION_DOWN
                 if (actionId == EditorInfo.IME_ACTION_GO || enter) { onGo(); true } else ev?.keyCode == KeyEvent.KEYCODE_ENTER
@@ -94,11 +96,19 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
             gravity = Gravity.CENTER
             contentDescription = context.getString(R.string.search_clear)
             visibility = GONE
-            layoutParams = FrameLayout.LayoutParams(dpi(52f), dpi(52f), Gravity.END)
+            layoutParams = FrameLayout.LayoutParams(dpi(52f), dpi(52f), Gravity.END).apply { marginEnd = dpi(48f) }
             setOnClickListener { field.setText("") } // clearing keeps search open and the keyboard up
         }
         bar.addView(field)
         bar.addView(clear)
+        val more = android.widget.ImageView(context).apply {
+            setImageResource(R.drawable.ic_more)
+            contentDescription = context.getString(R.string.search_more_options)
+            setPadding(dpi(12f), dpi(14f), dpi(12f), dpi(14f))
+            layoutParams = FrameLayout.LayoutParams(dpi(48f), dpi(52f), Gravity.END)
+            setOnClickListener { onMore(it) }
+        }
+        bar.addView(more)
         addView(bar)
     }
 
