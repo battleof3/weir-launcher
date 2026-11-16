@@ -47,7 +47,6 @@ interface SearchActions {
     fun onPermissionLong(s: Section, v: View)
     fun onSetting(e: SettingsEntry)
     fun onSms(h: MessageHit)
-    fun onAddress(url: String)
     fun onWeb(q: String)
     /** Supplies the photo bitmap if cached, else starts loading and calls [done] on the main thread. */
     fun photo(uri: String?, done: () -> Unit): android.graphics.Bitmap?
@@ -86,7 +85,6 @@ class SearchAdapter(
         is SearchItem.Permission -> "perm/" + i.section
         is SearchItem.Setting -> "s/" + i.entry.title + "/" + i.entry.key
         is SearchItem.Sms -> "sms/" + i.hit.id
-        is SearchItem.AddressRow -> "addr"
         is SearchItem.WebRow -> "web"
     }
 
@@ -94,19 +92,18 @@ class SearchAdapter(
         is SearchItem.Result -> i.entry.label + "|" + i.subtitle
         is SearchItem.Message -> i.text
         is SearchItem.StoreAction -> i.query
-        is SearchItem.Contact -> i.hit.name + i.hit.hasNumber + i.hit.photoUri
+        is SearchItem.Contact -> i.hit.name + i.hit.hasNumber + i.hit.photoUri + i.enterTarget
         is SearchItem.ShowMore -> i.extra.toString()
-        is SearchItem.Setting -> i.entry.screenTitle.orEmpty()
-        is SearchItem.Sms -> i.hit.body + i.hit.date
-        is SearchItem.AddressRow -> i.url
-        is SearchItem.WebRow -> i.query + i.engine + i.enterTarget
+        is SearchItem.Setting -> i.entry.screenTitle.orEmpty() + i.enterTarget
+        is SearchItem.Sms -> i.hit.body + i.hit.date + i.enterTarget
+        is SearchItem.WebRow -> i.query + i.target + i.enterTarget
         else -> ""
     }
 
     override fun getItemCount() = items.size
     override fun getItemViewType(i: Int) = when (items[i]) {
         is SearchItem.Result -> T_APP
-        is SearchItem.Message -> T_MSG
+        is SearchItem.Message -> T_SIMPLE
         is SearchItem.StoreAction -> T_SIMPLE
         is SearchItem.Header -> T_HEADER
         is SearchItem.Contact -> T_CONTACT
@@ -149,7 +146,12 @@ class SearchAdapter(
                 v.setOnClickListener { _ -> act.onApp(it.entry, v) }
                 v.setOnLongClickListener { _ -> act.onAppLong(it.entry, v); true }
             }
-            is SearchItem.Message -> (h.itemView as TextView).text = it.text
+            is SearchItem.Message -> {
+                // Same row height and title column as every other row (visual fix): blank icon column, dim text, not clickable.
+                val v = (h as RowHolder).row
+                v.bindCustom(it.text, null, android.graphics.drawable.ColorDrawable(Color.TRANSPARENT), null)
+                v.setOnClickListener(null); v.setOnLongClickListener(null); v.isClickable = false; v.isLongClickable = false
+            }
             is SearchItem.StoreAction -> simple(h, ctx.getDrawable(R.drawable.ic_store)!!,
                 ctx.getString(R.string.search_store, it.query), null) { act.onStore(it.query) }
             is SearchItem.Header -> (h.itemView as TextView).setText(when (it.section) {
@@ -158,15 +160,14 @@ class SearchAdapter(
                 Section.MESSAGES -> R.string.search_section_messages
                 Section.WEB -> R.string.search_section_web
             })
-            is SearchItem.Contact -> (h.itemView as ContactRow).bind(it.hit, act)
-            is SearchItem.Sms -> (h.itemView as SmsRow).bind(it.hit, act)
+            is SearchItem.Contact -> (h.itemView as ContactRow).bind(it.hit, act, it.enterTarget)
+            is SearchItem.Sms -> (h.itemView as SmsRow).bind(it.hit, act, it.enterTarget)
             is SearchItem.Setting -> simple(h, ctx.getDrawable(R.drawable.ic_settings)!!, it.entry.title,
-                it.entry.screenTitle ?: ctx.getString(R.string.search_settings_subtitle)) { act.onSetting(it.entry) }
-            is SearchItem.AddressRow -> simple(h, ctx.getDrawable(R.drawable.ic_link)!!,
-                ctx.getString(R.string.search_web_open, it.url.substringAfter("://")), it.url) { act.onAddress(it.url) }
+                (it.entry.screenTitle ?: ctx.getString(R.string.search_settings_subtitle)).let { s ->
+                    if (it.enterTarget) s + " \u00b7 " + ctx.getString(R.string.search_enter_hint) else s }) { act.onSetting(it.entry) }
             is SearchItem.WebRow -> simple(h, ctx.getDrawable(R.drawable.ic_web)!!,
                 ctx.getString(R.string.search_web_row, it.query),
-                if (it.enterTarget) ctx.getString(R.string.search_hint_enter, it.engine.label) else it.engine.label) { act.onWeb(it.query) }
+                if (it.enterTarget) ctx.getString(R.string.search_hint_enter, it.target) else it.target) { act.onWeb(it.query) }
             is SearchItem.ShowMore -> simple(h, ctx.getDrawable(R.drawable.ic_dot_chevron)!!,
                 ctx.getString(R.string.search_show_more, it.extra), null) { act.onShowMore() }
             is SearchItem.Permission -> {
@@ -216,6 +217,7 @@ private fun ripple(ctx: Context) =
 class ContactRow(context: Context) : LinearLayout(context) {
     private val photo = ImageView(context)
     private val name = TextView(context)
+    private val hint = TextView(context)
     private val call = ImageView(context)
     private val msg = ImageView(context)
     private var bound: ContactHit? = null
@@ -235,7 +237,11 @@ class ContactRow(context: Context) : LinearLayout(context) {
             textSize = 16f; setTextColor(Color.WHITE); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             setShadowLayer(context.dp(4f), 0f, context.dp(1f), 0xCC000000.toInt())
         }
-        addView(name, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dpi(12f) }) // title at 70 dp
+        val col = LinearLayout(context).apply { orientation = VERTICAL }
+        col.addView(name)
+        hint.apply { textSize = 12f; setTextColor(context.getColor(R.color.accent)); maxLines = 1; visibility = GONE; text = context.getString(R.string.search_enter_hint) }
+        col.addView(hint)
+        addView(col, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dpi(12f) }) // title at 70 dp
         for ((b, res, desc) in listOf(Triple(call, R.drawable.ic_call, R.string.search_call), Triple(msg, R.drawable.ic_message, R.string.search_message))) {
             b.setImageResource(res)
             b.contentDescription = context.getString(desc)
@@ -246,8 +252,9 @@ class ContactRow(context: Context) : LinearLayout(context) {
         }
     }
 
-    fun bind(h: ContactHit, act: SearchActions) {
+    fun bind(h: ContactHit, act: SearchActions, enterTarget: Boolean = false) {
         bound = h
+        hint.visibility = if (enterTarget) VISIBLE else GONE
         val label = h.name.ifBlank { context.getString(R.string.search_unnamed_contact) }
         name.text = label
         contentDescription = label
@@ -288,6 +295,7 @@ class SmsRow(context: Context) : LinearLayout(context) {
     private val icon = ImageView(context)
     private val top = TextView(context)
     private val snippet = TextView(context)
+    private val hint = TextView(context)
 
     init {
         orientation = HORIZONTAL
@@ -302,11 +310,13 @@ class SmsRow(context: Context) : LinearLayout(context) {
         val col = LinearLayout(context).apply { orientation = VERTICAL }
         top.apply { textSize = 15f; setTextColor(Color.WHITE); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         snippet.apply { textSize = 13f; setTextColor(context.getColor(R.color.on_surface_dim)); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-        col.addView(top); col.addView(snippet)
+        hint.apply { textSize = 12f; setTextColor(context.getColor(R.color.accent)); maxLines = 1; visibility = GONE; text = context.getString(R.string.search_enter_hint) }
+        col.addView(top); col.addView(snippet); col.addView(hint)
         addView(col, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dpi(9f) }) // title at 70 dp
     }
 
-    fun bind(h: MessageHit, act: SearchActions) {
+    fun bind(h: MessageHit, act: SearchActions, enterTarget: Boolean = false) {
+        hint.visibility = if (enterTarget) VISIBLE else GONE
         val who = act.senderName(h.address)
         val whenText = DateUtils.getRelativeTimeSpanString(h.date, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS,
             DateUtils.FORMAT_ABBREV_RELATIVE)

@@ -65,7 +65,9 @@ class SearchController(
     private var lastApps: List<SearchItem.Result> = emptyList()
     private var lastText = ""
     private var active = false
-    private var browserOk = false
+    private var webOk = false
+    private var webLabel = ""
+    private var requesting = false
 
     fun attach(adapter: SearchAdapter, panel: SearchPanel) { this.adapter = adapter; this.panel = panel }
 
@@ -75,8 +77,9 @@ class SearchController(
         active = true
         state.reset()
         settingsSearch.refreshDeveloperFlag() // §3.5: checked at every search open
-        browserOk = web.available()
+        refreshWeb()
         storeOk = storeIntent("x").resolveActivity(ctx.packageManager) != null
+        PermissionRules.forgetAfterPermissionChange(ctx, prefs)
         messages.newSearch()
         activity.lifecycleScope.launch(Dispatchers.Default) { settingsSearch.preload() }
     }
@@ -88,7 +91,13 @@ class SearchController(
     }
 
     /** Back from the permission details screen or from settings: recompute everything for the current text. */
-    fun onResume() { if (active) refresh(lastText) }
+    fun onResume() { if (active) { refreshWeb(); refresh(lastText) } }
+
+    /** Does anything handle the web-search action, and what is the target called (C07.2). */
+    private fun refreshWeb() {
+        webOk = web.available()
+        webLabel = web.targetLabel(app.settings.current().webTarget, ctx.getString(R.string.search_web_target_any))
+    }
 
     // ------------------------------------------------------------------ results
 
@@ -116,7 +125,7 @@ class SearchController(
         lastApps = computeApps(text)
         val gen = state.begin(text) { settingsSearch.stillMatches(text.trim(), it) }
         jobs.values.forEach { it.cancel() }; jobs.clear()
-        if (!hasPermission(Manifest.permission.READ_CONTACTS)) prefs.edit().remove(Manifest.permission.READ_CONTACTS).apply()
+        if (hasPermission(Manifest.permission.READ_CONTACTS)) PermissionRules.clearAsked(prefs, Manifest.permission.READ_CONTACTS)
         render()
         panel.results.scrollToPosition(0)
         val q = text.trim()
@@ -125,7 +134,7 @@ class SearchController(
 
         if (settings.searchSettings) {
             jobs[Section.SETTINGS] = activity.lifecycleScope.launch(Dispatchers.Default) {
-                val rows = try { settingsSearch.search(q) } catch (e: Exception) { emptyList() }
+                val rows = try { settingsSearch.search(q, settings.density.settings) } catch (e: Exception) { emptyList() }
                 withContext(Dispatchers.Main) { if (state.deliverSettings(gen, SectionData(q, rows))) render() }
             }
         } else state.clearSection(Section.SETTINGS)
@@ -133,6 +142,11 @@ class SearchController(
         if (settings.searchContacts) {
             if (!contacts.hasPermission()) {
                 state.deliverContacts(gen, SectionData(q, emptyList(), permissionMissing = true)); render()
+                // C07.4: the first time a search could show contacts the launcher asks, once, on its own.
+                if (!app.settings.contactsPermissionAsked && !requesting) {
+                    app.settings.contactsPermissionAsked = true
+                    askPermission(Manifest.permission.READ_CONTACTS) { granted -> if (granted) refresh(lastText) }
+                }
             } else {
                 jobs[Section.CONTACTS] = activity.lifecycleScope.launch(Dispatchers.IO) {
                     delay(DEBOUNCE_MS)
@@ -149,7 +163,7 @@ class SearchController(
                 jobs[Section.MESSAGES] = activity.lifecycleScope.launch(Dispatchers.IO) {
                     delay(DEBOUNCE_MS)
                     messages.newSearch()
-                    val rows = messages.search(q)
+                    val rows = messages.search(q, settings.density.messages)
                     // Resolve sender names here so binding rows never touches the provider on the main thread.
                     rows.forEach { messages.senderName(it.address) }
                     withContext(Dispatchers.Main) { if (state.deliverMessages(gen, SectionData(q, rows))) render() }
@@ -164,8 +178,8 @@ class SearchController(
             text = lastText, apps = lastApps,
             contactsOn = s.searchContacts, settingsOn = s.searchSettings,
             messagesOn = BuildConfig.SMS_SEARCH && s.searchMessages,
-            engine = s.webEngine, browserAvailable = browserOk,
-            storeAvailable = storeOk,
+            webRowShown = s.webSearchRow && webOk, webTarget = webLabel,
+            storeAvailable = storeOk && s.appStoreRow, density = s.density,
             contacts = state.contacts, settings = state.settings, messages = state.messages,
             contactsExpanded = state.contactsExpanded, noAppsText = ctx.getString(R.string.search_no_results),
         )))
@@ -176,7 +190,10 @@ class SearchController(
 
     // ------------------------------------------------------------------ Enter
 
-    /** Enter: the top app result of the current text, else the web search, else nothing (spec 07 §6.1). */
+    /**
+     * Enter (spec 07 §6.1 as amended by C07.1): the top app result; with no app results, the row that carries the Enter hint
+     * (first contact, setting, message or web row shown); else nothing. Never waits for slower sections.
+     */
     fun go() {
         if (!active || panel.field.text.isBlank()) return
         val text = panel.field.text.toString()
@@ -186,8 +203,16 @@ class SearchController(
             host.launchApp(apps[0].entry, v)
             return
         }
-        val engine = app.settings.current().webEngine
-        if (engine != WebEngine.OFF && browserOk) onWeb(text.trim())
+        val items = adapter.items
+        val target = SearchLayout.enterTarget(items) ?: return
+        val view = panel.results.findViewHolderForAdapterPosition(items.indexOf(target))?.itemView ?: panel.rootView
+        when (target) {
+            is SearchItem.Contact -> onContact(target.hit, view)
+            is SearchItem.Setting -> onSetting(target.entry)
+            is SearchItem.Sms -> onSms(target.hit)
+            is SearchItem.WebRow -> onWeb(target.query)
+            else -> Unit
+        }
     }
 
     // ------------------------------------------------------------------ SearchActions
@@ -202,14 +227,7 @@ class SearchController(
     }
 
     override fun onWeb(q: String) {
-        val url = app.settings.current().webEngine.urlFor(q) ?: return
-        openUrl(url)
-    }
-
-    override fun onAddress(url: String) = openUrl(url)
-
-    private fun openUrl(url: String) {
-        if (web.open(url)) host.opened(false) else toast(R.string.action_failed)
+        if (web.search(q, app.settings.current().webTarget)) host.opened(false) else toast(R.string.action_failed)
     }
 
     override fun onSetting(e: SettingsEntry) {
@@ -250,8 +268,24 @@ class SearchController(
             .setItems(labels.toTypedArray()) { _, i -> acts[i]() }.show()
     }
 
+    /**
+     * C07.3: places the call directly. The call permission is asked on the first tap (search stays open); denied: the
+     * dialer with the number filled in; refused permanently: the dialer without asking.
+     */
     override fun onCall(h: ContactHit, v: View) = withNumber(h) { n ->
-        startQuiet(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", n, null)))
+        val tel = Uri.fromParts("tel", n, null)
+        fun dial() = startQuiet(Intent(Intent.ACTION_DIAL, tel))
+        fun place() {
+            try { ctx.startActivity(Intent(Intent.ACTION_CALL, tel).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); host.opened(false) }
+            catch (e: SecurityException) { dial() } catch (e: Exception) { toast(R.string.action_failed) }
+        }
+        val perm = Manifest.permission.CALL_PHONE
+        when {
+            hasPermission(perm) -> place()
+            PermissionRules.permanentlyRefused(PermissionRules.asked(prefs, perm), activity.shouldShowRequestPermissionRationale(perm)) -> dial()
+            requesting -> Unit
+            else -> askPermission(perm) { granted -> if (granted) place() else dial() }
+        }
     }
 
     override fun onMessage(h: ContactHit, v: View) = withNumber(h) { n ->
@@ -298,26 +332,36 @@ class SearchController(
 
     private fun hasPermission(p: String) = ctx.checkSelfPermission(p) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
-    override fun onPermission(s: Section) {
-        val perm = if (s == Section.CONTACTS) Manifest.permission.READ_CONTACTS else Manifest.permission.READ_SMS
-        if (prefs.getBoolean(perm, false)) { openDetails(); return } // refused permanently before
+    /** Asks the platform; remembers that we asked so a later "no dialog any more" state can be told from "never asked". */
+    private fun askPermission(perm: String, onResult: (Boolean) -> Unit) {
+        requesting = true
         val t0 = SystemClock.uptimeMillis()
         host.requestPermission(perm) { granted ->
-            if (granted) {
-                prefs.edit().remove(perm).apply()
-                refresh(lastText) // the permission row is replaced by matching rows without retyping
-            } else if (!activity.shouldShowRequestPermissionRationale(perm)) {
-                prefs.edit().putBoolean(perm, true).apply()
-                // No dialog was shown (it was answered instantly): go to the details screen right away.
-                if (SystemClock.uptimeMillis() - t0 < INSTANT_MS) openDetails()
-            }
+            requesting = false
+            if (granted) PermissionRules.clearAsked(prefs, perm) else PermissionRules.markAsked(prefs, perm)
+            // Safety net: a "denied" that came back at once without a dialog and with no rationale is a permanent refusal.
+            instantDenied = !granted && SystemClock.uptimeMillis() - t0 < INSTANT_MS && !activity.shouldShowRequestPermissionRationale(perm)
+            onResult(granted)
+        }
+    }
+    private var instantDenied = false
+
+    /** Tap on a permission row (§2.2, §4.2): the system dialog, or at once the launcher's App info after a permanent refusal. */
+    override fun onPermission(s: Section) {
+        val perm = if (s == Section.CONTACTS) Manifest.permission.READ_CONTACTS else Manifest.permission.READ_SMS
+        if (requesting) return
+        // Remembered as refused permanently: the platform answers at once without a dialog, and the same tap goes to App info
+        // (the answer is recognised by its speed). If the platform state was reset from outside, the dialog simply shows.
+        askPermission(perm) { granted ->
+            if (granted) refresh(lastText) // the permission row is replaced by matching rows without retyping
+            else if (instantDenied) openDetails()
         }
     }
 
     private fun openDetails() {
         try {
             ctx.startActivity(Intent(SysSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) // a stale sub-page from an earlier visit must not show
         } catch (e: Exception) { toast(R.string.action_failed) }
     }
 
@@ -333,6 +377,6 @@ class SearchController(
 
     private companion object {
         const val DEBOUNCE_MS = 150L
-        const val INSTANT_MS = 350L
+        const val INSTANT_MS = 700L
     }
 }

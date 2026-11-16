@@ -6,7 +6,6 @@ import dev.cleanroom.launcher.list.DAY_MS
 import dev.cleanroom.launcher.model.AppEntry
 import dev.cleanroom.launcher.model.EntryKey
 import dev.cleanroom.launcher.search.SearchLaunch
-import dev.cleanroom.launcher.search.WebEngine
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -152,8 +151,6 @@ data class Settings(
     val searchContacts: Boolean = true,
     val searchSettings: Boolean = true,
     val searchMessages: Boolean = false,
-    /** Search-worker removes this (C07.2: no engine setting); kept only so the old code compiles until then. */
-    val webEngine: WebEngine = WebEngine.DUCKDUCKGO,
     /** C07.2 */
     val webSearchRow: Boolean = true,
     val webTarget: WebTarget = WebTarget.BROWSER,
@@ -191,7 +188,6 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         prefs.getBoolean(K_CONTACTS, true),
         prefs.getBoolean(K_SETTINGS_SEARCH, true),
         prefs.getBoolean(K_SMS, false),
-        WebEngine.fromId(prefs.getString(K_WEB, null)),
         prefs.getBoolean(K_WEB_ROW, true),
         WebTarget.fromId(prefs.getString(K_WEB_TARGET, null)),
         prefs.getBoolean(K_STORE_ROW, true),
@@ -225,7 +221,6 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
             .putBoolean(K_CONTACTS, n.searchContacts)
             .putBoolean(K_SETTINGS_SEARCH, n.searchSettings)
             .putBoolean(K_SMS, n.searchMessages)
-            .putString(K_WEB, n.webEngine.id)
             .putBoolean(K_LAST_MSGS, n.showLastMessages)
             .apply()
     }
@@ -268,7 +263,6 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         const val K_DENSITY = "result_density"
         const val K_SETTINGS_SEARCH = "search_settings"
         const val K_SMS = "search_messages"
-        const val K_WEB = "web_engine"
         const val K_LAST_MSGS = "notif_last_messages"
     }
 }

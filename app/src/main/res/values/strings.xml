@@ -238,4 +238,6 @@
     <string name="a11y_notif_action">%1$s</string>
     <string name="a11y_notif_progress">Progress %1$d percent</string>
     <string name="a11y_notif_progress_unknown">In progress</string>
+    <!-- r5-search -->
+    <string name="search_web_target_any">Web</string>
 </resources>

@@ -134,7 +134,7 @@ Dated entries for choices where the spec left room. Criterion numbers refer to t
 - 07 §3.6: entries matching only via their summary are shown.
 - 07 §4.1: SMS search is a build switch (`-PnoSms` removes READ_SMS and hides the setting).
 - Slower sources debounce 150 ms; settings search is immediate. With matching apps no optional app-store row at the end.
-- Permission "refused permanently": an instant answer without rationale goes to app details; else the next tap does.
+- Permission "refused permanently" (replaced in round 5): see the round 5 search decisions: asked flag plus no rationale means refused permanently, the next tap goes to app details (contacts, messages) or the dialer (call) without asking.
 - Notification hint: one-time, on Home, never returns once dismissed or acted on (06 §1 item 7 choice).
 
 ## 2026-11-16 Round 2 – task 001 and cross-cutting
