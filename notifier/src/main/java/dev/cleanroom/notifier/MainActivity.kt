@@ -43,7 +43,7 @@ class MainActivity : Activity() {
         btn("Cancel all", cmd("cmd" to "cancelall"))
         setContentView(ScrollView(this).apply { addView(col) })
 
-        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         Notifier.ensureChannels(this)
         handle(intent)
