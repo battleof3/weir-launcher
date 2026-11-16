@@ -35,10 +35,6 @@ class SettingsActivity : ComponentActivity() {
     /** Set while the user is in the system's notification-access screen after turning the feature on (06 §1). */
     private var awaitingAccess = false
 
-    private var accessStartedAt = 0L
-    private val accessScreen = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        NotificationAccess.fallbackIfClosedAtOnce(this, accessStartedAt)
-    }
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { render() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -118,10 +114,14 @@ class SettingsActivity : ComponentActivity() {
             else { explainNotificationAccess(); false } // the switch stays off until access is really granted (06 §1.3)
         }
         if (s.notificationsOn && (application as LauncherApp).notifications.broken.value) {
-            row(R.string.setting_notif_broken, null) { accessStartedAt = NotificationAccess.openAccessScreen(this, accessScreen) }
+            row(R.string.setting_notif_broken, null) { NotificationAccess.openAccessScreen(this, checkListener = true) }
         }
         switchRow(R.string.setting_notif_hide, R.string.setting_notif_hide_note, s.hideNotificationText) { on ->
             store.update { it.copy(hideNotificationText = on) }
+        }
+
+        switchRow(R.string.setting_notif_last, R.string.setting_notif_last_note, s.showLastMessages) { on ->
+            store.update { it.copy(showLastMessages = on) }
         }
 
         group(R.string.group_search)
@@ -158,7 +158,7 @@ class SettingsActivity : ComponentActivity() {
             .setMessage(R.string.notif_explain_message)
             .setPositiveButton(R.string.notif_explain_continue) { _, _ ->
                 awaitingAccess = true
-                accessStartedAt = NotificationAccess.openAccessScreen(this, accessScreen)
+                NotificationAccess.openAccessScreen(this, checkListener = true)
             }
             .setNeutralButton(R.string.notif_explain_details) { _, _ -> NotificationAccess.openAppDetails(this) }
             .setNegativeButton(android.R.string.cancel, null)

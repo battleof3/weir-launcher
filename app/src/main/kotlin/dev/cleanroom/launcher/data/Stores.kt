@@ -126,6 +126,8 @@ data class Settings(
     val searchSettings: Boolean = true,
     val searchMessages: Boolean = false,
     val webEngine: WebEngine = WebEngine.DUCKDUCKGO,
+    /** 06 §7 optional extra: last messages of conversations in the panel. Off by default (answer 004 item 3). */
+    val showLastMessages: Boolean = false,
 )
 
 class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispatcher) {
@@ -150,6 +152,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         prefs.getBoolean(K_SETTINGS_SEARCH, true),
         prefs.getBoolean(K_SMS, false),
         WebEngine.fromId(prefs.getString(K_WEB, null)),
+        prefs.getBoolean(K_LAST_MSGS, false),
     )
 
     /** Synchronous read for the settings screen, which is allowed to wait for its own small prefs file. */
@@ -170,6 +173,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
             .putBoolean(K_SETTINGS_SEARCH, n.searchSettings)
             .putBoolean(K_SMS, n.searchMessages)
             .putString(K_WEB, n.webEngine.id)
+            .putBoolean(K_LAST_MSGS, n.showLastMessages)
             .apply()
     }
 
@@ -196,5 +200,6 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         const val K_SETTINGS_SEARCH = "search_settings"
         const val K_SMS = "search_messages"
         const val K_WEB = "web_engine"
+        const val K_LAST_MSGS = "notif_last_messages"
     }
 }

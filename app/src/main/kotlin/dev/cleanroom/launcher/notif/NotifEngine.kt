@@ -70,6 +70,20 @@ data class PreviewInfo(
 /** One line of the panel. [grouped] rows of one group are adjacent. */
 data class PanelEntry(val n: NotifData, val grouped: Boolean)
 
+/** What a panel entry shows below its title (spec 06 §7 item 3, answer 004 item 3). */
+object PanelText {
+    /**
+     * Normally the notification's own text. With [showLastMessages] (optional setting, off by default) a conversation
+     * lists its last three messages, each with its sender. Ordering of entries is not affected by this.
+     */
+    fun body(n: NotifData, showLastMessages: Boolean): String? {
+        if (showLastMessages && n.conversation && n.messages.size > 1) {
+            return n.messages.takeLast(3).joinToString("\n") { m -> if (m.sender.isNullOrBlank()) m.text else "${m.sender}: ${m.text}" }
+        }
+        return n.longText ?: n.text
+    }
+}
+
 /** Keys to cancel in the system, and keys to drop from the launcher's own view immediately (§8). */
 data class DismissPlan(val cancel: List<String>, val drop: Set<String>)
 

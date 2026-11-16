@@ -32,6 +32,7 @@ import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.notif.AppId
 import dev.cleanroom.launcher.notif.NotificationStore
 import dev.cleanroom.launcher.notif.PanelEntry
+import dev.cleanroom.launcher.notif.PanelText
 import dev.cleanroom.launcher.notif.RelativeTime
 import kotlin.math.max
 import kotlin.math.min
@@ -43,6 +44,8 @@ import kotlin.math.min
 @SuppressLint("ViewConstructor")
 class NotificationPanel(context: Context, private val store: NotificationStore) : FrameLayout(context) {
     var onClose: () -> Unit = {}
+    /** Optional setting: list the last messages of conversations. Read whenever an entry is bound (panel built at open). */
+    var showLastMessages: () -> Boolean = { false }
     /** Called after a notification was opened, so that the host can note that the launcher is being left. */
     var onOpened: () -> Unit = {}
 
@@ -238,10 +241,7 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
             dismissable = n.dismissable
             setPadding(dpi(if (grouped) 28f else 18f), dpi(10f), dpi(18f), dpi(10f))
             head.text = n.title?.takeIf { it.isNotBlank() } ?: n.text ?: ""
-            val msgs = if (n.conversation && n.messages.size > 1)
-                n.messages.takeLast(3).joinToString("\n") { m -> if (m.sender.isNullOrBlank()) m.text else "${m.sender}: ${m.text}" }
-            else null
-            val text = msgs ?: n.longText ?: n.text
+            val text = PanelText.body(n, showLastMessages())
             body.text = text
             body.visibility = if (text.isNullOrBlank() || (n.title.isNullOrBlank() && text == head.text)) GONE else VISIBLE
             time.visibility = if (n.showWhen) VISIBLE else GONE

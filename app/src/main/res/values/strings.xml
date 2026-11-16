@@ -73,6 +73,8 @@
     <string name="setting_notif_note">Previews on favourites and in the app list. Notification text stays on this device.</string>
     <string name="setting_notif_hide">Hide notification text</string>
     <string name="setting_notif_hide_note">Rows show only that an app has notifications; the panel still shows everything.</string>
+    <string name="setting_notif_last">Show last messages of conversations in the panel</string>
+    <string name="setting_notif_last_note">In the notification panel, a conversation lists its last three messages instead of only the latest. Off: it is listed like any other notification.</string>
     <string name="setting_notif_broken">Notifications are not reaching the launcher. Tap to open notification access.</string>
     <string name="notif_explain_title">Show notifications here?</string>
     <string name="notif_explain_message">The launcher can show a short preview of each app\u2019s notifications on its row, and let you open or dismiss them without the shade.\n\nNotification text stays on this device: it is kept in memory only and never saved or sent anywhere.\n\nThe next screen is a system screen where you allow notification access for this launcher. On Android 13 and later, an app installed outside a store may be blocked from this until you open its system details page, choose the \u22ee menu and allow restricted settings.</string>

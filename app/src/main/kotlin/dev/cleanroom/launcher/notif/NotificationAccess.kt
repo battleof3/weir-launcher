@@ -1,15 +1,14 @@
 package dev.cleanroom.launcher.notif
 
 import android.app.Activity
-import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.service.notification.NotificationListenerService
 import android.net.Uri
 import android.os.Build
-import android.os.SystemClock
 import android.provider.Settings
-import androidx.activity.result.ActivityResultLauncher
 import androidx.core.app.NotificationManagerCompat
 
 /** Notification-access helpers for the settings flow (spec 06 §1). */
@@ -18,35 +17,35 @@ object NotificationAccess {
 
     fun isGranted(ctx: Context) = NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
 
-    /** Detail screens that finish sooner than this after being opened count as "could not be opened" (06 §1.3). */
-    const val DETAIL_MIN_LIFETIME_MS = 2500L
-
     private fun detailIntent(ctx: Context) = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
         .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, component(ctx).flattenToString())
 
     /**
-     * Opens the listener's detail screen (Android 11+), else the general access list (06 §1.3). Falls back to the list
-     * when the detail screen cannot be started (not found, refused) and, with [launcher], also when it closes at
-     * once (the system does that when the listener component is unusable): see [fallbackIfClosedAtOnce].
-     * Returns the start time to hand to [fallbackIfClosedAtOnce].
+     * True when the platform can bind our listener service: the component is enabled and resolvable. The system's detail
+     * screen closes at once for a listener it cannot use, so then the general list is the better place to send the user.
      */
-    fun openAccessScreen(a: Activity, launcher: ActivityResultLauncher<Intent>? = null): Long {
-        val t = SystemClock.elapsedRealtime()
-        if (Build.VERSION.SDK_INT >= 30) {
-            try {
-                if (launcher != null) launcher.launch(detailIntent(a)) else a.startActivity(detailIntent(a))
-                return t
-            } catch (_: ActivityNotFoundException) {
-            } catch (_: SecurityException) {
-            } catch (_: Exception) { }
+    fun listenerUsable(ctx: Context): Boolean = try {
+        val c = component(ctx)
+        val setting = ctx.packageManager.getComponentEnabledSetting(c)
+        val disabled = setting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED ||
+            setting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER ||
+            setting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED
+        !disabled && ctx.packageManager.queryIntentServices(
+            Intent(NotificationListenerService.SERVICE_INTERFACE).setComponent(c), 0).isNotEmpty()
+    } catch (_: Exception) { true }
+
+    /**
+     * Opens the listener's detail screen (Android 11+), else the general access list (06 §1.3). The list is used when
+     * the detail screen cannot be started (not found, refused) or, with [checkListener] (the health row), when the
+     * listener component is not usable. It is decided beforehand: what the user does on the detail screen (a quick Back
+     * to decline, for instance) never leads to a second screen.
+     */
+    fun openAccessScreen(a: Activity, checkListener: Boolean = false) {
+        if (Build.VERSION.SDK_INT >= 30 && !(checkListener && !listenerUsable(a))) {
+            try { a.startActivity(detailIntent(a)); return }
+            catch (_: Exception) { }
         }
         openList(a)
-        return t
-    }
-
-    /** Call from the result callback of the detail screen: if it ended within [DETAIL_MIN_LIFETIME_MS], open the list. */
-    fun fallbackIfClosedAtOnce(a: Activity, startedAt: Long) {
-        if (SystemClock.elapsedRealtime() - startedAt < DETAIL_MIN_LIFETIME_MS) openList(a)
     }
 
     private fun openList(a: Activity) {
