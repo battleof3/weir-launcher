@@ -36,21 +36,54 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
     /** Edge of the bitmaps in pixels (large enough for the 36 dp button icon and the 44 dp menu icon). */
     private val size = (density * 48).toInt()
 
-    fun cached(a: DotAction): DotResolved? = cache[a.id]
+    /** Ids resolved in this process; a face read from disk is used at once but re-resolved once (the app may have changed). */
+    private val fresh = ConcurrentHashMap.newKeySet<String>()
+    private val faceDir = java.io.File(context.cacheDir, "dot-faces")
+
+    /** The resolved look: from memory or, right after a process start, from the copy saved on disk (no waiting for app lists). */
+    fun cached(a: DotAction): DotResolved? = cache[a.id] ?: readFace(a.id)?.also { cache.putIfAbsent(a.id, it) }
 
     fun invalidate(pkg: String) {
-        if (pkg == "*") { cache.clear(); return }
-        for (k in cache.keys.toList()) if (k.contains("/$pkg/")) cache.remove(k) // ids: app:serial/pkg/Class, shortcut:serial/pkg/id
+        // The old look stays on the button until the re-resolve replaces it (never a flash of the not-set-up symbol).
+        if (pkg == "*") { fresh.clear(); return }
+        for (k in cache.keys.toList()) if (k.contains("/$pkg/")) fresh.remove(k) // ids: app:serial/pkg/Class, shortcut:serial/pkg/id
     }
+
+    private fun faceFile(id: String) = java.io.File(faceDir, java.security.MessageDigest.getInstance("SHA-1")
+        .digest(id.toByteArray()).joinToString("") { "%02x".format(it) })
+
+    private fun png(b: Bitmap): ByteArray = java.io.ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+
+    private fun writeFace(id: String, r: DotResolved) {
+        try {
+            faceDir.mkdirs()
+            java.io.DataOutputStream(faceFile(id).outputStream().buffered()).use { o ->
+                o.writeUTF(r.name); o.writeUTF(r.spoken); o.writeBoolean(r.mono); o.writeBoolean(r.listMono)
+                val b = png(r.button); o.writeInt(b.size); o.write(b)
+                val l = if (r.list === r.button) ByteArray(0) else png(r.list); o.writeInt(l.size); o.write(l)
+            }
+        } catch (e: Exception) { /* best effort */ }
+    }
+
+    private fun readFace(id: String): DotResolved? = try {
+        val f = faceFile(id)
+        if (!f.exists()) null else java.io.DataInputStream(f.inputStream().buffered()).use { i ->
+            val name = i.readUTF(); val spoken = i.readUTF(); val mono = i.readBoolean(); val listMono = i.readBoolean()
+            fun bmp(): Bitmap? { val n = i.readInt(); if (n == 0) return null; val d = ByteArray(n); i.readFully(d); return android.graphics.BitmapFactory.decodeByteArray(d, 0, n) }
+            val b = bmp()
+            val l = bmp()
+            if (b == null) null else DotResolved(name, spoken, b, mono, l ?: b, listMono)
+        }
+    } catch (e: Exception) { null }
 
     /** Resolves in the background; [done] runs on the main thread. */
     fun load(a: DotAction, entries: Map<EntryKey, AppEntry>, done: (DotResolved) -> Unit) {
-        cache[a.id]?.let { done(it); return }
+        if (a.id in fresh) cache[a.id]?.let { done(it); return }
         app.scope.launch {
             val real = withContext(Dispatchers.IO) { try { resolve(a, entries) } catch (e: Exception) { null } }
             // A placeholder is shown but not cached, so the next refresh (entries loaded after a cold start) tries again.
-            if (real != null) cache[a.id] = real
-            done(real ?: fallback(a))
+            if (real != null) { cache[a.id] = real; fresh.add(a.id); withContext(Dispatchers.IO) { writeFace(a.id, real) } }
+            done(real ?: cache[a.id] ?: fallback(a))
         }
     }
 
@@ -85,13 +118,14 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
     private fun resolve(a: DotAction, entries: Map<EntryKey, AppEntry>): DotResolved? = when (a) {
         is DotAction.Builtin -> builtin(a)
         is DotAction.App -> {
-            val e = entries[EntryKey(a.component, a.serial)]
+            val e = entries[EntryKey(a.component, a.serial)] ?: app.repo.resolveDirect(a.component, a.serial)
             if (e == null) null else forEntry(e, e.label, context.getString(R.string.dot_open_app, workLabel(e.label, e.isWork)))
         }
         is DotAction.Shortcut -> {
             val si = shortcuts.find(a.packageName, a.shortcutId, a.serial)
             val name = si?.shortLabel?.toString() ?: a.shortcutId
             val host = entries.values.firstOrNull { it.packageName == a.packageName && it.key.serial == a.serial }
+                ?: app.repo.resolveHostDirect(a.packageName, a.serial)
             val own = si?.let { shortcuts.icon(it) }?.let { toBitmap(it, size) }
             val hostRes = host?.let { forEntry(it, name, name) }
             val spoken = if (host != null) workLabel(name, host.isWork) else name

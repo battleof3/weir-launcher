@@ -324,6 +324,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         root.addView(scrubber, FrameLayout.LayoutParams(dpi(200f), -1, Gravity.END))
         dot = DotController(dotHome, app)
         dot.attach(root)
+        root.viewTreeObserver.addOnGlobalLayoutListener { applyModalA11y() }
 
         notifPanel = NotificationPanel(this, app.notifications).apply {
             onOpened = { awayFromHome = true }
@@ -401,12 +402,44 @@ class HomeActivity : ComponentActivity(), SearchHost {
             if (!listShown) fadeInHome()
         }
         homeLayer.visibility = if (homeVisible) View.VISIBLE else View.INVISIBLE
-        homeLayer.importantForAccessibility =
-            if (homeVisible) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        homeA11yVisible = homeVisible
+        applyModalA11y()
         updateBarAppearance()
         refreshDot()
         updateHint()
         warmList()
+    }
+
+    private var homeA11yVisible = false
+    private val a11yBase = HashMap<View, Int>()
+
+    /**
+     * Screen readers: whatever sits under an open full-screen panel (list, search, reorder, dot menu, dot picker,
+     * notification panel) is hidden from them while it is open, and restored when it closes. Z-order of the root's
+     * children decides what is "under". Called on every layout pass of the root (cheap: about a dozen children).
+     */
+    private fun applyModalA11y() {
+        if (!::root.isInitialized || !::notifPanel.isInitialized || !::dot.isInitialized) return
+        fun open(v: View) = v.visibility == View.VISIBLE
+        val modal = HashSet<View>()
+        if (listShown && open(listLayer)) modal.add(listLayer)
+        if (mode == Mode.SEARCH && open(searchPanel)) modal.add(searchPanel)
+        if (reorderShown && open(reorderPanel)) modal.add(reorderPanel)
+        if (dot.menu.isOpen) modal.add(dot.menu)
+        if (dot.picker.isOpen) modal.add(dot.picker)
+        if (notifPanel.isOpen && open(notifPanel)) modal.add(notifPanel)
+        var topModal = -1
+        for (i in 0 until root.childCount) if (root.getChildAt(i) in modal) topModal = i
+        for (i in 0 until root.childCount) {
+            val v = root.getChildAt(i)
+            val base = a11yBase.getOrPut(v) { v.importantForAccessibility }
+            val want = when {
+                v === homeLayer && !homeA11yVisible -> View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                i < topModal && base != View.IMPORTANT_FOR_ACCESSIBILITY_NO -> View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                else -> base
+            }
+            if (v.importantForAccessibility != want) v.importantForAccessibility = want
+        }
     }
 
     private var warmed = false

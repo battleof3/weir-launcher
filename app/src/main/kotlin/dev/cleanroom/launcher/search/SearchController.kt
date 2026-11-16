@@ -160,7 +160,7 @@ class SearchController(
 
     private fun render() {
         val s = app.settings.current()
-        adapter.submit(SearchStack.order(SearchLayout.build(LayoutInput(
+        adapter.submit(SearchLayout.build(LayoutInput(
             text = lastText, apps = lastApps,
             contactsOn = s.searchContacts, settingsOn = s.searchSettings,
             messagesOn = BuildConfig.SMS_SEARCH && s.searchMessages,
@@ -168,7 +168,7 @@ class SearchController(
             storeAvailable = storeOk,
             contacts = state.contacts, settings = state.settings, messages = state.messages,
             contactsExpanded = state.contactsExpanded, noAppsText = ctx.getString(R.string.search_no_results),
-        ))))
+        )))
     }
 
     private var storeOk = false

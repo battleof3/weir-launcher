@@ -24,8 +24,8 @@ import dev.cleanroom.launcher.R
 
 /**
  * Search state (spec 04): result list above, text field at the bottom just over the keyboard so the whole
- * panel sits in thumb reach. The list is laid out from the bottom so the top result (the one Go launches)
- * is always right next to the field and never under the keyboard.
+ * panel sits in thumb reach. The list reads top to bottom (apps, contacts, settings, messages, web); the best app
+ * match is its first row, at the top, where the keyboard never covers it.
  */
 class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLayout(context) {
 
@@ -46,7 +46,7 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
         setBackgroundColor(context.getColor(R.color.scrim_panel))
         isClickable = true
 
-        results.layoutManager = LinearLayoutManager(context, RecyclerView.VERTICAL, true) // reversed: position 0 next to the field (see SearchStack)
+        results.layoutManager = LinearLayoutManager(context) // top to bottom: apps first, web last (answer 004 item 1)
         results.adapter = adapter
         results.clipToPadding = true
         results.itemAnimator = null

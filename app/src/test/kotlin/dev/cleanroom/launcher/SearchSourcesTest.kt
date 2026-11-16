@@ -164,6 +164,16 @@ class SearchLayoutTest {
         assertEquals(listOf("store", "h:settings", "setting", "h:web", "web"), kinds(l))
     }
 
+    @Test fun noAppsAllSectionsReadTopDownWithWebLast() {
+        val l = SearchLayout.build(input(apps = emptyList(), contacts = SectionData("test", listOf(contact("A"))), settings = st,
+            messages = SectionData("test", listOf(sms(1)))))
+        assertEquals(listOf("store", "h:contacts", "contact", "h:settings", "setting", "h:messages", "sms", "h:web", "web"), kinds(l))
+    }
+
+    @Test fun noAppsOnlyWebGivesMessageThenStoreThenWeb() {
+        assertEquals(listOf("nomatch", "store", "h:web", "web"), kinds(SearchLayout.build(input(apps = emptyList()))))
+    }
+
     @Test fun permissionRowCountsAsRowForNoAppsMessage() {
         val l = SearchLayout.build(input(apps = emptyList(), contacts = SectionData("test", emptyList(), true)))
         assertFalse(kinds(l).contains("nomatch"))

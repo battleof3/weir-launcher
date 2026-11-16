@@ -50,6 +50,9 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
     private val ctx = home.context
     private val handler = Handler(Looper.getMainLooper())
     private var assignments: DotMap = emptyMap()
+    /** False until the stored assignments are read: the button is not drawn before (it would show the wrong state). */
+    private var loaded = false
+    private var wantShown = false
     private var stripLeft = false
     private var shown = false
 
@@ -133,6 +136,8 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
 
     /** Fades the button in or out (about 150 ms, spec 05 §1). */
     fun setShown(show: Boolean) {
+        wantShown = show
+        if (show && !tapFaceReady()) return // appears with the right face (see onAssignments / refreshButton)
         if (show == shown && (show == (button.visibility == View.VISIBLE))) return
         shown = show
         button.animate().cancel()
@@ -152,9 +157,20 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
 
     fun onAssignments(m: DotMap) {
         assignments = m
+        loaded = true
         ensureResolved()
         refreshButton(animate = true)
+        if (wantShown) setShown(true)
     }
+
+    /** Assignments are known and, if tap is assigned, its icon is (from memory, the saved copy or a direct lookup). */
+    private fun tapFaceReady(): Boolean {
+        if (!loaded) return false
+        val tap = assignments[Gesture.TAP]?.action ?: return true
+        return app.dotResolver.cached(tap) != null || tap.id in attempted
+    }
+    /** Actions whose lookup finished without a result (the generic symbol is then the best face there is). */
+    private val attempted = HashSet<String>()
 
     fun onEntriesChanged() { ensureResolved() }
 
@@ -167,7 +183,7 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
         val em by lazy { entryMap() }
         for (a in assignments.values) {
             val act = a.action
-            if (app.dotResolver.cached(act) == null) app.dotResolver.load(act, em) { refreshButton(animate = true) }
+            app.dotResolver.load(act, em) { attempted.add(act.id); refreshButton(animate = true); if (wantShown) setShown(true) }
         }
     }
 
@@ -204,7 +220,9 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
         effects.fadeOutNow() // the halo belongs to the button: it must not linger over the screen the action opens
         when (a) {
             is DotAction.App -> {
+                // Straight to the platform for this one app: works before the full app list has loaded (spec 05 §5, §10).
                 val e = home.entries().firstOrNull { it.key.component == a.component && it.key.serial == a.serial }
+                    ?: app.repo.resolveDirect(a.component, a.serial)
                 if (e == null) home.toast(R.string.dot_unavailable) else home.launchApp(e, button)
             }
             is DotAction.Shortcut -> {
