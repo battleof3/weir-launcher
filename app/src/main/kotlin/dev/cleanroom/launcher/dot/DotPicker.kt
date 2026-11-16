@@ -194,13 +194,45 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
                 if (e.key.id in expanded) shortcutRows[e.key.id]?.let { out.addAll(it) }
             }
         }
-        items = out
-        list.adapter?.notifyDataSetChanged()
+        applyItems(out)
+    }
+
+    /** What a row shows besides its key, so that the diff rebinds exactly the rows whose look changed. */
+    private fun sig(i: Item): String = when (i) {
+        is Item.App -> i.key + (i.entry.key.id in expanded) + isCurrent(i)
+        is Item.Shortcut -> i.key + (i.icon != null)
+        else -> i.key
+    }
+
+    private fun isCurrent(i: Item.App): Boolean {
+        val c = current
+        return c is DotAction.App && c.component == i.entry.key.component && c.serial == i.entry.key.serial
+    }
+
+    private var sigs: List<String> = emptyList()
+
+    /**
+     * Updates the list in place. A full refresh (notifyDataSetChanged) would rebuild the rows, and a screen reader's
+     * accessibility focus on a row's control (the shortcuts chevron) would be lost; the diff keeps the same views.
+     */
+    private fun applyItems(new: List<Item>) {
+        val oldItems = items; val oldSigs = sigs
+        val newSigs = new.map { sig(it) }
+        val diff = androidx.recyclerview.widget.DiffUtil.calculateDiff(object : androidx.recyclerview.widget.DiffUtil.Callback() {
+            override fun getOldListSize() = oldItems.size
+            override fun getNewListSize() = new.size
+            override fun areItemsTheSame(a: Int, b: Int) = oldItems[a].key == new[b].key
+            override fun areContentsTheSame(a: Int, b: Int) = oldSigs[a] == newSigs[b]
+        }, false)
+        items = new; sigs = newSigs
+        diff.dispatchUpdatesTo(list.adapter!!)
     }
 
     private fun toggle(e: AppEntry) {
         val id = e.key.id
-        if (!expanded.add(id)) { expanded.remove(id); rebuild(); return }
+        if (!expanded.add(id)) { expanded.remove(id); rebuild(); announceToggle(e, false); return }
+        rebuild() // the control shows its new state at once, even while the shortcuts are still being read
+        announceToggle(e, true)
         if (id in shortcutRows) { rebuild(); return }
         app.scope.launch {
             val infos = withContext(Dispatchers.IO) { shortcuts.list(e.packageName, e.key.serial) }
@@ -222,6 +254,19 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
                 val i = items.indexOf(r)
                 if (i >= 0) list.adapter?.notifyItemChanged(i)
             }
+        }
+    }
+
+    /** Keeps accessibility focus on the control and says its new state (the view is the same instance after the diff). */
+    private fun announceToggle(e: AppEntry, open: Boolean) {
+        val am = context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+        if (am == null || !am.isEnabled) return
+        val i = items.indexOfFirst { it is Item.App && it.entry.key.id == e.key.id }
+        val chevron = (list.findViewHolderForAdapterPosition(i)?.itemView as? Row)?.chevronView ?: return
+        val msg = context.getString(if (open) R.string.dot_picker_state_open else R.string.dot_picker_state_closed)
+        chevron.post {
+            if (!chevron.isAccessibilityFocused) chevron.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null) // regain it if anything dropped it
+            @Suppress("DEPRECATION") chevron.announceForAccessibility(msg)
         }
     }
 
@@ -289,6 +334,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         private val name = TextView(context)
         private val mark = TextView(context)
         private val chevron = ImageView(context)
+        val chevronView: View get() = chevron
 
         init {
             orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL

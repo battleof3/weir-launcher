@@ -248,6 +248,47 @@ class AppRepository(
         )
     }
 
+    /**
+     * Resolves one assigned activity without waiting for the full load (dot button, spec 05 §1/§5): a targeted
+     * launcher-apps query for its package and profile, or, for a paused profile that lists nothing, the entry
+     * remembered on disk. Any thread; null if the app is not there.
+     */
+    fun resolveDirect(component: String, serial: Long): AppEntry? = try {
+        val user = userFor(serial)
+        val cn = ComponentName.unflattenFromString(component)
+        if (user == null || cn == null) null else {
+            val isWork = user != Process.myUserHandle()
+            val dimmed = userManager.isQuietModeEnabled(user)
+            val live = if (userManager.isUserUnlocked(user) || dimmed) {
+                try { launcherApps.getActivityList(cn.packageName, user).firstOrNull { it.componentName == cn } } catch (e: Exception) { null }
+            } else null
+            if (live != null) directEntry(live, serial, isWork, dimmed)
+            else if (isWork) readSavedWork(serial).firstOrNull { it.key.component == component }?.withDimmed(dimmed) else null
+        }
+    } catch (e: Exception) { null }
+
+    /** The first launcher activity of [pkg] in the profile, resolved directly (icon host of a shortcut assignment). */
+    fun resolveHostDirect(pkg: String, serial: Long): AppEntry? = try {
+        val user = userFor(serial)
+        if (user == null) null else {
+            val isWork = user != Process.myUserHandle()
+            launcherApps.getActivityList(pkg, user).firstOrNull()?.let { directEntry(it, serial, isWork, userManager.isQuietModeEnabled(user)) }
+        }
+    } catch (e: Exception) { null }
+
+    /** Like [toEntry] but without touching the list's first-seen bookkeeping (work copies get the platform time). */
+    private fun directEntry(info: LauncherActivityInfo, serial: Long, isWork: Boolean, dimmed: Boolean): AppEntry? {
+        val app = info.applicationInfo
+        if (!dimmed && app.flags and ApplicationInfo.FLAG_SUSPENDED != 0) return null
+        if (!app.enabled) return null
+        val cn = info.componentName
+        val key = EntryKey(cn.flattenToString(), serial)
+        infos.putIfAbsent(key, info)
+        val label = info.label?.toString().orEmpty().ifBlank { cn.packageName }
+        return AppEntry(key, cn.packageName, label, isWork, info.firstInstallTime, dimmed,
+            canUninstall = app.flags and ApplicationInfo.FLAG_SYSTEM == 0, norm = normalizer.normalize(label))
+    }
+
     fun userFor(serial: Long): UserHandle? = userManager.getUserForSerialNumber(serial)
 
     fun launch(e: AppEntry, bounds: Rect?, options: Bundle?): Boolean = try {
