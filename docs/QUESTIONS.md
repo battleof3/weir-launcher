@@ -19,3 +19,14 @@ Numbered; answered questions are kept and marked. Questions 1–5 were answered 
    unavailable app (it is not shown). Should uninstalls detected at start be dropped at once?
 5. **Status: answered (answer 001).** Swipe up accepted, provided it does not fight favourites scrolling (already the case: only when the favourites list is at its end). Spec 04 §1 asks for a way to open search when the swipe-down setting is "notification shade".
    Chosen: swipe up on Home (see DECISIONS). Is that acceptable next to the favourites list's own scrolling?
+
+## Task 002
+
+6. **05 §7:** the menu panel covers the bottom-right corner, so the button's shake/halo is hidden when the menu opens.
+   Should the button be drawn above the panel while it is open, or is the halo alone enough? (Current: panel on top.)
+7. **05 §2/§5:** with the tap action unassigned, a screen-reader double tap opens the picker like a tap. Confirm.
+8. **07 §6.2 / 04 §8:** on devices without a handler for `market://search` the app-store row is hidden even when "no apps
+   match" is shown. Intended?
+9. **06:** the optional panel thumbnails and last-messages list are not built; wanted for this milestone?
+10. **06 §1:** after granting access, tapping "Turn on" on the Home hint once showed the explanation dialog although access was
+    granted (not reproduced). Is re-checking access at tap time the right behaviour?

@@ -1,6 +1,161 @@
-# Status — task 001 (proof of concept)
+# Status
 
-Updated 2026-11-15.
+Updated 2026-11-16 (task 002 merged). Build: `./gradlew assembleDebug test lint` (if the wrapper cannot fetch Gradle in a
+restricted network, use an installed Gradle 8.14.3: `gradle assembleDebug test lint`). Sample apps: `:samples`; notification
+test app: `:notifier` (debug only, broadcast `dev.cleanroom.notifier.CMD`).
+
+# Task 002: dot button, notifications, search sources
+
+Workers: **dot** (spec 05, branch work/dot), **notifications** (spec 06 incl. `:notifier`, branch work/notifications),
+**search** (spec 07 incl. settings-index generator, branch work/search); the lead did the groundwork (settings model and
+screen, access flow), merged the three branches (conflicts in HomeActivity, AppRowView, LauncherApp, manifest, strings
+resolved by hand) and the final check. Per-worker details and every screenshot: `docs/worker-notes/*.md`,
+`docs/screenshots/05-dot-button/`, `06-notifications/`, `07-search-sources/`.
+
+## Final check on the merged app (emulator, Android 14, ~275 packages incl. 100+ sample apps)
+`assembleDebug`, unit tests and lint pass on the merged tree. On the emulator: `docs/screenshots/final/`
+* `f1-home-dot-notif-hint.png`: Home with dot button bottom right, strip shortened above it, one-time notification hint.
+* `f2-app-list-strip.png`: task 001 app list and strip still work (sections, strip highlight).
+* `f3-search-wi-device-settings.png`: search "wi": apps first, then Device settings section (also web row below).
+* `f4-list-row-notification-preview.png`: app list row with sender, text, time and expand control (access granted).
+* `f5-dot-tap-unassigned-picker.png`: tapping the unassigned dot opens the picker for "tap".
+Merge regressions found and fixed: preview rows must not use the plain-row drag cancel from the QA fixes (it would stop
+swipe-to-dismiss); the QA label-halo drawing is used for preview rows too.
+Task 001 behaviour re-checked on the merged build: Home/favourites, strip, list, search opening, launching; the earlier
+"not exercised" items of task 001 are unchanged (see the task 001 section below).
+
+## Criteria, spec 05 (dot button). V = verified on emulator, U = unit test, N = not verifiable (reason)
+| # | Result | Notes |
+|---|---|---|
+| 1 | V | c01-*: button bottom-right above nav bar; strip band ends above its touch area (bandReserve). Touch on the lowest strip item ("...") opens the list, does not trigger the button; touching the button never moves the strip (button consumes its touch; Home's `inStrip` also treats button bounds as "not Home gesture"). |
+| 2 | V | c02-*: off removes button, strip extends to full length, gestures entry disabled with note. On again restores assignments (c33). Fixed a bug: the toggle did not re-render the settings screen. |
+| 3 | V | c01-c03 (fresh, not set up), c03-many-favourites/-scrolled: 18 favourites, list scrolls, rows stop at the widened side column. |
+| 4 | V | c04-*: no button in app list; fades out while strip touched, back after list closed on Home. |
+| 5 | V | c05: not-set-up symbol, tap opens picker for tap; after choosing returns to plain Home (not from menu). |
+| 6 | V (animation by code) | c06: icon becomes the app's; tap launches. Launch uses ActivityOptions scale-up from the button; the 250 ms before a screenshot is too slow to catch the animation frame, so that part is verified by code only. |
+| 7 | V | c07 |
+| 8 | V | c08: down (app list, not search), left (shade), right (settings). |
+| 9 | V | c09: down 86 px then sideways 51 px, fast sideways release: swipe-down ran. Also U. |
+| 10 | V | slow drag of 100 px, stop 0.8 s, lift: swipe-up app launched (no screenshot, checked via dumpsys top activity). U. |
+| 11 | V | c11: 2 slops, slow lift: nothing. U. |
+| 12 | V | c12 |
+| 13 | V | `dumpsys window` shows mSystemGestureExclusion=(900,1650,1080,2010)(910,2230,1050,2370): strip 144 dp + button 56 dp = the 200 dp allowance, button first. Swipes starting on the button (c08 left) ran the action, no system back. |
+| 14 | V | c14: menu opens at long-press timeout while finger down. Haptic not observable (see 37). |
+| 15 | V | c15: finger moving past the timeout, no menu; swipe ran. U. |
+| 16 | V | quick tap (`input tap`) ran the tap action with long press assigned. U. |
+| 17 | V (partly) | c17: release at ~200 ms: halo plus long-press action ran. The icon flash is cut short when the action itself hides the button (search): the button fades and resets on hide. For actions that keep Home (shade, camera) the flash shows (U). |
+| 18 | V | c18: at ~0.45 s soft halo and search icon on the button; release at 1.0 s opened search. |
+| 19 | V (shake not seen) | c19: menu opened at ~1.5 s with bright halo, long-press action did not run. The shake and the returning icon are drawn under the menu panel (see gaps); U covers order of events. |
+| 20 | V | c20 |
+| 21 | V | c21: registered, moved away, released: search ran, not swipe-up. |
+| 22 | V | tap with no double-tap assigned launched within 0.4 s (adb check). U. |
+| 23 | V | c23: double tap ran only the double-tap action (quick settings); single tap ran tap action after the wait (c16). |
+| 24 | V (partly) | c18/c19 crops: bright halo about 2x as far as soft; c24: at 560 dpi the button and halo are larger (sizes derive from the button's px size). |
+| 25 | V | c25: preview of swipe up icon, reversal shows swipe-down icon, near start the normal icon is back. Unassigned direction: U. |
+| 26 | V | c26: built-in preview symbol is white, same as the not-set-up/normal built-in symbol, in night and day mode (the button is a dark disc with white symbols in both themes). |
+| 27 | V | c25, c34-after-update: normal icon back after release. U for 350 ms/450 ms timers and cancel. |
+| 28 | V | c14-c28 |
+| 29 | V | c29: pick returns to the menu with the new value; Back in picker returns to the menu unchanged. |
+| 30 | V | c30 |
+| 31 | V | c31: camera, search (long press), app list (down), shade (left), settings (right), quick settings (double tap) all ran; shortcut "New tab" from Chrome ran; picker shows expandable app shortcuts. |
+| 32 | V | c32 |
+| 33 | V | c33 |
+| 34 | V | c34: force-stop, `adb reboot` and `install -r` of a new build all keep assignments (after the resolver fix below). |
+| 35 | V | c35 |
+| 36 | V | c36: work and personal 1Password assigned to different gestures; the work one started in user 10 (dumpsys `u10`). |
+| 37 | V halo / N haptic | c37: halo still shown with `haptic_feedback_enabled=0`. Haptics use `performHapticFeedback(CLOCK_TICK)`, which honours the setting; no haptic output exists on the emulator to observe. |
+| 38 | N / partly | TalkBack exists on the image, but its custom-action menu could not be driven reliably over adb. `uiautomator dump` shows the button as `android.widget.Button` with content-desc "Dot button, not set up. ...". Custom actions (id-based, one per assigned non-tap gesture, plus the menu) are code reviewed only (DotButton.onInitializeAccessibilityNodeInfo/performAccessibilityAction). |
+
+Screenshots: `docs/screenshots/05-dot-button/cNN-*.png`. Gaps: shake hidden behind menu panel (question), flash cut when
+action hides the button, TalkBack custom actions only reviewed in code, launch animation not capturable.
+
+## Criteria, spec 06 (notifications). E = verified on emulator, U = unit test
+| # | Result | Evidence / note |
+|---|---|---|
+| 1 | E | c01-fresh-no-previews-with-hint (toggle off, no preview/expand control) |
+| 2 | E | c02-explanation-dialog, c02-system-access-screen, c02-c07-preview-on-favourite-row |
+| 3 | E | c03-back-without-grant-toggle-off |
+| 4 | E | c04-revoked-previews-gone, c04-revoked-toggle-off (disallow_listener, then reopen) |
+| 5 | E | c05-after-process-kill-previews-back (force-stop then Home) |
+| 6 | E | c06-shell-notification-not-on-any-row (shell notification is in `cmd notification list`, no row shows it) |
+| 7 | E | c02-c07..., c07-app-list-row-preview |
+| 8 | E | c08-row-tap-launches-app |
+| 9, 10, 11 | E, U | c09, c10, c11 |
+| 12 | E, U | c12-background-only-no-preview, c12-ordinary-becomes-preview, c12-c13-panel-all-listed-no-media |
+| 13 | E | c13-media-only-no-preview (media only notification: no preview, no expand control); panel exclusion in c12-c13 |
+| 14 | E | c14-dnd-on-no-preview, c14-dnd-off-preview (see decisions: uncommitted-edit review) |
+| 15 | E, U | c15-panel-order |
+| 16, 17, 18 | E | c16-*, c17-*, c18-no-intent-toast-panel-stays |
+| 19 | E, U | c19-panel-opened-high-seen, c19-new-default-is-preview (default posted after panel was opened on a high one becomes the preview) |
+| 20, 21 | E | c20-*, c21-* |
+| 22, 23, 24 | E | c22, c23-ongoing-springs-back, c24-clear-all-ongoing-left |
+| 25, 26 | E | c25-shade / c25-home-preview-gone..., c26-panel-closed-when-last-cancelled |
+| 27, 28, 29 | E, U | c27-*, c28, c29 |
+| 30, 31, 32, 33 | E, U | c30-*, c31, c32, c33 |
+| 34, 35 | E | c34-updated-in-place, c35-ongoing-no-preview |
+| 36 | E (final state only) | c36-burst20-final-preview. "No visible jump or flicker" cannot be judged from still screenshots; the store coalesces changes (about 150 ms) and only changed previews are redrawn. |
+| 37 | E | c37-home-shows-current-state-at-once |
+| 38 | E | c38-toggle-off-no-previews (restore on re-enable seen in later runs) |
+| 39 | E | Posted titles/texts with unique markers (ZQXSECRET..., group3 texts), opened the panel, cancelled, then `run-as ... grep -r` over the whole data dir (shared_prefs, launcher.db, files): no match; `logcat -d`: no match. |
+| 40 | E | c40-settings-hide-on, c40-hide-row-indicator, c40-hide-panel-full-text |
+
+Not verifiable here: work profile (§2.2, §9.8; no work profile), "no flicker" in 36 (stills only). Not built (optional):
+panel thumbnails and last-messages list. Screenshots: `docs/screenshots/06-notifications/`.
+
+## Criteria, spec 07 (search sources). E = verified on emulator, U = unit test, N = not verifiable
+| # | Result | Evidence |
+|---|---|---|
+| 1 | E | c01-c27-c28-c29-all-sections.png (contacts, settings, messages, web, each with header) |
+| 2 | E+U | c02-c34-web-last-settings-section.png, SearchSourcesTest.oneCharacterShowsOnlyAppsAndWeb |
+| 3 | E+U | c13-no-number-no-buttons.png (only contacts+web headers), emptySectionsTakeNoSpace |
+| 4 | U | staleResultsDiscarded, contactsDroppedOnNewQueryButPermissionRowKept. App rows are computed synchronously in refresh(); other sources run in cancelled-per-keystroke coroutines with a generation check. Not shot (timing) |
+| 5 | E | c05-contacts-off.png |
+| 6 | E | c06-contacts-permission-dialog.png (earlier worker); permission row replaced on grant: code path onPermission -> refresh |
+| 7 | E | c07-permission-row-opens-app-details.png |
+| 8 | E+U | c08-show-more-row.png, c08-expanded-five.png, contactsCapAndShowMore, expansionForgottenOnClearAndClose |
+| 9 | E | c09-later-word-smith.png |
+| 10 | E | c10-quick-contact-card.png |
+| 11 | E | c12-dialer-with-number.png (number filled, no call), c11-message-button-new-sms.png (default SMS app, new message to Alma Zed) |
+| 12 | E | c12-number-picker.png; dismissal leaves search open (negative button only) |
+| 13 | E | c13-no-number-no-buttons.png |
+| 14 | N | no work profile on the emulator. Code: enterprise filter URI plus UserManager badge (ContactsSource, workBadged) |
+| 15 | E | c15-bluetooth-page.png |
+| 16 | E | c16-gps-location.png |
+| 17 | E | c17-adaptive.png, c17-adaptive-opened-highlight.png |
+| 18 | E | c18-subscreen-item-row.png ("Android security update", screen "Android version"), c18-parent-screen-link-highlighted.png (About screen opened, "Android version" link highlighted) |
+| 19 | E+U | "wi" shows exactly 5 rows (c23-wifi-page-opens.png is the Wi-Fi screen opened from it); capAndRefillSkipUnopenable, duplicateTitlesIgnoringCase |
+| 20 | E+U | c20-battery-curated-first.png, curatedBeforeIndividualOnSameTier |
+| 21 | E | c21-developer-dev-off.png, c21-developer-dev-on.png, c21-usb-debugging-dev-on.png, c21-usb-debugging-opened-highlight.png |
+| 22 | E | c22-nfc-none.png |
+| 23 | E | tapped all 5 rows for "wi", "display", "sound", "lock" with a script; every tap opened a Settings/permission-controller activity (list in the run: Wifi, ConfigureWifi, MobileNetwork, AppDashboard, Tether, Display, SpaActivity, TextReading, Sound, ZenMode, IccLock, MoreSecurityPrivacy, SafetyCenter). c23-wifi-page-opens.png |
+| 24 | E | c24-settings-off-bluetooth.png (settings toggles in c05-c24-c25-all-three-off-settings.png) |
+| 25 | E | c25-messages-off.png |
+| 26 | E (dialog) / E (row) | c26-sms-permission-dialog.png (earlier worker); grant-through-row path shares onPermission with contacts |
+| 27 | E | c01-c27-c28-c29-all-sections.png, c32-... (row: name, "10 min. ago", snippet with bold match) |
+| 28 | E | same shot: "5559999 . 1 hr. ago" |
+| 29 | E | same shot: "You: I sent this test message hello" |
+| 30 | E | c30-four-newest-first.png (6 matches, 4 newest, Yesterday ... 4 days ago) |
+| 31 | E | c31-literal-50-percent.png ("now 50 items" not listed) |
+| 32 | E | c32-message-opens-default-sms-app.png |
+| 33 | E | c33-ellipsis-snippet.png (ellipsis at both ends, one line) |
+| 34 | E | c02-c34-web-last-settings-section.png, c01 shot |
+| 35 | E (partly) | c36-c41-enter-opens-bing-in-browser.png: Chrome opened with a https://www.bing.com/ data URI. App-link claim by a search app not tested (no such app); code restricts the intent to the resolved browser package |
+| 36 | E | c36-engine-picker.png (Off, Bing, Brave Search, DuckDuckGo, Google, Startpage), c36-bing-selected-web-row.png, c36-c41-... |
+| 37 | E | c37-engine-off-no-web-row.png |
+| 38 | N | only one browser on the emulator. Code: chooser package returns CHOOSER and the plain intent is sent (WebOpener) |
+| 39 | E | c39-open-address-row.png (Open example.com above the search row); opening uses the same path as the search row |
+| 40 | U+E | enterTargets, webRowNeverEnterTargetWhenAppsExist; go() launches apps[0] (earlier shot c41 / Weather app launched by Enter in this session) |
+| 41 | E | c41-enter-opens-browser.png, c41-web-row-enter-hint.png |
+| 42 | E | c42-enter-engine-off-nothing.png (keyboard stays, nothing opens) |
+| 43 | partly | c43 shows "No apps match" then Web, but NO app-store row: the emulator has no handler for market://search so the row is hidden by 04 §8. Order is covered by unit test noAppsAndNothingElse; not visually verifiable without a market handler |
+| 44 | U | noAppsButSettingKeepsStoreAboveSettings; emulator shot c44 shows no "no apps match", settings above web; store row hidden for the same reason as 43 |
+| 45 | E | c45-home-after-dialer.png, c45-home-after-conversation.png |
+| 46 | E (static) | The app declares no INTERNET permission and no sources use the network; the web rows only start a browser intent. Not run in airplane mode |
+
+Screenshots: `docs/screenshots/07-search-sources/`. Not verifiable: 14 (no work profile), 38 (one browser), 43/44 store row
+(no `market://` handler on the emulator; order covered by unit tests).
+
+# Task 001 (proof of concept), kept for reference
 
 ## What was built
 
