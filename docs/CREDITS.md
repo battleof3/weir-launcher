@@ -29,6 +29,8 @@ artwork was added.
 
 ## Assets
 
+* Round 2: the app-store row symbol `ic_store.xml` and the "show more" chevron are original vector drawings made for this project, GPL-3.0. No new third-party material.
+
 * App icon and the settings-row glyph (`res/drawable/ic_launcher_foreground.xml`, `ic_settings.xml`):
   original vector drawings made for this project, GPL-3.0.
 * The strip's favourites (★) and more (…) markers are ordinary text glyphs from the system font.

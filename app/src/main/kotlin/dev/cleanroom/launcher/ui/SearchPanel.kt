@@ -34,7 +34,7 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
     /** Overflow button: quick way to the Search group of the launcher settings (spec 07 §7). */
     var onMore: (View) -> Unit = {}
 
-    val results = RecyclerView(context)
+    val results = RecyclerView(context).apply { defaultFocusHighlightEnabled = false }
     val field = EditText(context)
     private val clear = TextView(context)
     private var sidePad = 0

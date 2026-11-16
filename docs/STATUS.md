@@ -1,8 +1,29 @@
 # Status
 
-Updated 2026-11-16 (task 002 merged). Build: `./gradlew assembleDebug test lint` (if the wrapper cannot fetch Gradle in a
+Updated 2026-11-16 (task 002 merged, QA round 2 fixes merged). Build: `./gradlew assembleDebug test lint` (if the wrapper cannot fetch Gradle in a
 restricted network, use an installed Gradle 8.14.3: `gradle assembleDebug test lint`). Sample apps: `:samples`; notification
 test app: `:notifier` (debug only, broadcast `dev.cleanroom.notifier.CMD`).
+
+# QA round 2 fixes (2026-11-16)
+
+Feedback: `qa-r2-part1/3/4/5` and answers 002 (questions 6-10, all answered, see QUESTIONS). Workers: **r2-dot**, **r2-notif**,
+**r2-search**, **r2-fixes** (branches `work/r2-*`, notes in `docs/worker-notes/r2-*.md`, screenshots `docs/screenshots/r2-*.png`);
+the lead merged them (only `docs/DECISIONS.md` conflicted: all sections append at the end), ran build, unit tests and lint
+(pass), did the final visual check (`r2-final-*.png`) and fixed the grey veil (below).
+
+QA failures, now fixed: spec 05 #17 (early long press shows no flash), spec 06 #7 (app-list expand control inside the strip's
+touch area), spec 07 #22 (NFC page on a device without NFC). Criteria previously *claimed* as passing that QA found failing:
+05 #17, 06 #7, 07 #22 (rows corrected in the tables above). Task 001 criteria 1-32: all PASS in QA r2.
+
+Not fixable or not verifiable:
+* **3-button navigation could not be shown** by any worker or the lead: the headless emulator draws no navigation bar even with
+  the overlay on (QA hit the same). Every bottom inset comes from `systemBars()`, which includes the bar; no code changed.
+* "Auto-rotate screen" is not highlighted by this Settings build (it ignores the key; same code path as items that do highlight).
+  Criterion 07 #17 stays untestable (no light sensor).
+* Han characters filed by the Chinese reading ("東京" under D): QUESTIONS 11. Cyrillic stands (answer 001/002).
+* Optional notification panel extras (picture thumbnails, last-messages list): left out on purpose (answer 9), optional.
+* TalkBack labels for the dot menu/picker were checked by code and unit tests only (no work profile on the lead's emulator).
+
 
 # Task 002: dot button, notifications, search sources
 
@@ -43,7 +64,7 @@ Task 001 behaviour re-checked on the merged build: Home/favourites, strip, list,
 | 14 | V | c14: menu opens at long-press timeout while finger down. Haptic not observable (see 37). |
 | 15 | V | c15: finger moving past the timeout, no menu; swipe ran. U. |
 | 16 | V | quick tap (`input tap`) ran the tap action with long press assigned. U. |
-| 17 | V (partly) | c17: release at ~200 ms: halo plus long-press action ran. The icon flash is cut short when the action itself hides the button (search): the button fades and resets on hide. For actions that keep Home (shade, camera) the flash shows (U). |
+| 17 | **QA r2: FAIL, fixed in round 2 (see below)** (was claimed V) | c17: release at ~200 ms: halo plus long-press action ran. The icon flash is cut short when the action itself hides the button (search): the button fades and resets on hide. For actions that keep Home (shade, camera) the flash shows (U). |
 | 18 | V | c18: at ~0.45 s soft halo and search icon on the button; release at 1.0 s opened search. |
 | 19 | V (shake not seen) | c19: menu opened at ~1.5 s with bright halo, long-press action did not run. The shake and the returning icon are drawn under the menu panel (see gaps); U covers order of events. |
 | 20 | V | c20 |
@@ -78,7 +99,7 @@ action hides the button, TalkBack custom actions only reviewed in code, launch a
 | 4 | E | c04-revoked-previews-gone, c04-revoked-toggle-off (disallow_listener, then reopen) |
 | 5 | E | c05-after-process-kill-previews-back (force-stop then Home) |
 | 6 | E | c06-shell-notification-not-on-any-row (shell notification is in `cmd notification list`, no row shows it) |
-| 7 | E | c02-c07..., c07-app-list-row-preview |
+| 7 | **QA r2: FAIL (app-list part), fixed in round 2** (was claimed E) | c02-c07..., c07-app-list-row-preview |
 | 8 | E | c08-row-tap-launches-app |
 | 9, 10, 11 | E, U | c09, c10, c11 |
 | 12 | E, U | c12-background-only-no-preview, c12-ordinary-becomes-preview, c12-c13-panel-all-listed-no-media |
@@ -126,7 +147,7 @@ panel thumbnails and last-messages list. Screenshots: `docs/screenshots/06-notif
 | 19 | E+U | "wi" shows exactly 5 rows (c23-wifi-page-opens.png is the Wi-Fi screen opened from it); capAndRefillSkipUnopenable, duplicateTitlesIgnoringCase |
 | 20 | E+U | c20-battery-curated-first.png, curatedBeforeIndividualOnSameTier |
 | 21 | E | c21-developer-dev-off.png, c21-developer-dev-on.png, c21-usb-debugging-dev-on.png, c21-usb-debugging-opened-highlight.png |
-| 22 | E | c22-nfc-none.png |
+| 22 | **QA r2: FAIL, fixed in round 2** (was claimed E: NFC rows were shown on a device without NFC) | c22-nfc-none.png |
 | 23 | E | tapped all 5 rows for "wi", "display", "sound", "lock" with a script; every tap opened a Settings/permission-controller activity (list in the run: Wifi, ConfigureWifi, MobileNetwork, AppDashboard, Tether, Display, SpaActivity, TextReading, Sound, ZenMode, IccLock, MoreSecurityPrivacy, SafetyCenter). c23-wifi-page-opens.png |
 | 24 | E | c24-settings-off-bluetooth.png (settings toggles in c05-c24-c25-all-three-off-settings.png) |
 | 25 | E | c25-messages-off.png |

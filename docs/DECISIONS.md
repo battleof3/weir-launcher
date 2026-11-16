@@ -187,3 +187,13 @@ Dated entries for choices where the spec left room. Criterion numbers refer to t
 7. Optional panel extras (thumbnails, last-messages list): left out (answer 9).
 8. Three-button navigation: insets are taken from `systemBars()`, so the favourites, panel (`insetBottom`), dot button and hint
    already respect a bottom navigation bar. Could not be run on the emulator (see worker notes).
+
+## 2026-11-16 Round 2 – lead (merge)
+
+1. **Grey veil on Home (QA r2 part 1, "seen once")** was reproduced on the merged build: type a character in search, then
+   press Home. Cause: after key events the focus moved to the full-screen favourites `RecyclerView`, and the platform's default
+   focus highlight (about 12 % white) was drawn over the whole screen. Fix: `defaultFocusHighlightEnabled = false` on every
+   `RecyclerView`. The `settle()` work of r2-fixes stays (harmless) but was not the cause. Verified twice on the emulator
+   (dark area stays 15,15,25).
+2. After `recreate()` on a density change (r2-fixes) the dot button is rebuilt too, so r2-dot's own density hook only runs for
+   other configuration changes.

@@ -25,7 +25,7 @@ class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayo
 
     private val items = ArrayList<AppEntry>()
     private var highlight: EntryKey? = null
-    private val list = RecyclerView(context)
+    private val list = RecyclerView(context).apply { defaultFocusHighlightEnabled = false }
     private val title = TextView(context)
     private val done = Button(context)
     private lateinit var touch: ItemTouchHelper

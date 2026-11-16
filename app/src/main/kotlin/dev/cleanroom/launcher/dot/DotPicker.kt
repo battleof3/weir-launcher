@@ -85,7 +85,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
 
     private val title = TextView(context)
     private val field = EditText(context)
-    private val list = RecyclerView(context)
+    private val list = RecyclerView(context).apply { defaultFocusHighlightEnabled = false }
     private val back = ImageView(context)
     private var insetTop = 0
     private var insetBottom = 0

@@ -53,7 +53,7 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
     private val title = TextView(context)
     private val clear = TextView(context)
     private val card = CappedLinearLayout(context)
-    private val list = RecyclerView(context)
+    private val list = RecyclerView(context).apply { defaultFocusHighlightEnabled = false }
 
     val isOpen get() = app != null
 

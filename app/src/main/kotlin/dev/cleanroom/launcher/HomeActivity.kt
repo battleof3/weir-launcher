@@ -197,6 +197,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
         favAdapter = FavouritesAdapter(app.icons, callbacks, ::previewFor)
         favs = RecyclerView(this).apply {
+            defaultFocusHighlightEnabled = false // the platform focus highlight would veil the whole screen after key events
             layoutManager = LinearLayoutManager(context)
             adapter = favAdapter
             clipToPadding = true // rows stay clear of the status bar and the navigation area
@@ -224,6 +225,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
         listAdapter = AppListAdapter(app.icons, callbacks, getDrawable(R.drawable.ic_settings)!!, "…", ::previewFor)
         listRv = RecyclerView(this).apply {
+            defaultFocusHighlightEnabled = false // the platform focus highlight would veil the whole screen after key events
             layoutManager = LinearLayoutManager(context)
             adapter = listAdapter
             clipToPadding = true
