@@ -127,8 +127,22 @@ class AppRepository(
         perProfile.keys.retainAll(current)
         val all = perProfile.values.flatten()
         infos.keys.retainAll(all.mapTo(HashSet()) { it.key })
-        favourites.reconcile(all, okSerials, System.currentTimeMillis())
+        favourites.reconcile(all, okSerials, System.currentTimeMillis()) { pkg, serial -> packageGone(pkg, serial) }
         _entries.value = all
+    }
+
+    /** True only when the package is definitely not installed in that (unlocked, running) profile. */
+    private fun packageGone(pkg: String, serial: Long): Boolean {
+        val user = userManager.getUserForSerialNumber(serial) ?: return false
+        if (!userManager.isUserUnlocked(user) || userManager.isQuietModeEnabled(user)) return false
+        return try {
+            launcherApps.getApplicationInfo(pkg, 0, user)
+            false
+        } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
+            true
+        } catch (e: Exception) {
+            false
+        }
     }
 
     private fun toEntry(info: LauncherActivityInfo, serial: Long, isWork: Boolean, dimmed: Boolean): AppEntry? {

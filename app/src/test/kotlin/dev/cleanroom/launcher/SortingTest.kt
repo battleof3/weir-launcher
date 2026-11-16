@@ -87,6 +87,12 @@ class FavouritesLogicTest {
         assertEquals(listOf(a.key, b.key, c.key), back.map { it.key })
     }
 
+    @Test fun definitelyUninstalledIsDroppedAtOnce() {
+        val a = entry("A"); val b = entry("B")
+        val r = dev.cleanroom.launcher.data.FavouritesLogic.reconcile(listOf(fav(a), fav(b)), listOf(a), setOf(0L), 0) { pkg, _ -> pkg == b.packageName }
+        assertEquals(listOf(a.key), r.map { it.key })
+    }
+
     @Test fun discardedAfter14Days() {
         val a = entry("A"); val b = entry("B")
         val gone = rec(listOf(fav(a), fav(b)), listOf(a), 0)

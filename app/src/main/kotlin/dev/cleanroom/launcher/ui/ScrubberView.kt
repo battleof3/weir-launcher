@@ -57,7 +57,7 @@ class ScrubberView(context: Context) : View(context) {
         set(v) { field = v; updateExclusion(); invalidate() }
 
     val touchWidth = dpi(72f) // about 1.5 x the 48dp minimum touch size
-    private val restSizePx = context.dp(12f)
+    private val restSizePx = context.dp(13f)
     private val restOffset = context.dp(18f)
     private val reach = 3.5f
 
@@ -86,7 +86,7 @@ class ScrubberView(context: Context) : View(context) {
 
     // ---- geometry
     private fun bandTop(): Float = insetTop + 0.25f * (height - insetTop - insetBottom)
-    private fun bandBottom(): Float = height - insetBottom - dp(8f)
+    private fun bandBottom(): Float = height - insetBottom - dp(24f)
     private fun slot(): Float = (bandBottom() - bandTop()) / items.size
     private fun edgeX(): Float = if (leftSide) 0f else width.toFloat()
     private val towardCentre get() = if (leftSide) 1f else -1f
@@ -206,8 +206,8 @@ class ScrubberView(context: Context) : View(context) {
             val cy = top + (i + 0.5f) * s
             val d = abs(cy - fingerY) / s
             val w = if (touchAnim > 0f && d < reach) 0.5f * (1f + cos(PI.toFloat() * d / reach)) * touchAnim else 0f
-            val scale = 1f + 1.25f * w
-            val x = ex + towardCentre * (restOffset + 2f * restSizePx * w)
+            val scale = 1f + 1.5f * w
+            val x = ex + towardCentre * (restOffset + 2.4f * restSizePx * w)
             val isSel = touching && i == selected
             val isHigh = !touching && i == highlightIndex
             paint.textSize = restSizePx * scale
@@ -215,7 +215,7 @@ class ScrubberView(context: Context) : View(context) {
             val base = when {
                 isSel -> Color.WHITE
                 isHigh -> accent
-                else -> 0xB3FFFFFF.toInt()
+                else -> 0xD9FFFFFF.toInt()
             }
             val a = (Color.alpha(base) * vis).toInt()
             paint.color = (base and 0x00FFFFFF) or (a shl 24)

@@ -56,7 +56,7 @@ class AppListAdapter(
     }
 
     override fun getItemCount() = rows.size
-    override fun onCreateViewHolder(p: ViewGroup, t: Int) = RowHolder(AppRowView(p.context, 48f, markerColumn = true).apply {
+    override fun onCreateViewHolder(p: ViewGroup, t: Int) = RowHolder(AppRowView(p.context, 44f, markerColumn = true).apply {
         layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     })
 
@@ -98,7 +98,7 @@ class FavouritesAdapter(private val icons: IconLoader, private val cb: RowCallba
     }
 
     override fun getItemCount() = items.size
-    override fun onCreateViewHolder(p: ViewGroup, t: Int) = RowHolder(AppRowView(p.context, 48f).apply {
+    override fun onCreateViewHolder(p: ViewGroup, t: Int) = RowHolder(AppRowView(p.context, 44f).apply {
         layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     })
 

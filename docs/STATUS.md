@@ -16,7 +16,33 @@ See `README.md`. In short (`ANDROID_HOME=/opt/android-sdk` or `local.properties`
 * `./gradlew assembleDebug` → `app/build/outputs/apk/debug/app-debug.apk`
 * `./gradlew --offline assembleDebug`, `./gradlew test`, `./gradlew lint`
 
-## Verification actually done
+## Round 2: feedback 001 (emulator run)
+
+Fixed: (1) blocker, only ~6 apps visible: package visibility, now a `<queries>` MAIN/LAUNCHER entry in the manifest;
+(2) strip band: 25% .. 24 dp above the nav inset, brighter rest letters, stronger bulge (2.5x, clearly visible);
+(3) list rows: smaller icons (30 dp), 44 dp rows, tighter marker column / padding;
+(4) first-run: dismiss tap can no longer reach Home; (5) answers 1–5 applied (see DECISIONS, QUESTIONS), incl.
+favourites of definitely-uninstalled apps dropped at start.
+
+### Verified on the emulator (Android 14, 1080x2400, 50 sample apps from `:samples`, ~25 system apps)
+Sample apps: `gradle :samples:assembleDebug`, then `adb install -r` every `samples/build/outputs/apk/*/debug/*.apk`
+(one flavour per label: accents, digits, Cyrillic, duplicates). Screenshots in `docs/screenshots/`:
+* `01-first-run-prompt.png`, `02-home-empty-hint-strip.png`: first run with zero favourites: prompt, then empty hint and strip.
+* `03-app-list.png`: all apps present, every letter on the strip, section letters, smaller icons.
+* `04-scrub-magnification.png`: held mid-drag (`input motionevent`): bulge around the finger, letter bubble.
+* `05-more-section.png`: more marker, settings entry then new apps; sample app launch from the list worked.
+* `06-work-profile-badges.png`: managed profile created with `pm create-user`: work apps appear with badge, without QUERY_ALL_PACKAGES.
+* `07-home-favourites.png`: favourites added through the options sheet.
+* `08-favourite-dropped-after-uninstall.png`: launcher force-stopped, a favourite app uninstalled, on restart its slot is gone.
+* `09-swipe-down-search.png`: swipe down opens search (captured mid-transition).
+
+### Only by unit tests / not exercised
+* 39 unit tests (sorting, normalisation, search tiers, favourites reconcile incl. immediate drop). lint 0 errors, build OK.
+* Not on the emulator: reorder panel, search ranking/typos in the UI, strip-left setting, hidden-strip setting,
+  gesture-exclusion region, haptics, swipe-up search in shade mode, 14-day memory, paused work profile, TalkBack,
+  default-home role flow (dialog shown, "Choose" not followed). Full criteria 1–65 run is still to come.
+
+## Earlier verification (round 1)
 
 * `./gradlew assembleDebug`, `test` and `lint` succeed (lint: 0 errors, about 30 warnings), also **offline** from a fresh
   `git clone` into `/tmp` with only `ANDROID_HOME` set.
@@ -24,7 +50,7 @@ See `README.md`. In short (`ANDROID_HOME=/opt/android-sdk` or `local.properties`
   sections / extra section / strip mapping, matching tiers, initials not matching, typo thresholds, ranking, the 50-result cap,
   the empty-query suggestion merge (sources, 15-minute and 14-day windows, de-duplication, trimming order), and the favourites
   reconcile rules (14-day memory, restore in place, single-activity migration, profile read failure).
-* **No emulator or device was available in this environment, so nothing was run on Android.** Every UI criterion below is
+* (Round 1: no emulator was available.) Every UI criterion below is
   therefore "not tested": the code for it exists (marked *implemented*) but has not been exercised. Expect bugs in the
   interaction code (strip drag, crossfades, sheet gestures) that only a device will show.
 

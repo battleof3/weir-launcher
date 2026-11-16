@@ -1,0 +1,33 @@
+// Tiny test apps for visual checks on the emulator: one flavour per label (see docs/STATUS.md).
+plugins { id("com.android.application") }
+
+val labels = listOf(
+    "Alarm", "Äpfel", "Bank", "Calendar", "Camera", "Clock", "Contacts", "Dropbox", "Éclair", "Files",
+    "Gallery", "Google Maps", "Hue", "Ícone", "Jotter", "Kalender", "Lyrics", "Mail", "Notes", "Ölmühle",
+    "Podcasts", "Quiz", "Radio", "Spotify", "Taxi", "Übersicht", "Video", "Weather", "Xylophone", "Yoga",
+    "Zoom", "1Password", "2048", "7 Minutes", "Яндекс", "Ångström", "Zebra", "Banking Pro", "Sudoku", "Notes Plus",
+    "Chess", "Maps Lite", "Photos", "Recorder", "Torch", "Wallet", "Translate", "News", "Sketch", "Timer",
+)
+
+val palette = listOf("#E57373", "#64B5F6", "#81C784", "#FFB74D", "#BA68C8", "#4DB6AC", "#F06292", "#A1887F")
+
+android {
+    namespace = "dev.cleanroom.sample"
+    compileSdk = 36
+    buildToolsVersion = "37.0.0"
+    defaultConfig { applicationId = "dev.cleanroom.sample"; minSdk = 26; targetSdk = 34; versionCode = 1; versionName = "1" }
+    flavorDimensions += "app"
+    productFlavors {
+        labels.forEachIndexed { i, label ->
+            create("s%02d".format(i)) {
+                dimension = "app"
+                applicationIdSuffix = ".s%02d".format(i)
+                resValue("string", "app_label", label)
+                // Distinct icon colour per app.
+                resValue("color", "icon_bg", palette[i % palette.size])
+            }
+        }
+    }
+    buildFeatures { resValues = true }
+    lint { abortOnError = false }
+}

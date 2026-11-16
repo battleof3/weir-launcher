@@ -69,3 +69,25 @@ Dated entries for choices where the spec left room. Criterion numbers refer to t
 24. **Home prompt:** shown once, only if the launcher doesn't hold the home role; uses `RoleManager` (API 29+) or
     `ACTION_HOME_SETTINGS`.
 25. **Coming back from an app:** the launcher resets to plain Home when it stops after launching something, and on a Home press.
+
+
+## Round 2 (feedback 001, answers 1–5)
+
+- **Package visibility (blocker).** When the launcher is not the default home, the platform hides most other
+  packages from it, so LauncherApps returned only a handful of apps. Fix: a `<queries>` entry for
+  `MAIN`/`LAUNCHER` activities in the manifest. `QUERY_ALL_PACKAGES` is deliberately *not* used (lint flags it,
+  and it was not needed: checked on the emulator with 50 sample apps, and with a managed profile).
+- **Transliteration (answer 1).** Platform ICU Any-Latin, then accent folding; Cyrillic `Я` therefore files under
+  `A`, not `Y`. Android 8–9 has no ICU Transliterator: non-Latin labels go under `#` and match on their own
+  characters.
+- **Uninstalled favourites (answer 4).** At every reload a favourite whose package is definitely not installed in
+  an unlocked, non-quiet profile (`getApplicationInfo` throws NameNotFound) is dropped at once. The 14-day memory
+  only applies to present-but-unavailable apps.
+- **Opening search without swipe-down (answer 5).** Swipe up on Home, only counted when the favourites list cannot
+  scroll further down, so it never fights scrolling of a long favourites list.
+- **Strip band.** Top at 25% of the height, bottom 24 dp above the navigation bar inset. Rest letters 13 dp, 85%
+  white. Bulge: selected letter 2.5x, pushed 2.4 letter-widths from the edge, reach 3.5 slots.
+- **List rows.** 44 dp rows, 30 dp icons, 16 sp labels, 34 dp section-letter column, 16 dp start padding; the
+  right side keeps 56 dp for the strip.
+- **First run.** Touches are swallowed for 400 ms after the "use as home" dialog closes, so the dismiss tap cannot
+  reach the strip or the list.

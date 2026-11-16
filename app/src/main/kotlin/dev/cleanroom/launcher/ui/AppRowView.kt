@@ -26,7 +26,7 @@ import dev.cleanroom.launcher.model.AppEntry
 @SuppressLint("ViewConstructor")
 class AppRowView(
     context: Context,
-    rowHeightDp: Float = 48f,
+    rowHeightDp: Float = 44f,
     private val markerColumn: Boolean = false,
 ) : View(context) {
 
@@ -44,14 +44,14 @@ class AppRowView(
     var onHandleDown: (() -> Unit)? = null
 
     private val rowH = dpi(rowHeightDp)
-    private val iconSize = dpi(36f)
-    private val markerW = if (markerColumn) dpi(44f) else 0
-    private val padStart = dpi(if (markerColumn) 8f else 28f)
-    private val gap = dpi(14f)
+    private val iconSize = dpi(30f)
+    private val markerW = if (markerColumn) dpi(34f) else 0
+    private val padStart = dpi(if (markerColumn) 16f else 28f)
+    private val gap = dpi(12f)
     private val handleW = dpi(56f)
 
     private val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE; textSize = context.dp(17f)
+        color = Color.WHITE; textSize = context.dp(16f)
         setShadowLayer(context.dp(4f), 0f, context.dp(1f), 0xCC000000.toInt())
     }
     private val subPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -59,7 +59,7 @@ class AppRowView(
         setShadowLayer(context.dp(3f), 0f, context.dp(1f), 0xCC000000.toInt())
     }
     private val markerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.accent); textSize = context.dp(20f)
+        color = context.getColor(R.color.accent); textSize = context.dp(17f)
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER
     }
     private val placeholder = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33FFFFFF }

@@ -46,9 +46,12 @@ class FavouritesStore(private val db: Db, private val scope: CoroutineScope, pri
         visibleOrder.mapNotNull { byKey[it] } + l.filter { it.key !in visibleOrder }
     }
 
-    fun reconcile(entries: List<AppEntry>, okSerials: Set<Long>, now: Long) {
+    fun reconcile(
+        entries: List<AppEntry>, okSerials: Set<Long>, now: Long,
+        definitelyGone: (String, Long) -> Boolean = { _, _ -> false },
+    ) {
         val cur = _state.value ?: return
-        val next = FavouritesLogic.reconcile(cur, entries, okSerials, now)
+        val next = FavouritesLogic.reconcile(cur, entries, okSerials, now, definitelyGone)
         if (next != cur) change { next }
     }
 }

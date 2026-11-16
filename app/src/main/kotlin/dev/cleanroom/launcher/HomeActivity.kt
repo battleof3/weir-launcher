@@ -102,7 +102,7 @@ class HomeActivity : ComponentActivity() {
     private lateinit var listAdapter: AppListAdapter
     private lateinit var searchAdapter: SearchAdapter
 
-    private val rowH get() = dpi(48f)
+    private val rowH get() = dpi(44f)
     private val stripReserve get() = dpi(56f)
 
     private val homeRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
@@ -633,7 +633,16 @@ class HomeActivity : ComponentActivity() {
                 } catch (e: Exception) { toast(R.string.action_failed) }
             }
             .setNegativeButton(R.string.home_prompt_no, null)
+            .setOnDismissListener { ignoreTouchUntil = android.os.SystemClock.uptimeMillis() + 400 }
             .show()
+    }
+
+    /** After the first-run dialog closes, the dismiss tap must not reach Home (feedback 001, first run). */
+    private var ignoreTouchUntil = 0L
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN && ev.eventTime < ignoreTouchUntil) return true
+        return super.dispatchTouchEvent(ev)
     }
 
     private companion object {

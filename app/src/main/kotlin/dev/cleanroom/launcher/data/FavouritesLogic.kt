@@ -14,7 +14,10 @@ object FavouritesLogic {
      * Applies spec 01 §6 / 03 §8 after the app list changed. Only profiles in [okSerials] (those whose
      * list was read successfully) are touched; others are left as they are.
      */
-    fun reconcile(favs: List<Fav>, entries: List<AppEntry>, okSerials: Set<Long>, now: Long): List<Fav> {
+    fun reconcile(
+        favs: List<Fav>, entries: List<AppEntry>, okSerials: Set<Long>, now: Long,
+        definitelyGone: (packageName: String, serial: Long) -> Boolean = { _, _ -> false },
+    ): List<Fav> {
         val present = entries.mapTo(HashSet()) { it.key }
         val taken = favs.mapTo(HashSet()) { it.key }
         val out = ArrayList<Fav>(favs.size)
@@ -31,6 +34,8 @@ object FavouritesLogic {
                 }
                 continue
             }
+            // Answer 4: a package that is definitely no longer installed in that profile is dropped at once.
+            if (definitelyGone(f.packageName, f.key.serial)) continue
             val since = f.missingSince ?: now
             if (now - since <= MISSING_KEEP_DAYS * DAY_MS) out.add(f.copy(missingSince = since))
         }
