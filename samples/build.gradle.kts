@@ -34,6 +34,11 @@ android {
         create("many") { dimension = "app"; applicationIdSuffix = ".many"; resValue("string", "app_label", "Many"); resValue("color", "icon_bg", "#78909C") }
         create("storehost") { dimension = "app"; applicationIdSuffix = ".storehost"; resValue("string", "app_label", "Fake Store"); resValue("color", "icon_bg", "#FFD54F") }
     }
+    // "webA", "webB": two test browsers handling https views and the web-search action (task 003 T50).
+    productFlavors {
+        create("webA") { dimension = "app"; applicationIdSuffix = ".webA"; resValue("string", "app_label", "Test Browser A"); resValue("color", "icon_bg", "#EF5350") }
+        create("webB") { dimension = "app"; applicationIdSuffix = ".webB"; resValue("string", "app_label", "Test Browser B"); resValue("color", "icon_bg", "#42A5F5") }
+    }
     // "bulk1..3": 160 launcher activities each (tools/gen-bulk.sh), for the cold-start tests with about 1,100 rows.
     productFlavors {
         for (n in 1..3) create("bulk$n") { dimension = "app"; applicationIdSuffix = ".bulk$n"; resValue("string", "app_label", "Bulk $n"); resValue("color", "icon_bg", "#5C6BC0") }
