@@ -1,6 +1,6 @@
 package dev.cleanroom.launcher.search
 
-import android.net.Uri
+import java.net.URLEncoder
 
 /** Web search engines (spec 07 §5.2). Order: Off first, then alphabetical. */
 enum class WebEngine(val id: String, val label: String, private val pattern: String?) {
@@ -12,7 +12,7 @@ enum class WebEngine(val id: String, val label: String, private val pattern: Str
     STARTPAGE("startpage", "Startpage", "https://www.startpage.com/sp/search?query=%s");
 
     /** The results URL for a trimmed query, or null when the engine is Off. */
-    fun urlFor(query: String): String? = pattern?.replace("%s", Uri.encode(query.trim()))
+    fun urlFor(query: String): String? = pattern?.replace("%s", URLEncoder.encode(query.trim(), "UTF-8").replace("+", "%20"))
 
     companion object {
         fun fromId(id: String?) = entries.firstOrNull { it.id == id } ?: DUCKDUCKGO

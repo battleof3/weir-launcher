@@ -189,9 +189,9 @@ class AppRowView(
     }
 
     /** A row that is not an app (the launcher's own settings entry). */
-    fun bindCustom(text: String, marker: String?, icon: Drawable) {
-        entry = null; markerText = marker; label = text; subtitle = null; drawable = icon; dimmed = false; handle = false
-        description(text, null, false)
+    fun bindCustom(text: String, marker: String?, icon: Drawable, sub: String? = null) {
+        entry = null; markerText = marker; label = text; subtitle = sub; drawable = icon; dimmed = false; handle = false
+        description(text, sub, false)
         relayoutText(); invalidate()
     }
 

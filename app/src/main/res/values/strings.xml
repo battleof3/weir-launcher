@@ -130,4 +130,29 @@
     <string name="notif_hint_text">Show each app\u2019s notifications on its row?</string>
     <string name="notif_hint_turn_on">Turn on</string>
     <string name="notif_hint_dismiss">Dismiss</string>
+    <!-- Search sources (07) -->
+    <string name="search_section_contacts">Contacts</string>
+    <string name="search_section_settings">Device settings</string>
+    <string name="search_section_messages">Messages</string>
+    <string name="search_section_web">Web</string>
+    <string name="search_perm_contacts">Allow access to search contacts</string>
+    <string name="search_perm_messages">Allow access to search messages</string>
+    <string name="search_perm_sub">Needs permission. Tap to allow.</string>
+    <string name="search_turn_off_contacts">Turn off contact search</string>
+    <string name="search_turn_off_messages">Turn off message search</string>
+    <string name="search_show_more">Show %1$d more</string>
+    <string name="search_settings_subtitle">System settings</string>
+    <string name="search_web_row">Search the web for \u201c%1$s\u201d</string>
+    <string name="search_web_sub">%1$s</string>
+    <string name="search_web_open">Open %1$s</string>
+    <string name="search_hint_enter">%1$s \u00b7 Press Go to search</string>
+    <string name="search_sent_marker">You:</string>
+    <string name="search_unnamed_contact">(No name)</string>
+    <string name="search_call">Call</string>
+    <string name="search_message">Message</string>
+    <string name="search_open_contact">Open contact</string>
+    <string name="search_pick_number">Choose a number</string>
+    <string name="search_more_options">Search settings</string>
+    <string name="search_work_badge">Work</string>
+    <string name="search_cancel">Cancel</string>
 </resources>
