@@ -2,6 +2,7 @@ package dev.cleanroom.launcher
 
 import android.app.Application
 import android.os.Build
+import androidx.annotation.RequiresApi
 import dev.cleanroom.launcher.data.AppRepository
 import dev.cleanroom.launcher.data.Db
 import dev.cleanroom.launcher.data.FavouritesStore
@@ -36,7 +37,7 @@ class LauncherApp : Application() {
         settings = SettingsStore(this, scope, io)
         favourites = FavouritesStore(db, scope, io)
         usage = UsageStore(db, scope, io)
-        normalizer = LabelNormalizer(icuTransliterator())
+        normalizer = LabelNormalizer(if (Build.VERSION.SDK_INT >= 29) icuTransliterator() else null)
         search = SearchEngine(normalizer)
         repo = AppRepository(this, scope, io, normalizer, favourites)
         icons = IconLoader(repo, scope, (resources.displayMetrics.density * 48).toInt())
@@ -47,8 +48,8 @@ class LauncherApp : Application() {
     }
 
     /** ICU "Any-Latin", created lazily on first use (which happens on the IO thread while labels load). */
+    @RequiresApi(29)
     private fun icuTransliterator(): Transliterator? {
-        if (Build.VERSION.SDK_INT < 24) return null
         val icu: android.icu.text.Transliterator? by lazy {
             try { android.icu.text.Transliterator.getInstance("Any-Latin") } catch (e: Exception) { null }
         }

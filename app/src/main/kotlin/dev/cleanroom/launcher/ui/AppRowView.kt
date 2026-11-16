@@ -64,6 +64,8 @@ class AppRowView(
     }
     private val placeholder = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33FFFFFF }
     private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; strokeWidth = context.dp(2.5f); strokeCap = Paint.Cap.ROUND }
+    private val iconRect = RectF()
 
     init {
         foreground = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, ColorDrawable(Color.WHITE))
@@ -124,7 +126,8 @@ class AppRowView(
         val e = entry
         val bmp = if (e != null) icons?.cached(e) else null
         if (bmp != null) {
-            c.drawBitmap(bmp, null, RectF(ix, iy, ix + iconSize, iy + iconSize), bitmapPaint)
+            iconRect.set(ix, iy, ix + iconSize, iy + iconSize)
+            c.drawBitmap(bmp, null, iconRect, bitmapPaint)
         } else if (drawable != null) {
             drawable!!.setBounds(ix.toInt() + dpi(6f), iy.toInt() + dpi(6f), (ix + iconSize).toInt() - dpi(6f), (iy + iconSize).toInt() - dpi(6f))
             drawable!!.alpha = alpha
@@ -141,7 +144,7 @@ class AppRowView(
         }
         if (handle) {
             val hx = width - handleW / 2f
-            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; strokeWidth = dp(2.5f); strokeCap = Paint.Cap.ROUND }
+            val p = handlePaint
             for (i in -1..1) c.drawLine(hx - dp(10f), h / 2f + i * dp(6f), hx + dp(10f), h / 2f + i * dp(6f), p)
         }
     }

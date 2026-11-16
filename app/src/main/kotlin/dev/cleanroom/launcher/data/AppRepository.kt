@@ -57,7 +57,13 @@ class AppRepository(
     fun start() {
         launcherApps.registerCallback(object : LauncherApps.Callback() {
             override fun onPackageRemoved(packageName: String, user: UserHandle) {
-                favourites.removePackage(packageName, userManager.getSerialNumberForUser(user))
+                // An update may also report a removal; only forget the favourite if the app is really gone.
+                val serial = userManager.getSerialNumberForUser(user)
+                scope.launch(io) {
+                    delay(2500)
+                    val gone = try { launcherApps.getActivityList(packageName, user).isEmpty() } catch (e: Exception) { false }
+                    if (gone) favourites.removePackage(packageName, serial)
+                }
                 touched(packageName)
             }
             override fun onPackageAdded(packageName: String, user: UserHandle) = touched(packageName)
