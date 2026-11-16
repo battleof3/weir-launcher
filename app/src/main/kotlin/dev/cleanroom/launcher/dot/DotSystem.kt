@@ -78,7 +78,7 @@ object DotWork {
         val um = context.getSystemService(UserManager::class.java)
         val la = context.getSystemService(LauncherApps::class.java)
         return um.userProfiles.filter { it != Process.myUserHandle() }.filter { u ->
-            if (Build.VERSION.SDK_INT >= 33) try { la.getLauncherUserInfo(u)?.userType == UserManager.USER_TYPE_PROFILE_MANAGED } catch (e: Exception) { true }
+            if (Build.VERSION.SDK_INT >= 35) try { la.getLauncherUserInfo(u)?.userType == UserManager.USER_TYPE_PROFILE_MANAGED } catch (e: Throwable) { true }
             else true
         }
     }
