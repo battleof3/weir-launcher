@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">Launcher (working title)</string>
 
+    <string name="favourites_unavailable_hint">Your favourites are unavailable right now.\nThey come back as soon as their apps do.</string>
     <string name="favourites_hint">No favourites yet.\nOpen the app list with the letter strip, then long-press an app and choose “Add to favourites”.</string>
     <string name="strip_description">Letter strip</string>
 

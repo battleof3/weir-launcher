@@ -46,7 +46,7 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
         setBackgroundColor(context.getColor(R.color.scrim_panel))
         isClickable = true
 
-        results.layoutManager = LinearLayoutManager(context, RecyclerView.VERTICAL, false)
+        results.layoutManager = LinearLayoutManager(context, RecyclerView.VERTICAL, true) // reversed: position 0 next to the field (see SearchStack)
         results.adapter = adapter
         results.clipToPadding = true
         results.itemAnimator = null

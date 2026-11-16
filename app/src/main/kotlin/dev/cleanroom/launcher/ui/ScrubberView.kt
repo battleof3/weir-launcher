@@ -167,6 +167,8 @@ class ScrubberView(context: Context) : View(context) {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 if (!hits(e.x, e.y)) return false
+                dev.cleanroom.launcher.Perf.once("stripTouch")
+                endWarm()
                 touching = true
                 fingerY = e.y
                 selected = rawIndex(e.y)
@@ -201,6 +203,23 @@ class ScrubberView(context: Context) : View(context) {
         return touching
     }
 
+    private var warm = false
+    private var warmFrac = 0.5f
+
+    /**
+     * Draws the magnified strip once at an alpha that cannot be seen, so the first real touch does not pay for the first
+     * rasterisation of the enlarged glyphs, their shadows and the bubble.
+     */
+    fun warmUp() {
+        if (touching || warm || height == 0) return
+        warm = true; alpha = 0.004f
+        val steps = floatArrayOf(0.5f, 0.15f, 0.8f, 0.35f, 0.65f)
+        steps.forEachIndexed { i, f -> postDelayed({ if (warm) { warmFrac = f; invalidate() } }, i * 60L) }
+        postDelayed({ endWarm() }, steps.size * 60L + 30)
+    }
+
+    private fun endWarm() { if (warm) { warm = false; alpha = 1f; invalidate() } }
+
     private fun glyph(i: StripItem) = when (i) {
         StripItem.Favourites -> "★"
         StripItem.More -> "…"
@@ -209,8 +228,12 @@ class ScrubberView(context: Context) : View(context) {
 
     override fun onDraw(c: Canvas) {
         if (height == 0) return
-        val vis = if (restVisible) 1f else touchAnim
+        val ta = if (warm) 1f else touchAnim
+        val fingerY = if (warm) bandTop() + warmFrac * (bandBottom() - bandTop()) else fingerY
+        val vis = if (restVisible) 1f else ta
         if (vis <= 0.01f) return
+        if (items.size > 2) dev.cleanroom.launcher.Perf.once("stripDrawn")
+        if (touchAnim > 0f) dev.cleanroom.launcher.Perf.once("bulgeDrawn")
         val n = items.size
         val s = slot()
         val top = bandTop()
@@ -220,7 +243,7 @@ class ScrubberView(context: Context) : View(context) {
         for (i in 0 until n) {
             val cy = top + (i + 0.5f) * s
             val d = abs(cy - fingerY) / s
-            val w = if (touchAnim > 0f && d < reach) 0.5f * (1f + cos(PI.toFloat() * d / reach)) * touchAnim else 0f
+            val w = if (ta > 0f && d < reach) 0.5f * (1f + cos(PI.toFloat() * d / reach)) * ta else 0f
             val scale = 1f + (peak - 1f) * w
             val x = ex + towardCentre * (restOffset + 2.4f * restSizePx * w)
             val isSel = touching && i == selected
@@ -236,14 +259,14 @@ class ScrubberView(context: Context) : View(context) {
             paint.color = (base and 0x00FFFFFF) or (a shl 24)
             c.drawText(glyph(items[i]), x, cy + paint.textSize * 0.35f, paint)
         }
-        if (touchAnim > 0.01f) {
+        if (ta > 0.01f) {
             // Letter indicator beside the finger, on the centre side so the thumb doesn't cover it.
             val r = dp(28f)
             val bx = ex + towardCentre * (touchWidth + dp(30f))
             val by = fingerY.coerceIn(insetTop + r, height - insetBottom - r)
-            bubblePaint.alpha = (255 * touchAnim).toInt()
-            bubbleText.alpha = (255 * touchAnim).toInt()
-            c.drawCircle(bx, by, r * (0.85f + 0.15f * touchAnim), bubblePaint)
+            bubblePaint.alpha = (255 * ta).toInt()
+            bubbleText.alpha = (255 * ta).toInt()
+            c.drawCircle(bx, by, r * (0.85f + 0.15f * ta), bubblePaint)
             c.drawText(glyph(items[selected.coerceIn(0, n - 1)]), bx, by + bubbleText.textSize * 0.35f, bubbleText)
         }
     }

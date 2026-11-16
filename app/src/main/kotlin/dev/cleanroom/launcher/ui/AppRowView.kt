@@ -94,6 +94,10 @@ class AppRowView(
         color = Color.WHITE; textSize = context.dp(16f)
         setShadowLayer(context.dp(5f), 0f, context.dp(1f), 0xFF000000.toInt())
     }
+    private val haloPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE; textSize = context.dp(16f)
+        setShadowLayer(context.dp(10f), 0f, context.dp(1f), 0xCC000000.toInt())
+    }
     private val subPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = context.getColor(R.color.accent); textSize = context.dp(13f)
         setShadowLayer(context.dp(3f), 0f, context.dp(1f), 0xCC000000.toInt())
@@ -283,6 +287,10 @@ class AppRowView(
 
     /** Drawn twice so the dark halo is dense enough to keep white text legible over a light wallpaper. */
     private fun drawLabel(c: Canvas, x: Float, y: Float) {
+        if (!dimmed) { // plus one wide, softer halo underneath (r3: contrast over the light wallpaper area)
+            haloPaint.textSize = labelPaint.textSize; haloPaint.alpha = labelPaint.alpha
+            c.drawText(shownLabel, 0, shownLabel.length, x, y, haloPaint)
+        }
         c.drawText(shownLabel, 0, shownLabel.length, x, y, labelPaint)
         if (!dimmed) c.drawText(shownLabel, 0, shownLabel.length, x, y, labelPaint)
     }
