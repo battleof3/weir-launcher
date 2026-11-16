@@ -46,7 +46,7 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
 
         results.layoutManager = LinearLayoutManager(context, RecyclerView.VERTICAL, true)
         results.adapter = adapter
-        results.clipToPadding = false
+        results.clipToPadding = true
         results.itemAnimator = null
         results.layoutParams = LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
         results.addOnScrollListener(object : RecyclerView.OnScrollListener() {
@@ -70,7 +70,7 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
             // No auto-correction, no auto-capitalisation, no personalised learning (spec 04 §2).
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or EditorInfo.IME_FLAG_NO_EXTRACT_UI
-            background = GradientDrawable().apply { setColor(0x33FFFFFF); cornerRadius = context.dp(28f) }
+            background = GradientDrawable().apply { setColor(0xFF2C3238.toInt()); cornerRadius = context.dp(28f) }
             setPadding(dpi(20f), 0, dpi(52f), 0)
             minHeight = dpi(52f)
             layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpi(52f))

@@ -84,15 +84,18 @@ class AppRepository(
         }
         ContextCompat.registerReceiver(context, object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
-                if (intent.action == Intent.ACTION_LOCALE_CHANGED) onPackageTouched?.invoke("*")
+                if (intent.action == Intent.ACTION_LOCALE_CHANGED) synchronized(touchedPkgs) { touchedPkgs.add("*") }
                 reload()
             }
         }, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         reload(immediate = true)
     }
 
-    private fun touched(pkg: String) { onPackageTouched?.invoke(pkg); reload() }
-    private fun touchedAll(pkgs: Array<out String>) { pkgs.forEach { onPackageTouched?.invoke(it) }; reload() }
+    // Icon-cache invalidations are applied together with the next published list, so rows never reload a stale icon
+    // from the previous platform snapshot (and never stay on a placeholder afterwards).
+    private val touchedPkgs = HashSet<String>()
+    private fun touched(pkg: String) { synchronized(touchedPkgs) { touchedPkgs.add(pkg) }; reload() }
+    private fun touchedAll(pkgs: Array<out String>) { synchronized(touchedPkgs) { touchedPkgs.addAll(pkgs) }; reload() }
 
     /** Debounced full reload (cheap: one launcher-apps query per profile). */
     fun reload(immediate: Boolean = false) {
@@ -110,14 +113,24 @@ class AppRepository(
             val serial = userManager.getSerialNumberForUser(user)
             current.add(serial)
             try {
+                val dimmed = userManager.isQuietModeEnabled(user)
+                val isWork = user != Process.myUserHandle()
+                if (dimmed) {
+                    // Paused profile: entries stay (dimmed). Use the live list when the platform still gives one,
+                    // otherwise the last known entries (spec 01 §6).
+                    val live = try { launcherApps.getActivityList(null, user) } catch (e: Exception) { emptyList() }
+                    perProfile[serial] =
+                        if (live.isNotEmpty()) live.mapNotNull { toEntry(it, serial, isWork, true) }
+                        else (perProfile[serial] ?: readSavedWork(serial)).map { it.withDimmed(true) }
+                    okSerials.add(serial)
+                    continue
+                }
                 if (!userManager.isUserUnlocked(user)) {
                     perProfile[serial] = emptyList() // temporarily unavailable
                     okSerials.add(serial)
                     continue
                 }
-                val dimmed = userManager.isQuietModeEnabled(user)
-                val isWork = user != Process.myUserHandle()
-                val list = launcherApps.getActivityList(null, user).mapNotNull { info -> toEntry(info, serial, isWork, dimmed) }
+                val list = launcherApps.getActivityList(null, user).mapNotNull { info -> toEntry(info, serial, isWork, false) }
                 perProfile[serial] = list
                 okSerials.add(serial)
             } catch (e: Exception) {
@@ -125,11 +138,77 @@ class AppRepository(
             }
         }
         perProfile.keys.retainAll(current)
+        saveWork()
         val all = perProfile.values.flatten()
         infos.keys.retainAll(all.mapTo(HashSet()) { it.key })
         favourites.reconcile(all, okSerials, System.currentTimeMillis()) { pkg, serial -> packageGone(pkg, serial) }
-        _entries.value = all
+        val pkgs = synchronized(touchedPkgs) { touchedPkgs.toList().also { touchedPkgs.clear() } }
+        scope.launch { // main thread: evict stale icons, then publish
+            pkgs.forEach { onPackageTouched?.invoke(it) }
+            _entries.value = all
+        }
     }
+
+    private val _quick = MutableStateFlow<List<AppEntry>?>(null)
+    /** Entries of the stored favourites only, resolved with a few targeted queries so Home can draw before [entries]. */
+    val quickFavourites: StateFlow<List<AppEntry>?> = _quick
+
+    /** Resolves just the favourites' packages (one query each); cheap compared to the full load. IO thread. */
+    fun loadQuick(favs: List<Fav>) {
+        val out = ArrayList<AppEntry>()
+        for (f in favs) {
+            try {
+                val user = userFor(f.key.serial) ?: continue
+                val isWork = user != Process.myUserHandle()
+                val dimmed = userManager.isQuietModeEnabled(user)
+                val cn = ComponentName.unflattenFromString(f.key.component) ?: continue
+                launcherApps.getActivityList(cn.packageName, user).firstOrNull { it.componentName == cn }
+                    ?.let { toEntry(it, f.key.serial, isWork, dimmed) }?.let(out::add)
+            } catch (e: Exception) { /* the full load decides */ }
+        }
+        scope.launch { if (_entries.value == null) _quick.value = out }
+    }
+
+    /** Asks the platform to switch a paused work profile back on (spec 01 §7). */
+    fun requestUnpause(e: AppEntry): Boolean = try {
+        val user = userFor(e.key.serial) ?: throw IllegalStateException("no user")
+        if (android.os.Build.VERSION.SDK_INT >= 28) userManager.requestQuietModeEnabled(false, user) else false
+    } catch (ex: Exception) { false }
+
+    // The platform lists nothing for a paused profile, so work entries are remembered on disk (labels here, icons in
+    // IconLoader) to keep them in the list, dimmed, even after a restart while the profile is paused (spec 01 §6).
+    private val workFile = java.io.File(context.filesDir, "work-entries.tsv")
+    private var savedWork = ""
+
+    private fun saveWork() {
+        val sb = StringBuilder()
+        for ((serial, list) in perProfile) {
+            if (serial == userManager.getSerialNumberForUser(Process.myUserHandle())) continue
+            if (list.isEmpty() || list.first().dimmed) { // keep what an earlier run saved for paused/unavailable profiles
+                continue
+            }
+            for (e in list) sb.append(serial).append('\t').append(e.key.component).append('\t')
+                .append(e.label.replace('\t', ' ').replace('\n', ' ')).append('\t').append(e.firstInstallTime).append('\t')
+                .append(if (e.canUninstall) 1 else 0).append('\n')
+        }
+        // Merge with saved lines of profiles not (re)loaded now.
+        val loaded = perProfile.entries.filter { it.value.isNotEmpty() && !it.value.first().dimmed }.map { it.key }.toSet()
+        val old = try { if (workFile.exists()) workFile.readLines() else emptyList() } catch (e: Exception) { emptyList() }
+        for (line in old) if (line.substringBefore('\t').toLongOrNull() !in loaded && line.isNotBlank()) sb.append(line).append('\n')
+        val text = sb.toString()
+        if (text == savedWork) return
+        savedWork = text
+        try { workFile.writeText(text) } catch (e: Exception) { /* best effort */ }
+    }
+
+    private fun readSavedWork(serial: Long): List<AppEntry> = try {
+        if (!workFile.exists()) emptyList() else workFile.readLines().mapNotNull { line ->
+            val p = line.split('\t')
+            if (p.size < 5 || p[0].toLongOrNull() != serial) return@mapNotNull null
+            val cn = ComponentName.unflattenFromString(p[1]) ?: return@mapNotNull null
+            AppEntry(EntryKey(p[1], serial), cn.packageName, p[2], true, p[3].toLongOrNull() ?: 0L, true, p[4] == "1", normalizer.normalize(p[2]))
+        }
+    } catch (e: Exception) { emptyList() }
 
     /** True only when the package is definitely not installed in that (unlocked, running) profile. */
     private fun packageGone(pkg: String, serial: Long): Boolean {
@@ -147,7 +226,8 @@ class AppRepository(
 
     private fun toEntry(info: LauncherActivityInfo, serial: Long, isWork: Boolean, dimmed: Boolean): AppEntry? {
         val app = info.applicationInfo
-        if (app.flags and ApplicationInfo.FLAG_SUSPENDED != 0) return null
+        // A paused work profile suspends its apps; those stay listed (dimmed). Otherwise suspended apps are hidden.
+        if (!dimmed && app.flags and ApplicationInfo.FLAG_SUSPENDED != 0) return null
         if (!app.enabled) return null
         val cn = info.componentName
         if (cn.packageName == context.packageName && cn.className == HomeActivity::class.java.name) return null
@@ -183,11 +263,19 @@ class AppRepository(
 
     /** Badged icon (work badge for work entries) drawn into a bitmap. Call off the main thread. */
     fun loadIcon(e: AppEntry, sizePx: Int): Bitmap? {
-        val info = infos[e.key] ?: return null
-        val d = info.getBadgedIcon(0) ?: return null
+        val file = if (e.isWork) java.io.File(java.io.File(context.cacheDir, "work-icons"), e.key.id.replace('/', '_') + ".png") else null
+        val info = infos[e.key]
+        val d = info?.getBadgedIcon(0)
+        if (d == null) { // paused profile: use the icon remembered from an earlier run
+            return file?.takeIf { it.exists() }?.let { android.graphics.BitmapFactory.decodeFile(it.path) }
+        }
         val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         d.setBounds(0, 0, sizePx, sizePx)
         d.draw(Canvas(bmp))
+        if (file != null) try {
+            file.parentFile?.mkdirs()
+            java.io.FileOutputStream(file).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        } catch (ex: Exception) { /* best effort */ }
         return bmp
     }
 }

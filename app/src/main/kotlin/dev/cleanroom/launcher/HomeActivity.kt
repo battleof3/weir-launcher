@@ -77,6 +77,9 @@ class HomeActivity : ComponentActivity() {
     private var ready = false
     private var settingsLoaded = false
     private var favsLoaded = false
+    private var quick: List<AppEntry>? = null
+    private var stripPinned = false // strip keeps the user's own letter emphasised until the list is scrolled by hand
+    private var wallpaperLight = false
 
     private var settings = Settings()
     private var entries: List<AppEntry> = emptyList()
@@ -84,6 +87,7 @@ class HomeActivity : ComponentActivity() {
     private var storedFavs: List<Fav> = emptyList()
     private var visibleFavs: List<AppEntry> = emptyList()
     private var model: ListModel = AppListBuilder.build(emptyList(), false, emptyMap(), 0)
+    private var searchUsage: Map<EntryKey, Int> = emptyMap()
     private var usageSnapshot: Map<EntryKey, Int> = emptyMap()
     private var bars: Insets = Insets.NONE
     private var imeBottom = 0
@@ -103,7 +107,7 @@ class HomeActivity : ComponentActivity() {
     private lateinit var searchAdapter: SearchAdapter
 
     private val rowH get() = dpi(44f)
-    private val stripReserve get() = dpi(56f)
+    private val stripReserve get() = dpi(40f)
 
     private val homeRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
 
@@ -136,7 +140,9 @@ class HomeActivity : ComponentActivity() {
 
         lifecycleScope.launch { app.settings.state.filterNotNull().collect { settingsLoaded = true; applySettings(it) } }
         lifecycleScope.launch { app.favourites.state.filterNotNull().collect { storedFavs = it; favsLoaded = true; refreshFavourites(); checkReady() } }
+        lifecycleScope.launch { app.repo.quickFavourites.filterNotNull().collect { quick = it; refreshFavourites(); checkReady() } }
         lifecycleScope.launch { app.repo.entries.filterNotNull().collect { entries = it; entriesLoaded = true; onEntriesChanged() } }
+        initWallpaperHint()
     }
 
     private fun buildViews() {
@@ -151,7 +157,7 @@ class HomeActivity : ComponentActivity() {
         favs = RecyclerView(this).apply {
             layoutManager = LinearLayoutManager(context)
             adapter = favAdapter
-            clipToPadding = false
+            clipToPadding = true // rows stay clear of the status bar and the navigation area
             itemAnimator?.apply { removeDuration = 120; addDuration = 120; moveDuration = 120 }
         }
         hint = TextView(this).apply {
@@ -173,10 +179,13 @@ class HomeActivity : ComponentActivity() {
         listRv = RecyclerView(this).apply {
             layoutManager = LinearLayoutManager(context)
             adapter = listAdapter
-            clipToPadding = false
+            clipToPadding = true
             itemAnimator?.apply { addDuration = 120; removeDuration = 120; moveDuration = 120 }
             addOnScrollListener(object : RecyclerView.OnScrollListener() {
                 override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) = updateHighlightFromScroll()
+                override fun onScrollStateChanged(rv: RecyclerView, state: Int) {
+                    if (state == RecyclerView.SCROLL_STATE_DRAGGING) { stripPinned = false; updateHighlightFromScroll() }
+                }
             })
             // Design choice: pulling down at the top of the list returns to Home.
             addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
@@ -224,7 +233,7 @@ class HomeActivity : ComponentActivity() {
                 override fun onScrubSelect(index: Int) = onSelect(index)
                 override fun onScrubEnd(index: Int) {
                     scrubbing = false
-                    if (index > 0 && listShown) updateHighlightFromScroll() else scrubber.highlightIndex = 0
+                    if (index > 0 && listShown) { stripPinned = true; scrubber.highlightIndex = index } else scrubber.highlightIndex = 0
                 }
             }
         }
@@ -244,15 +253,42 @@ class HomeActivity : ComponentActivity() {
     // ------------------------------------------------------------------ data
 
     private fun checkReady() {
-        if (ready || !(settingsLoaded && favsLoaded)) return
+        // Home appears once the favourites can be drawn: the stored ones resolved quickly, or the full list.
+        if (ready || !(settingsLoaded && favsLoaded && (storedFavs.isEmpty() || quick != null || entriesLoaded))) return
         ready = true
-        homeLayer.visibility = View.VISIBLE
         updateScrubberVisibility()
         maybePromptHome()
     }
 
     private fun updateScrubberVisibility() {
-        scrubber.visibility = if (ready && mode != Mode.SEARCH && !reorderShown) View.VISIBLE else View.GONE
+        // Nothing on the strip until its letters are known; Home's content is fully hidden under search and reorder.
+        scrubber.visibility = if (ready && entriesLoaded && mode != Mode.SEARCH && !reorderShown) View.VISIBLE else View.GONE
+        val homeVisible = ready && mode != Mode.SEARCH && !reorderShown
+        homeLayer.visibility = if (homeVisible) View.VISIBLE else View.INVISIBLE
+        homeLayer.importantForAccessibility =
+            if (homeVisible) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        updateBarAppearance()
+    }
+
+    /** Dark status-bar icons when the wallpaper asks for dark text and Home itself is showing. */
+    private fun updateBarAppearance() {
+        val light = wallpaperLight && mode == Mode.HOME && !listShown && !reorderShown
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = light
+    }
+
+    private fun initWallpaperHint() {
+        if (Build.VERSION.SDK_INT < 31) return // colour hints are public from Android 12
+        val wm = getSystemService(android.app.WallpaperManager::class.java) ?: return
+        fun read(c: android.app.WallpaperColors?) {
+            wallpaperLight = c != null && c.colorHints and android.app.WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0
+            updateBarAppearance()
+        }
+        try {
+            read(wm.getWallpaperColors(android.app.WallpaperManager.FLAG_SYSTEM))
+            wm.addOnColorsChangedListener({ c, which ->
+                if (which and android.app.WallpaperManager.FLAG_SYSTEM != 0) read(c)
+            }, android.os.Handler(mainLooper))
+        } catch (e: Exception) { /* keep light icons */ }
     }
 
     private fun applySettings(s: Settings) {
@@ -267,13 +303,19 @@ class HomeActivity : ComponentActivity() {
     }
 
     private fun onEntriesChanged() {
+        app.icons.retryFailed()
         refreshFavourites()
+        checkReady()
+        updateScrubberVisibility()
         refreshListModel(snapshot = false)
         if (mode == Mode.SEARCH) refreshSearch(searchPanel.field.text.toString())
+        // Rows that were showing a placeholder (or a just-evicted icon) draw again and reload it; warm the rest.
+        for (rv in listOf(favs, listRv, searchPanel.results)) for (i in 0 until rv.childCount) rv.getChildAt(i).invalidate()
+        app.icons.prefetch(visibleFavs); app.icons.prefetch(entries)
     }
 
     private fun refreshFavourites() {
-        val byKey = entries.associateBy { it.key }
+        val byKey = (if (entriesLoaded) entries else quick ?: emptyList()).associateBy { it.key }
         visibleFavs = storedFavs.mapNotNull { byKey[it.key] }
         favAdapter.submit(visibleFavs)
         hint.visibility = if (favsLoaded && storedFavs.isEmpty()) View.VISIBLE else View.GONE
@@ -337,6 +379,7 @@ class HomeActivity : ComponentActivity() {
         if (listShown) return
         listShown = true
         mode = Mode.LIST
+        updateBarAppearance()
         refreshListModel(snapshot = true) // usage may reorder only when the list is (re)opened
         scrubber.restVisible = true
         listLayer.animate().cancel(); homeLayer.animate().cancel()
@@ -353,7 +396,9 @@ class HomeActivity : ComponentActivity() {
     private fun hideList(animate: Boolean) {
         if (!listShown) return
         listShown = false
+        stripPinned = false
         if (mode == Mode.LIST) mode = Mode.HOME
+        updateBarAppearance()
         scrubber.restVisible = settings.stripShownOnHome
         scrubber.highlightIndex = 0
         listLayer.animate().cancel(); homeLayer.animate().cancel()
@@ -371,6 +416,7 @@ class HomeActivity : ComponentActivity() {
         showList(true)
         scrollListTo(stripIndex, jump = true)
         scrubber.highlightIndex = stripIndex
+        stripPinned = true
     }
 
     /** Puts the first row of the strip item's section at the vertical centre of the list area (spec 02 §4). */
@@ -397,7 +443,7 @@ class HomeActivity : ComponentActivity() {
 
     /** While the list is scrolled by hand, emphasise the section at its centre on the strip (spec 02 §7). */
     private fun updateHighlightFromScroll() {
-        if (!listShown || scrubbing) return
+        if (!listShown || scrubbing || stripPinned) return
         val lm = listRv.layoutManager as LinearLayoutManager
         val centre = listRv.paddingTop + (listRv.height - listRv.paddingTop - listRv.paddingBottom) / 2f
         val v = listRv.findChildViewUnder(listRv.width / 2f, centre) ?: return
@@ -413,6 +459,10 @@ class HomeActivity : ComponentActivity() {
     // ------------------------------------------------------------------ launching and options
 
     private fun launchEntry(e: AppEntry, v: View, fromSearch: Boolean) {
+        if (e.dimmed) { // paused work profile: ask the platform to switch it back on (spec 01 §7)
+            if (!app.repo.requestUnpause(e)) toast(R.string.action_failed)
+            return
+        }
         val bounds = Rect().also { v.getGlobalVisibleRect(it) }
         val opts = ActivityOptions.makeScaleUpAnimation(v, 0, 0, v.width.coerceAtLeast(1), v.height.coerceAtLeast(1)).toBundle()
         if (app.repo.launch(e, bounds, opts)) {
@@ -424,12 +474,13 @@ class HomeActivity : ComponentActivity() {
     }
 
     private fun showOptions(e: AppEntry, anchor: View, source: Source) {
+        root.cancelGesture() // the long press ended this gesture: moving on must not swipe Home (spec 03 §6)
         val bounds = Rect().also { anchor.getGlobalVisibleRect(it) }
         val isFav = app.favourites.contains(e.key)
         val reorder: (() -> Unit)? =
             if (source == Source.FAVOURITE && visibleFavs.size >= 2) ({ openReorder(e.key) }) else null
         sheet?.dismiss()
-        sheet = OptionsSheet.show(this, e, isFav, bars.bottom, SheetActions(
+        sheet = OptionsSheet.show(this, e, isFav, 0, SheetActions( // the dialog window already sits above the navigation bar
             onDetails = {
                 if (app.repo.showDetails(e, bounds, null)) awayFromHome = true else toast(R.string.action_failed)
             },
@@ -480,6 +531,7 @@ class HomeActivity : ComponentActivity() {
         closeReorder()
         if (listShown) hideList(false)
         mode = Mode.SEARCH
+        searchUsage = app.usage.counts(System.currentTimeMillis()) // once per search session, not per keystroke
         updateScrubberVisibility()
         searchPanel.animate().cancel()
         searchPanel.visibility = View.VISIBLE
@@ -517,7 +569,7 @@ class HomeActivity : ComponentActivity() {
                 }))
             }
         } else {
-            val hits = app.search.search(entries, q, app.usage.counts(now))
+            val hits = app.search.search(entries, q, searchUsage)
             if (hits.isEmpty()) {
                 listOfNotNull(
                     SearchItem.Message(getString(R.string.search_no_results)),
@@ -551,6 +603,11 @@ class HomeActivity : ComponentActivity() {
             listShown -> hideList(true)
             else -> Unit // the launcher never exits
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        favs.scrollToPosition(0) // whenever Home is shown again, favourites rest at the top so a swipe down opens search
     }
 
     override fun onNewIntent(intent: Intent) {

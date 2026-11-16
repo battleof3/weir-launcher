@@ -68,7 +68,11 @@ object OptionsSheet {
                 gravity = Gravity.CENTER_VERTICAL
                 isEnabled = enabled
                 alpha = if (enabled) 1f else 0.45f
-                setBackgroundResource(android.R.drawable.list_selector_background)
+                // Subtle pressed state that suits the dark panel (no platform selector colours).
+                background = android.graphics.drawable.RippleDrawable(
+                    android.content.res.ColorStateList.valueOf(0x24FFFFFF), null,
+                    android.graphics.drawable.ColorDrawable(Color.WHITE),
+                )
             }
             row.addView(TextView(context).apply { setText(text); textSize = 16f; setTextColor(Color.WHITE) })
             if (sub != null) row.addView(TextView(context).apply { setText(sub); textSize = 13f; setTextColor(context.getColor(R.color.on_surface_dim)) })
@@ -103,20 +107,32 @@ object OptionsSheet {
 
         override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { downY = e.rawY; downX = e.rawX; dragging = false; tracker = VelocityTracker.obtain(); tracker?.addMovement(e) }
+                MotionEvent.ACTION_DOWN -> begin(e)
                 MotionEvent.ACTION_MOVE -> {
                     tracker?.addMovement(e)
-                    val dy = e.rawY - downY
-                    if (dy > slop && dy > abs(e.rawX - downX)) { dragging = true; return true }
+                    if (startDrag(e)) return true
                 }
             }
             return false
         }
 
+        private fun begin(e: MotionEvent) {
+            downY = e.rawY; downX = e.rawX; dragging = false
+            tracker?.recycle()
+            tracker = VelocityTracker.obtain().also { it.addMovement(e) }
+        }
+
+        private fun startDrag(e: MotionEvent): Boolean {
+            val dy = e.rawY - downY
+            if (!dragging && dy > slop && dy > abs(e.rawX - downX)) dragging = true
+            return dragging
+        }
+
         override fun onTouchEvent(e: MotionEvent): Boolean {
-            tracker?.addMovement(e)
+            // A touch that no child consumed (header, padding) arrives here directly, without an intercept pass.
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) begin(e) else tracker?.addMovement(e)
             when (e.actionMasked) {
-                MotionEvent.ACTION_MOVE -> if (dragging) translationY = (e.rawY - downY).coerceAtLeast(0f)
+                MotionEvent.ACTION_MOVE -> if (startDrag(e)) translationY = (e.rawY - downY).coerceAtLeast(0f)
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     tracker?.computeCurrentVelocity(1000)
                     val vy = tracker?.yVelocity ?: 0f

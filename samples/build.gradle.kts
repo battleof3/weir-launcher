@@ -28,6 +28,12 @@ android {
             }
         }
     }
+    // Extra flavours (see docs/worker-notes/fixes.md): "many" = 130 launcher aliases in one APK (cold-start load test),
+    // "storehost" = fake store whose filter names scheme market + host search (package-visibility test).
+    productFlavors {
+        create("many") { dimension = "app"; applicationIdSuffix = ".many"; resValue("string", "app_label", "Many"); resValue("color", "icon_bg", "#78909C") }
+        create("storehost") { dimension = "app"; applicationIdSuffix = ".storehost"; resValue("string", "app_label", "Fake Store"); resValue("color", "icon_bg", "#FFD54F") }
+    }
     buildFeatures { resValues = true }
     lint { abortOnError = false }
 }

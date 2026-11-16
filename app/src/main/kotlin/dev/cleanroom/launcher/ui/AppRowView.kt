@@ -15,6 +15,8 @@ import android.text.TextPaint
 import android.text.TextUtils
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
+import kotlin.math.abs
 import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.data.IconLoader
 import dev.cleanroom.launcher.model.AppEntry
@@ -52,7 +54,7 @@ class AppRowView(
 
     private val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE; textSize = context.dp(16f)
-        setShadowLayer(context.dp(4f), 0f, context.dp(1f), 0xCC000000.toInt())
+        setShadowLayer(context.dp(5f), 0f, context.dp(1f), 0xFF000000.toInt())
     }
     private val subPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = context.getColor(R.color.accent); textSize = context.dp(13f)
@@ -128,6 +130,10 @@ class AppRowView(
         if (bmp != null) {
             iconRect.set(ix, iy, ix + iconSize, iy + iconSize)
             c.drawBitmap(bmp, null, iconRect, bitmapPaint)
+        } else if (e != null) {
+            // No icon yet (first bind, cache invalidated, failed attempt): ask again, never stay on the placeholder.
+            icons?.let { ensureIcon(e, it) }
+            c.drawCircle(ix + iconSize / 2f, iy + iconSize / 2f, iconSize * 0.42f, placeholder)
         } else if (drawable != null) {
             drawable!!.setBounds(ix.toInt() + dpi(6f), iy.toInt() + dpi(6f), (ix + iconSize).toInt() - dpi(6f), (iy + iconSize).toInt() - dpi(6f))
             drawable!!.alpha = alpha
@@ -137,10 +143,10 @@ class AppRowView(
         }
         val tx = textStart().toFloat()
         if (shownSubtitle != null) {
-            c.drawText(shownLabel, 0, shownLabel.length, tx, h / 2f - dp(2f), labelPaint)
+            drawLabel(c, tx, h / 2f - dp(2f))
             c.drawText(shownSubtitle!!, 0, shownSubtitle!!.length, tx, h / 2f + dp(16f), subPaint)
         } else {
-            c.drawText(shownLabel, 0, shownLabel.length, tx, h / 2f + labelPaint.textSize * 0.35f, labelPaint)
+            drawLabel(c, tx, h / 2f + labelPaint.textSize * 0.35f)
         }
         if (handle) {
             val hx = width - handleW / 2f
@@ -149,8 +155,30 @@ class AppRowView(
         }
     }
 
+    /** Drawn twice so the dark halo is dense enough to keep white text legible over a light wallpaper. */
+    private fun drawLabel(c: Canvas, x: Float, y: Float) {
+        c.drawText(shownLabel, 0, shownLabel.length, x, y, labelPaint)
+        if (!dimmed) c.drawText(shownLabel, 0, shownLabel.length, x, y, labelPaint)
+    }
+
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    private var downX = 0f
+    private var downY = 0f
+    private var dragged = false
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(ev: MotionEvent): Boolean {
+        // A touch that travels beyond the slop in any direction is a drag, never a tap or long press (spec 01 §5).
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { downX = ev.x; downY = ev.y; dragged = false }
+            MotionEvent.ACTION_MOVE -> if (!dragged && (abs(ev.x - downX) > slop || abs(ev.y - downY) > slop) && !handle) {
+                dragged = true
+                val c = MotionEvent.obtain(ev); c.action = MotionEvent.ACTION_CANCEL
+                super.onTouchEvent(c); c.recycle()
+                return true
+            }
+        }
+        if (dragged) return true
         if (handle && ev.actionMasked == MotionEvent.ACTION_DOWN && ev.x >= width - handleW) {
             onHandleDown?.invoke()
             return true

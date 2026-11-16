@@ -28,6 +28,9 @@ class RootLayout(context: Context) : FrameLayout(context) {
 
     override fun onInterceptTouchEvent(e: MotionEvent): Boolean = track(e)
 
+    /** Ends the current gesture for swipe purposes (a long press already acted on it, spec 03 §6). */
+    fun cancelGesture() { tracking = false }
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (e.actionMasked == MotionEvent.ACTION_DOWN) { track(e); return enabled() }

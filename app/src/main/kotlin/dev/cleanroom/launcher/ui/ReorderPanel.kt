@@ -89,7 +89,7 @@ class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayo
 
         list.layoutManager = LinearLayoutManager(context)
         list.adapter = adapter
-        list.clipToPadding = false
+        list.clipToPadding = true
         list.layoutParams = LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
         touch = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0) {
             override fun isLongPressDragEnabled() = false
@@ -100,8 +100,14 @@ class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayo
                 return true
             }
             override fun onSwiped(h: RecyclerView.ViewHolder, d: Int) = Unit
+            override fun onSelectedChanged(h: RecyclerView.ViewHolder?, actionState: Int) {
+                super.onSelectedChanged(h, actionState)
+                // The dragged row gets an opaque background so it does not blend with the row it passes over.
+                if (actionState == ItemTouchHelper.ACTION_STATE_DRAG) h?.itemView?.setBackgroundColor(0xFF2C3238.toInt())
+            }
             override fun clearView(rv: RecyclerView, h: RecyclerView.ViewHolder) {
                 super.clearView(rv, h)
+                h.itemView.setBackgroundColor(Color.TRANSPARENT)
                 onOrder(items.map { it.key }) // each drop is saved immediately
             }
         })

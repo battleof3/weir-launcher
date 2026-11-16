@@ -16,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.launch
 import java.util.concurrent.Executors
 
 /** Process-wide singletons. Everything that touches disk or the package manager runs on [io]. */
@@ -43,6 +44,9 @@ class LauncherApp : Application() {
         icons = IconLoader(repo, scope, (resources.displayMetrics.density * 48).toInt())
         repo.onPackageTouched = { icons.evict(it) }
         favourites.load()
+        scope.launch(io) { // runs right after the favourites are read, before the full load below
+            favourites.state.value?.let { repo.loadQuick(it) }
+        }
         usage.load(System.currentTimeMillis())
         repo.start()
     }

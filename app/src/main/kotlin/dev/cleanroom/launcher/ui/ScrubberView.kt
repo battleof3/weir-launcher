@@ -57,9 +57,13 @@ class ScrubberView(context: Context) : View(context) {
         set(v) { field = v; updateExclusion(); invalidate() }
 
     val touchWidth = dpi(72f) // about 1.5 x the 48dp minimum touch size
-    private val restSizePx = context.dp(13f)
+    // Quiet at rest (spec 02 §1): small and low-contrast, but still readable (feedback 001 asked to tell which letters exist).
+    private val restSizePx = context.dp(11f)
     private val restOffset = context.dp(18f)
+    private val gap = context.dp(4f)
     private val reach = 3.5f
+    private val regular: Typeface = Typeface.DEFAULT
+    private val bold: Typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
 
     private var touching = false
     private var selected = 0
@@ -75,7 +79,7 @@ class ScrubberView(context: Context) : View(context) {
     }
     private val bubblePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent; setShadowLayer(context.dp(6f), 0f, context.dp(2f), 0x66000000) }
     private val bubbleText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.BLACK; textAlign = Paint.Align.CENTER; textSize = context.dp(40f)
+        color = Color.BLACK; textAlign = Paint.Align.CENTER; textSize = context.dp(32f)
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }
 
@@ -202,20 +206,22 @@ class ScrubberView(context: Context) : View(context) {
         val s = slot()
         val top = bandTop()
         val ex = edgeX()
+        // Largest magnification at which neighbouring glyphs keep a gap (cap height about 0.72 em).
+        val peak = ((s - gap) / (0.72f * restSizePx)).coerceIn(1.25f, 2.0f)
         for (i in 0 until n) {
             val cy = top + (i + 0.5f) * s
             val d = abs(cy - fingerY) / s
             val w = if (touchAnim > 0f && d < reach) 0.5f * (1f + cos(PI.toFloat() * d / reach)) * touchAnim else 0f
-            val scale = 1f + 1.5f * w
+            val scale = 1f + (peak - 1f) * w
             val x = ex + towardCentre * (restOffset + 2.4f * restSizePx * w)
             val isSel = touching && i == selected
             val isHigh = !touching && i == highlightIndex
-            paint.textSize = restSizePx * scale
-            paint.typeface = if (isSel || isHigh) Typeface.create(Typeface.DEFAULT, Typeface.BOLD) else Typeface.DEFAULT
+            paint.textSize = restSizePx * scale * (if (items[i] === StripItem.Favourites) 0.85f else 1f)
+            paint.typeface = if (isSel || isHigh) bold else regular
             val base = when {
                 isSel -> Color.WHITE
                 isHigh -> accent
-                else -> 0xD9FFFFFF.toInt()
+                else -> 0x99FFFFFF.toInt()
             }
             val a = (Color.alpha(base) * vis).toInt()
             paint.color = (base and 0x00FFFFFF) or (a shl 24)
@@ -223,8 +229,8 @@ class ScrubberView(context: Context) : View(context) {
         }
         if (touchAnim > 0.01f) {
             // Letter indicator beside the finger, on the centre side so the thumb doesn't cover it.
-            val r = dp(38f)
-            val bx = ex + towardCentre * (touchWidth + dp(64f))
+            val r = dp(28f)
+            val bx = ex + towardCentre * (touchWidth + dp(30f))
             val by = fingerY.coerceIn(insetTop + r, height - insetBottom - r)
             bubblePaint.alpha = (255 * touchAnim).toInt()
             bubbleText.alpha = (255 * touchAnim).toInt()
