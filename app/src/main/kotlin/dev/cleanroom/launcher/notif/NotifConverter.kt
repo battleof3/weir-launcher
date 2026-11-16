@@ -23,7 +23,7 @@ object NotifConverter {
         val call = category == Notification.CATEGORY_CALL || template.endsWith("CallStyle") || ex.containsKey(EXTRA_CALL_TYPE)
         val messaging = template.endsWith("MessagingStyle")
         val conversation = messaging || category == Notification.CATEGORY_MESSAGE ||
-            (Build.VERSION.SDK_INT >= 30 && ranking?.isConversation == true)
+            (Build.VERSION.SDK_INT >= 31 && ranking?.isConversation == true)
 
         var hidden = false
         var importance = NotifData.IMPORTANCE_DEFAULT
@@ -43,14 +43,8 @@ object NotifConverter {
         val msgs = ArrayList<Msg>()
         if (messaging) {
             try {
-                val arr = ex.getParcelableArray(Notification.EXTRA_MESSAGES)
-                if (arr != null) {
-                    @Suppress("DEPRECATION")
-                    for (m in Notification.MessagingStyle.Message.getMessagesFromBundleArray(arr)) {
-                        val who = (if (Build.VERSION.SDK_INT >= 28) m.senderPerson?.name else null) ?: m.sender
-                        msgs.add(Msg(who?.toString(), m.text?.toString() ?: ""))
-                    }
-                }
+                val st = androidx.core.app.NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n)
+                for (m in st?.messages ?: emptyList()) msgs.add(Msg(m.person?.name?.toString(), m.text?.toString() ?: ""))
             } catch (_: Exception) { }
             msgs.lastOrNull()?.let { last ->
                 // Latest message, with its sender when that adds information (not already the title).
