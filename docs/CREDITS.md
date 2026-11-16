@@ -20,7 +20,7 @@ Apache-2.0 and EPL-1.0 (test-only, not distributed) are compatible with GPL-3.0 
 Generated from the Android Open Source Project Settings app (https://android.googlesource.com/platform/packages/apps/Settings,
 tag android-14.0.0_r75) and strings from platform/frameworks/base (same tag). Copyright The Android Open Source Project,
 licensed under the Apache License 2.0. The licence text and NOTICE ship in `app/src/main/assets/settings_index/` and inside the
-app package (`assets/settings_index/`). Generator: `tools/settings-index/`.
+app package (`assets/settings_index/`). Generator: `tools/settings-index/`. Regenerated in round 3 from the same tag with six extras-needing entry points left out.
 
 ## Icons (task 002)
 
@@ -41,3 +41,6 @@ artwork was added.
 `LICENSE` contains the GNU General Public License version 3 as published by the Free Software Foundation
 (copied verbatim from the licence file shipped inside the JDK installation's `legal` folder, since
 downloading was not available).
+
+## Round 3
+No new third-party code or artwork. The committed `keystore/debug.keystore` is a throwaway key generated for this project.

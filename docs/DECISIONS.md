@@ -204,3 +204,92 @@ Dated entries for choices where the spec left room. Criterion numbers refer to t
   device language. No Japanese dictionary and no hand-made table. "東京 Metro" therefore files under D.
 * **Signing.** One committed throwaway debug keystore (`keystore/debug.keystore`) signs every build type of `:app`, `:samples`
   and `:notifier`, so each new APK installs over the previous one.
+
+## Round 3 (r3-core)
+1. Work-profile install times (spec 01 §3/§6): the platform's `LauncherActivityInfo.firstInstallTime` returns the PERSONAL copy's
+   time for work entries (it reads the caller's package manager; cross-user `getPackageInfo` is a SecurityException for a normal
+   app; checked on the emulator against `dumpsys package`, which does have per-user times). So work entries use the time the
+   launcher first saw them (`FirstSeenStore`, `files/work-first-seen.tsv`): the install callbacks arrive while the launcher
+   runs, so that is the install time to within about a second. Entries met before their profile was first read live (first
+   run after an update, or a profile that appears with the launcher) get time 0 = not new, because nothing says when they
+   were installed. An entry missing from a live read is forgotten (reinstall counts as new). Personal entries keep the exact
+   platform time. Limitation: a work app installed while the launcher was not running counts as installed when next seen.
+2. Paused work profile (spec 01 §5/§7): a tap on a dimmed row launches through `LauncherApps.startMainActivity` like any row;
+   the platform shows its own "Unpause work apps?" dialog. The launcher no longer calls `requestQuietModeEnabled` anywhere
+   (`AppRepository.requestUnpause` deleted). Dimmed launches are not recorded in usage.
+3. Search results stack upward from the field (DECISIONS 16 is now true): `LinearLayoutManager(reverseLayout = true)` and
+   `SearchStack.order()` turns the top-down section list into adapter order (apps first, best result at the bottom next to the
+   field; each other section reversed so it reads top-down with its header above its rows; the web block moves first when
+   no app matched, because then it is the Enter target). `SearchController.go()` still uses adapter position 0.
+4. Hint when favourites are saved but all unavailable: "Your favourites are unavailable right now. They come back as soon as
+   their apps do." (string `favourites_unavailable_hint`); "No favourites yet" text only when none are saved.
+5. Legibility over a light wallpaper: favourite and list labels get one extra wide soft halo pass (10 dp radius, 80 % black)
+   under the existing two dense shadow passes. Nothing else changed.
+6. Perf markers (`Perf.once`, logcat tag LauncherPerf) stay in the code; they are cheap.
+
+
+## Round 3 (r3-notif)
+
+- **Listener health timing (06 §1 item 7, QA finding A).** `NotificationStore.checkHealth` runs every time Home resumes while the feature
+  is on and access is granted. If the listener is not connected, it waits `WAIT_BIND_MS` = 4 s, then asks the platform to reconnect
+  (`NotificationListenerService.requestRebind`), waits `WAIT_REBIND_MS` = 6 s more, and if still not connected sets `broken`
+  (about 10 s after Home came to the front; this is the "not reaching the launcher" row QA saw). One rebind attempt per Home
+  resume, no endless loop. `onConnected` cancels the wait and clears `broken`; `onDisconnected` clears all previews at once. The
+  settings screen reads `broken` when it is drawn and shows the row "Notifications are not reaching the launcher. Tap to open
+  notification access."
+- **Last-messages list IS built (QA finding B).** The panel shows a conversation entry as the sender's name plus its last messages (the last
+  three are shown, each with sender). This is the optional extra of 06 §7 "What it lists" item 3 and was kept because it works and was accepted by QA.
+  STATUS must say "built", not "left out". Picture thumbnails are not built (answer 9: not needed now).
+- **Health row tap (QA finding C).** `NotificationAccess.openAccessScreen` falls back to the general notification-access list when the
+  detail screen cannot be started (ActivityNotFoundException, SecurityException, any other start failure) and also when the detail screen
+  ends within `DETAIL_MIN_LIFETIME_MS` = 2.5 s of being opened (the system closes it at once when the listener component is unusable;
+  detected through the result callback of `SettingsActivity`). Cost: a user who backs out of the detail screen in under 2.5 s also gets the
+  list; acceptable. Verified with the component disabled (`pm disable`): list opens. With a healthy listener the detail screen stays.
+- **Keyguard (06 §10.2).** Previews are hidden only while `KeyguardManager.isKeyguardLocked`. Home re-evaluates it in `onResume`, on
+  window focus gain, on `ACTION_USER_PRESENT`/`SCREEN_OFF` (already) and by polling every 150 ms while the keyguard is still reported and
+  the feature is on (the unlock animation can end without any broadcast reaching a stopped activity). `addKeyguardLockedStateListener`
+  was tried and rejected: it needs a signature permission (SecurityException).
+- **Return to Home (06 §9.6).** Preview height changes animate only after Home has been resumed for 400 ms (`previewAnimOk`); while stopped
+  or just resumed, text and row height change in the same frame. Padding animation of the favourites follows the same flag.
+- **Dot menu row description (05 §6, §11).** "<gesture>, <assignment>"; "Not set" only when unassigned. The default text is now set
+  before the resolver is asked (the resolver can answer synchronously from cache and its answer was overwritten: that was the regression).
+- **Picker (05 §11).** The shortcuts control says "Hide shortcuts" when open, "Show shortcuts" when closed, has a state description
+  ("Shortcuts shown"/"Shortcuts hidden") and exposes ACTION_EXPAND / ACTION_COLLAPSE.
+
+
+## Round 3 (r3-search)
+
+1. Criterion 23 (Sound / Notification category). Generator (tools/settings-index/generate.py) no longer uses entry points that
+   need extras a launcher cannot supply: CHANNEL_NOTIFICATION_SETTINGS (ChannelPanelActivity), APP_NOTIFICATION_SETTINGS,
+   APP_NOTIFICATION_BUBBLE_SETTINGS, NOTIFICATION_LISTENER_DETAIL_SETTINGS, ZEN_MODE_SCHEDULE_RULE_SETTINGS,
+   ZEN_MODE_EVENT_RULE_SETTINGS (rule id). Their 25 items are dropped (739 -> 714 items, 76 -> 70 screens); the index was
+   regenerated from the AOSP tag android-14.0.0_r75 (only those items removed, verified by diff). "sound" now lists
+   Sound & vibration, Media sounds, Touch sounds, ... (r3-search-sound-no-channel-rows.png).
+   Audit: all 76 screens of the old index were fired on the emulator with `am start` (action + CATEGORY_DEFAULT, flags
+   NEW_TASK|CLEAR_TASK, or the explicit component where there is no action) and the top resumed activity read back:
+   70 open a screen (Security/Privacy/Controls land in Safety Center, Fingerprint in "choose screen lock" when no lock is set,
+   both are screens); the 6 that do not were the dropped extras-needing ones. Of the 70 remaining, 3 do not resolve on this
+   image (Satellite, Night Light, Color contrast: hidden by the existing canOpen check), Developer options is gated by the
+   developer flag, Contactless payments by the NFC feature gate. Known emulator quirk: "Face Unlock" starts and closes
+   at once (the image reports the face feature but has no face hardware); it is not gated.
+2. Auto-rotate (Display). On this image the Display screen shows the per-device-state link whose key is
+   `device_state_auto_rotate`; the switch key `auto_rotate` is not on screen (read from the AOSP source: the two preferences
+   are mutually exclusive via DeviceStateAutoRotationHelper). SettingsSearch.highlightKey maps `auto_rotate` to
+   `device_state_auto_rotate` when the framework array config_perDeviceStateRotationLockDefaults is non-empty (same test the
+   Settings app uses). Verified: the page scrolls to the end and the row is highlighted (r3-search-autorotate-highlight.png).
+   Tried first without effect: keys auto_rotate_entry, smart_auto_rotate, auto_rotate_settings, accelerometer_rotation,
+   auto_rotate_switch (adb extras only carry the plain-string form).
+3. Contact pictures are 30 dp like every other row icon (were 40 dp), start padding 28 dp, title margin 12 dp: icon centre 43 dp,
+   title at 70 dp (ContactRow in ui/SearchAdapter.kt). Same ContactRow is used in the expanded list and for the work badge
+   (getUserBadgedIcon keeps the bitmap size). Screenshot r3-search-contact-icon-size.png.
+4. Return to search after launcher settings. The normal path (state kept in the live Activity) already worked. The missing case is
+   the Activity being destroyed while launcher settings are on top (process killed in the background, e.g. right after boot):
+   Back then recreated Home with nothing saved and showed plain Home. HomeActivity now saves the open query in
+   onSaveInstanceState (only when search is open and nothing was launched) and restores it through the existing
+   pendingRestore path. Reproduced and verified with "Don't keep activities" (settings put global always_finish_activities 1):
+   search with the query comes back (r3-search-restore-after-activity-destroy.png). `am kill` did not kill the process here.
+5. Criterion 17: no cheap check; the highlight key (adaptive_brightness) is from the same generator path as the working ones.
+6. Other finding 2: matches the spec, no change.
+7. Row changes do not use row order; no layout code touched.
+
+

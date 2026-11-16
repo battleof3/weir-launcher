@@ -4,6 +4,40 @@ Updated 2026-11-16 (task 002 merged, QA round 2 fixes merged). Build: `./gradlew
 restricted network, use an installed Gradle 8.14.3: `gradle assembleDebug test lint`). Sample apps: `:samples`; notification
 test app: `:notifier` (debug only, broadcast `dev.cleanroom.notifier.CMD`).
 
+# QA round 3 fixes (2026-11-16)
+
+Feedback: `qa-r3-part1..4`, answer 003 (question 11: keep pinyin; QUESTIONS updated). Workers: **r3-core** (task 001 items,
+cold start, search stacking), **r3-notif** (spec 06 + spec 05 accessibility), **r3-search** (spec 07); branches `work/r3-*`, notes
+`docs/worker-notes/r3-*.md`, screenshots `docs/screenshots/r3-*.png`. The lead did the shared debug keystore (`keystore/debug.keystore`,
+every module and build type), merged all three (no conflicts), ran `gradle assembleDebug test lint` (pass) and the final check
+(`r3-final-home.png`, `r3-final-search-stack.png`; installing the same build over itself with `install -r` succeeds). Note: a device
+that has a build signed with an older key needs one uninstall; from this build on every APK installs over the previous one.
+
+QA failures fixed: task 001 #32 (work copies' install time), #62 (platform unpause prompt only), #63 (cold start); spec 07 #23
+("Sound / Notification category" opened nothing; extras-needing settings entries removed, all index screens fired on the device);
+spec 06 §10.2 (previews return after unlock); dot menu row labels and picker "Hide shortcuts" state; search results now stack upward
+from the field; 3-button first-panel position, yellow flash on the toggle row, row-height jump on return; contact picture size;
+auto-rotate highlight (key `device_state_auto_rotate` on devices with per-device-state rotation); return to search after the Home
+activity was destroyed; unavailable-favourites hint wording; label legibility halo; listener health timing recorded; health row falls
+back to the general access list.
+
+## Cold start (force-stop, Home; logcat epoch times after the system's Home START line; emulator `phone`, 7 favourites; worker method in r3-core.md)
+| | before (6 runs) median / range | after (8 runs) median / range |
+|---|---|---|
+| Home window visible | 359 / 316-475 ms | 340 / 317-350 ms |
+| favourites visible | 567 / 475-904 ms | 477 / 448-490 ms |
+| strip visible | 1201 / 965-1430 ms | 503 / 473-537 ms (same frame as favourites) |
+The lead's re-check of the merged build (6 runs): activityCreate +220-265 ms, favourites +300-345 ms, first draw +380-425 ms after the START line.
+Cause: the strip's visibility was computed before `revealed` was updated, so it showed only on a later unrelated update; plus it waited for
+the full entry list. Fixed (order, cached strip letters, pre-warm of list/strip). QA's 2.2 s gap was on its emulator; its absolute wallpaper-window time (0.8 s) is
+the system's and was not changed. Smoothness on a mid-range phone cannot be judged on this emulator.
+
+Test conditions QA noted that we reproduced: 3-button navigation (real bar, r3-core-3btn-*.png, r3-notif-3button-*.png), a work profile
+(per-profile install times, paused profile prompt), a PIN keyguard. Not run: work-profile PIN; a work app installed while the launcher is
+not running is dated by when the launcher first sees it (DECISIONS); keyguard bug had no before-fix baseline; the adaptive-brightness highlight
+(07 #17) stays untestable on this image; "Face Unlock" settings entry closes at once on an emulator that reports a face feature without hardware.
+Worker division: r3-core did #32/#62/#63, stacking, hint, halo; r3-notif did spec 06 and the dot accessibility items; r3-search did spec 07.
+
 # QA round 2 fixes (2026-11-16)
 
 Feedback: `qa-r2-part1/3/4/5` and answers 002 (questions 6-10, all answered, see QUESTIONS). Workers: **r2-dot**, **r2-notif**,
@@ -16,12 +50,11 @@ touch area), spec 07 #22 (NFC page on a device without NFC). Criteria previously
 05 #17, 06 #7, 07 #22 (rows corrected in the tables above). Task 001 criteria 1-32: all PASS in QA r2.
 
 Not fixable or not verifiable:
-* **3-button navigation could not be shown** by any worker or the lead: the headless emulator draws no navigation bar even with
-  the overlay on (QA hit the same). Every bottom inset comes from `systemBars()`, which includes the bar; no code changed.
+* ~~3-button navigation could not be shown~~ CORRECTION (QA r3 reproduced it, and so did we in round 3): a real 120 px bar appears with `adb root; setprop qemu.hw.mainkeys 0; stop; start` (plus the three-button overlay). Round 2's claim that it could not be shown, and that the insets were right, was wrong: QA found the first notification panel 120 px too low (fixed in round 3).
 * "Auto-rotate screen" is not highlighted by this Settings build (it ignores the key; same code path as items that do highlight).
   Criterion 07 #17 stays untestable (no light sensor).
 * Han characters filed by the Chinese reading ("東京" under D): QUESTIONS 11. Cyrillic stands (answer 001/002).
-* Optional notification panel extras (picture thumbnails, last-messages list): left out on purpose (answer 9), optional.
+* Optional notification panel extras: CORRECTION (QA r3): the last-messages list IS built (conversation entries show the sender and the last three messages); only picture thumbnails are left out (answer 9). The earlier "both left out" claim was wrong.
 * TalkBack labels for the dot menu/picker were checked by code and unit tests only (no work profile on the lead's emulator).
 
 
@@ -120,8 +153,7 @@ action hides the button, TalkBack custom actions only reviewed in code, launch a
 | 39 | E | Posted titles/texts with unique markers (ZQXSECRET..., group3 texts), opened the panel, cancelled, then `run-as ... grep -r` over the whole data dir (shared_prefs, launcher.db, files): no match; `logcat -d`: no match. |
 | 40 | E | c40-settings-hide-on, c40-hide-row-indicator, c40-hide-panel-full-text |
 
-Not verifiable here: work profile (§2.2, §9.8; no work profile), "no flicker" in 36 (stills only). Not built (optional):
-panel thumbnails and last-messages list. Screenshots: `docs/screenshots/06-notifications/`.
+Not verifiable here: work profile (§2.2, §9.8; no work profile), "no flicker" in 36 (stills only). Built: last-messages list (earlier text said it was left out; wrong). Not built (optional): picture thumbnails. Screenshots: `docs/screenshots/06-notifications/`.
 
 ## Criteria, spec 07 (search sources). E = verified on emulator, U = unit test, N = not verifiable
 | # | Result | Evidence |
