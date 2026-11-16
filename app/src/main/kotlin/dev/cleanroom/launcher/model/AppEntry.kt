@@ -21,5 +21,7 @@ class AppEntry(
     fun sameContent(o: AppEntry) =
         label == o.label && isWork == o.isWork && dimmed == o.dimmed && canUninstall == o.canUninstall
 
+    fun withDimmed(d: Boolean) = if (d == dimmed) this else AppEntry(key, packageName, label, isWork, firstInstallTime, d, canUninstall, norm)
+
     override fun toString() = "AppEntry(${key.id}, $label)"
 }

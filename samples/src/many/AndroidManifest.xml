@@ -1,0 +1,394 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity-alias android:name=".A000" android:targetActivity="android.app.Activity" android:label="Atlas Delta 000" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A001" android:targetActivity="android.app.Activity" android:label="Bolt Koala 001" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A002" android:targetActivity="android.app.Activity" android:label="Cedar Raven 002" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A003" android:targetActivity="android.app.Activity" android:label="Delta Yarrow 003" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A004" android:targetActivity="android.app.Activity" android:label="Ember Fjord 004" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A005" android:targetActivity="android.app.Activity" android:label="Fjord Mango 005" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A006" android:targetActivity="android.app.Activity" android:label="Garnet Tundra 006" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A007" android:targetActivity="android.app.Activity" android:label="Harbor Atlas 007" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A008" android:targetActivity="android.app.Activity" android:label="Indigo Harbor 008" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A009" android:targetActivity="android.app.Activity" android:label="Juniper Opal 009" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A010" android:targetActivity="android.app.Activity" android:label="Koala Vortex 010" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A011" android:targetActivity="android.app.Activity" android:label="Lumen Cedar 011" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A012" android:targetActivity="android.app.Activity" android:label="Mango Juniper 012" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A013" android:targetActivity="android.app.Activity" android:label="Nimbus Quartz 013" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A014" android:targetActivity="android.app.Activity" android:label="Opal Xenon 014" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A015" android:targetActivity="android.app.Activity" android:label="Pixel Ember 015" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A016" android:targetActivity="android.app.Activity" android:label="Quartz Lumen 016" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A017" android:targetActivity="android.app.Activity" android:label="Raven Sierra 017" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A018" android:targetActivity="android.app.Activity" android:label="Sierra Zephyr 018" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A019" android:targetActivity="android.app.Activity" android:label="Tundra Garnet 019" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A020" android:targetActivity="android.app.Activity" android:label="Umber Nimbus 020" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A021" android:targetActivity="android.app.Activity" android:label="Vortex Umber 021" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A022" android:targetActivity="android.app.Activity" android:label="Willow Bolt 022" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A023" android:targetActivity="android.app.Activity" android:label="Xenon Indigo 023" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A024" android:targetActivity="android.app.Activity" android:label="Yarrow Pixel 024" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A025" android:targetActivity="android.app.Activity" android:label="Zephyr Willow 025" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A026" android:targetActivity="android.app.Activity" android:label="Atlas Delta 026" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A027" android:targetActivity="android.app.Activity" android:label="Bolt Koala 027" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A028" android:targetActivity="android.app.Activity" android:label="Cedar Raven 028" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A029" android:targetActivity="android.app.Activity" android:label="Delta Yarrow 029" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A030" android:targetActivity="android.app.Activity" android:label="Ember Fjord 030" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A031" android:targetActivity="android.app.Activity" android:label="Fjord Mango 031" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A032" android:targetActivity="android.app.Activity" android:label="Garnet Tundra 032" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A033" android:targetActivity="android.app.Activity" android:label="Harbor Atlas 033" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A034" android:targetActivity="android.app.Activity" android:label="Indigo Harbor 034" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A035" android:targetActivity="android.app.Activity" android:label="Juniper Opal 035" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A036" android:targetActivity="android.app.Activity" android:label="Koala Vortex 036" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A037" android:targetActivity="android.app.Activity" android:label="Lumen Cedar 037" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A038" android:targetActivity="android.app.Activity" android:label="Mango Juniper 038" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A039" android:targetActivity="android.app.Activity" android:label="Nimbus Quartz 039" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A040" android:targetActivity="android.app.Activity" android:label="Opal Xenon 040" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A041" android:targetActivity="android.app.Activity" android:label="Pixel Ember 041" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A042" android:targetActivity="android.app.Activity" android:label="Quartz Lumen 042" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A043" android:targetActivity="android.app.Activity" android:label="Raven Sierra 043" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A044" android:targetActivity="android.app.Activity" android:label="Sierra Zephyr 044" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A045" android:targetActivity="android.app.Activity" android:label="Tundra Garnet 045" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A046" android:targetActivity="android.app.Activity" android:label="Umber Nimbus 046" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A047" android:targetActivity="android.app.Activity" android:label="Vortex Umber 047" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A048" android:targetActivity="android.app.Activity" android:label="Willow Bolt 048" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A049" android:targetActivity="android.app.Activity" android:label="Xenon Indigo 049" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A050" android:targetActivity="android.app.Activity" android:label="Yarrow Pixel 050" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A051" android:targetActivity="android.app.Activity" android:label="Zephyr Willow 051" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A052" android:targetActivity="android.app.Activity" android:label="Atlas Delta 052" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A053" android:targetActivity="android.app.Activity" android:label="Bolt Koala 053" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A054" android:targetActivity="android.app.Activity" android:label="Cedar Raven 054" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A055" android:targetActivity="android.app.Activity" android:label="Delta Yarrow 055" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A056" android:targetActivity="android.app.Activity" android:label="Ember Fjord 056" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A057" android:targetActivity="android.app.Activity" android:label="Fjord Mango 057" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A058" android:targetActivity="android.app.Activity" android:label="Garnet Tundra 058" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A059" android:targetActivity="android.app.Activity" android:label="Harbor Atlas 059" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A060" android:targetActivity="android.app.Activity" android:label="Indigo Harbor 060" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A061" android:targetActivity="android.app.Activity" android:label="Juniper Opal 061" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A062" android:targetActivity="android.app.Activity" android:label="Koala Vortex 062" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A063" android:targetActivity="android.app.Activity" android:label="Lumen Cedar 063" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A064" android:targetActivity="android.app.Activity" android:label="Mango Juniper 064" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A065" android:targetActivity="android.app.Activity" android:label="Nimbus Quartz 065" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A066" android:targetActivity="android.app.Activity" android:label="Opal Xenon 066" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A067" android:targetActivity="android.app.Activity" android:label="Pixel Ember 067" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A068" android:targetActivity="android.app.Activity" android:label="Quartz Lumen 068" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A069" android:targetActivity="android.app.Activity" android:label="Raven Sierra 069" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A070" android:targetActivity="android.app.Activity" android:label="Sierra Zephyr 070" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A071" android:targetActivity="android.app.Activity" android:label="Tundra Garnet 071" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A072" android:targetActivity="android.app.Activity" android:label="Umber Nimbus 072" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A073" android:targetActivity="android.app.Activity" android:label="Vortex Umber 073" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A074" android:targetActivity="android.app.Activity" android:label="Willow Bolt 074" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A075" android:targetActivity="android.app.Activity" android:label="Xenon Indigo 075" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A076" android:targetActivity="android.app.Activity" android:label="Yarrow Pixel 076" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A077" android:targetActivity="android.app.Activity" android:label="Zephyr Willow 077" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A078" android:targetActivity="android.app.Activity" android:label="Atlas Delta 078" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A079" android:targetActivity="android.app.Activity" android:label="Bolt Koala 079" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A080" android:targetActivity="android.app.Activity" android:label="Cedar Raven 080" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A081" android:targetActivity="android.app.Activity" android:label="Delta Yarrow 081" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A082" android:targetActivity="android.app.Activity" android:label="Ember Fjord 082" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A083" android:targetActivity="android.app.Activity" android:label="Fjord Mango 083" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A084" android:targetActivity="android.app.Activity" android:label="Garnet Tundra 084" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A085" android:targetActivity="android.app.Activity" android:label="Harbor Atlas 085" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A086" android:targetActivity="android.app.Activity" android:label="Indigo Harbor 086" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A087" android:targetActivity="android.app.Activity" android:label="Juniper Opal 087" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A088" android:targetActivity="android.app.Activity" android:label="Koala Vortex 088" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A089" android:targetActivity="android.app.Activity" android:label="Lumen Cedar 089" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A090" android:targetActivity="android.app.Activity" android:label="Mango Juniper 090" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A091" android:targetActivity="android.app.Activity" android:label="Nimbus Quartz 091" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A092" android:targetActivity="android.app.Activity" android:label="Opal Xenon 092" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A093" android:targetActivity="android.app.Activity" android:label="Pixel Ember 093" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A094" android:targetActivity="android.app.Activity" android:label="Quartz Lumen 094" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A095" android:targetActivity="android.app.Activity" android:label="Raven Sierra 095" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A096" android:targetActivity="android.app.Activity" android:label="Sierra Zephyr 096" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A097" android:targetActivity="android.app.Activity" android:label="Tundra Garnet 097" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A098" android:targetActivity="android.app.Activity" android:label="Umber Nimbus 098" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A099" android:targetActivity="android.app.Activity" android:label="Vortex Umber 099" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A100" android:targetActivity="android.app.Activity" android:label="Willow Bolt 100" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A101" android:targetActivity="android.app.Activity" android:label="Xenon Indigo 101" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A102" android:targetActivity="android.app.Activity" android:label="Yarrow Pixel 102" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A103" android:targetActivity="android.app.Activity" android:label="Zephyr Willow 103" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A104" android:targetActivity="android.app.Activity" android:label="Atlas Delta 104" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A105" android:targetActivity="android.app.Activity" android:label="Bolt Koala 105" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A106" android:targetActivity="android.app.Activity" android:label="Cedar Raven 106" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A107" android:targetActivity="android.app.Activity" android:label="Delta Yarrow 107" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A108" android:targetActivity="android.app.Activity" android:label="Ember Fjord 108" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A109" android:targetActivity="android.app.Activity" android:label="Fjord Mango 109" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A110" android:targetActivity="android.app.Activity" android:label="Garnet Tundra 110" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A111" android:targetActivity="android.app.Activity" android:label="Harbor Atlas 111" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A112" android:targetActivity="android.app.Activity" android:label="Indigo Harbor 112" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A113" android:targetActivity="android.app.Activity" android:label="Juniper Opal 113" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A114" android:targetActivity="android.app.Activity" android:label="Koala Vortex 114" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A115" android:targetActivity="android.app.Activity" android:label="Lumen Cedar 115" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A116" android:targetActivity="android.app.Activity" android:label="Mango Juniper 116" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A117" android:targetActivity="android.app.Activity" android:label="Nimbus Quartz 117" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A118" android:targetActivity="android.app.Activity" android:label="Opal Xenon 118" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A119" android:targetActivity="android.app.Activity" android:label="Pixel Ember 119" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A120" android:targetActivity="android.app.Activity" android:label="Quartz Lumen 120" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A121" android:targetActivity="android.app.Activity" android:label="Raven Sierra 121" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A122" android:targetActivity="android.app.Activity" android:label="Sierra Zephyr 122" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A123" android:targetActivity="android.app.Activity" android:label="Tundra Garnet 123" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A124" android:targetActivity="android.app.Activity" android:label="Umber Nimbus 124" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A125" android:targetActivity="android.app.Activity" android:label="Vortex Umber 125" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A126" android:targetActivity="android.app.Activity" android:label="Willow Bolt 126" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A127" android:targetActivity="android.app.Activity" android:label="Xenon Indigo 127" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A128" android:targetActivity="android.app.Activity" android:label="Yarrow Pixel 128" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".A129" android:targetActivity="android.app.Activity" android:label="Zephyr Willow 129" android:icon="@drawable/ic" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+    </application>
+</manifest>
