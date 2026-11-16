@@ -96,11 +96,30 @@ class SettingsSearch(private val context: Context, normalizer: LabelNormalizer) 
         
         // A fresh task each time, so an already open screen cannot keep its old state and the new extras arrive (§3.3).
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        if (e.key != null) { // §3.3: highlight key in the two forms the settings app reads
-            i.putExtra(ARG_KEY, e.key)
-            i.putExtra(ARG_BUNDLE, Bundle().apply { putString(ARG_KEY, e.key) })
+        val key = highlightKey(e)
+        if (key != null) { // §3.3: highlight key in the two forms the settings app reads
+            i.putExtra(ARG_KEY, key)
+            i.putExtra(ARG_BUNDLE, Bundle().apply { putString(ARG_KEY, key) })
         }
         return i
+    }
+
+    /**
+     * The Display screen has two auto-rotate items: "auto_rotate" (a switch) and, on devices with per-device-state
+     * rotation (foldables, and the stock emulator image), "device_state_auto_rotate" (a link) in its place. Only the
+     * one that is shown can be highlighted.
+     */
+    private fun highlightKey(e: SettingsEntry): String? {
+        if (e.key == "auto_rotate" && deviceStateRotation) return "device_state_auto_rotate"
+        return e.key
+    }
+
+    private val deviceStateRotation: Boolean by lazy {
+        try {
+            val r = context.resources
+            val id = r.getIdentifier("config_perDeviceStateRotationLockDefaults", "array", "android")
+            id != 0 && r.getStringArray(id).isNotEmpty()
+        } catch (ex: Exception) { false }
     }
 
     private fun hardwarePresent(e: SettingsEntry): Boolean {
