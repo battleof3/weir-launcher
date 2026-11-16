@@ -104,11 +104,12 @@ Dated entries for choices where the spec left room. Criterion numbers refer to t
   in both themes; icon 28 dp (mono) / 36 dp (colour).
 - Halo: soft 2x/80%/520 ms, bright 3x/85%/680 ms. Shake: 3 swings 12/9/4.5% of the diameter, 380 ms. Fade 150 ms, icon
   cross-fade 140 ms, flash 450 ms, hold after release 350 ms. Timing thresholds as in the spec (no change).
-- Extra built-in action: quick settings (status-bar service by reflection, like the shade). Not offered: recents, lock
-  screen, assistant, flashlight (need permissions or an accessibility service).
-- Picker has a search field, apps expand to show shortcuts, "Remove assignment" on top; menu has "Hide the button".
+- Extra built-in action: quick settings (status-bar service by reflection, like the shade). Not offered: recents,
+  assistant. Flashlight, lock screen and work-profile pause are offered since round 5 (task 003, see "Round 5 (r5-dot)").
+- Picker has a search field, apps expand to show shortcuts, "Remove assignment" on top; the menu's extra rows are listed under "Round 5 (r5-dot)".
 - Gesture exclusion: the button's whole touch area; the strip's rectangle gives way by a button height and the sum stays
-  within 200 dp. Strip band shortened above the button; favourites side column widened when the dot is shown.
+  within 200 dp. Strip band shortened above the button; favourites side column widened when the dot is shown. Since round 5
+  this holds only while button and strip are on the same edge (see "Round 5 (r5-dot)").
 - Unassigned tap opens the picker for tap, then returns to plain Home; from the menu it returns to the menu. Assignments in
   their own SQLite table with the 14-day clean-up used for favourites. Resolver does not cache placeholders.
 - Design values changed by 05 §13: strip reserve 40 dp (QA fix) with the dot's wider column when shown.
