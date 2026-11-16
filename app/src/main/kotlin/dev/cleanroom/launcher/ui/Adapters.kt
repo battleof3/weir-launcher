@@ -46,6 +46,10 @@ class AppListAdapter(
 
     private val shown = HashMap<String, RowPreview?>()
 
+    /** Px kept free at each row's end for the letter strip's touch area (06 §6.5). */
+    var endInset = 0
+        set(v) { if (field != v) { field = v; notifyDataSetChanged() } }
+
     /** Redraws only the rows whose preview changed since the last call (06 §9.5). */
     fun refreshPreviews() {
         for (i in rows.indices) {
@@ -107,6 +111,7 @@ class AppListAdapter(
     private fun bindApp(v: AppRowView, e: AppEntry, marker: String?) {
         val p = previewFor(e)
         shown[e.key.id] = p
+        v.endInset = endInset
         v.bind(e, marker, null, icons, preview = p)
         v.wireNotifications(e, cb)
         v.setOnClickListener { cb.onClick(e, v) }
@@ -121,6 +126,10 @@ class FavouritesAdapter(
     private val previewFor: (AppEntry) -> RowPreview? = { null },
 ) : RecyclerView.Adapter<RowHolder>() {
     private val shown = HashMap<String, RowPreview?>()
+
+    /** Px kept free at each row's end for the letter strip's touch area (06 §6.5). */
+    var endInset = 0
+        set(v) { if (field != v) { field = v; notifyDataSetChanged() } }
 
     /** Sum of the final row heights (px), used by Home's grow-upward-then-scroll layout (03 §1). */
     fun contentHeight(ctx: android.content.Context): Int = items.sumOf { RowPreview.heightPx(ctx, 44f, previewFor(it)) }
@@ -164,6 +173,7 @@ class FavouritesAdapter(
         val v = h.row
         val p = previewFor(e)
         shown[e.key.id] = p
+        v.endInset = endInset
         v.bind(e, null, null, icons, preview = p)
         v.wireNotifications(e, cb)
         v.setOnClickListener { cb.onClick(e, v) }

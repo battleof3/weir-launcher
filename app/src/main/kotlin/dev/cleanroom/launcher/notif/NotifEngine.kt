@@ -187,7 +187,6 @@ class NotifEngine {
     /** The notification shown on the row of [app], or null. */
     fun preview(app: AppId): NotifData? {
         class Cand(val show: NotifData, val rep: Slot, val fresh: Boolean)
-        val all = appSlots(app)
         val cands = ArrayList<Cand>()
         for (u in units(app)) {
             val childrenOfGroup = u.filter { !it.data.isSummary && it.data.groupKey != null }
@@ -200,14 +199,9 @@ class NotifEngine {
             if (prev.isEmpty()) continue
             val best = prev.minWithOrNull { x, y -> general.compare(x.data, y.data) }!!
             val fresh = prev.filter { isNew(it) }
-            // Several new items: the group's own summary text tells best what is new (design choice).
-            val summary = if (fresh.size >= 2) all.firstOrNull {
-                it.data.isSummary && it.data.groupKey == best.data.groupKey && !isExcluded(it.data) &&
-                    (!it.data.text.isNullOrBlank() || !it.data.title.isNullOrBlank())
-            } else null
+            // The summary is never the preview while children exist: the best (newest qualifying) child is used.
             val bestFresh = fresh.minWithOrNull { x, y -> general.compare(x.data, y.data) }
-            if (summary != null) cands.add(Cand(summary.data, bestFresh ?: best, fresh.isNotEmpty()))
-            else cands.add(Cand((bestFresh ?: best).data, bestFresh ?: best, fresh.isNotEmpty()))
+            cands.add(Cand((bestFresh ?: best).data, bestFresh ?: best, fresh.isNotEmpty()))
         }
         if (cands.isEmpty()) return null
         val pool = cands.filter { it.fresh }.ifEmpty { cands }

@@ -65,7 +65,10 @@ class AppRowView(
     private var titleShown: CharSequence? = null
     private var timeText: String? = null
     private var timeW = 0f
-    private val expandW = dpi(48f)
+    private val expandW = dpi(52f)
+    /** Space kept free at the row's end for the letter strip's touch area; the expand control sits left of it. */
+    var endInset = 0
+        set(v) { if (field != v) { field = v; relayoutText(); invalidate() } }
     private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
     private var slideX = 0f
     private var slideY = 0f
@@ -217,7 +220,7 @@ class AppRowView(
     private fun relayoutText() {
         if (width == 0) return
         val p = rp
-        val right = if (handle) handleW else if (p != null) expandW else dpi(12f)
+        val right = if (handle) handleW else if (p != null) expandW + endInset else dpi(12f)
         val avail = (width - textStart() - right).coerceAtLeast(0).toFloat()
         val labelAvail = if (p != null && !p.hide && timeW > 0f) avail - timeW - dpi(8f) else avail
         shownLabel = TextUtils.ellipsize(label, labelPaint, labelAvail.coerceAtLeast(0f), TextUtils.TruncateAt.END)
@@ -290,7 +293,7 @@ class AppRowView(
 
     private fun drawPreview(c: Canvas, p: RowPreview, tx: Float, h: Float) {
         // Expand control: a chevron in its own 48 dp column at the row's end (06 §6.5).
-        val cx = width - expandW / 2f
+        val cx = width - endInset - expandW / 2f
         if (expandPressed) c.drawCircle(cx, h / 2f, dp(22f), pressPaint)
         c.drawLine(cx - dp(7f), h / 2f - dp(3f), cx, h / 2f + dp(4f), chevron)
         c.drawLine(cx, h / 2f + dp(4f), cx + dp(7f), h / 2f - dp(3f), chevron)
@@ -301,7 +304,7 @@ class AppRowView(
             return
         }
         drawLabel(c, tx, dp(26f))
-        timeText?.let { c.drawText(it, width - expandW - dp(2f) - timeW, dp(25f), timePaint) }
+        timeText?.let { c.drawText(it, width - endInset - expandW - dp(2f) - timeW, dp(25f), timePaint) }
         var y = dp(32f)
         titleShown?.let {
             c.drawText(it, 0, it.length, tx, y + dp(13f), titlePaint)
@@ -330,14 +333,14 @@ class AppRowView(
             return true
         }
         if (rp != null) {
-            if (ev.actionMasked == MotionEvent.ACTION_DOWN && ev.x >= width - expandW) {
+            if (ev.actionMasked == MotionEvent.ACTION_DOWN && ev.x >= width - endInset - expandW && (endInset == 0 || ev.x < width - endInset)) {
                 expandDown = true; expandPressed = true; invalidate()
                 return true
             }
             if (expandDown) {
                 when (ev.actionMasked) {
                     MotionEvent.ACTION_UP -> {
-                        val inside = ev.x >= width - expandW && ev.y in 0f..height.toFloat()
+                        val inside = ev.x >= width - endInset - expandW && (endInset == 0 || ev.x < width - endInset) && ev.y in 0f..height.toFloat()
                         expandDown = false; expandPressed = false; invalidate()
                         if (inside) onExpand?.invoke()
                     }

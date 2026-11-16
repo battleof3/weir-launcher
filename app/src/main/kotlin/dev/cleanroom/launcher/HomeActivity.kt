@@ -309,6 +309,10 @@ class HomeActivity : ComponentActivity(), SearchHost {
                 setText(R.string.notif_hint_turn_on); setTextColor(getColor(R.color.accent)); minWidth = 0; minimumWidth = 0
                 setOnClickListener {
                     app.settings.notifHintDone = true; updateHint()
+                    if (NotificationAccess.isGranted(this@HomeActivity)) { // already allowed: just switch on, no dialog (answer 10)
+                        app.settings.update { it.copy(notificationsOn = true) }
+                        return@setOnClickListener
+                    }
                     startActivity(Intent(this@HomeActivity, SettingsActivity::class.java).putExtra(Intents.EXTRA_NOTIF_FLOW, true))
                 }
             }, LinearLayout.LayoutParams(-2, dpi(48f)))
@@ -480,6 +484,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val sideL = l + if (settings.stripLeft) stripReserve else 0
         val sideR = r + if (settings.stripLeft) 0 else stripReserve
         listRv.setPadding(sideL, bars.top, sideR, bars.bottom)
+        listAdapter.endInset = if (settings.stripLeft) 0 else max(0, scrubber.touchWidth + dpi(4f) - sideR)
         searchPanel.applyInsets(l, r, bars.top, bars.bottom, imeBottom)
         reorderPanel.applyInsets(l, bars.top, r, bars.bottom)
         notifPanel.applyInsets(l, bars.top, r, bars.bottom)
@@ -502,6 +507,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (h == 0) return
         val sideL = bars.left + if (settings.stripLeft) favReserve else 0
         val sideR = bars.right + if (settings.stripLeft) 0 else favReserve
+        favAdapter.endInset = if (settings.stripLeft) 0 else max(0, scrubber.touchWidth + dpi(4f) - sideR)
         val usableTop = bars.top
         val usableBottom = h - bars.bottom
         val startY = usableTop + 0.40f * (usableBottom - usableTop)

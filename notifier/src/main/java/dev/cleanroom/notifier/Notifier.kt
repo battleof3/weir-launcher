@@ -39,6 +39,9 @@ object Notifier {
             "cancelall" -> c.getSystemService(NotificationManager::class.java).cancelAll()
             "scenario" -> scenario(c, e.getString("name") ?: "")
             "channels" -> ensureChannels(c)
+            // DND display option: effects=256 hides notifications from the shade (needs `cmd notification allow_dnd`).
+            "policy" -> c.getSystemService(NotificationManager::class.java).notificationPolicy =
+                NotificationManager.Policy(0, 0, 0, e.getInt("effects", 0))
         }
     }
 
