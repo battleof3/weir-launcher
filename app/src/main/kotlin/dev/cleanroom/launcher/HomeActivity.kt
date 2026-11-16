@@ -146,6 +146,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The process may have been killed while launcher settings were on top: Back then recreates Home, and the
+        // open search with its query comes back like after a display-size change.
+        savedInstanceState?.getString(STATE_SEARCH)?.let { if (pendingRestore == null) pendingRestore = Restore(it, -1) }
         app = application as LauncherApp
         lastDensity = resources.configuration.densityDpi; lastFontScale = resources.configuration.fontScale
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -801,6 +804,11 @@ class HomeActivity : ComponentActivity(), SearchHost {
         hideList(animate)
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (mode == Mode.SEARCH && !awayFromHome) outState.putString(STATE_SEARCH, searchPanel.field.text.toString())
+    }
+
     override fun onStop() {
         super.onStop()
         settle()
@@ -990,6 +998,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private class Restore(val search: String?, val stripIndex: Int)
 
     private companion object {
+        const val STATE_SEARCH = "search_query"
         const val SUGGESTED_FAVOURITES = 9
         const val REVEAL_GRACE_MS = 600L
         const val REVEAL_FADE_MS = 150L

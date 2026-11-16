@@ -226,16 +226,16 @@ class ContactRow(context: Context) : LinearLayout(context) {
         minimumHeight = dpi(60f)
         foreground = ripple(context)
         isClickable = true
-        setPadding(dpi(23f), 0, dpi(8f), 0) // photo centre at 43 dp like every row icon
+        setPadding(dpi(28f), 0, dpi(8f), 0) // photo: same 30 dp size and 43 dp centre as every row icon
         val frame = android.widget.FrameLayout(context)
-        frame.addView(photo, android.widget.FrameLayout.LayoutParams(dpi(40f), dpi(40f)))
+        frame.addView(photo, android.widget.FrameLayout.LayoutParams(dpi(30f), dpi(30f)))
         photo.scaleType = ImageView.ScaleType.FIT_CENTER
-        addView(frame, LayoutParams(dpi(40f), dpi(40f)))
+        addView(frame, LayoutParams(dpi(30f), dpi(30f)))
         name.apply {
             textSize = 16f; setTextColor(Color.WHITE); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             setShadowLayer(context.dp(4f), 0f, context.dp(1f), 0xCC000000.toInt())
         }
-        addView(name, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dpi(7f) }) // title at 70 dp
+        addView(name, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dpi(12f) }) // title at 70 dp
         for ((b, res, desc) in listOf(Triple(call, R.drawable.ic_call, R.string.search_call), Triple(msg, R.drawable.ic_message, R.string.search_message))) {
             b.setImageResource(res)
             b.contentDescription = context.getString(desc)
@@ -252,7 +252,7 @@ class ContactRow(context: Context) : LinearLayout(context) {
         name.text = label
         contentDescription = label
         val letter = label.trim().firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()?.toString() ?: "#"
-        val size = dpi(40f)
+        val size = dpi(30f)
         fun render(bmp: android.graphics.Bitmap?): Drawable {
             val out = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
             val c = Canvas(out)
