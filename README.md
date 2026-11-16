@@ -47,3 +47,9 @@ no launcher-icon entry of its own: it is started by the Home button, or with
   recently installed apps.
 * **Long-press** any app for details, uninstall and favourite actions.
 * **Swipe down on Home** opens search (changeable in settings to the notification shade).
+
+## Signing
+
+Every module (launcher, `:samples`, `:notifier`) and every build type is signed with the committed throwaway
+development key `keystore/debug.keystore` (password `android`, alias `androiddebugkey`). It is not a secret and not a
+release key; it only makes each new APK install over the previous one (`adb install -r`).

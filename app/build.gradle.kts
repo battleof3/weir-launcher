@@ -22,8 +22,16 @@ android {
         buildConfigField("boolean", "SMS_SEARCH", sms.toString())
     }
     buildFeatures { buildConfig = true }
+    signingConfigs {
+        // One throwaway development key for every build of every module, so each APK installs over the previous one.
+        create("shared") {
+            storeFile = rootProject.file("keystore/debug.keystore")
+            storePassword = "android"; keyAlias = "androiddebugkey"; keyPassword = "android"
+        }
+    }
     buildTypes {
-        release { isMinifyEnabled = false }
+        debug { signingConfig = signingConfigs.getByName("shared") }
+        release { isMinifyEnabled = false; signingConfig = signingConfigs.getByName("shared") }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

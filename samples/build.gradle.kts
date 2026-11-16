@@ -34,6 +34,17 @@ android {
         create("many") { dimension = "app"; applicationIdSuffix = ".many"; resValue("string", "app_label", "Many"); resValue("color", "icon_bg", "#78909C") }
         create("storehost") { dimension = "app"; applicationIdSuffix = ".storehost"; resValue("string", "app_label", "Fake Store"); resValue("color", "icon_bg", "#FFD54F") }
     }
+    signingConfigs {
+        // One throwaway development key for every build of every module, so each APK installs over the previous one.
+        create("shared") {
+            storeFile = rootProject.file("keystore/debug.keystore")
+            storePassword = "android"; keyAlias = "androiddebugkey"; keyPassword = "android"
+        }
+    }
+    buildTypes {
+        debug { signingConfig = signingConfigs.getByName("shared") }
+        release { signingConfig = signingConfigs.getByName("shared") }
+    }
     buildFeatures { resValues = true }
     lint { abortOnError = false }
 }

@@ -33,7 +33,7 @@ Numbered; answered questions are kept and marked. Questions 1–5 and 6–10 wer
 
 Questions 6–10 were answered in `handoff/answers/002-questions-6-10.md` (marked above). The same answer file confirms that the Cyrillic index letter (QA r2 part 1) stands as covered by answer 001 item 1.
 
-11. **Status: open.** **01 §2 step 2 (Han characters):** the spec asks for "their usual Latin romanisation" for kana and Han characters. The platform
+11. **Status: answered (answer 003: keep pinyin for Han characters whatever the device language; no Japanese dictionary or hand-made table; recorded in DECISIONS).** **01 §2 step 2 (Han characters):** the spec asks for "their usual Latin romanisation" for kana and Han characters. The platform
     transliterator only knows the Chinese (pinyin) reading of Han characters, so "東京 Metro" is filed under D ("dong jing"), not T (Japanese "Tokyo"/"Toukyou").
     Choosing the Japanese reading needs a Japanese dictionary (several thousand entries) that we do not want to ship. Which reading is intended: the
     device-language reading, always pinyin, or is a small hand-made Japanese table acceptable for the most common label words? Current choice: pinyin.

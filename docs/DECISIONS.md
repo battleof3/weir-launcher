@@ -197,3 +197,10 @@ Dated entries for choices where the spec left room. Criterion numbers refer to t
    (dark area stays 15,15,25).
 2. After `recreate()` on a density change (r2-fixes) the dot button is rebuilt too, so r2-dot's own density hook only runs for
    other configuration changes.
+
+# QA round 3
+
+* **Han characters (question 11, answer 003).** The platform transliterator's reading (pinyin) is used for Han characters whatever the
+  device language. No Japanese dictionary and no hand-made table. "東京 Metro" therefore files under D.
+* **Signing.** One committed throwaway debug keystore (`keystore/debug.keystore`) signs every build type of `:app`, `:samples`
+  and `:notifier`, so each new APK installs over the previous one.
