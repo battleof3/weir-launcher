@@ -56,6 +56,13 @@ class ScrubberView(context: Context) : View(context) {
     var insetBottom = 0
         set(v) { field = v; updateExclusion(); invalidate() }
 
+    /** Space kept free at the bottom for the dot button (spec 05 §1): the band ends above its touch area. 0 when it is off. */
+    var extraBottom = 0
+        set(v) { field = v; updateExclusion(); invalidate() }
+    /** Height of the gesture-exclusion allowance the dot button uses on this edge (the strip gives way, spec 02 §1 / 05 §13). */
+    var exclusionReserve = 0
+        set(v) { field = v; updateExclusion() }
+
     val touchWidth = dpi(72f) // about 1.5 x the 48dp minimum touch size
     private val restSizePx = context.dp(13f)
     private val restOffset = context.dp(18f)
@@ -86,14 +93,14 @@ class ScrubberView(context: Context) : View(context) {
 
     // ---- geometry
     private fun bandTop(): Float = insetTop + 0.25f * (height - insetTop - insetBottom)
-    private fun bandBottom(): Float = height - insetBottom - dp(24f)
+    private fun bandBottom(): Float = height - insetBottom - extraBottom - dp(24f)
     private fun slot(): Float = (bandBottom() - bandTop()) / items.size
     private fun edgeX(): Float = if (leftSide) 0f else width.toFloat()
     private val towardCentre get() = if (leftSide) 1f else -1f
 
     fun hits(x: Float, y: Float): Boolean {
         val inX = if (leftSide) x <= touchWidth else x >= width - touchWidth
-        return inX && y >= bandTop() - slot() / 2 && y <= bandBottom() + slot() / 2
+        return inX && y >= bandTop() - slot() / 2 && y <= minOf(bandBottom() + slot() / 2, height - insetBottom - extraBottom.toFloat())
     }
 
     /** Touch area in this view's coordinates, for hosts that need to ignore gestures there. */
@@ -106,7 +113,9 @@ class ScrubberView(context: Context) : View(context) {
         if (Build.VERSION.SDK_INT < 29 || width == 0) return
         val r = touchRect()
         // The platform only honours a limited height per edge: keep the lower part of the band.
-        r.top = max(r.top, r.bottom - dpi(200f))
+        // With the dot button on, it takes its share first; the strip gives way from the part nearest the button.
+        r.bottom -= exclusionReserve
+        r.top = max(r.top, r.bottom - (dpi(200f) - exclusionReserve))
         systemGestureExclusionRects = listOf(r)
     }
 

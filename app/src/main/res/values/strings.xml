@@ -87,4 +87,37 @@
     <string name="setting_web">Web search engine</string>
     <string name="setting_on">On</string>
     <string name="setting_off">Off</string>
+
+    <!-- 05 dot button -->
+    <string name="dot_label_unset">Dot button, not set up. Activate to choose an action.</string>
+    <string name="dot_open_app">Open %1$s</string>
+    <string name="dot_a11y_menu">Dot button menu</string>
+    <string name="dot_title">Dot button</string>
+    <string name="dot_g_tap">Tap</string>
+    <string name="dot_g_up">Swipe up</string>
+    <string name="dot_g_down">Swipe down</string>
+    <string name="dot_g_left">Swipe left</string>
+    <string name="dot_g_right">Swipe right</string>
+    <string name="dot_g_double">Double tap</string>
+    <string name="dot_g_long">Long press</string>
+    <string name="dot_b_search">Open search</string>
+    <string name="dot_b_apps">Open app list</string>
+    <string name="dot_b_shade">Pull down notifications</string>
+    <string name="dot_b_camera">Open camera</string>
+    <string name="dot_b_quick">Open quick settings</string>
+    <string name="dot_b_settings">Open launcher settings</string>
+    <string name="dot_not_set">Not set</string>
+    <string name="dot_hide_button">Hide the button</string>
+    <string name="dot_hide_note">Turn it back on in the launcher settings.</string>
+    <string name="dot_picker_title">Action for %1$s</string>
+    <string name="dot_picker_clear">Remove assignment</string>
+    <string name="dot_picker_current">Current</string>
+    <string name="dot_picker_actions">Actions</string>
+    <string name="dot_picker_apps">Apps</string>
+    <string name="dot_picker_search">Search actions and apps</string>
+    <string name="dot_picker_shortcuts_none">No shortcuts</string>
+    <string name="dot_picker_shortcuts_unavailable">Shortcuts are available when this launcher is the default home app</string>
+    <string name="dot_picker_expand">Show shortcuts</string>
+    <string name="dot_unavailable">Can\u2019t open that right now</string>
+    <string name="dot_a11y_picker">Choose an action</string>
 </resources>

@@ -1,0 +1,164 @@
+package dev.cleanroom.launcher.dot
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.Drawable
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
+import androidx.annotation.DrawableRes
+import dev.cleanroom.launcher.LauncherApp
+import dev.cleanroom.launcher.R
+import dev.cleanroom.launcher.model.AppEntry
+import dev.cleanroom.launcher.model.EntryKey
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * How an action looks: [name] for the menu and picker, [spoken] for the screen reader, [button] for the button face
+ * (a white-on-transparent symbol when [mono], drawn in the button's own icon colour) and [list] for rows.
+ */
+class DotResolved(val name: String, val spoken: String, val button: Bitmap, val mono: Boolean, val list: Bitmap, val listMono: Boolean) {
+    val buttonIcon: DotIcon by lazy { DotIcon(button, mono) }
+}
+
+/** Resolves actions to names and icons off the main thread (spec 05 §8: monochrome layer, else role symbol, else colour icon). */
+class DotResolver(private val context: Context, private val app: LauncherApp, private val shortcuts: DotShortcuts) {
+    private val cache = ConcurrentHashMap<String, DotResolved>()
+    private val density = context.resources.displayMetrics.density
+    /** Edge of the bitmaps in pixels (large enough for the 36 dp button icon and the 44 dp menu icon). */
+    private val size = (density * 48).toInt()
+
+    fun cached(a: DotAction): DotResolved? = cache[a.id]
+
+    fun invalidate(pkg: String) {
+        if (pkg == "*") { cache.clear(); return }
+        for (k in cache.keys.toList()) if (k.contains("/$pkg/")) cache.remove(k) // ids: app:serial/pkg/Class, shortcut:serial/pkg/id
+    }
+
+    /** Resolves in the background; [done] runs on the main thread. */
+    fun load(a: DotAction, entries: Map<EntryKey, AppEntry>, done: (DotResolved) -> Unit) {
+        cache[a.id]?.let { done(it); return }
+        app.scope.launch {
+            val r = withContext(Dispatchers.IO) { try { resolve(a, entries) } catch (e: Exception) { fallback(a) } }
+            cache[a.id] = r
+            done(r)
+        }
+    }
+
+    private fun vector(@DrawableRes res: Int, px: Int = size): Bitmap {
+        val d = context.getDrawable(res)!!.mutate()
+        val b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+        d.setBounds(0, 0, px, px); d.draw(Canvas(b))
+        return b
+    }
+
+    private fun symbol(res: Int, name: String, spoken: String = name): DotResolved {
+        val b = vector(res)
+        return DotResolved(name, spoken, b, true, b, true)
+    }
+
+    private fun fallback(a: DotAction): DotResolved = when (a) {
+        is DotAction.Builtin -> builtin(a)
+        is DotAction.App -> symbol(R.drawable.ic_dot_unset, a.packageName)
+        is DotAction.Shortcut -> symbol(R.drawable.ic_dot_unset, a.shortcutId)
+    }
+
+    private fun builtin(a: DotAction.Builtin): DotResolved = when (a.builtinId) {
+        DotAction.Builtin.SEARCH -> symbol(R.drawable.ic_dot_search, context.getString(R.string.dot_b_search))
+        DotAction.Builtin.APP_LIST -> symbol(R.drawable.ic_dot_apps, context.getString(R.string.dot_b_apps))
+        DotAction.Builtin.SHADE -> symbol(R.drawable.ic_dot_shade, context.getString(R.string.dot_b_shade))
+        DotAction.Builtin.CAMERA -> symbol(R.drawable.ic_dot_camera, context.getString(R.string.dot_b_camera))
+        DotAction.Builtin.QUICK_SETTINGS -> symbol(R.drawable.ic_dot_quick, context.getString(R.string.dot_b_quick))
+        DotAction.Builtin.SETTINGS -> symbol(R.drawable.ic_settings, context.getString(R.string.dot_b_settings))
+        else -> symbol(R.drawable.ic_dot_unset, a.builtinId)
+    }
+
+    private fun resolve(a: DotAction, entries: Map<EntryKey, AppEntry>): DotResolved = when (a) {
+        is DotAction.Builtin -> builtin(a)
+        is DotAction.App -> {
+            val e = entries[EntryKey(a.component, a.serial)]
+            if (e == null) fallback(a) else forEntry(e, e.label, context.getString(R.string.dot_open_app, e.label))
+        }
+        is DotAction.Shortcut -> {
+            val si = shortcuts.find(a.packageName, a.shortcutId, a.serial)
+            val name = si?.shortLabel?.toString() ?: a.shortcutId
+            val host = entries.values.firstOrNull { it.packageName == a.packageName && it.key.serial == a.serial }
+            val own = si?.let { shortcuts.icon(it) }?.let { toBitmap(it, size) }
+            val hostRes = host?.let { forEntry(it, name, name) }
+            when {
+                hostRes != null && hostRes.mono -> DotResolved(name, name, hostRes.button, true, own ?: hostRes.list, false)
+                own != null -> DotResolved(name, name, own, false, own, false)
+                hostRes != null -> hostRes
+                else -> fallback(a)
+            }
+        }
+    }
+
+    private fun forEntry(e: AppEntry, name: String, spoken: String): DotResolved {
+        val colour = app.repo.loadIcon(e, size) ?: vector(R.drawable.ic_dot_unset)
+        val info = app.repo.infoFor(e.key)
+        var mono: Bitmap? = null
+        if (Build.VERSION.SDK_INT >= 33 && info != null) {
+            val d = info.getIcon(0)
+            if (d is AdaptiveIconDrawable) d.monochrome?.let { m -> mono = monoBitmap(m) }
+        }
+        if (mono == null) role(e.packageName)?.let { mono = vector(it) }
+        val m = mono
+        return if (m != null) DotResolved(name, spoken, m, true, colour, false) else DotResolved(name, spoken, colour, false, colour, false)
+    }
+
+    /** The adaptive icon's visible window is the middle 72/108 of the layer: draw the layer 1.5 times the box, centred. */
+    private fun monoBitmap(m: Drawable): Bitmap {
+        val d = m.constantState?.newDrawable()?.mutate() ?: m.mutate()
+        val b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val big = (size * 1.5f).toInt()
+        val off = (size - big) / 2
+        d.setBounds(off, off, off + big, off + big)
+        d.draw(Canvas(b))
+        // Keep only the alpha so that the button can tint it with its own icon colour.
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val p = android.graphics.Paint().apply { colorFilter = android.graphics.PorterDuffColorFilter(0xFFFFFFFF.toInt(), android.graphics.PorterDuff.Mode.SRC_IN) }
+        Canvas(out).drawBitmap(b, 0f, 0f, p)
+        return out
+    }
+
+    private fun toBitmap(d: Drawable, px: Int): Bitmap {
+        val b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+        d.setBounds(0, 0, px, px); d.draw(Canvas(b))
+        return b
+    }
+
+    /** A generic symbol for the app's role, from the standard intents it handles and its category (spec 05 §8). */
+    private fun role(pkg: String): Int? {
+        val pm = context.packageManager
+        fun handles(i: Intent) = try {
+            pm.queryIntentActivities(i, PackageManager.MATCH_DEFAULT_ONLY).any { it.activityInfo.packageName == pkg }
+        } catch (e: Exception) { false }
+        return when {
+            handles(Intent(MediaStore.ACTION_IMAGE_CAPTURE)) -> R.drawable.ic_dot_camera
+            handles(Intent(Intent.ACTION_DIAL)) -> R.drawable.ic_role_phone
+            handles(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:"))) -> R.drawable.ic_role_message
+            handles(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"))) -> R.drawable.ic_role_browser
+            handles(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0"))) -> R.drawable.ic_role_map
+            handles(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))) -> R.drawable.ic_role_mail
+            else -> {
+                val cat = try { pm.getApplicationInfo(pkg, 0).category } catch (e: Exception) { ApplicationInfo.CATEGORY_UNDEFINED }
+                when (cat) {
+                    ApplicationInfo.CATEGORY_MAPS -> R.drawable.ic_role_map
+                    ApplicationInfo.CATEGORY_AUDIO -> R.drawable.ic_role_music
+                    ApplicationInfo.CATEGORY_IMAGE -> R.drawable.ic_role_photo
+                    ApplicationInfo.CATEGORY_SOCIAL -> R.drawable.ic_role_message
+                    else -> null
+                }
+            }
+        }
+    }
+}

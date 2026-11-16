@@ -35,6 +35,9 @@ import androidx.recyclerview.widget.RecyclerView
 import dev.cleanroom.launcher.data.Fav
 import dev.cleanroom.launcher.data.Settings
 import dev.cleanroom.launcher.data.SwipeDown
+import dev.cleanroom.launcher.dot.DotController
+import dev.cleanroom.launcher.dot.DotHome
+import dev.cleanroom.launcher.list.AppRow
 import dev.cleanroom.launcher.list.AppListBuilder
 import dev.cleanroom.launcher.list.ListModel
 import dev.cleanroom.launcher.model.AppEntry
@@ -101,9 +104,12 @@ class HomeActivity : ComponentActivity() {
     private lateinit var favAdapter: FavouritesAdapter
     private lateinit var listAdapter: AppListAdapter
     private lateinit var searchAdapter: SearchAdapter
+    private lateinit var dot: DotController
 
     private val rowH get() = dpi(44f)
     private val stripReserve get() = dpi(56f)
+    /** Side column kept free on Home: the strip's, widened when the dot button needs more (spec 03 §1, 05 §1). */
+    private val favReserve get() = if (settings.dotShown) max(stripReserve, dot.sideColumn) else stripReserve
 
     private val homeRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
 
@@ -137,6 +143,9 @@ class HomeActivity : ComponentActivity() {
         lifecycleScope.launch { app.settings.state.filterNotNull().collect { settingsLoaded = true; applySettings(it) } }
         lifecycleScope.launch { app.favourites.state.filterNotNull().collect { storedFavs = it; favsLoaded = true; refreshFavourites(); checkReady() } }
         lifecycleScope.launch { app.repo.entries.filterNotNull().collect { entries = it; entriesLoaded = true; onEntriesChanged() } }
+        lifecycleScope.launch { app.dot.state.filterNotNull().collect { dot.onAssignments(it) } }
+        app.onDotPackageTouched = { dot.onPackageTouched(it) }
+        if (intent.getBooleanExtra(Intents.EXTRA_OPEN_DOT_MENU, false)) openDotMenuFromIntent(intent)
     }
 
     private fun buildViews() {
@@ -220,18 +229,21 @@ class HomeActivity : ComponentActivity() {
         scrubber = ScrubberView(this).apply {
             visibility = View.GONE
             listener = object : ScrubberView.Listener {
-                override fun onScrubStart(index: Int) { scrubbing = true; listRv.stopScroll(); onSelect(index) }
+                override fun onScrubStart(index: Int) { scrubbing = true; refreshDot(); listRv.stopScroll(); onSelect(index) }
                 override fun onScrubSelect(index: Int) = onSelect(index)
                 override fun onScrubEnd(index: Int) {
                     scrubbing = false
+                    refreshDot()
                     if (index > 0 && listShown) updateHighlightFromScroll() else scrubber.highlightIndex = 0
                 }
             }
         }
         root.addView(scrubber, FrameLayout.LayoutParams(dpi(200f), -1, Gravity.END))
+        dot = DotController(dotHome, app)
+        dot.attach(root)
 
-        root.enabled = { mode == Mode.HOME && !listShown && !reorderShown && ready }
-        root.inStrip = { x, y -> scrubber.visibility == View.VISIBLE && scrubber.hits(x - scrubber.left, y - scrubber.top) }
+        root.enabled = { mode == Mode.HOME && !listShown && !reorderShown && ready && !dot.overlayOpen }
+        root.inStrip = { x, y -> dot.hits(x, y) || (scrubber.visibility == View.VISIBLE && scrubber.hits(x - scrubber.left, y - scrubber.top)) }
         root.allowed = { dir ->
             if (dir > 0) !favs.canScrollVertically(-1)
             else settings.swipeDown == SwipeDown.SHADE && !favs.canScrollVertically(1)
@@ -253,12 +265,20 @@ class HomeActivity : ComponentActivity() {
 
     private fun updateScrubberVisibility() {
         scrubber.visibility = if (ready && mode != Mode.SEARCH && !reorderShown) View.VISIBLE else View.GONE
+        refreshDot()
+    }
+
+    /** The dot button shows on plain Home only, and fades while the strip is touched (spec 05 §1). */
+    private fun refreshDot() {
+        if (!::dot.isInitialized) return
+        dot.setShown(settings.dotShown && ready && mode == Mode.HOME && !listShown && !reorderShown && !scrubbing)
     }
 
     private fun applySettings(s: Settings) {
         settings = s
         scrubber.leftSide = s.stripLeft
         scrubber.restVisible = listShown || s.stripShownOnHome
+        refreshDot()
         (scrubber.layoutParams as FrameLayout.LayoutParams).gravity = if (s.stripLeft) Gravity.START else Gravity.END
         scrubber.requestLayout()
         applyInsets()
@@ -268,6 +288,7 @@ class HomeActivity : ComponentActivity() {
 
     private fun onEntriesChanged() {
         refreshFavourites()
+        dot.onEntriesChanged()
         refreshListModel(snapshot = false)
         if (mode == Mode.SEARCH) refreshSearch(searchPanel.field.text.toString())
     }
@@ -299,6 +320,9 @@ class HomeActivity : ComponentActivity() {
         reorderPanel.applyInsets(l, bars.top, r, bars.bottom)
         scrubber.insetTop = bars.top
         scrubber.insetBottom = bars.bottom
+        dot.applyInsets(bars, settings.stripLeft)
+        scrubber.extraBottom = if (settings.dotShown) dot.bandReserve else 0
+        scrubber.exclusionReserve = if (settings.dotShown) dot.exclusionHeight else 0
         layoutFavs()
     }
 
@@ -306,8 +330,8 @@ class HomeActivity : ComponentActivity() {
     private fun layoutFavs() {
         val h = root.height
         if (h == 0) return
-        val sideL = bars.left + if (settings.stripLeft) stripReserve else 0
-        val sideR = bars.right + if (settings.stripLeft) 0 else stripReserve
+        val sideL = bars.left + if (settings.stripLeft) favReserve else 0
+        val sideR = bars.right + if (settings.stripLeft) 0 else favReserve
         val usableTop = bars.top
         val usableBottom = h - bars.bottom
         val startY = usableTop + 0.40f * (usableBottom - usableTop)
@@ -339,6 +363,7 @@ class HomeActivity : ComponentActivity() {
         mode = Mode.LIST
         refreshListModel(snapshot = true) // usage may reorder only when the list is (re)opened
         scrubber.restVisible = true
+        refreshDot()
         listLayer.animate().cancel(); homeLayer.animate().cancel()
         listLayer.visibility = View.VISIBLE
         if (animate) {
@@ -356,6 +381,7 @@ class HomeActivity : ComponentActivity() {
         if (mode == Mode.LIST) mode = Mode.HOME
         scrubber.restVisible = settings.stripShownOnHome
         scrubber.highlightIndex = 0
+        refreshDot()
         listLayer.animate().cancel(); homeLayer.animate().cancel()
         if (animate) {
             homeLayer.animate().alpha(1f).setDuration(150).start()
@@ -546,6 +572,7 @@ class HomeActivity : ComponentActivity() {
 
     private fun onBack() {
         when {
+            dot.onBack() -> Unit
             reorderShown -> closeReorder()
             mode == Mode.SEARCH -> closeSearch(true) // the keyboard, if showing, takes the first Back itself
             listShown -> hideList(true)
@@ -555,11 +582,19 @@ class HomeActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.getBooleanExtra(Intents.EXTRA_OPEN_DOT_MENU, false)) { openDotMenuFromIntent(intent); return }
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
             sheet?.dismiss()
+            dot.dismissAll() // the Home button in the picker or menu: plain Home, no menu (spec 05 §9)
             if (reorderShown || mode != Mode.HOME || listShown) resetToHome(animate = false)
             else favs.smoothScrollToPosition(0)
         }
+    }
+
+    private fun openDotMenuFromIntent(i: Intent) {
+        i.removeExtra(Intents.EXTRA_OPEN_DOT_MENU)
+        sheet?.dismiss()
+        dot.openMenuFromSettings(settings.dotShown)
     }
 
     private fun resetToHome(animate: Boolean) {
@@ -575,6 +610,11 @@ class HomeActivity : ComponentActivity() {
             awayFromHome = false
             resetToHome(animate = false)
         }
+    }
+
+    override fun onDestroy() {
+        app.onDotPackageTouched = null
+        super.onDestroy()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -605,6 +645,37 @@ class HomeActivity : ComponentActivity() {
         } catch (e: Exception) {
             toast(R.string.action_failed)
         }
+    }
+
+    private fun expandQuickSettings() {
+        try {
+            val sb = getSystemService("statusbar")
+            sb.javaClass.getMethod("expandSettingsPanel").invoke(sb)
+        } catch (e: Exception) {
+            toast(R.string.action_failed)
+        }
+    }
+
+    /** What the dot button needs from Home (spec 05). */
+    private val dotHome = object : DotHome {
+        override val context: Context get() = this@HomeActivity
+        override fun entries() = entries
+        override fun orderedEntries() = model.rows.filterIsInstance<AppRow>().map { it.entry }
+        override fun launchApp(e: AppEntry, from: View) = launchEntry(e, from, false)
+        override fun openSearch() = this@HomeActivity.openSearch()
+        override fun openAppListTop() = openListAt(1)
+        override fun expandShade() = this@HomeActivity.expandShade()
+        override fun expandQuickSettings() = this@HomeActivity.expandQuickSettings()
+        override fun openSettings() = startActivity(Intent(this@HomeActivity, SettingsActivity::class.java))
+        override fun startExternal(i: Intent, from: View): Boolean = try {
+            startActivity(i, ActivityOptions.makeScaleUpAnimation(from, 0, 0, from.width.coerceAtLeast(1), from.height.coerceAtLeast(1)).toBundle())
+            awayFromHome = true
+            true
+        } catch (e: Exception) { false }
+        override fun markAway() { awayFromHome = true }
+        override fun toast(res: Int) = this@HomeActivity.toast(res)
+        override fun resetToHome() = this@HomeActivity.resetToHome(animate = false)
+        override fun homeShowing() = ready && mode == Mode.HOME && !listShown && !reorderShown
     }
 
     // ------------------------------------------------------------------ default home prompt

@@ -9,6 +9,10 @@ import dev.cleanroom.launcher.data.FavouritesStore
 import dev.cleanroom.launcher.data.IconLoader
 import dev.cleanroom.launcher.data.SettingsStore
 import dev.cleanroom.launcher.data.UsageStore
+import dev.cleanroom.launcher.dot.DotAssignmentsStore
+import dev.cleanroom.launcher.dot.DotDb
+import dev.cleanroom.launcher.dot.DotResolver
+import dev.cleanroom.launcher.dot.DotShortcuts
 import dev.cleanroom.launcher.search.SearchEngine
 import dev.cleanroom.launcher.text.LabelNormalizer
 import dev.cleanroom.launcher.text.Transliterator
@@ -30,6 +34,9 @@ class LauncherApp : Application() {
     lateinit var icons: IconLoader
     lateinit var normalizer: LabelNormalizer
     lateinit var search: SearchEngine
+    lateinit var dot: DotAssignmentsStore
+    lateinit var dotShortcuts: DotShortcuts
+    lateinit var dotResolver: DotResolver
 
     override fun onCreate() {
         super.onCreate()
@@ -41,11 +48,21 @@ class LauncherApp : Application() {
         search = SearchEngine(normalizer)
         repo = AppRepository(this, scope, io, normalizer, favourites)
         icons = IconLoader(repo, scope, (resources.displayMetrics.density * 48).toInt())
-        repo.onPackageTouched = { icons.evict(it) }
+        dot = DotAssignmentsStore(DotDb(this), scope, io)
+        dotShortcuts = DotShortcuts(this)
+        dotResolver = DotResolver(this, this, dotShortcuts)
+        repo.onPackageTouched = { icons.evict(it); dotResolver.invalidate(it); onDotPackageTouched?.invoke(it) }
+        repo.onReconciled = { entries, ok, now ->
+            dot.reconcile(entries, ok, now, repo::packageGone, dotShortcuts::isGone)
+        }
+        dot.load()
         favourites.load()
         usage.load(System.currentTimeMillis())
         repo.start()
     }
+
+    /** Set by Home while it exists, so that the dot button can refresh icons after package changes. */
+    var onDotPackageTouched: ((String) -> Unit)? = null
 
     /** ICU "Any-Latin", created lazily on first use (which happens on the IO thread while labels load). */
     @RequiresApi(29)
