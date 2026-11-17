@@ -99,12 +99,12 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
         root.addView(snack, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         button.visibility = View.GONE
         picker.builtins = { DotBuiltins.available(ctx, torch) }
-        menu.onGesture = { g -> menu.close(notify = false); openPicker(g, fromMenu = true) }
+        menu.onGesture = { g -> menu.close(notify = false, animate = false); openPicker(g, fromMenu = true) }
         menu.onHideButton = {
             app.settings.update { it.copy(dotShown = false) }
             snack.show(ctx.getString(R.string.dot_hide_note))
         }
-        menu.onChangeIcon = { menu.close(notify = false); chooser.open(iconChoice); pickerOpenedAt = SystemClock.elapsedRealtime() }
+        menu.onChangeIcon = { menu.close(notify = false, animate = false); chooser.open(iconChoice); pickerOpenedAt = SystemClock.elapsedRealtime() }
         menu.onOpenSettings = { cancelPending(); home.openSettings() }
         chooser.onChoose = { id -> app.dot.setIcon(id); closeChooser() }
         chooser.onBack = { closeChooser() }
@@ -365,9 +365,9 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
     fun dismissAll() {
         cancelPending()
         pickerFromMenu = false
-        picker.close()
+        picker.close(animate = false)
         chooser.close()
-        menu.close(notify = false)
+        menu.close(notify = false, animate = false)
     }
 
     /** Back: closes the picker (returning to the menu) or the menu. True if something was closed. */

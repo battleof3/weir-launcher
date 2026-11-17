@@ -43,16 +43,8 @@ object DotTiming {
     const val PREVIEW_HOLD_AFTER_RELEASE_MS = 350L
     /** Flash of the action icon for tap, double tap and early long press (§8). */
     const val FLASH_MS = 450L
-    /** Early long press: the action starts this long after the release so that the icon flash is seen (§8). */
-    const val EARLY_RUN_DELAY_MS = 120L
     /** A tap reported within this long after a swipe ran is ignored (§3). */
     const val SWIPE_TAP_SUPPRESS_MS = 400L
-    /**
-     * Far distance of 003 A05.8: after a long press registered (long-press action assigned), a displacement beyond this
-     * many slops makes the release a swipe (or a cancel) instead of the long-press action. Not smaller than
-     * [COMMIT_SLOPS] so that a wobble never counts.
-     */
-    const val FAR_SLOPS = 5f
 }
 
 /**
@@ -133,7 +125,6 @@ class DotGestureRecognizer(
     private var lastY = 0f
     private var previewing = false     // a non-normal icon is shown
     private var previewG: Gesture? = null
-    private var menuSkipped = false    // hold-for-menu passed while the finger was beyond the far distance
     private var pendingTap = false     // first tap released, waiting for a second one
     private var lastSwipeAt = Long.MIN_VALUE / 2
 
@@ -157,7 +148,7 @@ class DotGestureRecognizer(
         cancelTimers()
         cancel(::tPreviewReset)
         if (previewing) { previewing = false; previewG = null; out.preview(null) }
-        active = true; ended = false; dragging = false; registered = false; menuSkipped = false
+        active = true; ended = false; dragging = false; registered = false
         downT = time; downX = x; downY = y; lastX = x; lastY = y
         lpAssigned = assigned(Gesture.LONG_PRESS)
         if (lpAssigned) {
@@ -174,11 +165,8 @@ class DotGestureRecognizer(
         val dx = x - downX; val dy = y - downY
         val d = hypot(dx, dy)
         if (registered && time - downT >= DotTiming.LONG_PRESS_REGISTERED_MS) {
-            // After registration the finger may move within the far distance; beyond it release means "swipe" (003 A05.8).
-            if (d > farDistance()) {
-                val g = Gesture.swipeFor(dx, dy)
-                setPreview(if (assigned(g)) g else null)
-            } else setPreview(Gesture.LONG_PRESS)
+            // Registered: the touch is a long press whatever the finger does now (§6, criterion 21).
+            setPreview(Gesture.LONG_PRESS)
             return
         }
         if (!dragging && d > cfg.slop) {
@@ -224,21 +212,13 @@ class DotGestureRecognizer(
                     if (assigned(g)) out.run(g)
                 }
             }
-            registered -> {
-                val dx = x - downX; val dy = y - downY
-                if (hypot(dx, dy) > farDistance()) {
-                    // Slid away after the long press: that direction's swipe runs instead, or nothing at all (A05.8).
-                    val g = Gesture.swipeFor(dx, dy)
-                    lastSwipeAt = now
-                    if (assigned(g)) out.run(g)
-                } else out.run(Gesture.LONG_PRESS)
-            }
+            registered -> out.run(Gesture.LONG_PRESS)
             lpAssigned && held >= DotTiming.TAP_CUTOFF_MS -> {
                 // Early long press, decided on release (150..300 ms).
                 dropPendingTap()
                 out.tick(); out.halo(false)
                 setPreview(Gesture.LONG_PRESS, flash = true)
-                env.post(DotTiming.EARLY_RUN_DELAY_MS) { out.run(Gesture.LONG_PRESS) }
+                out.run(Gesture.LONG_PRESS) // at the release, no added wait (004 A3)
                 return
             }
             else -> { onTap(); return }
@@ -309,15 +289,12 @@ class DotGestureRecognizer(
     private fun onHoldForMenu() {
         tMenu = null
         if (!active || !registered || ended) return
-        if (hypot(lastX - downX, lastY - downY) > farDistance()) { menuSkipped = true; return } // sliding away: no menu (DECISIONS)
         ended = true
         out.tick()
         setPreview(null)
         out.shake(); out.halo(true)
         out.openMenu()
     }
-
-    private fun farDistance() = cfg.slop * DotTiming.FAR_SLOPS
 
     // ---- preview
 
