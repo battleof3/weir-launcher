@@ -57,7 +57,7 @@ None open. Choices left to us are in DECISIONS "Round 7".
 No blocking questions. For the owner/spec team, FYI: (1) a heads-up notification covers the first favourite when the top area is "Nothing"; it is system UI and T12 forbids a top gap, so it is documented, not changed (DECISIONS "Round 8 (home)"). (2) The "newly installed" rule now treats a package that appears in a profile's list after being absent as new again (01 §6 "became available"), identically for both profiles; say if the older "never from availability" rule was intended.
 
 ## Round 11
-No blocking questions. FYI: the provisional strip on a fresh install shows letters that may have no apps for 1-3 s (02 says the strip lists letters with apps); we judged an untouchable full strip better than none. Tell us if the strip should rather stay hidden until the list is known.
+No blocking questions. FYI: the provisional strip on a fresh install shows letters that may have no apps for 1-3 s (02 says the strip lists letters with apps); (Superseded in round 13: the provisional strip is now touchable from the moment it is drawn; see DECISIONS "Round 13 (list)".)
 
 ## Round 12
 No blocking questions. For the owner/spec team, FYI (choices recorded in DECISIONS "Round 12"):
@@ -65,3 +65,10 @@ No blocking questions. For the owner/spec team, FYI (choices recorded in DECISIO
 2. The launcher's settings screen is now started through an explicit HOME-category intent so that its task has the same activity type as Home (otherwise the per-app language cannot be changed while settings sits in the background). Side effect: the settings task is not listed in Recents.
 3. Contact call button with several numbers: the number picker now comes after the call-permission answer (the permission request is made in the tap itself). 003 T52 could not be reproduced here; the fix removes the two mechanisms we found (contact rows rebuilt on same-text refreshes; permission request waiting for the number lookup). If QA sees it again, please send a window dump taken right before and 0.5 s after the tap.
 4. Relative times in Hebrew use the short forms "עכשיו", "N דק׳", "N ש׳", "N י׳". Tell us if other forms are wanted.
+
+## Round 13
+No blocking questions. For the owner/spec team, FYI:
+1. A touch on the provisional strip (fresh install, list not yet loaded) on a letter without apps goes to the next section that has apps (02 §1 says letters without apps are not shown; the provisional strip lists every letter until the entries are known). Say if you would rather keep the strip undrawn until the letters are known.
+2. 05 criterion 24: at normal speed the options menu covers the bright halo after 100-150 ms (answer 002 item 6 allows it); the halo gradient was made to reach further so the two sizes are visible in the frames before that.
+3. Hebrew-script labels are transliterated for sorting (spec 01), so the Camera app with a Hebrew label is listed under M; unchanged.
+4. Two items could not be proven fixed here because they did not reproduce: the one-off cut name "Pull down" in the picker, and the one-off grey icons after pausing the work profile (guards added, see STATUS).

@@ -65,3 +65,6 @@ No new third-party code, dependency or artwork. New original code: section place
 
 ## Round 12
 No new third-party code, artwork or libraries. The Hebrew relative-time strings (`values-iw`), the swipe rule, the top-area and reorder motion and the test scripts (`tools/r12_*.sh`, `tools/r12_ui.py`) are our own work.
+
+## Round 13
+No new third-party code, dependency, artwork or library. New original code: the scrub-time model hold, the hidden warm-up twin of the strip, the picker's indicator placement, label direction handling, widget size push, halo gradient and the scripts `tools/r13_*`. Two sample flavours (`tags`, `athome`) were added to `samples/`; all APKs are signed with the committed debug keystore.

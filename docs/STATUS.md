@@ -1,3 +1,52 @@
+# Round 13: QA round 9 parts 1 and 2 on builds e2f8bce and 845b127 (2026-11-17)
+
+Build: `gradle assembleDebug testDebugUnitTest lintDebug` passes on the merged master (wrapper cannot fetch Gradle here; Gradle daemons stopped at the end). App, notifier, a11yprobe and samples are signed with the committed debug keystore (signing config unchanged).
+Workers: **r13-list** (006 S2/S4, provisional strip, strip vanishing, 003 T2, grey icons, list usability) and **r13-home** (T14 widget, picker indicator, cut-off names, bidi "#Tags", picker touch area, top-area heights, halos). Two emulators at most. Lead: merge (only DECISIONS.md conflicted, both sides appended), merged-build re-checks, cold start, docs.
+Notes: `docs/worker-notes/r13-list.md`, `r13-home.md`, raw runs in `r13-list-raw/`, `r13-home-raw/`. Screenshots and recordings: `docs/screenshots/r13/{list,home,lead}/` (`list/`: scrubbing onto the more marker before/after, cold start with the strip, fresh-install touch; `lead/`: merged-build runs).
+All lead re-runs on the merged build were done with the emulator's system language Hebrew (the earlier worker's setting could not be reset to English here; the English runs are the workers' on their branches). 3-button navigation and animations off: workers' runs (list: S2, S4, T2; home: picker, menu).
+
+## Cold start (before = 7863c2c, after = merged; `tools/coldstart.sh`, 7 favourites, 2 interleaved cycles of 5 runs per build, same emulator, host heavily loaded; ms after Home press)
+| | 7863c2c cycle 1 / 2 | merged cycle 1 / 2 |
+|---|---|---|
+| favourites drawn (median, recording) | 656 / 659 | 648 / 670 |
+| entriesLoaded (median, log) | 605 / 739 | 589 / 588 |
+| strip stable (median, recording; later = it went missing in between) | 941 / 939 | 548 / 561 |
+Not slower. The workers' own larger runs (36 per build for the list worker; 2x6 for the home worker, firstDraw medians within noise) are in their notes. "Strip stable" is much earlier because the strip no longer disappears.
+
+## Merged-build re-checks (lead, `docs/screenshots/r13/lead/`)
+- Strip vanishing: 18 of 18 cold starts (10 + 8) with no frame gap (`r13_gap.py`); the old build had gaps in 14 of 15 (list worker).
+- 006 S4 more marker: 6 of 6 runs (Z to the more marker, then lift): the extra section is at its final place from the first frame after the move (`s4-2-frames.png`, y 1214 for the Z section, 1068 for the extra section and no other value).
+- 006 S2: install and removal of three packages while holding M: only M shown in every screenshot, other sections return after the lift (`s2-strip.png`).
+- 004 T14 widget: Digital, automatic height 5 of 5, 120 dp 5 of 5 (`widget-auto/`, `widget-120/`).
+- Picker indicator, Hebrew, both edges: beside the strip on the touched edge, centre side (`merged-picker-*-hebrew.png`). In right-to-left the right-edge indicator partly covers the icon of the row at the finger's height; it floats over rows by design (02 §5).
+
+## Per-item table
+V-E = verified on emulator, V-U = verified by unit test, N = not verifiable here.
+| Report item | Cause / change | Status |
+|---|---|---|
+| 006 S2 / §2: other sections visible after a package change while scrubbing | A changed model was applied with animated inserts during the scrub (item animator alpha overrode the hidden rows; rows without a position counted as shown). Model held until release; rows without a position hidden during a spotlight | V-E (7 of 7 + 3 of 3 Hebrew/3-button/no-anim on the branch; 3 packages on the merged build). Adjacent L/N sections not separately screenshotted |
+| 006 S4 jump onto the more marker | The more marker now always uses the list-at-end position | V-E (8 of 8 + 4 of 4 3-button/no-anim + 3 of 3 Hebrew, merged 6 of 6); V-U (`SectionPlacementTest`) |
+| 004 T14 widget empty | Widget size was only pushed from `onSizeChanged` (never fires when the size is unchanged, so the clock app saw 0x0). Pushed on creation, layout and size change | V-E (12 of 12 + 25 of 25 on branch, 10 of 10 merged; Analog and test widgets once each) and V-U (`TopAreaSizeTest`). One unexplained empty run out of the first 12, not seen in 25 later runs: not proven gone. 3-button widget flow N |
+| 003 T2 both edges on | Band shortened above the button on both edges; now only on the edge the button shares | V-E (glyph extent in 5 configurations, gesture, 3-button, Hebrew). Exclusion rects N (cannot be dumped on this image) |
+| 02 §1/§2 provisional strip untouchable (F1) | Chosen: the strip works from the moment it is drawn (`inert` removed; touch uses the cached-letters path, a letter without apps leads to the next section). DECISIONS "Round 13 (list)" | V-E (first touch processed before the list loaded in 3 of 3 fresh installs) and V-U (`stripIndexAfter`). Latency from the first drawn frame not measurable (`input tap` start-up) |
+| 02 §5 / 004 B1 picker indicator (F2) | `indicatorBesideStrip`: beside the strip on the touched edge, centre side, mirrored, RTL; DECISIONS entry corrected | V-E (English and Hebrew, both edges, 3-button, animations off; merged Hebrew) |
+| Strip vanishing on cold start (part 2 visual 1) | `warmUp()` set the visible strip to alpha 0.004 for 330 ms; now a hidden twin view | V-E (0 gaps in 17 + 18 cold starts; before 14 of 15 had one) |
+| Cut-off names, menu (Hebrew "Pause or resume work ap…") | Value text wraps up to 2 lines (200 dp max); checked at font scale 1.5 | V-E |
+| Cut-off picker name "Pull down" once (visual 2) | Not reproduced (0 of 12 `pm clear` first opens). Guard: a row whose name layout is taller than its view is re-measured once per bind | Guard V-E only; original failure **not proven fixed** |
+| "#Tags" shown as "Tags#" in RTL (visual 4) | Locale direction forced RTL on labels; `LabelDirection` lets the first strong letter decide (picker rows, menu value); app list and search already correct | V-E (before/after Hebrew) and V-U |
+| Grey placeholder icons after pausing the work profile (visual 5) | Probable cause: availability callbacks evicted icons shared by package name. Availability no longer evicts; failed loads retry after 1, 2, 3 s | V-E for the new build (12 of 12 toggles, 10 of 10 open-after-toggle); the original failure was not reproduced on the old build either: **not proven fixed** |
+| Usability: sections return 0.1-0.2 s after the lift | Decelerating 140 ms return | V-E partly: real delay not resolvable from the emulator's sparse recording frames |
+| Usability: strip on the left, sections centred higher | Sections centred in the whole area as with the strip on the right; room for the button kept | V-E |
+| Usability: extra-section order of entries enabled within a second | Each returning package gets its own arrival time | V-E and V-U |
+| Usability (part 2): picker touch area beside the rows | Kept: the 190 px is the strip's touch area (spec 02, 004 B1); row start padding 24 to 12 dp | V-E; decision in DECISIONS |
+| Usability: Camera (Hebrew label) in M | Spec 01 transliterates Hebrew; unchanged | N (by design) |
+| Usability 4 (part 1): top-area set heights 1-52 dp | Set heights honoured; clock scales 30-100 %, not drawn below about 32 dp | V-E (4, 28, 40, 56, 120 dp, automatic) |
+| 05 criterion 24 halos | Sizes already matched; gradient now keeps 55 % opacity to 70 % of the ring so the bright halo reads larger | V-E at animator scale 8 only (400 dpi clear; 560 dpi inconclusive); at normal speed the menu covers it after 100-150 ms (answer 002 allows). V-U `HaloSizeTest` |
+| Part 1: 78 other PASS items (006 S1/S3/S5/S7, 004 T7-T13, T15-T19, task 001) and part 2 PASS items (006 S1/S6, 004 T1-T6, 05, 003 T1-T17) | Not changed except through the paths above; cold start, strip, scrub and picker re-run on the merged build | V-E for touched paths; the rest covered by `testDebugUnitTest` and earlier QA passes |
+| Signing | unchanged | V-E: debug keystore for all APKs |
+
+Known gaps: the originals of "Pull down" cut, grey icons and the single empty widget run did not reproduce; gesture-exclusion rects cannot be dumped here; no English re-run of the lead checks on the merged build (the emulator stayed in Hebrew).
+
 # Round 12: QA round 9 (parts 3 and 4) on build e2f8bce (2026-11-17)
 
 Build: `gradle assembleDebug testDebugUnitTest lintDebug` passes on the merged master (the wrapper cannot fetch Gradle here; `./gradlew --stop` / `gradle --stop` run at the end). App, notifier, a11yprobe and samples are signed with the committed debug keystore (unchanged signing config).
