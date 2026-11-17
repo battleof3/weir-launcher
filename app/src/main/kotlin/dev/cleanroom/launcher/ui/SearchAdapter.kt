@@ -125,12 +125,14 @@ class SearchAdapter(
                 letterSpacing = 0.08f
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(ctx.getColor(R.color.accent))
-                setPadding(ctx.dpi(28f), ctx.dpi(14f), ctx.dpi(28f), ctx.dpi(2f))
+                textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+                setPaddingRelative(ctx.dpi(28f), ctx.dpi(14f), ctx.dpi(28f), ctx.dpi(2f))
             }) {}
             else -> object : RecyclerView.ViewHolder(TextView(ctx).apply {
                 layoutParams = lp
                 textSize = 16f
-                setPadding(ctx.dpi(28f), ctx.dpi(14f), ctx.dpi(28f), ctx.dpi(14f))
+                textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+                setPaddingRelative(ctx.dpi(28f), ctx.dpi(14f), ctx.dpi(28f), ctx.dpi(14f))
                 setTextColor(ctx.getColor(if (t == T_MSG) R.color.on_surface_dim else R.color.accent))
                 minHeight = ctx.dpi(48f)
             }) {}
@@ -228,18 +230,18 @@ class ContactRow(context: Context) : LinearLayout(context) {
         minimumHeight = dpi(60f)
         foreground = ripple(context)
         isClickable = true
-        setPadding(dpi(28f), 0, dpi(8f), 0) // photo: same 30 dp size and 43 dp centre as every row icon
+        setPaddingRelative(dpi(28f), 0, dpi(8f), 0) // photo: same 30 dp size and 43 dp centre as every row icon
         val frame = android.widget.FrameLayout(context)
         frame.addView(photo, android.widget.FrameLayout.LayoutParams(dpi(30f), dpi(30f)))
         photo.scaleType = ImageView.ScaleType.FIT_CENTER
         addView(frame, LayoutParams(dpi(30f), dpi(30f)))
         name.apply {
-            textSize = 16f; setTextColor(Color.WHITE); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START; textSize = 16f; setTextColor(Color.WHITE); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             setShadowLayer(context.dp(4f), 0f, context.dp(1f), 0xCC000000.toInt())
         }
         val col = LinearLayout(context).apply { orientation = VERTICAL }
         col.addView(name)
-        hint.apply { textSize = 12f; setTextColor(context.getColor(R.color.accent)); maxLines = 1; visibility = GONE; text = context.getString(R.string.search_enter_hint) }
+        hint.apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_START; textSize = 12f; setTextColor(context.getColor(R.color.accent)); maxLines = 1; visibility = GONE; text = context.getString(R.string.search_enter_hint) }
         col.addView(hint)
         addView(col, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dpi(12f) }) // title at 70 dp
         for ((b, res, desc) in listOf(Triple(call, R.drawable.ic_call, R.string.search_call), Triple(msg, R.drawable.ic_message, R.string.search_message))) {
@@ -303,14 +305,14 @@ class SmsRow(context: Context) : LinearLayout(context) {
         minimumHeight = dpi(64f)
         foreground = ripple(context)
         isClickable = true
-        setPadding(dpi(25f), dpi(6f), dpi(16f), dpi(6f)) // icon centre 43 dp
+        setPaddingRelative(dpi(25f), dpi(6f), dpi(16f), dpi(6f)) // icon centre 43 dp
         icon.setImageResource(R.drawable.ic_message)
         icon.setPadding(dpi(8f), dpi(8f), dpi(8f), dpi(8f))
         addView(icon, LayoutParams(dpi(36f), dpi(36f)))
         val col = LinearLayout(context).apply { orientation = VERTICAL }
-        top.apply { textSize = 15f; setTextColor(Color.WHITE); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-        snippet.apply { textSize = 13f; setTextColor(context.getColor(R.color.on_surface_dim)); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-        hint.apply { textSize = 12f; setTextColor(context.getColor(R.color.accent)); maxLines = 1; visibility = GONE; text = context.getString(R.string.search_enter_hint) }
+        top.apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_START; textSize = 15f; setTextColor(Color.WHITE); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        snippet.apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_START; textSize = 13f; setTextColor(context.getColor(R.color.on_surface_dim)); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        hint.apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_START; textSize = 12f; setTextColor(context.getColor(R.color.accent)); maxLines = 1; visibility = GONE; text = context.getString(R.string.search_enter_hint) }
         col.addView(top); col.addView(snippet); col.addView(hint)
         addView(col, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dpi(9f) }) // title at 70 dp
     }

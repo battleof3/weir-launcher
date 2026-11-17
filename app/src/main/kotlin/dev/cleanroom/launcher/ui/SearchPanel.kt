@@ -58,7 +58,9 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
         })
         addView(results)
 
-        val bar = FrameLayout(context).apply {
+        // Horizontal bar follows the layout direction: [field with clear control at its end] [menu button].
+        val bar = LinearLayout(context).apply {
+            orientation = HORIZONTAL
             setPadding(dpi(16f), dpi(4f), dpi(16f), dpi(8f))
             layoutParams = LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
@@ -73,9 +75,12 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or EditorInfo.IME_FLAG_NO_EXTRACT_UI
             background = GradientDrawable().apply { setColor(0xFF2C3238.toInt()); cornerRadius = context.dp(28f) }
-            setPadding(dpi(20f), 0, dpi(52f), 0)
+            // Text and hint start at the start edge (also for English text in a right-to-left layout); the end padding keeps the clear control clear of the text.
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+            setPaddingRelative(dpi(20f), 0, dpi(52f), 0)
             minHeight = dpi(52f)
-            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpi(52f)).apply { marginEnd = dpi(48f) }
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpi(52f))
             setOnEditorActionListener { _, actionId, ev ->
                 val enter = ev != null && ev.keyCode == KeyEvent.KEYCODE_ENTER && ev.action == KeyEvent.ACTION_DOWN
                 if (actionId == EditorInfo.IME_ACTION_GO || enter) { onGo(); true } else ev?.keyCode == KeyEvent.KEYCODE_ENTER
@@ -96,16 +101,18 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
             gravity = Gravity.CENTER
             contentDescription = context.getString(R.string.search_clear)
             visibility = GONE
-            layoutParams = FrameLayout.LayoutParams(dpi(52f), dpi(52f), Gravity.END).apply { marginEnd = dpi(48f) }
+            layoutParams = FrameLayout.LayoutParams(dpi(52f), dpi(52f), Gravity.END)
             setOnClickListener { field.setText("") } // clearing keeps search open and the keyboard up
         }
-        bar.addView(field)
-        bar.addView(clear)
+        val fieldBox = FrameLayout(context).apply { layoutParams = LayoutParams(0, dpi(52f), 1f) }
+        fieldBox.addView(field)
+        fieldBox.addView(clear)
+        bar.addView(fieldBox)
         val more = android.widget.ImageView(context).apply {
             setImageResource(R.drawable.ic_more)
             contentDescription = context.getString(R.string.search_more_options)
             setPadding(dpi(12f), dpi(14f), dpi(12f), dpi(14f))
-            layoutParams = FrameLayout.LayoutParams(dpi(48f), dpi(52f), Gravity.END)
+            layoutParams = LayoutParams(dpi(48f), dpi(52f))
             setOnClickListener { onMore(it) }
         }
         bar.addView(more)
@@ -115,7 +122,16 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
     fun applyInsets(left: Int, right: Int, top: Int, bottomBars: Int, imeBottom: Int) {
         bars = bottomBars; ime = imeBottom
         results.setPadding(left, top, right, dpi(8f))
-        (getChildAt(1) as View).setPadding(left + dpi(16f), dpi(4f), right + dpi(16f), dpi(8f) + maxOf(bottomBars, imeBottom))
+        (getChildAt(1) as View).setPadding(left + dpi(16f), dpi(4f), right + dpi(16f), dpi(8f) + if (imeBottom > 0) maxOf(bottomBars, imeBottom) else bottomBars + buttonGap())
+    }
+
+    /**
+     * With three-button navigation the buttons can be drawn above the inset frame the platform reports (seen: 60 px inset,
+     * icons from 20 px above it), so keep 12 dp more clear while the keyboard is down; gesture navigation needs none.
+     */
+    private fun buttonGap(): Int {
+        val mode = android.provider.Settings.Secure.getInt(context.contentResolver, "navigation_mode", 0)
+        return if (mode == 2) 0 else dpi(12f)
     }
 
     fun open(initial: String, window: android.view.Window) {
