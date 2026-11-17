@@ -359,7 +359,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
             background = GradientDrawable().apply { setColor(0xE6262B32.toInt()); cornerRadius = dp(16f) }
-            setPadding(dpi(16f), dpi(4f), dpi(4f), dpi(4f))
+            setPaddingRelative(dpi(16f), dpi(4f), dpi(4f), dpi(4f))
             addView(TextView(context).apply { setText(R.string.notif_hint_text); setTextColor(Color.WHITE); textSize = 14f },
                 LinearLayout.LayoutParams(0, -2, 1f))
             addView(Button(context, null, android.R.attr.borderlessButtonStyle).apply {

@@ -55,9 +55,10 @@ object OptionsSheet {
         val title = TextView(context).apply {
             text = entry.label; textSize = 20f; setTextColor(Color.WHITE); maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
-            setPadding(dpi(16f), 0, 0, 0)
+            setPaddingRelative(dpi(16f), 0, 0, 0)
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
         }
-        header.addView(icon); header.addView(title)
+        header.addView(icon); header.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(header)
 
         fun action(text: Int, sub: Int? = null, enabled: Boolean = true, run: () -> Unit) {
@@ -74,8 +75,8 @@ object OptionsSheet {
                     android.graphics.drawable.ColorDrawable(Color.WHITE),
                 )
             }
-            row.addView(TextView(context).apply { setText(text); textSize = 16f; setTextColor(Color.WHITE) })
-            if (sub != null) row.addView(TextView(context).apply { setText(sub); textSize = 13f; setTextColor(context.getColor(R.color.on_surface_dim)) })
+            row.addView(TextView(context).apply { setText(text); textSize = 16f; setTextColor(Color.WHITE); textAlignment = View.TEXT_ALIGNMENT_VIEW_START }, LinearLayout.LayoutParams(-1, -2))
+            if (sub != null) row.addView(TextView(context).apply { setText(sub); textSize = 13f; setTextColor(context.getColor(R.color.on_surface_dim)); textAlignment = View.TEXT_ALIGNMENT_VIEW_START }, LinearLayout.LayoutParams(-1, -2))
             if (enabled) row.setOnClickListener { dialog.dismiss(); run() } else row.isClickable = false
             root.addView(row)
         }
