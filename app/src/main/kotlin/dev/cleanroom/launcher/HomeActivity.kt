@@ -1208,11 +1208,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         registerReceiver(screenReceiver, IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT) },
             Context.RECEIVER_NOT_EXPORTED)
         topArea.start()
-        registerReceiver(timeReceiver, IntentFilter().apply {
-            addAction(Intent.ACTION_TIME_TICK); addAction(Intent.ACTION_TIME_CHANGED)
-            addAction(Intent.ACTION_TIMEZONE_CHANGED); addAction(Intent.ACTION_LOCALE_CHANGED)
-        }, Context.RECEIVER_NOT_EXPORTED)
-        contentResolver.registerContentObserver(android.provider.Settings.System.getUriFor(android.provider.Settings.System.TIME_12_24), false, timeObserver)
+        // Not on the start-up path: the listeners are registered once the first frames are out (cold start must not get slower).
+        root.removeCallbacks(registerTime); root.postDelayed(registerTime, 350)
         refreshTimes()
         favs.scrollToPosition(0) // whenever Home is shown again, favourites rest at the top so a swipe down opens search
     }
@@ -1272,8 +1269,12 @@ class HomeActivity : ComponentActivity(), SearchHost {
         sheet?.dismiss()
         notifPanel.close()
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) { }
-        try { unregisterReceiver(timeReceiver) } catch (_: Exception) { }
-        contentResolver.unregisterContentObserver(timeObserver)
+        root.removeCallbacks(registerTime)
+        if (timeListening) {
+            timeListening = false
+            try { unregisterReceiver(timeReceiver) } catch (_: Exception) { }
+            contentResolver.unregisterContentObserver(timeObserver)
+        }
         root.removeCallbacks(enableAnim); root.removeCallbacks(keyguardPoll)
         previewAnimOk = false
         if (awayFromHome) { // after launching something, coming back shows plain Home
@@ -1379,6 +1380,17 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private val keyguardLocked get() = getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
     /** Notification times ("now", "5m", clock time) follow the minute, the clock, the time zone, the language and the 12/24-hour setting (task 004 T23). */
+    private var timeListening = false
+    private val registerTime = Runnable {
+        if (timeListening || !startedLifecycle) return@Runnable
+        timeListening = true
+        registerReceiver(timeReceiver, IntentFilter().apply {
+            addAction(Intent.ACTION_TIME_TICK); addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED); addAction(Intent.ACTION_LOCALE_CHANGED)
+        }, Context.RECEIVER_NOT_EXPORTED)
+        contentResolver.registerContentObserver(android.provider.Settings.System.getUriFor(android.provider.Settings.System.TIME_12_24), false, timeObserver)
+        refreshTimes() // anything that changed before the listeners were on
+    }
     private val timeReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) = refreshTimes()
     }
