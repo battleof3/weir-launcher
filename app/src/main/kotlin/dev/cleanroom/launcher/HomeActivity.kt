@@ -129,6 +129,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private lateinit var hint: TextView
     private lateinit var listLayer: FrameLayout
     private lateinit var listRv: RecyclerView
+    private lateinit var snack: dev.cleanroom.launcher.ui.HomeSnack
     private lateinit var listSkeleton: dev.cleanroom.launcher.ui.ListSkeleton
     private lateinit var scrubber: ScrubberView
     private lateinit var searchPanel: SearchPanel
@@ -381,6 +382,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         homeLayer.addView(notifHint, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
         notifHint.addOnLayoutChangeListener { _, _, t, _, b, _, ot, _, ob -> if (b - t != ob - ot && notifHint.visibility == View.VISIBLE) layoutFavs() }
 
+        snack = dev.cleanroom.launcher.ui.HomeSnack(this)
+        root.addView(snack, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         root.enabled = { mode == Mode.HOME && !listShown && !reorderShown && ready && !dot.overlayOpen && !notifPanel.isOpen }
         root.inStrip = { x, y -> dot.hits(x, y) || (scrubber.visibility == View.VISIBLE && scrubber.hits(x - scrubber.left, y - scrubber.top)) }
         root.allowed = { dir ->
@@ -678,6 +681,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         }
         notifHint.requestLayout()
         scrubber.insetTop = bars.top
+        snack.setInsets(bars.bottom + dot.bandReserve, l, r)
         topScrim.layoutParams.height = bars.top + dpi(24f); topScrim.requestLayout()
         scrubber.insetBottom = bars.bottom
         dot.applyInsets(bars, dotLeft)
@@ -947,7 +951,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         favs.post { favs.scrollToPosition(0) }
     }
 
-    private fun toast(res: Int) = Toast.makeText(this, res, Toast.LENGTH_SHORT).show()
+    private fun toast(res: Int) = snack.show(getString(res))
 
     // ------------------------------------------------------------------ search
 
