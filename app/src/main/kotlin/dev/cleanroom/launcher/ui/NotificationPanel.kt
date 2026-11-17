@@ -60,6 +60,8 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
     var showLastMessages: () -> Boolean = { false }
     /** Called after a notification was opened, so that the host can note that the launcher is being left. */
     var onOpened: () -> Unit = {}
+    /** Extra space kept free above the bottom inset for the dot button (0 when it is not shown): the panel never covers it. */
+    var bottomReserve: () -> Int = { 0 }
 
     private var app: AppId? = null
     private var anchor = Rect()
@@ -143,7 +145,7 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
             lp.gravity = Gravity.BOTTOM; lp.bottomMargin = ime + gap; lp.topMargin = 0
             card.maxHeightPx = max(dpi(120f), min((h * 0.6f).toInt(), h - ime - insetTop - 2 * gap))
         } else {
-            val below = h - insetBottom - anchor.bottom - gap
+            val below = h - insetBottom - bottomReserve() - anchor.bottom - gap
             val above = anchor.top - insetTop - gap
             val wanted = (h * 0.5f).toInt()
             if (below >= min(wanted, above) || below >= above) {
@@ -336,12 +338,12 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
         init {
             orientation = VERTICAL
             setWillNotDraw(false)
-            setPadding(dpi(18f), dpi(10f), dpi(18f), dpi(10f))
+            setPaddingRelative(dpi(18f), dpi(10f), dpi(18f), dpi(10f))
             foreground = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, ColorDrawable(Color.WHITE))
             isClickable = true; isLongClickable = true
             val top = LinearLayout(context).apply { orientation = HORIZONTAL }
             head.apply { setTextColor(Color.WHITE); textSize = 14f; typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-            time.apply { setTextColor(0xB3FFFFFF.toInt()); textSize = 12f; setPadding(dpi(8f), 0, 0, 0) }
+            time.apply { setTextColor(0xB3FFFFFF.toInt()); textSize = 12f; setPaddingRelative(dpi(8f), 0, 0, 0) }
             top.addView(head, LayoutParams(0, -2, 1f)); top.addView(time, LayoutParams(-2, -2))
             body.apply { setTextColor(0xD9FFFFFF.toInt()); textSize = 13f; maxLines = 4; ellipsize = TextUtils.TruncateAt.END }
             progress.apply {
@@ -370,7 +372,7 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
                 text = context.getString(R.string.notif_reply_send)
                 setTextColor(context.getColor(R.color.accent)); textSize = 14f; typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER; minHeight = dpi(48f); minWidth = dpi(64f)
-                setPadding(dpi(12f), 0, dpi(12f), 0)
+                setPaddingRelative(dpi(12f), 0, dpi(12f), 0)
                 background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, ColorDrawable(Color.WHITE))
                 isClickable = true
                 setOnClickListener { doSend() }
@@ -432,7 +434,7 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
             entry = e
             grouped = e.grouped
             dismissable = n.dismissable
-            setPadding(dpi(if (grouped) 28f else 18f), dpi(10f), dpi(18f), dpi(10f))
+            setPaddingRelative(dpi(if (grouped) 28f else 18f), dpi(10f), dpi(18f), dpi(10f))
             head.text = n.title?.takeIf { it.isNotBlank() } ?: n.text ?: ""
             val text = PanelText.body(n, showLastMessages())
             body.text = text
@@ -480,7 +482,7 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
             text = a.title; contentDescription = a.title
             setTextColor(context.getColor(R.color.accent)); textSize = 13f; typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER_VERTICAL or Gravity.START; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-            setPadding(dpi(2f), 0, dpi(8f), 0)
+            setPaddingRelative(dpi(2f), 0, dpi(8f), 0)
             background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, ColorDrawable(Color.WHITE))
             isClickable = true
             setOnClickListener { sendAction(entry ?: e, a) }
@@ -495,7 +497,11 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
 
         override fun onDraw(c: Canvas) {
             super.onDraw(c)
-            if (grouped) c.drawRect(dpi(16f).toFloat(), dpi(8f).toFloat(), dpi(18f).toFloat(), (height - dpi(8f)).toFloat(), bar)
+            if (grouped) {
+                val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+                val x0 = if (rtl) width - dpi(18f).toFloat() else dpi(16f).toFloat()
+                c.drawRect(x0, dpi(8f).toFloat(), x0 + dpi(2f), (height - dpi(8f)).toFloat(), bar)
+            }
         }
 
         @SuppressLint("ClickableViewAccessibility")

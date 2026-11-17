@@ -343,6 +343,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         notifPanel = NotificationPanel(this, app.notifications).apply {
             showLastMessages = { settings.showLastMessages }
             onOpened = { awayFromHome = true }
+            bottomReserve = { if (settings.dotShown) dot.bandReserve else 0 }
             onClose = { applyModalA11y() }
         }
         root.addView(notifPanel, FrameLayout.LayoutParams(-1, -1))
