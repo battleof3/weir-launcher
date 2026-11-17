@@ -19,9 +19,10 @@ Control (not logged as service requests):
   /_log                                           the request log so far (JSON lines)
   /_reset                                         clear the log, all services back to ok
 
-Use it from the emulator (the host is 10.0.2.2 there):
+Use it from the emulator. Behind the build host's proxy the emulator cannot reach 10.0.2.2, so forward the port:
   python3 tools/weather-standin.py --port 8765 --log /tmp/standin.jsonl &
-  adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es base http://10.0.2.2:8765
+  adb reverse tcp:8765 tcp:8765
+  adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es base http://127.0.0.1:8765
 """
 import argparse
 import email.utils

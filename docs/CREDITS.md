@@ -12,8 +12,23 @@
 | androidx.lifecycle:lifecycle-runtime-ktx | 2.9.2 | Apache-2.0 |
 | Android Gradle Plugin (build only) | 8.13.0 | Apache-2.0 |
 | JUnit (tests only) | 4.13.2 | EPL-1.0 |
+| org.json:json (tests only) | 20240303 | Public domain (the 2024 releases of the reference implementation) |
 
 Apache-2.0 and EPL-1.0 (test-only, not distributed) are compatible with GPL-3.0 use here.
+
+## Weather data (task 005 B)
+
+Used only while the user has weather turned on. The terms below are recorded from general knowledge of each service's
+published terms; they could not be re-read in the build environment (no web access), so the owner should check them
+against the current pages before a release (docs/QUESTIONS.md).
+
+| Source | Used for | Licence of the data | What the terms ask | How the app meets it |
+|---|---|---|---|---|
+| Open-Meteo (open-meteo.com), forecast API | current temperature and condition (primary) | CC BY 4.0 | attribution with a link; the free API is for non-commercial use within its rate limits | credit line "Weather data by Open-Meteo.com" in the weather card while its value is shown and in the settings' "Weather data" note; at most one forecast request per 30 min plus event attempts |
+| Open-Meteo geocoding API | the place search | CC BY 4.0, place data from GeoNames (CC BY 4.0) | attribution | the settings note says place names come from Open-Meteo.com's geocoding; this file credits GeoNames |
+| MET Norway (api.met.no), Locationforecast 2.0 compact | fallback when Open-Meteo fails or has no data | CC BY 4.0 and the Norwegian Licence for Open Government Data (NLOD) 2.0 | identify the client with a User-Agent naming the application and a contact (website or e-mail); honour `Expires` and send `If-Modified-Since`; at most 4 decimals in coordinates; credit MET Norway | `User-Agent: Weir/<version> (open-source launcher; <projectUrl>)` (names the app and the project, never the user or device; the project URL is a placeholder until the owner names it); requests are skipped before `Expires` and send `If-Modified-Since`; coordinates are cut to 4 decimals; credit line "Weather data from MET Norway" while its value is shown |
+
+No SDK of either service is used; requests go through the platform's own HTTPS stack.
 
 ## Device settings search index (task 002)
 
@@ -71,3 +86,9 @@ No new third-party code, dependency, artwork or library. New original code: the 
 
 ## Round 14
 No new third-party code, dependency, artwork or library. New original code: `LowPlacement`, `HeadsUp` (reads two dimensions of the platform's system UI at run time by name; no code or resources copied), `HeightSnap`, `TickSeekBar`, the first-launch fade, the dismissal and top-area clipping fixes, the `headsup` scenario of the test helper and `tools/r14_*.sh` / `tools/r14_ui.py`. The emulator's AOSP system UI resources were only looked at on the device to measure the heads-up card (`aapt2 dump` of the image's own APK, outside the repository); nothing from them is included.
+
+## Round 15
+No new third-party code, dependency or artwork in the app. New: the weather condition symbols (`ic_wx_*`) and the agenda
+action symbol (`ic_dot_agenda`) are original vector drawings made for this project (GPL-3.0); the Hebrew translation is our
+own. Test-only dependency: `org.json:json` (released into the public domain by its author since late 2023; unit tests only, not distributed). New original tools: `tools/weather-standin.py`, `tools/net-traffic.sh`, `tools/net_traffic_poll.py`
+and the calendar fixture of `:notifier`. Weather data: see "Weather data" above.

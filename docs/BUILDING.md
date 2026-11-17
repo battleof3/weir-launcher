@@ -70,7 +70,8 @@ stand-in instead; release builds always use the real services.
 
 ```
 python3 tools/weather-standin.py --port 8765 --log /tmp/standin.jsonl &      # on the host
-adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es base http://10.0.2.2:8765
+adb reverse tcp:8765 tcp:8765        # the device reaches it as 127.0.0.1:8765
+adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es base http://127.0.0.1:8765
 # shorter durations for tests: refresh interval, fresh (normal look) and hide times in ms
 adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --el refresh_ms 60000 --el fresh_ms 30000 --el hide_ms 90000
 adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --ez reset true   # back to the real services and durations
@@ -82,3 +83,29 @@ Debug builds also log each request in logcat under the tag `WeirNet`.
 
 The User-Agent sent to the weather services names the app and the project's address, taken from the Gradle property
 `projectUrl` (`./gradlew assembleRelease -PprojectUrl=https://...`); the default is a placeholder.
+
+### Network traffic observation (task 005 B4)
+
+`tools/net-traffic.sh` counts every packet the launcher's UID sends (iptables/ip6tables owner rules, needs `adb root`) and
+records every remote address its sockets connect to (`tools/net_traffic_poll.py` polling `/proc/net`):
+
+```
+SERIAL=emulator-5554 tools/net-traffic.sh start    # then use the launcher
+SERIAL=emulator-5554 tools/net-traffic.sh report   # packets=N bytes=M remotes=[...]; "no requests" = packets=0, remotes=[]
+SERIAL=emulator-5554 tools/net-traffic.sh stop
+```
+
+### Test calendar (task 005 C5)
+
+The `:notifier` helper creates and changes a local calendar ("Test calendar", optional "Second test calendar"):
+
+```
+adb shell pm grant dev.cleanroom.notifier android.permission.READ_CALENDAR
+adb shell pm grant dev.cleanroom.notifier android.permission.WRITE_CALENDAR
+adb shell am broadcast -a dev.cleanroom.notifier.CMD -n dev.cleanroom.notifier/.CmdReceiver --es cmd cal_setup [--ez second true]
+#   other commands: cal_change [--es title T --es new N], cal_add [--es title T], cal_delete [--es title T], cal_clear, cal_list
+adb logcat -s NotifierCal     # ids and results
+```
+
+It also answers "view event" and "open calendar" when no calendar app is installed (it shows what was asked). Where the
+image has a calendar app, `pm disable-user --user 0 <its package>` makes the helper the target.

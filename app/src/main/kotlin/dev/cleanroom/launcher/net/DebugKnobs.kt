@@ -13,7 +13,7 @@ import dev.cleanroom.launcher.weather.WeatherEndpoints
  * they always use the real services and the real durations.
  *
  * Set from the host with a broadcast (the receiver is registered only in debug builds):
- *   adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es base http://10.0.2.2:8765 \
+ *   adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es base http://127.0.0.1:8765 \
  *       --el refresh_ms 60000 --el fresh_ms 30000 --el hide_ms 90000
  *   adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es base real     # back to the real services
  *   adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --ez reset true    # everything back to normal
