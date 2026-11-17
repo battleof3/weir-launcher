@@ -900,7 +900,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         topScrim.layoutParams.height = bars.top + dpi(24f); topScrim.requestLayout()
         scrubber.insetBottom = bars.bottom
         dot.applyInsets(bars, dotLeft)
-        scrubber.extraBottom = if (dotWithStripEdge) dot.bandReserve else 0 // the band is shortened only on the button's own edge (003 A05.2)
+        scrubber.extraBottom = if (settings.dotShown) dot.bandReserve else 0 // the band is shortened only on the button's own edge (scrubber.reserveLeft, 003 A05.2)
         scrubber.buttonBottom = if (stripSharesDotEdge) dot.bandReserve else 0
         scrubber.reserveLeft = dotLeft
         scrubber.exclusionReserve = if (stripSharesDotEdge) dot.exclusionHeight else 0
@@ -958,6 +958,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // The top area never reaches the dot button's band; the favourites always keep at least a row.
         val maxTop = ((usableBottom - usableTop) * 0.85f).toInt().coerceAtMost(usableBottom - usableTop - (if (settings.dotShown) dot.bandReserve else 0) - rowH)
         val topW = root.width - sideL - sideR
+        (application as LauncherApp).topAreaWidthPx = topW
         val auto = topArea.autoHeight(topW)
         var want = if (settings.topHeightDp >= 0) dpi(settings.topHeightDp.toFloat()) else auto
         // A height the user set is kept (004 B4); the clock shrinks to it and is hidden when it cannot fit (DECISIONS r13-home).

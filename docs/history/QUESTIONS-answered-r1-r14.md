@@ -85,3 +85,7 @@ No blocking questions. For the owner/spec team, FYI (choices in DECISIONS "Round
 2. The heads-up room is derived from the system UI's own two dimensions plus an 8 dp margin; it is verified on the emulator image only. On a device whose system UI draws a taller card (bigger system font, other vendor skin) the card may reach the first favourite's row; the font-scale allowance is an estimate and was not checked at other font scales here.
 3. The expand chevron of an app-list row is still not its own node for a screen reader (QA r10 part 3, usability 3); its function is the row's "Open notifications" action. Tell us if a separate node is wanted.
 4. Snap range of the height slider: 10 dp each side of the clock's height (the slider moves in 1 dp steps).
+
+## Answered in round 16 (answer 008)
+- Project address for the weather services: supplied by the owner at build time (`projectUrl`); placeholder blocks the real MET Norway fallback.
+- Weather terms check: done by the spec team on 2026-11-17; table in CREDITS.md matches; credit must be a link next to the data.

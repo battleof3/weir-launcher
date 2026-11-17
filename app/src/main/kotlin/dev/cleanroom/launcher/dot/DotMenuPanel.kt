@@ -128,7 +128,8 @@ class DotMenuPanel(
         })
         addView(TextView(context).apply {
             setText(R.string.dot_title); textSize = 20f; setTextColor(Color.WHITE)
-            setPaddingRelative(dpi(16f), 0, 0, 0); textDirection = View.TEXT_DIRECTION_LOCALE
+            textDirection = View.TEXT_DIRECTION_LOCALE
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dpi(16f) } // a margin, not padding: the gap shows in both directions (QA r11 visual 2)
         })
     }
 
@@ -200,7 +201,8 @@ class DotMenuPanel(
         })
         addView(TextView(context).apply {
             setText(text); textSize = 16f; setTextColor(context.getColor(R.color.on_surface_dim))
-            setPaddingRelative(dpi(16f), 0, 0, 0); textDirection = View.TEXT_DIRECTION_LOCALE
+            textDirection = View.TEXT_DIRECTION_LOCALE
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dpi(16f) } // a margin, not padding: the gap shows in both directions (QA r11 visual 2)
         })
         contentDescription = context.getString(text)
     }

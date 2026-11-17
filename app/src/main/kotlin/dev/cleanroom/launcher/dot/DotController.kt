@@ -138,7 +138,11 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
     private var lastBars: Insets = Insets.NONE
 
     /** Density, font scale or screen layout changed: re-size the button and re-apply the margins. */
+    private var lastLocales = ctx.resources.configuration.locales.toLanguageTags()
+
     fun onConfigurationChanged() {
+        val loc = ctx.resources.configuration.locales.toLanguageTags()
+        if (loc != lastLocales) { lastLocales = loc; app.dotResolver.localeChanged(); ensureResolved(); refreshButton(animate = false) }
         button.onDensityChanged()
         val lp = button.layoutParams as FrameLayout.LayoutParams
         lp.width = button.touchSize; lp.height = button.touchSize

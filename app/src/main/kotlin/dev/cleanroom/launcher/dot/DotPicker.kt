@@ -225,7 +225,14 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         val own = if (strip) scrubber.touchWidth + dpi(4f) else 0
         // Rows clear the touch area of every edge that works as a strip, so a tap on a row never lands in a strip area.
         val other = if (strip && stripBoth) own else 0
-        list.setPadding(if (stripLeft) own else other, 0, if (stripLeft) other else own, insetBottom)
+        var l = if (stripLeft) own else other
+        var r = if (stripLeft) other else own
+        // Where the rows begin (left in LTR, right in RTL) the letter indicator would cover the icons: that side gets the room it needs.
+        val extra = if (strip) dpi(40f) else 0
+        val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        if (!rtl && l > 0) l += extra
+        if (rtl && r > 0) r += extra
+        list.setPadding(l, 0, r, insetBottom)
     }
 
     /** Follows the strip-side and both-edges settings: the strip and the row padding change together, also while open. */
@@ -241,12 +248,18 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean = if (closing) false else super.dispatchTouchEvent(ev)
 
     /** [tip]: the picker was opened by tapping the unassigned button: it also says how to reach the options menu (003 A05.1). */
+    private var lastDir = -1
+
     fun open(g: Gesture, cur: DotAction?, ordered: List<AppEntry>, tip: Boolean = false) {
         gesture = g; current = cur; apps = ordered; showTip = tip
         val gen = ++openGen; closing = false
         applyStripSettings()
         expanded.clear(); shortcutRows.clear()
         // Nothing of an earlier visit may survive: rows are rebound from scratch (QA r5 S1: stale "Current" marks).
+        // After a language change that flips the direction, rows made before it must not be reused with their old resolved
+        // paddings (QA r11 visual 1): the adapter is set again so every row is made new.
+        val dir = resources.configuration.layoutDirection
+        if (dir != lastDir) { lastDir = dir; list.recycledViewPool.clear(); list.adapter = Adapter(); padList() }
         items = emptyList(); sigs = emptyList(); list.adapter?.notifyDataSetChanged()
         field.setText("")
         title.text = context.getString(R.string.dot_picker_title, context.getString(DotButton.gestureLabel(g)).lowercase())

@@ -21,7 +21,7 @@
     <string name="weather_unit_f">פרנהייט (°F)</string>
     <string name="weather_unit_note">אוטומטית: לפי העדפת הטמפרטורה של המערכת</string>
     <string name="weather_credit_title">נתוני מזג האוויר</string>
-    <string name="weather_credit_note">תחזיות מ-Open-Meteo.com, ומ-MET Norway כגיבוי. שמות המקומות מהחיפוש הגיאוגרפי של Open-Meteo.com.</string>
+    <string name="weather_credit_note">תחזיות מ-Open-Meteo.com, ומ-MET Norway כגיבוי. שמות המקומות מהחיפוש הגיאוגרפי של Open-Meteo.com. הנתונים ברישיון CC BY 4.0; הטמפרטורות מעוגלות למעלות שלמות וממוירות ליחידה שלך, ללא שינוי אחר.</string>
     <string name="weather_credit_om">נתוני מזג אוויר: Open-Meteo.com</string>
     <string name="weather_credit_met">נתוני מזג אוויר: MET Norway</string>
     <string name="weather_card_near">בקרבתך</string>
@@ -40,4 +40,9 @@
     <string name="wx_desc_c">%1$s מעלות צלזיוס, %2$s</string>
     <string name="wx_desc_f">%1$s מעלות פרנהייט, %2$s</string>
     <string name="wx_stale">לא מעודכן</string>
+    <string name="weather_link_om">Open-Meteo.com</string>
+    <string name="weather_link_met">MET Norway (met.no)</string>
+    <string name="weather_link_licence">רישיון: CC BY 4.0</string>
+    <string name="weather_link_note">נפתח בדפדפן</string>
+    <string name="weather_link_none">אין דפדפן זמין</string>
 </resources>

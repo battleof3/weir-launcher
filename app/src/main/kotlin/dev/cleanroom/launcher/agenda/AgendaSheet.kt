@@ -15,6 +15,7 @@ import android.net.Uri
 import android.provider.Settings
 import android.text.TextUtils
 import android.view.Gravity
+import android.view.ViewGroup
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
@@ -59,7 +60,23 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
     private val title = TextView(context)
     private val range = TextView(context)
     private val openCal = TextView(context)
-    private val scroll = ScrollView(context)
+    /** The list's viewport never ends on a day header whose first event is (almost) out of view (QA r12 visual 3). */
+    private val scroll = object : ScrollView(context) {
+        override fun onMeasure(w: Int, h: Int) {
+            super.onMeasure(w, h)
+            val c = getChildAt(0) as? ViewGroup ?: return
+            val vh = measuredHeight
+            if (c.measuredHeight <= vh) return
+            val peek = dpi(32f)
+            var y = 0
+            for (i in 0 until c.childCount) {
+                val v = c.getChildAt(i)
+                if (v.visibility == View.GONE) continue
+                if (v.tag == DAY_HEADER && y < vh && y + v.measuredHeight + peek > vh) { setMeasuredDimension(measuredWidth, y); break }
+                y += v.measuredHeight
+            }
+        }
+    }
     private val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
 
     init {
@@ -192,6 +209,8 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
     private fun render(st: AgendaState) {
         lastRendered = st
         val days = app.settings.state.value?.agendaRangeDays ?: 7
+        // Texts are set here, not only at construction: the system language can change while Home runs (QA r12 visual 2).
+        title.setText(R.string.agenda_title); openCal.setText(R.string.agenda_open_calendar)
         range.text = AgendaFormat.rangeText(context, days)
         openCal.visibility = View.VISIBLE
         body.removeAllViews()
@@ -235,6 +254,7 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
             if (d != day) {
                 day = d
                 body.addView(TextView(context).apply {
+                    tag = DAY_HEADER
                     text = AgendaFormat.dayLabel(context, d, now); textSize = 13f * UiScale.factor
                     setTextColor(context.getColor(R.color.accent)); typeface = android.graphics.Typeface.DEFAULT_BOLD
                     setPaddingRelative(dpi(24f), dpi(14f), dpi(24f), dpi(4f)); textAlignment = View.TEXT_ALIGNMENT_VIEW_START
@@ -326,7 +346,7 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
         }
     }
 
-    companion object { const val LOAD_WAIT_MS = 400L }
+    companion object { const val LOAD_WAIT_MS = 400L; const val DAY_HEADER = "day-header" }
 }
 
 /** What the agenda (sheet and top area) needs from Home. */

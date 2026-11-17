@@ -13,6 +13,7 @@ import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.data.Settings
 import dev.cleanroom.launcher.data.WeatherWhere
 import dev.cleanroom.launcher.net.DebugKnobs
+import dev.cleanroom.launcher.net.Identity
 import dev.cleanroom.launcher.net.NetGate
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -250,6 +251,9 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
     private fun fetch(lat: Double, lon: Double, now: Long, cache: MetNo.Cache?): Outcome? {
         try { openMeteo.forecast(lat, lon, now)?.let { return Outcome(it, null) } }
         catch (e: Exception) { dbg("open-meteo failed: ${e.message}") }
+        if (!Identity.fallbackAllowed(BuildConfig.PROJECT_URL, BuildConfig.DEBUG, DebugKnobs.endpoints().metNo != WeatherEndpoints.REAL.metNo)) {
+            dbg("met.no unavailable: no project address set at build time"); return null
+        }
         try {
             val r = metNo.forecast(lat, lon, now, cache)
             return r.obs?.let { Outcome(it, r.cache) }

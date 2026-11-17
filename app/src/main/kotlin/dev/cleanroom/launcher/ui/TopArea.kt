@@ -41,6 +41,15 @@ import java.util.Locale
 class FitTextView(context: Context) : TextView(context) {
     var maxSp = 56f
     var minSp = 24f
+    /** Width of the text at [maxSp], measured the way [onMeasure] measures it (so the two can never disagree). */
+    fun fullSizeWidth(): Float {
+        val keep = textSize
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, maxSp)
+        val w = paint.measureText(text, 0, text.length) + paddingLeft + paddingRight
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, keep)
+        return w
+    }
+
     override fun onMeasure(wSpec: Int, hSpec: Int) {
         val avail = MeasureSpec.getSize(wSpec) - paddingLeft - paddingRight
         var sp = maxSp
@@ -114,10 +123,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         val wb = weatherBadge ?: return
         val wb2 = weatherBadge2 ?: return
         if (weather == null) { wb.visibility = View.GONE; wb2.visibility = View.GONE; return }
-        val p = android.text.TextPaint(t.paint).apply {
-            textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, (t as FitTextView).maxSp, resources.displayMetrics)
-        }
-        val timeW = android.text.Layout.getDesiredWidth(t.text, p) + t.paddingLeft + t.paddingRight
+        val timeW = (t as FitTextView).fullSizeWidth()
         wb.visibility = View.VISIBLE
         wb.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
         val lp = wb.layoutParams as LinearLayout.LayoutParams
@@ -490,12 +496,12 @@ class TopArea(context: Context) : FrameLayout(context) {
          * Answer 007 §2: the height in dp (rounded up, so the clock is shown at full size) that the content needs when it is
          * [s].topContent; null for nothing. Measured the same way as Home does ([autoHeight]), on a detached area.
          */
-        fun snapPointDp(c: Context, s: Settings, weather: WeatherDisplay? = null, agenda: List<AgendaEvent> = emptyList()): Int? {
+        fun snapPointDp(c: Context, s: Settings, weather: WeatherDisplay? = null, agenda: List<AgendaEvent> = emptyList(), widthPx: Int = 0): Int? {
             val density = c.resources.displayMetrics.density
             val px = when (s.topContent) {
                 TopContent.NOTHING -> 0
                 TopContent.CLOCK, TopContent.CLOCK_AGENDA -> TopArea(c).also { it.setContent(s); it.setWeather(weather); it.setAgenda(agenda) }
-                    .autoHeight(c.resources.displayMetrics.widthPixels)
+                    .autoHeight(if (widthPx > 0) widthPx else c.resources.displayMetrics.widthPixels)
                 TopContent.WIDGET -> TopWidgets.info(c, s.topWidgetId)?.let { it.minHeight.coerceAtLeast(it.minResizeHeight) } ?: 0
             }
             return if (px <= 0) null else Math.ceil((px / density).toDouble()).toInt()
@@ -505,7 +511,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         const val PAD_START_DP = 64f
         const val PAD_TOP_DP = 24f
         const val PAD_END_DP = 24f
-        const val PAD_BOTTOM_DP = 24f
+        const val PAD_BOTTOM_DP = 36f
         const val CLOCK_SP = 56
         const val CLOCK_MIN_SP = 24
         const val DATE_SP = 18f

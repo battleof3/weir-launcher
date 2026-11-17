@@ -193,6 +193,14 @@ class DotGestureRecognizer(
         lastX = x; lastY = y
         val now = env.now()
         val held = time - downT
+        // A stalled main thread (start-up) can deliver the release without the movement before it: the release point itself
+        // shows that the finger travelled, so it is a swipe, not a tap (QA r12 T11).
+        if (!dragging && !registered && hypot(x - downX, y - downY) > cfg.slop &&
+            held < (if (lpAssigned) DotTiming.LONG_PRESS_REGISTERED_MS else cfg.longPressTimeoutMs)) {
+            dragging = true
+            if (previewing) { previewing = false; previewG = null; out.preview(null) }
+            dropPendingTap()
+        }
         if (!dragging) {
             // Timers may have run late (main thread busy) or not yet: the event times decide, not the timers.
             if (lpAssigned) {

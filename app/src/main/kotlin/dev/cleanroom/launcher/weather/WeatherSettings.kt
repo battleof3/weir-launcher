@@ -34,6 +34,9 @@ object WeatherSettings {
             }
         }
         rows.row(R.string.weather_credit_title, null, R.string.weather_credit_note) { }
+        rows.row(R.string.weather_link_om, null, R.string.weather_link_note) { WeatherLinks.open(rows.activity, WeatherLinks.OPEN_METEO) }
+        rows.row(R.string.weather_link_met, null, R.string.weather_link_note) { WeatherLinks.open(rows.activity, WeatherLinks.MET_NORWAY) }
+        rows.row(R.string.weather_link_licence, null, R.string.weather_link_note) { WeatherLinks.open(rows.activity, WeatherLinks.LICENCE) }
     }
 
     /** The switch: off at once; on only when there is somewhere to ask about (a place, or the device location with permission). */

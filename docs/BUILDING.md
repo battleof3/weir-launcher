@@ -82,7 +82,10 @@ The stand-in logs every request (JSON lines) and can make each service fail or h
 Debug builds also log each request in logcat under the tag `WeirNet`.
 
 The User-Agent sent to the weather services names the app and the project's address, taken from the Gradle property
-`projectUrl` (`./gradlew assembleRelease -PprojectUrl=https://...`); the default is a placeholder.
+`projectUrl`, supplied by the owner at build time and not stored in the repository:
+`./gradlew assembleRelease -PprojectUrl=https://...` (or `projectUrl=...` in `~/.gradle/gradle.properties`). While it still
+holds the placeholder `https://example.org/weir` the app never contacts the real MET Norway service (the fallback counts as
+failed); the primary source is unaffected. Debug builds pointed at the stand-in may still use the fallback.
 
 ### Network traffic observation (task 005 B4)
 

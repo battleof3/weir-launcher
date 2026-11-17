@@ -20,7 +20,7 @@
     <string name="weather_unit_f">Fahrenheit (°F)</string>
     <string name="weather_unit_note">Automatic follows the system\'s temperature preference</string>
     <string name="weather_credit_title">Weather data</string>
-    <string name="weather_credit_note">Forecasts by Open-Meteo.com, with MET Norway as a fallback. Place names from Open-Meteo.com\'s geocoding.</string>
+    <string name="weather_credit_note">Forecasts by Open-Meteo.com, with MET Norway as a fallback. Place names from Open-Meteo.com\'s geocoding. Data under CC BY 4.0; temperatures are rounded to whole degrees and converted to your unit, nothing else is changed.</string>
     <string name="weather_credit_om">Weather data by Open-Meteo.com</string>
     <string name="weather_credit_met">Weather data from MET Norway</string>
     <string name="weather_card_near">Near you</string>
@@ -39,4 +39,9 @@
     <string name="wx_desc_c">%1$s degrees Celsius, %2$s</string>
     <string name="wx_desc_f">%1$s degrees Fahrenheit, %2$s</string>
     <string name="wx_stale">not up to date</string>
+    <string name="weather_link_om">Open-Meteo.com</string>
+    <string name="weather_link_met">MET Norway (met.no)</string>
+    <string name="weather_link_licence">License: CC BY 4.0</string>
+    <string name="weather_link_note">Opens in your browser</string>
+    <string name="weather_link_none">No browser available</string>
 </resources>

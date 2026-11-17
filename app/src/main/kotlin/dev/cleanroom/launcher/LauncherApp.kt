@@ -30,6 +30,8 @@ class LauncherApp : Application() {
     private val io = Executors.newSingleThreadExecutor { Thread(it, "launcher-io") }.asCoroutineDispatcher()
 
     lateinit var settings: SettingsStore
+    /** Width in px Home gives the top area (screen minus the side reserves); settings measures the snap point with it (QA r12 T14). */
+    @Volatile var topAreaWidthPx = 0
     lateinit var favourites: FavouritesStore
     lateinit var usage: UsageStore
     lateinit var repo: AppRepository

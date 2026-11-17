@@ -344,7 +344,7 @@ class SettingsActivity : ComponentActivity() {
         val app = application as LauncherApp
         val ag = app.agenda.state.value
         val point = dev.cleanroom.launcher.ui.TopArea.snapPointDp(this, s0, app.weather.display.value,
-            if (ag.status == dev.cleanroom.launcher.agenda.AgendaState.Status.READY) ag.events else emptyList())?.takeIf { it in 1..maxDp }
+            if (ag.status == dev.cleanroom.launcher.agenda.AgendaState.Status.READY) ag.events else emptyList(), app.topAreaWidthPx)?.takeIf { it in 1..maxDp }
         val autoDp = point ?: 0
         var auto = currentDp == Settings.TOP_HEIGHT_AUTO
         // While on automatic the control shows the height the content has by itself (DECISIONS r14); unticking keeps that height.

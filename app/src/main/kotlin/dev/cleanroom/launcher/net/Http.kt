@@ -55,7 +55,15 @@ object Http {
  * contact its makers; Open-Meteo gets the same). It names the app and the project, never the user or the device.
  */
 object Identity {
+    const val PLACEHOLDER_URL = "https://example.org/weir"
     val USER_AGENT = "Weir/${BuildConfig.VERSION_NAME} (open-source launcher; ${BuildConfig.PROJECT_URL})"
+
+    /**
+     * Answer 008 §1: MET Norway forbids made-up identification, so while the project address is still the placeholder the real
+     * MET Norway service is never contacted (the fallback counts as failed). Only a stand-in in a debug build may be used then.
+     */
+    fun fallbackAllowed(projectUrl: String, debugBuild: Boolean, usingStandIn: Boolean): Boolean =
+        projectUrl != PLACEHOLDER_URL || (debugBuild && usingStandIn)
 }
 
 /**

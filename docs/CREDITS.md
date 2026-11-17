@@ -18,9 +18,25 @@ Apache-2.0 and EPL-1.0 (test-only, not distributed) are compatible with GPL-3.0 
 
 ## Weather data (task 005 B)
 
-Used only while the user has weather turned on. The terms below are recorded from general knowledge of each service's
-published terms; they could not be re-read in the build environment (no web access), so the owner should check them
-against the current pages before a release (docs/QUESTIONS.md).
+Used only while the user has weather turned on. The terms below were checked by the spec team on 2026-11-17 against
+`https://open-meteo.com/en/terms`, `https://open-meteo.com/en/licence` and `https://api.met.no/doc/TermsOfService`
+(answer 008): data licences, the non-commercial condition, request limits, the identifying User-Agent, `Expires` and
+`If-Modified-Since`, and at most 4 decimals in coordinates match this table.
+
+- **The weather feature depends on Open-Meteo's non-commercial condition.** The free API is for non-commercial use, and its
+  terms count apps with subscriptions or advertising as commercial. The launcher has neither; if that ever changes, the
+  weather source must change too.
+- **Credit next to the data.** Open-Meteo's licence asks for a link next to any location where its data are displayed
+  ("Weather data by Open-Meteo.com"). The credit in the weather card (one tap from the value on Home) and the rows in
+  settings are links that open the source's site (and the CC BY 4.0 licence text) in the user's browser; the launcher
+  makes no request for them. Data are shown as received except rounding to whole degrees and unit conversion (stated in
+  settings).
+- **Not in use.** MET Norway: no new data while the application is not in use. A refresh attempt is made only while the
+  launcher is in the foreground with the screen on (both sources).
+- **Direct connections.** MET Norway recommends a server of the project's own for mobile apps; the direct fallback stays
+  until the owner decides otherwise, and is used only when the primary fails or has no data, and only with a project address
+  set at build time (BUILDING.md).
+- **Name.** "Yr" is not used in any name or logo.
 
 | Source | Used for | Licence of the data | What the terms ask | How the app meets it |
 |---|---|---|---|---|

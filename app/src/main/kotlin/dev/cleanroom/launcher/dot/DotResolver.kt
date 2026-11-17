@@ -43,6 +43,9 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
     /** The resolved look: from memory or, right after a process start, from the copy saved on disk (no waiting for app lists). */
     fun cached(a: DotAction): DotResolved? = cache[a.id] ?: readFace(a.id)?.also { cache.putIfAbsent(a.id, it) }
 
+    /** The system language changed: names and spoken labels are made again in the new one (QA r11 usability 1). */
+    fun localeChanged() { cache.clear(); fresh.clear() }
+
     fun invalidate(pkg: String) {
         // The old look stays on the button until the re-resolve replaces it (never a flash of the not-set-up symbol).
         if (pkg == "*") { fresh.clear(); return }
@@ -50,7 +53,7 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
     }
 
     private fun faceFile(id: String) = java.io.File(faceDir, java.security.MessageDigest.getInstance("SHA-1")
-        .digest(id.toByteArray()).joinToString("") { "%02x".format(it) })
+        .digest((id + "|" + context.resources.configuration.locales.toLanguageTags()).toByteArray()).joinToString("") { "%02x".format(it) })
 
     private fun png(b: Bitmap): ByteArray = java.io.ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
 
@@ -107,6 +110,7 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
 
     private fun builtin(a: DotAction.Builtin): DotResolved = when (a.builtinId) {
         DotAction.Builtin.SEARCH -> symbol(R.drawable.ic_dot_search, context.getString(R.string.dot_b_search))
+        DotAction.Builtin.AGENDA -> symbol(R.drawable.ic_dot_agenda, context.getString(R.string.dot_b_agenda))
         DotAction.Builtin.APP_LIST -> symbol(R.drawable.ic_dot_apps, context.getString(R.string.dot_b_apps))
         DotAction.Builtin.SHADE -> symbol(R.drawable.ic_dot_shade, context.getString(R.string.dot_b_shade))
         DotAction.Builtin.CAMERA -> symbol(R.drawable.ic_dot_camera, context.getString(R.string.dot_b_camera))

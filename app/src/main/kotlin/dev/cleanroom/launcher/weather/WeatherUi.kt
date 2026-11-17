@@ -18,9 +18,25 @@ object WeatherUi {
         val info = (activity.application as LauncherApp).weather.info() ?: return
         val time = android.text.format.DateFormat.getTimeFormat(activity).format(java.util.Date(info.fetchedAt))
         val credit = activity.getString(if (info.source == WeatherSource.MET_NORWAY) R.string.weather_credit_met else R.string.weather_credit_om)
+        val dp = activity.resources.displayMetrics.density
+        val body = android.widget.LinearLayout(activity).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding((24 * dp).toInt(), (8 * dp).toInt(), (24 * dp).toInt(), 0)
+            addView(android.widget.TextView(activity).apply { text = activity.getString(R.string.weather_card_updated, time); textSize = 16f })
+            // The credit is a link to the source's site (answer 008 W3); opening it is the browser's request, not ours.
+            addView(android.widget.TextView(activity).apply {
+                text = credit; textSize = 16f
+                paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
+                setTextColor(0xFF8AB4F8.toInt())
+                minHeight = (48 * dp).toInt(); gravity = android.view.Gravity.CENTER_VERTICAL or android.view.Gravity.START
+                isClickable = true
+                contentDescription = credit + ", " + activity.getString(R.string.weather_link_note)
+                setOnClickListener { WeatherLinks.open(activity, WeatherLinks.siteOf(info.source)) }
+            })
+        }
         val d = AlertDialog.Builder(activity)
             .setTitle(info.placeName ?: activity.getString(R.string.weather_card_near))
-            .setMessage(activity.getString(R.string.weather_card_updated, time) + "\n" + credit)
+            .setView(body)
             .setPositiveButton(R.string.weather_card_settings) { _, _ -> activity.startActivity(Intents.settings(activity)) }
             .setNegativeButton(R.string.weather_card_close, null)
             .create()
