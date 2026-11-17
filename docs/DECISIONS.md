@@ -492,3 +492,13 @@ Task 004 wins over earlier specs, tasks and answers where they differ.
   140 ms spring emphasis. Next preview arrives with a 200 ms fade after a dismissal. Panel opens from the row (pivot at the row's centre x), 140 ms scrim fade + 220 ms pop with overshoot, 150 ms leave.
 - **D2:** options sheet 220 ms slide-up with overshoot, 150 ms down; favorites rows 200 ms add/move, 150 ms remove, 28 dp slide along the start side; preview text 200 ms; height change 200 ms decelerate.
   Home / app list / search transitions untouched (quick fade).
+
+## Round 8 (notif)
+- **Panel list without item animations.** The notification panel's list has no item animator and no predictive animations (the crash "Called attach on a child which is not detached" came from the insert pre-layout of a wrap_content list). Entries appear/disappear at once; a swiped entry has already slid out, and the card resizes in one frame.
+- **Screen-reader actions on panel entries** are the view's own overrides (`onInitializeAccessibilityNodeInfo` / `performAccessibilityAction` of the entry view), not an accessibility delegate: independent of when the service starts.
+- **Home hint.** Once the feature has been on (any route: hint, settings toggle, data from before) the one-time hint is marked done and never returns (`NotifHint.doneAfter`, applied in `SettingsStore.update` and when Home sees the feature on).
+- **Times.** Clock form uses `DateFormat.getBestDateTimePattern(locale, "Hm"|"hm")` with `is24HourFormat`; rows, panel entries refresh on TIME_TICK, TIME_CHANGED, TIMEZONE_CHANGED, LOCALE_CHANGED and a ContentObserver on Settings.System.TIME_12_24 while Home is started (and once at start).
+- **Swipe indicator before the commit point:** dark translucent disc (0xB3101820) + thin light ring (1.4 dp, 0xCC white) + white symbol; at the commit point the ring fades and the disc becomes the accent (as before).
+- **Row side clip.** The two row lists clip at the top and bottom padding only (`RowRecyclerView`), never at the sides, so a dragged row slides to the screen edge.
+- **Panel session** starts at the top (scrollToPosition(0), no animation) on every open.
+- **Chevron:** a touch that starts on the chevron is a tap if it stays, a swipe if it moves sideways.
