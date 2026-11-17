@@ -37,8 +37,13 @@ object DebugKnobs {
     fun freshOverride() = if (BuildConfig.DEBUG) freshMs else 0L
     fun hideOverride() = if (BuildConfig.DEBUG) hideMs else 0L
 
+    /** Debug builds only; reads its small prefs file on a spare thread, so the start-up path never waits for it. */
     fun init(c: Context) {
         if (!BuildConfig.DEBUG) return
+        Thread({ initNow(c) }, "debug-knobs").apply { priority = Thread.MIN_PRIORITY }.start()
+    }
+
+    private fun initNow(c: Context) {
         val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         base = p.getString("base", "") ?: ""
         refreshMs = p.getLong("refresh_ms", 0); freshMs = p.getLong("fresh_ms", 0); hideMs = p.getLong("hide_ms", 0)
