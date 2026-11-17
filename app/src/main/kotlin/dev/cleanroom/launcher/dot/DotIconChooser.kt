@@ -94,7 +94,7 @@ class DotIconChooser(context: Context) : FrameLayout(context) {
         orientation = LinearLayout.VERTICAL
         setPadding(dpi(24f), dpi(8f), dpi(24f), dpi(8f))
         minimumHeight = dpi(56f)
-        gravity = Gravity.CENTER_VERTICAL
+        gravity = Gravity.CENTER_VERTICAL or Gravity.START
         setBackgroundResource(android.R.drawable.list_selector_background)
         addView(TextView(context).apply {
             setText(R.string.dot_icon_follow); textSize = 16f; setTextColor(Color.WHITE); textDirection = View.TEXT_DIRECTION_LOCALE
@@ -104,7 +104,8 @@ class DotIconChooser(context: Context) : FrameLayout(context) {
         })
         // Same wording as the symbol tiles: the name, and ", Current" only on the chosen option.
         contentDescription = context.getString(R.string.dot_icon_follow) + if (selected) ", " + context.getString(R.string.dot_picker_current) else ""
-        if (selected) addView(TextView(context).apply { setText(R.string.dot_picker_current); textSize = 12f; setTextColor(context.getColor(R.color.accent)) })
+        if (selected) addView(TextView(context).apply { setText(R.string.dot_picker_current); textSize = 12f; setTextColor(context.getColor(R.color.accent)); textDirection = View.TEXT_DIRECTION_LOCALE },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.START })
         setOnClickListener { onChoose(null) }
     }
 
