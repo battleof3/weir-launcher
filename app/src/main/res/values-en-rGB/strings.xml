@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- British spellings for the few strings that differ from the US English base (task 004 C1). -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="favourites_unavailable_hint">Your favourites are unavailable right now.\nThey come back as soon as their apps do.</string>
     <string name="favourites_hint">No favourites yet.\nOpen the app list with the letter strip, then long-press an app and choose “Add to favourites”.</string>
     <string name="sheet_add_favourite">Add to favourites</string>
