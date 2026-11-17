@@ -43,6 +43,7 @@ class LauncherApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Perf.once("appCreate")
         val db = Db(this)
         settings = SettingsStore(this, scope, io)
         favourites = FavouritesStore(db, scope, io)
@@ -50,8 +51,10 @@ class LauncherApp : Application() {
         normalizer = LabelNormalizer(if (Build.VERSION.SDK_INT >= 29) icuTransliterator() else null)
         search = SearchEngine(normalizer)
         repo = AppRepository(this, scope, io, normalizer, favourites)
+        repo.prime()
         icons = IconLoader(repo, scope, (resources.displayMetrics.density * 48).toInt())
-        scope.launch(io) { icons.preloadPersisted(java.io.File(filesDir, "fav-icons")) } // before the favourites resolve
+        repo.iconSizePx = icons.sizePx
+        scope.launch(io) { icons.preloadPersisted(java.io.File(filesDir, "fav-icons")); Perf.once("iconsPreloaded") } // before the favourites resolve
         dot = DotAssignmentsStore(DotDb(this), scope, io)
         dotShortcuts = DotShortcuts(this)
         dotResolver = DotResolver(this, this, dotShortcuts)
@@ -68,6 +71,7 @@ class LauncherApp : Application() {
         }
         usage.load(System.currentTimeMillis())
         repo.start()
+        Perf.once("appCreated")
     }
 
     /** Set by Home while it exists, so that the dot button can refresh icons after package changes. */

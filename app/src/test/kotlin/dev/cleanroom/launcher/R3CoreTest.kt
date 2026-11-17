@@ -1,42 +1,46 @@
 package dev.cleanroom.launcher
 
-import dev.cleanroom.launcher.data.FirstSeenStore
+import dev.cleanroom.launcher.data.InstallTimes
 import dev.cleanroom.launcher.search.*
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
 
-class FirstSeenStoreTest {
+class InstallTimesTest {
     private fun tmp() = File.createTempFile("seen", ".tsv").also { it.delete() }
 
-    @Test fun firstRunIsOldThenNewEntriesGetTheirSeenTime() {
-        val f = tmp()
-        val s = FirstSeenStore(f)
-        assertEquals(0L, s.timeFor("11|a/b", 1000)) // met before the profile was read live: old
-        s.retainOnly(11, setOf("11|a/b"))
-        s.save()
-        val s2 = FirstSeenStore(f) // later run
-        assertEquals(0L, s2.timeFor("11|a/b", 5000))
-        assertEquals(5000L, s2.timeFor("11|c/d", 5000)) // installed while the launcher ran
-        assertEquals(5000L, s2.timeFor("11|c/d", 9000)) // stays
-        s2.save()
-        assertEquals(5000L, FirstSeenStore(f).timeFor("11|c/d", 99999))
+    @Test fun platformTimeIsTheBaseForEveryProfileAndAvailabilityNeverChangesIt() {
+        val s = InstallTimes(tmp())
+        // Same call before and after a disable/enable cycle (nothing is derived from "now"): identical result.
+        assertEquals(1000L, s.timeFor("11|a/b", 1000, null, false))
+        assertEquals(1000L, s.timeFor("11|a/b", 1000, null, true))
+        assertEquals(1000L, s.timeFor("0|a/b", 1000, null, false))
     }
 
-    @Test fun removedEntryIsForgottenSoReinstallIsNew() {
+    @Test fun lateInstallIntoProfileUsesTheCallbackTimeAndIsRemembered() {
         val f = tmp()
-        FirstSeenStore(f).apply { timeFor("11|x/y", 1); retainOnly(11, setOf("11|x/y")); save() }
-        val s = FirstSeenStore(f)
-        s.timeFor("11|x/y", 10)
-        s.retainOnly(11, emptySet())
-        assertEquals(777L, s.timeFor("11|x/y", 777))
+        val s = InstallTimes(f)
+        assertEquals(500_000L, s.timeFor("11|a/b", 1000, 500_000, true))
+        s.save()
+        assertEquals(500_000L, InstallTimes(f).timeFor("11|a/b", 1000, null, false)) // later run
+        assertEquals(1000L, s.timeFor("11|c/d", 1000, 500_000, false)) // already in the list: an update, not an install
+        assertEquals(1000L, s.timeFor("11|e/f", 1000, 1000 + InstallTimes.LATE_MS, true)) // installs into both profiles: seconds apart
+    }
+
+    @Test fun decisionIsForgottenOnlyWhenThePackageIsGone() {
+        val f = tmp()
+        val s = InstallTimes(f)
+        s.timeFor("11|x/y", 1, 900_000, true)
+        s.forgetGone(11, emptySet()) { false } // disabled, still installed
+        assertEquals(900_000L, s.timeFor("11|x/y", 1, null, false))
+        s.forgetGone(11, emptySet()) { it == "x" } // uninstalled
+        assertEquals(1L, s.timeFor("11|x/y", 1, 900_000, false))
     }
 
     @Test fun otherProfilesAreUntouched() {
-        val f = tmp()
-        FirstSeenStore(f).apply { timeFor("11|x/y", 1); timeFor("12|x/y", 1); retainOnly(12, setOf("12|x/y")); save() }
-        val s = FirstSeenStore(f)
-        s.retainOnly(11, emptySet())
-        assertEquals(0L, s.timeFor("12|x/y", 50))
+        val s = InstallTimes(tmp())
+        s.timeFor("12|x/y", 1, 900_000, true)
+        s.forgetGone(11, emptySet()) { true }
+        assertEquals(900_000L, s.timeFor("12|x/y", 1, null, false))
     }
 }

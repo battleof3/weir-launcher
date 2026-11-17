@@ -20,7 +20,7 @@ class FavouritesStore(private val db: Db, private val scope: CoroutineScope, pri
     val state: StateFlow<List<Fav>?> = _state
 
     fun load() {
-        scope.launch(io) { _state.update { it ?: db.readFavourites() } }
+        scope.launch(io) { _state.update { it ?: db.readFavourites() }; dev.cleanroom.launcher.Perf.once("favsRead") }
     }
 
     private fun persist() {
@@ -169,7 +169,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
     val state: StateFlow<Settings?> = _state
 
     init {
-        scope.launch(io) { _state.value = read() }
+        scope.launch(io) { _state.value = read(); dev.cleanroom.launcher.Perf.once("settingsRead") }
     }
 
     private fun read() = Settings(

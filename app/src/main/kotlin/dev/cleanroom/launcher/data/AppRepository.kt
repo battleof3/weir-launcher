@@ -25,6 +25,7 @@ import dev.cleanroom.launcher.text.LabelNormalizer
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,11 +43,29 @@ class AppRepository(
     private val launcherApps = context.getSystemService(LauncherApps::class.java)
     private val userManager = context.getSystemService(UserManager::class.java)
 
-    // Touched only from the IO thread.
-    private val perProfile = HashMap<Long, List<AppEntry>>()
+    // Replaced (never mutated) by the publishing step on the IO thread; read by the loaders.
+    @Volatile private var perProfile: Map<Long, List<AppEntry>> = emptyMap()
     private val infos = ConcurrentHashMap<EntryKey, LauncherActivityInfo>()
     private var reloadJob: Job? = null
-    private val firstSeen = FirstSeenStore(java.io.File(context.filesDir, "work-first-seen.tsv"))
+    private val installTimes = InstallTimes(java.io.File(context.filesDir, "install-times.tsv"))
+    private val labelCache = LabelCache(
+        java.io.File(context.filesDir, "label-cache.tsv"),
+        "v1 " + android.os.Build.VERSION.SDK_INT + " " + context.resources.configuration.locales.toLanguageTags() + " " + versionStamp(),
+    )
+    // Load threads: one coordinator (reloads are serialised), a small pool for the per-profile work and the first queries.
+    private val loader = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "launcher-load") }.asCoroutineDispatcher()
+    private val pool = java.util.concurrent.Executors.newFixedThreadPool(3) { Thread(it, "launcher-load-w") }
+    /** Install callbacks seen while the process runs ("serial|package" -> time), see [InstallTimes]. */
+    private val addedAt = ConcurrentHashMap<String, Long>()
+    private val removedAt = ConcurrentHashMap<String, Long>()
+    /** Queries started at process start, consumed by the first favourites resolution and the first full load. */
+    private class Primed(val at: Long, val future: java.util.concurrent.Future<List<LauncherActivityInfo>>)
+    private val primed = ConcurrentHashMap<Long, Primed>()
+
+    private fun versionStamp(): String = try {
+        @Suppress("DEPRECATION") val pi = context.packageManager.getPackageInfo(context.packageName, 0)
+        pi.lastUpdateTime.toString()
+    } catch (e: Exception) { "0" }
 
     private val _entries = MutableStateFlow<List<AppEntry>?>(null)
     /** null until the first load finished. */
@@ -61,6 +80,18 @@ class AppRepository(
     /** Platform activity record for an entry (icon layers for the dot button). */
     fun infoFor(key: EntryKey): LauncherActivityInfo? = infos[key]
 
+    /** Starts the platform queries and the label cache read on pool threads; called first thing at process start. */
+    fun prime() {
+        pool.execute { labelCache.load() }
+        try {
+            val now = System.currentTimeMillis()
+            for (user in launcherApps.profiles) {
+                val serial = userManager.getSerialNumberForUser(user)
+                primed[serial] = Primed(now, pool.submit<List<LauncherActivityInfo>> { launcherApps.getActivityList(null, user) })
+            }
+        } catch (e: Exception) { /* the full load asks again */ }
+    }
+
     fun start() {
         launcherApps.registerCallback(object : LauncherApps.Callback() {
             override fun onPackageRemoved(packageName: String, user: UserHandle) {
@@ -71,9 +102,13 @@ class AppRepository(
                     val gone = try { launcherApps.getActivityList(packageName, user).isEmpty() } catch (e: Exception) { false }
                     if (gone) favourites.removePackage(packageName, serial)
                 }
+                removedAt[userManager.getSerialNumberForUser(user).toString() + "|" + packageName] = System.currentTimeMillis()
                 touched(packageName)
             }
-            override fun onPackageAdded(packageName: String, user: UserHandle) = touched(packageName)
+            override fun onPackageAdded(packageName: String, user: UserHandle) {
+                addedAt[userManager.getSerialNumberForUser(user).toString() + "|" + packageName] = System.currentTimeMillis()
+                touched(packageName)
+            }
             override fun onPackageChanged(packageName: String, user: UserHandle) = touched(packageName)
             override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) = touchedAll(packageNames)
             override fun onPackagesUnavailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) = touchedAll(packageNames)
@@ -91,7 +126,7 @@ class AppRepository(
         }
         ContextCompat.registerReceiver(context, object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
-                if (intent.action == Intent.ACTION_LOCALE_CHANGED) synchronized(touchedPkgs) { touchedPkgs.add("*") }
+                if (intent.action == Intent.ACTION_LOCALE_CHANGED) { synchronized(touchedPkgs) { touchedPkgs.add("*") }; labelCache.dropPackage("*") }
                 reload()
             }
         }, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -101,64 +136,105 @@ class AppRepository(
     // Icon-cache invalidations are applied together with the next published list, so rows never reload a stale icon
     // from the previous platform snapshot (and never stay on a placeholder afterwards).
     private val touchedPkgs = HashSet<String>()
-    private fun touched(pkg: String) { synchronized(touchedPkgs) { touchedPkgs.add(pkg) }; reload() }
-    private fun touchedAll(pkgs: Array<out String>) { synchronized(touchedPkgs) { touchedPkgs.addAll(pkgs) }; reload() }
+    private fun touched(pkg: String) { synchronized(touchedPkgs) { touchedPkgs.add(pkg) }; labelCache.dropPackage(pkg); reload() }
+    private fun touchedAll(pkgs: Array<out String>) { synchronized(touchedPkgs) { touchedPkgs.addAll(pkgs) }; pkgs.forEach(labelCache::dropPackage); reload() }
 
     /** Debounced full reload (cheap: one launcher-apps query per profile). */
     fun reload(immediate: Boolean = false) {
         reloadJob?.cancel()
-        reloadJob = scope.launch(io) {
+        reloadJob = scope.launch(loader) {
             if (!immediate) delay(120)
             loadAll()
         }
     }
 
+    /** What one profile's read produced; [list] null = could not be read, keep what is known (spec 01 §6). */
+    private class Read(val serial: Long, val list: List<AppEntry>?, val live: Boolean)
+
+    private fun queryProfile(user: UserHandle, serial: Long): List<LauncherActivityInfo> {
+        val f = primed.remove(serial)?.takeIf { System.currentTimeMillis() - it.at < 10_000 }?.future
+        if (f != null) try { return f.get() } catch (e: Exception) { /* ask again below */ }
+        return launcherApps.getActivityList(null, user)
+    }
+
+    private fun readProfile(user: UserHandle, serial: Long, prev: Map<Long, List<AppEntry>>): Read {
+        try {
+            val dimmed = userManager.isQuietModeEnabled(user)
+            val isWork = user != Process.myUserHandle()
+            val before = prev[serial]
+            if (dimmed) {
+                // Paused profile: entries stay (dimmed). Use the live list when the platform still gives one,
+                // otherwise the last known entries (spec 01 §6).
+                val live = try { queryProfile(user, serial) } catch (e: Exception) { emptyList() }
+                val list = if (live.isNotEmpty()) toEntries(live, serial, isWork, true, before)
+                    else (before ?: readSavedWork(serial)).map { it.withDimmed(true) }
+                return Read(serial, list, false)
+            }
+            if (!userManager.isUserUnlocked(user)) return Read(serial, emptyList(), false) // temporarily unavailable
+            val tq = System.nanoTime()
+            val infosList = queryProfile(user, serial)
+            dev.cleanroom.launcher.Perf.span("query$serial", tq)
+            val tm = System.nanoTime()
+            val list = toEntries(infosList, serial, isWork, false, before)
+            dev.cleanroom.launcher.Perf.span("toEntries$serial", tm)
+            return Read(serial, list, true)
+        } catch (e: Exception) {
+            return Read(serial, null, false) // keep what we knew about this profile
+        }
+    }
+
     private fun loadAll() {
         val t0 = System.nanoTime()
+        val users = launcherApps.profiles
+        val prev = perProfile
+        // Profiles are read in parallel (the first one on this thread).
+        val futures = users.drop(1).map { u -> pool.submit<Read> { readProfile(u, userManager.getSerialNumberForUser(u), prev) } }
+        val reads = ArrayList<Read>()
+        users.firstOrNull()?.let { reads.add(readProfile(it, userManager.getSerialNumberForUser(it), prev)) }
+        futures.forEach { reads.add(try { it.get() } catch (e: Exception) { Read(-1, null, false) }) }
+        val current = users.mapTo(HashSet()) { userManager.getSerialNumberForUser(it) }
+        dev.cleanroom.launcher.Perf.span("profilesRead", t0)
+        // Publishing runs on the IO thread, after the favourites and the other stores were read from disk (they are queued first).
+        debugDelay()
+        scope.launch(io) { publish(reads, current) }
+    }
+
+    /** Test hook (debuggable builds only): files/debug-load-delay holds milliseconds to wait before the first publish, to see the loading state. */
+    private fun debugDelay() {
+        if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0 || _entries.value != null) return
+        val ms = try { java.io.File(context.filesDir, "debug-load-delay").readText().trim().toLong() } catch (e: Exception) { 0L }
+        if (ms > 0) Thread.sleep(ms)
+    }
+
+    private fun publish(reads: List<Read>, current: Set<Long>) {
+        val tp = System.nanoTime(); fun lap(n: String) = android.util.Log.i("LauncherPerf", "dbg publish $n ${(System.nanoTime() - tp) / 1000000}ms")
+        lap("start")
         val okSerials = HashSet<Long>()
-        val current = HashSet<Long>()
-        for (user in launcherApps.profiles) {
-            val serial = userManager.getSerialNumberForUser(user)
-            current.add(serial)
-            try {
-                val dimmed = userManager.isQuietModeEnabled(user)
-                val isWork = user != Process.myUserHandle()
-                if (dimmed) {
-                    // Paused profile: entries stay (dimmed). Use the live list when the platform still gives one,
-                    // otherwise the last known entries (spec 01 §6).
-                    val live = try { launcherApps.getActivityList(null, user) } catch (e: Exception) { emptyList() }
-                    perProfile[serial] =
-                        if (live.isNotEmpty()) live.mapNotNull { toEntry(it, serial, isWork, true) }
-                        else (perProfile[serial] ?: readSavedWork(serial)).map { it.withDimmed(true) }
-                    okSerials.add(serial)
-                    continue
-                }
-                if (!userManager.isUserUnlocked(user)) {
-                    perProfile[serial] = emptyList() // temporarily unavailable
-                    okSerials.add(serial)
-                    continue
-                }
-                val tq = System.nanoTime()
-                val infosList = launcherApps.getActivityList(null, user)
-                dev.cleanroom.launcher.Perf.span("query$serial", tq)
-                val tm = System.nanoTime()
-                val list = infosList.mapNotNull { info -> toEntry(info, serial, isWork, false) }
-                dev.cleanroom.launcher.Perf.span("toEntries$serial", tm)
-                perProfile[serial] = list
-                if (isWork) firstSeen.retainOnly(serial, list.mapTo(HashSet()) { serial.toString() + "|" + it.key.component })
-                okSerials.add(serial)
-            } catch (e: Exception) {
-                // Keep what we knew about this profile (spec 01 §6).
+        val next = HashMap(perProfile)
+        for (r in reads) {
+            if (r.list == null) continue // keep what we knew about this profile (spec 01 §6)
+            next[r.serial] = r.list
+            okSerials.add(r.serial)
+            if (r.live) {
+                val present = r.list.mapTo(HashSet()) { InstallTimes.id(r.serial, it.key.component) }
+                installTimes.forgetGone(r.serial, present) { pkg -> packageGone(pkg, r.serial) }
             }
         }
-        perProfile.keys.retainAll(current)
-        firstSeen.save()
+        next.keys.retainAll(current)
+        perProfile = next
+        lap("merged")
+        installTimes.save()
         saveWork()
-        val all = perProfile.values.flatten()
-        infos.keys.retainAll(all.mapTo(HashSet()) { it.key })
-        dev.cleanroom.launcher.Perf.span("profilesRead", t0)
-        dev.cleanroom.launcher.Perf.span("labels", System.nanoTime() - labelNs)
-        dev.cleanroom.launcher.Perf.span("normalize", System.nanoTime() - normNs)
+        lap("saved")
+        val all = next.values.flatten()
+        val keys = all.mapTo(HashSet()) { it.key }
+        infos.keys.retainAll(keys)
+        stampByKey.keys.retainAll(keys)
+        if (reads.all { it.list != null }) labelCache.retainOnly(all.mapTo(HashSet()) { it.key.component })
+        labelCache.save()
+        lap("labels")
+        if (iconSizePx > 0 && (pkgsTouchedOrFirst())) { val snap = HashMap(stampByKey); pool.execute { sweepIcons(iconSizePx, snap) } }
+        lap("sweep")
         val tr = System.nanoTime()
         favourites.reconcile(all, okSerials, System.currentTimeMillis()) { pkg, serial -> packageGone(pkg, serial) }
         onReconciled?.invoke(all, okSerials, System.currentTimeMillis())
@@ -170,21 +246,53 @@ class AppRepository(
         }
     }
 
+    private var sweptOnce = false
+    private fun pkgsTouchedOrFirst(): Boolean { val r = !sweptOnce || synchronized(touchedPkgs) { touchedPkgs.isNotEmpty() }; sweptOnce = true; return r }
+    private val stampByKey = ConcurrentHashMap<EntryKey, String>()
+    private val iconDir = java.io.File(context.cacheDir, "icon-cache")
+    private val normMemo = ConcurrentHashMap<String, dev.cleanroom.launcher.text.NormalizedLabel>()
+
+    /** Entries of one profile's query result. Labels come from the cache when the app's resources are unchanged. */
+    private fun toEntries(list: List<LauncherActivityInfo>, serial: Long, isWork: Boolean, dimmed: Boolean, before: List<AppEntry>?): List<AppEntry> {
+        val stamps = HashMap<String, String>()
+        val beforePkgs = before?.mapTo(HashSet()) { it.packageName }
+        val out = ArrayList<AppEntry>(list.size)
+        val t = System.nanoTime(); hits = 0; misses = 0
+        for (info in list) toEntry(info, serial, isWork, dimmed, stamps, beforePkgs)?.let(out::add)
+        android.util.Log.i("LauncherPerf", "dbg toEntries serial=$serial n=${list.size} hits=$hits misses=$misses ${(System.nanoTime()-t)/1000000}ms labelMs=${labelNs/1000000} normMs=${normNs/1000000} timeMs=${timeNs/1000000} stampMs=${stampNs/1000000}")
+        return out
+    }
+
+    private fun stampOf(app: ApplicationInfo, stamps: MutableMap<String, String>): String =
+        stamps.getOrPut(app.sourceDir ?: "") {
+            val f = java.io.File(app.sourceDir ?: "")
+            app.sourceDir + "|" + f.lastModified() + "|" + f.length() + "|" + (app.splitSourceDirs?.size ?: 0)
+        }
+
     private val _quick = MutableStateFlow<List<AppEntry>?>(null)
     /** Entries of the stored favourites only, resolved with a few targeted queries so Home can draw before [entries]. */
     val quickFavourites: StateFlow<List<AppEntry>?> = _quick
 
-    /** Resolves just the favourites' packages (one query each); cheap compared to the full load. IO thread. */
+    /**
+     * Resolves just the favourites, from the first profile queries (shared with the full load: one query per profile instead of one
+     * per favourite) so Home can draw before [entries]. IO thread.
+     */
     fun loadQuick(favs: List<Fav>) {
+        dev.cleanroom.launcher.Perf.once("quickStart")
         val out = ArrayList<AppEntry>()
-        for (f in favs) {
+        val stamps = HashMap<String, String>()
+        for ((serial, group) in favs.groupBy { it.key.serial }) {
             try {
-                val user = userFor(f.key.serial) ?: continue
+                val user = userFor(serial) ?: continue
                 val isWork = user != Process.myUserHandle()
                 val dimmed = userManager.isQuietModeEnabled(user)
-                val cn = ComponentName.unflattenFromString(f.key.component) ?: continue
-                launcherApps.getActivityList(cn.packageName, user).firstOrNull { it.componentName == cn }
-                    ?.let { toEntry(it, f.key.serial, isWork, dimmed) }?.let(out::add)
+                val want = group.mapTo(HashSet()) { it.key.component }
+                val f = primed[serial]?.takeIf { System.currentTimeMillis() - it.at < 10_000 }?.future // left in place for the full load
+                val infosList = try { f?.get() } catch (e: Exception) { null }
+                    ?: group.mapNotNull { ComponentName.unflattenFromString(it.key.component)?.packageName }.distinct()
+                        .flatMap { launcherApps.getActivityList(it, user) }
+                for (info in infosList) if (info.componentName.flattenToString() in want)
+                    toEntry(info, serial, isWork, dimmed, stamps, null, remember = false)?.let(out::add)
             } catch (e: Exception) { /* the full load decides */ }
         }
         scope.launch { if (_entries.value == null) _quick.value = out }
@@ -239,33 +347,37 @@ class AppRepository(
         }
     }
 
-    private fun toEntry(info: LauncherActivityInfo, serial: Long, isWork: Boolean, dimmed: Boolean): AppEntry? {
+    private fun toEntry(
+        info: LauncherActivityInfo, serial: Long, isWork: Boolean, dimmed: Boolean,
+        stamps: MutableMap<String, String>, beforePkgs: Set<String>?, remember: Boolean = true,
+    ): AppEntry? {
         val app = info.applicationInfo
         // A paused work profile suspends its apps; those stay listed (dimmed). Otherwise suspended apps are hidden.
         if (!dimmed && app.flags and ApplicationInfo.FLAG_SUSPENDED != 0) return null
         if (!app.enabled) return null
         val cn = info.componentName
         if (cn.packageName == context.packageName && cn.className == HomeActivity::class.java.name) return null
-        val key = EntryKey(cn.flattenToString(), serial)
+        val flat = cn.flattenToString()
+        val key = EntryKey(flat, serial)
         infos[key] = info
-        val tl = System.nanoTime()
-        val label = info.label?.toString().orEmpty().ifBlank { cn.packageName }
-        labelNs += System.nanoTime() - tl
-        val tn = System.nanoTime()
-        val norm = normalizer.normalize(label)
-        normNs += System.nanoTime() - tn
-        return AppEntry(
-            key, cn.packageName, label, isWork,
-            // Work copies: the platform value is the personal copy's (see FirstSeenStore); personal ones are exact.
-            if (isWork) firstSeen.timeFor(serial.toString() + "|" + cn.flattenToString(), System.currentTimeMillis()) else info.firstInstallTime,
-            dimmed,
-            canUninstall = app.flags and ApplicationInfo.FLAG_SYSTEM == 0,
-            norm = norm,
-        )
+        var t0 = System.nanoTime()
+        val stamp = stampOf(app, stamps)
+        stampByKey[key] = stamp
+        stampNs += System.nanoTime() - t0; t0 = System.nanoTime()
+        val cached = labelCache.get(flat, stamp)
+        if (cached != null) hits++ else misses++
+        val label = cached?.label ?: (info.label?.toString().orEmpty().ifBlank { cn.packageName })
+        labelNs += System.nanoTime() - t0; t0 = System.nanoTime()
+        val norm = cached?.norm ?: normMemo.getOrPut(label) { normalizer.normalize(label) }
+        if (cached?.norm == null) labelCache.put(flat, stamp, label, norm)
+        normNs += System.nanoTime() - t0; t0 = System.nanoTime()
+        val pkgKey = serial.toString() + "|" + cn.packageName
+        val added = addedAt[pkgKey]?.takeIf { (removedAt[pkgKey] ?: 0L) < it - 60_000L || removedAt[pkgKey] == null }
+        val time = installTimes.timeFor(InstallTimes.id(serial, flat), info.firstInstallTime, added, beforePkgs != null && cn.packageName !in beforePkgs, remember && beforePkgs != null)
+        timeNs += System.nanoTime() - t0
+        return AppEntry(key, cn.packageName, label, isWork, time, dimmed, canUninstall = app.flags and ApplicationInfo.FLAG_SYSTEM == 0, norm = norm)
     }
-
-    private var labelNs = 0L
-    private var normNs = 0L
+    @Volatile private var hits = 0; @Volatile private var misses = 0; @Volatile private var labelNs = 0L; @Volatile private var normNs = 0L; @Volatile private var timeNs = 0L; @Volatile private var stampNs = 0L
 
     /**
      * Resolves one assigned activity without waiting for the full load (dot button, spec 05 §1/§5): a targeted
@@ -295,7 +407,7 @@ class AppRepository(
         }
     } catch (e: Exception) { null }
 
-    /** Like [toEntry] but without touching the list's first-seen bookkeeping (work copies get the platform time). */
+    /** Like [toEntry] but without any install-time decision (remembered ones still apply). */
     private fun directEntry(info: LauncherActivityInfo, serial: Long, isWork: Boolean, dimmed: Boolean): AppEntry? {
         val app = info.applicationInfo
         if (!dimmed && app.flags and ApplicationInfo.FLAG_SUSPENDED != 0) return null
@@ -304,7 +416,7 @@ class AppRepository(
         val key = EntryKey(cn.flattenToString(), serial)
         infos.putIfAbsent(key, info)
         val label = info.label?.toString().orEmpty().ifBlank { cn.packageName }
-        return AppEntry(key, cn.packageName, label, isWork, info.firstInstallTime, dimmed,
+        return AppEntry(key, cn.packageName, label, isWork, installTimes.timeFor(InstallTimes.id(serial, cn.flattenToString()), info.firstInstallTime, null, false, false), dimmed,
             canUninstall = app.flags and ApplicationInfo.FLAG_SYSTEM == 0, norm = normalizer.normalize(label))
     }
 
@@ -328,10 +440,33 @@ class AppRepository(
         false
     }
 
+    /** Name of the persisted icon of [key]: changes with the app's resources (stamp) and the bitmap size, so a stale file is never read. */
+    private fun iconFile(key: EntryKey, stamp: String, sizePx: Int): java.io.File {
+        // 64-bit FNV-1a of the id, stamp and size: a name that changes with any of them.
+        var h = -0x340d631b7bdddcdbL
+        for (c in key.id) { h = (h xor c.code.toLong()) * 0x100000001b3L }
+        for (c in stamp) { h = (h xor c.code.toLong()) * 0x100000001b3L }
+        h = (h xor sizePx.toLong()) * 0x100000001b3L
+        return java.io.File(iconDir, java.lang.Long.toHexString(h) + ".png")
+    }
+
+    /** Deletes persisted icons that no entry can use any more. IO thread; cheap enough to run after each load that changed something. */
+    private fun sweepIcons(sizePx: Int, stamps: Map<EntryKey, String>) {
+        val files = iconDir.listFiles() ?: return
+        val keep = HashSet<String>()
+        for ((k, st) in stamps) keep.add(iconFile(k, st, sizePx).name)
+        for (f in files) if (f.name !in keep) f.delete()
+    }
+
+    var iconSizePx = 0
+
     /** Badged icon (work badge for work entries) drawn into a bitmap. Call off the main thread. */
     fun loadIcon(e: AppEntry, sizePx: Int): Bitmap? {
         val file = if (e.isWork) java.io.File(java.io.File(context.cacheDir, "work-icons"), e.key.id.replace('/', '_') + ".png") else null
         val info = infos[e.key]
+        val stamp = stampByKey[e.key]
+        val cf = if (info != null && stamp != null) iconFile(e.key, stamp, sizePx) else null
+        if (cf != null && cf.exists()) android.graphics.BitmapFactory.decodeFile(cf.path)?.let { return it }
         val d = info?.getBadgedIcon(0)
         if (d == null) { // paused profile: use the icon remembered from an earlier run
             return file?.takeIf { it.exists() }?.let { android.graphics.BitmapFactory.decodeFile(it.path) }
@@ -339,9 +474,9 @@ class AppRepository(
         val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         d.setBounds(0, 0, sizePx, sizePx)
         d.draw(Canvas(bmp))
-        if (file != null) try {
-            file.parentFile?.mkdirs()
-            java.io.FileOutputStream(file).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        for (f in listOfNotNull(file, cf)) try {
+            f.parentFile?.mkdirs()
+            java.io.FileOutputStream(f).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         } catch (ex: Exception) { /* best effort */ }
         return bmp
     }

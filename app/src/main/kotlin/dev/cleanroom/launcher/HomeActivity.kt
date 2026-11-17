@@ -129,6 +129,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private lateinit var hint: TextView
     private lateinit var listLayer: FrameLayout
     private lateinit var listRv: RecyclerView
+    private lateinit var listSkeleton: dev.cleanroom.launcher.ui.ListSkeleton
     private lateinit var scrubber: ScrubberView
     private lateinit var searchPanel: SearchPanel
     private lateinit var reorderPanel: ReorderPanel
@@ -198,7 +199,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         lifecycleScope.launch { app.settings.state.filterNotNull().collect { settingsLoaded = true; applySettings(it) } }
         lifecycleScope.launch { app.favourites.state.filterNotNull().collect { storedFavs = it; favsLoaded = true; refreshFavourites(); checkReady() } }
         lifecycleScope.launch { app.repo.quickFavourites.filterNotNull().collect { Perf.once("quickLoaded"); quick = it; refreshFavourites(); checkReady() } }
-        lifecycleScope.launch { app.repo.entries.filterNotNull().collect { Perf.once("entriesLoaded"); entries = it; entriesLoaded = true; onEntriesChanged() } }
+        lifecycleScope.launch { app.repo.entries.filterNotNull().collect { onEntriesPublished(it) } }
         initWallpaperHint()
         // One build-up step: favourites and strip appear together; after the grace time whatever is ready is shown.
         root.postDelayed({ revealed = true; updateScrubberVisibility() }, REVEAL_GRACE_MS)
@@ -302,6 +303,11 @@ class HomeActivity : ComponentActivity(), SearchHost {
             isClickable = true
             visibility = View.INVISIBLE // laid out from the start so the first jump is exact
             addView(listRv, FrameLayout.LayoutParams(-1, -1))
+            listSkeleton = dev.cleanroom.launcher.ui.ListSkeleton(context).apply {
+                visibility = View.GONE; contentDescription = getString(R.string.list_loading)
+                accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            }
+            addView(listSkeleton, FrameLayout.LayoutParams(-1, -1))
         }
         root.addView(listLayer, FrameLayout.LayoutParams(-1, -1))
 
@@ -559,20 +565,51 @@ class HomeActivity : ComponentActivity(), SearchHost {
         checkReady()
     }
 
-    private fun onEntriesChanged() {
+    /**
+     * The first list of entries is sorted into the app-list model on a worker thread (about 100-200 ms of main thread
+     * otherwise, right while Home fades in); later changes are applied at once.
+     */
+    private fun onEntriesPublished(list: List<AppEntry>) {
+        Perf.once("entriesPublished")
+        if (entriesLoaded) { entries = list; onEntriesChanged(null); return }
+        val now = System.currentTimeMillis()
+        val mostUsed = settings.mostUsedFirst
+        val usage = app.usage.counts(now)
+        Thread({
+            val w0 = System.nanoTime(); val c0 = android.os.Debug.threadCpuTimeNanos()
+            val m = AppListBuilder.build(list, mostUsed, usage, now)
+            android.util.Log.i("LauncherPerf", "dbg model wall=${(System.nanoTime() - w0) / 1000000}ms cpu=${(android.os.Debug.threadCpuTimeNanos() - c0) / 1000000}ms")
+            runOnUiThread {
+                if (isDestroyed || entriesLoaded) return@runOnUiThread
+                Perf.once("entriesLoaded")
+                entries = list; entriesLoaded = true
+                onEntriesChanged(Built(list, mostUsed, usage, now, m))
+            }
+        }, "list-model").start()
+    }
+
+    private class Built(val entries: List<AppEntry>, val mostUsed: Boolean, val usage: Map<EntryKey, Int>, val now: Long, val model: ListModel)
+
+    private fun onEntriesChanged(built: Built?) {
+        var t = System.nanoTime(); fun lap(n: String) { android.util.Log.i("LauncherPerf", "dbg main $n ${(System.nanoTime() - t) / 1000000}ms"); t = System.nanoTime() }
         app.icons.retryFailed()
-        refreshFavourites()
+        refreshFavourites(); lap("favs")
         checkReady()
-        updateScrubberVisibility()
-        dot.onEntriesChanged()
-        refreshListModel(snapshot = false)
+        updateScrubberVisibility(); lap("scrub")
+        dot.onEntriesChanged(); lap("dot")
+        if (built != null && settings.mostUsedFirst == built.mostUsed) { usageSnapshot = built.usage; applyModel(built.model, built.entries, built.now, snapshot = true) }
+        else refreshListModel(snapshot = false)
+        lap("model")
         applyPendingSelect()
+        updateLoadingState(animate = true)
         tryRestore()
         if (mode == Mode.SEARCH) refreshSearch(searchPanel.field.text.toString())
         // Rows that were showing a placeholder (or a just-evicted icon) draw again and reload it; warm the rest.
         for (rv in listOf(favs, listRv, searchPanel.results)) for (i in 0 until rv.childCount) rv.getChildAt(i).invalidate()
         app.icons.onChanged = { for (i in 0 until favs.childCount) favs.getChildAt(i).invalidate() }
-        app.icons.prefetch(visibleFavs); app.icons.prefetch(entries)
+        lap("invalidate")
+        app.icons.prefetch(visibleFavs)
+        app.icons.prefetch(model.rows.mapNotNull { (it as? AppRow)?.entry }); lap("prefetch")
     }
 
     /** Home is revealed with the favourites' real icons (persisted from the last run); the grace time covers a failure. */
@@ -594,6 +631,15 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private var modelMostUsed = false
     private var modelExpires = 0L // when the first app now in the "new" section ages out
 
+    private fun applyModel(m: ListModel, forEntries: List<AppEntry>, now: Long, snapshot: Boolean) {
+        model = m
+        modelEntries = forEntries; modelMostUsed = settings.mostUsedFirst
+        modelExpires = forEntries.filter { it.firstInstallTime > now - NEW_APP_DAYS * DAY_MS }.minOfOrNull { it.firstInstallTime + NEW_APP_DAYS * DAY_MS } ?: Long.MAX_VALUE
+        if (entriesLoaded) { scrubber.items = model.stripItems; saveStrip(model.stripItems) }
+        listAdapter.submit(model.rows, animate = listShown && !snapshot && pendingSelect == null)
+        if (listShown && !scrubbing) updateHighlightFromScroll()
+    }
+
     private fun refreshListModel(snapshot: Boolean) {
         val now = System.currentTimeMillis()
         var usageChanged = false
@@ -602,13 +648,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // when nothing that the order depends on changed (entries, order setting, usage in most-used mode, a new app aging out).
         val unchanged = entries === modelEntries && settings.mostUsedFirst == modelMostUsed && now < modelExpires &&
             !(usageChanged && settings.mostUsedFirst)
-        if (!unchanged || !snapshot) {
-            model = AppListBuilder.build(entries, settings.mostUsedFirst, usageSnapshot, now)
-            modelEntries = entries; modelMostUsed = settings.mostUsedFirst
-            modelExpires = entries.filter { it.firstInstallTime > now - NEW_APP_DAYS * DAY_MS }.minOfOrNull { it.firstInstallTime + NEW_APP_DAYS * DAY_MS } ?: Long.MAX_VALUE
-            if (entriesLoaded) { scrubber.items = model.stripItems; saveStrip(model.stripItems) }
-            listAdapter.submit(model.rows, animate = listShown && !snapshot && pendingSelect == null)
-        }
+        if (!unchanged || !snapshot) applyModel(AppListBuilder.build(entries, settings.mostUsedFirst, usageSnapshot, now), entries, now, snapshot)
         if (listShown && !scrubbing) updateHighlightFromScroll()
     }
 
@@ -626,6 +666,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val sideR = r + sideReserve(false)
         listRv.setPadding(sideL, bars.top, sideR, bars.bottom + listEndExtra)
         listRv.clipToPadding = listEndExtra == 0
+        listSkeleton.setPadding(sideL, bars.top, sideR, bars.bottom)
         listAdapter.endInset = endInsetFor(sideL, sideR)
         searchPanel.applyInsets(l, r, bars.top, bars.bottom, imeBottom)
         reorderPanel.applyInsets(l, bars.top, r, bars.bottom)
@@ -725,6 +766,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         refreshDot()
         listLayer.animate().cancel(); homeLayer.animate().cancel()
         listLayer.visibility = View.VISIBLE
+        updateLoadingState()
         if (animate) {
             listLayer.alpha = 0f
             listLayer.animate().alpha(1f).setDuration(150).start()
@@ -732,6 +774,26 @@ class HomeActivity : ComponentActivity(), SearchHost {
         } else {
             listLayer.alpha = 1f; homeLayer.alpha = 0f
         }
+    }
+
+    /**
+     * A strip touch before the entries are read opens the list over a skeleton (not the half-empty list with only the settings row);
+     * when the entries arrive the rows replace it with a short cross-fade, already at the touched section.
+     */
+    private fun updateLoadingState(animate: Boolean = false) {
+        val loading = !entriesLoaded
+        listSkeleton.animate().cancel(); listRv.animate().cancel()
+        if (loading) {
+            listRv.alpha = 0f
+            listSkeleton.alpha = 1f; listSkeleton.visibility = View.VISIBLE
+            return
+        }
+        if (listSkeleton.visibility != View.VISIBLE) { listRv.alpha = 1f; return }
+        if (animate && listShown) {
+            listRv.alpha = 0f
+            listRv.animate().alpha(1f).setDuration(140).start()
+            listSkeleton.animate().alpha(0f).setDuration(140).withEndAction { listSkeleton.visibility = View.GONE }.start()
+        } else { listRv.alpha = 1f; listSkeleton.visibility = View.GONE }
     }
 
     private fun hideList(animate: Boolean) {

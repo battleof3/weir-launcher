@@ -240,4 +240,6 @@
     <string name="a11y_notif_progress_unknown">In progress</string>
     <!-- r5-search -->
     <string name="search_web_target_any">Web</string>
+    <!-- r6-core -->
+    <string name="list_loading">Loading apps</string>
 </resources>
