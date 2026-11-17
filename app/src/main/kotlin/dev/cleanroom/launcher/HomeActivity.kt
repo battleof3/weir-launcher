@@ -1453,6 +1453,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(Intents.EXTRA_OPEN_DOT_MENU, false)) { openDotMenuFromIntent(intent); return }
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
+            // Back from the launcher's own settings: the system resumes Home with a HOME intent. Not a Home press: whatever
+            // was open before settings (search with its query) stays (QA r10 part 4 obs. 1).
+            if (android.os.SystemClock.uptimeMillis() - app.settingsFinishedAt < SETTINGS_RETURN_MS) { settle(); return }
             // B5: a Home press while plain Home is already in front opens search. A press that brings the launcher back
             // from an app arrives while the Activity is stopped or paused (not resumed with the window focus): plain Home only.
             // (The system pauses and resumes the Activity around this intent even when it is already in front, so the
@@ -1814,6 +1817,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private class Restore(val search: String?, val stripIndex: Int)
 
     private companion object {
+        /** A HOME intent this soon after the settings screen finished itself is its return, not a Home press. */
+        const val SETTINGS_RETURN_MS = 1500L
         const val STATE_SEARCH = "search_query"
         const val SUGGESTED_FAVOURITES = 9
         const val REVEAL_GRACE_MS = 600L

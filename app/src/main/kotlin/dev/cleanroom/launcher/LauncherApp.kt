@@ -81,6 +81,13 @@ class LauncherApp : Application() {
         Perf.once("appCreated")
     }
 
+    /**
+     * Uptime when the settings screen last finished itself (Back or its arrow). Its task has Home's activity type (see
+     * Intents.settings), so the system resumes Home with a HOME intent; Home must not take that for a Home press
+     * (QA r10 part 4 obs. 1: search, opened before settings, was closed on return).
+     */
+    @Volatile var settingsFinishedAt = 0L
+
     /** Set by Home while it exists, so that the dot button can refresh icons after package changes. */
     var onDotPackageTouched: ((String) -> Unit)? = null
 

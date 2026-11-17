@@ -96,6 +96,11 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
+    override fun onPause() {
+        super.onPause()
+        if (isFinishing) (application as LauncherApp).settingsFinishedAt = android.os.SystemClock.uptimeMillis()
+    }
+
     override fun onResume() {
         super.onResume()
         if (awaitingAccess) { // back from the system screen: on if access was granted, otherwise nothing more happens
