@@ -492,3 +492,32 @@ Task 004 wins over earlier specs, tasks and answers where they differ.
   140 ms spring emphasis. Next preview arrives with a 200 ms fade after a dismissal. Panel opens from the row (pivot at the row's centre x), 140 ms scrim fade + 220 ms pop with overshoot, 150 ms leave.
 - **D2:** options sheet 220 ms slide-up with overshoot, 150 ms down; favorites rows 200 ms add/move, 150 ms remove, 28 dp slide along the start side; preview text 200 ms; height change 200 ms decelerate.
   Home / app list / search transitions untouched (quick fade).
+
+## Round 8 (list)
+
+- **Section gap (answer 006 S1):** 24 dp at the default size (scaled with the size setting, `sdpi`) above the first row of every section
+  of the app list (`#`, letters and the extra section; not above the very first row). Implemented as an item decoration, so rows keep
+  their own height and the section letter keeps its marker design (the letter sits beside the first row). In the action picker the same
+  24 dp (scaled) sits above the first app of each letter (the first letter follows the "Apps" header and has none).
+- **Placement:** one pure function, `SectionPlacement.firstEntryTop/layoutOffset` (unit-tested): first entry's row centred in the visible
+  list area (rows' own heights incl. notification previews and the gaps), clamped to the list's top and end (02 §4 exceptions). It
+  is used for the spotlight, for the release position and, with the setting off, for the scroll targets (so the first entry, not the gap,
+  is what is centred).
+- **Spotlight (S2-S7):** the full list stays in place and is jumped (no animation) to the section's final position at every selection
+  change; the rows outside the selected section are drawn at alpha 0 (adapter-level mask applied on bind/attach). The selected section
+  therefore is where it will be after release by construction. Section change: instant (no crossfade; well within 100 ms). Release: the
+  other sections fade back in over 100 ms (`SPOT_RETURN_MS`), nothing scrolls. More marker: the extra section only, placed by the same
+  function (list at its end). Favourites marker: Home as before. A tap = down+up: same path.
+- **Setting:** "Show only the selected section while scrubbing", key `scrub_only_section`, default on, in `Settings`/`SettingsStore`, row in
+  SettingsActivity after "Letter strip from both edges"; read at touch-down, so it applies without a restart. Off: the earlier smooth/jump rules.
+- **Picker (S6):** same mechanism and setting; a letter shows that section's apps only (with expanded shortcut rows), the top marker shows
+  only the built-in actions (and the clear/tip rows) without the "Apps" header. The picker keeps its own placement (first app at the top, T1).
+- **Letter indicator on the second edge:** where the touched edge is the edge rows begin at (left in LTR, right in RTL), the centre side holds
+  icons and first letters, so the round indicator is drawn at the opposite edge (in the empty end column, at the finger's height). On the
+  end-side edge it stays beside the finger on the centre side as before.
+- **"Newly installed" (01 §3/§6):** a package that appears in a profile's live list although that profile's previous live list did not hold
+  it (installed, enabled again, unsuspended, installed into the work profile later) is new at that moment, identically for personal and
+  work copies; remembered decisions are replaced. Time = a fresh (<= 2 min) install callback, else the time of that load (one value per load,
+  so copies tie and sort personal first); a platform time within 60 s of it (a real fresh install) is used as is. Callbacks older than 2 min
+  are ignored (a stale work install callback was the cause of the asymmetry after disable/enable). More than 30 new packages in one read
+  (profile coming back, restore) is a bulk change and counts as nothing new.
