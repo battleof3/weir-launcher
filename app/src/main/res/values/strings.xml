@@ -208,7 +208,6 @@
     <string name="dot_icon_title">Button icon</string>
     <string name="dot_icon_follow">Follow the tap action</string>
     <string name="dot_icon_follow_note">The button shows the icon of what a tap does</string>
-    <string name="dot_icon_not_selected">not selected</string>
     <string name="sym_dot">Dot</string>
     <string name="sym_ring">Ring</string>
     <string name="sym_plus">Plus</string>

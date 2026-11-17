@@ -75,7 +75,7 @@ class AppRepository(
     var onPackageTouched: ((String) -> Unit)? = null
 
     /** Called on the IO thread after each reload, with the entries, the profiles read successfully and the time (spec 05 §10). */
-    var onReconciled: ((List<AppEntry>, Set<Long>, Long) -> Unit)? = null
+    var onReconciled: ((List<AppEntry>, Set<Long>, Long, Set<Long>) -> Unit)? = null
 
     /** Platform activity record for an entry (icon layers for the dot button). */
     fun infoFor(key: EntryKey): LauncherActivityInfo? = infos[key]
@@ -247,7 +247,7 @@ class AppRepository(
             _entries.value = all
         }
         // The dot button's assignments are reconciled on the IO thread, after its store was read.
-        scope.launch(io) { onReconciled?.invoke(all, okSerials, okNow) }
+        scope.launch(io) { onReconciled?.invoke(all, okSerials, okNow, current) }
         // Everything that only writes to disk comes after the entries were handed over.
         installTimes.save()
         saveWork()

@@ -47,6 +47,7 @@ class DotIconChooser(context: Context) : FrameLayout(context) {
     var onBack: () -> Unit = {}
     private val sheet = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private var bottomInset = 0
+    private var spotHeight = 0
     val isOpen get() = visibility == View.VISIBLE
 
     init {
@@ -58,7 +59,8 @@ class DotIconChooser(context: Context) : FrameLayout(context) {
         addView(sheet, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
     }
 
-    fun setInsets(bottom: Int) { bottomInset = bottom }
+    /** [spot]: height above the inset that the button occupies; no tile lies there (QA r6). */
+    fun setInsets(bottom: Int, spot: Int) { bottomInset = bottom; spotHeight = spot }
 
     fun open(current: String?) {
         sheet.removeAllViews()
@@ -67,9 +69,9 @@ class DotIconChooser(context: Context) : FrameLayout(context) {
             val r = context.dp(20f)
             cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
         }
-        sheet.setPadding(0, dpi(8f), 0, bottomInset + dpi(16f))
+        sheet.setPadding(0, dpi(8f), 0, bottomInset + spotHeight)
         sheet.addView(TextView(context).apply {
-            setText(R.string.dot_icon_title); textSize = 20f; setTextColor(Color.WHITE)
+            setText(R.string.dot_icon_title); textSize = 20f; setTextColor(Color.WHITE); textDirection = View.TEXT_DIRECTION_LOCALE
             setPadding(dpi(24f), dpi(12f), dpi(24f), dpi(8f))
             androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
         })
@@ -92,17 +94,18 @@ class DotIconChooser(context: Context) : FrameLayout(context) {
         orientation = LinearLayout.VERTICAL
         setPadding(dpi(24f), dpi(8f), dpi(24f), dpi(8f))
         minimumHeight = dpi(56f)
-        gravity = Gravity.CENTER_VERTICAL
+        gravity = Gravity.CENTER_VERTICAL or Gravity.START
         setBackgroundResource(android.R.drawable.list_selector_background)
         addView(TextView(context).apply {
-            setText(R.string.dot_icon_follow); textSize = 16f; setTextColor(Color.WHITE)
+            setText(R.string.dot_icon_follow); textSize = 16f; setTextColor(Color.WHITE); textDirection = View.TEXT_DIRECTION_LOCALE
         })
         addView(TextView(context).apply {
-            setText(R.string.dot_icon_follow_note); textSize = 13f; setTextColor(context.getColor(R.color.on_surface_dim))
+            setText(R.string.dot_icon_follow_note); textDirection = View.TEXT_DIRECTION_LOCALE; textSize = 13f; setTextColor(context.getColor(R.color.on_surface_dim))
         })
-        val state = context.getString(if (selected) R.string.dot_picker_current else R.string.dot_icon_not_selected)
-        contentDescription = context.getString(R.string.dot_icon_follow) + ", " + state
-        if (selected) addView(TextView(context).apply { setText(R.string.dot_picker_current); textSize = 12f; setTextColor(context.getColor(R.color.accent)) })
+        // Same wording as the symbol tiles: the name, and ", Current" only on the chosen option.
+        contentDescription = context.getString(R.string.dot_icon_follow) + if (selected) ", " + context.getString(R.string.dot_picker_current) else ""
+        if (selected) addView(TextView(context).apply { setText(R.string.dot_picker_current); textSize = 12f; setTextColor(context.getColor(R.color.accent)); textDirection = View.TEXT_DIRECTION_LOCALE },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.START })
         setOnClickListener { onChoose(null) }
     }
 

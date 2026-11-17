@@ -59,8 +59,8 @@ class LauncherApp : Application() {
         dotShortcuts = DotShortcuts(this)
         dotResolver = DotResolver(this, this, dotShortcuts)
         repo.onPackageTouched = { icons.evict(it); dotResolver.invalidate(it); onDotPackageTouched?.invoke(it) }
-        repo.onReconciled = { entries, ok, now ->
-            dot.reconcile(entries, ok, now, repo::packageGone, dotShortcuts::isGone)
+        repo.onReconciled = { entries, ok, now, existing ->
+            dot.reconcile(entries, ok, now, repo::packageGone, dotShortcuts::isGone, existing)
         }
         dot.load()
         notifications = dev.cleanroom.launcher.notif.NotificationStore(this)

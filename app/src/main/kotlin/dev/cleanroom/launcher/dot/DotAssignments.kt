@@ -62,6 +62,8 @@ object DotLogic {
      */
     fun reconcile(
         map: DotMap, entries: List<AppEntry>, okSerials: Set<Long>, now: Long,
+        /** Serials of every profile that exists now (null: unknown, nothing is cleared for a missing profile). */
+        existing: Set<Long>? = null,
         packageGone: (String, Long) -> Boolean = { _, _ -> false },
         shortcutGone: (String, String, Long) -> Boolean = { _, _, _ -> false },
     ): DotMap {
@@ -71,6 +73,7 @@ object DotLogic {
             when (val act = a.action) {
                 is DotAction.Builtin -> out[g] = a
                 is DotAction.App -> {
+                    if (existing != null && act.serial !in existing) continue // the profile is gone: cleared at once (05 §10)
                     if (act.serial !in okSerials) { out[g] = a; continue }
                     val key = dev.cleanroom.launcher.model.EntryKey(act.component, act.serial)
                     if (key in present) { out[g] = if (a.missingSince != null) a.copy(missingSince = null) else a; continue }
@@ -83,6 +86,7 @@ object DotLogic {
                     keepOrDrop(out, g, a, now, packageGone(act.packageName, act.serial))
                 }
                 is DotAction.Shortcut -> {
+                    if (existing != null && act.serial !in existing) continue
                     if (act.serial !in okSerials) { out[g] = a; continue }
                     if (entries.any { it.packageName == act.packageName && it.key.serial == act.serial }) {
                         if (shortcutGone(act.packageName, act.shortcutId, act.serial)) continue
@@ -177,7 +181,17 @@ class DotAssignmentsStore(private val db: DotDb, private val scope: CoroutineSco
     private val _icon = MutableStateFlow<String?>(null)
     val icon: StateFlow<String?> = _icon
 
-    fun load() { scope.launch(io) { val i = db.readIcon(); _icon.value = i; _state.update { it ?: db.read() } } }
+    private var lastArgs: Args? = null
+    private class Args(val entries: List<AppEntry>, val ok: Set<Long>, val existing: Set<Long>?, val now: Long,
+        val gone: (String, Long) -> Boolean, val shortcutGone: (String, String, Long) -> Boolean)
+
+    fun load() {
+        scope.launch(io) {
+            val i = db.readIcon(); _icon.value = i; _state.update { it ?: db.read() }
+            // The first app-list reload may have finished before the assignments were read: apply it now.
+            lastArgs?.let { a -> reconcile(a.entries, a.ok, a.now, a.gone, a.shortcutGone, a.existing) }
+        }
+    }
 
     fun setIcon(id: String?) {
         _icon.value = id
@@ -201,10 +215,12 @@ class DotAssignmentsStore(private val db: DotDb, private val scope: CoroutineSco
     fun reconcile(
         entries: List<AppEntry>, okSerials: Set<Long>, now: Long,
         packageGone: (String, Long) -> Boolean, shortcutGone: (String, String, Long) -> Boolean,
+        existing: Set<Long>? = null,
     ) {
+        lastArgs = Args(entries, okSerials, existing, now, packageGone, shortcutGone)
         val cur = _state.value ?: return
         if (cur.isEmpty()) return
-        val next = DotLogic.reconcile(cur, entries, okSerials, now, packageGone, shortcutGone)
+        val next = DotLogic.reconcile(cur, entries, okSerials, now, existing, packageGone, shortcutGone)
         if (next != cur) {
             _state.update { next }
             db.replaceAll(next)

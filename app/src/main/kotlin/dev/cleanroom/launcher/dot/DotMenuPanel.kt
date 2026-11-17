@@ -103,7 +103,7 @@ class DotMenuPanel(
         })
         addView(TextView(context).apply {
             setText(R.string.dot_title); textSize = 20f; setTextColor(Color.WHITE)
-            setPadding(dpi(16f), 0, 0, 0)
+            setPaddingRelative(dpi(16f), 0, 0, 0); textDirection = View.TEXT_DIRECTION_LOCALE
         })
     }
 
@@ -124,7 +124,7 @@ class DotMenuPanel(
         })
         row.addView(TextView(context).apply {
             text = name; textSize = 16f; setTextColor(Color.WHITE)
-            setPadding(dpi(16f), 0, dpi(8f), 0)
+            setPaddingRelative(dpi(16f), 0, dpi(8f), 0); textDirection = View.TEXT_DIRECTION_LOCALE
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
         val icon = ImageView(context).apply {
@@ -135,7 +135,7 @@ class DotMenuPanel(
         val value = TextView(context).apply {
             textSize = 14f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             setTextColor(context.getColor(if (action == null) R.color.on_surface_dim else R.color.accent))
-            maxWidth = dpi(170f)
+            maxWidth = dpi(170f); textDirection = View.TEXT_DIRECTION_LOCALE
             setText(R.string.dot_not_set)
         }
         row.addView(icon); row.addView(value)
@@ -173,7 +173,7 @@ class DotMenuPanel(
         })
         addView(TextView(context).apply {
             setText(text); textSize = 16f; setTextColor(context.getColor(R.color.on_surface_dim))
-            setPadding(dpi(16f), 0, 0, 0)
+            setPaddingRelative(dpi(16f), 0, 0, 0); textDirection = View.TEXT_DIRECTION_LOCALE
         })
         contentDescription = context.getString(text)
     }
