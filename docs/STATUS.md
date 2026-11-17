@@ -720,3 +720,10 @@ Legend: **pass (unit)** = covered by unit tests; **implemented** = written, not 
 `NotifyDataSetChanged` (list reset when it is hidden or re-opened), `UseKtx` style hints, `LockedOrientationActivity`
 (portrait is required), `ObsoleteSdkInt` for the v26 mipmap folder, missing monochrome icon, unused strings, `ViewConstructor`
 for programmatically created views.
+
+## Round 12 (rows), worker r12-rows
+Details, counts and evidence: docs/worker-notes/r12-rows.md; decisions: DECISIONS "Round 12 (rows)"; screenshots docs/screenshots/r12/rows/.
+First fast swipe after a start (judged from the UP, listener double-connect grace, swipe survives a preview flicker): 0 of 40 before, 84 of 84 after on the favourite
+(plus panel entries 12/12, app-list rows 58 of 59); app-list row custom actions as view-level overrides (unfixed build lost them in 7 of 9 stress reps, final 32 of 32);
+dismissal exit leaves no lone time label; indicator emphasis clamped (no ring-only frames); row and panel times change at the same instants (exact minute timer);
+Hebrew time forms (values-iw). Gaps: see the notes ("not verifiable" paragraphs). Heads-up cards over the first favourite: unchanged by design.

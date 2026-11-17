@@ -1278,7 +1278,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         sheet?.dismiss()
         notifPanel.close()
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) { }
-        root.removeCallbacks(registerTime)
+        root.removeCallbacks(registerTime); root.removeCallbacks(timeTimer)
         if (timeListening) {
             timeListening = false
             try { unregisterReceiver(timeReceiver) } catch (_: Exception) { }
@@ -1411,6 +1411,24 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (!::favs.isInitialized) return
         for (rv in listOf(favs, listRv)) for (i in 0 until rv.childCount) (rv.getChildAt(i) as? AppRowView)?.refreshTime()
         notifPanel.refreshTimes()
+        scheduleTimes()
+    }
+
+    /**
+     * Round 12: the rows and the panel change their time at the same instants, the minute boundaries of each
+     * notification's own age (not on the system's free-running minute tick, which fell up to a minute behind the panel
+     * opened later). One timer, set for the earliest change among everything on screen; the minute tick stays as a safety net.
+     */
+    private val timeTimer = Runnable { refreshTimes() }
+    private fun scheduleTimes() {
+        if (!::favs.isInitialized) return
+        root.removeCallbacks(timeTimer)
+        if (!startedLifecycle) return
+        val now = System.currentTimeMillis()
+        var next = notifPanel.nextTimeChange(now)
+        for (rv in listOf(favs, listRv)) for (i in 0 until rv.childCount) (rv.getChildAt(i) as? AppRowView)?.let { next = minOf(next, it.nextTimeChange(now)) }
+        if (next == Long.MAX_VALUE) return
+        root.postDelayed(timeTimer, (next - now + 40).coerceAtLeast(200)) // a few ms past the boundary, never early
     }
 
     private val screenReceiver = object : BroadcastReceiver() {
@@ -1451,6 +1469,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val changed = favAdapter.refreshPreviews()
         listAdapter.refreshPreviews()
         if (changed) layoutFavs(animate = calm)
+        scheduleTimes()
         // While the platform still reports the keyguard (unlock animation), look again soon: the end of it must show
         // the previews at once even if no broadcast reaches us (06 §10.2).
         root.removeCallbacks(keyguardPoll)
@@ -1480,6 +1499,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         v.getLocationInWindow(a); root.getLocationInWindow(r)
         val rect = Rect(a[0] - r[0], a[1] - r[1], a[0] - r[0] + v.width, a[1] - r[1] + v.height)
         notifPanel.show(AppId(e.packageName, e.key.serial), e.label, rect)
+        root.post { scheduleTimes() }
         applyModalA11y() // Home behind the panel is hidden from screen readers at once, not on the next layout pass
     }
 

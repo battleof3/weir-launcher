@@ -62,7 +62,7 @@ class NotificationStore(private val app: Application) {
     fun setEnabled(on: Boolean) {
         if (on == enabled) return
         enabled = on
-        if (on) { listener?.let { resync(it, immediate = true) } } else clearAll()
+        if (on) { listener?.let { resync(it, immediate = true) } } else { handler.removeCallbacks(disconnectClear); clearAll() }
     }
 
     /** Live settings that change what is shown (B06.4, B06.6): applied at once, no restart. */
@@ -79,14 +79,25 @@ class NotificationStore(private val app: Application) {
         _connected.value = true
         _broken.value = false
         handler.removeCallbacks(healthTask); healthStage = 0
+        handler.removeCallbacks(disconnectClear) // a quick reconnect (see onDisconnected) keeps what is shown
         if (enabled) resync(l, immediate = true) // the first look at the shade must not wait: Home may be waiting for it
     }
 
+    /**
+     * Stale previews must never stay on screen (§9.7), so a lost listener clears them, but not at the very instant: right
+     * after a process start the platform connects the listener, drops that binding and connects again within about 0.1-0.5 s
+     * (seen on every second or third cold start, round 12). Clearing at once made every row collapse and grow back under a
+     * finger that had just touched it (the first swipe after a start was lost). The clear now follows after [DISCONNECT_GRACE_MS]
+     * unless a new connection arrives first; the listener itself is gone at once, so nothing acts on a stale notification.
+     */
     fun onDisconnected() {
         listener = null
         _connected.value = false
-        clearAll() // stale previews must never stay on screen (§9.7)
+        handler.removeCallbacks(disconnectClear)
+        handler.postDelayed(disconnectClear, DISCONNECT_GRACE_MS)
     }
+
+    private val disconnectClear = Runnable { if (listener == null) clearAll() }
 
     fun onPosted(l: NotificationListenerService, sbn: StatusBarNotification, ranking: NotificationListenerService.RankingMap?) {
         if (!enabled) return
@@ -274,6 +285,7 @@ class NotificationStore(private val app: Application) {
     companion object {
         private const val TAG = "LauncherNotifs"
         /** A burst is published once, this long after its last change; never later than [MAX_HOLD_MS] after its first. */
+        const val DISCONNECT_GRACE_MS = 1200L
         const val QUIET_MS = 250L
         const val MAX_HOLD_MS = 700L
         const val WAIT_BIND_MS = 4000L

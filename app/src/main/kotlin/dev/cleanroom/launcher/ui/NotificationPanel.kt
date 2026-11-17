@@ -214,6 +214,13 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
         for (i in 0 until list.childCount) (list.getChildAt(i) as? PanelItemView)?.refreshTime()
     }
 
+    /** When the earliest time text of the entries on screen next changes by itself (Long.MAX_VALUE: none). */
+    fun nextTimeChange(now: Long): Long {
+        var m = Long.MAX_VALUE
+        for (i in 0 until list.childCount) (list.getChildAt(i) as? PanelItemView)?.let { m = minOf(m, it.nextTimeChange(now)) }
+        return m
+    }
+
     // ------------------------------------------------------------------ actions (B06.5)
 
     private fun actionOptions(): Bundle? {
@@ -464,6 +471,11 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
             val a = replyAction ?: return
             val t = edit.text.toString()
             if (sendReply(e, a, t)) edit.setText("") // memory only: gone once sent; kept when sending failed
+        }
+
+        fun nextTimeChange(now: Long): Long {
+            val n = entry?.n ?: return Long.MAX_VALUE
+            return if (n.showWhen) RelativeTime.nextChange(now, n.whenMs) else Long.MAX_VALUE
         }
 
         fun refreshTime() {

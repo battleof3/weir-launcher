@@ -22,6 +22,31 @@ object RelativeTime {
         }
     }
 
+    /**
+     * The moment (ms, same clock as [whenMs]) at which the text for [whenMs] next changes by itself: the next whole minute
+     * of the notification's own age while it reads "now" or minutes (round 12: the row and the panel must change at the
+     * same instants, not on a free-running clock tick), else the next midnight ([nextMidnight]), when "2d" counts on. Pure.
+     */
+    fun nextChange(now: Long, whenMs: Long, startOfToday: Long, nextMidnight: Long): Long {
+        val age = (now - whenMs).coerceAtLeast(0)
+        return when (kind(now, whenMs, startOfToday)) {
+            Kind.NOW, Kind.MINUTES -> whenMs + (age / 60_000 + 1) * 60_000
+            Kind.CLOCK, Kind.DAYS -> nextMidnight
+        }
+    }
+
+    /** [nextChange] with local midnights taken from the default time zone. */
+    fun nextChange(now: Long, whenMs: Long): Long {
+        val cal = java.util.Calendar.getInstance().apply {
+            timeInMillis = now
+            set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+        }
+        val start = cal.timeInMillis
+        cal.add(java.util.Calendar.DAY_OF_MONTH, 1)
+        return nextChange(now, whenMs, start, cal.timeInMillis)
+    }
+
     /** Skeleton for the locale's best time pattern: 24-hour or 12-hour (task 004 C1/T23). */
     fun skeleton(is24: Boolean) = if (is24) "Hm" else "hm"
 

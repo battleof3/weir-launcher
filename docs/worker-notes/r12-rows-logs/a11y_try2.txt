@@ -1,0 +1,4 @@
+rep 1 [ C C H P sH C sP LH C C sP ] rows=1 open=1 dismiss=1 ok
+rep 2 [ H P L L sP sH ] rows=1 open=1 dismiss=1 ok
+rep 3 [ LH sH H sH P L LH P sH C sH ] rows=1 open=1 dismiss=1 ok
+SUMMARY reps=3 bad=0

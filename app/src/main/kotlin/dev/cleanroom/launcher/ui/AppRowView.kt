@@ -16,9 +16,6 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.view.accessibility.AccessibilityNodeInfo
-import androidx.core.view.AccessibilityDelegateCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import dev.cleanroom.launcher.notif.RelativeTime
 import android.text.TextUtils
 import android.view.MotionEvent
@@ -162,26 +159,39 @@ class AppRowView(
         isClickable = true
         isLongClickable = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
-        if (previews) ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
-            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
-                super.onInitializeAccessibilityNodeInfo(host, info)
-                val p = rp ?: return
-                if (p.masked) return
-                if (p.info.dismissable) info.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat(
-                    R.id.a11y_dismiss_notification, context.getString(R.string.a11y_dismiss_notification)))
-                info.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat(
-                    R.id.a11y_open_notification_panel, context.getString(R.string.a11y_open_panel)))
-            }
-            override fun performAccessibilityAction(host: View, action: Int, args: android.os.Bundle?): Boolean {
-                val p = rp
-                when (action) {
-                    R.id.a11y_dismiss_notification -> { if (p != null && p.info.dismissable) onSwipeDismiss?.invoke(p.info.dismissKeys); return true }
-                    R.id.a11y_open_notification_panel -> { if (p != null) onExpand?.invoke(); return true }
-                }
-                return super.performAccessibilityAction(host, action, args)
-            }
-        })
     }
+
+    /**
+     * Spec 06 §6 "Accessibility": rows with a preview offer "dismiss" and "open the panel". Declared on the view itself, computed
+     * from the current preview at every query (round 12): no delegate that the list's own item delegate or a service turned on
+     * later could replace, and nothing cached on the row.
+     */
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        val p = rp ?: return
+        if (!previews || p.masked) return
+        if (p.info.dismissable) info.addAction(AccessibilityNodeInfo.AccessibilityAction(
+            R.id.a11y_dismiss_notification, context.getString(R.string.a11y_dismiss_notification)))
+        info.addAction(AccessibilityNodeInfo.AccessibilityAction(
+            R.id.a11y_open_notification_panel, context.getString(R.string.a11y_open_panel)))
+    }
+
+    override fun performAccessibilityAction(action: Int, args: android.os.Bundle?): Boolean {
+        val p = rp
+        if (previews && p != null && !p.masked) when (action) {
+            R.id.a11y_dismiss_notification -> { if (p.info.dismissable) onSwipeDismiss?.invoke(p.info.dismissKeys); return true }
+            R.id.a11y_open_notification_panel -> { onExpand?.invoke(); return true }
+        }
+        return super.performAccessibilityAction(action, args)
+    }
+
+    /** What the screen reader can do with this row depends on the preview: tell it when that changes (it may have the row cached). */
+    private fun actionsChanged() {
+        if (!isAttachedToWindow || !context.getSystemService(android.view.accessibility.AccessibilityManager::class.java).isEnabled) return
+        parent?.notifySubtreeAccessibilityStateChanged(this, this, android.view.accessibility.AccessibilityEvent.CONTENT_CHANGE_TYPE_UNDEFINED)
+    }
+
+    private fun actionsSignature(p: RowPreview?) = if (p == null || p.masked) 0 else if (p.info.dismissable) 2 else 1
 
     fun bind(
         e: AppEntry, marker: String?, sub: String?, loader: IconLoader, showHandle: Boolean = false,
@@ -197,6 +207,7 @@ class AppRowView(
     fun setPreview(p: RowPreview?, animate: Boolean) {
         val before = rp
         rp = p
+        if (actionsSignature(before) != actionsSignature(p)) actionsChanged()
         swipe.reset()
         arriveAnim?.cancel(); arrive = 1f
         if (animate && isAttachedToWindow && width > 0 && p != null && !p.masked && (p.info.title != before?.info?.title || p.info.text != before?.info?.text)) {
@@ -240,6 +251,13 @@ class AppRowView(
         val old = timeText
         prepareTexts()
         if (timeText != old) { relayoutText(); invalidate() }
+    }
+
+    /** When the shown time next changes by itself, or Long.MAX_VALUE when no time is shown (round 12: exact minute boundaries). */
+    fun nextTimeChange(now: Long): Long {
+        val p = rp ?: return Long.MAX_VALUE
+        if (p.indicator || p.masked || !p.info.showWhen) return Long.MAX_VALUE
+        return RelativeTime.nextChange(now, p.info.whenMs)
     }
 
     /** A row that is not an app (the launcher's own settings entry). */
@@ -386,6 +404,8 @@ class AppRowView(
     private var downY = 0f
     private var dragged = false
     private var sawMove = false
+    /** The preview can vanish and return while a finger is down (a late listener sync after a start); the gesture stays a swipe's. */
+    private var previewAtDown = false
 
     /**
      * Task 004 D1: in the space beside the moving row, the symbol for what releasing would do: a cross for dismissing,
@@ -405,22 +425,25 @@ class AppRowView(
         val half = minOf(a / 2f, sdp(44f))
         val cx = if (tx > 0) -tx + half else width + a - half
         val cy = h / 2f
-        val r = sdp(15f) * (0.5f + 0.5f * reveal) * (1f + 0.3f * emphasis)
+        // The emphasis animation overshoots (spring interpolator, up to about 1.04): colors and alphas use the clamped value,
+        // only the size keeps the overshoot (round 12: an unclamped blend wrapped the alpha byte and the disc and symbol vanished).
+        val em = emphasis.coerceIn(0f, 1f)
+        val r = sdp(15f) * (0.5f + 0.5f * reveal) * (1f + 0.3f * emphasis.coerceAtLeast(0f))
         c.save()
         c.clipRect(rect)
         val accent = context.getColor(R.color.accent)
         // Reads on light and dark wallpapers (QA r8): a dark translucent disc with a thin light ring and a white symbol
         // before the commit point; the filled accent disc with a dark symbol after it (unchanged).
-        indFill.color = blend(0xB3101820.toInt(), accent, emphasis)
+        indFill.color = blend(0xB3101820.toInt(), accent, em)
         indFill.alpha = (indFill.alpha * reveal).toInt()
         c.drawCircle(cx, cy, r, indFill)
         indRing.color = 0xCCFFFFFF.toInt()
-        indRing.alpha = (indRing.alpha * reveal * (1f - emphasis)).toInt()
+        indRing.alpha = (indRing.alpha * reveal * (1f - em)).toInt()
         indRing.strokeWidth = dp(1.4f)
         c.drawCircle(cx, cy, r, indRing)
-        indStroke.color = blend(0xE6FFFFFF.toInt(), 0xFF10151A.toInt(), emphasis)
+        indStroke.color = blend(0xE6FFFFFF.toInt(), 0xFF10151A.toInt(), em)
         indStroke.alpha = (indStroke.alpha * reveal).toInt()
-        indStroke.strokeWidth = dp(2.2f) * (1f + 0.25f * emphasis)
+        indStroke.strokeWidth = dp(2.2f) * (1f + 0.25f * em)
         val u = r * 0.42f
         indPath.reset()
         if (opens) { // a small panel: a rounded card with two text lines
@@ -436,7 +459,7 @@ class AppRowView(
     }
 
     private fun blend(from: Int, to: Int, t: Float): Int {
-        fun ch(sh: Int) = ((from shr sh and 255) + ((to shr sh and 255) - (from shr sh and 255)) * t).toInt()
+        fun ch(sh: Int) = ((from shr sh and 255) + ((to shr sh and 255) - (from shr sh and 255)) * t.coerceIn(0f, 1f)).toInt().coerceIn(0, 255)
         return (ch(24) shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
     }
 
@@ -486,10 +509,10 @@ class AppRowView(
     override fun onTouchEvent(ev: MotionEvent): Boolean {
         // A touch that travels beyond the slop in any direction is a drag, never a tap or long press (spec 01 §5).
         when (ev.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { downX = ev.x; downY = ev.y; dragged = false; sawMove = false }
+            MotionEvent.ACTION_DOWN -> { downX = ev.x; downY = ev.y; dragged = false; sawMove = false; previewAtDown = rp != null }
             // A busy main thread can deliver DOWN and then UP far away with no MOVE between: that is a swipe, not a tap (round 8).
-            MotionEvent.ACTION_UP -> if (!sawMove && !handle && (abs(ev.x - downX) > slop || abs(ev.y - downY) > slop)) ev.action = MotionEvent.ACTION_CANCEL
-            MotionEvent.ACTION_MOVE -> if (!dragged.also { sawMove = true } && (abs(ev.x - downX) > slop || abs(ev.y - downY) > slop) && !handle && rp == null) {
+            MotionEvent.ACTION_UP -> if (!sawMove && !handle && !(rp != null && swipe.claimsUp(ev)) && (abs(ev.x - downX) > slop || abs(ev.y - downY) > slop)) ev.action = MotionEvent.ACTION_CANCEL
+            MotionEvent.ACTION_MOVE -> if (!dragged.also { sawMove = true } && (abs(ev.x - downX) > slop || abs(ev.y - downY) > slop) && !handle && rp == null && !previewAtDown) {
                 dragged = true
                 val c = MotionEvent.obtain(ev); c.action = MotionEvent.ACTION_CANCEL
                 super.onTouchEvent(c); c.recycle()

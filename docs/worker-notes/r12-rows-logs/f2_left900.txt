@@ -1,0 +1,6 @@
+rep 1 wait=4 left 900ms result=1 shade=0
+rep 2 wait=9 left 900ms result=1 shade=0
+rep 3 wait=7 left 900ms result=1 shade=0
+rep 4 wait=4 left 900ms result=1 shade=0
+rep 5 wait=9 left 900ms result=1 shade=0
+SUMMARY left 900ms pass=5 of 5

@@ -112,20 +112,37 @@ class HorizontalSwipe(
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                val was = dragging
+                val up = ev.actionMasked == MotionEvent.ACTION_UP
+                var was = dragging
+                // The gesture is judged from where the finger ended, not from the last MOVE this view happened to see: a busy
+                // main thread (first touch after a start) can deliver DOWN, an early MOVE and then an UP far away (round 12).
+                val fdx = ev.rawX - downX
+                val fdy = ev.rawY - downY
+                if (up && armed) tracker?.addMovement(ev)
+                if (up && armed && !was && SwipeRule.isSwipe(fdx, fdy, cfg.scaledTouchSlop.toFloat())) {
+                    was = true // no qualifying MOVE arrived, but the gesture clearly is a sideways swipe
+                    view.parent?.requestDisallowInterceptTouchEvent(true)
+                    view.animate().cancel(); anim?.cancel(); anim = null
+                    unclip()
+                    onStart()
+                }
                 dragging = false; armed = false
                 if (was) {
                     tracker?.computeCurrentVelocity(1000)
-                    val vx = tracker?.xVelocity ?: 0f
-                    val dx = view.translationX
-                    val far = abs(dx) > view.width / 3f
-                    val fling = abs(vx) > cfg.scaledMinimumFlingVelocity * 4 && vx * dx > 0
-                    val committed = ev.actionMasked == MotionEvent.ACTION_UP && (far || fling)
+                    var vx = tracker?.xVelocity ?: 0f
+                    val dt = (ev.eventTime - ev.downTime).coerceAtLeast(1L)
+                    val avg = fdx * 1000f / dt
+                    if (vx * avg > 0f && abs(avg) > abs(vx)) vx = avg // a stalled thread can leave the tracker with a stale, slow estimate
+                    val dx = if (up) fdx else view.translationX
+                    val canAct = dismissable() || (split() && dx > 0)
+                    val committed = up && canAct && SwipeRule.commits(dx, vx, view.width.toFloat(), cfg.scaledMinimumFlingVelocity * 4f)
+                    if (up && canAct) setOffset(dx) // the animation below starts where the finger left the row
                     if (committed && split() && dx > 0) {
                         springBack(); onOpen()
                     } else if (committed && dismissable()) {
                         val sign = if (dx > 0) 1f else -1f
-                        animateOffset(sign * view.width, Motion.EXIT, Motion.decel, 0f) { reclip(); onDismiss() }
+                        // Far enough that the row's last element (the time, at its end edge) is off the screen too, not left at the edge while it fades (round 12).
+                        animateOffset(sign * view.width * 1.25f, Motion.EXIT, Motion.decel, 0f) { reclip(); onDismiss() }
                     } else springBack()
                 }
                 tracker?.recycle(); tracker = null
@@ -134,6 +151,10 @@ class HorizontalSwipe(
         }
         return dragging
     }
+
+    /** True when [ev] (an UP) ends a clearly sideways gesture although no MOVE qualified: the owner must not make a tap-cancel of it. */
+    fun claimsUp(ev: MotionEvent): Boolean =
+        armed && !dragging && SwipeRule.isSwipe(ev.rawX - downX, ev.rawY - downY, cfg.scaledTouchSlop.toFloat())
 
     /** Back to rest with a small overshoot; the indicator, drawn from the offset, goes with it. */
     fun springBack() {
@@ -148,4 +169,14 @@ class HorizontalSwipe(
         dragging = false
         reclip()
     }
+}
+
+/** The pure parts of the sideways-swipe judgement (spec 06 §8 item 1, 003 B06.1). */
+object SwipeRule {
+    /** Clearly horizontal movement: beyond 1.5 slops and at least twice as far sideways as vertically. */
+    fun isSwipe(dx: Float, dy: Float, slop: Float) = abs(dx) > slop * 1.5f && abs(dx) > abs(dy) * 2f
+
+    /** Commit: more than a third of the width, or a sideways fling in the direction of the movement. */
+    fun commits(dx: Float, vx: Float, width: Float, minFling: Float) =
+        abs(dx) > width / 3f || (abs(vx) > minFling && vx * dx > 0f)
 }

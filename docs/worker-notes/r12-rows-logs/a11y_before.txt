@@ -1,0 +1,19 @@
+rep 1 [ LH P sP sH sH ] rows=1 open=1 dismiss=1 ok
+rep 2 [ P P sS sH LH L ] rows=1 open=1 dismiss=1 ok
+rep 3 [ LH C Sc C ] rows=1 open=0 dismiss=0 BAD
+11-17 06:52:40.127 30442 30442 D A11YP   : NODE View text='null' desc='Notifier, Beta: Body_Beta' state='null' focused=false visible=true clickable=true id=null actions=[1, 4, 8, 16, 32, 64, 256, 512, 131072, 16908342]
+rep 4 [ sP H P H sP ] rows=1 open=0 dismiss=0 BAD
+11-17 06:53:45.317 30442 30442 D A11YP   : NODE View text='null' desc='Notifier, Beta: Body_Beta' state='null' focused=false visible=true clickable=true id=null actions=[1, 4, 8, 16, 32, 64, 256, 512, 131072, 16908342]
+rep 5 [ L L P H C C ] rows=1 open=0 dismiss=0 BAD
+11-17 06:54:03.978 30442 30442 D A11YP   : NODE View text='null' desc='Notifier, Beta: Body_Beta' state='null' focused=false visible=true clickable=true id=null actions=[1, 4, 8, 16, 32, 64, 256, 512, 131072, 16908342]
+rep 6 [ sP sP L P C Sc ] rows=1 open=0 dismiss=0 BAD
+11-17 06:55:10.157 30442 30442 D A11YP   : NODE View text='null' desc='Notifier, Beta: Body_Beta' state='null' focused=false visible=true clickable=true id=null actions=[1, 4, 8, 16, 32, 64, 256, 512, 131072, 16908342]
+rep 7 [ C L C L Sc C P sP ] rows=1 open=0 dismiss=0 BAD
+11-17 06:55:54.346 30442 30442 D A11YP   : NODE View text='null' desc='Notifier, Beta: Body_Beta' state='null' focused=false visible=true clickable=true id=null actions=[1, 4, 8, 16, 32, 64, 256, 512, 131072, 16908342]
+rep 8 [ H L L sH C Sc sH C P C ] rows=1 open=0 dismiss=0 BAD
+11-17 06:57:00.156 30442 30442 D A11YP   : NODE View text='null' desc='Notifier, Beta: Body_Beta' state='null' focused=false visible=true clickable=true id=null actions=[1, 4, 8, 16, 32, 64, 256, 512, 131072, 16908342]
+rep 9 [ H sH Sc Sc sS LH LH ] rows=1 open=0 dismiss=0 BAD
+11-17 06:58:13.513 30442 30442 D A11YP   : NODE View text='null' desc='Notifier, Beta: Body_Beta' state='null' focused=false visible=true clickable=true id=null actions=[1, 4, 8, 16, 32, 64, 256, 512, 131072, 16908342]
+rep 10 [ P sP L sP H LH C sH sH Sc sP ] rows=1 open=0 dismiss=0 BAD
+11-17 07:00:34.658 30442 30442 D A11YP   : NODE View text='null' desc='Notifier, Beta: Body_Beta' state='null' focused=false visible=true clickable=true id=null actions=[1, 4, 8, 16, 32, 64, 256, 512, 131072, 16908342]
+SUMMARY reps=10 bad=8
