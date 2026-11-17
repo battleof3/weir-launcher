@@ -335,7 +335,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
                 }
             }
         }
-        root.addView(scrubber, FrameLayout.LayoutParams(dpi(200f), -1, Gravity.END))
+        root.addView(scrubber, FrameLayout.LayoutParams(dpi(200f), -1, Gravity.RIGHT))
         dot = DotController(dotHome, app)
         dot.attach(root)
         root.viewTreeObserver.addOnGlobalLayoutListener { applyModalA11y() }
@@ -552,7 +552,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         scrubber.leftSide = s.stripLeft
         scrubber.restVisible = listShown || s.stripShownOnHome
         refreshDot()
-        (scrubber.layoutParams as FrameLayout.LayoutParams).gravity = if (s.stripLeft) Gravity.START else Gravity.END
+        (scrubber.layoutParams as FrameLayout.LayoutParams).gravity = if (s.stripLeft) Gravity.LEFT else Gravity.RIGHT
         scrubber.requestLayout()
         applyInsets()
         refreshListModel(snapshot = true)
@@ -614,19 +614,25 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     // ------------------------------------------------------------------ layout
 
+    /** Space the rows keep free at their end edge for the strip's touch area: only when the strip is on that screen side (right-to-left flips the end). */
+    private fun endInsetFor(sideL: Int, sideR: Int): Int {
+        val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        return if (settings.stripLeft == rtl) max(0, scrubber.touchWidth + dpi(4f) - (if (rtl) sideL else sideR)) else 0
+    }
+
     private fun applyInsets() {
         val l = bars.left; val r = bars.right
         val sideL = l + sideReserve(true)
         val sideR = r + sideReserve(false)
         listRv.setPadding(sideL, bars.top, sideR, bars.bottom + listEndExtra)
         listRv.clipToPadding = listEndExtra == 0
-        listAdapter.endInset = if (settings.stripLeft) 0 else max(0, scrubber.touchWidth + dpi(4f) - sideR)
+        listAdapter.endInset = endInsetFor(sideL, sideR)
         searchPanel.applyInsets(l, r, bars.top, bars.bottom, imeBottom)
         reorderPanel.applyInsets(l, bars.top, r, bars.bottom)
         notifPanel.applyInsets(l, bars.top, r, bars.bottom)
         notifPanel.applyIme(imeBottom)
         (notifHint.layoutParams as FrameLayout.LayoutParams).apply {
-            topMargin = bars.top + dpi(12f); marginStart = sideL + dpi(12f); marginEnd = sideR + dpi(12f)
+            topMargin = bars.top + dpi(12f); leftMargin = sideL + dpi(12f); rightMargin = sideR + dpi(12f)
         }
         notifHint.requestLayout()
         scrubber.insetTop = bars.top
@@ -644,7 +650,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (h == 0) return
         val sideL = bars.left + sideReserve(true)
         val sideR = bars.right + sideReserve(false)
-        favAdapter.endInset = if (settings.stripLeft) 0 else max(0, scrubber.touchWidth + dpi(4f) - sideR)
+        favAdapter.endInset = endInsetFor(sideL, sideR)
         val usableTop = bars.top
         val usableBottom = h - bars.bottom
         val startY = usableTop + 0.40f * (usableBottom - usableTop)
@@ -659,7 +665,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
                 start()
             }
         } else favs.setPadding(sideL, padTop.toInt(), sideR, bars.bottom)
-        hint.setPadding(sideL + dpi(28f), 0, sideR + dpi(16f), 0)
+        val hintRtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        hint.setPadding(sideL + dpi(if (hintRtl) 16f else 28f), 0, sideR + dpi(if (hintRtl) 28f else 16f), 0)
         hint.translationY = startY
     }
 

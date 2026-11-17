@@ -226,11 +226,23 @@ class AppRowView(
 
     private fun textStart() = padStart + markerW + iconSize + gap
 
+    /** Right-to-left layout: every x below is measured from the row's start edge and mapped to the screen with [mx]. */
+    private val rtl get() = layoutDirection == LAYOUT_DIRECTION_RTL
+    private fun mx(x: Float) = if (rtl) width - x else x
+    private var availW = 0
+    private fun applyAlign() {
+        val a = if (rtl) Paint.Align.RIGHT else Paint.Align.LEFT
+        labelPaint.textAlign = a; haloPaint.textAlign = a; subPaint.textAlign = a
+        titlePaint.textAlign = a; textPaint.textAlign = a; timePaint.textAlign = a
+    }
+    override fun onRtlPropertiesChanged(layoutDirection: Int) { relayoutText(); invalidate() }
+
     private fun relayoutText() {
         if (width == 0) return
         val p = rp
         val right = if (handle) handleW else if (p == null) dpi(12f) else if (p.split) dpi(12f) + endInset else expandW + endInset
         val avail = (width - textStart() - right).coerceAtLeast(0).toFloat()
+        availW = avail.toInt()
         val labelAvail = if (p != null && !p.indicator && timeW > 0f) avail - timeW - dpi(8f) else avail
         shownLabel = TextUtils.ellipsize(label, labelPaint, labelAvail.coerceAtLeast(0f), TextUtils.TruncateAt.END)
         textLayout = null
@@ -240,7 +252,8 @@ class AppRowView(
             val shown = if (titleText != null) TextUtils.ellipsize(titleText, titlePaint, avail, TextUtils.TruncateAt.END) else null
             titleShown = shown
             textLayout = StaticLayout.Builder.obtain(txt.replace('\n', ' '), 0, txt.replace('\n', ' ').length, textPaint, avail.toInt())
-                .setMaxLines(lines).setEllipsize(TextUtils.TruncateAt.END).setAlignment(Layout.Alignment.ALIGN_NORMAL).build()
+                .setMaxLines(lines).setEllipsize(TextUtils.TruncateAt.END).setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setTextDirection(if (rtl) android.text.TextDirectionHeuristics.RTL else android.text.TextDirectionHeuristics.LTR).build()
         }
         shownSubtitle = subtitle?.let { TextUtils.ellipsize(it, subPaint, avail, TextUtils.TruncateAt.END) }
     }
@@ -251,8 +264,9 @@ class AppRowView(
 
     override fun onDraw(c: Canvas) {
         val h = height.toFloat()
-        if (markerText != null) c.drawText(markerText!!, padStart + markerW / 2f, h / 2f + markerPaint.textSize * 0.35f, markerPaint)
-        val ix = (padStart + markerW).toFloat()
+        applyAlign()
+        if (markerText != null) c.drawText(markerText!!, mx(padStart + markerW / 2f), h / 2f + markerPaint.textSize * 0.35f, markerPaint)
+        val ix = if (rtl) (width - padStart - markerW - iconSize).toFloat() else (padStart + markerW).toFloat()
         val iy = (h - iconSize) / 2f
         val alpha = if (dimmed) 110 else 255
         bitmapPaint.alpha = alpha
@@ -279,19 +293,20 @@ class AppRowView(
             drawPreview(c, p, tx, h)
         } else if (shownSubtitle != null) {
             drawLabel(c, tx, h / 2f - dp(2f))
-            c.drawText(shownSubtitle!!, 0, shownSubtitle!!.length, tx, h / 2f + dp(16f), subPaint)
+            c.drawText(shownSubtitle!!, 0, shownSubtitle!!.length, mx(tx), h / 2f + dp(16f), subPaint)
         } else {
             drawLabel(c, tx, h / 2f + labelPaint.textSize * 0.35f)
         }
         if (handle) {
-            val hx = width - handleW / 2f
+            val hx = if (rtl) handleW / 2f else width - handleW / 2f
             val p = handlePaint
             for (i in -1..1) c.drawLine(hx - dp(10f), h / 2f + i * dp(6f), hx + dp(10f), h / 2f + i * dp(6f), p)
         }
     }
 
     /** Drawn twice so the dark halo is dense enough to keep white text legible over a light wallpaper. */
-    private fun drawLabel(c: Canvas, x: Float, y: Float) {
+    private fun drawLabel(c: Canvas, sx: Float, y: Float) {
+        val x = mx(sx)
         if (!dimmed) { // plus one wide, softer halo underneath (r3: contrast over the light wallpaper area)
             haloPaint.textSize = labelPaint.textSize; haloPaint.alpha = labelPaint.alpha
             c.drawText(shownLabel, 0, shownLabel.length, x, y, haloPaint)
@@ -311,26 +326,26 @@ class AppRowView(
         }
         // Expand control: a chevron in its own 48 dp column at the row's end (06 §6.5).
         if (!p.split) {
-            val cx = width - endInset - expandW / 2f
+            val cx = mx(width - endInset - expandW / 2f)
             if (expandPressed) c.drawCircle(cx, h / 2f, dp(22f), pressPaint)
             c.drawLine(cx - dp(7f), h / 2f - dp(3f), cx, h / 2f + dp(4f), chevron)
             c.drawLine(cx, h / 2f + dp(4f), cx + dp(7f), h / 2f - dp(3f), chevron)
         }
         if (p.indicator) {
             drawLabel(c, tx, h / 2f + labelPaint.textSize * 0.35f)
-            val lx = tx + labelPaint.measureText(shownLabel, 0, shownLabel.length) + dp(10f)
+            val lx = mx(tx + labelPaint.measureText(shownLabel, 0, shownLabel.length) + dp(10f))
             c.drawCircle(lx, h / 2f - dp(1f), dp(4f), dotPaint)
             return
         }
         drawLabel(c, tx, dp(26f))
-        timeText?.let { c.drawText(it, width - endInset - (if (p.split) dpi(12f) else expandW) - dp(2f) - timeW, dp(25f), timePaint) }
+        timeText?.let { c.drawText(it, mx(width - endInset - (if (p.split) dpi(12f) else expandW) - dp(2f) - timeW), dp(25f), timePaint) }
         var y = dp(32f)
         titleShown?.let {
-            c.drawText(it, 0, it.length, tx, y + dp(13f), titlePaint)
+            c.drawText(it, 0, it.length, mx(tx), y + dp(13f), titlePaint)
             y += dp(17f)
         }
         textLayout?.let { l ->
-            c.save(); c.translate(tx, y); l.draw(c); c.restore()
+            c.save(); c.translate(if (rtl) width - tx - availW else tx, y); l.draw(c); c.restore()
         }
     }
 
@@ -347,19 +362,20 @@ class AppRowView(
             }
         }
         if (dragged) return true
-        if (handle && ev.actionMasked == MotionEvent.ACTION_DOWN && ev.x >= width - handleW) {
+        val sx = if (rtl) width - ev.x else ev.x
+        if (handle && ev.actionMasked == MotionEvent.ACTION_DOWN && sx >= width - handleW) {
             onHandleDown?.invoke()
             return true
         }
         if (rp != null && rp?.masked != true) {
-            if (expandShown && ev.actionMasked == MotionEvent.ACTION_DOWN && ev.x >= width - endInset - expandW && (endInset == 0 || ev.x < width - endInset)) {
+            if (expandShown && ev.actionMasked == MotionEvent.ACTION_DOWN && sx >= width - endInset - expandW && (endInset == 0 || sx < width - endInset)) {
                 expandDown = true; expandPressed = true; invalidate()
                 return true
             }
             if (expandDown) {
                 when (ev.actionMasked) {
                     MotionEvent.ACTION_UP -> {
-                        val inside = ev.x >= width - endInset - expandW && (endInset == 0 || ev.x < width - endInset) && ev.y in 0f..height.toFloat()
+                        val inside = sx >= width - endInset - expandW && (endInset == 0 || sx < width - endInset) && ev.y in 0f..height.toFloat()
                         expandDown = false; expandPressed = false; invalidate()
                         if (inside) onExpand?.invoke()
                     }
