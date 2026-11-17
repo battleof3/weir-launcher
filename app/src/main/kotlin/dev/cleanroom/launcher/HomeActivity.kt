@@ -74,6 +74,9 @@ import dev.cleanroom.launcher.ui.SearchPanel
 import dev.cleanroom.launcher.ui.SheetActions
 import dev.cleanroom.launcher.ui.Source
 import dev.cleanroom.launcher.ui.UiScale
+import dev.cleanroom.launcher.ui.Motion
+import dev.cleanroom.launcher.ui.TopArea
+import dev.cleanroom.launcher.data.TopContent
 import dev.cleanroom.launcher.ui.WallpaperTone
 import dev.cleanroom.launcher.ui.sdpi
 import dev.cleanroom.launcher.ui.dp
@@ -122,12 +125,14 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private var usageSnapshot: Map<EntryKey, Int> = emptyMap()
     private var bars: Insets = Insets.NONE
     private var imeBottom = 0
+    private var resumedNow = false // between onResume and onPause: the launcher is in front (B5)
     private var sheet: Dialog? = null
 
     private lateinit var root: RootLayout
     private lateinit var homeLayer: FrameLayout
     private lateinit var topScrim: View
     private lateinit var favs: RecyclerView
+    private lateinit var topArea: TopArea
     private lateinit var hint: TextView
     private lateinit var listLayer: FrameLayout
     private lateinit var listRv: RecyclerView
@@ -158,7 +163,13 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private val dotWithStripEdge get() = settings.dotShown && dotLeft == settings.stripLeft
     /** Width kept free on a side for the strip and, on the button's side, for the button (favourites never sit under it). */
     private fun sideReserve(left: Boolean): Int =
-        max(if (settings.stripLeft == left) stripReserve else 0, if (settings.dotShown && dotLeft == left) dot.sideColumn else 0)
+        max(stripReserveFor(left), if (settings.dotShown && dotLeft == left) dot.sideColumn else 0)
+    /** Room the rows leave for the strip on one screen side: the strip's own side 40 dp, the second edge (B1) 24 dp. */
+    private fun stripReserveFor(left: Boolean): Int =
+        if (settings.stripLeft == left) stripReserve else if (settings.stripBothEdges) secondEdgeReserve else 0
+    private val secondEdgeReserve get() = dpi(24f)
+    /** The strip's band ends above the dot button whenever a strip touch area shares an edge with it. */
+    private val stripSharesDotEdge get() = settings.dotShown && (dotLeft == settings.stripLeft || settings.stripBothEdges)
     /** Extra room at the list's end so that its last row clears a button on the edge opposite the strip (A05.3). */
     private val listEndExtra get() = if (settings.dotShown && !dotWithStripEdge) dot.sideColumn + dpi(4f) else 0
 
@@ -264,7 +275,14 @@ class HomeActivity : ComponentActivity(), SearchHost {
             visibility = View.GONE
             setOnClickListener { openListAt(1) } // design choice: tapping the hint opens the app list
         }
+        topArea = TopArea(this).apply {
+            visibility = View.GONE
+            launch = { i, from -> startTopIntent(i, from) }
+            onLongPress = { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); startActivity(Intent(this@HomeActivity, SettingsActivity::class.java)) }
+            onContentChanged = { layoutFavs(animate = homeLayer.isShown && revealedOnce) }
+        }
         homeLayer = FrameLayout(this).apply {
+            addView(topArea, FrameLayout.LayoutParams(-1, 0, Gravity.TOP))
             addView(favs, FrameLayout.LayoutParams(-1, -1))
             addView(hint, FrameLayout.LayoutParams(-1, -2))
             visibility = View.INVISIBLE // until settings and favourites are loaded
@@ -348,7 +366,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
                 }
             }
         }
-        root.addView(scrubber, FrameLayout.LayoutParams(dpi(200f), -1, Gravity.RIGHT))
+        root.addView(scrubber, FrameLayout.LayoutParams(-1, -1)) // full width: the strip can be drawn on, and started from, either edge (B1)
         dot = DotController(dotHome, app)
         dot.attach(root)
         root.viewTreeObserver.addOnGlobalLayoutListener { applyModalA11y() }
@@ -575,11 +593,11 @@ class HomeActivity : ComponentActivity(), SearchHost {
         updateHint()
         if (mode == Mode.SEARCH) searchCtl.refresh(searchPanel.field.text.toString())
         scrubber.leftSide = s.stripLeft
+        scrubber.bothEdges = s.stripBothEdges
+        if (topArea.setContent(s) && revealedOnce && homeLayer.isShown) Motion.slideFadeIn(topArea, -dpi(16f).toFloat())
         scrubber.restVisible = listShown || s.stripShownOnHome
         refreshDot()
-        (scrubber.layoutParams as FrameLayout.LayoutParams).gravity = if (s.stripLeft) Gravity.LEFT else Gravity.RIGHT
-        scrubber.requestLayout()
-        applyInsets()
+        applyInsets(animate = true)
         refreshListModel(snapshot = true)
         checkReady()
     }
@@ -677,10 +695,10 @@ class HomeActivity : ComponentActivity(), SearchHost {
     /** Space the rows keep free at their end edge for the strip's touch area: only when the strip is on that screen side (right-to-left flips the end). */
     private fun endInsetFor(sideL: Int, sideR: Int): Int {
         val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
-        return if (settings.stripLeft == rtl) max(0, scrubber.touchWidth + dpi(4f) - (if (rtl) sideL else sideR)) else 0
+        return if (settings.stripLeft == rtl || settings.stripBothEdges) max(0, scrubber.touchWidth + dpi(4f) - (if (rtl) sideL else sideR)) else 0
     }
 
-    private fun applyInsets() {
+    private fun applyInsets(animate: Boolean = false) {
         val l = bars.left; val r = bars.right
         val sideL = l + sideReserve(true)
         val sideR = r + sideReserve(false)
@@ -692,21 +710,26 @@ class HomeActivity : ComponentActivity(), SearchHost {
         reorderPanel.applyInsets(l, bars.top, r, bars.bottom)
         notifPanel.applyInsets(l, bars.top, r, bars.bottom)
         notifPanel.applyIme(imeBottom)
-        (notifHint.layoutParams as FrameLayout.LayoutParams).apply {
-            topMargin = bars.top + dpi(12f); leftMargin = sideL + dpi(12f); rightMargin = sideR + dpi(12f)
-        }
+        (notifHint.layoutParams as FrameLayout.LayoutParams).apply { leftMargin = sideL + dpi(12f); rightMargin = sideR + dpi(12f) }
         notifHint.requestLayout()
         scrubber.insetTop = bars.top
         snack.setInsets(bars.bottom + dot.bandReserve, l, r)
         topScrim.layoutParams.height = bars.top + dpi(24f); topScrim.requestLayout()
         scrubber.insetBottom = bars.bottom
         dot.applyInsets(bars, dotLeft)
-        scrubber.extraBottom = if (dotWithStripEdge) dot.bandReserve else 0
-        scrubber.exclusionReserve = if (dotWithStripEdge) dot.exclusionHeight else 0
-        layoutFavs()
+        scrubber.extraBottom = if (stripSharesDotEdge) dot.bandReserve else 0
+        scrubber.reserveLeft = dotLeft
+        scrubber.exclusionReserve = if (stripSharesDotEdge) dot.exclusionHeight else 0
+        layoutFavs(animate)
     }
 
-    /** Favourites start at about 40% of the usable height, grow upward when they need room, then scroll (spec 03 §1). */
+    private var topCur = -1 // top area height now on screen (px); -1 before the first layout
+    private var padCur = -1
+
+    /**
+     * Task 004 B4: the top area sits at the top of the usable area, the favourites start below it (just below the status bar
+     * when it is empty) and scroll in the space that is left. A height the user set is kept; automatic is the content's.
+     */
     private fun layoutFavs(animate: Boolean = false) {
         val h = root.height
         if (h == 0) return
@@ -715,24 +738,45 @@ class HomeActivity : ComponentActivity(), SearchHost {
         favAdapter.endInset = endInsetFor(sideL, sideR)
         val usableTop = bars.top
         val usableBottom = h - bars.bottom
-        val startY = usableTop + 0.40f * (usableBottom - usableTop)
-        val content = favAdapter.contentHeight(this)
-        val below = usableBottom - startY
+        // The top area never reaches the dot button's band; the favourites always keep at least a row.
+        val maxTop = ((usableBottom - usableTop) * 0.85f).toInt().coerceAtMost(usableBottom - usableTop - (if (settings.dotShown) dot.bandReserve else 0) - rowH)
+        val want = if (settings.topHeightDp >= 0) dpi(settings.topHeightDp.toFloat()) else topArea.autoHeight(root.width - sideL - sideR)
+        val topTarget = want.coerceIn(0, maxTop.coerceAtLeast(0))
         // While the notification hint card is shown, the favourites' scroll area starts below it: no row lies under the card.
-        val cardBottom = if (notifHint.visibility == View.VISIBLE) bars.top + dpi(12f) + (if (notifHint.height > 0) notifHint.height else dpi(64f)) + dpi(8f) else usableTop
-        val padTop = if (content <= below) startY else max(max(usableTop, cardBottom).toFloat(), startY - (content - below))
+        val cardTop = usableTop + topTarget + dpi(12f)
+        (notifHint.layoutParams as FrameLayout.LayoutParams).topMargin = cardTop
+        val cardBottom = if (notifHint.visibility == View.VISIBLE) cardTop + (if (notifHint.height > 0) notifHint.height else dpi(64f)) + dpi(8f) else usableTop
+        val padTarget = max(usableTop + topTarget, cardBottom)
         favPadAnim?.cancel()
         val atTop = !favs.canScrollVertically(-1)
-        if (animate && favs.paddingTop != padTop.toInt() && favs.isAttachedToWindow) {
-            favPadAnim = ValueAnimator.ofInt(favs.paddingTop, padTop.toInt()).apply {
-                duration = 160
-                addUpdateListener { favs.setPadding(sideL, it.animatedValue as Int, sideR, bars.bottom); if (atTop) favs.scrollToPosition(0) }
+        fun place(top: Int, pad: Int) {
+            topCur = top; padCur = pad
+            val lp = topArea.layoutParams as FrameLayout.LayoutParams
+            if (lp.height != top || lp.topMargin != usableTop || lp.leftMargin != sideL || lp.rightMargin != sideR) {
+                lp.height = top; lp.topMargin = usableTop; lp.leftMargin = sideL; lp.rightMargin = sideR
+                topArea.layoutParams = lp
+            }
+            topArea.visibility = if (top > 0) View.VISIBLE else View.GONE
+            favs.setPadding(sideL, pad, sideR, bars.bottom)
+            if (atTop) favs.scrollToPosition(0)
+        }
+        if (animate && topCur >= 0 && (topCur != topTarget || padCur != padTarget) && favs.isAttachedToWindow &&
+            lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+            val t0 = topCur; val p0 = padCur
+            favPadAnim = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = Motion.ENTER; interpolator = Motion.spring
+                addUpdateListener { f -> val k = f.animatedValue as Float; place((t0 + (topTarget - t0) * k).toInt().coerceAtLeast(0), (p0 + (padTarget - p0) * k).toInt()) }
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    private var cancelled = false
+                    override fun onAnimationCancel(a: android.animation.Animator) { cancelled = true }
+                    override fun onAnimationEnd(a: android.animation.Animator) { if (!cancelled) place(topTarget, padTarget) }
+                })
                 start()
             }
-        } else { favs.setPadding(sideL, padTop.toInt(), sideR, bars.bottom); if (atTop) favs.scrollToPosition(0) }
+        } else place(topTarget, padTarget)
         val hintRtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
         hint.setPadding(sideL + dpi(if (hintRtl) 16f else 28f), 0, sideR + dpi(if (hintRtl) 28f else 16f), 0)
-        hint.translationY = startY
+        hint.translationY = (padTarget + dpi(16f)).toFloat() // empty state: just below the top area (or the status bar)
     }
 
     // ------------------------------------------------------------------ strip <-> list
@@ -1047,6 +1091,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         super.onStart()
         registerReceiver(screenReceiver, IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT) },
             Context.RECEIVER_NOT_EXPORTED)
+        topArea.start()
         favs.scrollToPosition(0) // whenever Home is shown again, favourites rest at the top so a swipe down opens search
     }
 
@@ -1054,6 +1099,10 @@ class HomeActivity : ComponentActivity(), SearchHost {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(Intents.EXTRA_OPEN_DOT_MENU, false)) { openDotMenuFromIntent(intent); return }
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
+            // B5: a Home press while plain Home is already in front opens search. A press that brings the launcher back
+            // from an app arrives while the Activity is stopped or paused (not resumed with the window focus): plain Home only.
+            val wasPlainFront = resumedNow && hasWindowFocus() && plainHome()
+            if (wasPlainFront && settings.homeOpensSearch) { openSearch(); return }
             sheet?.dismiss()
             dot.dismissAll() // the Home button in the picker or menu: plain Home, no menu (spec 05 §9)
             notifPanel.close()
@@ -1062,6 +1111,17 @@ class HomeActivity : ComponentActivity(), SearchHost {
             settle()
         }
     }
+
+    /** Nothing else open: no list, search, panel, sheet, menu, picker, reorder screen (settings is another Activity). */
+    private fun plainHome() = ready && mode == Mode.HOME && !listShown && !reorderShown && sheet?.isShowing != true &&
+        !dot.overlayOpen && !notifPanel.isOpen
+
+    /** A tap on the top area (clock, date): starts the intent like a launch from a row. A missing app does nothing. */
+    private fun startTopIntent(i: Intent, from: View): Boolean = try {
+        startActivity(i, ActivityOptions.makeScaleUpAnimation(from, 0, 0, from.width.coerceAtLeast(1), from.height.coerceAtLeast(1)).toBundle())
+        awayFromHome = true
+        true
+    } catch (e: Exception) { false }
 
     private fun openDotMenuFromIntent(i: Intent) {
         i.removeExtra(Intents.EXTRA_OPEN_DOT_MENU)
@@ -1082,6 +1142,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     override fun onStop() {
         super.onStop()
+        topArea.stop()
         settle()
         sheet?.dismiss()
         notifPanel.close()
@@ -1117,6 +1178,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             return
         }
         refreshFavourites()
+        topArea.applyFormats()
         searchPanel.field.hint = getString(R.string.search_hint)
         dot.onConfigurationChanged()
         layoutFavs()
@@ -1257,8 +1319,14 @@ class HomeActivity : ComponentActivity(), SearchHost {
         applyModalA11y() // Home behind the panel is hidden from screen readers at once, not on the next layout pass
     }
 
+    override fun onPause() {
+        resumedNow = false
+        super.onPause()
+    }
+
     override fun onResume() {
         super.onResume()
+        resumedNow = true
         settle()
         verifyAccess()
         applyPreviews()
