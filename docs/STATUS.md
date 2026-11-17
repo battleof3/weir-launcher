@@ -41,7 +41,7 @@ Evidence: `docs/screenshots/005/lead/`, `005/weather/`, `005/agenda/`. Emulator:
 | 005 T8 units, RTL | pass | `weather/t8-*.png`: en-US °F, de-DE °C, override without restart, de-DE with the Fahrenheit regional preference, Hebrew "-3°" |
 | 005 T9 weather off | pass | `files/weather.json` deleted; no packets afterwards |
 | 005 T10 agenda action, permission once | pass | `agenda/t10-*.png`; no other activity resumed |
-| 005 T11 sheet never empty from cold start | pass (sampled) | `agenda/t11-*.png`: screencap series at ~2 fps; screenrecord disturbed the gesture on this emulator; the code fills the sheet before showing it |
+| 005 T11 sheet never empty from cold start | pass (sampled) | `agenda/t11-sheet-over-app-list.png`; a screencap series at ~2 fps from a cold start (kept out of the tree as a frame dump) showed only plain Home or the sheet with its events, never an empty sheet; screenrecord disturbed the gesture on this emulator; the code fills the sheet before showing it |
 | 005 T12 open event, live changes | pass | `agenda/t12-*.png` (test helper as calendar app) |
 | 005 T13 range, calendars shown | pass | `agenda/t13-*.png` |
 | 005 T14 top area agenda, height, snap | pass | `agenda/t14-*.png`, `lead/t14-t17-clock-weather-agenda-sizes-he.png` (with weather) |
