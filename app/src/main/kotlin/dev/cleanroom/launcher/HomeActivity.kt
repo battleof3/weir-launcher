@@ -14,6 +14,7 @@ import dev.cleanroom.launcher.notif.AppId
 import dev.cleanroom.launcher.notif.NotificationAccess
 import dev.cleanroom.launcher.notif.PreviewInfo
 import dev.cleanroom.launcher.ui.NotificationPanel
+import dev.cleanroom.launcher.ui.syncLayoutDirection
 import dev.cleanroom.launcher.ui.PreviewItemAnimator
 import dev.cleanroom.launcher.ui.RowPreview
 import android.app.role.RoleManager
@@ -198,6 +199,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         buildViews()
         loadCachedStrip()
         setContentView(root)
+        syncLayoutDirection(resources.configuration)
         root.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean { Perf.once("firstDraw"); root.viewTreeObserver.removeOnPreDrawListener(this); return true }
         })
@@ -694,7 +696,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     /** Space the rows keep free at their end edge for the strip's touch area: only when the strip is on that screen side (right-to-left flips the end). */
     private fun endInsetFor(sideL: Int, sideR: Int): Int {
-        val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val rtl = window.decorView.layoutDirection == View.LAYOUT_DIRECTION_RTL
         return if (settings.stripLeft == rtl || settings.stripBothEdges) max(0, scrubber.touchWidth + dpi(4f) - (if (rtl) sideL else sideR)) else 0
     }
 
@@ -774,7 +776,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
                 start()
             }
         } else place(topTarget, padTarget)
-        val hintRtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val hintRtl = window.decorView.layoutDirection == View.LAYOUT_DIRECTION_RTL
         hint.setPadding(sideL + dpi(if (hintRtl) 16f else 28f), 0, sideR + dpi(if (hintRtl) 28f else 16f), 0)
         hint.translationY = (padTarget + dpi(16f)).toFloat() // empty state: just below the top area (or the status bar)
     }
@@ -1171,6 +1173,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        syncLayoutDirection(newConfig)
         if (newConfig.densityDpi != lastDensity || newConfig.fontScale != lastFontScale) {
             // Display size or font size changed: every pixel size is derived from them, so rebuild the views (item 6).
             pendingRestore = Restore(

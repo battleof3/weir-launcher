@@ -33,6 +33,7 @@ import dev.cleanroom.launcher.data.GroupPreview
 import dev.cleanroom.launcher.data.WebTarget
 import dev.cleanroom.launcher.search.GoogleApp
 import dev.cleanroom.launcher.ui.dpi
+import dev.cleanroom.launcher.ui.syncLayoutDirection
 
 /** The launcher's settings, in groups. Changes are applied by the home screen as soon as it sees them. */
 class SettingsActivity : ComponentActivity() {
@@ -53,6 +54,7 @@ class SettingsActivity : ComponentActivity() {
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll = ScrollView(this).apply { addView(content) }
         setContentView(scroll)
+        syncLayoutDirection(resources.configuration)
         ViewCompat.setOnApplyWindowInsetsListener(scroll) { v, insets ->
             val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             v.setPadding(b.left, b.top, b.right, b.bottom)
