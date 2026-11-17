@@ -56,3 +56,6 @@ New original test helpers: `:samples` flavours `webA` and `webB` (two browsers t
 
 ## Round 6
 No new third-party code, dependency or artwork. New original code: loading skeleton, snack pill, install-time store, label/icon disk caches, panel ordering helper; all signed with the committed debug keystore.
+
+## Round 7
+No new third-party material: the swipe indicator symbols, the picker's top-marker glyph and the test widgets are drawn in code or original vectors.

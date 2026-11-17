@@ -49,3 +49,6 @@ C07.2 rules out. Hold-for-menu beyond the far distance does not open the menu (A
 
 ## Round 6
 - Task 003 B06.8 / round 6 part 3: panel entries expose Dismiss, Channel settings and Snooze as accessibility actions in our probe (`actionList`), but QA's probe saw only the standard actions. Which API does QA's probe use to read actions (`actionList` / `getActions()`), and which accessibility-service flags? Dismiss is now additionally the standard dismiss action.
+
+## Round 7 (task 004)
+None open. Choices left to us are in DECISIONS "Round 7".

@@ -1,8 +1,66 @@
 # Status
 
-Updated 2026-11-16 (round 6: QA round 6 fixes merged). Build: `./gradlew assembleDebug test lint` (if the wrapper cannot fetch Gradle in a
+Updated 2026-11-16 (round 7: task 004 merged). Build: `./gradlew assembleDebug test lint` (if the wrapper cannot fetch Gradle in a
 restricted network, use an installed Gradle 8.14.3: `gradle assembleDebug test lint`). Sample apps: `:samples`; notification
 test app: `:notifier` (debug only, broadcast `dev.cleanroom.notifier.CMD`).
+
+
+# Round 7: task 004, owner's hands-on feedback (2026-11-16)
+
+Lead groundwork first (settings + storage, size scaling `ui/UiScale`, motion helpers `ui/Motion`, `ScrubberView.bothEdges` stub), then three workers on `work/r7-dot`, `work/r7-home`, `work/r7-look`
+(notes `docs/worker-notes/r7-*.md`, screenshots `docs/screenshots/004/<dot|home|look|final>/`). Merged without conflicts; the only lead change was `lint { disable += "MissingTranslation" }` (en-rGB overrides only 10 strings).
+`gradle assembleDebug test lint` plus `:notifier`, `:samples`, `:a11yprobe` pass on the merged commit. All APKs signed with the committed debug keystore (`install -r` over the previous build worked).
+Who did what: **dot** = part A, D2 and size for the picker and dot menu; **home** = B1-B5, top area, widget host, test widgets in `:notifier`; **look** = B6, part C, D1, D2 (panel, sheet, rows, favorites).
+Test helper: `:notifier` has two app widgets (plain; with a configuration screen).
+
+## Cold start before / after (`tools/coldstart.sh`, 5 runs, 7 favorites, same emulator; raw: `docs/worker-notes/r7-coldstart-before.txt`)
+| ms after Home start (median of 5) | master before round 7 | merged round 7 |
+|---|---|---|
+| activityCreate | 724 | 496 |
+| firstDraw | 1445 | 1019 |
+| favorites revealed | 1990 | 1347 |
+| entries loaded | 3150 | 1388 |
+Not slower. Caveat: the "before" runs were taken while the shared host was busier (QA team running), so the gap is mostly host noise, not a speed-up; no extra start-up work was added (the size step is one `getInt` on the already loading prefs file).
+
+## Task 004 criteria
+| # | Status | Evidence (docs/screenshots/004/...) |
+|---|---|---|
+| T1 | verified on emulator | dot/t1-scrub-M |
+| T2 | verified on emulator | dot/t2-top-marker |
+| T3 | verified on emulator | dot/t3-search-notifier-no-chevron |
+| T4 | verified on emulator + unit test | dot/t4-slide-far-up-runs-longpress-action |
+| T5 | verified on emulator + unit test | dot/t5-hold-menu-while-away |
+| T6 | verified on emulator + unit test | dot/t6-press-200ms-runs-longpress-action |
+| T7 | verified on emulator (also merged build, and in Hebrew) | home/t7-left-edge-scrub, final/t7-left-edge-scrub, final/rtl-list-scrub |
+| T8 | verified on emulator | home/t8-strip-left-right-edge |
+| T9 | verified on emulator | home/t9-off-left-edge-no-strip, t9-off-own-edge-works |
+| T10 | verified on emulator (29-item strip, pitch about 15.5 dp, all items reachable) | home/t7-left-edge-scrub, final/t7-left-edge-scrub |
+| T11 | verified on emulator | home/t12-t11-favs-below-statusbar-aligned |
+| T12 | verified on emulator (merged build too) | final/t12-top-empty-first-favorite-below-statusbar |
+| T13 | verified on emulator (12 h and 24 h; date tap opens a calendar app only if one exists: the no-calendar case is by code only) | home/t13-* |
+| T14 | verified on emulator (bind permission, configuration screen, widget works) with the notifier's test widgets | home/t14-* |
+| T15 | verified on emulator (height changes, survives restart) | home/t15-height200-nothing, t15-height300-clock |
+| T16 | verified on emulator (uninstall of the widget's app) | home/t16-after-uninstall |
+| T17 | verified on emulator (gesture and 3-button navigation, merged build too) | home/t17-*, final/t17-home-on-home-search, final/3btn-home-on-home-search |
+| T18 | verified on emulator | home/t18-* |
+| T19 | verified on emulator | home/t19-* |
+| T20 | verified on emulator (default 50.6 dp rows vs 44 dp; every step without restart) | look/t20-default-size-home, t20-size-largest-home-and-search |
+| T21 | verified on emulator on the merged build (nine favorites, no scrolling, room to spare) | final/t21-nine-favorites-default |
+| T22 | verified on emulator (en-US scan of all screens by the look worker; en-GB override checked) + resource scan | look/c1-en-GB-sheet |
+| T23 | verified on emulator for the clock (12/24 h) and by unit test for the notification time forms; a notification old enough to show a clock time was not available on the emulator | home/t13-24h, look/t23-24h |
+| T24 | verified on emulator (also Hebrew) | look/d1-dismiss-indicator-committed, d1-rtl-dismiss-indicator |
+| T25 | verified on emulator | look/d1-panel-indicator-committed, d1-panel-open |
+| T26 | verified on emulator | look/d1-panel-indicator-below-commit |
+| T27 | verified on emulator by recording and frame strips for panel, swipe and picker; the options sheet, favorites add/remove/reorder and the top-area change were checked live but not recorded | look/d1-d2-swipe-and-panel, d2-panel-open-close-frames-83ms, dot/picker-open-tap |
+| T28 | verified on emulator (picker tap while opening; panel Back while opening is by design: `close()` acts at once) | dot/t28-* |
+| T29 | verified on emulator with animation scales 0 (panel, sheet, Back, list, search, strip); the dot picker and menu are instant by code path | look/t29-animations-off-panel-sheet-back, final/t29-anim-off-* |
+
+Changed earlier criteria: task 001 criterion 44 withdrawn (replaced by T12, T15); 003 T18-T20 withdrawn (see A3); 05 criterion 21 applies again in full; task 001 criteria 30/31 re-checked by the look worker (Home/list/search stay a fade).
+Final merged-build checks (`final/`): nine favorites at default size, left-edge strip, Home on Home in gesture and 3-button navigation, animations off (list and search), Hebrew Home and list.
+
+## Known gaps (round 7)
+Unit tests for the strip geometry were not added; picker strip mirrored drawing on the second edge was only checked via the shared view; the dot menu/picker animations-off case is by code path; B4 has no edit mode (settings are reached by a long press on the top area or from settings);
+no calendar-less device to confirm "date tap does nothing"; screenshots for round 7 total about 53 MB.
 
 # Round 6: QA round 6 fixes (2026-11-16)
 
