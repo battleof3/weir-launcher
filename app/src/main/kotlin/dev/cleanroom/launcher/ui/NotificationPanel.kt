@@ -92,9 +92,9 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
         card.clipToOutline = true
 
         val header = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        title.apply { textAlignment = TEXT_ALIGNMENT_VIEW_START; setTextColor(Color.WHITE); textSize = 16f; typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        title.apply { textAlignment = TEXT_ALIGNMENT_VIEW_START; setTextColor(Color.WHITE); textSize = 16f * UiScale.factor; typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         header.addView(title, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dpi(18f) })
-        card.addView(header, LinearLayout.LayoutParams(-1, dpi(52f)))
+        card.addView(header, LinearLayout.LayoutParams(-1, sdpi(52f)))
 
         list.layoutManager = object : LinearLayoutManager(context) {
             // A focus search that falls off the end (moving focus into or out of the reply field while entries are
@@ -134,9 +134,19 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
         layoutCard()
         visibility = VISIBLE
         alpha = 0f
-        card.scaleY = 0.92f
-        animate().cancel(); animate().alpha(1f).setDuration(140).start()
-        card.animate().cancel(); card.animate().scaleY(1f).setDuration(140).start()
+        card.scaleX = 1f; card.scaleY = 1f
+        // Task 004 D1/D2: a quick fade-in and pop-up from the anchor (the row, or where it was); on at once with animations off.
+        animate().cancel(); card.animate().cancel()
+        if (!Motion.enabled(context)) { alpha = 1f; card.alpha = 1f; card.scaleX = 1f; card.scaleY = 1f; return }
+        alpha = 0f; card.alpha = 0f
+        animate().alpha(1f).setDuration(Motion.FAST).start()
+        post {
+            if (app == null) return@post
+            val lp = card.layoutParams as LayoutParams
+            val px = (anchor.exactCenterX() - card.left).coerceIn(0f, card.width.toFloat())
+            val py = if (lp.gravity and Gravity.VERTICAL_GRAVITY_MASK == Gravity.BOTTOM) card.height.toFloat() else 0f
+            Motion.popIn(card, px, py)
+        }
     }
 
     private fun layoutCard() {
@@ -175,7 +185,9 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
         replyKey = null
         app = null
         animate().cancel()
-        animate().alpha(0f).setDuration(120).withEndAction { if (app == null) visibility = GONE }.start()
+        if (!Motion.enabled(context)) { visibility = GONE; onClose(); return }
+        animate().alpha(0f).setDuration(Motion.EXIT).withEndAction { if (app == null) visibility = GONE }.start()
+        Motion.popOut(card) { }
         onClose()
     }
 
@@ -358,10 +370,10 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
             foreground = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, ColorDrawable(Color.WHITE))
             isClickable = true; isLongClickable = true
             val top = LinearLayout(context).apply { orientation = HORIZONTAL }
-            head.apply { textAlignment = TEXT_ALIGNMENT_VIEW_START; setTextColor(Color.WHITE); textSize = 14f; typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-            time.apply { setTextColor(0xB3FFFFFF.toInt()); textSize = 12f; setPaddingRelative(dpi(8f), 0, 0, 0) }
+            head.apply { textAlignment = TEXT_ALIGNMENT_VIEW_START; setTextColor(Color.WHITE); textSize = 14f * UiScale.factor; typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+            time.apply { setTextColor(0xB3FFFFFF.toInt()); textSize = 12f * UiScale.factor; setPaddingRelative(dpi(8f), 0, 0, 0) }
             top.addView(head, LayoutParams(0, -2, 1f)); top.addView(time, LayoutParams(-2, -2))
-            body.apply { textAlignment = TEXT_ALIGNMENT_VIEW_START; setTextColor(0xD9FFFFFF.toInt()); textSize = 13f; maxLines = 4; ellipsize = TextUtils.TruncateAt.END }
+            body.apply { textAlignment = TEXT_ALIGNMENT_VIEW_START; setTextColor(0xD9FFFFFF.toInt()); textSize = 13f * UiScale.factor; maxLines = 4; ellipsize = TextUtils.TruncateAt.END }
             progress.apply {
                 progressTintList = ColorStateList.valueOf(context.getColor(R.color.accent))
                 progressBackgroundTintList = ColorStateList.valueOf(0x33FFFFFF)
@@ -371,7 +383,7 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
             actions.orientation = HORIZONTAL
             replyRow.apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             edit.apply {
-                textAlignment = TEXT_ALIGNMENT_VIEW_START; setTextColor(Color.WHITE); setHintTextColor(0x99FFFFFF.toInt()); textSize = 14f
+                textAlignment = TEXT_ALIGNMENT_VIEW_START; setTextColor(Color.WHITE); setHintTextColor(0x99FFFFFF.toInt()); textSize = 14f * UiScale.factor
                 hint = context.getString(R.string.notif_reply_hint)
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
                 imeOptions = EditorInfo.IME_ACTION_SEND
@@ -386,7 +398,7 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
             }
             send.apply {
                 text = context.getString(R.string.notif_reply_send)
-                setTextColor(context.getColor(R.color.accent)); textSize = 14f; typeface = Typeface.DEFAULT_BOLD
+                setTextColor(context.getColor(R.color.accent)); textSize = 14f * UiScale.factor; typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER; minHeight = dpi(48f); minWidth = dpi(64f)
                 setPaddingRelative(dpi(12f), 0, dpi(12f), 0)
                 background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, ColorDrawable(Color.WHITE))
@@ -454,7 +466,7 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
             body.text = text
             body.visibility = if (text.isNullOrBlank() || (n.title.isNullOrBlank() && text == head.text)) GONE else VISIBLE
             time.visibility = if (n.showWhen) VISIBLE else GONE
-            if (n.showWhen) time.text = RelativeTime.format(System.currentTimeMillis(), n.whenMs)
+            if (n.showWhen) time.text = RelativeTime.format(context, System.currentTimeMillis(), n.whenMs)
 
             // Progress (B06.6): live, updated in place.
             val hasProgress = n.progressMax > 0 || n.progressIndeterminate
@@ -499,7 +511,7 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
 
         private fun actionButton(e: PanelEntry, a: ActionInfo) = TextView(context).apply {
             text = a.title; contentDescription = a.title
-            setTextColor(context.getColor(R.color.accent)); textSize = 13f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(context.getColor(R.color.accent)); textSize = 13f * UiScale.factor; typeface = Typeface.DEFAULT_BOLD
             textAlignment = TEXT_ALIGNMENT_VIEW_START; gravity = Gravity.CENTER_VERTICAL or Gravity.START; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             setPaddingRelative(dpi(2f), 0, dpi(8f), 0)
             background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, ColorDrawable(Color.WHITE))

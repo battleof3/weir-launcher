@@ -24,3 +24,7 @@ fun Context.sdp(v: Float): Float = dp(v) * UiScale.factor
 fun Context.sdpi(v: Float): Int = (dp(v) * UiScale.factor).toInt()
 fun android.view.View.sdp(v: Float): Float = context.sdp(v)
 fun android.view.View.sdpi(v: Float): Int = context.sdpi(v)
+
+/** A text size in px: sp (so the system font size applies on top) times the size setting. */
+fun Context.ssp(v: Float): Float =
+    android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, v * UiScale.factor, resources.displayMetrics)

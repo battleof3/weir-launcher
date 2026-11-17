@@ -81,7 +81,7 @@ class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayo
             setPaddingRelative(dpi(24f), dpi(8f), dpi(16f), dpi(8f))
         }
         title.apply {
-            setText(R.string.reorder_title); textSize = 20f; setTextColor(Color.WHITE); textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+            setText(R.string.reorder_title); textSize = 20f * UiScale.factor; setTextColor(Color.WHITE); textAlignment = View.TEXT_ALIGNMENT_VIEW_START
             layoutParams = LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         done.apply { setText(R.string.reorder_done); setOnClickListener { onDone() } }
@@ -91,6 +91,7 @@ class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayo
         list.layoutManager = LinearLayoutManager(context)
         list.adapter = adapter
         list.clipToPadding = true
+        list.itemAnimator = PreviewItemAnimator(slide = true) // task 004 D2: rows settle into place when moved
         list.layoutParams = LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
         touch = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0) {
             override fun isLongPressDragEnabled() = false

@@ -252,7 +252,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             layoutManager = LinearLayoutManager(context)
             adapter = favAdapter
             clipToPadding = true // rows stay clear of the status bar and the navigation area
-            itemAnimator = PreviewItemAnimator().apply { removeDuration = 120; addDuration = 120; moveDuration = 120 }
+            itemAnimator = PreviewItemAnimator(slide = true)
             favItemAnimator = itemAnimator
             itemAnimator = null // the first fill must not fade its rows in a second time; restored once Home is revealed
         }

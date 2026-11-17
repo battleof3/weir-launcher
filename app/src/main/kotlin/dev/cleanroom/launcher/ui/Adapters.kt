@@ -39,10 +39,50 @@ private const val INSET_PAYLOAD = "inset"
  * Change animations are off: they keep two holders for one position, which raced with notifyDataSetChanged and
  * crashed the layout ("Called attach on a child which is not detached", QA round 4).
  */
-class PreviewItemAnimator : DefaultItemAnimator() {
+class PreviewItemAnimator(
+    /**
+     * Task 004 D2: rows being added or removed also slide a little along the row direction (from/to the start side) and
+     * moves settle with a slight overshoot; durations are the shared row motion. Off for the long app list.
+     */
+    private val slide: Boolean = false,
+) : DefaultItemAnimator() {
     private var suppressMoves = false
+    private val addedNow = ArrayList<RecyclerView.ViewHolder>()
+    private val removedNow = ArrayList<RecyclerView.ViewHolder>()
+    private val movedNow = ArrayList<RecyclerView.ViewHolder>()
 
-    init { supportsChangeAnimations = false }
+    init {
+        supportsChangeAnimations = false
+        if (slide) { addDuration = Motion.ROW; removeDuration = Motion.EXIT; moveDuration = Motion.ROW }
+    }
+
+    private fun dist(h: RecyclerView.ViewHolder): Float {
+        val d = h.itemView.resources.displayMetrics.density * 28f
+        return if (h.itemView.layoutDirection == View.LAYOUT_DIRECTION_RTL) d else -d
+    }
+
+    override fun animateAdd(holder: RecyclerView.ViewHolder): Boolean {
+        val r = super.animateAdd(holder)
+        if (slide && r) { holder.itemView.translationX = dist(holder); addedNow.add(holder) }
+        return r
+    }
+
+    override fun animateRemove(holder: RecyclerView.ViewHolder): Boolean {
+        val r = super.animateRemove(holder)
+        if (slide && r) removedNow.add(holder)
+        return r
+    }
+
+    override fun runPendingAnimations() {
+        super.runPendingAnimations()
+        for (h in addedNow) h.itemView.animate().translationX(0f).setInterpolator(Motion.spring)
+        for (h in removedNow) h.itemView.animate().translationX(-dist(h)).setInterpolator(Motion.decel)
+        for (h in movedNow) h.itemView.animate().setInterpolator(Motion.spring)
+        addedNow.clear(); removedNow.clear(); movedNow.clear()
+    }
+
+    override fun onAddFinished(item: RecyclerView.ViewHolder) { item.itemView.translationX = 0f }
+    override fun onRemoveFinished(item: RecyclerView.ViewHolder) { item.itemView.translationX = 0f }
 
     /** Moves caused by the next layout pass are applied at once. */
     fun suppressMovesForNextLayout() { suppressMoves = true }
@@ -50,7 +90,9 @@ class PreviewItemAnimator : DefaultItemAnimator() {
 
     override fun animateMove(holder: RecyclerView.ViewHolder, fromX: Int, fromY: Int, toX: Int, toY: Int): Boolean {
         if (suppressMoves) { dispatchMoveFinished(holder); return false }
-        return super.animateMove(holder, fromX, fromY, toX, toY)
+        val r = super.animateMove(holder, fromX, fromY, toX, toY)
+        if (slide && r) movedNow.add(holder)
+        return r
     }
 }
 

@@ -30,8 +30,19 @@ class SheetActions(
 object OptionsSheet {
     fun show(context: Context, entry: AppEntry, isFavourite: Boolean, bottomInset: Int, actions: SheetActions): Dialog {
         val app = context.applicationContext as LauncherApp
-        val dialog = Dialog(context, R.style.Theme_Launcher_Sheet)
-        val root = SheetLayout(context).apply {
+        lateinit var root: SheetLayout
+        val dialog = object : Dialog(context, R.style.Theme_Launcher_Sheet) {
+            private var leaving = false
+            /** Task 004 D2: leaves with a short slide down and a fade; at once with animations off. Idempotent. */
+            override fun dismiss() {
+                if (leaving) return
+                if (!isShowing || !Motion.enabled(context) || !root.isAttachedToWindow) { super.dismiss(); return }
+                leaving = true
+                Motion.slideFadeOut(root, root.height * 0.5f) { super.dismiss() }
+                animateDim(window, 0.5f, 0f, Motion.EXIT)
+            }
+        }
+        root = SheetLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
                 setColor(context.getColor(R.color.surface))
@@ -47,13 +58,13 @@ object OptionsSheet {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dpi(24f), dpi(12f), dpi(24f), dpi(12f))
         }
-        val icon = ImageView(context).apply { layoutParams = LinearLayout.LayoutParams(dpi(44f), dpi(44f)) }
+        val icon = ImageView(context).apply { layoutParams = LinearLayout.LayoutParams(sdpi(44f), sdpi(44f)) }
         app.icons.cached(entry)?.let { icon.setImageBitmap(it) } ?: app.icons.load(entry) {
             app.icons.cached(entry)?.let { b -> icon.setImageBitmap(b) }
         }
         icon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         val title = TextView(context).apply {
-            text = entry.label; textSize = 20f; setTextColor(Color.WHITE); maxLines = 1
+            text = entry.label; textSize = 20f * UiScale.factor; setTextColor(Color.WHITE); maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
             setPaddingRelative(dpi(16f), 0, 0, 0)
             textAlignment = View.TEXT_ALIGNMENT_VIEW_START
@@ -65,7 +76,7 @@ object OptionsSheet {
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dpi(24f), dpi(12f), dpi(24f), dpi(12f))
-                minimumHeight = dpi(52f)
+                minimumHeight = sdpi(52f)
                 gravity = Gravity.CENTER_VERTICAL
                 isEnabled = enabled
                 alpha = if (enabled) 1f else 0.45f
@@ -75,8 +86,8 @@ object OptionsSheet {
                     android.graphics.drawable.ColorDrawable(Color.WHITE),
                 )
             }
-            row.addView(TextView(context).apply { setText(text); textSize = 16f; setTextColor(Color.WHITE); textAlignment = View.TEXT_ALIGNMENT_VIEW_START }, LinearLayout.LayoutParams(-1, -2))
-            if (sub != null) row.addView(TextView(context).apply { setText(sub); textSize = 13f; setTextColor(context.getColor(R.color.on_surface_dim)); textAlignment = View.TEXT_ALIGNMENT_VIEW_START }, LinearLayout.LayoutParams(-1, -2))
+            row.addView(TextView(context).apply { setText(text); textSize = 16f * UiScale.factor; setTextColor(Color.WHITE); textAlignment = View.TEXT_ALIGNMENT_VIEW_START }, LinearLayout.LayoutParams(-1, -2))
+            if (sub != null) row.addView(TextView(context).apply { setText(sub); textSize = 13f * UiScale.factor; setTextColor(context.getColor(R.color.on_surface_dim)); textAlignment = View.TEXT_ALIGNMENT_VIEW_START }, LinearLayout.LayoutParams(-1, -2))
             if (enabled) row.setOnClickListener { dialog.dismiss(); run() } else row.isClickable = false
             root.addView(row)
         }
@@ -94,7 +105,29 @@ object OptionsSheet {
             setDimAmount(0.5f)
         }
         dialog.show()
+        // Task 004 D2: arrives with a short slide up and fade with a slight overshoot. Taps work at once (the views are hit where they are drawn).
+        if (Motion.enabled(context)) {
+            root.alpha = 0f
+            root.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    root.viewTreeObserver.removeOnPreDrawListener(this)
+                    Motion.slideFadeIn(root, root.height * 0.35f)
+                    return true
+                }
+            })
+            animateDim(dialog.window, 0f, 0.5f, Motion.ENTER)
+        }
         return dialog
+    }
+
+    private fun animateDim(w: android.view.Window?, from: Float, to: Float, ms: Long) {
+        w ?: return
+        w.setDimAmount(from)
+        android.animation.ValueAnimator.ofFloat(from, to).apply {
+            duration = ms
+            addUpdateListener { w.setDimAmount(it.animatedValue as Float) }
+            start()
+        }
     }
 
     /** Vertical layout that closes itself when dragged down. */

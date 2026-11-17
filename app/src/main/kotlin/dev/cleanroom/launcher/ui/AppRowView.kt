@@ -87,7 +87,30 @@ class AppRowView(
         onStart = { cancelLongPress(); isPressed = false },
         split = { rp?.split == true },
         onOpen = { onExpand?.invoke() },
+        onProgress = { dx, committed -> swipeDx = dx; setCommitted(committed); invalidate() },
     )
+    /** Task 004 D1: the row's sideways offset, and 0..1 emphasis of the indicator once past the commit point. */
+    private var swipeDx = 0f
+    private var committed = false
+    private var emphasis = 0f
+    private var emphasisAnim: ValueAnimator? = null
+    private val indFill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val indStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+    private val indPath = android.graphics.Path()
+    /** Arrival of new preview text after a change (0 -> 1): fades in and rises a little. */
+    private var arrive = 1f
+    private var arriveAnim: ValueAnimator? = null
+
+    private fun setCommitted(c: Boolean) {
+        if (c == committed) return
+        committed = c
+        emphasisAnim?.cancel()
+        emphasisAnim = ValueAnimator.ofFloat(emphasis, if (c) 1f else 0f).apply {
+            duration = Motion.FAST; interpolator = if (c) Motion.spring else Motion.decel
+            addUpdateListener { emphasis = it.animatedValue as Float; invalidate() }
+            start()
+        }
+    }
     private val iconSize = sdpi(30f)
     private val markerW = if (markerColumn) dpi(34f) else 0
     private val padStart = dpi(if (markerColumn) 16f else 28f)
@@ -95,19 +118,19 @@ class AppRowView(
     private val handleW = dpi(56f)
 
     private val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE; textSize = context.sdp(16f)
+        color = Color.WHITE; textSize = context.ssp(16f)
         setShadowLayer(context.dp(5f), 0f, context.dp(1f), 0xFF000000.toInt())
     }
     private val haloPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE; textSize = context.sdp(16f)
+        color = Color.WHITE; textSize = context.ssp(16f)
         setShadowLayer(context.dp(10f), 0f, context.dp(1f), 0xCC000000.toInt())
     }
     private val subPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.accent); textSize = context.sdp(13f)
+        color = context.getColor(R.color.accent); textSize = context.ssp(13f)
         setShadowLayer(context.dp(3f), 0f, context.dp(1f), 0xCC000000.toInt())
     }
     private val markerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.accent); textSize = context.sdp(17f)
+        color = context.getColor(R.color.accent); textSize = context.ssp(17f)
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER
     }
     private val placeholder = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33FFFFFF }
@@ -115,15 +138,15 @@ class AppRowView(
     private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; strokeWidth = context.dp(2.5f); strokeCap = Paint.Cap.ROUND }
     private val iconRect = RectF()
     private val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xF2FFFFFF.toInt(); textSize = context.sdp(13f); typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        color = 0xF2FFFFFF.toInt(); textSize = context.ssp(13f); typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         setShadowLayer(context.dp(3f), 0f, context.dp(1f), 0xCC000000.toInt())
     }
     private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xCCFFFFFF.toInt(); textSize = context.sdp(13f)
+        color = 0xCCFFFFFF.toInt(); textSize = context.ssp(13f)
         setShadowLayer(context.dp(3f), 0f, context.dp(1f), 0xCC000000.toInt())
     }
     private val timePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xB3FFFFFF.toInt(); textSize = context.sdp(12f)
+        color = 0xB3FFFFFF.toInt(); textSize = context.ssp(12f)
         setShadowLayer(context.dp(3f), 0f, context.dp(1f), 0xCC000000.toInt())
     }
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.accent) }
@@ -171,8 +194,17 @@ class AppRowView(
 
     /** Shows, changes or removes the preview; the row grows or shrinks smoothly when [animate] (06 §6.3). */
     fun setPreview(p: RowPreview?, animate: Boolean) {
+        val before = rp
         rp = p
         swipe.reset()
+        arriveAnim?.cancel(); arrive = 1f
+        if (animate && isAttachedToWindow && width > 0 && p != null && !p.masked && (p.info.title != before?.info?.title || p.info.text != before?.info?.text)) {
+            arriveAnim = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = Motion.ROW; interpolator = Motion.decel
+                addUpdateListener { arrive = it.animatedValue as Float; invalidate() }
+                start()
+            }
+        }
         expandDown = false; expandPressed = false
         val e = entry
         if (e != null) description(e.label, subtitle, e.isWork)
@@ -181,7 +213,7 @@ class AppRowView(
         heightAnim?.cancel()
         if (animate && isAttachedToWindow && width > 0 && target != curH) {
             heightAnim = ValueAnimator.ofFloat(curH, target).apply {
-                duration = 160
+                duration = Motion.ROW; interpolator = Motion.decel
                 addUpdateListener { curH = it.animatedValue as Float; requestLayout() }
                 start()
             }
@@ -197,7 +229,7 @@ class AppRowView(
         if (p == null || p.indicator || p.masked) return
         val i = p.info
         if (!i.title.isNullOrBlank() && i.title != label) titleText = i.title
-        if (i.showWhen) { timeText = RelativeTime.format(System.currentTimeMillis(), i.whenMs); timeW = timePaint.measureText(timeText) }
+        if (i.showWhen) { timeText = RelativeTime.format(context, System.currentTimeMillis(), i.whenMs); timeW = timePaint.measureText(timeText) }
     }
 
     /** A row that is not an app (the launcher's own settings entry). */
@@ -298,11 +330,12 @@ class AppRowView(
         if (p != null) {
             drawPreview(c, p, tx, h)
         } else if (shownSubtitle != null) {
-            drawLabel(c, tx, h / 2f - dp(2f))
-            c.drawText(shownSubtitle!!, 0, shownSubtitle!!.length, mx(tx), h / 2f + dp(16f), subPaint)
+            drawLabel(c, tx, h / 2f - sdp(2f))
+            c.drawText(shownSubtitle!!, 0, shownSubtitle!!.length, mx(tx), h / 2f + sdp(16f), subPaint)
         } else {
             drawLabel(c, tx, h / 2f + labelPaint.textSize * 0.35f)
         }
+        drawSwipeIndicator(c, h)
         if (handle) {
             val hx = if (rtl) handleW / 2f else width - handleW / 2f
             val p = handlePaint
@@ -325,9 +358,56 @@ class AppRowView(
     private var downY = 0f
     private var dragged = false
 
+    /**
+     * Task 004 D1: in the space beside the moving row, the symbol for what releasing would do: a cross for dismissing,
+     * a panel for opening the notification panel (screen right, whatever the layout direction). Past the commit point
+     * it gets a filled disc in the accent color and grows; it grows with the revealed width first. Drawn from the row's
+     * own offset, so it follows the row back when it springs.
+     */
+    private fun drawSwipeIndicator(c: Canvas, h: Float) {
+        val tx = swipeDx
+        val a = abs(tx)
+        val p = rp
+        if (a < 1f || p == null || p.masked) return
+        val opens = tx > 0 && p.split
+        if (!opens && !p.info.dismissable) return
+        val reveal = (a / sdp(56f)).coerceIn(0f, 1f)
+        val rect = if (tx > 0) RectF(-tx, 0f, 0f, h) else RectF(width.toFloat(), 0f, width + a, h)
+        val half = minOf(a / 2f, sdp(44f))
+        val cx = if (tx > 0) -tx + half else width + a - half
+        val cy = h / 2f
+        val r = sdp(15f) * (0.5f + 0.5f * reveal) * (1f + 0.3f * emphasis)
+        c.save()
+        c.clipRect(rect)
+        val accent = context.getColor(R.color.accent)
+        indFill.color = blend(0x40FFFFFF, accent, emphasis)
+        indFill.alpha = (indFill.alpha * reveal).toInt()
+        c.drawCircle(cx, cy, r, indFill)
+        indStroke.color = blend(0xE6FFFFFF.toInt(), 0xFF10151A.toInt(), emphasis)
+        indStroke.alpha = (indStroke.alpha * reveal).toInt()
+        indStroke.strokeWidth = dp(2.2f) * (1f + 0.25f * emphasis)
+        val u = r * 0.42f
+        indPath.reset()
+        if (opens) { // a small panel: a rounded card with two text lines
+            indPath.addRoundRect(cx - u * 1.3f, cy - u * 1.1f, cx + u * 1.3f, cy + u * 1.1f, u * 0.4f, u * 0.4f, android.graphics.Path.Direction.CW)
+            indPath.moveTo(cx - u * 0.7f, cy - u * 0.3f); indPath.lineTo(cx + u * 0.7f, cy - u * 0.3f)
+            indPath.moveTo(cx - u * 0.7f, cy + u * 0.4f); indPath.lineTo(cx + u * 0.2f, cy + u * 0.4f)
+        } else { // a cross
+            indPath.moveTo(cx - u, cy - u); indPath.lineTo(cx + u, cy + u)
+            indPath.moveTo(cx + u, cy - u); indPath.lineTo(cx - u, cy + u)
+        }
+        c.drawPath(indPath, indStroke)
+        c.restore()
+    }
+
+    private fun blend(from: Int, to: Int, t: Float): Int {
+        fun ch(sh: Int) = ((from shr sh and 255) + ((to shr sh and 255) - (from shr sh and 255)) * t).toInt()
+        return (ch(24) shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
+    }
+
     private fun drawPreview(c: Canvas, p: RowPreview, tx: Float, h: Float) {
         if (p.masked) { // keyguard: only the label, at the place it will have
-            drawLabel(c, tx, if (p.indicator) h / 2f + labelPaint.textSize * 0.35f else dp(26f))
+            drawLabel(c, tx, if (p.indicator) h / 2f + labelPaint.textSize * 0.35f else sdp(26f))
             return
         }
         // Expand control: a chevron in its own 48 dp column at the row's end (06 §6.5).
@@ -343,12 +423,14 @@ class AppRowView(
             c.drawCircle(lx, h / 2f - dp(1f), dp(4f), dotPaint)
             return
         }
-        drawLabel(c, tx, dp(26f))
-        timeText?.let { c.drawText(it, mx(width - endInset - (if (p.split) dpi(12f) else expandW) - dp(2f) - timeW), dp(25f), timePaint) }
-        var y = dp(32f)
+        drawLabel(c, tx, sdp(26f))
+        val arriving = arrive < 1f
+        if (arriving) { c.saveLayerAlpha(0f, 0f, width.toFloat(), h, (255 * arrive).toInt()); c.translate(0f, (1f - arrive) * sdp(8f)) }
+        timeText?.let { c.drawText(it, mx(width - endInset - (if (p.split) dpi(12f) else expandW) - dp(2f) - timeW), sdp(25f), timePaint) }
+        var y = sdp(32f)
         titleShown?.let {
-            c.drawText(it, 0, it.length, mx(tx), y + dp(13f), titlePaint)
-            y += dp(17f)
+            c.drawText(it, 0, it.length, mx(tx), y + sdp(13f), titlePaint)
+            y += sdp(17f)
         }
         textLayout?.let { l ->
             val oldAlign = textPaint.textAlign
@@ -362,6 +444,7 @@ class AppRowView(
             }
             textPaint.textAlign = oldAlign
         }
+        if (arriving) c.restore()
     }
 
     @SuppressLint("ClickableViewAccessibility")

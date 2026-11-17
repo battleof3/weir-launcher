@@ -68,7 +68,7 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
             hint = context.getString(R.string.search_hint)
             setHintTextColor(context.getColor(R.color.on_surface_dim))
             setTextColor(Color.WHITE)
-            textSize = 18f
+            textSize = 18f * UiScale.factor
             maxLines = 1
             isSingleLine = true
             // No auto-correction, no auto-capitalisation, no personalised learning (spec 04 §2).
@@ -78,9 +78,9 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
             // Text and hint start at the start edge (also for English text in a right-to-left layout); the end padding keeps the clear control clear of the text.
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-            setPaddingRelative(dpi(20f), 0, dpi(52f), 0)
-            minHeight = dpi(52f)
-            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpi(52f))
+            setPaddingRelative(dpi(20f), 0, sdpi(52f), 0)
+            minHeight = sdpi(52f)
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, sdpi(52f))
             setOnEditorActionListener { _, actionId, ev ->
                 val enter = ev != null && ev.keyCode == KeyEvent.KEYCODE_ENTER && ev.action == KeyEvent.ACTION_DOWN
                 if (actionId == EditorInfo.IME_ACTION_GO || enter) { onGo(); true } else ev?.keyCode == KeyEvent.KEYCODE_ENTER
@@ -96,15 +96,15 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
         }
         clear.apply {
             text = "✕"
-            textSize = 18f
+            textSize = 18f * UiScale.factor
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
             contentDescription = context.getString(R.string.search_clear)
             visibility = GONE
-            layoutParams = FrameLayout.LayoutParams(dpi(52f), dpi(52f), Gravity.END)
+            layoutParams = FrameLayout.LayoutParams(sdpi(52f), sdpi(52f), Gravity.END)
             setOnClickListener { field.setText("") } // clearing keeps search open and the keyboard up
         }
-        val fieldBox = FrameLayout(context).apply { layoutParams = LayoutParams(0, dpi(52f), 1f) }
+        val fieldBox = FrameLayout(context).apply { layoutParams = LayoutParams(0, sdpi(52f), 1f) }
         fieldBox.addView(field)
         fieldBox.addView(clear)
         bar.addView(fieldBox)
@@ -112,7 +112,7 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
             setImageResource(R.drawable.ic_more)
             contentDescription = context.getString(R.string.search_more_options)
             setPadding(dpi(12f), dpi(14f), dpi(12f), dpi(14f))
-            layoutParams = LayoutParams(dpi(48f), dpi(52f))
+            layoutParams = LayoutParams(dpi(48f), sdpi(52f))
             setOnClickListener { onMore(it) }
         }
         bar.addView(more)

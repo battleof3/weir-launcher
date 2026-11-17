@@ -2,8 +2,8 @@
 <resources>
     <string name="app_name">Weir</string>
 
-    <string name="favourites_unavailable_hint">Your favourites are unavailable right now.\nThey come back as soon as their apps do.</string>
-    <string name="favourites_hint">No favourites yet.\nOpen the app list with the letter strip, then long-press an app and choose “Add to favourites”.</string>
+    <string name="favourites_unavailable_hint">Your favorites are unavailable right now.\nThey come back as soon as their apps do.</string>
+    <string name="favourites_hint">No favorites yet.\nOpen the app list with the letter strip, then long-press an app and choose “Add to favorites”.</string>
     <string name="strip_description">Letter strip</string>
 
     <string name="settings_entry">Launcher settings</string>
@@ -12,12 +12,12 @@
     <string name="sheet_app_info">App info</string>
     <string name="sheet_uninstall">Uninstall</string>
     <string name="sheet_uninstall_system">System apps can’t be uninstalled</string>
-    <string name="sheet_add_favourite">Add to favourites</string>
-    <string name="sheet_remove_favourite">Remove from favourites</string>
-    <string name="sheet_reorder">Reorder favourites</string>
+    <string name="sheet_add_favourite">Add to favorites</string>
+    <string name="sheet_remove_favourite">Remove from favorites</string>
+    <string name="sheet_reorder">Reorder favorites</string>
     <string name="work_suffix">work profile</string>
 
-    <string name="too_many_favourites">More than 9 favourites may need scrolling on Home</string>
+    <string name="too_many_favourites">More than 9 favorites may need scrolling on Home</string>
     <string name="launch_failed">Couldn’t open that app</string>
     <string name="action_failed">That action isn’t available</string>
 
@@ -30,7 +30,7 @@
     <string name="search_no_results">No apps match</string>
     <string name="search_store">Search the app store for “%1$s”</string>
 
-    <string name="reorder_title">Reorder favourites</string>
+    <string name="reorder_title">Reorder favorites</string>
     <string name="reorder_done">Done</string>
     <string name="reorder_handle">Drag to reorder</string>
     <string name="reorder_move_up">Move up</string>
@@ -70,7 +70,7 @@
     <string name="setting_dot_gestures_off">Turned off: switch the button on to set up its gestures</string>
 
     <string name="setting_notif">Show notifications in the launcher</string>
-    <string name="setting_notif_note">Previews on favourites and in the app list. Notification text stays on this device.</string>
+    <string name="setting_notif_note">Previews on favorites and in the app list. Notification text stays on this device.</string>
     <string name="setting_notif_hide">Hide notification text</string>
     <string name="setting_notif_hide_note">Rows show only that an app has notifications; the panel still shows everything.</string>
     <string name="setting_notif_last">Show last messages of conversations in the panel</string>
@@ -100,7 +100,7 @@
     <string name="setting_density_most">Most (5 contacts, 8 settings, 6 messages)</string>
     <string name="setting_dot_with_strip">Move the dot button with the letter strip</string>
     <string name="setting_dot_with_strip_note">Off: the button stays in the bottom-right corner. On: it sits in the corner on the letter strip\'s side.</string>
-    <string name="setting_applist_swipes">Use the favourites\' swipes in the app list</string>
+    <string name="setting_applist_swipes">Use the favorites\' swipes in the app list</string>
     <string name="setting_applist_swipes_note">Swipe right on a row with a notification opens its panel, swipe left dismisses it. Off: an expand control opens the panel and either swipe dismisses.</string>
     <string name="setting_applist_preview">App-list preview style</string>
     <string name="setting_applist_preview_full">Full text preview</string>
@@ -199,7 +199,7 @@
     <string name="lock_service_summary">Lets the dot button lock the screen. Reads nothing on screen.</string>
     <string name="lock_service_description">Used only to press the system\u2019s lock-screen action when you make the dot-button gesture you assigned to it. It does not read your screen, watch what you do or do anything else.</string>
     <string name="dot_lock_dialog_title">Allow the lock action</string>
-    <string name="dot_lock_dialog_message">To lock the screen, this launcher needs its accessibility service \u201cDot button: lock the screen\u201d switched on. It is used only to press the lock-screen action. It does not read what is on your screen.\n\nOn Android 13 and later, an app installed from outside a store may have the switch greyed out. Then open the launcher\u2019s App info, choose the three-dot menu, tap \u201cAllow restricted settings\u201d, and come back to Accessibility.</string>
+    <string name="dot_lock_dialog_message">To lock the screen, this launcher needs its accessibility service \u201cDot button: lock the screen\u201d switched on. It is used only to press the lock-screen action. It does not read what is on your screen.\n\nOn Android 13 and later, an app installed from outside a store may have the switch grayed out. Then open the launcher\u2019s App info, choose the three-dot menu, tap \u201cAllow restricted settings\u201d, and come back to Accessibility.</string>
     <string name="dot_lock_dialog_open">Open Accessibility</string>
     <string name="dot_lock_dialog_info">App info</string>
     <string name="dot_lock_dialog_later">Not now</string>
@@ -264,4 +264,8 @@
     <string name="setting_top_height_value">%1$d dp</string>
     <string name="setting_top_height_dialog_auto">Automatic (the height the content needs)</string>
     <string name="setting_top_height_ok">OK</string>
+    <!-- Task 004 C1: short notification times -->
+    <string name="notif_time_now">now</string>
+    <string name="notif_time_min">%1$dm</string>
+    <string name="notif_time_days">%1$dd</string>
 </resources>

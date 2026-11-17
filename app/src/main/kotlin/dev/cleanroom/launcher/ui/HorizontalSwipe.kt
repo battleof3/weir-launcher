@@ -4,7 +4,8 @@ import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
-import android.view.animation.OvershootInterpolator
+import android.animation.ValueAnimator
+import android.view.ViewGroup
 import kotlin.math.abs
 
 /**
@@ -27,6 +28,11 @@ class HorizontalSwipe(
      */
     private val split: () -> Boolean = { false },
     private val onOpen: () -> Unit = {},
+    /**
+     * Task 004 D1: called on every change of the row's sideways offset (drag and animation) with whether releasing now
+     * would act (past the commit point), so the host can draw the indicator in the space the moving row uncovers.
+     */
+    private val onProgress: (dx: Float, committed: Boolean) -> Unit = { _, _ -> },
 ) {
     private val cfg = ViewConfiguration.get(view.context)
     private var tracker: VelocityTracker? = null
@@ -35,6 +41,49 @@ class HorizontalSwipe(
     private var armed = false
     var dragging = false
         private set
+    private var anim: ValueAnimator? = null
+    private var clipWas: Boolean? = null
+
+    private fun commitPoint() = view.width / 3f
+
+    /** The single place the offset changes: moves the view and tells the host. */
+    private fun setOffset(x: Float) {
+        view.translationX = x
+        onProgress(x, abs(x) > commitPoint() && (dismissable() || (split() && x > 0)))
+    }
+
+    /** The uncovered space beside the moving row must not be clipped by the list while a swipe is under way. */
+    private fun unclip() {
+        val g = view.parent as? ViewGroup ?: return
+        if (clipWas == null) clipWas = g.clipChildren
+        g.clipChildren = false
+    }
+
+    private fun reclip() {
+        val was = clipWas ?: return
+        (view.parent as? ViewGroup)?.clipChildren = was
+        clipWas = null
+    }
+
+    private fun animateOffset(to: Float, durationMs: Long, interp: android.animation.TimeInterpolator, alphaTo: Float?, end: () -> Unit) {
+        anim?.cancel()
+        val from = view.translationX
+        val a0 = view.alpha
+        anim = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = durationMs; interpolator = interp
+            addUpdateListener {
+                val t = it.animatedFraction
+                setOffset(from + (to - from) * it.animatedValue as Float)
+                if (alphaTo != null) view.alpha = a0 + (alphaTo - a0) * t
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                private var cancelled = false
+                override fun onAnimationCancel(a: android.animation.Animator) { cancelled = true }
+                override fun onAnimationEnd(a: android.animation.Animator) { if (!cancelled) { anim = null; end() } }
+            })
+            start()
+        }
+    }
 
     /** Feed every touch event first; returns true while the swipe owns the gesture. */
     fun handle(ev: MotionEvent): Boolean {
@@ -54,11 +103,12 @@ class HorizontalSwipe(
                     if (abs(dx) > cfg.scaledTouchSlop * 1.5f && abs(dx) > abs(dy) * 2f) {
                         dragging = true
                         view.parent?.requestDisallowInterceptTouchEvent(true)
-                        view.animate().cancel()
+                        view.animate().cancel(); anim?.cancel(); anim = null
+                        unclip()
                         onStart()
                     } else return false
                 }
-                view.translationX = if (dismissable() || (split() && dx > 0)) dx else dx * 0.25f
+                setOffset(if (dismissable() || (split() && dx > 0)) dx else dx * 0.25f)
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -75,7 +125,7 @@ class HorizontalSwipe(
                         springBack(); onOpen()
                     } else if (committed && dismissable()) {
                         val sign = if (dx > 0) 1f else -1f
-                        view.animate().translationX(sign * view.width).alpha(0f).setDuration(120).withEndAction { onDismiss() }.start()
+                        animateOffset(sign * view.width, Motion.EXIT, Motion.decel, 0f) { reclip(); onDismiss() }
                     } else springBack()
                 }
                 tracker?.recycle(); tracker = null
@@ -85,15 +135,17 @@ class HorizontalSwipe(
         return dragging
     }
 
+    /** Back to rest with a small overshoot; the indicator, drawn from the offset, goes with it. */
     fun springBack() {
-        view.animate().translationX(0f).alpha(1f).setDuration(260).setInterpolator(OvershootInterpolator(2f)).start()
+        animateOffset(0f, Motion.ENTER, Motion.spring, 1f) { reclip() }
     }
 
     /** Restores the resting state (after the dismissal was applied, or when the view is rebound). */
     fun reset() {
-        view.animate().cancel()
-        view.translationX = 0f
+        view.animate().cancel(); anim?.cancel(); anim = null
+        setOffset(0f)
         view.alpha = 1f
         dragging = false
+        reclip()
     }
 }
