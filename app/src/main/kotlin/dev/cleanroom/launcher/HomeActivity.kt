@@ -169,6 +169,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // open search with its query comes back like after a display-size change.
         savedInstanceState?.getString(STATE_SEARCH)?.let { if (pendingRestore == null) pendingRestore = Restore(it, -1) }
         app = application as LauncherApp
+        app.repo.modelBuilder = { list -> val n = System.currentTimeMillis(); Built(list, false, emptyMap(), n, AppListBuilder.build(list, false, emptyMap(), n)) }
         lastDensity = resources.configuration.densityDpi; lastFontScale = resources.configuration.fontScale
         WindowCompat.setDecorFitsSystemWindows(window, false)
         if (Build.VERSION.SDK_INT >= 28) window.attributes.layoutInDisplayCutoutMode =
@@ -578,6 +579,12 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (entriesLoaded) { entries = list; onEntriesChanged(null); return }
         val now = System.currentTimeMillis()
         val mostUsed = settings.mostUsedFirst
+        val pre = app.repo.prebuilt?.takeIf { it.first === list }?.second as? Built
+        if (pre != null && !mostUsed && now - pre.now < 60_000) { // built on the loader thread, usage plays no part in alphabetical order
+            entries = list; entriesLoaded = true; Perf.once("entriesLoaded")
+            onEntriesChanged(pre)
+            return
+        }
         val usage = app.usage.counts(now)
         Thread({
             val m = AppListBuilder.build(list, mostUsed, usage, now)

@@ -54,7 +54,7 @@ class AppRepository(
     )
     // Load threads: one coordinator (reloads are serialised), a small pool for the per-profile work and the first queries.
     private val loader = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "launcher-load") }.asCoroutineDispatcher()
-    private val pool = java.util.concurrent.Executors.newFixedThreadPool(3) { Thread(it, "launcher-load-w") }
+    private val pool = java.util.concurrent.Executors.newFixedThreadPool(4) { Thread(it, "launcher-load-w") }
     /** Install callbacks seen while the process runs ("serial|package" -> time), see [InstallTimes]. */
     private val addedAt = ConcurrentHashMap<String, Long>()
     private val removedAt = ConcurrentHashMap<String, Long>()
@@ -80,9 +80,15 @@ class AppRepository(
     /** Platform activity record for an entry (icon layers for the dot button). */
     fun infoFor(key: EntryKey): LauncherActivityInfo? = infos[key]
 
-    /** Starts the platform queries and the label cache read on pool threads; called first thing at process start. */
+    /** Reads the label cache on a pool thread; called first thing at process start. */
     fun prime() {
-        pool.execute { labelCache.load() }
+        // nothing yet: the label cache is read once the favourites' queries are running (see loadQuick), so it does not compete with the first frame
+    }
+
+    private val primeStarted = java.util.concurrent.CountDownLatch(1)
+
+    /** Starts the full per-profile queries on pool threads (behind the favourites' queries, which Home waits for). */
+    private fun primeQueries() {
         try {
             val now = System.currentTimeMillis()
             for (user in launcherApps.profiles) {
@@ -90,6 +96,7 @@ class AppRepository(
                 primed[serial] = Primed(now, pool.submit<List<LauncherActivityInfo>> { launcherApps.getActivityList(null, user) })
             }
         } catch (e: Exception) { /* the full load asks again */ }
+        primeStarted.countDown()
     }
 
     fun start() {
@@ -185,6 +192,7 @@ class AppRepository(
 
     private fun loadAll() {
         val t0 = System.nanoTime()
+        if (_entries.value == null) primeStarted.await(1500, java.util.concurrent.TimeUnit.MILLISECONDS)
         val users = launcherApps.profiles
         val prev = perProfile
         // Profiles are read in parallel (the first one on this thread).
@@ -196,7 +204,7 @@ class AppRepository(
         dev.cleanroom.launcher.Perf.span("profilesRead", t0)
         // Publishing runs on the IO thread, after the favourites and the other stores were read from disk (they are queued first).
         debugDelay()
-        scope.launch(io) { publish(reads, current) }
+        publish(reads, current)
     }
 
     /** Test hook (debuggable builds only): files/debug-load-delay holds milliseconds to wait before the first publish, to see the loading state. */
@@ -221,25 +229,37 @@ class AppRepository(
         }
         next.keys.retainAll(current)
         perProfile = next
-        installTimes.save()
-        saveWork()
         val all = next.values.flatten()
         val keys = all.mapTo(HashSet()) { it.key }
         infos.keys.retainAll(keys)
         stampByKey.keys.retainAll(keys)
+        val tr = System.nanoTime()
+        val okNow = System.currentTimeMillis()
+        // Favourites were read from disk long before this (first thing at start); wait for them if not.
+        for (i in 0 until 100) { if (favourites.state.value != null) break; Thread.sleep(10) }
+        favourites.reconcile(all, okSerials, okNow) { pkg, serial -> packageGone(pkg, serial) }
+        dev.cleanroom.launcher.Perf.span("reconcile", tr)
+        val pkgs = synchronized(touchedPkgs) { touchedPkgs.toList().also { touchedPkgs.clear() } }
+        val built = try { modelBuilder?.invoke(all) } catch (e: Exception) { null }
+        scope.launch { // main thread: evict stale icons, then publish
+            pkgs.forEach { onPackageTouched?.invoke(it) }
+            prebuilt = built?.let { Pair(all, it) }
+            _entries.value = all
+        }
+        // The dot button's assignments are reconciled on the IO thread, after its store was read.
+        scope.launch(io) { onReconciled?.invoke(all, okSerials, okNow) }
+        // Everything that only writes to disk comes after the entries were handed over.
+        installTimes.save()
+        saveWork()
         if (reads.all { it.list != null }) labelCache.retainOnly(all.mapTo(HashSet()) { it.key.component })
         labelCache.save()
         if (iconSizePx > 0 && (pkgsTouchedOrFirst())) { val snap = HashMap(stampByKey); pool.execute { sweepIcons(iconSizePx, snap) } }
-        val tr = System.nanoTime()
-        favourites.reconcile(all, okSerials, System.currentTimeMillis()) { pkg, serial -> packageGone(pkg, serial) }
-        onReconciled?.invoke(all, okSerials, System.currentTimeMillis())
-        dev.cleanroom.launcher.Perf.span("reconcile", tr)
-        val pkgs = synchronized(touchedPkgs) { touchedPkgs.toList().also { touchedPkgs.clear() } }
-        scope.launch { // main thread: evict stale icons, then publish
-            pkgs.forEach { onPackageTouched?.invoke(it) }
-            _entries.value = all
-        }
     }
+
+    /** Set by Home: builds what it derives from the entries (the app-list model) so that it is ready when they are published. */
+    @Volatile var modelBuilder: ((List<AppEntry>) -> Any?)? = null
+    /** Result of [modelBuilder] for the list last published (main thread). */
+    var prebuilt: Pair<List<AppEntry>, Any>? = null
 
     private var sweptOnce = false
     private fun pkgsTouchedOrFirst(): Boolean { val r = !sweptOnce || synchronized(touchedPkgs) { touchedPkgs.isNotEmpty() }; sweptOnce = true; return r }
@@ -272,22 +292,27 @@ class AppRepository(
      */
     fun loadQuick(favs: List<Fav>) {
         dev.cleanroom.launcher.Perf.once("quickStart")
-        val out = ArrayList<AppEntry>()
-        val stamps = HashMap<String, String>()
+        val stamps = java.util.concurrent.ConcurrentHashMap<String, String>()
+        // One query per distinct (profile, package), all at once on the pool threads.
+        val jobs = ArrayList<java.util.concurrent.Future<List<AppEntry>>>()
         for ((serial, group) in favs.groupBy { it.key.serial }) {
-            try {
-                val user = userFor(serial) ?: continue
-                val isWork = user != Process.myUserHandle()
-                val dimmed = userManager.isQuietModeEnabled(user)
-                val want = group.mapTo(HashSet()) { it.key.component }
-                val f = primed[serial]?.takeIf { System.currentTimeMillis() - it.at < 10_000 }?.future // left in place for the full load
-                val infosList = try { f?.get() } catch (e: Exception) { null }
-                    ?: group.mapNotNull { ComponentName.unflattenFromString(it.key.component)?.packageName }.distinct()
-                        .flatMap { launcherApps.getActivityList(it, user) }
-                for (info in infosList) if (info.componentName.flattenToString() in want)
-                    toEntry(info, serial, isWork, dimmed, stamps, null, remember = false)?.let(out::add)
-            } catch (e: Exception) { /* the full load decides */ }
+            val user = try { userFor(serial) } catch (e: Exception) { null } ?: continue
+            val isWork = user != Process.myUserHandle()
+            val dimmed = try { userManager.isQuietModeEnabled(user) } catch (e: Exception) { false }
+            val want = group.mapTo(HashSet()) { it.key.component }
+            for (pkg in group.mapNotNull { ComponentName.unflattenFromString(it.key.component)?.packageName }.distinct()) {
+                jobs.add(pool.submit<List<AppEntry>> {
+                    try {
+                        launcherApps.getActivityList(pkg, user).filter { it.componentName.flattenToString() in want }
+                            .mapNotNull { toEntry(it, serial, isWork, dimmed, HashMap(), null, remember = false) }
+                    } catch (e: Exception) { emptyList() } // the full load decides
+                })
+            }
         }
+        primeQueries() // queued behind the favourites' queries
+        pool.execute { labelCache.load() }
+        val out = ArrayList<AppEntry>()
+        for (j in jobs) try { out.addAll(j.get()) } catch (e: Exception) { }
         scope.launch { if (_entries.value == null) _quick.value = out }
     }
 
