@@ -110,10 +110,14 @@ class TopArea(context: Context) : FrameLayout(context) {
     /** Whether a widget is showing (content "widget" and the widget can be shown). */
     val widgetShown get() = widgetView != null
 
+    /** Whether [setContent] with [s] would change what the area shows. */
+    fun changes(s: Settings) = s.topContent != content ||
+        (s.topContent == TopContent.WIDGET && (s.topWidgetId != widgetId || s.topWidgetProvider != widgetProvider))
+
     /** Applies the settings; returns whether what the area shows changed. */
     fun setContent(s: Settings): Boolean {
         val newContent = s.topContent
-        val changed = newContent != content || (newContent == TopContent.WIDGET && (s.topWidgetId != widgetId || s.topWidgetProvider != widgetProvider))
+        val changed = changes(s)
         content = newContent; widgetId = s.topWidgetId; widgetProvider = s.topWidgetProvider
         if (!changed) return false
         removeAllViews(); clock = null; timeView = null; dateView = null; widgetView = null

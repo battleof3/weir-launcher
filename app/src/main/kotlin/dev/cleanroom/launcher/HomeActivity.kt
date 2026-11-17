@@ -31,6 +31,8 @@ import android.provider.Settings as SysSettings
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.widget.ImageView
+import androidx.core.view.drawToBitmap
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -156,10 +158,12 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private var previewMap: Map<AppId, PreviewInfo> = emptyMap()
     private var firstRunSession = false
     private var favPadAnim: ValueAnimator? = null
+    private var animActive = false; private var animTop = -1; private var animPad = -1; private var hintAnimating = false
+    private var topChangeHandled = false // applyTopContent already made the old look's picture for the layout pass that follows
     private var startedLifecycle = false
     private var holdUntil = 0L // Home was uncovered a moment ago: changes made while it was covered play now, not before
     private var pendingHome = false // favourites or top area changed while Home was covered: played when it is back (round 8, usability)
-    private var pendingTopFade = false
+    private var pendingTop = false // the top area's content changed while Home was covered: swapped in (with a ghost of the old look) when Home is back
 
     /** Home is not what the user is looking at: stopped, under the list, search or reorder screen, or just coming back. */
     private fun homeCovered() = revealedOnce && (!startedLifecycle || listShown || mode == Mode.SEARCH || reorderShown ||
@@ -174,9 +178,38 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private val flushPending = Runnable {
         if (!pendingHome || homeCovered()) return@Runnable
         pendingHome = false
-        refreshFavourites()
+        // Round 12 (T27): the favourites slide to their new place (refreshFavourites would otherwise lay them out at once and
+        // leave nothing to animate), and the top area swaps its content only now, the old look fading out as a picture.
+        if (pendingTop) { pendingTop = false; applyTopContent(settings) }
+        refreshFavourites(animate = true)
         layoutFavs(animate = true)
-        if (pendingTopFade) { pendingTopFade = false; if (topArea.visibility == View.VISIBLE) Motion.slideFadeIn(topArea, -dpi(16f).toFloat()) else topArea.alpha = 1f }
+    }
+
+    /** The top area's current look leaves as a picture (fade and a short rise). False when there is nothing to show or animations are off. */
+    private fun ghostTop(): Boolean {
+        if (!Motion.enabled(this) || topArea.visibility != View.VISIBLE || topArea.width <= 0 || topArea.height <= 0 || topArea.childCount == 0) return false
+        return try {
+            val g = ImageView(this).apply { setImageBitmap(topArea.drawToBitmap()); isClickable = false; isFocusable = false; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO; alpha = topArea.alpha }
+            homeLayer.addView(g, homeLayer.indexOfChild(topArea) + 1,
+                FrameLayout.LayoutParams(topArea.width, topArea.height, Gravity.TOP or Gravity.LEFT).apply { leftMargin = topArea.left; topMargin = topArea.top })
+            g.animate().alpha(0f).translationY(-dpi(16f).toFloat()).setDuration(Motion.EXIT).setInterpolator(Motion.decel)
+                .withEndAction { homeLayer.removeView(g) }.start()
+            true
+        } catch (e: Exception) { false }
+    }
+
+    /**
+     * Task 004 B4/D2, round 12: swaps the top area's content while Home is showing. The old look leaves as a picture, the new
+     * content fades in, and the favourites slide to their new position (layoutFavs). Nothing blocks input: these are plain
+     * view animations, and with animations off everything is instant.
+     */
+    private fun applyTopContent(s: Settings) {
+        if (topArea.changes(s) && ghostTop()) topChangeHandled = true
+        val changed = topArea.setContent(s)
+        if (changed && topArea.childCount > 0) Motion.slideFadeIn(topArea, -dpi(16f).toFloat())
+        else if (changed) topArea.alpha = 1f
+        layoutFavs(animate = true)
+        topChangeHandled = false
     }
     private lateinit var searchCtl: SearchController
     private var permCallback: ((Boolean) -> Unit)? = null
@@ -655,10 +688,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
         scrubber.leftSide = s.stripLeft
         scrubber.bothEdges = s.stripBothEdges
         dot.picker.applyStripSettings()
-        if (topArea.setContent(s) && revealedOnce) {
-            if (homeCovered()) { pendingHome = true; pendingTopFade = true; topArea.alpha = 0f }
-            else Motion.slideFadeIn(topArea, -dpi(16f).toFloat())
-        }
+        if (!revealedOnce) topArea.setContent(s)
+        else if (homeCovered()) { if (topArea.changes(s)) { pendingHome = true; pendingTop = true } }
+        else applyTopContent(s)
         scrubber.restVisible = listShown || s.stripShownOnHome
         refreshDot()
         applyInsets(animate = true)
@@ -717,7 +749,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     /** Home is revealed with the favourites' real icons (persisted from the last run); the grace time covers a failure. */
     private fun favIconsReady() = visibleFavs.all { app.icons.cached(it) != null }
 
-    private fun refreshFavourites() {
+    private fun refreshFavourites(animate: Boolean = false) {
         val byKey = (if (entriesLoaded) entries else quick ?: emptyList()).associateBy { it.key }
         visibleFavs = storedFavs.mapNotNull { byKey[it.key] }
         if (homeCovered() && visibleFavs.map { it.key } != favAdapter.items.map { it.key }) { pendingHome = true; return }
@@ -727,7 +759,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // Shown when no favourite is on Home: none saved, or all saved ones are temporarily unavailable (DECISIONS r2 #5).
         hint.setText(if (storedFavs.isEmpty()) R.string.favourites_hint else R.string.favourites_unavailable_hint)
         hint.visibility = if (favsLoaded && visibleFavs.isEmpty() && (storedFavs.isEmpty() || entriesLoaded)) View.VISIBLE else View.GONE
-        layoutFavs()
+        layoutFavs(animate)
     }
 
     private var modelEntries: List<AppEntry>? = null
@@ -795,7 +827,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val n = favAdapter.itemCount
         val limit = root.height - bars.bottom
         val content = if (n == 0) padCur + dpi(96f)
-            else (favs.layoutManager as LinearLayoutManager).findViewByPosition(n - 1)?.let { favs.top + it.bottom + dpi(8f) } ?: limit // last row not on screen: the list fills it
+            else (favs.layoutManager as LinearLayoutManager).findViewByPosition(n - 1)?.let { favs.top + favs.translationY.toInt() + it.bottom + dpi(8f) } ?: limit // last row not on screen: the list fills it
         homeScrim.contentBottom = content.coerceAtMost(limit)
     }
 
@@ -826,13 +858,14 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val topTarget = want.coerceIn(0, maxTop.coerceAtLeast(0))
         // While the notification hint card is shown, the favourites' scroll area starts below it: no row lies under the card.
         val cardTop = usableTop + topTarget + dpi(12f)
-        (notifHint.layoutParams as FrameLayout.LayoutParams).topMargin = cardTop
         val cardBottom = if (notifHint.visibility == View.VISIBLE) cardTop + (if (notifHint.height > 0) notifHint.height else dpi(64f)) + dpi(8f) else usableTop
         val padTarget = max(usableTop + topTarget, cardBottom)
-        favPadAnim?.cancel()
         val atTop = !favs.canScrollVertically(-1)
+        val cardLp = notifHint.layoutParams as FrameLayout.LayoutParams
         fun place(top: Int, pad: Int) {
             topCur = top; padCur = pad
+            val m = usableTop + top + dpi(12f)
+            if (cardLp.topMargin != m) { cardLp.topMargin = m; notifHint.requestLayout() }
             val lp = topArea.layoutParams as FrameLayout.LayoutParams
             if (lp.height != top || lp.topMargin != usableTop || lp.leftMargin != sideL || lp.rightMargin != sideR) {
                 lp.height = top; lp.topMargin = usableTop; lp.leftMargin = sideL; lp.rightMargin = sideR
@@ -844,23 +877,63 @@ class HomeActivity : ComponentActivity(), SearchHost {
             updateScrim()
             if (atTop) favs.scrollToPosition(0)
         }
-        if (animate && topCur >= 0 && (topCur != topTarget || padCur != padTarget) && favs.isAttachedToWindow &&
-            lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
-            val t0 = topCur; val p0 = padCur
-            favPadAnim = ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = Motion.ENTER; interpolator = Motion.spring
-                addUpdateListener { f -> val k = f.animatedValue as Float; place((t0 + (topTarget - t0) * k).toInt().coerceAtLeast(0), (p0 + (padTarget - p0) * k).toInt()) }
-                addListener(object : android.animation.AnimatorListenerAdapter() {
-                    private var cancelled = false
-                    override fun onAnimationCancel(a: android.animation.Animator) { cancelled = true }
-                    override fun onAnimationEnd(a: android.animation.Animator) { if (!cancelled) place(topTarget, padTarget) }
+        // Round 12 (T27/D2): the new layout is applied at once (one layout pass) and the favourites, the hint card and the
+        // empty-state hint are shifted back by the difference with translationY, which then runs to 0: a slide that costs the
+        // render thread only, so no frame of it can be late because of a layout pass. The top area's old look leaves as a
+        // picture (ghostTop) and the new one fades in.
+        val running = animActive
+        if (!(running && topTarget == animTop && padTarget == animPad)) {
+            val offFav0 = if (topCur >= 0) (padCur + favs.translationY - padTarget) else 0f
+            val offCard0 = if (topCur >= 0) (cardLp.topMargin + notifHint.translationY - (usableTop + topTarget + dpi(12f))) else 0f
+            val t0 = topCur
+            favPadAnim?.cancel(); favPadAnim = null; animActive = false
+            val can = animate && topCur >= 0 && (offFav0 != 0f || offCard0 != 0f || t0 != topTarget) && favs.isAttachedToWindow &&
+                lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && Motion.enabled(this)
+            if (can) {
+                if (topChangeHandled) topChangeHandled = false
+                else if (t0 != topTarget && t0 > 0 && ghostTop() && topTarget > 0) Motion.slideFadeIn(topArea, -dpi(16f).toFloat())
+                place(topTarget, padTarget)
+                animTop = topTarget; animPad = padTarget
+                favs.translationY = offFav0; notifHint.translationY = offCard0
+                animActive = true
+                val anim = ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = Motion.ENTER; interpolator = Motion.spring
+                    addUpdateListener { f ->
+                        val k = 1f - (f.animatedValue as Float)
+                        favs.translationY = offFav0 * k; notifHint.translationY = offCard0 * k
+                        hint.translationY = (padTarget + dpi(16f)) + offFav0 * k
+                        updateScrim()
+                    }
+                    addListener(object : android.animation.AnimatorListenerAdapter() {
+                        private var cancelled = false
+                        override fun onAnimationCancel(a: android.animation.Animator) { cancelled = true }
+                        override fun onAnimationEnd(a: android.animation.Animator) {
+                            if (!cancelled) animActive = false
+                            if (!cancelled) { favs.translationY = 0f; notifHint.translationY = 0f; hint.translationY = (padTarget + dpi(16f)).toFloat(); updateScrim() }
+                        }
+                    })
+                }
+                favPadAnim = anim
+                // The layout pass of the new state is the heavy frame; the slide's clock starts after it (pre-draw), so that frame
+                // does not eat the first part of the motion. Until then the old picture stays, held by the translations.
+                favs.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+                    override fun onPreDraw(): Boolean {
+                        favs.viewTreeObserver.removeOnPreDrawListener(this)
+                        if (favPadAnim === anim) anim.start()
+                        return true
+                    }
                 })
-                start()
+                hintAnimating = true
+            } else {
+                hintAnimating = false
+                topChangeHandled = false
+                favs.translationY = 0f; notifHint.translationY = 0f
+                place(topTarget, padTarget)
             }
-        } else place(topTarget, padTarget)
+        }
         val hintRtl = window.decorView.layoutDirection == View.LAYOUT_DIRECTION_RTL
         hint.setPadding(sideL + dpi(if (hintRtl) 16f else 28f), 0, sideR + dpi(if (hintRtl) 28f else 16f), 0)
-        hint.translationY = (padTarget + dpi(16f)).toFloat() // empty state: just below the top area (or the status bar)
+        if (!hintAnimating || !animActive) hint.translationY = (padTarget + dpi(16f)).toFloat() // empty state: just below the top area (or the status bar)
     }
 
     // ------------------------------------------------------------------ strip <-> list
