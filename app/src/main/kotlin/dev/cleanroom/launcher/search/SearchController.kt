@@ -68,6 +68,9 @@ class SearchController(
     private var webOk = false
     private var webLabel = ""
     private var requesting = false
+    private var requestStart = 0L
+    /** A request the launcher made is still waiting for its answer; one older than [REQUEST_STALE_MS] is taken as lost (nothing can be on top of a tap that arrives). */
+    private fun requestInFlight() = requesting && SystemClock.uptimeMillis() - requestStart < REQUEST_STALE_MS
 
     fun attach(adapter: SearchAdapter, panel: SearchPanel) { this.adapter = adapter; this.panel = panel }
 
@@ -143,7 +146,7 @@ class SearchController(
             if (!contacts.hasPermission()) {
                 state.deliverContacts(gen, SectionData(q, emptyList(), permissionMissing = true)); render()
                 // C07.4: the first time a search could show contacts the launcher asks, once, on its own.
-                if (!app.settings.contactsPermissionAsked && !requesting) {
+                if (!app.settings.contactsPermissionAsked && !requestInFlight()) {
                     app.settings.contactsPermissionAsked = true
                     askPermission(Manifest.permission.READ_CONTACTS) { granted -> if (granted) refresh(lastText) }
                 }
@@ -271,21 +274,29 @@ class SearchController(
     /**
      * C07.3: places the call directly. The call permission is asked on the first tap (search stays open); denied: the
      * dialer with the number filled in; refused permanently: the dialer without asking.
+     *
+     * Round 12 (T52): the request is made in the tap itself. It used to wait for the number lookup (a provider query on a
+     * worker thread, 0.2-0.7 s on a loaded device), so the first tap showed nothing for a while and a second tap met a
+     * "request in flight" state. Now the lookup runs after the answer. A tap is never dropped for a state that cannot be true:
+     * the only tap that is ignored is one that arrives while the system dialog this same button asked for is still coming up.
      */
-    override fun onCall(h: ContactHit, v: View) = withNumber(h) { n ->
-        val tel = Uri.fromParts("tel", n, null)
-        fun dial() = startQuiet(Intent(Intent.ACTION_DIAL, tel))
-        fun place() {
-            try { ctx.startActivity(Intent(Intent.ACTION_CALL, tel).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); host.opened(false) }
-            catch (e: SecurityException) { dial() } catch (e: Exception) { toast(R.string.action_failed) }
-        }
+    override fun onCall(h: ContactHit, v: View) {
         val perm = Manifest.permission.CALL_PHONE
         when {
-            hasPermission(perm) -> place()
-            PermissionRules.permanentlyRefused(PermissionRules.asked(prefs, perm), activity.shouldShowRequestPermissionRationale(perm)) -> dial()
-            requesting -> Unit
-            else -> askPermission(perm) { granted -> if (granted) place() else dial() }
+            hasPermission(perm) -> withNumber(h) { placeCall(it) }
+            PermissionRules.permanentlyRefused(PermissionRules.asked(prefs, perm), activity.shouldShowRequestPermissionRationale(perm)) ->
+                withNumber(h) { dialNumber(it) }
+            requestInFlight() -> Unit
+            else -> askPermission(perm) { granted -> withNumber(h) { n -> if (granted) placeCall(n) else dialNumber(n) } }
         }
+    }
+
+    private fun dialNumber(n: String) = startQuiet(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", n, null)))
+
+    private fun placeCall(n: String) {
+        val tel = Uri.fromParts("tel", n, null)
+        try { ctx.startActivity(Intent(Intent.ACTION_CALL, tel).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); host.opened(false) }
+        catch (e: SecurityException) { dialNumber(n) } catch (e: Exception) { toast(R.string.action_failed) }
     }
 
     override fun onMessage(h: ContactHit, v: View) = withNumber(h) { n ->
@@ -298,7 +309,7 @@ class SearchController(
 
     private fun withNumber(h: ContactHit, use: (String) -> Unit) {
         activity.lifecycleScope.launch {
-            val list = withContext(Dispatchers.IO) { contacts.numbers(h.id, h.isWork) }
+            val list = try { withContext(Dispatchers.IO) { contacts.numbers(h.id, h.isWork) } } catch (e: Exception) { emptyList() }
             when (val c = PhoneChoice.of(list)) {
                 is PhoneChoice.Use -> use(c.number)
                 is PhoneChoice.Pick -> AlertDialog.Builder(activity).setTitle(R.string.search_pick_number)
@@ -336,6 +347,7 @@ class SearchController(
     private fun askPermission(perm: String, onResult: (Boolean) -> Unit) {
         requesting = true
         val t0 = SystemClock.uptimeMillis()
+        requestStart = t0
         host.requestPermission(perm) { granted ->
             requesting = false
             if (granted) PermissionRules.clearAsked(prefs, perm) else PermissionRules.markAsked(prefs, perm)
@@ -349,7 +361,7 @@ class SearchController(
     /** Tap on a permission row (§2.2, §4.2): the system dialog, or at once the launcher's App info after a permanent refusal. */
     override fun onPermission(s: Section) {
         val perm = if (s == Section.CONTACTS) Manifest.permission.READ_CONTACTS else Manifest.permission.READ_SMS
-        if (requesting) return
+        if (requestInFlight()) return
         // Remembered as refused permanently: the platform answers at once without a dialog, and the same tap goes to App info
         // (the answer is recognised by its speed). If the platform state was reset from outside, the dialog simply shows.
         askPermission(perm) { granted ->
@@ -378,5 +390,6 @@ class SearchController(
     private companion object {
         const val DEBOUNCE_MS = 150L
         const val INSTANT_MS = 700L
+        const val REQUEST_STALE_MS = 8000L
     }
 }
