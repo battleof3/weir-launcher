@@ -24,6 +24,34 @@ class DotShortcuts(context: Context) {
             ?.sortedBy { it.rank }
     } catch (e: Exception) { null }
 
+    /**
+     * Which of [apps] (package to user serial) have at least one shortcut the launcher can offer, as keys "serial/package"
+     * (see [key]); one query per user for all packages at once, falling back to a query per package when the service
+     * refuses the broad one. Null when no query worked at all (the launcher is not the default home app).
+     */
+    fun withShortcuts(apps: Collection<Pair<String, Long>>): Set<String>? {
+        val out = HashSet<String>()
+        var worked = false
+        for ((serial, pkgs) in apps.groupBy({ it.second }, { it.first })) {
+            val user = try { um.getUserForSerialNumber(serial) } catch (e: Exception) { null } ?: continue
+            val all = try {
+                la.getShortcuts(LauncherApps.ShortcutQuery().setQueryFlags(flags), user)
+            } catch (e: Exception) { null }
+            if (all != null) {
+                worked = true
+                val wanted = pkgs.toHashSet()
+                for (si in all) if (si.isEnabled && si.`package` in wanted) out.add(key(si.`package`, serial))
+            } else for (pkg in pkgs.distinct()) {
+                val l = list(pkg, serial) ?: continue
+                worked = true
+                if (l.isNotEmpty()) out.add(key(pkg, serial))
+            }
+        }
+        return if (worked) out else null
+    }
+
+    fun key(pkg: String, serial: Long) = "$serial/$pkg"
+
     fun find(pkg: String, id: String, serial: Long): ShortcutInfo? = try {
         val user = um.getUserForSerialNumber(serial)
         if (user == null) null else la.getShortcuts(

@@ -233,6 +233,7 @@ class ScrubberView(context: Context) : View(context) {
 
     private fun glyph(i: StripItem) = when (i) {
         StripItem.Favourites -> "★"
+        StripItem.Actions -> "◆"
         StripItem.More -> "…"
         is StripItem.Letter -> i.letter
     }
@@ -259,7 +260,7 @@ class ScrubberView(context: Context) : View(context) {
             val x = ex + towardCentre * (restOffset + 2.4f * restSizePx * w)
             val isSel = touching && i == selected
             val isHigh = !touching && i == highlightIndex
-            paint.textSize = restSizePx * scale * (if (items[i] === StripItem.Favourites) 0.85f else 1f)
+            paint.textSize = restSizePx * scale * (if (items[i] === StripItem.Favourites || items[i] === StripItem.Actions) 0.85f else 1f)
             paint.typeface = if (isSel || isHigh) bold else regular
             val base = when {
                 isSel -> Color.WHITE

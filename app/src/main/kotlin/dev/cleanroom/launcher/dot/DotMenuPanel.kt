@@ -17,6 +17,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import dev.cleanroom.launcher.R
+import dev.cleanroom.launcher.ui.Motion
 import dev.cleanroom.launcher.ui.dp
 import dev.cleanroom.launcher.ui.dpi
 import kotlin.math.abs
@@ -44,14 +45,19 @@ class DotMenuPanel(
     private var spotHeight = 0
     private val scroll = MaxHeightScroll(context)
     private val rows = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-    val isOpen get() = visibility == View.VISIBLE
+    private var gen = 0
+    private var closing = false
+    /** Open and not on its way out: a closing menu passes touches through and counts as closed. */
+    val isOpen get() = visibility == View.VISIBLE && !closing
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean = if (closing) false else super.dispatchTouchEvent(ev)
 
     init {
         visibility = View.GONE
         setBackgroundColor(0x80000000.toInt())
         isClickable = true
         setOnClickListener { close() }
-        sheet.onDismiss = { close() }
+        sheet.onDismiss = { close(animate = false) }
         sheet.isClickable = true
         addView(sheet, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
     }
@@ -73,23 +79,42 @@ class DotMenuPanel(
         rows.removeAllViews()
         for (g in Gesture.entries) rows.addView(row(g, assignments[g]?.action))
         rows.addView(plainRow(R.string.dot_change_icon, R.drawable.ic_sym_star) { onChangeIcon() })
-        rows.addView(plainRow(R.string.dot_open_launcher_settings, R.drawable.ic_settings) { close(notify = false); onOpenSettings() })
-        rows.addView(plainRow(R.string.dot_hide_button, R.drawable.ic_dot_unset) { close(notify = false); onHideButton() })
+        rows.addView(plainRow(R.string.dot_open_launcher_settings, R.drawable.ic_settings) { close(notify = false, animate = false); onOpenSettings() })
+        rows.addView(plainRow(R.string.dot_hide_button, R.drawable.ic_dot_unset) { close(notify = false, animate = false); onHideButton() })
         (rows.parent as? ViewGroup)?.removeView(rows)
         scroll.removeAllViews(); scroll.addView(rows)
         scroll.scrollTo(0, 0)
         sheet.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         sheet.scroll = scroll
+        gen++; closing = false
         visibility = View.VISIBLE
-        alpha = 0f
-        animate().cancel(); animate().alpha(1f).setDuration(120).start()
+        // The scrim fades, the sheet rises a short way with a little overshoot (D2); touches act from the first frame.
+        animate().cancel(); sheet.animate().cancel()
+        if (Motion.enabled(context)) {
+            alpha = 0f
+            animate().alpha(1f).setDuration(Motion.FAST).start()
+            Motion.slideFadeIn(sheet, dp(72f))
+        } else { alpha = 1f; sheet.alpha = 1f }
     }
 
-    fun close(notify: Boolean = true) {
-        if (!isOpen) return
-        animate().cancel()
-        visibility = View.GONE
+    /** [animate] false: gone at once (hand-over to another panel, Home button). */
+    fun close(notify: Boolean = true, animate: Boolean = true) {
+        if (!isOpen) { if (!animate && closing) finishClose(++gen); return }
+        val g = ++gen
         if (notify) onClosed()
+        if (!animate || !Motion.enabled(context)) { finishClose(g); return }
+        closing = true
+        animate().cancel()
+        animate().alpha(0f).setDuration(Motion.EXIT).start()
+        Motion.slideFadeOut(sheet, dp(48f)) { finishClose(g) }
+    }
+
+    private fun finishClose(g: Int) {
+        if (g != gen) return // reopened meanwhile
+        animate().cancel(); sheet.animate().cancel()
+        closing = false
+        visibility = View.GONE
+        alpha = 1f; sheet.alpha = 1f; sheet.translationY = 0f
     }
 
     private fun header() = LinearLayout(context).apply {

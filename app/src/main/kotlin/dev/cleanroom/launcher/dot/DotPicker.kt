@@ -28,8 +28,13 @@ import androidx.recyclerview.widget.RecyclerView
 import dev.cleanroom.launcher.LauncherApp
 import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.model.AppEntry
+import dev.cleanroom.launcher.list.StripItem
+import dev.cleanroom.launcher.ui.Motion
+import dev.cleanroom.launcher.ui.ScrubberView
+import dev.cleanroom.launcher.ui.UiScale
 import dev.cleanroom.launcher.ui.dp
 import dev.cleanroom.launcher.ui.dpi
+import dev.cleanroom.launcher.ui.sdpi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -75,7 +80,8 @@ object DotBuiltins {
 
 /**
  * The full-screen action picker (spec 05 §9): remove option (when something is assigned), built-in actions, then all
- * apps in the app list's order. An app row expands to its shortcuts. A search field filters by name with search's matching.
+ * apps in the app list's order. An app row with shortcuts expands to them (task 004 A2). A search field filters by name
+ * with search's matching. A letter strip (task 004 A1) scrolls the list; releasing it never assigns anything.
  */
 @SuppressLint("ViewConstructor")
 class DotPicker(context: Context, private val app: LauncherApp, private val shortcuts: DotShortcuts) : FrameLayout(context) {
@@ -105,10 +111,21 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
     private val expanded = HashSet<String>()
     private val shortcutRows = HashMap<String, List<Item>>() // by app key id; Note rows for none / unavailable
     private var items: List<Item> = emptyList()
+    /** "serial/package" of the apps known to offer shortcuts; kept between visits so rows never wait for the answer (A2). */
+    private val withShortcuts = HashSet<String>()
+    private var shortcutsAnswered = false
+    private var openGen = 0
+    private var closing = false
+    /** Letters of the strip after its top marker (apps in the picker, in list order). */
+    private var stripLetters: List<String> = emptyList()
+    private var scrubbing = false
 
     private val title = TextView(context)
     private val field = EditText(context)
     private val list = RecyclerView(context).apply { defaultFocusHighlightEnabled = false }
+    private val scrubber = ScrubberView(context)
+    private var stripLeft = false
+    private var stripBoth = true
     private val back = ImageView(context)
     private var insetTop = 0
     private var insetBottom = 0
@@ -155,21 +172,48 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         list.adapter = Adapter()
         list.itemAnimator = null
         list.clipToPadding = false
-        col.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        val host = FrameLayout(context)
+        host.addView(list, LayoutParams(-1, -1))
+        scrubber.visibility = View.GONE
+        scrubber.listener = object : ScrubberView.Listener {
+            override fun onScrubStart(index: Int) { scrubbing = true; list.stopScroll(); scrubTo(index) }
+            override fun onScrubSelect(index: Int) = scrubTo(index)
+            override fun onScrubEnd(index: Int) { scrubbing = false; scrubber.highlightIndex = index } // only scrolls: never assigns
+        }
+        host.addView(scrubber, LayoutParams(-1, -1))
+        list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) { if (!scrubbing) scrubber.highlightIndex = sectionAtTop() }
+        })
+        col.addView(host, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         addView(col, LayoutParams(-1, -1))
     }
 
     fun setInsets(l: Int, t: Int, r: Int, b: Int) {
         insetL = l; insetTop = t; insetR = r; insetBottom = b
         (getChildAt(0) as View).setPadding(l, t, r, 0)
-        list.setPadding(0, 0, 0, b)
+        scrubber.insetBottom = b
+        padList()
     }
 
-    val isOpen get() = visibility == View.VISIBLE
+    /** Rows leave room for the strip on its edge (04 B1) and a smaller margin on the other edge when both edges work. */
+    private fun padList() {
+        val strip = scrubber.visibility == View.VISIBLE
+        val own = if (strip) scrubber.touchWidth + dpi(4f) else 0
+        val other = if (strip && stripBoth) dpi(44f) else 0
+        list.setPadding(if (stripLeft) own else other, 0, if (stripLeft) other else own, insetBottom)
+    }
+
+    /** True while the picker is shown and not on its way out: a closing picker no longer takes touches or counts as open. */
+    val isOpen get() = visibility == View.VISIBLE && !closing
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean = if (closing) false else super.dispatchTouchEvent(ev)
 
     /** [tip]: the picker was opened by tapping the unassigned button: it also says how to reach the options menu (003 A05.1). */
     fun open(g: Gesture, cur: DotAction?, ordered: List<AppEntry>, tip: Boolean = false) {
         gesture = g; current = cur; apps = ordered; showTip = tip
+        val gen = ++openGen; closing = false
+        app.settings.state.value?.let { stripLeft = it.stripLeft; stripBoth = it.stripBothEdges }
+        scrubber.leftSide = stripLeft; scrubber.bothEdges = stripBoth
         expanded.clear(); shortcutRows.clear()
         // Nothing of an earlier visit may survive: rows are rebound from scratch (QA r5 S1: stale "Current" marks).
         items = emptyList(); sigs = emptyList(); list.adapter?.notifyDataSetChanged()
@@ -178,18 +222,75 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         rebuild()
         list.scrollToPosition(0)
         visibility = View.VISIBLE
-        alpha = 0f
-        animate().cancel(); animate().alpha(1f).setDuration(120).start()
+        // Short slide and fade with a little overshoot; the picker takes touches from the first frame (D2).
+        Motion.slideFadeIn(this, dp(40f))
+        refreshShortcutFlags(gen)
     }
 
-    fun close() {
-        if (!isOpen) return
-        animate().cancel()
-        visibility = View.GONE
+    /** [animate] false: gone at once (Home button, hand-over to another panel). A touch during the exit passes through. */
+    fun close(animate: Boolean = true) {
+        if (visibility != View.VISIBLE || closing) { if (!animate && closing) finishClose(++openGen); return }
         hideKeyboard()
+        val gen = ++openGen
+        if (!animate) { animate().cancel(); finishClose(gen); return }
+        closing = true
+        Motion.slideFadeOut(this, dp(24f)) { finishClose(gen) }
     }
+
+    private fun finishClose(gen: Int) {
+        if (gen != openGen) return // reopened meanwhile
+        animate().cancel()
+        closing = false
+        visibility = View.GONE
+        alpha = 1f; translationY = 0f
+    }
+
+    /** One background pass per visit; the previous answer is used meanwhile so the expand controls do not flicker in late. */
+    private fun refreshShortcutFlags(gen: Int) {
+        val pairs = apps.map { it.packageName to it.key.serial }
+        app.scope.launch {
+            val found = withContext(Dispatchers.IO) { shortcuts.withShortcuts(pairs) }
+            if (gen != openGen || found == null) return@launch
+            val changed = !shortcutsAnswered || found != withShortcuts
+            shortcutsAnswered = true
+            if (changed) { withShortcuts.clear(); withShortcuts.addAll(found); if (isOpen) rebuild() }
+        }
+    }
+
+    private fun hasShortcuts(e: AppEntry) = shortcuts.key(e.packageName, e.key.serial) in withShortcuts
 
     fun updateApps(ordered: List<AppEntry>) { if (isOpen) { apps = ordered; rebuild() } }
+
+    // ---- letter strip (task 004 A1)
+
+    private fun letterOf(e: AppEntry) = e.norm.indexLetter.toString()
+
+    /** Top marker = the head of the picker (built-in actions); then one item per letter that has an app. Hidden while the search field has text. */
+    private fun updateStrip(filtering: Boolean) {
+        val letters = if (filtering) emptyList() else apps.map { letterOf(it) }.distinct()
+        stripLetters = letters
+        val show = letters.isNotEmpty()
+        scrubber.items = listOf<StripItem>(StripItem.Actions) + letters.map { StripItem.Letter(it) }
+        val vis = if (show) View.VISIBLE else View.GONE
+        if (scrubber.visibility != vis) { scrubber.visibility = vis; padList() }
+    }
+
+    private fun scrubTo(index: Int) {
+        val lm = list.layoutManager as LinearLayoutManager
+        if (index <= 0) { lm.scrollToPositionWithOffset(0, 0); return }
+        val letter = stripLetters.getOrNull(index - 1) ?: return
+        val pos = items.indexOfFirst { it is Item.App && letterOf(it.entry) == letter }
+        if (pos >= 0) lm.scrollToPositionWithOffset(pos, 0)
+    }
+
+    /** Strip index of the section at the top of the list, for the resting highlight. */
+    private fun sectionAtTop(): Int {
+        var i = (list.layoutManager as LinearLayoutManager).findFirstVisibleItemPosition()
+        if (i < 0) return 0
+        while (i > 0 && (items.getOrNull(i) is Item.Shortcut || items.getOrNull(i) is Item.Note)) i-- // belongs to the app above
+        val a = items.getOrNull(i) as? Item.App ?: return 0
+        return stripLetters.indexOf(letterOf(a.entry)) + 1
+    }
 
     fun hideKeyboard() {
         context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(windowToken, 0)
@@ -219,11 +320,12 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
             }
         }
         applyItems(out)
+        updateStrip(text.isNotEmpty())
     }
 
     /** What a row shows besides its key, so that the diff rebinds exactly the rows whose look changed. */
     private fun sig(i: Item): String = when (i) {
-        is Item.App -> i.key + (i.entry.key.id in expanded) + isCurrent(i)
+        is Item.App -> i.key + (i.entry.key.id in expanded) + isCurrent(i) + hasShortcuts(i.entry)
         is Item.Shortcut -> i.key + (i.icon != null) + isCurrent(i)
         is Item.Builtin -> i.key + isCurrent(i)
         else -> i.key
@@ -314,15 +416,15 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
             val v = when (viewType) {
                 0 -> TextView(context).apply {
-                    textSize = 13f; setTextColor(context.getColor(R.color.accent)); isAllCaps = true; textDirection = View.TEXT_DIRECTION_LOCALE
+                    textSize = 13f * UiScale.factor; setTextColor(context.getColor(R.color.accent)); isAllCaps = true; textDirection = View.TEXT_DIRECTION_LOCALE
                     setPadding(dpi(24f), dpi(16f), dpi(24f), dpi(4f))
                 }
                 1 -> TextView(context).apply {
-                    textSize = 13f; setTextColor(context.getColor(R.color.on_surface_dim))
+                    textSize = 13f * UiScale.factor; setTextColor(context.getColor(R.color.on_surface_dim))
                     setPaddingRelative(dpi(88f), dpi(4f), dpi(24f), dpi(8f)); textDirection = View.TEXT_DIRECTION_LOCALE
                 }
                 3 -> TextView(context).apply {
-                    textSize = 14f; setTextColor(Color.WHITE); setText(R.string.dot_picker_tip); textDirection = View.TEXT_DIRECTION_LOCALE
+                    textSize = 14f * UiScale.factor; setTextColor(Color.WHITE); setText(R.string.dot_picker_tip); textDirection = View.TEXT_DIRECTION_LOCALE
                     setPadding(dpi(24f), dpi(12f), dpi(24f), dpi(12f))
                     background = GradientDrawable().apply { setColor(0x1FFFFFFF); cornerRadius = context.dp(12f) }
                 }
@@ -353,7 +455,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
                     val c = current
                     (h.itemView as Row).bind(
                         bmp, 0, e.label, c is DotAction.App && c.component == e.key.component && c.serial == e.key.serial,
-                        0, true, e.key.id in expanded, { toggle(e) }, DotResolver.workLabel(context, e.label, e.isWork),
+                        0, hasShortcuts(e), e.key.id in expanded, { toggle(e) }, DotResolver.workLabel(context, e.label, e.isWork),
                     ) { onChoose(DotAction.App(e.key.component, e.key.serial)) }
                 }
                 is Item.Shortcut -> {
@@ -380,21 +482,21 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
 
         init {
             orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dpi(56f)
+            minimumHeight = sdpi(56f)
             setBackgroundResource(android.R.drawable.list_selector_background)
-            addView(icon, LayoutParams(dpi(36f), dpi(36f)))
-            name.apply { textDirection = View.TEXT_DIRECTION_LOCALE; textSize = 16f; setTextColor(Color.WHITE); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-            subText.apply { textDirection = View.TEXT_DIRECTION_LOCALE; textSize = 12f; setTextColor(context.getColor(R.color.on_surface_dim)); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+            addView(icon, LayoutParams(sdpi(36f), sdpi(36f)))
+            name.apply { textDirection = View.TEXT_DIRECTION_LOCALE; textSize = 16f * UiScale.factor; setTextColor(Color.WHITE); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+            subText.apply { textDirection = View.TEXT_DIRECTION_LOCALE; textSize = 12f * UiScale.factor; setTextColor(context.getColor(R.color.on_surface_dim)); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
             val names = LinearLayout(context).apply { orientation = VERTICAL; setPaddingRelative(dpi(16f), 0, dpi(8f), 0); addView(name); addView(subText) }
             addView(names, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            mark.apply { textSize = 12f; setTextColor(context.getColor(R.color.accent)); setText(R.string.dot_picker_current) }
+            mark.apply { textSize = 12f * UiScale.factor; setTextColor(context.getColor(R.color.accent)); setText(R.string.dot_picker_current) }
             addView(mark)
             chevron.apply {
                 setImageResource(R.drawable.ic_dot_chevron)
                 setPadding(dpi(12f), dpi(12f), dpi(12f), dpi(12f))
                 contentDescription = context.getString(R.string.dot_picker_expand)
             }
-            addView(chevron, LayoutParams(dpi(48f), dpi(48f)).apply { marginStart = dpi(4f) })
+            addView(chevron, LayoutParams(sdpi(48f), sdpi(48f)).apply { marginStart = dpi(4f) })
         }
 
         fun bind(

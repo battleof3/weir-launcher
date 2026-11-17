@@ -51,6 +51,8 @@ class ListModel(val rows: List<Row>, val sections: List<Section>, val extraRow: 
 
 sealed interface StripItem {
     data object Favourites : StripItem
+    /** Top marker of the dot button's action picker: the built-in actions at its head (task 004 A1). */
+    data object Actions : StripItem
     data class Letter(val letter: String) : StripItem
     data object More : StripItem
 }

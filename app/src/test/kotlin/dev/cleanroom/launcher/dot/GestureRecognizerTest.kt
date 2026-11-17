@@ -156,8 +156,6 @@ class GestureRecognizerTest {
     @Test fun earlyLongPressDecidedOnRelease() { // criterion 17
         assign(Gesture.TAP, Gesture.LONG_PRESS)
         down(); env.advance(220); r.onUp(0f, 0f, 0f)
-        assertEquals(listOf("tick", "halo:soft", "preview:long_press"), out.log) // the flash is seen first
-        env.advance(DotTiming.EARLY_RUN_DELAY_MS)
         assertEquals(listOf("tick", "halo:soft", "preview:long_press", "run:long_press"), out.log)
         env.advance(500)
         assertEquals("preview:normal", out.log.last())
@@ -201,61 +199,45 @@ class GestureRecognizerTest {
         assertEquals(listOf("run:swipe_up"), out.runs())
     }
 
-    @Test fun movingAfterRegistrationWithinFarDistanceStaysALongPress() { // criterion 21 as amended (T18)
+    @Test fun movingAfterRegistrationStaysALongPress() { // criterion 21
         assign(Gesture.LONG_PRESS, Gesture.SWIPE_RIGHT)
         down(); env.advance(400)
-        r.onMove(40f, 0f); env.advance(300) // far distance is 5 slops = 50
+        r.onMove(40f, 0f); env.advance(300)
         r.onUp(40f, 0f, 3000f)
         assertEquals(listOf("run:long_press"), out.runs())
     }
 
-    @Test fun movingAfterRegistrationWithinFarDistanceStillOpensMenuAtThreshold() {
-        assign(Gesture.LONG_PRESS)
-        down(); env.advance(400); r.onMove(30f, 30f); env.advance(1000)
+    @Test fun t4SlidingFarUpAfterRegistrationRunsLongPressNotSwipeUp() {
+        assign(Gesture.LONG_PRESS, Gesture.SWIPE_UP)
+        down(); env.advance(400)
+        r.onMove(0f, -300f); env.advance(200)
+        r.onUp(0f, -300f, 5000f)
+        assertEquals(listOf("run:long_press"), out.runs())
+        assertTrue("menu" !in out.log)
+    }
+
+    @Test fun t5SlidingFarAwayStillOpensMenuAtThreshold() {
+        assign(Gesture.LONG_PRESS, Gesture.SWIPE_UP)
+        down(); env.advance(400); r.onMove(0f, -400f)
+        env.advance(899); assertTrue("menu" !in out.log)
+        env.advance(2)
         assertTrue("menu" in out.log)
-    }
-
-    @Test fun farDistanceIsNotSmallerThanTheCommitDistance() {
-        assertTrue(DotTiming.FAR_SLOPS >= DotTiming.COMMIT_SLOPS)
-    }
-
-    @Test fun slidingBeyondFarAfterLongPressRunsTheSwipeInstead() { // T19
-        assign(Gesture.LONG_PRESS, Gesture.SWIPE_UP)
-        down(); env.advance(400)
-        r.onMove(0f, -60f); env.advance(200)
-        r.onUp(0f, -60f, 0f)
-        assertEquals(listOf("run:swipe_up"), out.runs())
-        assertTrue("menu" !in out.log)
-    }
-
-    @Test fun slidingBeyondFarInAnUnassignedDirectionCancelsEverything() { // T20
-        assign(Gesture.LONG_PRESS, Gesture.TAP)
-        down(); env.advance(400)
-        r.onMove(-80f, 0f); env.advance(200)
-        r.onUp(-80f, 0f, 0f)
-        env.advance(2000)
+        r.onUp(0f, -400f, 0f)
         assertTrue(out.runs().isEmpty())
-        assertTrue("menu" !in out.log)
     }
 
-    @Test fun beyondFarThresholdHoldDoesNotOpenMenuAndTouchStaysASlide() {
-        assign(Gesture.LONG_PRESS, Gesture.SWIPE_UP)
-        down(); env.advance(400); r.onMove(0f, -70f); env.advance(1500)
-        assertTrue("menu" !in out.log)
-        r.onUp(0f, -70f, 0f)
-        assertEquals(listOf("run:swipe_up"), out.runs())
+    @Test fun t6ReleaseAtTwoHundredRunsLongPressAtTheReleaseWithNoWait() {
+        assign(Gesture.TAP, Gesture.LONG_PRESS)
+        down(); env.advance(200); r.onUp(0f, 0f, 0f)
+        assertEquals(listOf("run:long_press"), out.runs()) // already, without advancing the clock
     }
 
-    @Test fun previewFollowsFarDistanceAfterLongPress() { // A05.8 icon preview
+    @Test fun previewStaysLongPressIconWhileSlidingAfterRegistration() {
         assign(Gesture.LONG_PRESS, Gesture.SWIPE_UP)
         down(); env.advance(400)
+        r.onMove(0f, -200f); r.onMove(-300f, 0f)
         assertEquals("preview:long_press", out.log.last())
-        r.onMove(0f, -60f)
-        assertEquals("preview:swipe_up", out.log.last())
-        r.onMove(-80f, 0f) // unassigned direction: normal icon
-        assertEquals("preview:normal", out.log.last())
-        r.onMove(5f, 0f) // back within the far distance
-        assertEquals("preview:long_press", out.log.last())
+        assertTrue("preview:swipe_up" !in out.log)
     }
 
     // ---- late timers and late events (QA r5 criterion 16): decisions use event times
