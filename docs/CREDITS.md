@@ -53,3 +53,6 @@ No new third-party code or artwork. New original test helpers: `:a11yprobe` (deb
 No new third-party code, dependency or artwork. New original assets: 14 vector drawables for the dot button (`ic_sym_*` x10 symbols for the icon chooser, `ic_dot_flashlight`, `ic_dot_lock`, `ic_dot_work`), drawn for this project.
 New original test helpers: `:samples` flavours `webA` and `webB` (two browsers that handle the web-search action), notifier scenarios (action buttons, reply, call, progress, groups), an a11yprobe `perform` command and
 `tools/r5_coldrun.sh`, `tools/r5_rowgrowth.py`; all signed with the committed debug keystore.
+
+## Round 6
+No new third-party code, dependency or artwork. New original code: loading skeleton, snack pill, install-time store, label/icon disk caches, panel ordering helper; all signed with the committed debug keystore.

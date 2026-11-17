@@ -213,14 +213,7 @@ Dated entries for choices where the spec left room. Criterion numbers refer to t
   and `:notifier`, so each new APK installs over the previous one.
 
 ## Round 3 (r3-core)
-1. Work-profile install times (spec 01 §3/§6): the platform's `LauncherActivityInfo.firstInstallTime` returns the PERSONAL copy's
-   time for work entries (it reads the caller's package manager; cross-user `getPackageInfo` is a SecurityException for a normal
-   app; checked on the emulator against `dumpsys package`, which does have per-user times). So work entries use the time the
-   launcher first saw them (`FirstSeenStore`, `files/work-first-seen.tsv`): the install callbacks arrive while the launcher
-   runs, so that is the install time to within about a second. Entries met before their profile was first read live (first
-   run after an update, or a profile that appears with the launcher) get time 0 = not new, because nothing says when they
-   were installed. An entry missing from a live read is forgotten (reinstall counts as new). Personal entries keep the exact
-   platform time. Limitation: a work app installed while the launcher was not running counts as installed when next seen.
+1. Work-profile install times (spec 01 §3/§6): CORRECTED in round 6, see "Round 6 (core)" (FirstSeenStore and "forgotten when missing from a live read" no longer exist).
 2. Paused work profile (spec 01 §5/§7): a tap on a dimmed row launches through `LauncherApps.startMainActivity` like any row;
    the platform shows its own "Unpause work apps?" dialog. The launcher no longer calls `requestQuietModeEnabled` anywhere
    (`AppRepository.requestUnpause` deleted). Dimmed launches are not recorded in usage.
@@ -360,9 +353,9 @@ Task 003 amends specs 05, 06 and 07; where it differs from an earlier entry abov
 - Hide notification text, last-messages and the other notification switches sit together in the Notifications group of the settings screen.
 
 ### Core (r5-core)
-- A strip touch before the entries are loaded opens the list layer immediately (empty) and scrolls to the touched section
+- A strip touch before the entries are loaded opens the list layer immediately (since round 6 over a loading skeleton, not an empty list) and scrolls to the touched section
   (matched by letter, not index; letter gone: list end) when the entries arrive; a quick tap leaves the list open there.
-- Entry list is not cached on disk (stale data and live activity infos needed); load time reduced by cheaper normalisation.
+- Entry list is not cached on disk (stale data and live activity infos needed). Still true; since round 6 only labels and icons are cached (APK-stamp validated), see "Round 6 (core)".
 
 ### Dot button (r5-dot)
 1. **Quick tap after a start (QA r5 16).** Gesture timing decisions use the MotionEvent's `eventTime`, never the time the main thread
@@ -424,3 +417,32 @@ Task 003 amends specs 05, 06 and 07; where it differs from an earlier entry abov
 - Hint on contact, setting and message rows is a second text line "Press Go to open" in the accent colour; contact rows grow by one line when carrying it.
 
 DECISIONS.md edit made in place: the line 'Permission "refused permanently": an instant answer without rationale goes to app details; else the next tap does.' replaced by a pointer to the new rule. Entry 16's "optional extra app-store row ... not shown" is unchanged (the store-row setting concerns the row at the end of the apps area for no-match; with matches the row is still not shown, see T58 apps-match shot).
+
+
+## Round 6 – QA round 6 (2026-11-16)
+
+### Lead (right-to-left foundation)
+- Right-to-left convention for the whole app: every view follows the layout direction (rows, panels, headers, action rows, text aligned to the start edge, chevrons/handles at the end), EXCEPT the letter strip and the dot button, which sit on the physical screen edge named by their setting ("right"/"left" are screen directions), and swipe gestures (screen directions). Row end insets for the strip apply on the logical end side only when the strip is there (`endInsetFor`).
+
+### Core (r6-core)
+- Newness time of an entry in either profile = the platform's first install time; 0 from the platform (package not installed for the personal user) = time of the launcher's install callback / first sighting (old if met at the first live read of the profile). A witnessed install more than 60 s after the platform time, of a package new to that profile and not just removed, uses the callback time. Decisions persist (`install-times.tsv`, `InstallTimes`; replaces `FirstSeenStore`) and are dropped only when the package is gone, never on disable/enable or pause. Ties: newest first, then label, personal before work.
+- Entry labels (and normalised forms) are cached on disk per component with an APK stamp (same SDK, locales, build); icons of all entries likewise (40 MB memory cache, demand-first queue). The entry list itself is never cached (live query every start), so uninstalled/disabled apps cannot appear.
+- A strip touch before the entries are loaded shows a skeleton list (`ListSkeleton`, "Loading apps" for screen readers) and cross-fades (140 ms) to the rows at the touched section.
+- While the notification hint card shows, the favourites' scroll area starts below it (160 ms animation); the card is touch-opaque.
+- Home messages use the launcher's own pill (`HomeSnack`, 2.5 s) above the navigation area and the dot button's band instead of system toasts (search and notification panels still use system toasts).
+- Texts in rows/sheets/settings use view-start alignment and relative padding.
+
+### Dot button (r6-dot)
+- Dot assignments of a profile that no longer exists are cleared at once (reconcile gets the serials of existing profiles); the 14-day memory applies only to apps in an existing but unavailable profile. The work pause/resume action assignment is kept.
+- Icon chooser spoken labels: name, plus ", Current" only on the chosen option (the follow row too); no "not selected" wording.
+- The icon chooser keeps the button's band free of tiles, like the options menu.
+
+### Notifications (r6-notif)
+- Stable panel order: while a panel is open existing entries keep their positions when they update; a new entry goes right after its §5 predecessor (top if first); at scroll top a new top entry is brought into view, when scrolled the visible entries do not move. A fresh open uses §5.
+- The panel never covers the dot button: when the button is shown its band is added to the panel's bottom inset.
+- Dismiss on panel entries is the standard accessibility dismiss action (label "Dismiss"); "Channel settings" and "Snooze" are custom actions.
+- Panel and row preview text align to the layout start edge regardless of the text's own direction.
+
+### Search (r6-search)
+- The search field bar follows layout direction (clear control inside the field at its end, menu button beyond); text aligned to the start even for LTR text in RTL.
+- All result rows and headers use start-relative padding (one icon column for every row type); 12 dp extra bottom gap below the search field in non-gesture navigation while the keyboard is down.

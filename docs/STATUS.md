@@ -1,8 +1,47 @@
 # Status
 
-Updated 2026-11-16 (round 5: task 003 and QA round 5 fixes merged). Build: `./gradlew assembleDebug test lint` (if the wrapper cannot fetch Gradle in a
+Updated 2026-11-16 (round 6: QA round 6 fixes merged). Build: `./gradlew assembleDebug test lint` (if the wrapper cannot fetch Gradle in a
 restricted network, use an installed Gradle 8.14.3: `gradle assembleDebug test lint`). Sample apps: `:samples`; notification
 test app: `:notifier` (debug only, broadcast `dev.cleanroom.notifier.CMD`).
+
+# Round 6: QA round 6 fixes (2026-11-16)
+
+Feedback: `qa-r6-part1..4`. The lead first merged the right-to-left foundation (strip on the physical edge named by the setting, mirrored rows), then four workers on
+`work/r6-core`, `r6-dot`, `r6-notif`, `r6-search` (notes `docs/worker-notes/r6-*.md`, screenshots `docs/screenshots/r6/<worker>/`, merged-build checks `docs/screenshots/r6/merged/`).
+Merge conflict only in `AppRepository.kt` (dot's reconcile hook vs core's loader rewrite; resolved by hand). `gradle assembleDebug test lint` plus `:notifier`, `:a11yprobe`, `:samples`: pass on the merged commit.
+All APKs (app, notifier, probe, samples) are signed with the committed debug keystore.
+
+## What changed per QA r6 item
+* **Part 1 (task 001, 65 PASS)**: RTL strip on the wrong place (also in parts 2-4): fixed (foundation), rows/panels/settings mirrored; strip touch before entries loaded: skeleton list instead of a bare
+  "Launcher settings" row; entries load faster (see numbers); hint card no longer lies over / receives taps for the first favourite; "newly installed" counted the same for both profiles
+  (platform install time, decisions kept across disable/enable); 10th-favourite toast replaced by an own pill that clears the dot button; grey icons on first list opening (demand-first icon queue, disk icon cache).
+  NOT fixed / only partly: wallpaper-only time before the reveal is unchanged on an idle host (~0.55-0.9 s; improved under CPU load); smoothness on a mid-range phone is not judgeable here.
+* **Part 2 (spec 05, task 003 A)**: S1 (work assignment kept after its profile was removed) fixed and checked on the merged build (row cleared within 5 s of `pm remove-user`; unit tests); icon chooser no longer
+  covers the button's spot; chooser spoken labels uniform; keyboard hidden before the lock explanation dialog; RTL dot panels mirrored. Not changed: quick-tap loss in the start-up window (no cheap safe change; the
+  gesture code was fixed in round 5; the window is shorter only through the start-up work above).
+* **Part 3 (spec 06, task 003 B)**: panel entries: standard Dismiss plus custom Channel settings / Snooze (the workers' probe already saw custom actions on the round 5 code, QA's did not: see QUESTIONS, so the
+  change is a hedge, not a reproduced fix); panel ends above the dot button and the bar (not reproduced under the bar on our emulator: it already ended at y 2260); panel order stable while open; spoken labels
+  ("Reply to Chat", progress text once); RTL header spacing/alignment; two RecyclerView crashes in the panel (reply in RTL, arrival at the top) fixed.
+* **Part 4 (spec 07, task 003 C)**: RTL search field (clear control inside the field), all result rows follow layout direction with one icon column; gap between the field and the 3-button bar.
+  The worker did not re-run the criteria list; see "Known gaps".
+
+## Cold start before / after (this round, `tools/coldstart.sh`, interleaved base 172b040 vs merged build, same emulator, 5 runs x 2 cycles, idle host, 7 favourites, work profile + 53 sample packages)
+| build | entries loaded (ms after Home start) | favourites+dot revealed (ms) |
+|---|---|---|
+| 172b040 | 1356 / 1388 (median per cycle) | 776 / 774 |
+| merged | 645 / 618 | 877 / 776 |
+Core's own A/B (about 1,050 rows, 25 favourites, 10 runs each): idle host reveal 558 -> 589 ms, entries 1420 -> 1390 ms; with 6 busy loops reveal 1634 -> 1442 ms, entries 3614 -> 3223 ms.
+Reading: the entry list arrives about twice as fast with the smaller list and 11 % faster with the big one; the reveal (first visible favourites) is not faster on an idle host and the wallpaper-only time remains.
+The recording analyser reports strip/favourites in the same frame 0 of 10 on the merged and the core build in this setup (core's own run: 7-9 of 10); not resolved.
+
+## Final visual check of the merged build
+Hebrew app locale: Home, app list (marker column at the strip side), search (field, rows, permission rows), dot menu, notification panel (reply, auto-group, 3-button navigation): `docs/screenshots/r6/merged/rtl-*.png`,
+`3btn-rtl-*.png`. 3-button navigation: Home, search with the keyboard hidden (gap above the bar), notification panel above the dot button. S1 re-run on the merged build. Not re-run on the merged build: the
+full criteria lists of parts 2-4 (worker runs are in the notes); screen reader probe actions; 255 cold-start crash series (notif worker: 50/50 without crash on its branch).
+
+## Known gaps (round 6)
+Wallpaper-only start; quick dot taps in the first 0.2 s after Home; spec 07 criteria were not re-run by the search worker; QA's screen-reader result for custom actions could not be reproduced; the settings screen text
+alignment in RTL for English text is start-aligned only where the core worker changed it.
 
 # Round 5: QA round 5 fixes and task 003 (2026-11-16)
 
