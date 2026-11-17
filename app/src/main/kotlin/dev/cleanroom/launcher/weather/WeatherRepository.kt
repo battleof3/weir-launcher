@@ -1,25 +1,359 @@
 package dev.cleanroom.launcher.weather
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.util.Log
+import dev.cleanroom.launcher.BuildConfig
+import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.data.Settings
+import dev.cleanroom.launcher.data.WeatherWhere
+import dev.cleanroom.launcher.net.DebugKnobs
+import dev.cleanroom.launcher.net.NetGate
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+import java.util.Locale
 
 /**
  * Task 005 B: weather state, refresh schedule and storage. The display is always served from the stored response.
- * Refresh attempts happen only while Home is in front with the screen on, at most one per refresh interval (30 min floor),
- * plus one when weather is turned on and one when the place changes. Groundwork stub (lead); the weather worker implements it.
+ *
+ * Requests (B3): a refresh attempt only while Home is started and the screen is interactive, at most one per refresh interval
+ * ([WeatherSchedule], 30 minute floor), plus one when weather is turned on and one when the place (or the device-location
+ * reading, rounded) changes. Each attempt is one Open-Meteo request, plus at most one MET Norway request if that failed or had
+ * no data. No service, alarm or WorkManager: a Handler timer runs only while Home is started. All state is touched on the main
+ * thread; the network runs on Dispatchers.IO (never the app's single io executor).
+ *
+ * With weather off nothing is read, scheduled or registered at start-up. Turning it off deletes the stored data.
  */
-class WeatherRepository(private val context: Context, private val scope: CoroutineScope, private val io: CoroutineDispatcher) {
+class WeatherRepository(private val context: Context, private val scope: CoroutineScope, @Suppress("unused") private val io: CoroutineDispatcher) {
+    private val app = context.applicationContext
+    private val handler = Handler(Looper.getMainLooper())
+    private val file = File(app.filesDir, "weather.json")
+    private val fileLock = Any()
+    @Volatile private var writeAllowed = false
+
     private val _display = MutableStateFlow<WeatherDisplay?>(null)
     /** What the top area shows (null: nothing). */
     val display: StateFlow<WeatherDisplay?> = _display
 
-    fun onSettings(s: Settings) { dev.cleanroom.launcher.net.NetGate.weatherOn = s.weatherOn }
+    /** Everything stored: the last observation, MET Norway's cache, the last attempt and the last rounded device reading. */
+    private class Stored(
+        var obs: WeatherObs? = null, var met: MetNo.Cache? = null, var lastAttempt: Long = 0L,
+        var devLat: Double = Double.NaN, var devLon: Double = Double.NaN, var key: String = "",
+    ) {
+        val hasDev get() = !devLat.isNaN() && !devLon.isNaN()
+    }
+
+    private var s: Settings? = null
+    private var data = Stored()
+    private var loaded = false
+    private var started = false
+    private var inFlight = false
+    private var reading = false
+    private var lastLocationRead = 0L
+    private var gen = 0
+    private var screenReceiverOn = false
+    private var localeReceiverOn = false
+
+    private val openMeteo = OpenMeteo { DebugKnobs.endpoints() }
+    private val metNo = MetNo { DebugKnobs.endpoints() }
+
+    private val refreshTimer = Runnable { run("timer", false); scheduleNext() }
+    private val displayTimer = Runnable { publish(); scheduleDisplay() }
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) { publish(); run("screen_on", false); scheduleNext(); scheduleDisplay() }
+    }
+    private val localeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) { publish() }
+    }
+
+    init {
+        if (BuildConfig.DEBUG) DebugKnobs.onChanged = { handler.post { publish(); scheduleNext(); scheduleDisplay() } }
+    }
+
+    // ---- settings ----
+
+    fun onSettings(st: Settings) {
+        val prev = s
+        s = st
+        NetGate.weatherOn = st.weatherOn
+        if (!st.weatherOn) {
+            if (prev?.weatherOn == true) turnOff()
+            return
+        }
+        if (prev == null || !prev.weatherOn) {
+            registerLocale()
+            if (prev == null) { loadStored(); return } // start-up with weather on: read the stored data after start, Home never waits
+            // Turned on by the user: nothing stored yet; one event attempt.
+            data = Stored(key = placeKey(st)); loaded = true; writeAllowed = true
+            publish()
+            run("enabled", true)
+            if (started) { registerScreen(); scheduleNext(); scheduleDisplay() }
+        } else if (placeKey(prev) != placeKey(st)) {
+            gen++; inFlight = false
+            data = Stored(met = null, key = placeKey(st), devLat = data.devLat, devLon = data.devLon, lastAttempt = data.lastAttempt)
+            persist(); publish()
+            run("place", true)
+            scheduleNext()
+        } else if (prev.tempUnit != st.tempUnit) publish()
+    }
+
+    private fun placeKey(st: Settings) =
+        if (st.weatherWhere == WeatherWhere.DEVICE) "device" else st.weatherPlace?.let { "p:${coord(it.lat, 4)},${coord(it.lon, 4)}" } ?: "none"
+
+    private fun turnOff() {
+        gen++; inFlight = false; reading = false
+        handler.removeCallbacks(refreshTimer); handler.removeCallbacks(displayTimer)
+        unregisterScreen(); unregisterLocale()
+        data = Stored(); loaded = false
+        _display.value = null
+        writeAllowed = false
+        scope.launch(Dispatchers.IO) { synchronized(fileLock) { file.delete(); File(file.path + ".tmp").delete() } }
+        dbg("weather off: stored data deleted")
+    }
+
+    // ---- Home lifecycle ----
 
     /** Home came to the front (screen on) / left it. */
-    fun onHomeStarted() {}
-    fun onHomeStopped() {}
+    fun onHomeStarted() {
+        started = true
+        if (s?.weatherOn != true || !loaded) return
+        startedWork()
+    }
+
+    fun onHomeStopped() {
+        started = false
+        handler.removeCallbacks(refreshTimer); handler.removeCallbacks(displayTimer)
+        unregisterScreen()
+    }
+
+    private fun startedWork() {
+        registerScreen()
+        publish() // also picks up a changed unit or language
+        run("home", false)
+        scheduleNext(); scheduleDisplay()
+    }
+
+    private fun scheduleNext() {
+        handler.removeCallbacks(refreshTimer)
+        if (!started || s?.weatherOn != true || !loaded) return
+        if (!interactive()) return // the screen-on receiver restarts it
+        val interval = interval()
+        val d = (data.lastAttempt + interval - System.currentTimeMillis()).let { if (it <= 0) interval else it }
+        handler.postDelayed(refreshTimer, d)
+    }
+
+    /** Re-evaluates the display when the data turn faded and when they turn hidden (no request). */
+    private fun scheduleDisplay() {
+        handler.removeCallbacks(displayTimer)
+        val o = data.obs ?: return
+        if (!started || s?.weatherOn != true) return
+        val now = System.currentTimeMillis()
+        val next = listOf(o.fetchedAt + fresh(), o.fetchedAt + hide()).filter { it > now }.minOrNull() ?: return
+        handler.postDelayed(displayTimer, next - now + 50)
+    }
+
+    private fun interval() = WeatherSchedule.interval(BuildConfig.DEBUG, DebugKnobs.refreshOverride())
+    private fun fresh() = WeatherSchedule.fresh(BuildConfig.DEBUG, DebugKnobs.freshOverride())
+    private fun hide() = WeatherSchedule.hide(BuildConfig.DEBUG, DebugKnobs.hideOverride())
+    private fun interactive() = (app.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
+
+    private fun registerScreen() {
+        if (screenReceiverOn) return
+        androidx.core.content.ContextCompat.registerReceiver(app, screenReceiver, IntentFilter(Intent.ACTION_SCREEN_ON), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        screenReceiverOn = true
+    }
+    private fun unregisterScreen() { if (screenReceiverOn) { try { app.unregisterReceiver(screenReceiver) } catch (e: Exception) { }; screenReceiverOn = false } }
+    private fun registerLocale() {
+        if (localeReceiverOn) return
+        androidx.core.content.ContextCompat.registerReceiver(app, localeReceiver, IntentFilter(Intent.ACTION_LOCALE_CHANGED), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        localeReceiverOn = true
+    }
+    private fun unregisterLocale() { if (localeReceiverOn) { try { app.unregisterReceiver(localeReceiver) } catch (e: Exception) { }; localeReceiverOn = false } }
+
+    // ---- attempts ----
+
+    /** The one entry for every attempt reason: location first in device mode, then [attempt]. */
+    private fun run(reason: String, force: Boolean) {
+        val st = s ?: return
+        if (!st.weatherOn || !loaded || !interactive()) return
+        if (st.weatherWhere != WeatherWhere.DEVICE) { attempt(reason, force); return }
+        if (!WeatherLocation.granted(app)) return
+        val now = System.currentTimeMillis()
+        if (reading) return
+        if (data.hasDev && now - lastLocationRead < LOCATION_REUSE_MS && lastLocationRead <= now) { attempt(reason, force); return }
+        reading = true
+        val g = gen
+        WeatherLocation.read(app) { loc ->
+            reading = false
+            val st2 = s
+            if (g != gen || st2 == null || !st2.weatherOn || st2.weatherWhere != WeatherWhere.DEVICE) return@read
+            lastLocationRead = System.currentTimeMillis()
+            var f = force; var why = reason
+            if (loc != null) {
+                // Only the rounded reading is ever kept or sent (task 005 B2).
+                val la = roundForPrivacy(loc.first); val lo = roundForPrivacy(loc.second)
+                if (!data.hasDev || data.devLat != la || data.devLon != lo) {
+                    data.devLat = la; data.devLon = lo; persist()
+                    if (!f) { f = true; why = "location" }
+                }
+            }
+            attempt(why, f)
+            scheduleNext()
+        }
+    }
+
+    private fun attempt(reason: String, force: Boolean) {
+        val st = s ?: return
+        if (!st.weatherOn || !loaded || inFlight || !interactive()) return
+        val now = System.currentTimeMillis()
+        if (!force && !WeatherSchedule.due(now, data.lastAttempt, interval())) return
+        val lat: Double; val lon: Double
+        if (st.weatherWhere == WeatherWhere.DEVICE) {
+            if (!data.hasDev) return
+            lat = data.devLat; lon = data.devLon
+        } else { val p = st.weatherPlace ?: return; lat = p.lat; lon = p.lon }
+        inFlight = true
+        data.lastAttempt = now
+        data.key = placeKey(st)
+        persist()
+        dbg("attempt reason=$reason where=${st.weatherWhere} interval=${interval()}")
+        val g = gen; val cache = data.met
+        scope.launch {
+            val out = withContext(Dispatchers.IO) { fetch(lat, lon, now, cache) }
+            if (g != gen) return@launch // place changed or weather turned off meanwhile
+            inFlight = false
+            if (s?.weatherOn != true) return@launch
+            if (out != null) {
+                data.obs = out.obs; if (out.met != null) data.met = out.met
+                dbg("result ok source=${out.obs.source} tempC=${out.obs.tempC} condition=${out.obs.condition}")
+                persist(); publish(); scheduleDisplay()
+            } else dbg("result failed: showing the stored value")
+        }
+    }
+
+    private class Outcome(val obs: WeatherObs, val met: MetNo.Cache?)
+
+    /** Runs on Dispatchers.IO: the primary, then at most one request to the fallback. Never throws. */
+    private fun fetch(lat: Double, lon: Double, now: Long, cache: MetNo.Cache?): Outcome? {
+        try { openMeteo.forecast(lat, lon, now)?.let { return Outcome(it, null) } }
+        catch (e: Exception) { dbg("open-meteo failed: ${e.message}") }
+        try {
+            val r = metNo.forecast(lat, lon, now, cache)
+            return r.obs?.let { Outcome(it, r.cache) }
+        } catch (e: Exception) { dbg("met.no failed: ${e.message}") }
+        return null
+    }
+
+    // ---- display ----
+
+    /** Rebuilds [display] from the stored observation, the current unit and language. Cheap; no request. */
+    fun publish() {
+        val st = s; val o = data.obs
+        if (st == null || !st.weatherOn || o == null) { _display.value = null; return }
+        val shown = WeatherSchedule.shown(System.currentTimeMillis() - o.fetchedAt, fresh(), hide())
+        if (shown == WeatherSchedule.Shown.HIDDEN) { _display.value = null; return }
+        val locale = Locale.getDefault()
+        val f = WeatherFormat.fahrenheit(st.tempUnit, locale, platformUnit())
+        val text = WeatherFormat.text(o.tempC, f, locale)
+        val cond = app.getString(conditionName(o.condition))
+        var desc = app.getString(if (f) R.string.wx_desc_f else R.string.wx_desc_c, WeatherFormat.number(o.tempC, f, locale), cond)
+        val faded = shown == WeatherSchedule.Shown.FADED
+        if (faded) desc += ", " + app.getString(R.string.wx_stale)
+        _display.value = WeatherDisplay(text, o.condition, o.isDay, faded, desc)
+    }
+
+    private fun platformUnit(): String? = try { androidx.core.text.util.LocalePreferences.getTemperatureUnit() } catch (e: Throwable) { null }
+
+    /** For the tap card: where, when and from which service (null: nothing shown). */
+    class Info(val placeName: String?, val fetchedAt: Long, val source: WeatherSource)
+
+    fun info(): Info? {
+        val st = s ?: return null; val o = data.obs ?: return null
+        if (_display.value == null) return null
+        return Info(if (st.weatherWhere == WeatherWhere.DEVICE) null else st.weatherPlace?.name, o.fetchedAt, o.source)
+    }
+
+    // ---- storage ----
+
+    private fun loadStored() {
+        val key = s?.let { placeKey(it) } ?: ""
+        scope.launch {
+            val st = withContext(Dispatchers.IO) { synchronized(fileLock) { read() } }
+            if (s?.weatherOn != true || loaded) return@launch
+            writeAllowed = true
+            data = if (st != null && st.key == key) st else Stored(devLat = st?.devLat ?: Double.NaN, devLon = st?.devLon ?: Double.NaN, key = key)
+            loaded = true
+            publish()
+            if (started) startedWork()
+        }
+    }
+
+    private fun persist() {
+        if (!writeAllowed) return
+        val json = toJson(data).toString()
+        scope.launch(Dispatchers.IO) {
+            synchronized(fileLock) {
+                if (!writeAllowed) return@synchronized
+                try { val t = File(file.path + ".tmp"); t.writeText(json); t.renameTo(file) } catch (e: Exception) { }
+            }
+        }
+    }
+
+    private fun read(): Stored? = try {
+        if (!file.exists()) null else {
+            val j = JSONObject(file.readText())
+            val st = Stored(lastAttempt = j.optLong("last"), key = j.optString("key"))
+            j.optJSONObject("dev")?.let { st.devLat = it.getDouble("lat"); st.devLon = it.getDouble("lon") }
+            st.obs = j.optJSONObject("obs")?.let { obsFrom(it) }
+            st.met = j.optJSONObject("met")?.let { m ->
+                MetNo.Cache(m.getString("lat"), m.getString("lon"), m.getLong("expires"), m.optString("lm"), m.optJSONObject("obs")?.let { obsFrom(it) })
+            }
+            st
+        }
+    } catch (e: Exception) { null }
+
+    companion object {
+        /** A device reading younger than this is reused instead of asking the location service again. */
+        const val LOCATION_REUSE_MS = 5 * 60_000L
+
+        private fun obsTo(o: WeatherObs) = JSONObject().put("t", o.tempC).put("c", o.condition.name).put("d", o.isDay).put("at", o.fetchedAt).put("src", o.source.name)
+        private fun obsFrom(j: JSONObject) = WeatherObs(
+            j.getDouble("t"), runCatching { WeatherCondition.valueOf(j.getString("c")) }.getOrDefault(WeatherCondition.UNKNOWN),
+            j.optBoolean("d", true), j.getLong("at"), runCatching { WeatherSource.valueOf(j.getString("src")) }.getOrDefault(WeatherSource.OPEN_METEO),
+        )
+
+        private fun toJson(d: Stored): JSONObject {
+            val j = JSONObject().put("last", d.lastAttempt).put("key", d.key)
+            if (d.hasDev) j.put("dev", JSONObject().put("lat", d.devLat).put("lon", d.devLon))
+            d.obs?.let { j.put("obs", obsTo(it)) }
+            d.met?.let { m -> j.put("met", JSONObject().put("lat", m.lat).put("lon", m.lon).put("expires", m.expires).put("lm", m.lastModified).apply { m.obs?.let { put("obs", obsTo(it)) } }) }
+            return j
+        }
+
+        fun conditionName(c: WeatherCondition): Int = when (c) {
+            WeatherCondition.CLEAR -> R.string.wx_clear
+            WeatherCondition.PARTLY_CLOUDY -> R.string.wx_partly
+            WeatherCondition.CLOUDY -> R.string.wx_cloudy
+            WeatherCondition.FOG -> R.string.wx_fog
+            WeatherCondition.DRIZZLE -> R.string.wx_drizzle
+            WeatherCondition.RAIN -> R.string.wx_rain
+            WeatherCondition.SNOW -> R.string.wx_snow
+            WeatherCondition.THUNDER -> R.string.wx_thunder
+            WeatherCondition.UNKNOWN -> R.string.wx_unknown
+        }
+    }
+
+    private fun dbg(msg: String) { if (BuildConfig.DEBUG) Log.i("WeirNet", msg) }
 }

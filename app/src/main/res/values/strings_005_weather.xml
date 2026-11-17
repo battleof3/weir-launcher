@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="weather_show">Show weather</string>
+    <string name="weather_show_note">The temperature and a symbol next to the clock. The only feature that uses the internet, and only while it is on.</string>
+    <string name="weather_where">Weather location</string>
+    <string name="weather_where_place">A place you name</string>
+    <string name="weather_where_device">Device location</string>
+    <string name="weather_where_device_note">Approximate position, read only while Home is open</string>
+    <string name="weather_place">Place</string>
+    <string name="weather_place_none">Not chosen</string>
+    <string name="weather_place_title">Choose a place</string>
+    <string name="weather_place_hint">Type a place name</string>
+    <string name="weather_search_short">Type at least 2 letters</string>
+    <string name="weather_search_none">No results</string>
+    <string name="weather_search_fail">Can\'t search right now</string>
+    <string name="weather_search_busy">Searching…</string>
+    <string name="weather_unit">Temperature unit</string>
+    <string name="weather_unit_auto">Automatic</string>
+    <string name="weather_unit_c">Celsius (°C)</string>
+    <string name="weather_unit_f">Fahrenheit (°F)</string>
+    <string name="weather_unit_note">Automatic follows the system\'s temperature preference</string>
+    <string name="weather_credit_title">Weather data</string>
+    <string name="weather_credit_note">Forecasts by Open-Meteo.com, with MET Norway as a fallback. Place names from Open-Meteo.com\'s geocoding.</string>
+    <string name="weather_credit_om">Weather data by Open-Meteo.com</string>
+    <string name="weather_credit_met">Weather data from MET Norway</string>
+    <string name="weather_card_near">Near you</string>
+    <string name="weather_card_updated">Updated %1$s</string>
+    <string name="weather_card_settings">Weather settings</string>
+    <string name="weather_card_close">Close</string>
+    <string name="wx_clear">clear</string>
+    <string name="wx_partly">partly cloudy</string>
+    <string name="wx_cloudy">cloudy</string>
+    <string name="wx_fog">fog</string>
+    <string name="wx_drizzle">drizzle</string>
+    <string name="wx_rain">rain</string>
+    <string name="wx_snow">snow</string>
+    <string name="wx_thunder">thunderstorm</string>
+    <string name="wx_unknown">weather</string>
+    <string name="wx_desc_c">%1$s degrees Celsius, %2$s</string>
+    <string name="wx_desc_f">%1$s degrees Fahrenheit, %2$s</string>
+    <string name="wx_stale">not up to date</string>
+</resources>
