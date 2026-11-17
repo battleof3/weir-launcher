@@ -43,6 +43,9 @@ class ScrubberView(context: Context) : View(context) {
         }
     private var pendingItems: List<StripItem>? = null
 
+    /** Task 004 B1: the strip can also be started from the edge opposite [leftSide] (set from the settings by every host). Implemented by the home worker. */
+    var bothEdges = false
+
     var leftSide = false
         set(v) { field = v; updateExclusion(); invalidate() }
     /** Strip drawn at rest (on Home: the user setting; in the app list: always). */
