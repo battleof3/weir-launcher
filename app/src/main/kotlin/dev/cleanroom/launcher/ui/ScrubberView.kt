@@ -43,11 +43,14 @@ class ScrubberView(context: Context) : View(context) {
         }
     private var pendingItems: List<StripItem>? = null
 
-    /** Task 004 B1: the strip can also be started from the edge opposite [leftSide] (set from the settings by every host). Implemented by the home worker. */
-    var bothEdges = false
+    /** Task 004 B1: the strip can also be started from the edge opposite [leftSide] (set from the settings by every host). */
+    var bothEdges = true
+        set(v) { field = v; updateExclusion(); invalidate() }
 
     var leftSide = false
-        set(v) { field = v; updateExclusion(); invalidate() }
+        set(v) { field = v; if (!touching) drawLeft = v; updateExclusion(); invalidate() }
+    /** The edge the strip is drawn on while it is in use (the touched one); back on [leftSide] once the release has relaxed. */
+    private var drawLeft = false
     /** Strip drawn at rest (on Home: the user setting; in the app list: always). */
     var restVisible = true
         set(v) { field = v; invalidate() }
@@ -64,6 +67,9 @@ class ScrubberView(context: Context) : View(context) {
         set(v) { field = v; updateExclusion(); invalidate() }
     /** Height of the gesture-exclusion allowance the dot button uses on this edge (the strip gives way, spec 02 §1 / 05 §13). */
     var exclusionReserve = 0
+        set(v) { field = v; updateExclusion() }
+    /** The edge on which [exclusionReserve] applies (where the dot button sits). */
+    var reserveLeft = false
         set(v) { field = v; updateExclusion() }
 
     val touchWidth = dpi(72f) // about 1.5 x the 48dp minimum touch size
@@ -99,31 +105,42 @@ class ScrubberView(context: Context) : View(context) {
     }
 
     // ---- geometry
-    private fun bandTop(): Float = insetTop + 0.25f * (height - insetTop - insetBottom)
+    // Task 004 B2: the band keeps its bottom (above the navigation area and the dot button) and its top moves down:
+    // the band is 75% of the earlier one (which started at a quarter of the usable height), so items sit closer together.
+    private fun oldBandTop(): Float = insetTop + 0.25f * (height - insetTop - insetBottom)
     private fun bandBottom(): Float = height - insetBottom - extraBottom - dp(24f)
+    private fun bandTop(): Float { val o = oldBandTop(); return o + (1f - BAND_SHARE) * (bandBottom() - o) }
     private fun slot(): Float = (bandBottom() - bandTop()) / items.size
-    private fun edgeX(): Float = if (leftSide) 0f else width.toFloat()
-    private val towardCentre get() = if (leftSide) 1f else -1f
+    private fun edgeX(left: Boolean): Float = if (left) 0f else width.toFloat()
 
-    fun hits(x: Float, y: Float): Boolean {
-        val inX = if (leftSide) x <= touchWidth else x >= width - touchWidth
-        return inX && y >= bandTop() - slot() / 2 && y <= minOf(bandBottom() + slot() / 2, height - insetBottom - extraBottom.toFloat())
+    /** The edge whose touch area contains [x], or null: the strip's own edge, and the other one while [bothEdges] is on. */
+    private fun edgeAt(x: Float): Boolean? = when {
+        x <= touchWidth && (leftSide || bothEdges) -> true
+        x >= width - touchWidth && (!leftSide || bothEdges) -> false
+        else -> null
     }
 
-    /** Touch area in this view's coordinates, for hosts that need to ignore gestures there. */
-    fun touchRect(): Rect {
-        val l = if (leftSide) 0 else width - touchWidth
+    fun hits(x: Float, y: Float): Boolean =
+        edgeAt(x) != null && y >= bandTop() - slot() / 2 && y <= minOf(bandBottom() + slot() / 2, height - insetBottom - extraBottom.toFloat())
+
+    /** Touch area of one edge in this view's coordinates, for hosts that need to ignore gestures there. */
+    fun touchRect(left: Boolean = leftSide): Rect {
+        val l = if (left) 0 else width - touchWidth
         return Rect(l, bandTop().toInt(), l + touchWidth, bandBottom().toInt())
     }
 
     private fun updateExclusion() {
         if (Build.VERSION.SDK_INT < 29 || width == 0) return
-        val r = touchRect()
-        // The platform only honours a limited height per edge: keep the lower part of the band.
-        // With the dot button on, it takes its share first; the strip gives way from the part nearest the button.
-        r.bottom -= exclusionReserve
-        r.top = max(r.top, r.bottom - (dpi(200f) - exclusionReserve))
-        systemGestureExclusionRects = listOf(r)
+        // Each edge declares its own region; the platform honours a limited height per edge: keep the lower part of the band.
+        // The dot button takes its share first on its own edge; the strip gives way from the part nearest the button.
+        fun rect(left: Boolean): Rect {
+            val r = touchRect(left)
+            val reserve = if (left == reserveLeft) exclusionReserve else 0
+            r.bottom -= reserve
+            r.top = max(r.top, r.bottom - (dpi(200f) - reserve))
+            return r
+        }
+        systemGestureExclusionRects = if (bothEdges) listOf(rect(leftSide), rect(!leftSide)) else listOf(rect(leftSide))
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
@@ -162,6 +179,12 @@ class ScrubberView(context: Context) : View(context) {
         animator.interpolator = DecelerateInterpolator()
         animator.removeAllUpdateListeners()
         animator.addUpdateListener { touchAnim = it.animatedValue as Float; invalidate() }
+        animator.removeAllListeners()
+        if (target == 0f) animator.addListener(object : android.animation.AnimatorListenerAdapter() {
+            private var cancelled = false
+            override fun onAnimationCancel(a: android.animation.Animator) { cancelled = true }
+            override fun onAnimationEnd(a: android.animation.Animator) { if (!cancelled && !touching) { drawLeft = leftSide; invalidate() } }
+        })
         animator.start()
     }
 
@@ -172,6 +195,7 @@ class ScrubberView(context: Context) : View(context) {
                 if (!hits(e.x, e.y)) return false
                 dev.cleanroom.launcher.Perf.once("stripTouch")
                 endWarm()
+                drawLeft = edgeAt(e.x) ?: leftSide
                 touching = true
                 fingerY = e.y
                 selected = rawIndex(e.y)
@@ -242,14 +266,25 @@ class ScrubberView(context: Context) : View(context) {
         if (height == 0) return
         val ta = if (warm) 1f else touchAnim
         val fingerY = if (warm) bandTop() + warmFrac * (bandBottom() - bandTop()) else fingerY
-        val vis = if (restVisible) 1f else ta
+        if (drawLeft == leftSide) {
+            drawStrip(c, leftSide, ta, fingerY, if (restVisible) 1f else ta)
+        } else {
+            // In use from the other edge: the strip is drawn there; the one at rest fades out while it is in use and back after.
+            drawStrip(c, drawLeft, ta, fingerY, ta)
+            if (restVisible && ta < 1f) drawStrip(c, leftSide, 0f, fingerY, 1f - ta)
+        }
+    }
+
+    /** Draws the strip on one edge. [ta]: how far the magnification has grown; [vis]: opacity of the glyphs. */
+    private fun drawStrip(c: Canvas, left: Boolean, ta: Float, fingerY: Float, vis: Float) {
         if (vis <= 0.01f) return
         if (items.size > 2) dev.cleanroom.launcher.Perf.once("stripDrawn")
-        if (touchAnim > 0f) dev.cleanroom.launcher.Perf.once("bulgeDrawn")
+        if (ta > 0f) dev.cleanroom.launcher.Perf.once("bulgeDrawn")
         val n = items.size
         val s = slot()
         val top = bandTop()
-        val ex = edgeX()
+        val ex = edgeX(left)
+        val towardCentre = if (left) 1f else -1f
         // Largest magnification at which neighbouring glyphs keep a gap (cap height about 0.72 em).
         val peak = ((s - gap) / (0.72f * restSizePx)).coerceIn(1.25f, 2.0f)
         for (i in 0 until n) {
@@ -258,7 +293,7 @@ class ScrubberView(context: Context) : View(context) {
             val w = if (ta > 0f && d < reach) 0.5f * (1f + cos(PI.toFloat() * d / reach)) * ta else 0f
             val scale = 1f + (peak - 1f) * w
             val x = ex + towardCentre * (restOffset + 2.4f * restSizePx * w)
-            val isSel = touching && i == selected
+            val isSel = touching && ta > 0f && i == selected
             val isHigh = !touching && i == highlightIndex
             paint.textSize = restSizePx * scale * (if (items[i] === StripItem.Favourites || items[i] === StripItem.Actions) 0.85f else 1f)
             paint.typeface = if (isSel || isHigh) bold else regular
@@ -285,4 +320,8 @@ class ScrubberView(context: Context) : View(context) {
 
     override fun onDetachedFromWindow() { animator.cancel(); super.onDetachedFromWindow() }
 
+    companion object {
+        /** Share of the earlier band's height that the band keeps (task 004 B2); its bottom stays where it was. */
+        const val BAND_SHARE = 0.75f
+    }
 }

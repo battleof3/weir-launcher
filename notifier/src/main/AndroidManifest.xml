@@ -25,6 +25,18 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <!-- Test widgets for the launcher's top area (task 004 B4): one plain, one with a configuration screen. -->
+        <receiver android:name=".TestWidget" android:label="Test widget" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_plain" />
+        </receiver>
+        <receiver android:name=".TestWidgetConfigured" android:label="Test widget (configured)" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_config" />
+        </receiver>
+        <activity android:name=".WidgetConfigActivity" android:exported="true" android:label="Configure test widget">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+        </activity>
         <receiver android:name=".ActionReceiver" android:exported="false" />
         <receiver android:name=".CmdReceiver" android:exported="true">
             <intent-filter><action android:name="dev.cleanroom.notifier.CMD" /></intent-filter>

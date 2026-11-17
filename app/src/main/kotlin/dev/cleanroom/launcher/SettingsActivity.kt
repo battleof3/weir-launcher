@@ -2,6 +2,9 @@ package dev.cleanroom.launcher
 
 import android.Manifest
 import android.app.AlertDialog
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
+import dev.cleanroom.launcher.ui.TopWidgets
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -123,7 +126,15 @@ class SettingsActivity : ComponentActivity() {
                 chooseTopContent(TopContent.entries[i])
             }
         }
-        row(R.string.setting_top_height, null,
+        if (s.topContent == TopContent.WIDGET) {
+            val info = TopWidgets.info(this, s.topWidgetId)
+            if (info != null) {
+                row(R.string.setting_top_widget_pick, null, valueText = getString(R.string.setting_top_widget_change, info.loadLabel(packageManager))) { pickWidget() }
+            } else {
+                row(R.string.setting_top_widget_pick, null, R.string.setting_top_widget_unavailable) { pickWidget() }
+            }
+        }
+        row(R.string.setting_top_height, null, if (s.topContent == TopContent.NOTHING) null else R.string.setting_top_widget_note,
             valueText = if (s.topHeightDp == Settings.TOP_HEIGHT_AUTO) getString(R.string.setting_top_height_auto) else getString(R.string.setting_top_height_value, s.topHeightDp)) {
             chooseTopHeight(s.topHeightDp)
         }
@@ -213,7 +224,74 @@ class SettingsActivity : ComponentActivity() {
 
     /** Hook for the widget picker (home worker): content "widget" starts the bind flow; the other two just store the choice. */
     private fun chooseTopContent(c: TopContent) {
+        // "Widget": an already chosen widget that can still be shown is kept; otherwise the user picks one now.
+        if (c == TopContent.WIDGET && TopWidgets.info(this, store.current().topWidgetId) == null) { pickWidget(); return }
         store.update { it.copy(topContent = c) }
+    }
+
+    // ------------------------------------------------------------------ widget choice (task 004 B4)
+
+    private class PendingWidget(val id: Int, val info: AppWidgetProviderInfo)
+    private var pendingWidget: PendingWidget? = null
+
+    /** Lists the installed widgets; the chosen one is bound (permission screen if the platform asks) and configured if it needs to be. */
+    private fun pickWidget() {
+        val infos = try { AppWidgetManager.getInstance(this).installedProviders } catch (e: Exception) { emptyList() }
+        if (infos.isEmpty()) { android.widget.Toast.makeText(this, R.string.widget_none_available, android.widget.Toast.LENGTH_SHORT).show(); return }
+        val pm = packageManager
+        val sorted = infos.sortedBy { it.loadLabel(pm).toString().lowercase() }
+        val labels = sorted.map { i ->
+            val app = try { pm.getApplicationLabel(pm.getApplicationInfo(i.provider.packageName, 0)).toString() } catch (e: Exception) { i.provider.packageName }
+            "${i.loadLabel(pm)}  ($app)"
+        }.toTypedArray()
+        AlertDialog.Builder(this).setTitle(R.string.widget_pick_title)
+            .setItems(labels) { _, which -> startWidgetBind(sorted[which]) }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    private fun startWidgetBind(info: AppWidgetProviderInfo) {
+        val host = TopWidgets.host(this)
+        val id = try { host.allocateAppWidgetId() } catch (e: Exception) { failWidget(); return }
+        pendingWidget = PendingWidget(id, info)
+        val mgr = AppWidgetManager.getInstance(this)
+        if (mgr.bindAppWidgetIdIfAllowed(id, info.provider)) { afterBind(); return }
+        // The platform asks the user for the binding permission (only when it requires one).
+        val i = Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider)
+        try { @Suppress("DEPRECATION") startActivityForResult(i, REQ_WIDGET_BIND) } catch (e: Exception) { dropPendingWidget(); failWidget() }
+    }
+
+    private fun afterBind() {
+        val p = pendingWidget ?: return
+        if (p.info.configure == null) { finishWidget(); return }
+        try { @Suppress("DEPRECATION") TopWidgets.host(this).startAppWidgetConfigureActivityForResult(this, p.id, 0, REQ_WIDGET_CONFIG, null) }
+        catch (e: Exception) { dropPendingWidget(); failWidget() }
+    }
+
+    private fun finishWidget() {
+        val p = pendingWidget ?: return
+        pendingWidget = null
+        val old = store.current().topWidgetId
+        store.update { it.copy(topContent = TopContent.WIDGET, topWidgetProvider = p.info.provider.flattenToString(), topWidgetId = p.id) }
+        if (old >= 0 && old != p.id) try { TopWidgets.host(this).deleteAppWidgetId(old) } catch (e: Exception) { }
+        render()
+    }
+
+    private fun dropPendingWidget() {
+        pendingWidget?.let { try { TopWidgets.host(this).deleteAppWidgetId(it.id) } catch (e: Exception) { } }
+        pendingWidget = null
+    }
+
+    private fun failWidget() = android.widget.Toast.makeText(this, R.string.widget_failed, android.widget.Toast.LENGTH_SHORT).show()
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        when (requestCode) {
+            REQ_WIDGET_BIND -> if (resultCode == RESULT_OK) afterBind() else dropPendingWidget()
+            REQ_WIDGET_CONFIG -> if (resultCode == RESULT_OK) finishWidget() else dropPendingWidget() // cancelled: nothing changes
+        }
     }
 
     /** Top area height: automatic, or a slider from none to most of the screen (task 004 B4). */
@@ -357,5 +435,10 @@ class SettingsActivity : ComponentActivity() {
                 apply(which); d.dismiss(); render()
             }
             .show()
+    }
+
+    private companion object {
+        const val REQ_WIDGET_BIND = 7100
+        const val REQ_WIDGET_CONFIG = 7101
     }
 }

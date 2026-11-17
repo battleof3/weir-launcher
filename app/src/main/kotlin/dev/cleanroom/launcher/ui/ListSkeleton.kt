@@ -36,7 +36,7 @@ class ListSkeleton(context: Context) : View(context) {
 
     override fun onDraw(c: Canvas) {
         val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
-        val start = dpi(28f).toFloat()
+        val start = dpi(50f).toFloat() // as the rows: 16 dp padding + 34 dp section-letter column
         val top = paddingTop; val bottom = height - paddingBottom
         val availW = width - paddingLeft - paddingRight - start - icon - dpi(12f) - dpi(40f)
         paint.color = ((0x22 + (0x1C * pulse).toInt()) shl 24) or 0xFFFFFF
