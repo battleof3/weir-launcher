@@ -103,6 +103,41 @@ class TopArea(context: Context) : FrameLayout(context) {
     private var clock: LinearLayout? = null
     private var head: LinearLayout? = null
     private var weatherBadge: WeatherBadge? = null
+    private var weatherBadge2: WeatherBadge? = null
+    private var dateLine: LinearLayout? = null
+    /** Whether the weather is in the date line (the time needs the head row's whole width at full size). */
+    private var weatherInDateRow = false
+
+    /** Chooses the weather's place for a head row [avail] px wide (content width). */
+    private fun placeWeather(avail: Int) {
+        val t = timeView ?: return
+        val wb = weatherBadge ?: return
+        val wb2 = weatherBadge2 ?: return
+        if (weather == null) { wb.visibility = View.GONE; wb2.visibility = View.GONE; return }
+        val p = android.text.TextPaint(t.paint).apply {
+            textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, (t as FitTextView).maxSp, resources.displayMetrics)
+        }
+        val timeW = android.text.Layout.getDesiredWidth(t.text, p) + t.paddingLeft + t.paddingRight
+        wb.visibility = View.VISIBLE
+        wb.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+        val lp = wb.layoutParams as LinearLayout.LayoutParams
+        weatherInDateRow = timeW + lp.marginStart + wb.measuredWidth > avail
+        wb.visibility = if (weatherInDateRow) View.GONE else View.VISIBLE
+        wb2.visibility = if (weatherInDateRow) View.VISIBLE else View.GONE
+        // In the date line only if date and weather fit side by side; otherwise on a line of its own under the date.
+        val dl = dateLine ?: return
+        val d = dateView ?: return
+        val dateW = android.text.Layout.getDesiredWidth(d.text, d.paint)
+        val lp2 = wb2.layoutParams as LinearLayout.LayoutParams
+        val ownLine = weatherInDateRow && dateW + sdpi(16f) + wb.measuredWidth > avail
+        val o = if (ownLine) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        if (dl.orientation != o) {
+            dl.orientation = o
+            lp2.marginStart = if (ownLine) 0 else sdpi(16f)
+            lp2.topMargin = if (ownLine) sdpi(4f) else 0
+            wb2.layoutParams = lp2
+        }
+    }
     private var agendaList: AgendaTopList? = null
     private var weather: WeatherDisplay? = null
     private var agenda: List<AgendaEvent> = emptyList()
@@ -140,7 +175,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         val changed = changes(s)
         content = newContent; widgetId = s.topWidgetId; widgetProvider = s.topWidgetProvider
         if (!changed) return false
-        removeAllViews(); clock = null; head = null; weatherBadge = null; agendaList = null; timeView = null; dateView = null; widgetView = null
+        removeAllViews(); clock = null; head = null; weatherBadge = null; weatherBadge2 = null; dateLine = null; agendaList = null; timeView = null; dateView = null; widgetView = null
         when (content) {
             TopContent.NOTHING -> Unit
             TopContent.CLOCK, TopContent.CLOCK_AGENDA -> buildClock()
@@ -159,7 +194,14 @@ class TopArea(context: Context) : FrameLayout(context) {
             setPaddingRelative(sdpi(PAD_START_DP), sdpi(PAD_TOP_DP), sdpi(PAD_END_DP), sdpi(PAD_BOTTOM_DP))
             gravity = Gravity.START
         }
-        val headRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        // Round 15: the weather sits beside the time while the time keeps its full size there; when it would not (large size
+        // steps, long 12-hour formats), it moves to the end of the date line instead (decided at measure time, [placeWeather]).
+        val headRow = object : LinearLayout(context) {
+            override fun onMeasure(wSpec: Int, hSpec: Int) {
+                placeWeather(MeasureSpec.getSize(wSpec) - paddingLeft - paddingRight)
+                super.onMeasure(wSpec, hSpec)
+            }
+        }.apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val timeCol = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         // Time on ONE line in every language and format: the text shrinks to the width (autosize) and the day period
         // ("AM", "לפנה״צ", any length) is a smaller span. Plain TextViews, updated by this class (see [refreshClock]).
@@ -186,8 +228,16 @@ class TopArea(context: Context) : FrameLayout(context) {
         }
         headRow.addView(wb, LinearLayout.LayoutParams(-2, -2).apply { marginStart = sdpi(12f) })
         col.addView(headRow, LinearLayout.LayoutParams(-1, -2))
-        // The date sits below the head row at the full width, so the weather beside the time never narrows it.
-        col.addView(d, LinearLayout.LayoutParams(-1, -2))
+        // The date sits below the head row; the second badge at its end is used when the time needs the whole head row.
+        val dateRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        dateRow.addView(d, LinearLayout.LayoutParams(-2, -2))
+        val wb2 = WeatherBadge(context).apply {
+            setOnClickListener { onWeatherTap(it) }
+            setOnLongClickListener { onLongPress(); true }
+        }
+        dateRow.addView(wb2, LinearLayout.LayoutParams(-2, -2).apply { marginStart = sdpi(16f) })
+        col.addView(dateRow, LinearLayout.LayoutParams(-1, -2))
+        weatherBadge2 = wb2; dateLine = dateRow
         if (content == TopContent.CLOCK_AGENDA) {
             val al = AgendaTopList(context).apply {
                 onEvent = { e, v -> onAgendaEventTap(e, v) }
@@ -199,7 +249,7 @@ class TopArea(context: Context) : FrameLayout(context) {
             agendaList = al
         }
         clock = col; head = headRow; timeView = t; dateView = d; weatherBadge = wb
-        wb.bind(weather)
+        wb.bind(weather); wb2.bind(weather)
         agendaList?.let { it.visibility = if (it.bind(agenda)) View.VISIBLE else View.GONE }
         applyFormats()
         addView(col, LayoutParams(-1, -2, Gravity.TOP))
@@ -246,7 +296,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         if (w == weather) return
         val sizeChange = (w == null) != (weather == null) || w?.text != weather?.text
         weather = w
-        weatherBadge?.bind(w)
+        weatherBadge?.bind(w); weatherBadge2?.bind(w)
         if (sizeChange && clock != null) { clock?.requestLayout(); post { onContentChanged() } }
     }
 
@@ -273,7 +323,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         var nat = naturalClockHeight
         if (al != null && al.visibility == View.VISIBLE && al.childCount > 0) {
             // The clock part alone: padding + head row; the agenda gets what is left, in whole rows.
-            val clockPart = col.paddingTop + (head?.measuredHeight ?: 0) + col.paddingBottom
+            val clockPart = col.paddingTop + (head?.measuredHeight ?: 0) + (dateLine?.measuredHeight ?: 0) + col.paddingBottom
             var room = h - clockPart - al.paddingTop
             var changedRows = false
             for (i in 0 until al.childCount) {
