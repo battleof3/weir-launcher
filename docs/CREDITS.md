@@ -68,3 +68,6 @@ No new third-party code, artwork or libraries. The Hebrew relative-time strings 
 
 ## Round 13
 No new third-party code, dependency, artwork or library. New original code: the scrub-time model hold, the hidden warm-up twin of the strip, the picker's indicator placement, label direction handling, widget size push, halo gradient and the scripts `tools/r13_*`. Two sample flavours (`tags`, `athome`) were added to `samples/`; all APKs are signed with the committed debug keystore.
+
+## Round 14
+No new third-party code, dependency, artwork or library. New original code: `LowPlacement`, `HeadsUp` (reads two dimensions of the platform's system UI at run time by name; no code or resources copied), `HeightSnap`, `TickSeekBar`, the first-launch fade, the dismissal and top-area clipping fixes, the `headsup` scenario of the test helper and `tools/r14_*.sh` / `tools/r14_ui.py`. The emulator's AOSP system UI resources were only looked at on the device to measure the heads-up card (`aapt2 dump` of the image's own APK, outside the repository); nothing from them is included.

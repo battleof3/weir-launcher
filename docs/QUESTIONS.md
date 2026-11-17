@@ -68,7 +68,14 @@ No blocking questions. For the owner/spec team, FYI (choices recorded in DECISIO
 
 ## Round 13
 No blocking questions. For the owner/spec team, FYI:
-1. A touch on the provisional strip (fresh install, list not yet loaded) on a letter without apps goes to the next section that has apps (02 §1 says letters without apps are not shown; the provisional strip lists every letter until the entries are known). Say if you would rather keep the strip undrawn until the letters are known.
+1. *(Obsolete since round 14: there is no provisional strip any more, answer 007 §3.)* A touch on the provisional strip (fresh install, list not yet loaded) on a letter without apps goes to the next section that has apps (02 §1 says letters without apps are not shown; the provisional strip lists every letter until the entries are known). Say if you would rather keep the strip undrawn until the letters are known.
 2. 05 criterion 24: at normal speed the options menu covers the bright halo after 100-150 ms (answer 002 item 6 allows it); the halo gradient was made to reach further so the two sizes are visible in the frames before that.
 3. Hebrew-script labels are transliterated for sorting (spec 01), so the Camera app with a Hebrew label is listed under M; unchanged.
 4. Two items could not be proven fixed here because they did not reproduce: the one-off cut name "Pull down" in the picker, and the one-off grey icons after pausing the work profile (guards added, see STATUS).
+
+## Round 14
+No blocking questions. For the owner/spec team, FYI (choices in DECISIONS "Round 14"):
+1. Unticking "Automatic" in the top-area height dialog keeps the height the content had by itself and switches to the placement directly below the top area (answer 007 §1 "Leaving automatic"). With "Nothing" that height is 0, so the favourites move up to just below the status bar at that moment. Say if the control should start from something else (for example the current distance of the favourites from the top).
+2. The heads-up room is derived from the system UI's own two dimensions plus an 8 dp margin; it is verified on the emulator image only. On a device whose system UI draws a taller card (bigger system font, other vendor skin) the card may reach the first favourite's row; the font-scale allowance is an estimate and was not checked at other font scales here.
+3. The expand chevron of an app-list row is still not its own node for a screen reader (QA r10 part 3, usability 3); its function is the row's "Open notifications" action. Tell us if a separate node is wanted.
+4. Snap range of the height slider: 10 dp each side of the clock's height (the slider moves in 1 dp steps).

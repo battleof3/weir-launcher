@@ -1,5 +1,6 @@
 package dev.cleanroom.launcher.ui
 
+import kotlin.math.abs
 import android.graphics.drawable.Drawable
 import android.view.View
 import android.view.ViewGroup
@@ -90,6 +91,20 @@ class PreviewItemAnimator(
 
     override fun animateMove(holder: RecyclerView.ViewHolder, fromX: Int, fromY: Int, toX: Int, toY: Int): Boolean {
         if (suppressMoves) { dispatchMoveFinished(holder); return false }
+        // QA r10 visual 2: a row that reorder moves past several others used to be drawn across their labels while they swapped.
+        // It is not carried across: it appears at its new place, fading in once the others are mostly in position.
+        if (slide && abs(toY - fromY) > holder.itemView.height * 1.5f) {
+            dispatchMoveFinished(holder)
+            val v = holder.itemView
+            v.animate().cancel()
+            v.alpha = 0f
+            v.animate().alpha(1f).setStartDelay(Motion.ROW * 45 / 100).setDuration(Motion.ROW * 55 / 100).setInterpolator(Motion.decel)
+                .setListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(a: android.animation.Animator) { v.alpha = 1f; v.animate().setListener(null) }
+                    override fun onAnimationCancel(a: android.animation.Animator) { v.alpha = 1f }
+                }).start()
+            return false
+        }
         val r = super.animateMove(holder, fromX, fromY, toX, toY)
         if (slide && r) movedNow.add(holder)
         return r

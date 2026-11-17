@@ -207,7 +207,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         // Round 13: the set height is always honoured (task 004 B4: "a height the user set is kept"). The clock shrinks with it,
         // never cropped; where even the smallest size does not fit it is not drawn at all (the area stays empty at that height).
         col.visibility = if (raw < MIN_SCALE) View.INVISIBLE else View.VISIBLE
-        val k = raw.coerceIn(MIN_SCALE, 1f)
+        val k = if (raw >= FULL_SCALE) 1f else raw.coerceIn(MIN_SCALE, 1f) // a snap point's dp rounding is not a smaller clock
         col.pivotY = 0f
         col.pivotX = if (layoutDirection == LAYOUT_DIRECTION_RTL) (width - col.paddingStart).toFloat() else col.paddingStart.toFloat() // the text keeps its start edge
         col.scaleX = k; col.scaleY = k
@@ -348,6 +348,19 @@ class TopArea(context: Context) : FrameLayout(context) {
 
     companion object {
         /** Pixels to the dp the widget options use (rounded, never below 1 for a visible size). */
+        /**
+         * Answer 007 §2: the height in dp (rounded up, so the clock is shown at full size) that the content needs when it is
+         * [s].topContent; null for nothing. Measured the same way as Home does ([autoHeight]), on a detached area.
+         */
+        fun snapPointDp(c: Context, s: Settings): Int? {
+            val density = c.resources.displayMetrics.density
+            val px = when (s.topContent) {
+                TopContent.NOTHING -> 0
+                TopContent.CLOCK -> TopArea(c).also { it.setContent(s) }.autoHeight(c.resources.displayMetrics.widthPixels)
+                TopContent.WIDGET -> TopWidgets.info(c, s.topWidgetId)?.let { it.minHeight.coerceAtLeast(it.minResizeHeight) } ?: 0
+            }
+            return if (px <= 0) null else Math.ceil((px / density).toDouble()).toInt()
+        }
         fun pxToDp(px: Int, density: Float): Int = if (px <= 0) 0 else Math.round(px / density).coerceAtLeast(1)
         const val CLOCK_SP = 56
         const val CLOCK_MIN_SP = 24
@@ -356,6 +369,8 @@ class TopArea(context: Context) : FrameLayout(context) {
         const val DAY_PERIOD_SCALE = 0.4f
         /** The clock never shrinks below 30 % of its size (time about 17 sp); a smaller area shows no clock. */
         const val MIN_SCALE = 0.3f
+        /** From this share of its natural height up the clock is drawn at full size (dp rounding of the snap point). */
+        const val FULL_SCALE = 0.97f
     }
 
     override fun onDetachedFromWindow() { stop(); super.onDetachedFromWindow() }

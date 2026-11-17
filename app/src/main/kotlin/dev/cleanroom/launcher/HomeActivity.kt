@@ -188,6 +188,19 @@ class HomeActivity : ComponentActivity(), SearchHost {
         layoutFavs(animate = true)
     }
 
+    private var ghostView: ImageView? = null
+
+    /**
+     * QA r10 visual 2: while the favourites slide to their new place the top area (new content, and the picture of the old one) is
+     * only drawn above the first row's top edge, so the clock or widget never overlaps a row (answer 007 U6). [on] false lifts the clip.
+     */
+    private fun clipTopAboveRows(on: Boolean = true) {
+        val limit = favs.top + favs.translationY + (favs.getChildAt(0)?.top ?: favs.paddingTop)
+        for (v in listOfNotNull(topArea, ghostView)) {
+            v.clipBounds = if (on) Rect(0, 0, v.width, (limit - (v.top + v.translationY)).toInt().coerceIn(0, v.height)) else null
+        }
+    }
+
     /** The top area's current look leaves as a picture (fade and a short rise). False when there is nothing to show or animations are off. */
     private fun ghostTop(): Boolean {
         if (!Motion.enabled(this) || topArea.visibility != View.VISIBLE || topArea.width <= 0 || topArea.height <= 0 || topArea.childCount == 0) return false
@@ -195,8 +208,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
             val g = ImageView(this).apply { setImageBitmap(topArea.drawToBitmap()); isClickable = false; isFocusable = false; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO; alpha = topArea.alpha }
             homeLayer.addView(g, homeLayer.indexOfChild(topArea) + 1,
                 FrameLayout.LayoutParams(topArea.width, topArea.height, Gravity.TOP or Gravity.LEFT).apply { leftMargin = topArea.left; topMargin = topArea.top })
+            ghostView = g
             g.animate().alpha(0f).translationY(-dpi(16f).toFloat()).setDuration(Motion.EXIT).setInterpolator(Motion.decel)
-                .withEndAction { homeLayer.removeView(g) }.start()
+                .withEndAction { homeLayer.removeView(g); if (ghostView === g) ghostView = null }.start()
             true
         } catch (e: Exception) { false }
     }
@@ -284,6 +298,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         lifecycleScope.launch { app.repo.quickFavourites.filterNotNull().collect { Perf.once("quickLoaded"); quick = it; refreshFavourites(); checkReady() } }
         lifecycleScope.launch { app.repo.entries.filterNotNull().collect { onEntriesPublished(it) } }
         initWallpaperHint()
+        // The system UI's heads-up dimensions are read off the main thread; the layout uses the fallbacks (the same values on the emulator image) until then.
+        root.postDelayed({ dev.cleanroom.launcher.ui.HeadsUp.preload(this) { runOnUiThread { if (!isDestroyed) layoutFavs() } } }, 1500)
         // One build-up step: favourites and strip appear together; after the grace time whatever is ready is shown.
         root.postDelayed({ revealed = true; updateScrubberVisibility() }, REVEAL_GRACE_MS)
         lifecycleScope.launch { app.dot.state.filterNotNull().collect { dot.onAssignments(it) } }
@@ -295,10 +311,6 @@ class HomeActivity : ComponentActivity(), SearchHost {
         lifecycleScope.launch { app.notifications.revision.collect { notifPanel.refresh() } }
         // Home waits for the first look at the shade (within the grace time), so previews are there from the first frame.
         lifecycleScope.launch { app.notifications.synced.collect { if (it) { snapshotSeen = true; updateScrubberVisibility() } } }
-    }
-
-    private val provisionalStrip: List<StripItem> by lazy {
-        listOf<StripItem>(StripItem.Favourites) + "#ABCDEFGHIJKLMNOPQRSTUVWXYZ".map { StripItem.Letter(it.toString()) } + StripItem.More
     }
 
     private fun loadCachedStrip() {
@@ -361,6 +373,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         root.addView(homeLayer, FrameLayout.LayoutParams(-1, -1))
         // The veil follows the favourites' real extent (rows added, previews growing, hint): checked before every draw, redrawn only when it moved.
         homeLayer.viewTreeObserver.addOnPreDrawListener { updateScrim(); true }
+        favs.viewTreeObserver.addOnGlobalLayoutListener { syncStack() }
         topScrim = View(this).apply {
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x73000000, 0x00000000))
             isClickable = false
@@ -532,17 +545,35 @@ class HomeActivity : ComponentActivity(), SearchHost {
         settle()
     }
 
+    /**
+     * Answer 007 §3: on the first launch after a fresh install (or cleared data) the launcher does not know the installed apps yet
+     * and has no saved letters. Home then does not wait for the list and does not draw a strip that cannot work: the strip, and the
+     * parts of Home that need the app list (the empty-state hint names the strip), fade in once the apps are known
+     * ([STRIP_FADE_MS]); they take touches from the first frame of the fade. Set when Home is revealed without a strip.
+     */
+    private var freshFade = false
+
+    /** A view that appears because the app list is ready: a brief fade (instant with animations off). */
+    private fun fadeInWhenReady(v: View) {
+        v.animate().cancel()
+        if (!Motion.enabled(this)) { v.alpha = 1f; return }
+        v.alpha = 0f
+        v.animate().alpha(1f).setDuration(STRIP_FADE_MS).setInterpolator(Motion.decel).start()
+    }
+
     private fun updateScrubberVisibility() {
-        // Nothing on the strip until its letters are known; Home's content is fully hidden under search and reorder.
+        // Home's content is fully hidden under search and reorder. The strip needs its letters (cached from an earlier run, or the
+        // loaded list); on a fresh install Home does not wait for them (see [freshFade]).
         val stripKnown = entriesLoaded || cachedStrip != null
-        revealed = revealed || (ready && stripKnown && favIconsReady() && (!settings.notificationsOn || snapshotSeen))
-        // A fresh install has no saved letters yet: until the list has loaded, every letter is drawn and the strip works like the
-        // cached one (a touch opens the list over its skeleton and goes to the section when the entries arrive, DECISIONS r13).
-        if (!stripKnown && ready && revealed) scrubber.items = provisionalStrip
-        scrubber.visibility = if (ready && revealed && mode != Mode.SEARCH && !reorderShown) View.VISIBLE else View.GONE
+        revealed = revealed || (ready && favIconsReady() && (!settings.notificationsOn || snapshotSeen))
+        val showStrip = ready && revealed && stripKnown && mode != Mode.SEARCH && !reorderShown
+        val stripWas = scrubber.visibility == View.VISIBLE
+        scrubber.visibility = if (showStrip) View.VISIBLE else View.GONE
+        if (showStrip && !stripWas && freshFade) { freshFade = false; fadeInWhenReady(scrubber) }
         val homeVisible = ready && revealed && mode != Mode.SEARCH && (!reorderShown || reorderEntering)
         if (homeVisible && !revealedOnce) {
             revealedOnce = true
+            freshFade = !stripKnown
             if (!listShown) fadeInHome()
         }
         homeLayer.visibility = if (homeVisible) View.VISIBLE else View.INVISIBLE
@@ -780,7 +811,10 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (entriesLoaded) app.icons.keepOnDisk(visibleFavs)
         // Shown when no favourite is on Home: none saved, or all saved ones are temporarily unavailable (DECISIONS r2 #5).
         hint.setText(if (storedFavs.isEmpty()) R.string.favourites_hint else R.string.favourites_unavailable_hint)
-        hint.visibility = if (favsLoaded && visibleFavs.isEmpty() && (storedFavs.isEmpty() || entriesLoaded)) View.VISIBLE else View.GONE
+        // The hint names the letter strip, so on a fresh install it appears with the strip (answer 007 §3).
+        val showHint = favsLoaded && visibleFavs.isEmpty() && (storedFavs.isEmpty() || entriesLoaded) && (entriesLoaded || cachedStrip != null)
+        if (showHint && hint.visibility != View.VISIBLE && freshFade) fadeInWhenReady(hint)
+        hint.visibility = if (showHint) View.VISIBLE else View.GONE
         layoutFavs(animate)
     }
 
@@ -871,6 +905,28 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     private var topCur = -1 // top area height now on screen (px); -1 before the first layout
     private var padCur = -1
+    private var favTopCur = -1 // where the first favourite row started at the last layout (px), for the slide when the placement changes
+    private var lowMode = false
+
+    /** Height of the favourites' rows as they are now (an estimate from the attached rows when not all of them are). */
+    private fun favContentHeight(): Int {
+        val n = favAdapter.itemCount
+        if (n == 0) return 0
+        var sum = 0; val c = favs.childCount
+        for (i in 0 until c) sum += favs.getChildAt(i).height
+        return if (c >= n) sum else if (c > 0) sum / c * n else n * rowH
+    }
+
+    /**
+     * In the low placement the rows stack from the bottom (so the list grows upward and the bottom row stays put); when they do
+     * not fit between the upper limit and the bottom line the list scrolls and starts at its first row, as everywhere else.
+     */
+    private fun syncStack() {
+        val lm = favs.layoutManager as? LinearLayoutManager ?: return
+        val overflow = favs.canScrollVertically(-1) || favs.canScrollVertically(1)
+        val want = lowMode && !overflow
+        if (lm.stackFromEnd != want) { lm.stackFromEnd = want; if (!want) favs.scrollToPosition(0) }
+    }
 
     /**
      * Task 004 B4: the top area sits at the top of the usable area, the favourites start below it (just below the status bar
@@ -892,14 +948,24 @@ class HomeActivity : ComponentActivity(), SearchHost {
         var want = if (settings.topHeightDp >= 0) dpi(settings.topHeightDp.toFloat()) else auto
         // A height the user set is kept (004 B4); the clock shrinks to it and is hidden when it cannot fit (DECISIONS r13-home).
         val topTarget = want.coerceIn(0, maxTop.coerceAtLeast(0))
+        // Answer 007 §1: on automatic the favourites sit low (bottom edge at 90 % of the screen height, growing upward, DECISIONS r14).
+        val low = settings.topHeightDp == Settings.TOP_HEIGHT_AUTO
+        val upper = if (low) dev.cleanroom.launcher.ui.LowPlacement.upperLimit(usableTop, topTarget, dev.cleanroom.launcher.ui.HeadsUp.bottomPx(this, bars.top))
+            else usableTop + topTarget
         // While the notification hint card is shown, the favourites' scroll area starts below it: no row lies under the card.
         val cardTop = usableTop + topTarget + dpi(12f)
         val cardBottom = if (notifHint.visibility == View.VISIBLE) cardTop + (if (notifHint.height > 0) notifHint.height else dpi(64f)) + dpi(8f) else usableTop
-        val padTarget = max(usableTop + topTarget, cardBottom)
+        val padTarget = max(upper, cardBottom)
+        // The bottom edge: 90 % of the full screen height, but never below the top of the dot button's band (and the system bar).
+        val bottomLine = if (low) dev.cleanroom.launcher.ui.LowPlacement.bottomLine(h, LOW_BOTTOM_FRACTION, usableBottom, if (settings.dotShown) dot.bandReserve else 0, padTarget, rowH)
+            else usableBottom
+        val padBottomTarget = if (low) h - bottomLine else bars.bottom
+        lowMode = low
+        val favTopTarget = if (low) dev.cleanroom.launcher.ui.LowPlacement.firstRowTop(padTarget, bottomLine, favContentHeight()) else padTarget // where the first row is expected to start
         val atTop = !favs.canScrollVertically(-1)
         val cardLp = notifHint.layoutParams as FrameLayout.LayoutParams
         fun place(top: Int, pad: Int) {
-            topCur = top; padCur = pad
+            topCur = top; padCur = pad; favTopCur = favTopTarget
             val m = usableTop + top + dpi(12f)
             if (cardLp.topMargin != m) { cardLp.topMargin = m; notifHint.requestLayout() }
             val lp = topArea.layoutParams as FrameLayout.LayoutParams
@@ -909,7 +975,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             }
             topArea.visibility = if (top > 0) View.VISIBLE else View.GONE
             if (top > 0) topArea.fit(top)
-            favs.setPadding(sideL, pad, sideR, bars.bottom)
+            favs.setPadding(sideL, pad, sideR, padBottomTarget)
             updateScrim()
             if (atTop) favs.scrollToPosition(0)
         }
@@ -919,7 +985,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // picture (ghostTop) and the new one fades in.
         val running = animActive
         if (!(running && topTarget == animTop && padTarget == animPad)) {
-            val offFav0 = if (topCur >= 0) (padCur + favs.translationY - padTarget) else 0f
+            val offFav0 = if (topCur >= 0) (favTopCur + favs.translationY - favTopTarget) else 0f
             val offCard0 = if (topCur >= 0) (cardLp.topMargin + notifHint.translationY - (usableTop + topTarget + dpi(12f))) else 0f
             val t0 = topCur
             favPadAnim?.cancel(); favPadAnim = null; animActive = false
@@ -938,6 +1004,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
                         val k = 1f - (f.animatedValue as Float)
                         favs.translationY = offFav0 * k; notifHint.translationY = offCard0 * k
                         hint.translationY = (padTarget + dpi(16f)) + offFav0 * k
+                        clipTopAboveRows()
                         updateScrim()
                     }
                     addListener(object : android.animation.AnimatorListenerAdapter() {
@@ -945,7 +1012,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
                         override fun onAnimationCancel(a: android.animation.Animator) { cancelled = true }
                         override fun onAnimationEnd(a: android.animation.Animator) {
                             if (!cancelled) animActive = false
-                            if (!cancelled) { favs.translationY = 0f; notifHint.translationY = 0f; hint.translationY = (padTarget + dpi(16f)).toFloat(); updateScrim() }
+                            if (!cancelled) { favs.translationY = 0f; notifHint.translationY = 0f; hint.translationY = (padTarget + dpi(16f)).toFloat(); clipTopAboveRows(false); updateScrim() }
                         }
                     })
                 }
@@ -955,7 +1022,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
                 favs.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
                     override fun onPreDraw(): Boolean {
                         favs.viewTreeObserver.removeOnPreDrawListener(this)
-                        if (favPadAnim === anim) anim.start()
+                        if (favPadAnim === anim) { clipTopAboveRows(); anim.start() }
                         return true
                     }
                 })
@@ -1461,6 +1528,10 @@ class HomeActivity : ComponentActivity(), SearchHost {
         }
         refreshFavourites()
         topArea.applyFormats()
+        // QA r10 FAIL (004 C1): the rows' and the panel's time words ("now", "1m") were made again only at the next minute change after a live
+        // language switch. The locale broadcast can arrive before this activity's resources have the new language, so the texts are made
+        // again here, where the configuration is new.
+        refreshTimes()
         searchPanel.field.hint = getString(R.string.search_hint)
         dot.onConfigurationChanged()
         layoutFavs()
@@ -1703,6 +1774,10 @@ class HomeActivity : ComponentActivity(), SearchHost {
         const val STATE_SEARCH = "search_query"
         const val SUGGESTED_FAVOURITES = 9
         const val REVEAL_GRACE_MS = 600L
+        /** Answer 007 §3: the brief fade-in of the strip (and the hint) when the app list becomes known after a fresh install. */
+        const val STRIP_FADE_MS = 220L
+        /** Answer 007 §1: the low placement's bottom edge as a fraction of the full screen height. */
+        const val LOW_BOTTOM_FRACTION = 0.9f
         const val REVEAL_FADE_MS = 150L
         const val HOME_BACK_DELAY_MS = 160L
         var pendingRestore: Restore? = null

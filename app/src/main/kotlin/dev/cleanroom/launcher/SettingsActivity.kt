@@ -137,7 +137,7 @@ class SettingsActivity : ComponentActivity() {
                 row(R.string.setting_top_widget_pick, null, R.string.setting_top_widget_unavailable) { pickWidget() }
             }
         }
-        row(R.string.setting_top_height, null, if (s.topContent == TopContent.NOTHING) null else R.string.setting_top_widget_note,
+        row(R.string.setting_top_height, null, if (s.topContent == TopContent.NOTHING) R.string.setting_top_height_note else R.string.setting_top_height_note_long,
             valueText = if (s.topHeightDp == Settings.TOP_HEIGHT_AUTO) getString(R.string.setting_top_height_auto) else getString(R.string.setting_top_height_value, s.topHeightDp)) {
             chooseTopHeight(s.topHeightDp)
         }
@@ -297,29 +297,48 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
-    /** Top area height: automatic, or a slider from none to most of the screen (task 004 B4). */
+    /** Top area height: automatic, or a slider from none to most of the screen (task 004 B4) with the snap of answer 007 §2. */
     private fun chooseTopHeight(currentDp: Int) {
         val dm = resources.displayMetrics
-        val maxDp = ((dm.heightPixels / dm.density) * 0.8f).toInt() / 4 * 4
-        var value = if (currentDp == Settings.TOP_HEIGHT_AUTO) 120 else currentDp.coerceIn(0, maxDp)
+        val maxDp = ((dm.heightPixels / dm.density) * 0.8f).toInt()
+        val s0 = store.state.value ?: Settings()
+        // The snap point: the height the content needs in full (the clock's; the widget's own default); none for "nothing".
+        val point = dev.cleanroom.launcher.ui.TopArea.snapPointDp(this, s0)?.takeIf { it in 1..maxDp }
+        val autoDp = point ?: 0
         var auto = currentDp == Settings.TOP_HEIGHT_AUTO
+        // While on automatic the control shows the height the content has by itself (DECISIONS r14); unticking keeps that height.
+        var value = if (auto) autoDp else currentDp.coerceIn(0, maxDp)
+        var touching = false
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(24f), dpi(8f), dpi(24f), 0) }
-        val label = TextView(this).apply { textSize = 16f; text = getString(R.string.setting_top_height_value, value) }
-        val bar = android.widget.SeekBar(this).apply {
-            max = maxDp / 4; progress = value / 4; isEnabled = !auto
+        val snapName = getString(if (s0.topContent == TopContent.CLOCK) R.string.setting_top_height_snap_clock else R.string.setting_top_height_snap_widget)
+        val label = TextView(this).apply { textSize = 16f }
+        fun showLabel() {
+            label.text = getString(R.string.setting_top_height_value, value) + if (point != null && value == point && !auto) " · $snapName" else ""
+        }
+        showLabel()
+        val bar = dev.cleanroom.launcher.ui.TickSeekBar(this).apply {
+            max = maxDp; progress = value; isEnabled = !auto; tickAt = point ?: -1
             setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                private var busy = false
                 override fun onProgressChanged(sb: android.widget.SeekBar, p: Int, fromUser: Boolean) {
-                    value = p * 4; label.text = getString(R.string.setting_top_height_value, value)
-                    if (fromUser) store.update { it.copy(topHeightDp = value) } // live: Home behind follows once it is resumed
+                    if (busy || !fromUser) return
+                    val prev = value
+                    val v = dev.cleanroom.launcher.ui.HeightSnap.step(prev, p, point, touching)
+                    if (v != p) { busy = true; sb.progress = v; busy = false }
+                    value = v; showLabel()
+                    if (point != null && v == point && prev != point) sb.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                    store.update { it.copy(topHeightDp = value) } // live: Home behind follows once it is resumed
                 }
-                override fun onStartTrackingTouch(sb: android.widget.SeekBar) {}
-                override fun onStopTrackingTouch(sb: android.widget.SeekBar) {}
+                override fun onStartTrackingTouch(sb: android.widget.SeekBar) { touching = true }
+                override fun onStopTrackingTouch(sb: android.widget.SeekBar) { touching = false }
             })
         }
         val cb = android.widget.CheckBox(this).apply {
             setText(R.string.setting_top_height_dialog_auto); isChecked = auto
             setOnCheckedChangeListener { _, on ->
                 auto = on; bar.isEnabled = !on
+                if (on) { value = autoDp; bar.progress = value }
+                showLabel()
                 store.update { it.copy(topHeightDp = if (on) Settings.TOP_HEIGHT_AUTO else value) }
             }
         }
