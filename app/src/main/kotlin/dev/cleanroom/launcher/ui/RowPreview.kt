@@ -23,9 +23,9 @@ data class RowPreview(
     companion object {
         /** Height of a row in px: plain rows keep their size, previews make it taller (06 §6.3). */
         fun heightPx(ctx: Context, plainDp: Float, rp: RowPreview?): Int = when {
-            rp == null -> ctx.dpi(plainDp)
-            rp.indicator -> ctx.dpi(52f)
-            else -> ctx.dpi(72f)
+            rp == null -> ctx.sdpi(plainDp)
+            rp.indicator -> ctx.sdpi(52f)
+            else -> ctx.sdpi(72f)
         }
     }
 }

@@ -241,4 +241,27 @@
     <string name="search_web_target_any">Web</string>
     <!-- r6-core -->
     <string name="list_loading">Loading apps</string>
+    <!-- Task 004 -->
+    <string name="setting_size">Size</string>
+    <string name="setting_size_note">Icons, text and row height on Home, in the app list, search, the picker and the panel</string>
+    <string name="setting_size_0">Smaller</string>
+    <string name="setting_size_1">Small (like the first versions)</string>
+    <string name="setting_size_2">Default</string>
+    <string name="setting_size_3">Large</string>
+    <string name="setting_size_4">Largest</string>
+    <string name="setting_both_edges">Letter strip from both edges</string>
+    <string name="setting_both_edges_note">Start the strip from either side edge; it is drawn on the edge you touch while in use</string>
+    <string name="setting_home_search">Home button on Home opens search</string>
+    <string name="setting_home_search_note">Pressing Home while plain Home is showing opens search</string>
+    <string name="setting_top">Top area</string>
+    <string name="setting_top_nothing">Nothing</string>
+    <string name="setting_top_clock">Clock and date</string>
+    <string name="setting_top_widget">Widget</string>
+    <string name="setting_top_widget_pick">Choose widget…</string>
+    <string name="setting_top_widget_change">Change widget (%1$s)</string>
+    <string name="setting_top_height">Top area height</string>
+    <string name="setting_top_height_auto">Automatic</string>
+    <string name="setting_top_height_value">%1$d dp</string>
+    <string name="setting_top_height_dialog_auto">Automatic (the height the content needs)</string>
+    <string name="setting_top_height_ok">OK</string>
 </resources>

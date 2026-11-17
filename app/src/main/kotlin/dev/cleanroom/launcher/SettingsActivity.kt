@@ -19,7 +19,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import dev.cleanroom.launcher.data.Settings
 import dev.cleanroom.launcher.data.SettingsStore
+import dev.cleanroom.launcher.data.TopContent
 import dev.cleanroom.launcher.data.SwipeDown
 import dev.cleanroom.launcher.notif.NotificationAccess
 import dev.cleanroom.launcher.data.AppListPreview
@@ -103,6 +105,29 @@ class SettingsActivity : ComponentActivity() {
             }
         }
 
+        row(R.string.setting_size, when (s.sizeStep) {
+            0 -> R.string.setting_size_0; 1 -> R.string.setting_size_1; 3 -> R.string.setting_size_3; 4 -> R.string.setting_size_4
+            else -> R.string.setting_size_2
+        }, R.string.setting_size_note) {
+            choose(R.string.setting_size, listOf(R.string.setting_size_0, R.string.setting_size_1, R.string.setting_size_2, R.string.setting_size_3, R.string.setting_size_4),
+                s.sizeStep) { i -> store.update { it.copy(sizeStep = i) } }
+        }
+        switchRow(R.string.setting_both_edges, R.string.setting_both_edges_note, s.stripBothEdges) { on -> store.update { it.copy(stripBothEdges = on) } }
+        switchRow(R.string.setting_home_search, R.string.setting_home_search_note, s.homeOpensSearch) { on -> store.update { it.copy(homeOpensSearch = on) } }
+        row(R.string.setting_top, when (s.topContent) {
+            TopContent.NOTHING -> R.string.setting_top_nothing
+            TopContent.CLOCK -> R.string.setting_top_clock
+            TopContent.WIDGET -> R.string.setting_top_widget
+        }) {
+            choose(R.string.setting_top, listOf(R.string.setting_top_nothing, R.string.setting_top_clock, R.string.setting_top_widget), s.topContent.ordinal) { i ->
+                chooseTopContent(TopContent.entries[i])
+            }
+        }
+        row(R.string.setting_top_height, null,
+            valueText = if (s.topHeightDp == Settings.TOP_HEIGHT_AUTO) getString(R.string.setting_top_height_auto) else getString(R.string.setting_top_height_value, s.topHeightDp)) {
+            chooseTopHeight(s.topHeightDp)
+        }
+
         group(R.string.group_gestures)
         switchRow(R.string.setting_dot_show, R.string.setting_dot_show_note, s.dotShown) { on -> store.update { it.copy(dotShown = on) }; render() }
         switchRow(R.string.setting_dot_with_strip, R.string.setting_dot_with_strip_note, s.dotWithStrip) { on -> store.update { it.copy(dotWithStrip = on) } }
@@ -184,6 +209,42 @@ class SettingsActivity : ComponentActivity() {
             choose(R.string.setting_density, listOf(R.string.setting_density_fewest, R.string.setting_density_standard, R.string.setting_density_most),
                 s.density.ordinal) { i -> store.update { it.copy(density = Density.entries[i]) } }
         }
+    }
+
+    /** Hook for the widget picker (home worker): content "widget" starts the bind flow; the other two just store the choice. */
+    private fun chooseTopContent(c: TopContent) {
+        store.update { it.copy(topContent = c) }
+    }
+
+    /** Top area height: automatic, or a slider from none to most of the screen (task 004 B4). */
+    private fun chooseTopHeight(currentDp: Int) {
+        val dm = resources.displayMetrics
+        val maxDp = ((dm.heightPixels / dm.density) * 0.8f).toInt() / 4 * 4
+        var value = if (currentDp == Settings.TOP_HEIGHT_AUTO) 120 else currentDp.coerceIn(0, maxDp)
+        var auto = currentDp == Settings.TOP_HEIGHT_AUTO
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(24f), dpi(8f), dpi(24f), 0) }
+        val label = TextView(this).apply { textSize = 16f; text = getString(R.string.setting_top_height_value, value) }
+        val bar = android.widget.SeekBar(this).apply {
+            max = maxDp / 4; progress = value / 4; isEnabled = !auto
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: android.widget.SeekBar, p: Int, fromUser: Boolean) {
+                    value = p * 4; label.text = getString(R.string.setting_top_height_value, value)
+                    if (fromUser) store.update { it.copy(topHeightDp = value) } // live: Home behind follows once it is resumed
+                }
+                override fun onStartTrackingTouch(sb: android.widget.SeekBar) {}
+                override fun onStopTrackingTouch(sb: android.widget.SeekBar) {}
+            })
+        }
+        val cb = android.widget.CheckBox(this).apply {
+            setText(R.string.setting_top_height_dialog_auto); isChecked = auto
+            setOnCheckedChangeListener { _, on ->
+                auto = on; bar.isEnabled = !on
+                store.update { it.copy(topHeightDp = if (on) Settings.TOP_HEIGHT_AUTO else value) }
+            }
+        }
+        box.addView(cb); box.addView(label); box.addView(bar)
+        AlertDialog.Builder(this).setTitle(R.string.setting_top_height).setView(box)
+            .setPositiveButton(R.string.setting_top_height_ok, null).setOnDismissListener { render() }.show()
     }
 
     private fun granted(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED

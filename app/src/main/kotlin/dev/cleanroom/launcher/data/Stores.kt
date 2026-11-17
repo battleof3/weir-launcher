@@ -128,6 +128,10 @@ enum class Density(val id: String, val contacts: Int, val settings: Int, val mes
     companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s } ?: STANDARD }
 }
 
+/** Task 004 B4: what the top area of Home holds. */
+enum class TopContent(val id: String) { NOTHING("nothing"), CLOCK("clock"), WIDGET("widget");
+    companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s } ?: NOTHING } }
+
 data class Settings(
     val mostUsedFirst: Boolean = false,
     val stripShownOnHome: Boolean = true,
@@ -160,7 +164,23 @@ data class Settings(
     val density: Density = Density.STANDARD,
     /** 06 §7 optional extra: last messages of conversations in the panel. Off by default (answer 004 item 3). */
     val showLastMessages: Boolean = false,
-)
+    // Task 004
+    /** B1: the strip can be started from both side edges. */
+    val stripBothEdges: Boolean = true,
+    /** B4 */
+    val topContent: TopContent = TopContent.NOTHING,
+    /** B4: top area height in dp; [TOP_HEIGHT_AUTO] = the height the content needs. */
+    val topHeightDp: Int = TOP_HEIGHT_AUTO,
+    /** B4: the chosen app widget: its provider (flattened ComponentName) and the host's widget id (-1 = none bound). */
+    val topWidgetProvider: String = "",
+    val topWidgetId: Int = -1,
+    /** B5 */
+    val homeOpensSearch: Boolean = true,
+    /** B6: index into [dev.cleanroom.launcher.ui.UiScale.STEPS]. */
+    val sizeStep: Int = dev.cleanroom.launcher.ui.UiScale.DEFAULT_STEP,
+) {
+    companion object { const val TOP_HEIGHT_AUTO = -1 }
+}
 
 class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispatcher) {
     private val prefs: SharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -193,7 +213,18 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         prefs.getBoolean(K_STORE_ROW, true),
         Density.fromId(prefs.getString(K_DENSITY, null)),
         prefs.getBoolean(K_LAST_MSGS, false),
+        prefs.getBoolean(K_BOTH_EDGES, true),
+        TopContent.fromId(prefs.getString(K_TOP_CONTENT, null)),
+        prefs.getInt(K_TOP_HEIGHT, Settings.TOP_HEIGHT_AUTO),
+        prefs.getString(K_TOP_WIDGET_PROVIDER, "") ?: "",
+        prefs.getInt(K_TOP_WIDGET_ID, -1),
+        prefs.getBoolean(K_HOME_SEARCH, true),
+        sizeStepNow(),
     )
+
+    /** The size step, read straight from the prefs file: Home needs it to build its rows before the settings flow has delivered. */
+    fun sizeStepNow(): Int = prefs.getInt(K_SIZE, dev.cleanroom.launcher.ui.UiScale.DEFAULT_STEP)
+        .coerceIn(0, dev.cleanroom.launcher.ui.UiScale.STEPS.size - 1)
 
     /** Synchronous read for the settings screen, which is allowed to wait for its own small prefs file. */
     fun current(): Settings = _state.value ?: read()
@@ -222,6 +253,13 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
             .putBoolean(K_SETTINGS_SEARCH, n.searchSettings)
             .putBoolean(K_SMS, n.searchMessages)
             .putBoolean(K_LAST_MSGS, n.showLastMessages)
+            .putBoolean(K_BOTH_EDGES, n.stripBothEdges)
+            .putString(K_TOP_CONTENT, n.topContent.id)
+            .putInt(K_TOP_HEIGHT, n.topHeightDp)
+            .putString(K_TOP_WIDGET_PROVIDER, n.topWidgetProvider)
+            .putInt(K_TOP_WIDGET_ID, n.topWidgetId)
+            .putBoolean(K_HOME_SEARCH, n.homeOpensSearch)
+            .putInt(K_SIZE, n.sizeStep)
             .apply()
     }
 
@@ -264,5 +302,12 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         const val K_SETTINGS_SEARCH = "search_settings"
         const val K_SMS = "search_messages"
         const val K_LAST_MSGS = "notif_last_messages"
+        const val K_BOTH_EDGES = "strip_both_edges"
+        const val K_TOP_CONTENT = "top_content"
+        const val K_TOP_HEIGHT = "top_height_dp"
+        const val K_TOP_WIDGET_PROVIDER = "top_widget_provider"
+        const val K_TOP_WIDGET_ID = "top_widget_id"
+        const val K_HOME_SEARCH = "home_opens_search"
+        const val K_SIZE = "size_step"
     }
 }

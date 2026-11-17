@@ -56,7 +56,7 @@ class AppRowView(
     var onHandleDown: (() -> Unit)? = null
 
     private val plainDp = rowHeightDp
-    private val rowH = dpi(rowHeightDp)
+    private val rowH = sdpi(rowHeightDp)
     private var curH = rowH.toFloat()
     private var heightAnim: ValueAnimator? = null
     private var rp: RowPreview? = null
@@ -88,26 +88,26 @@ class AppRowView(
         split = { rp?.split == true },
         onOpen = { onExpand?.invoke() },
     )
-    private val iconSize = dpi(30f)
+    private val iconSize = sdpi(30f)
     private val markerW = if (markerColumn) dpi(34f) else 0
     private val padStart = dpi(if (markerColumn) 16f else 28f)
     private val gap = dpi(12f)
     private val handleW = dpi(56f)
 
     private val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE; textSize = context.dp(16f)
+        color = Color.WHITE; textSize = context.sdp(16f)
         setShadowLayer(context.dp(5f), 0f, context.dp(1f), 0xFF000000.toInt())
     }
     private val haloPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE; textSize = context.dp(16f)
+        color = Color.WHITE; textSize = context.sdp(16f)
         setShadowLayer(context.dp(10f), 0f, context.dp(1f), 0xCC000000.toInt())
     }
     private val subPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.accent); textSize = context.dp(13f)
+        color = context.getColor(R.color.accent); textSize = context.sdp(13f)
         setShadowLayer(context.dp(3f), 0f, context.dp(1f), 0xCC000000.toInt())
     }
     private val markerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.accent); textSize = context.dp(17f)
+        color = context.getColor(R.color.accent); textSize = context.sdp(17f)
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER
     }
     private val placeholder = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33FFFFFF }
@@ -115,15 +115,15 @@ class AppRowView(
     private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; strokeWidth = context.dp(2.5f); strokeCap = Paint.Cap.ROUND }
     private val iconRect = RectF()
     private val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xF2FFFFFF.toInt(); textSize = context.dp(13f); typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        color = 0xF2FFFFFF.toInt(); textSize = context.sdp(13f); typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         setShadowLayer(context.dp(3f), 0f, context.dp(1f), 0xCC000000.toInt())
     }
     private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xCCFFFFFF.toInt(); textSize = context.dp(13f)
+        color = 0xCCFFFFFF.toInt(); textSize = context.sdp(13f)
         setShadowLayer(context.dp(3f), 0f, context.dp(1f), 0xCC000000.toInt())
     }
     private val timePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xB3FFFFFF.toInt(); textSize = context.dp(12f)
+        color = 0xB3FFFFFF.toInt(); textSize = context.sdp(12f)
         setShadowLayer(context.dp(3f), 0f, context.dp(1f), 0xCC000000.toInt())
     }
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.accent) }

@@ -73,7 +73,9 @@ import dev.cleanroom.launcher.ui.SearchAdapter
 import dev.cleanroom.launcher.ui.SearchPanel
 import dev.cleanroom.launcher.ui.SheetActions
 import dev.cleanroom.launcher.ui.Source
+import dev.cleanroom.launcher.ui.UiScale
 import dev.cleanroom.launcher.ui.WallpaperTone
+import dev.cleanroom.launcher.ui.sdpi
 import dev.cleanroom.launcher.ui.dp
 import dev.cleanroom.launcher.ui.dpi
 import kotlinx.coroutines.flow.filterNotNull
@@ -147,7 +149,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private var permCallback: ((Boolean) -> Unit)? = null
     private val permRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { permCallback?.invoke(it) }
 
-    private val rowH get() = dpi(44f)
+    private var builtScale = 1f
+    private val rowH get() = sdpi(44f)
     private val stripReserve get() = dpi(40f)
     /** 003 A05.2: the button follows a left strip only when the setting is on; otherwise it stays bottom right. */
     private val dotLeft get() = settings.dotWithStrip && settings.stripLeft
@@ -169,6 +172,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // open search with its query comes back like after a display-size change.
         savedInstanceState?.getString(STATE_SEARCH)?.let { if (pendingRestore == null) pendingRestore = Restore(it, -1) }
         app = application as LauncherApp
+        UiScale.factor = UiScale.forStep(app.settings.sizeStepNow()) // before any row view exists (task 004 B6)
+        builtScale = UiScale.factor
         app.repo.modelBuilder = { list -> val n = System.currentTimeMillis(); Built(list, false, emptyMap(), n, AppListBuilder.build(list, false, emptyMap(), n)) }
         lastDensity = resources.configuration.densityDpi; lastFontScale = resources.configuration.fontScale
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -556,6 +561,14 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     private fun applySettings(s: Settings) {
         settings = s
+        if (UiScale.forStep(s.sizeStep) != builtScale && !isDestroyed) { // size changed: rows are rebuilt (no process restart)
+            pendingRestore = Restore(
+                if (mode == Mode.SEARCH) searchPanel.field.text.toString() else null,
+                if (listShown) scrubber.highlightIndex else -1,
+            )
+            builtScale = UiScale.forStep(s.sizeStep)
+            recreate(); return
+        }
         verifyAccess()
         applyPreviews()
         root.removeCallbacks(enableAnim); root.postDelayed(enableAnim, 400)

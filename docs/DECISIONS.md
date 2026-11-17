@@ -446,3 +446,19 @@ DECISIONS.md edit made in place: the line 'Permission "refused permanently": an 
 ### Search (r6-search)
 - The search field bar follows layout direction (clear control inside the field at its end, menu button beyond); text aligned to the start even for LTR text in RTL.
 - All result rows and headers use start-relative padding (one icon column for every row type); 12 dp extra bottom gap below the search field in non-gesture navigation while the keyboard is down.
+
+## Round 7 – task 004 (hands-on feedback, 2026-11-16)
+
+Task 004 wins over earlier specs, tasks and answers where they differ.
+
+### Lead / groundwork
+- **Settings and storage:** `stripBothEdges` (on), `topContent` nothing/clock/widget (nothing), `topHeightDp` (-1 = automatic), `topWidgetProvider` + `topWidgetId`
+  (the widget choice; kept when the widget cannot be shown), `homeOpensSearch` (on), `sizeStep` (index 2). Same SharedPreferences file and keys style as the existing
+  settings; all read live. `sizeStep` is also read straight from the file by Home's `onCreate` (`SettingsStore.sizeStepNow()`) so the rows are built at the right size
+  without waiting for the settings flow.
+- **Size steps (B6):** factors 0.90, 1.00, **1.15 (default)**, 1.30, 1.50 (`UiScale.STEPS`). Step 1.00 is the size of 172b040 (rows 44 dp, icon 30 dp, label 16 sp-equivalent).
+  The factor scales row height, icon size and the text sizes of rows (`sdp`/`sdpi` helpers); the system font scale still applies on top as before. A change of step
+  recreates the Home activity (not the process) and restores an open list or search, like a density change; no app restart is needed.
+- **Motion values (D2):** `Motion.FAST` 140 ms (fades), `ENTER` 220 ms (slides, pops: overshoot interpolator with tension 1.1, about 4 % overshoot), `EXIT` 150 ms
+  (decelerate), `ROW` 200 ms (row-level changes). Durations are scaled by the platform's animator duration scale, so with animations off everything is instant;
+  `Motion.enabled()` is for code that also skips its own delays.
