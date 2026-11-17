@@ -65,7 +65,7 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
     init {
         visibility = View.GONE
         isClickable = true
-        accessibilityPaneTitle = context.getString(R.string.agenda_title)
+        androidx.core.view.ViewCompat.setAccessibilityPaneTitle(this, context.getString(R.string.agenda_title))
         addView(scrim, LayoutParams(-1, -1))
 
         card.orientation = LinearLayout.VERTICAL
@@ -130,6 +130,7 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
     /** Opens the sheet with the data kept ready; if there is none yet, waits briefly for it (no frame shows the sheet without its content). */
     fun open() {
         if (isOpen || pending) return
+        repo.recheckPermission()
         val st = repo.state.value
         if (st.status != AgendaState.Status.LOADING) { present(st); return }
         repo.ensureReady()
@@ -237,7 +238,7 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
                     text = AgendaFormat.dayLabel(context, d, now); textSize = 13f * UiScale.factor
                     setTextColor(context.getColor(R.color.accent)); typeface = android.graphics.Typeface.DEFAULT_BOLD
                     setPaddingRelative(dpi(24f), dpi(14f), dpi(24f), dpi(4f)); textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-                    isAccessibilityHeading = true
+                    androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
                 })
             }
             body.addView(eventRow(e, now))

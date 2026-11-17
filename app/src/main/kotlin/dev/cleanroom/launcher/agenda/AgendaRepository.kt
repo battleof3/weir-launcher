@@ -46,6 +46,7 @@ class AgendaRepository(private val context: Context, private val scope: Coroutin
     private var hasAgendaAction: Boolean? = null // null: assignments not loaded yet
 
     private var live = false
+    private var alarmSet = false
     private var readJob: Job? = null
     private var firstReadDone = false
     private val alarms = context.getSystemService(AlarmManager::class.java)
@@ -89,6 +90,9 @@ class AgendaRepository(private val context: Context, private val scope: Coroutin
     /** The permission was refused and the system will not ask again (the user must use the app's system settings). */
     fun blockedForever(activity: android.app.Activity?): Boolean =
         !granted() && askedBefore && activity != null && !activity.shouldShowRequestPermissionRationale(Manifest.permission.READ_CALENDAR)
+
+    /** Granted from the system's settings while running (no callback arrives): noticed when the sheet is about to open. */
+    fun recheckPermission() { if (_state.value.status == AgendaState.Status.NO_PERMISSION && granted()) permissionChanged() }
 
     /** The sheet is about to open with the state not ready: read now (also when the agenda was not otherwise in use). */
     fun ensureReady() {
@@ -134,7 +138,7 @@ class AgendaRepository(private val context: Context, private val scope: Coroutin
         live = false
         context.contentResolver.unregisterContentObserver(observer)
         try { context.unregisterReceiver(receiver) } catch (e: Exception) { }
-        alarms.cancel(alarmListener)
+        if (alarmSet) { alarms.cancel(alarmListener); alarmSet = false }
         _state.value = AgendaState.INITIAL
     }
 
@@ -159,7 +163,8 @@ class AgendaRepository(private val context: Context, private val scope: Coroutin
     private fun scheduleNext(st: AgendaState, now: Long) {
         var t = AgendaFormat.dayStart(now, 1)
         for (e in st.events) { val end = AgendaFormat.endLocal(e); if (end > now && end < t) t = end }
-        alarms.cancel(alarmListener)
+        if (alarmSet) alarms.cancel(alarmListener)
+        alarmSet = true
         // Non-waking and inexact: the data is only needed when the screen is on, and a late timer is caught by the next read.
         alarms.set(AlarmManager.RTC, t + 1000, "weir.agenda", alarmListener, main)
     }
