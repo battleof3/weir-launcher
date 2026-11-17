@@ -2,37 +2,66 @@ package dev.cleanroom.launcher.agenda
 
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Typeface
+import android.text.BidiFormatter
+import android.text.SpannableStringBuilder
+import android.text.Spanned
 import android.text.TextUtils
+import android.text.style.StyleSpan
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import dev.cleanroom.launcher.ui.UiScale
 import dev.cleanroom.launcher.ui.sdp
 import dev.cleanroom.launcher.ui.sdpi
 
 /**
- * Task 005 C2: the next few events under the clock. Each child is one row (the top area hides trailing rows that don't fit,
- * so rows must be direct children of equal role). Groundwork version (lead); the agenda worker owns this file.
+ * Task 005 C2: the next few events under the clock, one line each ("time  title"), in the clock's white text with its shadow.
+ * Each child is one row (the top area hides trailing rows that don't fit). A row is as wide as its text, so a tap beside it
+ * reaches this list, which opens the sheet; a tap on a row opens that event.
  */
 class AgendaTopList(context: Context) : LinearLayout(context) {
     var onEvent: (AgendaEvent, View) -> Unit = { _, _ -> }
+    private var shown: List<AgendaEvent> = emptyList()
 
     init { orientation = VERTICAL }
 
     /** Shows up to [MAX_ROWS] of [events]; returns whether anything is shown. */
     fun bind(events: List<AgendaEvent>): Boolean {
         removeAllViews()
-        for (e in events.take(MAX_ROWS)) {
+        shown = events.take(MAX_ROWS)
+        val now = System.currentTimeMillis()
+        for (e in shown) {
             addView(TextView(context).apply {
-                text = e.title
-                setTextColor(Color.WHITE); textSize = 15f * dev.cleanroom.launcher.ui.UiScale.factor
+                text = rowText(e, now)
+                setTextColor(Color.WHITE); textSize = 15f * UiScale.factor
                 maxLines = 1; ellipsize = TextUtils.TruncateAt.END
                 setShadowLayer(sdp(6f), 0f, sdp(1f), 0xE6000000.toInt())
-                setPaddingRelative(0, sdpi(3f), 0, sdpi(3f))
+                setPaddingRelative(0, sdpi(4f), sdpi(8f), sdpi(4f))
                 textAlignment = View.TEXT_ALIGNMENT_VIEW_START
                 setOnClickListener { v -> onEvent(e, v) }
-            }, LayoutParams(-1, -2))
+                contentDescription = null
+            }, LayoutParams(-2, -2))
         }
         return childCount > 0
+    }
+
+    /** The minute changed, or the locale or the 12/24-hour setting: the rows' texts are made again (a day label such as "Tomorrow" moves on at midnight). */
+    fun refreshLabels() {
+        val now = System.currentTimeMillis()
+        for (i in 0 until childCount.coerceAtMost(shown.size)) {
+            val t = getChildAt(i) as? TextView ?: continue
+            val s = rowText(shown[i], now)
+            if (t.text.toString() != s.toString()) t.text = s
+        }
+    }
+
+    private fun rowText(e: AgendaEvent, now: Long): CharSequence {
+        val time = AgendaFormat.topTime(context, e, now)
+        val sb = SpannableStringBuilder(time)
+        sb.setSpan(StyleSpan(Typeface.BOLD), 0, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        sb.append("  ").append(BidiFormatter.getInstance().unicodeWrap(e.title.ifBlank { context.getString(dev.cleanroom.launcher.R.string.agenda_untitled) }))
+        return sb
     }
 
     companion object { const val MAX_ROWS = 3 }

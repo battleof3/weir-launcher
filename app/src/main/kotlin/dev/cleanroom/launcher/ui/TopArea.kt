@@ -225,6 +225,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         val now = Date()
         val tx = timeText(now, loc, DateFormat.is24HourFormat(context))
         val dx = SimpleDateFormat(DateFormat.getBestDateTimePattern(loc, "EEEMMMMd"), loc).format(now)
+        agendaList?.refreshLabels() // day labels move on at midnight; times follow the 12/24-hour setting
         var changed = false
         if (t.text.toString() != tx.toString()) { t.text = tx; changed = true }
         if (d.text.toString() != dx) { d.text = dx; changed = true }

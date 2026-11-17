@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Task 005 C: the built-in agenda. -->
+<resources>
+    <string name="agenda_title">Agenda</string>
+    <string name="agenda_open_calendar">Open calendar</string>
+    <string name="agenda_today">Today</string>
+    <string name="agenda_tomorrow">Tomorrow</string>
+    <string name="agenda_all_day">All day</string>
+    <string name="agenda_until">Until %1$s</string>
+    <string name="agenda_time_range">%1$s – %2$s</string>
+    <string name="agenda_day_time">%1$s %2$s</string>
+    <string name="agenda_untitled">(No title)</string>
+    <string name="agenda_loading">Loading events…</string>
+    <string name="agenda_range_today">Today</string>
+    <plurals name="agenda_range_next">
+        <item quantity="one">Next %d day</item>
+        <item quantity="other">Next %d days</item>
+    </plurals>
+    <string name="agenda_empty_today">No events today</string>
+    <plurals name="agenda_empty">
+        <item quantity="one">No events in the next %d day</item>
+        <item quantity="other">No events in the next %d days</item>
+    </plurals>
+    <string name="agenda_no_permission">Weir needs access to your calendar to show your agenda.</string>
+    <string name="agenda_allow">Allow</string>
+    <string name="agenda_open_app_info">Open app settings</string>
+    <string name="setting_agenda_range">Agenda range</string>
+    <plurals name="agenda_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <string name="setting_agenda_range_note">How far ahead the agenda looks, counting today</string>
+    <string name="setting_calendars">Calendars shown</string>
+    <string name="setting_calendars_note">Which calendars the agenda lists</string>
+    <string name="setting_calendars_needs_access">Needs access to your calendar: tap to allow</string>
+    <string name="setting_calendars_none">No calendars on this device</string>
+    <string name="setting_calendars_done">Done</string>
+</resources>
