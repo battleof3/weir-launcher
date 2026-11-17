@@ -62,3 +62,6 @@ No new third-party material: the swipe indicator symbols, the picker's top-marke
 
 ## Round 8
 No new third-party code, dependency or artwork. New original code: section placement function, scrub spotlight, row clip view, hint state helper, layout-direction sync, spelling test; all APKs signed with the committed debug keystore.
+
+## Round 12
+No new third-party code, artwork or libraries. The Hebrew relative-time strings (`values-iw`), the swipe rule, the top-area and reorder motion and the test scripts (`tools/r12_*.sh`, `tools/r12_ui.py`) are our own work.

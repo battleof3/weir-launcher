@@ -1,3 +1,46 @@
+# Round 12: QA round 9 (parts 3 and 4) on build e2f8bce (2026-11-17)
+
+Build: `gradle assembleDebug testDebugUnitTest lintDebug` passes on the merged master (the wrapper cannot fetch Gradle here; `./gradlew --stop` / `gradle --stop` run at the end). App, notifier, a11yprobe and samples are signed with the committed debug keystore (unchanged signing config).
+Workers: **r12-rows** (swipe, a11y actions, dismissal visual, indicator, relative times, Hebrew times, heads-up note) and **r12-home** (top-area motion, reorder motion, T52 call button, per-app language with settings in the background). Lead: merge, merged-build re-checks, cold start, docs.
+Notes: `docs/worker-notes/r12-rows.md`, `r12-home.md`, raw lead runs in `docs/worker-notes/r12-lead/`. Screenshots/recordings: `docs/screenshots/r12/{rows,home,lead}/`. Worker sections follow at the end of this file.
+
+## Cold start (merged vs 845b127, same emulator, interleaved 2 x 6 runs each, `tools/coldstart.sh`, 7 favourites; ms)
+| | firstDraw median | favsReveal | stripDrawn | entriesLoaded |
+|---|---|---|---|---|
+| 845b127 (cycle 1 / 2) | 232 / 232 | 174 / 170 | 257 / 250 | 403 / 398 |
+| merged (cycle 1 / 2) | 226 / 242 | 164 / 184 | 251 / 272 | 388 / 406 |
+Not slower within the noise (ranges overlap in both cycles). The workers' own before/after runs: r12-home react median 2084 to 2050 ms, r12-rows first draw about 200-233 ms both ways.
+
+## Merged-build re-run of the first-swipe proof (the merge touches HomeActivity)
+No logging in the build; result read from the UI (panel node count) / the shade (`tools/` style script kept in `docs/worker-notes/r12-lead/`). Force-stop, Home, wait 3-10 s random, first input is the injected swipe on the Notifier favourite; system language Hebrew (swipe directions are screen directions).
+| Swipe | 845b127 (unfixed) | merged |
+|---|---|---|
+| right 200 ms (opens panel) | 0 of 6 | 22 of 22 |
+| left 200 ms (dismisses) | 0 of 6 | 22 of 22 |
+| right / left 400 ms | - | 5 of 5 / 5 of 5 |
+| right / left 900 ms | - | 5 of 5 / 5 of 5 |
+Worker runs (final build, English, incl. panel entries, app-list rows, 3-button, animations off): see r12-rows.md. T27 recordings on the merged build (English): `docs/screenshots/r12/lead/merged-nothing-to-clock*.{mp4,png}`, `merged-clock-to-nothing*.{mp4,png}` (settings -> Top area -> Back: first Home frame is the old layout, the favourites then slide, no jump to an empty band).
+
+## Per-item table
+V-E = verified on emulator, V-U = verified by unit test, N = not verifiable here.
+| Report item | Cause / change | Status |
+|---|---|---|
+| 004 T27 top area (Clock to Nothing, Nothing to Clock, from settings seen on return, height change) | New content was built while Home was covered and a deferred layout ran unanimated. Swap now waits until Home is back; old look fades out as a picture, new content fades in, favourites/hint cards slide (spring, 220 ms); instant with animations off; nothing animates on a cold start | V-E (recordings and frame strips r12/home and r12/lead; Hebrew, 3-button, animations off). Widget content: N (no widget host on the image). Emulator frame rate leaves 1-2 intermediate frames at normal speed; all steps visible at animator scale 4 |
+| 004 D2 reorder (not checked by QA) | Reorder screen switched visibility at once. Now rises/fades in with Home fading under it, fades out with touches passing through; drag, drop and return already animated | V-E (r12/home reorder recordings, animations off, Hebrew, 3-button) |
+| 003 B06.1 / T21-T22 first fast swipe after a start | Main thread stalls 0.4-0.9 s after the first drag frame, so the touch ends as one late MOVE plus an UP at the far end: the swipe ignored the UP's position, and a DOWN-UP without MOVE was turned into CANCEL; second cause: notification listener connects, drops and reconnects within 0.5 s and the store cleared previews at once. Judged from the UP, listener-clear grace 1.2 s, gesture survives a preview flicker; `SwipeRule` | V-E (table above: 0 of 40 before, 84 of 84 + merged 54 of 54 after) and V-U (`SwipeRuleTest`). One app-list right swipe miss in 59 (wait 8 s, no event log): cause unknown |
+| 06 §6 app-list rows lost screen-reader actions | Reproduced with a stress script (7 of 9 reps lost them on the unfixed build; once lost stays lost in that process); consistent with RecyclerView's per-item delegate replacing the row's delegate after a service starts (mechanism not proven). Actions are now view-level overrides computed at query time, and the row notifies when its action set changes | V-E (32 of 32 stress reps with both actions). N: performing the actions through the probe on the final build (probe stopped answering after a framework restart) and the 20-minute background run |
+| 003 T52 first tap on call button | Not reproduced in 59 fresh installs of the unfixed code. Two mechanisms removed: contact rows were discarded and rebuilt on same-text refreshes (rows missing about 0.35 s twice right after the permission grant); call-permission request waited for a number lookup (dialog up to 3.0 s after the tap). Request now made in the tap | V-E for the fixed build (30 of 30 fresh installs with delays 0.5-3 s, 12 of 12 tapped as soon as the icon showed; T53/T54 re-checked) and V-U (kept-rows test). The original failure itself is **not proven fixed** (not reproduced); see QUESTIONS round 12 |
+| Relative time of the favourite row lags the panel | Row refreshed on the wall-clock minute tick, panel computed on open. One timer at the earliest change among rows and panel entries (`RelativeTime.nextChange`) | V-E (7-minute sampling: row and panel change within 2 ms) and V-U |
+| "now"/"1m" in Latin under Hebrew | Added `values-iw` ("עכשיו", "N דק׳", "N ש׳", "N י׳") with direction marks | V-E (Hebrew system language and app language: row, panel; the merged build also shows "עכשיו" in the Hebrew run above) and V-U |
+| Leftover "now" after a dismissal | The exit stopped at minus one row width while the time sits at the row's end edge; exit now travels 1.25 row widths | V-E (slowed recording before/after, animations off) |
+| Swipe indicator flickers when re-crossing the commit point | Spring overshoot pushed emphasis to about 1.04: `blend()` wrapped the alpha byte and ring alpha went to 0. Clamped | V-E (3 staged drags on the final build, frame strips) |
+| Part 4 usability 1: per-app language fails with settings in the background | Settings task had type standard, Home's task type home: "Can't change activity type once set". Settings now start through `Intents.settings()` (HOME category) | V-E (12 changes, no exception). N: in-app Language row (none exists), system App-languages page does not open on this image |
+| Part 3 usability 3: heads-up cards over the first favourite | System window above ours; nothing the launcher can legitimately change. Decision text re-confirmed | N (by design, DECISIONS Round 8 home + Round 12 rows) |
+| Spec 06 criteria 1-40, 003 T21-T43, 004 T20-T23, spec 07, 003 T44-T60 (other items) | Passed in QA; the merged code paths touched (rows, search state, top area, settings launch) were re-run by the workers | V-E for the touched paths; the rest unchanged, covered by unit tests (`testDebugUnitTest`) |
+| Signing | unchanged | V-E: all APKs signed with the committed debug keystore |
+
+Known gaps: T52 original failure not reproduced; Size-step change still recreates Home (no slide); the settings task is not listed in Recents; the emulator was left in Hebrew system language by a worker's run (a lead run used it for the Hebrew checks).
+
 # Round 11: QA round 8 part 2 (2026-11-17)
 
 Build: `gradle assembleDebug testDebugUnitTest lintDebug` (wrapper cannot fetch Gradle here; `./gradlew --stop` run at the end) passes; app, notifier, probe and samples signed with the committed debug keystore.

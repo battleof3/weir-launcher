@@ -1,0 +1,24 @@
+Warning: Activity not started, its current task has been brought to the front
+Warning: Activity not started, its current task has been brought to the front
+Warning: Activity not started, its current task has been brought to the front
+Warning: Activity not started, its current task has been brought to the front
+Warning: Activity not started, its current task has been brought to the front
+Warning: Activity not started, its current task has been brought to the front
+firstDraw: median 232 range 220-254 (n=6)
+favsReveal: median 170 range 144-181 (n=6)
+stripDrawn: median 250 range 244-271 (n=6)
+activityCreate: median 32 range 29-42 (n=6)
+quickLoaded: median 156 range 133-168 (n=6)
+entriesLoaded: median 398 range 387-415 (n=6)
+react_t: median 1638 range 1585-1678 (n=6)
+strip: median 195 range 174-203 (n=6)
+favs: -
+dot: median 620 range 595-702 (n=6)
+favs_stable: -
+strip_stable: median 1017 range 916-1180 (n=6)
+dot_stable: median 620 range 595-702 (n=6)
+spread_frames: median 4 range 2-6 (n=6)
+gap_ms: -
+same frame (strip+favs+dot): 0 of 6
+within one frame (spread <= 1): 0 of 6
+strip+favs same frame: 0 of 6

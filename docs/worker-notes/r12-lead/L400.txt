@@ -1,0 +1,6 @@
+rep 1 wait=10 left 400ms ok=1
+rep 2 wait=6 left 400ms ok=1
+rep 3 wait=9 left 400ms ok=1
+rep 4 wait=10 left 400ms ok=1
+rep 5 wait=4 left 400ms ok=1
+SUMMARY left 400ms pass=5 of 5
