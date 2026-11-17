@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Task 005 B: weather (Hebrew). The source names stay as the services write them. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="weather_show">הצגת מזג האוויר</string>
+    <string name="weather_show_note">הטמפרטורה וסמל ליד השעון. זו התכונה היחידה שמשתמשת באינטרנט, ורק כשהיא מופעלת.</string>
+    <string name="weather_where">מיקום מזג האוויר</string>
+    <string name="weather_where_place">מקום שבוחרים בשם</string>
+    <string name="weather_where_device">מיקום המכשיר</string>
+    <string name="weather_where_device_note">מיקום משוער, נקרא רק כשמסך הבית פתוח</string>
+    <string name="weather_place">מקום</string>
+    <string name="weather_place_none">לא נבחר</string>
+    <string name="weather_place_title">בחירת מקום</string>
+    <string name="weather_place_hint">יש להקליד שם של מקום</string>
+    <string name="weather_search_short">יש להקליד לפחות 2 אותיות</string>
+    <string name="weather_search_none">אין תוצאות</string>
+    <string name="weather_search_fail">אי אפשר לחפש כרגע</string>
+    <string name="weather_search_busy">מחפש…</string>
+    <string name="weather_unit">יחידת טמפרטורה</string>
+    <string name="weather_unit_auto">אוטומטית</string>
+    <string name="weather_unit_c">צלזיוס (°C)</string>
+    <string name="weather_unit_f">פרנהייט (°F)</string>
+    <string name="weather_unit_note">אוטומטית: לפי העדפת הטמפרטורה של המערכת</string>
+    <string name="weather_credit_title">נתוני מזג האוויר</string>
+    <string name="weather_credit_note">תחזיות מ-Open-Meteo.com, ומ-MET Norway כגיבוי. שמות המקומות מהחיפוש הגיאוגרפי של Open-Meteo.com.</string>
+    <string name="weather_credit_om">נתוני מזג אוויר: Open-Meteo.com</string>
+    <string name="weather_credit_met">נתוני מזג אוויר: MET Norway</string>
+    <string name="weather_card_near">בקרבתך</string>
+    <string name="weather_card_updated">עודכן %1$s</string>
+    <string name="weather_card_settings">הגדרות מזג האוויר</string>
+    <string name="weather_card_close">סגירה</string>
+    <string name="wx_clear">בהיר</string>
+    <string name="wx_partly">מעונן חלקית</string>
+    <string name="wx_cloudy">מעונן</string>
+    <string name="wx_fog">ערפל</string>
+    <string name="wx_drizzle">טפטוף</string>
+    <string name="wx_rain">גשם</string>
+    <string name="wx_snow">שלג</string>
+    <string name="wx_thunder">סופת רעמים</string>
+    <string name="wx_unknown">מזג אוויר</string>
+    <string name="wx_desc_c">%1$s מעלות צלזיוס, %2$s</string>
+    <string name="wx_desc_f">%1$s מעלות פרנהייט, %2$s</string>
+    <string name="wx_stale">לא מעודכן</string>
+</resources>
