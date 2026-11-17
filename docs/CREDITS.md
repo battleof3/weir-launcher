@@ -59,3 +59,6 @@ No new third-party code, dependency or artwork. New original code: loading skele
 
 ## Round 7
 No new third-party material: the swipe indicator symbols, the picker's top-marker glyph and the test widgets are drawn in code or original vectors.
+
+## Round 8
+No new third-party code, dependency or artwork. New original code: section placement function, scrub spotlight, row clip view, hint state helper, layout-direction sync, spelling test; all APKs signed with the committed debug keystore.
