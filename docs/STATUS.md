@@ -85,10 +85,23 @@ Evidence: `docs/screenshots/005/lead/`, `005/weather/`, `005/agenda/`. Emulator:
 Emulator `phone` (read-only instance), 7 favourites, weather and agenda off (defaults). Before = 718b5b4 (round 14 final),
 after = this round. `tools/r14_cold.sh`, interleaved, ms after the Home press, pooled medians.
 
-COLD_TABLE
+Final round (after = the final code with the debug knobs read off the main thread), 3 cycles x 5 runs per build:
+
+| | before | after |
+|---|---|---|
+| firstDraw | 430 | 428 |
+| favsReveal | 596 | 594 |
+| stripDrawn | 618 | 609 |
+| favourites in final look (per cycle) | 775 / 759 / 811 | 734 / 799 / 779 |
+| entriesLoaded (full app list, off screen) | 668 (slow mode in 7 of 15 runs) | 630 (slow mode in 5 of 15) |
+
+The full app list arrives either at ~0.63 s or at ~1.33 s in both builds (a race with the transliterator's warm-up thread on
+this emulator). An earlier measurement of the round's build (25 runs per build) showed the slow mode in 15 of 25 runs against 8
+of 25; that build read the debug knobs' prefs file on the main thread at start, which was then moved to a spare thread. Visible
+start-up (first draw, favourites, strip) was equal in every batch.
 
 - **Memory (TOTAL PSS 15 s after Home, 3 interleaved samples each):** before 181.9 / 193.1 / 198.2 MB, after 181.0 / 198.4 / 185.5 MB; median 193.1 → 185.5 MB, within the run-to-run spread.
-- **APK size:** APK_SIZE
+- **APK size:** debug 3,691,970 → 3,861,451 bytes (+169 KB: weather and agenda code, Hebrew strings, symbols; clean builds of both); release 2,863,934 bytes (no earlier release figure recorded). Debug builds made incrementally carry unused space in the zip (up to +0.5 MB); compare clean builds only.
 
 ## Evidence
 Key screenshots are under `docs/screenshots/`, one folder per round (`005/` for this round; `r5` to `r14`, plus the earlier

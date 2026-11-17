@@ -140,6 +140,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Start-up:** Home reveals when favourites (with persisted icons) are ready; the strip uses cached letters; `Perf.once` markers (logcat tag `LauncherPerf`) stay in the code. Opening the list from the strip does not rebuild and re-sort the model when nothing changed. `HeadsUp` reads system UI resources off the main thread.
 - **Crash guards:** the notification panel list has no item animator or predictive animations; preview changes on visible favourite rows go through `setPreview`, not `notifyItemChanged`; the strip-inset change avoids `notifyDataSetChanged` (fixes "Called attach on a child which is not detached").
 - **Wallpaper-only time on cold start** is unchanged (no change found that makes it faster without restructuring Home's start-up).
+- **Round 15 size:** the debug APK grows by 169 KB (4.6 %) for the weather and agenda features (code, Hebrew strings, symbols); accepted, as task 005 asks for these features. With weather and agenda off nothing of them runs at start beyond creating two idle objects; debug-only knobs are read on a spare thread.
 
 ## Testing tools
 - `:samples` builds tiny labelled test APKs; `:notifier` (debug) posts notification scenarios; `:a11yprobe` reads accessibility nodes; all signed with the debug keystore.
