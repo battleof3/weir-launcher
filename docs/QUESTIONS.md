@@ -55,3 +55,6 @@ None open. Choices left to us are in DECISIONS "Round 7".
 
 ## Round 8
 No blocking questions. For the owner/spec team, FYI: (1) a heads-up notification covers the first favourite when the top area is "Nothing"; it is system UI and T12 forbids a top gap, so it is documented, not changed (DECISIONS "Round 8 (home)"). (2) The "newly installed" rule now treats a package that appears in a profile's list after being absent as new again (01 §6 "became available"), identically for both profiles; say if the older "never from availability" rule was intended.
+
+## Round 11
+No blocking questions. FYI: the provisional strip on a fresh install shows letters that may have no apps for 1-3 s (02 says the strip lists letters with apps); we judged an untouchable full strip better than none. Tell us if the strip should rather stay hidden until the list is known.

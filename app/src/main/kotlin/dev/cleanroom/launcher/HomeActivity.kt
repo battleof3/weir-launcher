@@ -261,6 +261,10 @@ class HomeActivity : ComponentActivity(), SearchHost {
         lifecycleScope.launch { app.notifications.synced.collect { if (it) { snapshotSeen = true; updateScrubberVisibility() } } }
     }
 
+    private val provisionalStrip: List<StripItem> by lazy {
+        listOf<StripItem>(StripItem.Favourites) + "#ABCDEFGHIJKLMNOPQRSTUVWXYZ".map { StripItem.Letter(it.toString()) } + StripItem.More
+    }
+
     private fun loadCachedStrip() {
         val letters = try { if (stripFile.exists()) stripFile.readText().trim() else "" } catch (e: Exception) { "" }
         if (letters.isEmpty()) return
@@ -493,7 +497,11 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // Nothing on the strip until its letters are known; Home's content is fully hidden under search and reorder.
         val stripKnown = entriesLoaded || cachedStrip != null
         revealed = revealed || (ready && stripKnown && favIconsReady() && (!settings.notificationsOn || snapshotSeen))
-        scrubber.visibility = if (ready && revealed && stripKnown && mode != Mode.SEARCH && !reorderShown) View.VISIBLE else View.GONE
+        // A fresh install has no saved letters yet: until the list has loaded, a provisional, untouchable strip (every letter)
+        // is drawn so Home is never shown without it; the real one replaces it (DECISIONS r11).
+        if (!stripKnown && ready && revealed) { scrubber.inert = true; scrubber.items = provisionalStrip }
+        else if (stripKnown) scrubber.inert = false
+        scrubber.visibility = if (ready && revealed && (stripKnown || scrubber.inert) && mode != Mode.SEARCH && !reorderShown) View.VISIBLE else View.GONE
         val homeVisible = ready && revealed && mode != Mode.SEARCH && !reorderShown
         if (homeVisible && !revealedOnce) {
             revealedOnce = true
@@ -646,6 +654,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (mode == Mode.SEARCH) searchCtl.refresh(searchPanel.field.text.toString())
         scrubber.leftSide = s.stripLeft
         scrubber.bothEdges = s.stripBothEdges
+        dot.picker.applyStripSettings()
         if (topArea.setContent(s) && revealedOnce) {
             if (homeCovered()) { pendingHome = true; pendingTopFade = true; topArea.alpha = 0f }
             else Motion.slideFadeIn(topArea, -dpi(16f).toFloat())
@@ -729,7 +738,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         model = m
         modelEntries = forEntries; modelMostUsed = settings.mostUsedFirst
         modelExpires = forEntries.filter { it.firstInstallTime > now - NEW_APP_DAYS * DAY_MS }.minOfOrNull { it.firstInstallTime + NEW_APP_DAYS * DAY_MS } ?: Long.MAX_VALUE
-        if (entriesLoaded) { scrubber.items = model.stripItems; saveStrip(model.stripItems) }
+        if (entriesLoaded) { scrubber.inert = false; scrubber.items = model.stripItems; saveStrip(model.stripItems) }
         listAdapter.submit(model.rows, animate = listShown && !snapshot && pendingSelect == null)
         if (spotActive && listShown && spotIndex >= 1) placeSpotlight(spotIndex.coerceAtMost(model.stripItems.size - 1))
         if (listShown && !scrubbing) updateHighlightFromScroll()

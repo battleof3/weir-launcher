@@ -120,7 +120,11 @@ class ScrubberView(context: Context) : View(context) {
         else -> null
     }
 
-    fun hits(x: Float, y: Float): Boolean =
+    /** Drawn but not touchable: a provisional strip shown until the app list has loaded (fresh install, no saved letters). */
+    var inert = false
+        set(v) { field = v; invalidate() }
+
+    fun hits(x: Float, y: Float): Boolean = !inert &&
         edgeAt(x) != null && y >= bandTop() - slot() / 2 && y <= minOf(bandBottom() + slot() / 2, height - insetBottom - extraBottom.toFloat())
 
     /** Touch area of one edge in this view's coordinates, for hosts that need to ignore gestures there. */

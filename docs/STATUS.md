@@ -1,3 +1,21 @@
+# Round 11: QA round 8 part 2 (2026-11-17)
+
+Build: `gradle assembleDebug testDebugUnitTest lintDebug` (wrapper cannot fetch Gradle here; `./gradlew --stop` run at the end) passes; app, notifier, probe and samples signed with the committed debug keystore.
+Worked alone (no workers), one emulator. The report was tested on 9599b3c; checked against master e2f8bce first: F1, visual 1, visual 2 and the usability item 1 were still present; every numbered item (004 T1-T6, spec 05, 003 T1-T17) passed there and is untouched by the changes.
+Screenshots: `docs/screenshots/r11/`.
+
+| Report item | Change | Status |
+|---|---|---|
+| F1 picker keeps old row layout after strip side / both-edges change | `DotPicker.applyStripSettings()` (scrubber + padding together) on open and from Home's settings observer | **Verified on emulator**: right+both, then side Left (live, no restart): `picker-right-both.png`, `picker-left-both-live.png`; both edges off (live): `picker-left-single-live.png`; spotlight with the left strip (answer 006 S6, M section only): `picker-spotlight-left.png`; Hebrew system language + 3-button navigation + animations off: `picker-he-3button-noanim.png`, `picker-he-3button-end.png` |
+| Visual 1 truncated "Pause or resume work a..." | action names up to 2 lines; rows now 190-890 px | Verified on emulator for the two-line wrap ("Pull down notifications", "Open launcher settings"). The real "Pause or resume work apps" row needs a work profile: not created this round (N: no work profile set up), same code path |
+| Visual 2 strip missing after fresh install | provisional untouchable strip until the list is loaded (DECISIONS r11) | Reproduced in logs, not as a lasting absence: old build, loaded emulator: strip drawn 1.4-2.6 s after Home (3 of 3 logged runs; screenshots 2 s after Home showed no strip in 2 of 6); unloaded 12 of 12 runs had it within 2 s. New build: strip drawn at the reveal in 6 of 6 logged runs; about 55 fresh installs in total (uninstall, install, Home) across the session. The original "never drawn" case was seen only once by QA and did not recur. Verified on emulator (logs + screenshots) |
+| Usability 1 taps at x 0-180 on picker rows scroll | rows clear the touch area on both edges | Verified on emulator by layout (rows start at x 190; nothing drawn under the strip area). A tap at x 150 now lands on the strip by design |
+| Usability 2 "no work profile" message < 1 s | not changed | N: spec gives no duration; the message is the system toast length. Not re-tested (no work profile created) |
+| 004 T1-T6, 006 S6 | re-checked: T1/T2 strip scroll and top marker, spotlight S6 (screenshot), picker shows apps with shortcut controls (Maps, Messages) | Verified on emulator for T1, T2, T3 (controls on Maps/Messages only), S6; T4-T6 are long-press code, untouched, not re-run |
+| Not verifiable here | no-flash torch message, T11 no-flash case | N: this image has a flash |
+
+Known gaps: 3-button bar needed `setprop qemu.hw.mainkeys 0; stop; start` as root to render; the Hebrew run used `persist.sys.locale he-IL` the same way. Emulator killed and animations/locale restored afterwards.
+
 # Round 8: QA rounds 7 and 8 feedback, answer 006 (2026-11-17)
 
 Updated 2026-11-17. Build: `gradle assembleDebug test lint` (the wrapper cannot download Gradle in this sandbox; with network use `./gradlew ...`). Merged master:

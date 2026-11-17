@@ -219,8 +219,16 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
     private fun padList() {
         val strip = scrubber.visibility == View.VISIBLE
         val own = if (strip) scrubber.touchWidth + dpi(4f) else 0
-        val other = if (strip && stripBoth) dpi(44f) else 0
+        // Rows clear the touch area of every edge that works as a strip, so a tap on a row never lands in a strip area.
+        val other = if (strip && stripBoth) own else 0
         list.setPadding(if (stripLeft) own else other, 0, if (stripLeft) other else own, insetBottom)
+    }
+
+    /** Follows the strip-side and both-edges settings: the strip and the row padding change together, also while open. */
+    fun applyStripSettings() {
+        app.settings.state.value?.let { stripLeft = it.stripLeft; stripBoth = it.stripBothEdges }
+        scrubber.leftSide = stripLeft; scrubber.bothEdges = stripBoth
+        padList()
     }
 
     /** True while the picker is shown and not on its way out: a closing picker no longer takes touches or counts as open. */
@@ -232,8 +240,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
     fun open(g: Gesture, cur: DotAction?, ordered: List<AppEntry>, tip: Boolean = false) {
         gesture = g; current = cur; apps = ordered; showTip = tip
         val gen = ++openGen; closing = false
-        app.settings.state.value?.let { stripLeft = it.stripLeft; stripBoth = it.stripBothEdges }
-        scrubber.leftSide = stripLeft; scrubber.bothEdges = stripBoth
+        applyStripSettings()
         expanded.clear(); shortcutRows.clear()
         // Nothing of an earlier visit may survive: rows are rebound from scratch (QA r5 S1: stale "Current" marks).
         items = emptyList(); sigs = emptyList(); list.adapter?.notifyDataSetChanged()
@@ -556,7 +563,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
             minimumHeight = sdpi(56f)
             setBackgroundResource(android.R.drawable.list_selector_background)
             addView(icon, LayoutParams(sdpi(36f), sdpi(36f)))
-            name.apply { textDirection = View.TEXT_DIRECTION_LOCALE; textSize = 16f * UiScale.factor; setTextColor(Color.WHITE); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+            name.apply { textDirection = View.TEXT_DIRECTION_LOCALE; textSize = 16f * UiScale.factor; setTextColor(Color.WHITE); maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
             subText.apply { textDirection = View.TEXT_DIRECTION_LOCALE; textSize = 12f * UiScale.factor; setTextColor(context.getColor(R.color.on_surface_dim)); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
             val names = LinearLayout(context).apply { orientation = VERTICAL; setPaddingRelative(dpi(16f), 0, dpi(8f), 0); addView(name); addView(subText) }
             addView(names, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))

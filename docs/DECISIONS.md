@@ -465,7 +465,7 @@ Task 004 wins over earlier specs, tasks and answers where they differ.
   menu wherever the finger is. Far-distance code, preview and tests removed; the early long press (150-300 ms) runs its action at the release with no added delay (flash and halo may still play).
 - **A1 picker strip:** top marker is a new strip item (diamond glyph) for the built-in actions at the head of the picker, then `#` and the letters with an app; no end marker (shortcuts are inline under their app).
   The strip is hidden while the picker's search field has text. The top marker scrolls to the built-in actions, a letter scrolls its first app row to the top; releasing only scrolls.
-  Room for the strip in the picker list: touch width + 4 dp on the strip edge, 44 dp on the other edge while both edges is on. The picker's strip declares its own exclusion rect.
+  Room for the strip in the picker list: touch width + 4 dp on the strip edge, and (corrected in round 11) the same on the other edge while both edges is on; it was 44 dp, which left picker rows inside the second edge's touch area. The picker's strip declares its own exclusion rect.
 - **A2:** one background pass per picker open finds which apps have shortcuts, cached between visits; unknown = no expand control; a late answer rebuilds the rows.
 - **Motion (picker, menu):** picker enter 220 ms spring, 40 dp rise, exit 150 ms 24 dp; menu scrim fade 140 ms, sheet 220 ms spring 72 dp rise, exit 150 ms 48 dp. Touch during the opening acts at once; Home and hand-overs close instantly.
 - **Size in the picker:** row 56 dp, icon 36 dp, chevron 48 dp, text sizes times the factor; the dot button itself is not scaled.
@@ -566,3 +566,10 @@ Task 004 wins over earlier specs, tasks and answers where they differ.
 - British spellings: "Battery optimization" is the title of the curated page; the keywords keep "optimisation", "colour", "aeroplane" so both spellings find the page. `SpellingTest` scans res/values, search titles/keywords and Kotlin string literals (Db.kt's SQL table name `favourites` is exempt: renaming needs a migration).
 - Message row who/when: two TextViews in a horizontal layout (name weight 1 at the start, time at the end), so the layout direction, not the script of the name, decides the sides; the "·" separator is dropped.
 - Store and web titles: the typed query is ellipsized on its own (reading-order end) and wrapped in FSI..PDI before it is put into the template.
+
+
+## Round 11 (QA round 8 part 2)
+- **Picker follows the strip settings live (F1).** Cause: `DotPicker.open` stored the new strip side and both-edges values but only re-padded the list when the strip's visibility changed, so the row padding of an earlier setting survived until a process restart. Now `applyStripSettings()` sets the scrubber and the row padding together; it is called on every open and from Home's settings observer (so also while the picker is open, and after an activity recreation).
+- **Second edge in the picker (visual 1, usability 1).** Rows leave the full touch width + 4 dp (190 px at 400 dpi) on both edges while both edges is on, so no row lies in a strip touch area and a tap on a row can no longer scroll the picker. Action names may take two lines (max 2, then ellipsis) so names such as "Pause or resume work apps" are not cut off in the narrower rows.
+- **Strip missing after a fresh install (visual 2).** Cause found with logs: with no saved letters (first run) the strip waits for the app list, which took 1.4–2.6 s after Home appeared on a loaded emulator. Now, once Home is revealed and the letters are still unknown, a provisional strip (favourites marker, `#`, A–Z, more marker) is drawn; it is untouchable (`ScrubberView.inert`) until the real list replaces it, so scrubbing never works on wrong letters. It shows once per install: afterwards the saved letters are used as before.
+- No entry of earlier rounds was removed; the 44 dp statement above was the only one that no longer matched.
