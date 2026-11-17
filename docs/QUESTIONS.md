@@ -45,7 +45,7 @@ extras); QUESTIONS 9 is superseded by answer 004 item 3 (the last-messages list 
 ## Round 5
 No blocking questions. For the record (chosen, see DECISIONS "Round 5"): Chrome, the default browser on the emulator image, does not handle the web-search action, so with the Chrome default the web row
 goes through the unrestricted path (the system picks a handler, here the Google app) as task 003 C07.2 prescribes; if the owner wants Chrome to run the search itself, the row would need a view of a search URL, which
-C07.2 rules out. Hold-for-menu beyond the far distance does not open the menu (A05.8); swipe directions in right-to-left layouts mean screen directions (B06.1).
+C07.2 rules out. (The far-distance rule of A05.8 is withdrawn by task 004 A3; hold-for-menu opens the menu wherever the finger is.) Swipe directions in right-to-left layouts mean screen directions (B06.1).
 
 ## Round 6
 - Task 003 B06.8 / round 6 part 3: panel entries expose Dismiss, Channel settings and Snooze as accessibility actions in our probe (`actionList`), but QA's probe saw only the standard actions. Which API does QA's probe use to read actions (`actionList` / `getActions()`), and which accessibility-service flags? Dismiss is now additionally the standard dismiss action.
