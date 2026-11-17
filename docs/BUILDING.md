@@ -1,6 +1,6 @@
-# Weir
+# Building Weir
 
-An open-source Android home-screen launcher built around one idea: opening an app should take one thumb
+Weir is an open-source Android home-screen launcher built around one idea: opening an app should take one thumb
 and a second. Home shows a short list of favourite apps; every other app is one gesture away through a
 letter strip on the screen edge, and a search panel that matches as you type covers the rest. No pages,
 no icon grids, no app-drawer button.
@@ -9,7 +9,7 @@ This is a clean-room implementation written from a behavioural specification onl
 
 ## Licence
 
-GPL-3.0-or-later. See [LICENSE](LICENSE). Third-party components are listed in [docs/CREDITS.md](docs/CREDITS.md).
+GPL-3.0-or-later. See [LICENSE](../LICENSE). Third-party components and data sources are listed in [CREDITS.md](CREDITS.md).
 
 ## Build
 
@@ -22,9 +22,11 @@ Requirements: JDK 21, the Android SDK with platform `android-36` and build-tools
    ```
 
    or by exporting `ANDROID_HOME=/opt/android-sdk`.
-2. Build: `./gradlew assembleDebug` (the APK is `app/build/outputs/apk/debug/app-debug.apk`).
+2. Build: `./gradlew assembleDebug` (or `gradle assembleDebug` with a local Gradle 8.14.3) (the APK is `app/build/outputs/apk/debug/app-debug.apk`).
    After one online run the build also works offline: `./gradlew --offline assembleDebug`.
 3. Unit tests: `./gradlew test`. Lint: `./gradlew lint`.
+4. Release build: `./gradlew assembleRelease`. Release builds always talk to the real weather services;
+   only debug builds can be pointed at the local stand-in (see "Test helpers" below).
 
 The application id/package (`dev.cleanroom.launcher`) is set in `app/build.gradle.kts`; the user-visible
 name is `app_name` in `app/src/main/res/values/strings.xml`. Each lives in one place.
