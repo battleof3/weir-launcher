@@ -70,7 +70,7 @@ previous build worked.
 
 ## Task 003 by section
 * A05.1-A05.8 (dot button): picker note, button side setting, button in the app list, three extra menu rows with 10 original symbols, flashlight, lock (accessibility
-  service), pause/resume work apps, plain long press shakes, far-distance rule after a long press. Freeing memory is deliberately not provided (see below).
+  service), pause/resume work apps, plain long press shakes, (far-distance rule after a long press: withdrawn by task 004 A3). Freeing memory is deliberately not provided (see below).
 * B06.1-B06.8 (notifications): swipe right opens / swipe left dismisses on favourites, app-list swipe and preview-style settings, ongoing never shown, group preview setting,
   action buttons, inline reply, no clear all, call/progress setting, hide text required, long press chooser (channel settings, snooze 1 min / 15 min / 1 h / 4 h).
 * C07.1-C07.7 (search): Enter with no app results, web search through the browser's own action (engine setting and URL building removed), direct call with permission on first
@@ -98,9 +98,9 @@ Screenshots are in `docs/screenshots/003/` (names are prefixes of the files); "n
 | T15 | not verifiable here: no work-profile tile on the image; the gesture reads the live quiet state and the repository follows the profile broadcasts, exercised via a second gesture | - |
 | T16 | verified on emulator | T16-no-work-profile-message |
 | T17 | verified on emulator (halo and shake); haptic tick by unit test | notes r5-dot |
-| T18 | verified on emulator + unit test | T18-longpress-small-move |
-| T19 | verified on emulator + unit test | T19-slide-up-runs-swipe |
-| T20 | verified on emulator + unit test | T20-slide-left-unassigned-nothing |
+| T18 | withdrawn by task 004 A3 | - |
+| T19 | withdrawn by task 004 A3 | - |
+| T20 | withdrawn by task 004 A3 | - |
 | T21 | verified on emulator | T21-swipe-right-opens-panel |
 | T22 | verified on emulator | T22-swipe-left-next-becomes-preview |
 | T23 | verified on emulator | T23-short-swipes-spring-back |

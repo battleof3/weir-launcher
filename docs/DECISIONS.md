@@ -360,11 +360,8 @@ Task 003 amends specs 05, 06 and 07; where it differs from an earlier entry abov
 ### Dot button (r5-dot)
 1. **Quick tap after a start (QA r5 16).** Gesture timing decisions use the MotionEvent's `eventTime`, never the time the main thread
    processed the event; timers that fire late are corrected at release (see notes). Thresholds unchanged (150/300/1300 ms).
-2. **Far distance (A05.8):** 5 touch slops (100 px at the QA device's 20 px slop, about 40 dp), never smaller than the 3-slop commit distance
-   (`DotTiming.FAR_SLOPS >= COMMIT_SLOPS`, unit-tested). Beyond it, release runs the swipe of the dominant axis of the total displacement or,
-   if unassigned, nothing (no menu). Preview beyond far: that swipe's icon, or the normal icon when unassigned; back within far: long-press icon.
-3. **Hold-for-menu beyond the far distance:** the menu does not open if the finger is beyond the far distance at the 1300 ms threshold
-   (and the touch stays a slide); within it, the menu opens as before. Reason: sliding away is the cancel gesture, so it must never end in a menu.
+2. *(Withdrawn by task 004 A3: far distance, preview beyond far, and no menu beyond far. See Round 7.)*
+3. *(Withdrawn by task 004 A3.)*
 4. **Plain long press (A05.7):** tick, shake and bright halo at the platform long-press timeout, then the menu.
 5. **Button side (A05.2):** `dotLeft = dotWithStrip && stripLeft`. Favourites keep a side column clear of the button on the button's edge
    (68 dp = 12 dp margin + 56 dp touch) and of the strip on the strip's edge (40 dp), both over the full height. Strip band shortening and the
@@ -462,3 +459,36 @@ Task 004 wins over earlier specs, tasks and answers where they differ.
 - **Motion values (D2):** `Motion.FAST` 140 ms (fades), `ENTER` 220 ms (slides, pops: overshoot interpolator with tension 1.1, about 4 % overshoot), `EXIT` 150 ms
   (decelerate), `ROW` 200 ms (row-level changes). Durations are scaled by the platform's animator duration scale, so with animations off everything is instant;
   `Motion.enabled()` is for code that also skips its own delays.
+
+### Dot (r7-dot): part A, D2 and B6 in dot/*
+- **A3:** the released rule of 05 §6 applies again: after the long press registers the finger may move anywhere, release runs the long-press action, the hold-for-menu threshold opens the
+  menu wherever the finger is. Far-distance code, preview and tests removed; the early long press (150-300 ms) runs its action at the release with no added delay (flash and halo may still play).
+- **A1 picker strip:** top marker is a new strip item (diamond glyph) for the built-in actions at the head of the picker, then `#` and the letters with an app; no end marker (shortcuts are inline under their app).
+  The strip is hidden while the picker's search field has text. The top marker scrolls to the built-in actions, a letter scrolls its first app row to the top; releasing only scrolls.
+  Room for the strip in the picker list: touch width + 4 dp on the strip edge, 44 dp on the other edge while both edges is on. The picker's strip declares its own exclusion rect.
+- **A2:** one background pass per picker open finds which apps have shortcuts, cached between visits; unknown = no expand control; a late answer rebuilds the rows.
+- **Motion (picker, menu):** picker enter 220 ms spring, 40 dp rise, exit 150 ms 24 dp; menu scrim fade 140 ms, sheet 220 ms spring 72 dp rise, exit 150 ms 48 dp. Touch during the opening acts at once; Home and hand-overs close instantly.
+- **Size in the picker:** row 56 dp, icon 36 dp, chevron 48 dp, text sizes times the factor; the dot button itself is not scaled.
+
+### Home (r7-home): B1-B5
+- **B2 strip band:** bottom as before (above the navigation area, the dot's band and 24 dp); height 75 % of the 172b040 band (which started at 25 % of the usable height), so the top moves down by a quarter of the old band;
+  pitch about 15.5 dp for 29 items on the 400 dpi emulator. Rest letter size unchanged (11 dp).
+- **B1 both edges:** same geometry on both edges. While the setting is on and the dot button is shown the band ends above the dot's band on both edges. Exclusion: one rect per edge, 200 dp at most each; the dot's share is taken on its edge only.
+  Room for the strip on the second edge 24 dp (own edge 40 dp); the end-side row inset for the expand control applies whenever a strip can be on that side. While in use from the other edge the rest strip fades out and back in during the 225 ms relax.
+- **B3:** favorites use the app list's column geometry (16 dp padding + 34 dp empty letter column).
+- **B4:** nothing + automatic = no space, favorites start just under the status bar. Clock: 56 sp light time, 18 sp date, text at 50 dp (favorites' icon column); skeletons `hm`/`Hm` and `EEEMMMMd`, locale-formatted.
+  Widget automatic height = max(minHeight, minResizeHeight). A set height is capped at 85 % of the usable height and leaves one row plus the dot band below. Empty-state hint 16 dp below the top of the favorites area.
+  The notification hint card sits below the top area. Settings from Home: long press on the top area; with nothing + automatic there is no area (use the list's settings row or the dot menu). No edit mode.
+  Widget: one; choosing "Widget" keeps a still valid stored widget, otherwise starts the picker; replaced or cancelled ids are deleted; a broken widget behaves as "nothing" while the setting stays "widget".
+  Top area changes: height and favorites padding animate 220 ms with the spring; content slides/fades in from 16 dp above.
+- **B5:** "plain Home in front" = started, window focused, mode Home, nothing else open. The system pauses/resumes the activity around a Home intent even when it is in front, so "started" (not "resumed") is used;
+  a Home press returning from an app arrives while the launcher is stopped and shows plain Home.
+
+### Look (r7-look): B6, C, D
+- **Size text** uses sp times the factor (system font size on top); row heights are dp times the factor, so at the largest font and step text can exceed the row; accepted.
+- **C1:** base `values/` is US English; `values-en-rGB` overrides the 10 differing strings; no other regional variants (en-AU etc. fall back to US).
+- **Relative times** in the panel: "now" / "Nm" under an hour, the system-format clock time for the rest of today (12/24 h aware), "Nd" for earlier days.
+- **D1:** commit point = a third of the row width (same as release). Indicator: cross (dismiss) or card-with-lines (panel), only for a direction that has a result (a non-dismissable preview shows none); committed = filled accent disc, radius 15 dp x (0.5..1 with reveal) x 1.3,
+  140 ms spring emphasis. Next preview arrives with a 200 ms fade after a dismissal. Panel opens from the row (pivot at the row's centre x), 140 ms scrim fade + 220 ms pop with overshoot, 150 ms leave.
+- **D2:** options sheet 220 ms slide-up with overshoot, 150 ms down; favorites rows 200 ms add/move, 150 ms remove, 28 dp slide along the start side; preview text 200 ms; height change 200 ms decelerate.
+  Home / app list / search transitions untouched (quick fade).

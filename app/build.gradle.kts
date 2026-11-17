@@ -45,7 +45,7 @@ android {
         getByName("main").java.srcDir("src/main/kotlin")
         getByName("test").java.srcDir("src/test/kotlin")
     }
-    lint { abortOnError = true }
+    lint { abortOnError = true; disable += "MissingTranslation" } // en-rGB overrides only the few strings that differ
     testOptions { unitTests.isReturnDefaultValues = true }
 }
 
