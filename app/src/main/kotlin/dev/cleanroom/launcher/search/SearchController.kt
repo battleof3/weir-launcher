@@ -2,6 +2,8 @@ package dev.cleanroom.launcher.search
 
 import android.Manifest
 import android.app.AlertDialog
+import dev.cleanroom.launcher.ui.HomeDialogs
+import dev.cleanroom.launcher.ui.showOnHome
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -277,7 +279,7 @@ class SearchController(
             labels.add(ctx.getString(R.string.search_message)); acts.add { onMessage(h, v) }
         }
         AlertDialog.Builder(activity).setTitle(h.name.ifBlank { ctx.getString(R.string.search_unnamed_contact) })
-            .setItems(labels.toTypedArray()) { _, i -> acts[i]() }.show()
+            .setItems(labels.toTypedArray()) { _, i -> acts[i]() }.showOnHome()
     }
 
     /**
@@ -317,13 +319,15 @@ class SearchController(
     }
 
     private fun withNumber(h: ContactHit, use: (String) -> Unit) {
+        val epoch = HomeDialogs.epoch
         activity.lifecycleScope.launch {
             val list = try { withContext(Dispatchers.IO) { contacts.numbers(h.id, h.isWork) } } catch (e: Exception) { emptyList() }
+            if (epoch != HomeDialogs.epoch) return@launch // Home was pressed during the lookup: nothing may appear over Home
             when (val c = PhoneChoice.of(list)) {
                 is PhoneChoice.Use -> use(c.number)
                 is PhoneChoice.Pick -> AlertDialog.Builder(activity).setTitle(R.string.search_pick_number)
                     .setItems(c.numbers.map { "${it.label}: ${it.number}" }.toTypedArray()) { _, i -> use(c.numbers[i].number) }
-                    .setNegativeButton(R.string.search_cancel, null).show()
+                    .setNegativeButton(R.string.search_cancel, null).showOnHome()
                 PhoneChoice.None -> toast(R.string.action_failed)
             }
         }
@@ -391,7 +395,7 @@ class SearchController(
         AlertDialog.Builder(activity).setItems(arrayOf(ctx.getString(title))) { _, _ ->
             app.settings.update { if (off) it.copy(searchContacts = false) else it.copy(searchMessages = false) }
             refresh(lastText)
-        }.show()
+        }.showOnHome()
     }
 
     private fun toast(res: Int) = Toast.makeText(ctx, res, Toast.LENGTH_SHORT).show()

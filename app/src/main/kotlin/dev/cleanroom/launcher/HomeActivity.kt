@@ -84,6 +84,7 @@ import dev.cleanroom.launcher.ui.Source
 import dev.cleanroom.launcher.ui.UiScale
 import dev.cleanroom.launcher.ui.Motion
 import dev.cleanroom.launcher.ui.TopArea
+import dev.cleanroom.launcher.ui.HomeDialogs
 import dev.cleanroom.launcher.data.TopContent
 import dev.cleanroom.launcher.ui.WallpaperTone
 import dev.cleanroom.launcher.ui.sdpi
@@ -1445,6 +1446,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             val wasPlainFront = startedNow && hasWindowFocus() && plainHome()
             if (wasPlainFront && settings.homeOpensSearch) { openSearch(); return }
             sheet?.dismiss()
+            HomeDialogs.dismissAll() // number picker, contact menu, panel chooser, dot explanations (QA r10 part 4 FAIL)
             dot.dismissAll() // the Home button in the picker or menu: plain Home, no menu (spec 05 §9)
             notifPanel.close()
             if (reorderShown || mode != Mode.HOME || listShown) resetToHome(animate = false)
@@ -1455,7 +1457,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     /** Nothing else open: no list, search, panel, sheet, menu, picker, reorder screen (settings is another Activity). */
     private fun plainHome() = ready && mode == Mode.HOME && !listShown && !reorderShown && sheet?.isShowing != true &&
-        !dot.overlayOpen && !notifPanel.isOpen
+        !dot.overlayOpen && !notifPanel.isOpen && !HomeDialogs.anyShowing
 
     /** A tap on the top area (clock, date): starts the intent like a launch from a row. A missing app does nothing. */
     private fun startTopIntent(i: Intent, from: View): Boolean = try {

@@ -356,7 +356,7 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
             .setNeutralButton(R.string.dot_lock_dialog_info) { _, _ -> home.openAppInfo() }
             .setNegativeButton(R.string.dot_lock_dialog_later, null)
             .setOnDismissListener { closePicker(wantMenu = true) }
-            .show()
+            .let { dev.cleanroom.launcher.ui.HomeDialogs.track(it.show()) }
     }
 
     private fun cancelPending() { returnToMenu?.let { handler.removeCallbacks(it) }; returnToMenu = null }

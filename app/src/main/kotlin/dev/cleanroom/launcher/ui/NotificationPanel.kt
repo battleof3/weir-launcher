@@ -279,7 +279,7 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
         if (canSnooze(e)) { labels.add(context.getString(R.string.notif_chooser_snooze)); acts.add { snoozeChooser(e) } }
         if (labels.isEmpty()) return // an option that cannot be carried out is left out; with none left, nothing happens
         chooser?.dismiss()
-        chooser = AlertDialog.Builder(context).setItems(labels.toTypedArray()) { _, i -> acts[i]() }.show()
+        chooser = AlertDialog.Builder(context).setItems(labels.toTypedArray()) { _, i -> acts[i]() }.showOnHome()
     }
 
     private fun snoozeChooser(e: PanelEntry) {
@@ -287,7 +287,7 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
         val ms = longArrayOf(60_000L, 15 * 60_000L, 60 * 60_000L, 4 * 60 * 60_000L)
         chooser?.dismiss()
         chooser = AlertDialog.Builder(context).setTitle(R.string.notif_snooze_title)
-            .setItems(Array(names.size) { context.getString(names[it]) }) { _, i -> snooze(e, ms[i]) }.show()
+            .setItems(Array(names.size) { context.getString(names[it]) }) { _, i -> snooze(e, ms[i]) }.showOnHome()
     }
 
     private fun snooze(e: PanelEntry, ms: Long) {
