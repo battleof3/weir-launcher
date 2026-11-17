@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Color
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.FrameLayout
@@ -77,10 +78,10 @@ class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayo
         isClickable = true
         val bar = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dpi(24f), dpi(8f), dpi(16f), dpi(8f))
+            setPaddingRelative(dpi(24f), dpi(8f), dpi(16f), dpi(8f))
         }
         title.apply {
-            setText(R.string.reorder_title); textSize = 20f; setTextColor(Color.WHITE)
+            setText(R.string.reorder_title); textSize = 20f; setTextColor(Color.WHITE); textAlignment = View.TEXT_ALIGNMENT_VIEW_START
             layoutParams = LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         done.apply { setText(R.string.reorder_done); setOnClickListener { onDone() } }

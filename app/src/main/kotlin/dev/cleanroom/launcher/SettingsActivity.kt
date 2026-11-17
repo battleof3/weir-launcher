@@ -216,7 +216,7 @@ class SettingsActivity : ComponentActivity() {
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dpi(8f), dpi(8f), dpi(24f), dpi(8f))
+            setPaddingRelative(dpi(8f), dpi(8f), dpi(24f), dpi(8f))
         }
         bar.addView(ImageButton(this).apply {
             setImageResource(R.drawable.ic_arrow_back)
@@ -226,7 +226,7 @@ class SettingsActivity : ComponentActivity() {
         }, LinearLayout.LayoutParams(dpi(48f), dpi(48f)))
         bar.addView(TextView(this).apply {
             setText(R.string.settings_title); textSize = 28f; setTextColor(Color.WHITE)
-            setPadding(dpi(8f), 0, 0, 0)
+            setPaddingRelative(dpi(8f), 0, 0, 0); textAlignment = View.TEXT_ALIGNMENT_VIEW_START
         })
         content.addView(bar)
     }
@@ -235,7 +235,7 @@ class SettingsActivity : ComponentActivity() {
         val header = TextView(this)
         if (title == R.string.group_search) searchGroupHeader = header
         content.addView(header.apply {
-            setText(title); textSize = 13f; setTextColor(getColor(R.color.accent)); isAllCaps = true
+            setText(title); textSize = 13f; setTextColor(getColor(R.color.accent)); isAllCaps = true; textAlignment = View.TEXT_ALIGNMENT_VIEW_START
             setPadding(dpi(24f), dpi(24f), dpi(24f), dpi(4f))
         })
     }
@@ -252,10 +252,10 @@ class SettingsActivity : ComponentActivity() {
             setPressBackground()
             if (enabled) setOnClickListener { onClick() } else isEnabled = false
         }
-        r.addView(TextView(this).apply { setText(title); textSize = 17f; setTextColor(Color.WHITE) })
-        if (value != null) r.addView(TextView(this).apply { setText(value); textSize = 14f; setTextColor(getColor(R.color.accent)) })
-        if (valueText != null) r.addView(TextView(this).apply { text = valueText; textSize = 14f; setTextColor(getColor(R.color.accent)) })
-        if (note != null) r.addView(TextView(this).apply { setText(note); textSize = 13f; setTextColor(getColor(R.color.on_surface_dim)) })
+        r.addView(TextView(this).apply { setText(title); textSize = 17f; setTextColor(Color.WHITE) ; textAlignment = View.TEXT_ALIGNMENT_VIEW_START }, LinearLayout.LayoutParams(-1, -2))
+        if (value != null) r.addView(TextView(this).apply { setText(value); textSize = 14f; setTextColor(getColor(R.color.accent)) ; textAlignment = View.TEXT_ALIGNMENT_VIEW_START }, LinearLayout.LayoutParams(-1, -2))
+        if (valueText != null) r.addView(TextView(this).apply { text = valueText; textSize = 14f; setTextColor(getColor(R.color.accent)) ; textAlignment = View.TEXT_ALIGNMENT_VIEW_START }, LinearLayout.LayoutParams(-1, -2))
+        if (note != null) r.addView(TextView(this).apply { setText(note); textSize = 13f; setTextColor(getColor(R.color.on_surface_dim)) ; textAlignment = View.TEXT_ALIGNMENT_VIEW_START }, LinearLayout.LayoutParams(-1, -2))
         content.addView(r, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
@@ -273,8 +273,8 @@ class SettingsActivity : ComponentActivity() {
             setPressBackground()
         }
         val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        texts.addView(TextView(this).apply { setText(title); textSize = 17f; setTextColor(Color.WHITE) })
-        texts.addView(TextView(this).apply { setText(note); textSize = 13f; setTextColor(getColor(R.color.on_surface_dim)) })
+        texts.addView(TextView(this).apply { setText(title); textSize = 17f; setTextColor(Color.WHITE); textAlignment = View.TEXT_ALIGNMENT_VIEW_START }, LinearLayout.LayoutParams(-1, -2))
+        texts.addView(TextView(this).apply { setText(note); textSize = 13f; setTextColor(getColor(R.color.on_surface_dim)); textAlignment = View.TEXT_ALIGNMENT_VIEW_START }, LinearLayout.LayoutParams(-1, -2))
         r.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val sw = Switch(this).apply {
             isChecked = checked
