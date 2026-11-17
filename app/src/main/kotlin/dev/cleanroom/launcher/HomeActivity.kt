@@ -854,9 +854,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val topW = root.width - sideL - sideR
         val auto = topArea.autoHeight(topW)
         var want = if (settings.topHeightDp >= 0) dpi(settings.topHeightDp.toFloat()) else auto
-        // The clock is never cut off: a small height shrinks it, and below half its size the area keeps that minimum
-        // (0 still hides it, T15; DECISIONS r8-home).
-        if (want > 0) want = max(want, topArea.minHeight(topW))
+        // A height the user set is kept (004 B4); the clock shrinks to it and is hidden when it cannot fit (DECISIONS r13-home).
         val topTarget = want.coerceIn(0, maxTop.coerceAtLeast(0))
         // While the notification hint card is shown, the favourites' scroll area starts below it: no row lies under the card.
         val cardTop = usableTop + topTarget + dpi(12f)

@@ -158,9 +158,10 @@ class DotMenuPanel(
             visibility = View.GONE
         }
         val value = TextView(context).apply {
-            textSize = 14f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            // A long assignment name wraps to a second line instead of being cut ("Pause or resume work ap…", QA r9 visual 3).
+            textSize = 14f; maxLines = 2; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.END or Gravity.CENTER_VERTICAL
             setTextColor(context.getColor(if (action == null) R.color.on_surface_dim else R.color.accent))
-            maxWidth = dpi(170f); textDirection = View.TEXT_DIRECTION_LOCALE
+            maxWidth = dpi(200f); textDirection = View.TEXT_DIRECTION_LOCALE
             setText(R.string.dot_not_set)
         }
         row.addView(icon); row.addView(value)
@@ -169,6 +170,7 @@ class DotMenuPanel(
         row.contentDescription = rowDescription(name, null, notSet)
         if (action != null) {
             val d = resolve(action) { r ->
+                value.textDirection = dev.cleanroom.launcher.text.LabelDirection.textDirection(layoutDirection == View.LAYOUT_DIRECTION_RTL)
                 value.text = r.name
                 icon.setImageBitmap(r.list); icon.visibility = View.VISIBLE
                 if (r.listMono) icon.setColorFilter(Color.WHITE) else icon.clearColorFilter()

@@ -523,7 +523,9 @@ Task 004 wins over earlier specs, tasks and answers where they differ.
   only the built-in actions (and the clear/tip rows) without the "Apps" header. The picker keeps its own placement (first app at the top, T1).
 - **Letter indicator on the second edge:** where the touched edge is the edge rows begin at (left in LTR, right in RTL), the centre side holds
   icons and first letters, so the round indicator is drawn at the opposite edge (in the empty end column, at the finger's height). On the
-  end-side edge it stays beside the finger on the centre side as before.
+  end-side edge it stays beside the finger on the centre side as before. **This applies to the app list only (corrected in round 13).** The action
+  picker keeps its rows clear of both strips' touch areas (190 px), so its indicator is always drawn beside the strip being touched, on the
+  centre side, at the finger's height, mirrored for the second edge and in right-to-left (`ScrubberView.indicatorBesideStrip`, 02 §5, 004 B1).
 - **"Newly installed" (01 §3/§6):** a package that appears in a profile's live list although that profile's previous live list did not hold
   it (installed, enabled again, unsuspended, installed into the work profile later) is new at that moment, identically for personal and
   work copies; remembered decisions are replaced. Time = a fresh (<= 2 min) install callback, else the time of that load (one value per load,
@@ -535,10 +537,11 @@ Task 004 wins over earlier specs, tasks and answers where they differ.
 1. **Clock on one line, every locale and format.** Time and date are plain TextViews (no TextClock). The time is a `FitTextView`: one line, 56 sp, shrunk
    (down to 24 sp) until it fits the width it has. The day period ("AM", "לפנה״צ", any length) is a span at 40 % of the digit size, so it cannot
    take a second line. Pattern from `DateFormat.getBestDateTimePattern(locale, "hm" / "Hm")`, 12 or 24 hour from `DateFormat.is24HourFormat`.
-2. **Top area height smaller than the clock.** The clock keeps its natural layout and is scaled (pivot at its start edge, so it stays in the favourites'
-   icon column) between 50 % and 100 % to the height the area has. Below 50 % of the clock's natural height the area keeps that minimum (a set height of
-   32 dp shows the clock at half size, taking about its minimum), because showing half a clock is worse than a few dp more space. 0 dp still hides the
-   clock (T15). Date and time are therefore never clipped part-way. Widget and "nothing" are unchanged.
+2. **Top area height smaller than the clock (revised in round 13).** The clock keeps its natural layout and is scaled (pivot at its start edge, so it stays in the
+   favourites' icon column) between 30 % and 100 % to the height the area has. The area always has the height the user set (task 004 B4: "a height the user
+   set is kept", T15: favourites move with the setting): the earlier minimum of 50 % (about 53 dp, the same for every set height from 1 to 52 dp, QA r9
+   usability 4) is gone. Where even 30 % does not fit (set heights below about 32 dp) the clock is not drawn and the area stays empty at that height,
+   because half a clock is worse than none. 0 dp hides the area (T15). Widget and "nothing" are unchanged.
 3. **Clock follows system changes at once.** ContentObserver on `Settings.System.TIME_12_24`, receivers for TIME_TICK, TIME_CHANGED, TIMEZONE_CHANGED and
    LOCALE_CHANGED (registered while the clock is shown and Home is started), a refresh in Home's `onResume` and on configuration changes. The date uses
    the locale's own pattern ("EEEMMMMd" skeleton).
