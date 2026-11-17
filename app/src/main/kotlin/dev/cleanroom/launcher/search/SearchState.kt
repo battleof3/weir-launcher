@@ -21,13 +21,24 @@ class SearchState {
 
     /**
      * A new query text. Old rows survive only where they are still valid for the new text:
-     * settings rows if [settingsStillMatch] says so for each row; permission rows always; contacts and messages never.
+     * settings rows if [settingsStillMatch] says so for each row; permission rows always; contacts if [contactStillMatches]
+     * says so for each row (and all of them when the text did not change: a re-run for the same query, e.g. after a settings
+     * change, must not take the rows away and put them back, a tap on a button in them could land in the gap, QA r9 T52);
+     * messages never.
      */
-    fun begin(newText: String, settingsStillMatch: (SettingsEntry) -> Boolean = { false }): Long {
+    fun begin(
+        newText: String,
+        contactStillMatches: (ContactHit) -> Boolean = { false },
+        settingsStillMatch: (SettingsEntry) -> Boolean = { false },
+    ): Long {
+        val same = newText == text
         text = newText
         generation++
         if (newText.trim().isEmpty()) contactsExpanded = false
-        contacts = contacts?.takeIf { it.permissionMissing }
+        contacts = contacts?.let { c ->
+            if (c.permissionMissing || same) c
+            else SectionData(c.query, c.rows.filter(contactStillMatches)).takeIf { it.rows.isNotEmpty() }
+        }
         messages = messages?.takeIf { it.permissionMissing }
         settings = settings?.let { s -> SectionData(s.query, s.rows.filter(settingsStillMatch)) }
         return generation

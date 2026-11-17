@@ -126,7 +126,7 @@ class SearchController(
         val settings = app.settings.current()
         lastText = text
         lastApps = computeApps(text)
-        val gen = state.begin(text) { settingsSearch.stillMatches(text.trim(), it) }
+        val gen = state.begin(text, { contactStillMatches(text.trim(), it) }) { settingsSearch.stillMatches(text.trim(), it) }
         jobs.values.forEach { it.cancel() }; jobs.clear()
         if (hasPermission(Manifest.permission.READ_CONTACTS)) PermissionRules.clearAsked(prefs, Manifest.permission.READ_CONTACTS)
         render()
@@ -173,6 +173,15 @@ class SearchController(
                 }
             }
         } else state.clearSection(Section.MESSAGES)
+    }
+
+    /** An old contact row stays while the new rows load only if its name still matches the new text (every typed word starts a word of the name). */
+    private fun contactStillMatches(q: String, h: ContactHit): Boolean {
+        val n = app.normalizer
+        val ws = Regex("\\s+")
+        val words = h.name.split(ws).filter { it.isNotEmpty() }.map { n.normalizeQuery(it) }
+        val typed = q.split(ws).filter { it.isNotEmpty() }.map { n.normalizeQuery(it) }
+        return typed.isNotEmpty() && typed.all { t -> t.isNotEmpty() && words.any { it.startsWith(t) } }
     }
 
     private fun render() {

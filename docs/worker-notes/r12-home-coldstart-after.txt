@@ -1,0 +1,12 @@
+react_t: median 2050 range 1937-2288 (n=6)
+strip: median 730 range 243-1173 (n=6)
+favs: -
+dot: median 955 range 943-1173 (n=5)
+favs_stable: -
+strip_stable: median 1156 range 0-1227 (n=6)
+dot_stable: median 1044 range 984-1173 (n=5)
+spread_frames: median 0 range 0-3 (n=6)
+gap_ms: -
+same frame (strip+favs+dot): 0 of 6
+within one frame (spread <= 1): 4 of 6
+strip+favs same frame: 0 of 6

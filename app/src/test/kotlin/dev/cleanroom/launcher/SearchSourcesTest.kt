@@ -274,11 +274,29 @@ class SearchStateTest {
         val g = s.begin("al")
         s.deliverContacts(g, SectionData("al", listOf(ContactHit(1, "k", "Al", null, false, false))))
         s.begin("alp")
-        assertNull(s.contacts)
+        assertNull(s.contacts) // no predicate: dropped
         val g2 = s.begin("alpha")
         s.deliverContacts(g2, SectionData("alpha", emptyList(), permissionMissing = true))
         s.begin("alphab")
         assertNotNull(s.contacts)
+    }
+
+    @Test fun contactRowsKeptWhileTheyStillMatchAndOnSameText() {
+        val s = SearchState()
+        val g = s.begin("al")
+        val a = ContactHit(1, "k1", "Alma Zed", null, false, true)
+        val b = ContactHit(2, "k2", "Alan Apple", null, false, true)
+        s.deliverContacts(g, SectionData("al", listOf(a, b)))
+        s.begin("alm")
+        assertNull(s.contacts) // default predicate drops
+        val g2 = s.begin("alm")
+        s.deliverContacts(g2, SectionData("alm", listOf(a, b)))
+        s.begin("alma", { it.name.startsWith("Alma") })
+        assertEquals(listOf(a), s.contacts!!.rows) // only the row that still matches
+        s.begin("alma", { false })
+        assertEquals(listOf(a), s.contacts!!.rows) // same text: kept untouched
+        s.begin("almx", { false })
+        assertNull(s.contacts)
     }
 
     @Test fun expansionForgottenOnClearAndClose() {
