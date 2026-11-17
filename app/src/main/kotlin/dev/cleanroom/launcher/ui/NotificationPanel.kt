@@ -190,7 +190,7 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
         val ordered = stableOrder(adapter.items.map { it.n.key }, entries) { it.n.key }
         val firstBefore = adapter.items.firstOrNull()?.n?.key
         adapter.submit(ordered, animate = true)
-        if (atTop && ordered.firstOrNull()?.n?.key != firstBefore) list.scrollToPosition(0)
+        if (atTop && ordered.firstOrNull()?.n?.key != firstBefore) list.post { if (app != null) list.scrollToPosition(0) }
     }
 
     // ------------------------------------------------------------------ actions (B06.5)
