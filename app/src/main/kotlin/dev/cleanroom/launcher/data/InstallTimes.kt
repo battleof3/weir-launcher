@@ -3,22 +3,25 @@ package dev.cleanroom.launcher.data
 import java.io.File
 
 /**
- * "First installed" time of one entry in one profile (spec 01 §3 "newly installed", 01 §6), the same rule for every profile.
+ * "First installed" time of one entry in one profile (spec 01 §3 "newly installed", 01 §6), one rule for every profile.
  *
  * The platform's [android.content.pm.LauncherActivityInfo.getFirstInstallTime] is the time of the package as the calling (personal)
  * user's package manager knows it; the per-profile time is not readable by a normal app. So the platform time is the base for
- * every entry of every profile. One correction exists, because the base is wrong in exactly one case: a package that was already
- * installed (in the other profile) long before it was installed into this profile. When the launcher itself saw such an install
- * (an "added" callback for a package that was not in the profile's list before and was not just removed, which is what an update
- * looks like) more than [LATE_MS] after the platform time, that callback's time is used and remembered here.
+ * every entry of every profile, and the launcher decides for itself in the cases where that base is wrong or where 01 §6 says
+ * the app counts as newly installed again:
  *
- * The second wrong case is a package that is not installed for the personal user at all (a work-only app): the platform then
- * answers 0. Such an entry is "new" from the moment the launcher saw it appear (its install callback, else the first read that
- * listed it) - but only once the profile had been read live before ([markRead]); entries met on the very first live read
- * of a profile keep 0 (old), because nothing says when they were installed.
+ *  - **Became available** (01 §6 "App installed (new package, or a package became available)"): a package that appears in a
+ *    profile's list although the previous live list of that profile did not hold it (installed, enabled again, unsuspended,
+ *    installed into the work profile later than into the personal one, ...) is new at that moment, in either profile, whatever
+ *    the platform time says. The moment is the install callback's time when one was seen shortly before, else the time of the
+ *    read; a platform time that is just as recent (a real fresh install) is used as it is, so packages installed into both profiles
+ *    at once keep the same time and sort as personal/work pairs. The decision is remembered here and replaces an older one.
+ *  - **Not installed for the personal user at all** (a work-only app): the platform answers 0. Such an entry keeps 0 (old) when
+ *    it is met on the very first live read of a profile ([markRead]); it is new when it appears later (the rule above).
  *
- * Never derived from availability events: disabling and enabling an app (or pausing a profile) neither creates nor drops a
- * decision. A remembered decision is only forgotten when the package is really gone from the profile ([forgetGone]).
+ * Callback times are only used while they are fresh ([FRESH_MS]): a callback seen long ago (an earlier install into the work profile)
+ * must not become the time of a later re-enable, which is what made the work and personal copies differ after a disable/enable.
+ * A remembered decision is only forgotten when the package is really gone from the profile ([forgetGone]).
  */
 class InstallTimes(private val file: File) {
     private val decided = HashMap<String, Long>()
@@ -39,25 +42,31 @@ class InstallTimes(private val file: File) {
     }
 
     /**
-     * Time of the entry [id] (profile serial + component). [platform] is the platform's time; [addedAt] is the time of an install
-     * callback for its package in this profile if one was seen after the last read, and [newToProfile] says the package was not in the profile's
-     * previous list. Remembered decisions win.
+     * Time of the entry [id] (profile serial + component). [platform] is the platform's time; [addedAt] is the time of the latest install
+     * callback for its package in this profile, if any; [becameAvailable] says the package was not in the profile's previous live list
+     * (see the class comment); [now] is the time of this read (one value for the whole pass, so entries read together tie).
+     * With [remember] false nothing is decided or stored (quick paths): remembered decisions still apply.
      */
     @Synchronized
-    fun timeFor(id: String, platform: Long, addedAt: Long?, newToProfile: Boolean, remember: Boolean = true, now: Long = 0L): Long {
+    fun timeFor(id: String, platform: Long, addedAt: Long?, becameAvailable: Boolean, remember: Boolean = true, now: Long = 0L): Long {
         load()
-        decided[id]?.let { return it }
-        if (platform <= 0L) {
-            if (!remember) return 0L
-            val t = if (decided.containsKey(id.substringBefore('|') + "|")) (addedAt ?: now) else 0L
+        if (becameAvailable && remember) {
+            val t = newTime(platform, addedAt, now)
             decided[id] = t; dirty = true
             return t
         }
-        if (addedAt != null && newToProfile && addedAt - platform > LATE_MS) {
-            if (remember) { decided[id] = addedAt; dirty = true }
-            return addedAt
+        decided[id]?.let { return it }
+        if (platform <= 0L) {
+            if (!remember) return 0L
+            decided[id] = 0L; dirty = true // met on the first live read of the profile (or without a baseline): old
+            return 0L
         }
         return platform
+    }
+
+    private fun newTime(platform: Long, addedAt: Long?, now: Long): Long {
+        val base = addedAt?.takeIf { now - it in 0..FRESH_MS } ?: now
+        return if (platform > 0L && platform in (base - LATE_MS)..(base + LATE_MS)) platform else base
     }
 
     /** The profile [serial] has now been read live once: entries that first show up later are installs the launcher witnessed. */
@@ -90,8 +99,12 @@ class InstallTimes(private val file: File) {
     }
 
     companion object {
-        /** An install callback must be this much later than the platform time to count (installs into both profiles are seconds apart). */
+        /** A platform time within this much of the moment the launcher saw the package appear is a fresh install (installs into both profiles are seconds apart). */
         const val LATE_MS = 60_000L
+        /** An install callback older than this is not the reason a package appears now. */
+        const val FRESH_MS = 120_000L
+        /** More packages than this appearing in one read is a bulk change (profile became available, restore): not "newly installed". */
+        const val BULK_PACKAGES = 30
 
         fun id(serial: Long, component: String) = "$serial|$component"
     }

@@ -118,6 +118,7 @@ class SettingsActivity : ComponentActivity() {
                 s.sizeStep) { i -> store.update { it.copy(sizeStep = i) } }
         }
         switchRow(R.string.setting_both_edges, R.string.setting_both_edges_note, s.stripBothEdges) { on -> store.update { it.copy(stripBothEdges = on) } }
+        switchRow(R.string.setting_scrub_only, R.string.setting_scrub_only_note, s.scrubOnlySection) { on -> store.update { it.copy(scrubOnlySection = on) } }
         switchRow(R.string.setting_home_search, R.string.setting_home_search_note, s.homeOpensSearch) { on -> store.update { it.copy(homeOpensSearch = on) } }
         row(R.string.setting_top, when (s.topContent) {
             TopContent.NOTHING -> R.string.setting_top_nothing

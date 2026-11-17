@@ -178,6 +178,8 @@ data class Settings(
     val homeOpensSearch: Boolean = true,
     /** B6: index into [dev.cleanroom.launcher.ui.UiScale.STEPS]. */
     val sizeStep: Int = dev.cleanroom.launcher.ui.UiScale.DEFAULT_STEP,
+    /** Answer 006: while scrubbing, the list (and the action picker) shows only the selected section. Default on. */
+    val scrubOnlySection: Boolean = true,
 ) {
     companion object { const val TOP_HEIGHT_AUTO = -1 }
 }
@@ -220,6 +222,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         prefs.getInt(K_TOP_WIDGET_ID, -1),
         prefs.getBoolean(K_HOME_SEARCH, true),
         sizeStepNow(),
+        prefs.getBoolean(K_SCRUB_ONLY, true),
     )
 
     /** The size step, read straight from the prefs file: Home needs it to build its rows before the settings flow has delivered. */
@@ -260,6 +263,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
             .putInt(K_TOP_WIDGET_ID, n.topWidgetId)
             .putBoolean(K_HOME_SEARCH, n.homeOpensSearch)
             .putInt(K_SIZE, n.sizeStep)
+            .putBoolean(K_SCRUB_ONLY, n.scrubOnlySection)
             .apply()
     }
 
@@ -279,6 +283,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
 
     private companion object {
         const val K_MOST_USED = "most_used_first"
+        const val K_SCRUB_ONLY = "scrub_only_section"
         const val K_STRIP_SHOWN = "strip_shown_on_home"
         const val K_SWIPE = "swipe_down"
         const val K_LEFT = "strip_left"

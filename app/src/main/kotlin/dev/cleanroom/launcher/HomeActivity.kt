@@ -58,6 +58,9 @@ import dev.cleanroom.launcher.list.AppListBuilder
 import dev.cleanroom.launcher.list.ListModel
 import dev.cleanroom.launcher.list.DAY_MS
 import dev.cleanroom.launcher.list.NEW_APP_DAYS
+import dev.cleanroom.launcher.list.SECTION_GAP_DP
+import dev.cleanroom.launcher.list.SPOT_RETURN_MS
+import dev.cleanroom.launcher.list.SectionPlacement
 import dev.cleanroom.launcher.list.StripItem
 import dev.cleanroom.launcher.model.AppEntry
 import dev.cleanroom.launcher.model.EntryKey
@@ -303,6 +306,12 @@ class HomeActivity : ComponentActivity(), SearchHost {
             adapter = listAdapter
             clipToPadding = true
             itemAnimator = PreviewItemAnimator().apply { addDuration = 120; removeDuration = 120; moveDuration = 120 }
+            // Answer 006 S1: a visible gap above the first row of every section (the `#` and the extra section included).
+            addItemDecoration(object : RecyclerView.ItemDecoration() {
+                override fun getItemOffsets(out: Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {
+                    if (listAdapter.isSectionStart(parent.getChildAdapterPosition(view))) out.top = sectionGap
+                }
+            })
             addOnScrollListener(object : RecyclerView.OnScrollListener() {
                 override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) = updateHighlightFromScroll()
                 override fun onScrollStateChanged(rv: RecyclerView, state: Int) {
@@ -359,11 +368,17 @@ class HomeActivity : ComponentActivity(), SearchHost {
         scrubber = ScrubberView(this).apply {
             visibility = View.GONE
             listener = object : ScrubberView.Listener {
-                override fun onScrubStart(index: Int) { scrubbing = true; refreshDot(); listRv.stopScroll(); onSelect(index) }
+                override fun onScrubStart(index: Int) {
+                    scrubbing = true; refreshDot(); listRv.stopScroll()
+                    listAdapter.cancelSpotFade()
+                    spotActive = settings.scrubOnlySection
+                    onSelect(index)
+                }
                 override fun onScrubSelect(index: Int) = onSelect(index)
                 override fun onScrubEnd(index: Int) {
                     scrubbing = false
                     refreshDot()
+                    endSpotlight()
                     if (index > 0 && listShown) { stripPinned = true; scrubber.highlightIndex = index } else scrubber.highlightIndex = 0
                 }
             }
@@ -677,6 +692,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         modelExpires = forEntries.filter { it.firstInstallTime > now - NEW_APP_DAYS * DAY_MS }.minOfOrNull { it.firstInstallTime + NEW_APP_DAYS * DAY_MS } ?: Long.MAX_VALUE
         if (entriesLoaded) { scrubber.items = model.stripItems; saveStrip(model.stripItems) }
         listAdapter.submit(model.rows, animate = listShown && !snapshot && pendingSelect == null)
+        if (spotActive && listShown && spotIndex >= 1) placeSpotlight(spotIndex.coerceAtMost(model.stripItems.size - 1))
         if (listShown && !scrubbing) updateHighlightFromScroll()
     }
 
@@ -893,12 +909,47 @@ class HomeActivity : ComponentActivity(), SearchHost {
         stripPinned = true
     }
 
-    /** Puts the first row of the strip item's section at the vertical centre of the list area (spec 02 §4). */
-    private fun scrollListTo(stripIndex: Int, jump: Boolean) {
+    // ---- answer 006: space between sections, only the selected section while scrubbing
+    private var spotActive = false // the setting is on and a strip touch is in progress
+    private var spotIndex = -1
+    private val sectionGap get() = sdpi(SECTION_GAP_DP)
+
+    /** The list's visible area (its height without the padding that keeps rows clear of the bars). */
+    private fun listArea() = listRv.height - listRv.paddingTop - listRv.paddingBottom
+
+    /** The layout offset that places the first entry of [row]'s section as 02 §4 says (shared by the spotlight and the release position). */
+    private fun placementOffset(row: Int): Int {
+        val (h, g) = listAdapter.rowMetrics(this, sectionGap)
+        return SectionPlacement.layoutOffset(h, g, row, listArea())
+    }
+
+    /**
+     * Scrubbing with the setting on: the list is jumped to the section's final position (no animation) and every row outside
+     * the section is hidden. On release the same list simply shows its other rows again: nothing moves.
+     */
+    private fun placeSpotlight(stripIndex: Int) {
+        spotIndex = stripIndex
         val row = model.rowForStrip(stripIndex)
         val lm = listRv.layoutManager as LinearLayoutManager
-        val area = listRv.height - listRv.paddingTop - listRv.paddingBottom
-        val offset = area / 2 - rowH / 2
+        listRv.stopScroll()
+        lm.scrollToPositionWithOffset(row, placementOffset(row))
+        val starts = model.sections.map { it.firstRow } + model.extraRow
+        listAdapter.setSpotlight(SectionPlacement.sectionRange(starts, model.rows.size, row))
+        if (stripIndex >= model.stripItems.size - 1) keepAtEnd()
+    }
+
+    private fun endSpotlight() {
+        if (!spotActive) return
+        spotActive = false; spotIndex = -1
+        listAdapter.endSpotlight(SPOT_RETURN_MS)
+    }
+
+    /** Puts the first row of the strip item's section at the vertical centre of the list area (spec 02 §4). */
+    private fun scrollListTo(stripIndex: Int, jump: Boolean) {
+        if (spotActive) { placeSpotlight(stripIndex); return }
+        val row = model.rowForStrip(stripIndex)
+        val lm = listRv.layoutManager as LinearLayoutManager
+        val offset = placementOffset(row)
         val far = abs(row - lm.findFirstVisibleItemPosition()) * rowH > listRv.height
         if (jump || far || listRv.height == 0) {
             listRv.stopScroll()

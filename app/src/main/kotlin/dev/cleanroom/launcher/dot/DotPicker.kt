@@ -28,6 +28,8 @@ import androidx.recyclerview.widget.RecyclerView
 import dev.cleanroom.launcher.LauncherApp
 import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.model.AppEntry
+import dev.cleanroom.launcher.list.SECTION_GAP_DP
+import dev.cleanroom.launcher.list.SPOT_RETURN_MS
 import dev.cleanroom.launcher.list.StripItem
 import dev.cleanroom.launcher.ui.Motion
 import dev.cleanroom.launcher.ui.ScrubberView
@@ -172,13 +174,31 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         list.adapter = Adapter()
         list.itemAnimator = null
         list.clipToPadding = false
+        // Answer 006 S1: a visible gap above the first app of every letter section.
+        list.addItemDecoration(object : RecyclerView.ItemDecoration() {
+            override fun getItemOffsets(out: android.graphics.Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {
+                out.top = gapAbove(parent.getChildAdapterPosition(view))
+            }
+        })
+        list.addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
+            override fun onChildViewAttachedToWindow(view: View) { applySpot(view) }
+            override fun onChildViewDetachedFromWindow(view: View) = Unit
+        })
         val host = FrameLayout(context)
         host.addView(list, LayoutParams(-1, -1))
         scrubber.visibility = View.GONE
         scrubber.listener = object : ScrubberView.Listener {
-            override fun onScrubStart(index: Int) { scrubbing = true; list.stopScroll(); scrubTo(index) }
+            override fun onScrubStart(index: Int) {
+                scrubbing = true; list.stopScroll()
+                spotFade?.let { it.removeAllListeners(); it.cancel() }
+                spotActive = app.settings.state.value?.scrubOnlySection ?: true
+                scrubTo(index)
+            }
             override fun onScrubSelect(index: Int) = scrubTo(index)
-            override fun onScrubEnd(index: Int) { scrubbing = false; scrubber.highlightIndex = index } // only scrolls: never assigns
+            override fun onScrubEnd(index: Int) { // only scrolls: never assigns
+                scrubbing = false; scrubber.highlightIndex = index
+                endSpotlight()
+            }
         }
         host.addView(scrubber, LayoutParams(-1, -1))
         list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
@@ -275,14 +295,65 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         if (scrubber.visibility != vis) { scrubber.visibility = vis; padList() }
     }
 
-    private fun scrubTo(index: Int) {
-        val lm = list.layoutManager as LinearLayoutManager
-        if (index <= 0) { lm.scrollToPositionWithOffset(0, 0); return }
-        val letter = stripLetters.getOrNull(index - 1) ?: return
-        val pos = items.indexOfFirst { it is Item.App && letterOf(it.entry) == letter }
-        if (pos >= 0) lm.scrollToPositionWithOffset(pos, 0)
+    /** Space above row [i]: the section gap above the first app of a letter (not the first one, which follows its header). */
+    private fun gapAbove(i: Int): Int {
+        val it = items.getOrNull(i) as? Item.App ?: return 0
+        var j = i - 1
+        while (j >= 0 && (items[j] is Item.Shortcut || items[j] is Item.Note)) j--
+        val prev = items.getOrNull(j) as? Item.App ?: return 0
+        return if (letterOf(prev.entry) != letterOf(it.entry)) sdpi(SECTION_GAP_DP) else 0
     }
 
+    // Answer 006: while scrubbing (setting on) only the selected section is drawn; the rest of the same list is hidden, so
+    // the release shows the other sections again around the section without moving anything.
+    private var spotActive = false
+    private var spotRange: IntRange? = null
+    private var spotAlpha = 0f
+    private var spotFade: android.animation.ValueAnimator? = null
+
+    private fun applySpot(view: View) {
+        val r = spotRange
+        val pos = list.getChildAdapterPosition(view)
+        view.alpha = if (r == null || pos < 0 || pos in r) 1f else spotAlpha
+    }
+    private fun setSpot(range: IntRange?, alpha: Float) {
+        spotRange = range; spotAlpha = alpha
+        for (i in 0 until list.childCount) applySpot(list.getChildAt(i))
+    }
+    private fun endSpotlight() {
+        if (!spotActive) return
+        spotActive = false
+        val r = spotRange ?: return
+        val a = android.animation.ValueAnimator.ofFloat(spotAlpha, 1f).setDuration(SPOT_RETURN_MS)
+        a.addUpdateListener { setSpot(r, it.animatedValue as Float) }
+        a.addListener(object : android.animation.AnimatorListenerAdapter() {
+            override fun onAnimationEnd(an: android.animation.Animator) { if (spotRange === r) setSpot(null, 1f) }
+        })
+        spotFade = a; a.start()
+    }
+
+    private fun scrubTo(index: Int) {
+        val lm = list.layoutManager as LinearLayoutManager
+        val firstApp = items.indexOfFirst { it is Item.App }
+        val pos: Int
+        val range: IntRange
+        if (index <= 0) {
+            pos = 0
+            // the built-in actions at the head: everything before the apps (the "Apps" header belongs to the apps)
+            val end = if (firstApp < 0) items.size else if (items.getOrNull(firstApp - 1) is Item.Header) firstApp - 1 else firstApp
+            range = 0 until end
+        } else {
+            val letter = stripLetters.getOrNull(index - 1) ?: return
+            pos = items.indexOfFirst { it is Item.App && letterOf(it.entry) == letter }
+            if (pos < 0) return
+            val next = stripLetters.getOrNull(index)
+            val end = if (next == null) items.size else items.indexOfFirst { it is Item.App && letterOf(it.entry) == next }.let { if (it < 0) items.size else it }
+            range = pos until end
+        }
+        // The first app of the section sits at the top of the picker (task 004 A1, T1), below no gap.
+        lm.scrollToPositionWithOffset(pos, -gapAbove(pos))
+        if (spotActive) setSpot(range, 0f)
+    }
     /** Strip index of the section at the top of the list, for the resting highlight. */
     private fun sectionAtTop(): Int {
         var i = (list.layoutManager as LinearLayoutManager).findFirstVisibleItemPosition()

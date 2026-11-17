@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setting_scrub_only">Show only the selected section while scrubbing</string>
+    <string name="setting_scrub_only_note">While the letter strip is touched, the list shows just the section you are on; the rest returns when you let go. Off: the whole list scrolls.</string>
+</resources>

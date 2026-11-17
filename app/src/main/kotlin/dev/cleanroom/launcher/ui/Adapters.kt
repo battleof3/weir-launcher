@@ -138,8 +138,8 @@ class AppListAdapter(
     var animatePreviews: PreviewAnimation = { true }
     private val shown = HashMap<String, RowPreview?>()
     private val host = PreviewHost()
-    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) = host.attach(recyclerView)
-    override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) = host.detach(recyclerView)
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) { host.attach(recyclerView); attachedRv = recyclerView; recyclerView.addOnChildAttachStateChangeListener(childListener) }
+    override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) { host.detach(recyclerView); recyclerView.removeOnChildAttachStateChangeListener(childListener); attachedRv = null }
 
     /** Px kept free at each row's end for the letter strip's touch area (06 §6.5). */
     var endInset = 0
@@ -159,6 +159,64 @@ class AppListAdapter(
 
     var rows: List<Row> = emptyList()
         private set
+
+    // ---- sections: gap between sections and the spotlight shown while scrubbing (answer 006)
+
+    /** True for the first row of every section but the very first row of the list: the extra section included. */
+    fun isSectionStart(i: Int): Boolean {
+        if (i <= 0 || i >= rows.size) return false
+        val r = rows[i]
+        return (r is AppRow && r.marker != null) || r === SettingsRow
+    }
+
+    /** Heights (own height, and the section gap above) of every row in px, for [SectionPlacement]. */
+    fun rowMetrics(ctx: android.content.Context, gapPx: Int): Pair<IntArray, IntArray> {
+        val h = IntArray(rows.size) { i ->
+            val e = (rows[i] as? AppRow)?.entry ?: (rows[i] as? NewAppRow)?.entry
+            RowPreview.heightPx(ctx, 44f, if (e != null) previewFor(e) else null)
+        }
+        val g = IntArray(rows.size) { if (isSectionStart(it)) gapPx else 0 }
+        return h to g
+    }
+
+    /** Rows outside this range are drawn at [otherAlpha] (0 while a section is the only one shown); null = no spotlight. */
+    private var spotlight: IntRange? = null
+    private var otherAlpha = 1f
+    private var attachedRv: RecyclerView? = null
+    private val childListener = object : RecyclerView.OnChildAttachStateChangeListener {
+        override fun onChildViewAttachedToWindow(view: View) { applySpot(view) }
+        override fun onChildViewDetachedFromWindow(view: View) = Unit
+    }
+
+    private fun applySpot(view: View) {
+        val rv = attachedRv ?: return
+        val pos = rv.getChildAdapterPosition(view)
+        val a = if (spotlight == null || pos < 0 || pos in spotlight!!) 1f else otherAlpha
+        (view as? AppRowView)?.setSpotAlpha(a)
+    }
+
+    /** Shows only the rows of [range] (or everything again for null) and applies it to the rows on screen. */
+    fun setSpotlight(range: IntRange?, alpha: Float = 0f) {
+        spotlight = range; otherAlpha = if (range == null) 1f else alpha
+        val rv = attachedRv ?: return
+        for (i in 0 until rv.childCount) applySpot(rv.getChildAt(i))
+    }
+
+    /** Fades the hidden rows back in; [then] runs at the end (the spotlight is gone). */
+    fun endSpotlight(durationMs: Long, then: () -> Unit = {}) {
+        val range = spotlight ?: run { then(); return }
+        val rv = attachedRv
+        if (rv == null || durationMs <= 0) { setSpotlight(null); then(); return }
+        val anim = android.animation.ValueAnimator.ofFloat(otherAlpha, 1f).setDuration(durationMs)
+        anim.addUpdateListener { setSpotlight(range, it.animatedValue as Float) }
+        anim.addListener(object : android.animation.AnimatorListenerAdapter() {
+            override fun onAnimationEnd(a: android.animation.Animator) { if (spotlight === range) setSpotlight(null); then() }
+        })
+        fadeAnim?.cancel(); fadeAnim = anim
+        anim.start()
+    }
+    private var fadeAnim: android.animation.ValueAnimator? = null
+    fun cancelSpotFade() { fadeAnim?.let { it.removeAllListeners(); it.cancel() }; fadeAnim = null }
 
     fun submit(new: List<Row>, animate: Boolean) {
         val old = rows
