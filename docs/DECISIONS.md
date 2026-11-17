@@ -561,3 +561,8 @@ Task 004 wins over earlier specs, tasks and answers where they differ.
 9. **Cold start:** see docs/worker-notes/r8-home.md (root cause found; no change that makes it faster without restructuring Home's start-up).
 10. **Taps that follow a swipe.** A row ignores an UP far from its DOWN when no MOVE was seen between (a busy main thread delivered them together), and
     Home's root recognises such a DOWN-UP pair as a swipe by its travel. While the list is drawn once invisibly (warm-up) touches pass through to Home.
+## Round 8 (search)
+- Store row setting: with matching apps the optional row (04 §8, design choice) stays NOT shown (as since round 3, accepted by QA criteria 2, 3); the setting's description now says what it does: "When no app matches, a row that searches the app store for the query."
+- British spellings: "Battery optimization" is the title of the curated page; the keywords keep "optimisation", "colour", "aeroplane" so both spellings find the page. `SpellingTest` scans res/values, search titles/keywords and Kotlin string literals (Db.kt's SQL table name `favourites` is exempt: renaming needs a migration).
+- Message row who/when: two TextViews in a horizontal layout (name weight 1 at the start, time at the end), so the layout direction, not the script of the name, decides the sides; the "·" separator is dropped.
+- Store and web titles: the typed query is ellipsized on its own (reading-order end) and wrapped in FSI..PDI before it is put into the template.
