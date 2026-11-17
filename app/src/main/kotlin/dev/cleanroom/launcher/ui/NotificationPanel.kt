@@ -413,8 +413,6 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
                     val e = entry ?: return
                     if (e.n.dismissable) {
                         info.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat(
-                            R.id.a11y_panel_dismiss, context.getString(R.string.a11y_notif_dismiss)))
-                        info.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat(
                             AccessibilityNodeInfoCompat.ACTION_DISMISS, context.getString(R.string.a11y_notif_dismiss)))
                         info.isDismissable = true
                     }
