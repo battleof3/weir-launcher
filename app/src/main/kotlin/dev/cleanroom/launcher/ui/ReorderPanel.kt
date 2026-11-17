@@ -23,6 +23,9 @@ import dev.cleanroom.launcher.model.EntryKey
 class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayout(context) {
     var onOrder: (List<EntryKey>) -> Unit = {}
     var onDone: () -> Unit = {}
+    /** While the screen is leaving it takes no touches: they reach Home underneath at once. */
+    var passThrough = false
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean = if (passThrough) false else super.dispatchTouchEvent(ev)
 
     private val items = ArrayList<AppEntry>()
     private var highlight: EntryKey? = null

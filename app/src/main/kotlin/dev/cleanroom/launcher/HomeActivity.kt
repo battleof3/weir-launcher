@@ -105,6 +105,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private var mode = Mode.HOME
     private var listShown = false
     private var reorderShown = false
+    private var reorderEntering = false // Home stays drawn (fading out) under the reorder screen while that fades in
     private var scrubbing = false
     private var awayFromHome = false
     private var ready = false
@@ -535,7 +536,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (!stripKnown && ready && revealed) { scrubber.inert = true; scrubber.items = provisionalStrip }
         else if (stripKnown) scrubber.inert = false
         scrubber.visibility = if (ready && revealed && (stripKnown || scrubber.inert) && mode != Mode.SEARCH && !reorderShown) View.VISIBLE else View.GONE
-        val homeVisible = ready && revealed && mode != Mode.SEARCH && !reorderShown
+        val homeVisible = ready && revealed && mode != Mode.SEARCH && (!reorderShown || reorderEntering)
         if (homeVisible && !revealedOnce) {
             revealedOnce = true
             if (!listShown) fadeInHome()
@@ -1191,15 +1192,25 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun openReorder(highlight: EntryKey) {
         reorderShown = true
         reorderPanel.open(visibleFavs, highlight)
+        reorderPanel.passThrough = false
         reorderPanel.visibility = View.VISIBLE
+        Motion.slideFadeIn(reorderPanel, dpi(24f).toFloat()) // task 004 D2: the reorder screen rises and fades in
+        if (Motion.enabled(this)) {
+            reorderEntering = true
+            homeLayer.animate().cancel()
+            homeLayer.animate().alpha(0f).setDuration(Motion.ENTER).withEndAction { reorderEntering = false; homeLayer.alpha = 1f; updateScrubberVisibility() }.start()
+        }
         updateScrubberVisibility()
     }
 
     private fun closeReorder() {
         if (!reorderShown) return
         reorderShown = false
+        if (reorderEntering) { reorderEntering = false; homeLayer.animate().cancel(); homeLayer.alpha = 1f }
         homeUncovered()
-        reorderPanel.visibility = View.GONE
+        // D2: it fades out with a short drop; touches already go through to Home (input is never held up by the motion).
+        reorderPanel.passThrough = true
+        Motion.slideFadeOut(reorderPanel, dpi(24f).toFloat()) { if (!reorderShown) { reorderPanel.visibility = View.GONE; reorderPanel.alpha = 1f; reorderPanel.translationY = 0f } }
         updateScrubberVisibility()
         // A new order leaves the favourites list wherever the moves put it: Home comes back with the list at its top.
         favs.stopScroll(); favs.scrollToPosition(0)
