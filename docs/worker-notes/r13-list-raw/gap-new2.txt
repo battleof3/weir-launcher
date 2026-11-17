@@ -1,0 +1,15 @@
+run 1 {"home_t": 3.13, "frames": 25, "first_t": 0.024, "gaps": []}
+run 2 {"home_t": 3.095, "frames": 23, "first_t": 0.0, "gaps": []}
+run 3 {"home_t": 2.724, "frames": 27, "first_t": 0.185, "gaps": []}
+run 4 {"home_t": 2.827, "frames": 26, "first_t": 0.0, "gaps": []}
+run 5 {"home_t": 2.117, "frames": 21, "first_t": 0.0, "gaps": []}
+run 6 {"home_t": 2.132, "frames": 25, "first_t": 0.0, "gaps": []}
+run 7 {"home_t": 4.217, "frames": 24, "first_t": 0.0, "gaps": []}
+run 8 {"home_t": 3.687, "frames": 26, "first_t": 0.056, "gaps": []}
+run 9 {"home_t": 4.45, "frames": 24, "first_t": 0.683, "gaps": []}
+run 10 {"home_t": 2.417, "frames": 28, "first_t": 0.0, "gaps": []}
+run 11 {"home_t": 2.316, "frames": 24, "first_t": 0.0, "gaps": []}
+run 12 {"home_t": 4.023, "frames": 22, "first_t": 0.0, "gaps": []}
+run 13 {"home_t": null, "frames": 9, "first_t": null, "gaps": []}
+run 14 {"home_t": null, "frames": 10, "first_t": null, "gaps": []}
+run 15 {"home_t": null, "frames": 7, "first_t": null, "gaps": []}

@@ -84,3 +84,14 @@ object AppListBuilder {
         return ListModel(rows, sections, extra)
     }
 }
+
+/**
+ * Where a strip touch made on a letter that the loaded list does not have leads: the first section after that letter (the strip
+ * shown before the list had loaded may carry letters without apps), else the more marker. Strip order is `#`, A-Z.
+ */
+fun stripIndexAfter(items: List<StripItem>, item: StripItem): Int {
+    val order = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    val at = (item as? StripItem.Letter)?.letter?.let { order.indexOf(it) } ?: return items.size - 1
+    val i = items.indexOfFirst { it is StripItem.Letter && order.indexOf(it.letter) > at }
+    return if (i >= 0) i else items.size - 1
+}

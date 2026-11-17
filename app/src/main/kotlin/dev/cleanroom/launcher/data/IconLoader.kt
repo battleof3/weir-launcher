@@ -72,7 +72,7 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
             val r = results.poll() ?: break
             val callbacks = pending.remove(r.id)
             if (r.gen != generation) { callbacks?.forEach { it() }; continue } // invalidated while loading: the result may be stale, ask again
-            if (r.bmp != null) cache.put(r.id, r.bmp) else if (callbacks != null) failed.add(r.id)
+            if (r.bmp != null) cache.put(r.id, r.bmp) else if (callbacks != null) { failed.add(r.id); scheduleRetry() }
             callbacks?.forEach { it() }
         }
     }
@@ -152,7 +152,20 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
     }
 
     /** Forget failures so that rows still showing a placeholder try again on their next draw. */
-    fun retryFailed() { failed.clear() }
+    fun retryFailed() { failed.clear(); retries = 0 }
+
+    /**
+     * A load that failed (the platform could not give the icon for a moment, e.g. while a profile changes state) is tried again by itself
+     * after 1, 2 and 3 s, and the rows on screen are asked to draw again, so a row never stays on its placeholder (QA round 9).
+     */
+    var onRetry: (() -> Unit)? = null
+    private var retries = 0
+    private var retryScheduled = false
+    private fun scheduleRetry() {
+        if (retryScheduled || retries >= 3) return
+        retryScheduled = true; retries++
+        mainHandler.postDelayed({ retryScheduled = false; failed.clear(); onRetry?.invoke() }, 1000L * retries)
+    }
 
     fun evict(pkg: String) {
         generation++

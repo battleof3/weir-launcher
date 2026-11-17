@@ -72,7 +72,8 @@ class AppRepository(
     val entries: StateFlow<List<AppEntry>?> = _entries
 
     /** Called (on the main thread) when a package's icon/label may have changed. */
-    var onPackageTouched: ((String) -> Unit)? = null
+    /** Called on the main thread for every package a callback named; the flag says whether its icon may have changed (false for availability changes). */
+    var onPackageTouched: ((String, Boolean) -> Unit)? = null
 
     /** Called on the IO thread after each reload, with the entries, the profiles read successfully and the time (spec 05 §10). */
     var onReconciled: ((List<AppEntry>, Set<Long>, Long, Set<Long>) -> Unit)? = null
@@ -116,11 +117,11 @@ class AppRepository(
                 addedAt[userManager.getSerialNumberForUser(user).toString() + "|" + packageName] = System.currentTimeMillis()
                 touched(packageName)
             }
-            override fun onPackageChanged(packageName: String, user: UserHandle) = touched(packageName)
-            override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) = touchedAll(packageNames)
-            override fun onPackagesUnavailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) = touchedAll(packageNames)
-            override fun onPackagesSuspended(packageNames: Array<out String>, user: UserHandle) = touchedAll(packageNames)
-            override fun onPackagesUnsuspended(packageNames: Array<out String>, user: UserHandle) = touchedAll(packageNames)
+            override fun onPackageChanged(packageName: String, user: UserHandle) { noteArrival(arrayOf(packageName), user); touched(packageName) }
+            override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) = if (replacing) touchedAll(packageNames) else { noteArrival(packageNames, user); availabilityChanged(packageNames) }
+            override fun onPackagesUnavailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) = if (replacing) touchedAll(packageNames) else availabilityChanged(packageNames)
+            override fun onPackagesSuspended(packageNames: Array<out String>, user: UserHandle) = availabilityChanged(packageNames)
+            override fun onPackagesUnsuspended(packageNames: Array<out String>, user: UserHandle) { noteArrival(packageNames, user); availabilityChanged(packageNames) }
         }, Handler(Looper.getMainLooper()))
 
         val filter = IntentFilter().apply {
@@ -144,7 +145,25 @@ class AppRepository(
     // from the previous platform snapshot (and never stay on a placeholder afterwards).
     private val touchedPkgs = HashSet<String>()
     private fun touched(pkg: String) { synchronized(touchedPkgs) { touchedPkgs.add(pkg) }; labelCache.dropPackage(pkg); reload() }
+    /**
+     * Availability changes (a work profile paused or resumed, suspend/unsuspend): the packages' icons are the same afterwards, so the
+     * icon cache stays. Evicting them (the work copies share package names with the personal ones) blanked every row's icon until it
+     * was loaded again (QA round 9: grey discs after pausing the work profile).
+     */
     private fun touchedAll(pkgs: Array<out String>) { synchronized(touchedPkgs) { touchedPkgs.addAll(pkgs) }; pkgs.forEach(labelCache::dropPackage); reload() }
+    private fun availabilityChanged(pkgs: Array<out String>) { synchronized(touchedPkgs) { availPkgs.addAll(pkgs) }; pkgs.forEach(labelCache::dropPackage); reload() }
+    private val availPkgs = HashSet<String>()
+    private val arrivals = ConcurrentHashMap<String, Long>()
+    /** Each package that comes back (enabled again, unsuspended) gets its own arrival time, so the extra section orders them by it (ties would fall back to the alphabet). */
+    private fun noteArrival(pkgs: Array<out String>, user: UserHandle) {
+        val serial = userManager.getSerialNumberForUser(user); val now = System.currentTimeMillis()
+        for (p in pkgs) {
+            // The same package arriving in the other profile within 2 s keeps the same time, so the personal and work copies stay a pair.
+            val t = arrivals[p]?.takeIf { now - it in 0..2_000L } ?: now
+            arrivals[p] = t
+            addedAt["$serial|$p"] = t
+        }
+    }
 
     /** Debounced full reload (cheap: one launcher-apps query per profile). */
     fun reload(immediate: Boolean = false) {
@@ -244,9 +263,11 @@ class AppRepository(
         favourites.reconcile(all, okSerials, okNow) { pkg, serial -> packageGone(pkg, serial) }
         dev.cleanroom.launcher.Perf.span("reconcile", tr)
         val pkgs = synchronized(touchedPkgs) { touchedPkgs.toList().also { touchedPkgs.clear() } }
+        val availOnly = synchronized(touchedPkgs) { availPkgs.filter { it !in pkgs }.also { availPkgs.clear() } }
         val built = try { modelBuilder?.invoke(all) } catch (e: Exception) { null }
         scope.launch { // main thread: evict stale icons, then publish
-            pkgs.forEach { onPackageTouched?.invoke(it) }
+            pkgs.forEach { onPackageTouched?.invoke(it, true) }
+            availOnly.forEach { onPackageTouched?.invoke(it, false) }
             prebuilt = built?.let { Pair(all, it) }
             _entries.value = all
         }

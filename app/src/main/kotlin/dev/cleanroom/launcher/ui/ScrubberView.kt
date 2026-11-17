@@ -62,13 +62,21 @@ class ScrubberView(context: Context) : View(context) {
     var insetBottom = 0
         set(v) { field = v; updateExclusion(); invalidate() }
 
-    /** Space kept free at the bottom for the dot button (spec 05 §1): the band ends above its touch area. 0 when it is off. */
+    /**
+     * Space kept free at the bottom for the dot button (spec 05 §1): the band ends above its touch area. Only while the strip's own edge is
+     * the button's edge (003 A05.2): with the button on the other edge the band keeps its full length. 0 when there is no button.
+     */
     var extraBottom = 0
         set(v) { field = v; updateExclusion(); invalidate() }
     /** Height of the gesture-exclusion allowance the dot button uses on this edge (the strip gives way, spec 02 §1 / 05 §13). */
     var exclusionReserve = 0
         set(v) { field = v; updateExclusion() }
-    /** The edge on which [exclusionReserve] applies (where the dot button sits). */
+    /**
+     * Height of the dot button's touch area at the bottom of the edge [reserveLeft]: strip touches there belong to the button, also when
+     * the strip's band itself is longer (second edge on the button's side, 003 T2). 0 when there is no button.
+     */
+    var buttonBottom = 0
+    /** The edge on which [exclusionReserve] and [buttonBottom] apply (where the dot button sits). */
     var reserveLeft = false
         set(v) { field = v; updateExclusion() }
 
@@ -120,12 +128,15 @@ class ScrubberView(context: Context) : View(context) {
         else -> null
     }
 
-    /** Drawn but not touchable: a provisional strip shown until the app list has loaded (fresh install, no saved letters). */
-    var inert = false
-        set(v) { field = v; invalidate() }
+    /** A copy used only to warm the glyph caches (see [warmUp]): never touchable, no exclusion rects. */
+    var warmTwin = false
 
-    fun hits(x: Float, y: Float): Boolean = !inert &&
-        edgeAt(x) != null && y >= bandTop() - slot() / 2 && y <= minOf(bandBottom() + slot() / 2, height - insetBottom - extraBottom.toFloat())
+    fun hits(x: Float, y: Float): Boolean {
+        if (warmTwin) return false
+        val left = edgeAt(x) ?: return false
+        val clear = if (left == reserveLeft) maxOf(extraBottom, buttonBottom) else 0
+        return y >= bandTop() - slot() / 2 && y <= minOf(bandBottom() + slot() / 2, height - insetBottom - clear.toFloat())
+    }
 
     /** Touch area of one edge in this view's coordinates, for hosts that need to ignore gestures there. */
     fun touchRect(left: Boolean = leftSide): Rect {
@@ -134,7 +145,7 @@ class ScrubberView(context: Context) : View(context) {
     }
 
     private fun updateExclusion() {
-        if (Build.VERSION.SDK_INT < 29 || width == 0) return
+        if (Build.VERSION.SDK_INT < 29 || width == 0 || warmTwin) return
         // Each edge declares its own region; the platform honours a limited height per edge: keep the lower part of the band.
         // The dot button takes its share first on its own edge; the strip gives way from the part nearest the button.
         fun rect(left: Boolean): Rect {
@@ -247,7 +258,8 @@ class ScrubberView(context: Context) : View(context) {
 
     /**
      * Draws the magnified strip once at an alpha that cannot be seen, so the first real touch does not pay for the first
-     * rasterisation of the enlarged glyphs, their shadows and the bubble.
+     * rasterisation of the enlarged glyphs, their shadows and the bubble. Only ever called on a [warmTwin] (a hidden copy):
+     * the visible strip must never be dimmed for this (QA round 9: the strip vanished for 0.15-0.66 s after every cold start).
      */
     fun warmUp() {
         if (touching || warm || height == 0) return

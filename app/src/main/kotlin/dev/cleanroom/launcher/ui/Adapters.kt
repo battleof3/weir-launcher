@@ -191,7 +191,8 @@ class AppListAdapter(
     private fun applySpot(view: View) {
         val rv = attachedRv ?: return
         val pos = rv.getChildAdapterPosition(view)
-        val a = if (spotlight == null || pos < 0 || pos in spotlight!!) 1f else otherAlpha
+        // A row that has no position yet (being inserted or removed) is not part of the shown section.
+        val a = if (spotlight == null || pos in spotlight!!) 1f else otherAlpha
         (view as? AppRowView)?.setSpotAlpha(a)
     }
 
@@ -208,6 +209,8 @@ class AppListAdapter(
         val rv = attachedRv
         if (rv == null || durationMs <= 0) { setSpotlight(null); then(); return }
         val anim = android.animation.ValueAnimator.ofFloat(otherAlpha, 1f).setDuration(durationMs)
+        // Decelerating like the strip's return to rest, so the sections and the strip come back together (QA round 9, usability 1).
+        anim.interpolator = android.view.animation.DecelerateInterpolator(1.5f)
         anim.addUpdateListener { setSpotlight(range, it.animatedValue as Float) }
         anim.addListener(object : android.animation.AnimatorListenerAdapter() {
             override fun onAnimationEnd(a: android.animation.Animator) { if (spotlight === range) setSpotlight(null); then() }

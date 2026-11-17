@@ -58,7 +58,7 @@ class LauncherApp : Application() {
         dot = DotAssignmentsStore(DotDb(this), scope, io)
         dotShortcuts = DotShortcuts(this)
         dotResolver = DotResolver(this, this, dotShortcuts)
-        repo.onPackageTouched = { icons.evict(it); dotResolver.invalidate(it); onDotPackageTouched?.invoke(it) }
+        repo.onPackageTouched = { pkg, iconChanged -> if (iconChanged) icons.evict(pkg); dotResolver.invalidate(pkg); onDotPackageTouched?.invoke(pkg) }
         repo.onReconciled = { entries, ok, now, existing ->
             dot.reconcile(entries, ok, now, repo::packageGone, dotShortcuts::isGone, existing)
         }

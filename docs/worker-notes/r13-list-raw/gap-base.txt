@@ -1,0 +1,15 @@
+run 1 {"home_t": 2.287, "frames": 25, "first_t": 0.0, "gaps": [[1.103, 0.881, false]]}
+run 2 {"home_t": 3.422, "frames": 22, "first_t": 0.0, "gaps": [[0.728, 0.448, false]]}
+run 3 {"home_t": 4.147, "frames": 26, "first_t": 0.573, "gaps": [[1.716, 0.24, false]]}
+run 4 {"home_t": 2.72, "frames": 22, "first_t": 0.0, "gaps": []}
+run 5 {"home_t": 3.419, "frames": 24, "first_t": 0.0, "gaps": [[1.589, 0.766, false]]}
+run 6 {"home_t": 3.618, "frames": 24, "first_t": 0.0, "gaps": [[0.908, 0.978, false]]}
+run 7 {"home_t": 2.524, "frames": 23, "first_t": 0.133, "gaps": [[1.067, 0.393, false]]}
+run 8 {"home_t": 2.104, "frames": 22, "first_t": 0.0, "gaps": [[1.411, 0.842, false]]}
+run 9 {"home_t": 4.175, "frames": 23, "first_t": 0.0, "gaps": [[1.064, 0.77, false]]}
+run 10 {"home_t": 3.653, "frames": 25, "first_t": 0.0, "gaps": [[0.943, 1.715, false]]}
+run 11 {"home_t": 3.163, "frames": 23, "first_t": 0.0, "gaps": [[0.957, 0.378, false]]}
+run 12 {"home_t": 4.624, "frames": 23, "first_t": 0.297, "gaps": [[1.814, 0.336, false]]}
+run 13 {"home_t": 2.436, "frames": 25, "first_t": 0.0, "gaps": [[0.906, 0.34, false]]}
+run 14 {"home_t": 3.155, "frames": 24, "first_t": 0.527, "gaps": [[1.664, 0.883, false]]}
+run 15 {"home_t": 2.325, "frames": 23, "first_t": 0.0, "gaps": [[0.938, 0.363, false]]}

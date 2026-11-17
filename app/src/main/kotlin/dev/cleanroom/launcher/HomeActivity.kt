@@ -63,6 +63,7 @@ import dev.cleanroom.launcher.list.DAY_MS
 import dev.cleanroom.launcher.list.NEW_APP_DAYS
 import dev.cleanroom.launcher.list.SECTION_GAP_DP
 import dev.cleanroom.launcher.list.SPOT_RETURN_MS
+import dev.cleanroom.launcher.list.stripIndexAfter
 import dev.cleanroom.launcher.list.SectionPlacement
 import dev.cleanroom.launcher.list.StripItem
 import dev.cleanroom.launcher.model.AppEntry
@@ -444,10 +445,13 @@ class HomeActivity : ComponentActivity(), SearchHost {
                     onSelect(index)
                 }
                 override fun onScrubSelect(index: Int) = onSelect(index)
-                override fun onScrubEnd(index: Int) {
+                override fun onScrubEnd(rawIndex: Int) {
+                    val index = releaseIndex(rawIndex)
                     scrubbing = false
                     refreshDot()
+                    val spot = spotActive
                     endSpotlight()
+                    if (!spot) applyHeldModel()
                     if (index > 0 && listShown) { stripPinned = true; scrubber.highlightIndex = index } else scrubber.highlightIndex = 0
                 }
             }
@@ -532,11 +536,10 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // Nothing on the strip until its letters are known; Home's content is fully hidden under search and reorder.
         val stripKnown = entriesLoaded || cachedStrip != null
         revealed = revealed || (ready && stripKnown && favIconsReady() && (!settings.notificationsOn || snapshotSeen))
-        // A fresh install has no saved letters yet: until the list has loaded, a provisional, untouchable strip (every letter)
-        // is drawn so Home is never shown without it; the real one replaces it (DECISIONS r11).
-        if (!stripKnown && ready && revealed) { scrubber.inert = true; scrubber.items = provisionalStrip }
-        else if (stripKnown) scrubber.inert = false
-        scrubber.visibility = if (ready && revealed && (stripKnown || scrubber.inert) && mode != Mode.SEARCH && !reorderShown) View.VISIBLE else View.GONE
+        // A fresh install has no saved letters yet: until the list has loaded, every letter is drawn and the strip works like the
+        // cached one (a touch opens the list over its skeleton and goes to the section when the entries arrive, DECISIONS r13).
+        if (!stripKnown && ready && revealed) scrubber.items = provisionalStrip
+        scrubber.visibility = if (ready && revealed && mode != Mode.SEARCH && !reorderShown) View.VISIBLE else View.GONE
         val homeVisible = ready && revealed && mode != Mode.SEARCH && (!reorderShown || reorderEntering)
         if (homeVisible && !revealedOnce) {
             revealedOnce = true
@@ -597,12 +600,28 @@ class HomeActivity : ComponentActivity(), SearchHost {
             if (listShown || mode != Mode.HOME) return@postDelayed
             warming = true
             listLayer.alpha = 0.004f; listLayer.visibility = View.VISIBLE
-            scrubber.warmUp()
+            warmStrip()
             root.postDelayed({
                 warming = false
                 if (!listShown) { listLayer.visibility = View.INVISIBLE; listLayer.alpha = 0f }
             }, 150)
         }, 700)
+    }
+
+    /** Warms the magnified glyphs on a hidden copy of the strip; the visible strip is not touched (it must stay drawn). */
+    private fun warmStrip() {
+        if (scrubber.width == 0) return
+        val twin = ScrubberView(this).apply {
+            warmTwin = true
+            isClickable = false; isFocusable = false
+            leftSide = scrubber.leftSide; bothEdges = scrubber.bothEdges
+            insetTop = scrubber.insetTop; insetBottom = scrubber.insetBottom; extraBottom = scrubber.extraBottom
+            items = scrubber.items
+            highlightIndex = -1
+        }
+        root.addView(twin, root.indexOfChild(scrubber), FrameLayout.LayoutParams(-1, -1))
+        twin.postDelayed({ twin.warmUp() }, 60)
+        root.postDelayed({ root.removeView(twin) }, 600)
     }
 
     private fun fadeInHome() {
@@ -744,6 +763,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // Rows that were showing a placeholder (or a just-evicted icon) draw again and reload it; warm the rest.
         for (rv in listOf(favs, listRv, searchPanel.results)) for (i in 0 until rv.childCount) rv.getChildAt(i).invalidate()
         app.icons.onChanged = { for (i in 0 until favs.childCount) favs.getChildAt(i).invalidate() }
+        app.icons.onRetry = { for (rv in listOf(favs, listRv, searchPanel.results)) for (i in 0 until rv.childCount) rv.getChildAt(i).invalidate() }
         app.icons.prefetch(visibleFavs)
         app.icons.prefetch(model.rows.mapNotNull { (it as? AppRow)?.entry })
     }
@@ -768,11 +788,26 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private var modelMostUsed = false
     private var modelExpires = 0L // when the first app now in the "new" section ages out
 
+    /** A model that arrived while the strip was touched; applied after release (spec 02 §9, answer 006 §2: nothing else may appear mid-scrub). */
+    private class HeldModel(val m: ListModel, val forEntries: List<AppEntry>, val now: Long)
+    private var heldModel: HeldModel? = null
+
+    private fun applyHeldModel() {
+        val h = heldModel ?: return
+        if (scrubbing) return
+        heldModel = null
+        applyModel(h.m, h.forEntries, h.now, snapshot = false)
+    }
+
     private fun applyModel(m: ListModel, forEntries: List<AppEntry>, now: Long, snapshot: Boolean) {
+        // While the strip is touched, the rows, the section indexes and the strip's letters must all stay as the user sees them:
+        // a package change in another section would otherwise be dispatched as animated inserts/changes that drew rows of the hidden sections.
+        if (scrubbing && modelEntries != null) { heldModel = HeldModel(m, forEntries, now); return }
+        heldModel = null
         model = m
         modelEntries = forEntries; modelMostUsed = settings.mostUsedFirst
         modelExpires = forEntries.filter { it.firstInstallTime > now - NEW_APP_DAYS * DAY_MS }.minOfOrNull { it.firstInstallTime + NEW_APP_DAYS * DAY_MS } ?: Long.MAX_VALUE
-        if (entriesLoaded) { scrubber.inert = false; scrubber.items = model.stripItems; saveStrip(model.stripItems) }
+        if (entriesLoaded) { scrubber.items = model.stripItems; saveStrip(model.stripItems) }
         listAdapter.submit(model.rows, animate = listShown && !snapshot && pendingSelect == null)
         if (spotActive && listShown && spotIndex >= 1) placeSpotlight(spotIndex.coerceAtMost(model.stripItems.size - 1))
         if (listShown && !scrubbing) updateHighlightFromScroll()
@@ -817,7 +852,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         topScrim.layoutParams.height = bars.top + dpi(24f); topScrim.requestLayout()
         scrubber.insetBottom = bars.bottom
         dot.applyInsets(bars, dotLeft)
-        scrubber.extraBottom = if (stripSharesDotEdge) dot.bandReserve else 0
+        scrubber.extraBottom = if (dotWithStripEdge) dot.bandReserve else 0 // the band is shortened only on the button's own edge (003 A05.2)
+        scrubber.buttonBottom = if (stripSharesDotEdge) dot.bandReserve else 0
         scrubber.reserveLeft = dotLeft
         scrubber.exclusionReserve = if (stripSharesDotEdge) dot.exclusionHeight else 0
         layoutFavs(animate)
@@ -947,7 +983,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val item = pendingSelect ?: return
         pendingSelect = null
         val idx = model.stripItems.indexOf(item).let { i ->
-            if (i >= 0) i else if (item is StripItem.Favourites) 0 else model.stripItems.size - 1 // letter gone: the next best is the end
+            if (i >= 0) i else if (item is StripItem.Favourites) 0 else nextSectionAfter(item) // letter gone: the next section after it
         }
         if (idx <= 0) { if (listShown) { hideList(true); scrubber.highlightIndex = 0 } }
         else {
@@ -958,7 +994,21 @@ class HomeActivity : ComponentActivity(), SearchHost {
         }
     }
 
+    /** Strip index of the first section after the letter [item] (which the loaded list does not have), else the more marker. */
+    private fun nextSectionAfter(item: StripItem, items: List<StripItem> = model.stripItems) = stripIndexAfter(items, item)
+
+    /** The strip item the finger last selected; the strip's letters may have been replaced (entries loaded) before the release. */
+    private var touchedItem: StripItem? = null
+    private fun releaseIndex(index: Int): Int {
+        val item = touchedItem ?: return index
+        val items = scrubber.items
+        if (items.getOrNull(index) == item) return index
+        val i = items.indexOf(item)
+        return if (i >= 0) i else if (item is StripItem.Favourites) 0 else nextSectionAfter(item, items)
+    }
+
     private fun onSelect(index: Int) {
+        touchedItem = scrubber.items.getOrNull(index)
         if (!entriesLoaded) {
             // Strip drawn from the cached letters; the list is not there yet. Open the list layer at once (empty, with the
             // bulge on the strip) and scroll to the section when the entries arrive.
@@ -1061,9 +1111,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun listArea() = listRv.height - listRv.paddingTop - listRv.paddingBottom
 
     /** The layout offset that places the first entry of [row]'s section as 02 §4 says (shared by the spotlight and the release position). */
-    private fun placementOffset(row: Int): Int {
+    private fun placementOffset(row: Int, toEnd: Boolean = false): Int {
         val (h, g) = listAdapter.rowMetrics(this, sectionGap)
-        return SectionPlacement.layoutOffset(h, g, row, listArea())
+        return SectionPlacement.layoutOffset(h, g, row, listArea(), toEnd, listEndExtra)
     }
 
     /**
@@ -1075,7 +1125,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val row = model.rowForStrip(stripIndex)
         val lm = listRv.layoutManager as LinearLayoutManager
         listRv.stopScroll()
-        lm.scrollToPositionWithOffset(row, placementOffset(row))
+        lm.scrollToPositionWithOffset(row, placementOffset(row, stripIndex >= model.stripItems.size - 1))
         val starts = model.sections.map { it.firstRow } + model.extraRow
         listAdapter.setSpotlight(SectionPlacement.sectionRange(starts, model.rows.size, row))
         if (stripIndex >= model.stripItems.size - 1) keepAtEnd()
@@ -1084,7 +1134,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun endSpotlight() {
         if (!spotActive) return
         spotActive = false; spotIndex = -1
-        listAdapter.endSpotlight(SPOT_RETURN_MS)
+        listAdapter.endSpotlight(SPOT_RETURN_MS) { applyHeldModel() }
     }
 
     /** Puts the first row of the strip item's section at the vertical centre of the list area (spec 02 §4). */
@@ -1092,7 +1142,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (spotActive) { placeSpotlight(stripIndex); return }
         val row = model.rowForStrip(stripIndex)
         val lm = listRv.layoutManager as LinearLayoutManager
-        val offset = placementOffset(row)
+        val offset = placementOffset(row, stripIndex >= model.stripItems.size - 1)
         val far = abs(row - lm.findFirstVisibleItemPosition()) * rowH > listRv.height
         if (jump || far || listRv.height == 0) {
             listRv.stopScroll()
@@ -1127,7 +1177,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun updateHighlightFromScroll() {
         if (!listShown || scrubbing || stripPinned) return
         val lm = listRv.layoutManager as LinearLayoutManager
-        val centre = listRv.paddingTop + (listRv.height - listRv.paddingTop - listRv.paddingBottom) / 2f
+        val centre = listRv.paddingTop + (listRv.height - listRv.paddingTop - listRv.paddingBottom + listEndExtra) / 2f
         val v = listRv.findChildViewUnder(listRv.width / 2f, centre) ?: return
         val pos = listRv.getChildAdapterPosition(v)
         if (pos < 0) return

@@ -3,8 +3,8 @@ package dev.cleanroom.launcher.list
 /** Space above the first row of every section at the default size (scaled with the size setting), answer 006 S1. */
 const val SECTION_GAP_DP = 24f
 
-/** The other sections fade back in over this long when the strip is released (answer 006; within the ~100 ms budget). */
-const val SPOT_RETURN_MS = 100L
+/** The other sections fade back in over this long when the strip is released (answer 006; decelerating, so most of it is visible within 100 ms like the strip's return). */
+const val SPOT_RETURN_MS = 140L
 
 /**
  * Where a section sits in the visible list area (spec 02 §4, answer 006). Pure maths, used for the spotlight shown
@@ -18,8 +18,10 @@ object SectionPlacement {
      * Distance from the top of the visible area to the top of row [row] (the first entry of the section, without its gap)
      * when the section is placed as 02 §4 says: the first entry's row centred vertically in [area]; where the list
      * cannot scroll that far (the section is near its start or its end), the list stays at its top or at its end.
+     * [centreExtra] is room at the end of the area that only exists to keep the last row clear of the dot button on the other edge
+     * (003 A05.3): sections are centred in the area including it, so they sit where they would with the strip on either edge.
      */
-    fun firstEntryTop(heights: IntArray, gaps: IntArray, row: Int, area: Int): Int {
+    fun firstEntryTop(heights: IntArray, gaps: IntArray, row: Int, area: Int, toEnd: Boolean = false, centreExtra: Int = 0): Int {
         if (heights.isEmpty()) return 0
         val r = row.coerceIn(0, heights.size - 1)
         var above = 0L
@@ -27,15 +29,16 @@ object SectionPlacement {
         val entryTop = above + gaps[r]                 // content coordinate of the first entry's top
         var total = 0L
         for (i in heights.indices) total += heights[i] + gaps[i]
-        val wanted = area / 2 - heights[r] / 2         // where the first entry's top should be in the area
+        val wanted = (area + centreExtra) / 2 - heights[r] / 2         // where the first entry's top should be in the area
         val maxScroll = maxOf(0L, total - area)
-        val scroll = (entryTop - wanted).coerceIn(0L, maxScroll)
+        // The more marker (answer 006 §2) always means the list at its end, even when the extra section is long enough to be centred.
+        val scroll = if (toEnd) maxScroll else (entryTop - wanted).coerceIn(0L, maxScroll)
         return (entryTop - scroll).toInt()
     }
 
     /** The layout manager's offset for scrollToPositionWithOffset: it positions the decorated row, i.e. including the gap above it. */
-    fun layoutOffset(heights: IntArray, gaps: IntArray, row: Int, area: Int): Int =
-        firstEntryTop(heights, gaps, row, area) - gaps[row.coerceIn(0, gaps.size - 1)]
+    fun layoutOffset(heights: IntArray, gaps: IntArray, row: Int, area: Int, toEnd: Boolean = false, centreExtra: Int = 0): Int =
+        firstEntryTop(heights, gaps, row, area, toEnd, centreExtra) - gaps[row.coerceIn(0, gaps.size - 1)]
 
     /** Row range [start, end) of the section whose first row is [firstRow]; [starts] are all section starts in ascending order, [rowCount] ends the last. */
     fun sectionRange(starts: List<Int>, rowCount: Int, firstRow: Int): IntRange {

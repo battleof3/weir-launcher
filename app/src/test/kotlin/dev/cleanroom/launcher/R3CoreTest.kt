@@ -92,3 +92,19 @@ class NewlyInstalledOrderTest {
         assertEquals(listOf(true, false, true, false, true), extra.map { it.isWork })
     }
 }
+
+class InstallTimesArrivalOrderTest {
+    @Test fun packagesEnabledMomentsApartKeepTheirOrderInTheExtraSection() {
+        val f = File.createTempFile("seen", ".tsv").also { it.delete() }
+        val s = InstallTimes(f)
+        val now = 5_000_000L
+        // "App 10" came back at +0 ms, "Maps" 800 ms later; both appear in the same read (same pass time).
+        val app10 = s.timeFor("0|app10/.A", 1000, now - 800, true, true, now)
+        val maps = s.timeFor("0|maps/.M", 1000, now - 0, true, true, now)
+        assertTrue(maps > app10)
+        val list = dev.cleanroom.launcher.list.AppListBuilder.build(
+            listOf(entry("App 10", installed = app10), entry("Maps", installed = maps)), false, emptyMap(), now)
+        val extra = list.rows.drop(list.extraRow + 1).map { (it as dev.cleanroom.launcher.list.NewAppRow).entry.label }
+        assertEquals(listOf("Maps", "App 10"), extra)
+    }
+}
