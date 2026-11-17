@@ -1,9 +1,291 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Round 12: Hebrew forms of the short notification times. Only these strings are translated so far; everything else falls
-     back to the default (English) resources. A right-to-left mark (U+200F) starts the numeric forms so that the digits
-     and the unit keep their order whatever the layout direction around them. -->
+<!-- Hebrew. Round 12: short notification times. Round 15 (QA r10 part 4 obs. 3): the whole interface, so that a Hebrew
+     system no longer shows English headers and settings next to Hebrew dates. A right-to-left mark (U+200F) starts the
+     numeric forms so that the digits and the unit keep their order whatever the layout direction around them.
+     The app name stays "Weir" (not translated). -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="favourites_unavailable_hint">המועדפים שלך אינם זמינים כרגע.\nהם יחזרו ברגע שהאפליקציות שלהם יחזרו.</string>
+    <string name="favourites_hint">אין עדיין מועדפים.\nפותחים את רשימת האפליקציות בעזרת פס האותיות, לוחצים לחיצה ארוכה על אפליקציה ובוחרים ״הוספה למועדפים״.</string>
+    <string name="strip_description">פס אותיות</string>
+
+    <string name="settings_entry">הגדרות מסך הבית</string>
+    <string name="more_section">עוד</string>
+
+    <string name="sheet_app_info">פרטי האפליקציה</string>
+    <string name="sheet_uninstall">הסרת התקנה</string>
+    <string name="sheet_uninstall_system">אי אפשר להסיר אפליקציות מערכת</string>
+    <string name="sheet_add_favourite">הוספה למועדפים</string>
+    <string name="sheet_remove_favourite">הסרה מהמועדפים</string>
+    <string name="sheet_reorder">סידור המועדפים</string>
+    <string name="work_suffix">פרופיל עבודה</string>
+
+    <string name="too_many_favourites">יותר מ-9 מועדפים עשויים לחייב גלילה במסך הבית</string>
+    <string name="launch_failed">לא ניתן לפתוח את האפליקציה</string>
+    <string name="action_failed">הפעולה הזו אינה זמינה</string>
+
+    <string name="search_hint">חיפוש אפליקציות</string>
+    <string name="search_clear">ניקוי</string>
+    <string name="search_enter_hint">לחיצה על ״מעבר״ תפתח</string>
+    <string name="search_reason_recent">נפתחה מהחיפוש לפני רגע</string>
+    <string name="search_reason_frequent">נפתחת לעתים קרובות מהחיפוש</string>
+    <string name="search_reason_new">חדשה במכשיר</string>
+    <string name="search_no_results">אין אפליקציות מתאימות</string>
+    <string name="search_store">חיפוש ״%1$s״ בחנות האפליקציות</string>
+
+    <string name="reorder_title">סידור המועדפים</string>
+    <string name="reorder_done">סיום</string>
+    <string name="reorder_handle">גוררים כדי לשנות את הסדר</string>
+    <string name="reorder_move_up">הזזה למעלה</string>
+    <string name="reorder_move_down">הזזה למטה</string>
+
+    <string name="home_prompt_title">להשתמש כאפליקציית הבית?</string>
+    <string name="home_prompt_message">אפשר להגדיר את מסך הבית הזה כברירת מחדל, כך שלחצן הבית יפתח אותו.</string>
+    <string name="home_prompt_yes">בחירה</string>
+    <string name="home_prompt_no">לא עכשיו</string>
+
+    <string name="settings_title">הגדרות</string>
+    <string name="setting_order">הסדר בתוך כל אות</string>
+    <string name="setting_order_alpha">לפי הא״ב בלבד</string>
+    <string name="setting_order_used">הנפוצות ביותר קודם</string>
+    <string name="setting_strip">פס האותיות במסך הבית</string>
+    <string name="setting_strip_shown">מוצג</string>
+    <string name="setting_strip_hidden">מוסתר (עדיין פועל במגע)</string>
+    <string name="setting_swipe">החלקה למטה במסך הבית</string>
+    <string name="setting_swipe_search">פתיחת החיפוש</string>
+    <string name="setting_swipe_shade">פתיחת לוח ההתראות</string>
+    <string name="setting_swipe_shade_note">החיפוש ייפתח אז בהחלקה למעלה במסך הבית.</string>
+    <string name="setting_side">צד פס האותיות</string>
+    <string name="setting_side_right">ימין</string>
+    <string name="setting_side_left">שמאל</string>
+
+    <string name="settings_back">חזרה</string>
+    <string name="group_home">מסך הבית ורשימת האפליקציות</string>
+    <string name="group_gestures">לחצן הנקודה</string>
+    <string name="group_notifications">התראות</string>
+    <string name="group_search">חיפוש</string>
+
+    <string name="setting_dot_show">הצגת לחצן הנקודה</string>
+    <string name="setting_dot_show_note">לחצן עגול בפינה התחתונה של מסך הבית ורשימת האפליקציות. התנועות שלו מפעילות פעולות לבחירתך.</string>
+    <string name="setting_dot_gestures">תנועות לחצן הנקודה</string>
+    <string name="setting_dot_gestures_note">בחירת הפעולה של כל תנועה</string>
+    <string name="setting_dot_gestures_off">כבוי: יש להפעיל את הלחצן כדי להגדיר את התנועות שלו</string>
+
+    <string name="setting_notif">הצגת התראות במסך הבית</string>
+    <string name="setting_notif_note">תצוגה מקדימה במועדפים וברשימת האפליקציות. תוכן ההתראות נשאר במכשיר.</string>
+    <string name="setting_notif_hide">הסתרת תוכן ההתראות</string>
+    <string name="setting_notif_hide_note">השורות מראות רק שיש לאפליקציה התראות; הלוח עדיין מציג הכול.</string>
+    <string name="setting_notif_last">הצגת ההודעות האחרונות של שיחות בלוח</string>
+    <string name="setting_notif_last_note">בלוח ההתראות, שיחה מציגה את שלוש ההודעות האחרונות שלה ולא רק את האחרונה. כבוי: היא מוצגת כמו כל התראה אחרת.</string>
+    <string name="setting_notif_broken">ההתראות לא מגיעות למסך הבית. יש להקיש כדי לפתוח את הגישה להתראות.</string>
+    <string name="notif_explain_title">להציג כאן התראות?</string>
+    <string name="notif_explain_message">מסך הבית יכול להציג תצוגה מקדימה קצרה של ההתראות של כל אפליקציה בשורה שלה, ולאפשר לפתוח או לסגור אותן בלי לוח ההתראות.\n\nתוכן ההתראות נשאר במכשיר: הוא נשמר בזיכרון בלבד ולעולם אינו נשמר בקובץ או נשלח לשום מקום.\n\nהמסך הבא הוא מסך מערכת שבו מאשרים גישה להתראות למסך הבית הזה. ב-Android 13 ואילך, אפליקציה שהותקנה שלא מחנות עשויה להיחסם עד שפותחים את דף הפרטים שלה במערכת, בוחרים בתפריט ⋮ ומאשרים הגדרות מוגבלות.</string>
+    <string name="notif_explain_continue">המשך</string>
+    <string name="notif_explain_details">פרטי האפליקציה</string>
+
+    <string name="setting_contacts">חיפוש אנשי קשר</string>
+    <string name="setting_contacts_note">מבקש הרשאה לקרוא את אנשי הקשר. כיבוי ההגדרה לא מבטל את ההרשאה; את זה עושים בהגדרות המערכת.</string>
+    <string name="setting_device_settings">חיפוש הגדרות המכשיר</string>
+    <string name="setting_device_settings_note">מעבר ישיר להגדרת מערכת</string>
+    <string name="setting_messages">חיפוש הודעות טקסט</string>
+    <string name="setting_messages_note">מבקש הרשאה לקרוא הודעות SMS. כיבוי ההגדרה לא מבטל את ההרשאה; את זה עושים בהגדרות המערכת.</string>
+    <string name="setting_web">שורת חיפוש באינטרנט</string>
+    <string name="setting_web_note">מציעה לחפש את השאילתה באינטרנט בדפדפן שלך. למסך הבית אין מנוע חיפוש משלו.</string>
+    <string name="setting_web_target">חיפושים באינטרנט עוברים אל</string>
+    <string name="setting_web_target_browser">דפדפן ברירת המחדל</string>
+    <string name="setting_web_target_google">אפליקציית Google</string>
+    <string name="setting_store_row">הצגת שורת החיפוש בחנות האפליקציות</string>
+    <string name="setting_store_row_note">כשאין אפליקציה מתאימה, שורה שמחפשת את השאילתה בחנות האפליקציות.</string>
+    <string name="setting_density">כמות התוצאות</string>
+    <string name="setting_density_fewest">מעט (2 אנשי קשר, 3 הגדרות, 2 הודעות)</string>
+    <string name="setting_density_standard">רגיל (3 אנשי קשר, 5 הגדרות, 4 הודעות)</string>
+    <string name="setting_density_most">הרבה (5 אנשי קשר, 8 הגדרות, 6 הודעות)</string>
+    <string name="setting_dot_with_strip">הזזת לחצן הנקודה יחד עם פס האותיות</string>
+    <string name="setting_dot_with_strip_note">כבוי: הלחצן נשאר בפינה הימנית התחתונה. מופעל: הוא יושב בפינה שבצד של פס האותיות.</string>
+    <string name="setting_applist_swipes">שימוש בהחלקות של המועדפים ברשימת האפליקציות</string>
+    <string name="setting_applist_swipes_note">החלקה ימינה על שורה עם התראה פותחת את הלוח שלה, החלקה שמאלה סוגרת אותה. כבוי: פקד הרחבה פותח את הלוח וכל החלקה סוגרת.</string>
+    <string name="setting_applist_preview">סגנון התצוגה המקדימה ברשימה</string>
+    <string name="setting_applist_preview_full">תצוגה מקדימה של הטקסט המלא</string>
+    <string name="setting_applist_preview_indicator">סימון בלבד</string>
+    <string name="setting_group_preview">טקסט התצוגה של קבוצה</string>
+    <string name="setting_group_preview_summary">הסיכום של הקבוצה</string>
+    <string name="setting_group_preview_newest">ההודעה החדשה ביותר</string>
+    <string name="setting_group_preview_oldest">ההודעה הישנה ביותר</string>
+    <string name="setting_call_progress">הצגת התראות שיחה והתקדמות</string>
+    <string name="setting_call_progress_note">שיחות והתראות עם סרגל התקדמות נשארות בדרך כלל בלוח ההתראות של המערכת.</string>
+    <string name="setting_on">מופעל</string>
+    <string name="setting_off">כבוי</string>
+
+    <string name="dot_label_unset">לחצן הנקודה, לא מוגדר. יש להפעיל כדי לבחור פעולה.</string>
+    <string name="dot_open_app">פתיחת %1$s</string>
+    <string name="dot_a11y_menu">תפריט לחצן הנקודה</string>
+    <string name="dot_title">לחצן הנקודה</string>
+    <string name="dot_g_tap">הקשה</string>
+    <string name="dot_g_up">החלקה למעלה</string>
+    <string name="dot_g_down">החלקה למטה</string>
+    <string name="dot_g_left">החלקה שמאלה</string>
+    <string name="dot_g_right">החלקה ימינה</string>
+    <string name="dot_g_double">הקשה כפולה</string>
+    <string name="dot_g_long">לחיצה ארוכה</string>
+    <string name="dot_b_search">פתיחת החיפוש</string>
+    <string name="dot_b_apps">פתיחת רשימת האפליקציות</string>
+    <string name="dot_b_shade">פתיחת ההתראות</string>
+    <string name="dot_b_camera">פתיחת המצלמה</string>
+    <string name="dot_b_quick">פתיחת ההגדרות המהירות</string>
+    <string name="dot_b_settings">פתיחת הגדרות מסך הבית</string>
+    <string name="dot_work_label">%1$s, פרופיל עבודה</string>
+    <string name="dot_not_set">לא מוגדר</string>
+    <string name="dot_hide_button">הסתרת הלחצן</string>
+    <string name="dot_hide_note">הלחצן הוסתר. אפשר להחזיר אותו בהגדרות מסך הבית, תחת ״הצגת לחצן הנקודה״.</string>
+    <string name="dot_picker_title">פעולה עבור %1$s</string>
+    <string name="dot_picker_clear">ביטול ההקצאה</string>
+    <string name="dot_picker_current">נוכחית</string>
+    <string name="dot_picker_actions">פעולות</string>
+    <string name="dot_picker_apps">אפליקציות</string>
+    <string name="dot_picker_search">חיפוש פעולות ואפליקציות</string>
+    <string name="dot_picker_shortcuts_none">אין קיצורי דרך</string>
+    <string name="dot_picker_shortcuts_unavailable">קיצורי דרך זמינים כשמסך הבית הזה הוא אפליקציית הבית שבברירת המחדל</string>
+    <string name="dot_picker_expand">הצגת קיצורי הדרך</string>
+    <string name="dot_picker_collapse">הסתרת קיצורי הדרך</string>
+    <string name="dot_picker_state_open">קיצורי הדרך מוצגים</string>
+    <string name="dot_picker_state_closed">קיצורי הדרך מוסתרים</string>
+    <string name="dot_unavailable">לא ניתן לפתוח את זה כרגע</string>
+    <string name="dot_a11y_picker">בחירת פעולה</string>
+
+    <string name="a11y_dismiss_notification">סגירת ההתראה</string>
+    <string name="a11y_open_panel">פתיחת ההתראות</string>
+    <string name="a11y_has_notifications">יש התראות</string>
+    <string name="notif_panel_title">ההתראות של %1$s</string>
+    <string name="notif_open_failed">לא ניתן לפתוח את ההתראה</string>
+    <string name="notif_hint_text">להציג את ההתראות של כל אפליקציה בשורה שלה?</string>
+    <string name="notif_hint_turn_on">הפעלה</string>
+    <string name="notif_hint_dismiss">סגירה</string>
+
+    <string name="search_section_contacts">אנשי קשר</string>
+    <string name="search_section_settings">הגדרות המכשיר</string>
+    <string name="search_section_messages">הודעות</string>
+    <string name="search_section_web">אינטרנט</string>
+    <string name="search_perm_contacts">יש לאשר גישה כדי לחפש אנשי קשר</string>
+    <string name="search_perm_messages">יש לאשר גישה כדי לחפש הודעות</string>
+    <string name="search_perm_sub">נדרשת הרשאה. יש להקיש כדי לאשר.</string>
+    <string name="search_turn_off_contacts">כיבוי חיפוש אנשי הקשר</string>
+    <string name="search_turn_off_messages">כיבוי חיפוש ההודעות</string>
+    <string name="search_show_more">הצגת %1$d נוספים</string>
+    <string name="search_settings_subtitle">הגדרות המערכת</string>
+    <string name="search_web_row">חיפוש ״%1$s״ באינטרנט</string>
+    <string name="search_web_open">פתיחת %1$s</string>
+    <string name="search_hint_enter">%1$s · לחיצה על ״מעבר״ תחפש</string>
+    <string name="search_sent_marker">אני:</string>
+    <string name="search_unnamed_contact">(ללא שם)</string>
+    <string name="search_call">התקשרות</string>
+    <string name="search_message">הודעה</string>
+    <string name="search_open_contact">פתיחת איש הקשר</string>
+    <string name="search_pick_number">בחירת מספר</string>
+    <string name="search_more_options">הגדרות החיפוש</string>
+    <string name="search_work_badge">עבודה</string>
+    <string name="search_cancel">ביטול</string>
+    <string name="search_call_named">התקשרות אל %1$s</string>
+    <string name="search_message_named">הודעה אל %1$s</string>
+
+    <string name="dot_picker_tip">טיפ: כדי להגדיר את כל התנועות של הלחצן הזה, לוחצים עליו לחיצה ארוכה. אם כבר הוגדרה פעולה ללחיצה ארוכה, ממשיכים ללחוץ עוד כשנייה.</string>
+    <string name="dot_picker_needs_access">נדרשת גישת נגישות</string>
+    <string name="dot_b_flash">הפעלה או כיבוי של הפנס</string>
+    <string name="dot_b_lock">נעילת המסך</string>
+    <string name="dot_b_work">השהיה או חידוש של אפליקציות העבודה</string>
+    <string name="dot_msg_flash_unavailable">הפנס אינו זמין כרגע</string>
+    <string name="dot_msg_no_work">אין פרופיל עבודה במכשיר הזה</string>
+    <string name="dot_msg_work_refused">לא ניתן לשנות את פרופיל העבודה כרגע</string>
+    <string name="dot_msg_lock_missing">הנעילה דורשת גישת נגישות, והיא כבויה</string>
+    <string name="dot_msg_open_system">פתיחת ההגדרות</string>
+    <string name="lock_service_label">לחצן הנקודה: נעילת המסך</string>
+    <string name="lock_service_summary">מאפשר ללחצן הנקודה לנעול את המסך. לא קורא שום דבר מהמסך.</string>
+    <string name="lock_service_description">משמש רק כדי להפעיל את פעולת נעילת המסך של המערכת כשמבצעים את התנועה של לחצן הנקודה שהוקצתה לה. הוא לא קורא את המסך, לא עוקב אחרי מה שעושים ולא עושה שום דבר אחר.</string>
+    <string name="dot_lock_dialog_title">אישור פעולת הנעילה</string>
+    <string name="dot_lock_dialog_message">כדי לנעול את המסך, מסך הבית צריך ששירות הנגישות שלו, ״לחצן הנקודה: נעילת המסך״, יהיה מופעל. הוא משמש רק להפעלת פעולת נעילת המסך ולא קורא את מה שמוצג במסך.\n\nב-Android 13 ואילך, באפליקציה שהותקנה שלא מחנות המתג עשוי להיות אפור. במקרה כזה פותחים את פרטי האפליקציה של מסך הבית, בוחרים בתפריט שלוש הנקודות, מקישים על ״אישור הגדרות מוגבלות״ וחוזרים לנגישות.</string>
+    <string name="dot_lock_dialog_open">פתיחת הנגישות</string>
+    <string name="dot_lock_dialog_info">פרטי האפליקציה</string>
+    <string name="dot_lock_dialog_later">לא עכשיו</string>
+    <string name="dot_change_icon">שינוי סמל הלחצן</string>
+    <string name="dot_open_launcher_settings">פתיחת הגדרות מסך הבית</string>
+    <string name="dot_icon_title">סמל הלחצן</string>
+    <string name="dot_icon_follow">לפי פעולת ההקשה</string>
+    <string name="dot_icon_follow_note">הלחצן מציג את הסמל של מה שהקשה עושה</string>
+    <string name="sym_dot">נקודה</string>
+    <string name="sym_ring">טבעת</string>
+    <string name="sym_plus">פלוס</string>
+    <string name="sym_star">כוכב</string>
+    <string name="sym_heart">לב</string>
+    <string name="sym_bolt">ברק</string>
+    <string name="sym_diamond">יהלום</string>
+    <string name="sym_moon">ירח</string>
+    <string name="sym_sun">שמש</string>
+    <string name="sym_drop">טיפה</string>
+
+    <string name="notif_action_gone">הפעולה הזו כבר אינה זמינה</string>
+    <string name="notif_reply_hint">תשובה</string>
+    <string name="notif_reply_send">שליחה</string>
+    <string name="notif_reply_sent">נשלחה</string>
+    <string name="notif_reply_failed">לא ניתן לשלוח את התשובה</string>
+    <string name="notif_chooser_channel">הגדרות הערוץ</string>
+    <string name="notif_chooser_snooze">נודניק</string>
+    <string name="notif_snooze_title">נודניק למשך</string>
+    <string name="notif_snooze_1m">דקה אחת</string>
+    <string name="notif_snooze_15m">15 דקות</string>
+    <string name="notif_snooze_1h">שעה אחת</string>
+    <string name="notif_snooze_4h">4 שעות</string>
+    <string name="notif_snooze_failed">לא ניתן להפעיל נודניק להתראה</string>
+    <string name="a11y_notif_dismiss">סגירה</string>
+    <string name="a11y_notif_reply">תשובה אל %1$s</string>
+    <string name="a11y_notif_progress">התקדמות %1$d אחוזים</string>
+    <string name="a11y_notif_progress_unknown">בתהליך</string>
+
+    <string name="search_web_target_any">אינטרנט</string>
+    <string name="list_loading">טוען אפליקציות</string>
+
+    <string name="setting_size">גודל</string>
+    <string name="setting_size_note">סמלים, טקסט וגובה שורות במסך הבית, ברשימת האפליקציות, בחיפוש, בבוחר הפעולות ובלוח</string>
+    <string name="setting_size_0">קטן יותר</string>
+    <string name="setting_size_1">קטן (כמו בגרסאות הראשונות)</string>
+    <string name="setting_size_2">ברירת מחדל</string>
+    <string name="setting_size_3">גדול</string>
+    <string name="setting_size_4">הגדול ביותר</string>
+    <string name="setting_both_edges">פס האותיות משני הקצוות</string>
+    <string name="setting_both_edges_note">אפשר להתחיל את הפס מכל אחד מקצות המסך; בזמן השימוש הוא מוצג בקצה שנגעת בו</string>
+    <string name="setting_home_search">לחצן הבית במסך הבית פותח את החיפוש</string>
+    <string name="setting_home_search_note">לחיצה על לחצן הבית כשמסך הבית הרגיל מוצג פותחת את החיפוש</string>
+    <string name="setting_top">האזור העליון</string>
+    <string name="setting_top_nothing">כלום</string>
+    <string name="setting_top_clock">שעון ותאריך</string>
+    <string name="setting_top_widget">ווידג׳ט</string>
+    <string name="setting_top_widget_pick">בחירת ווידג׳ט…</string>
+    <string name="setting_top_widget_change">החלפת הווידג׳ט (%1$s)</string>
+    <string name="setting_top_height">גובה האזור העליון</string>
+    <string name="setting_top_height_auto">אוטומטי</string>
+    <string name="setting_top_height_value">&#x200F;%1$d dp</string>
+    <string name="setting_top_height_dialog_auto">אוטומטי (המועדפים יושבים נמוך במסך)</string>
+    <string name="setting_top_height_note">אוטומטי משאיר את המועדפים נמוך במסך, בהישג האגודל. גובה שנבחר מציב אותם מיד מתחת לאזור העליון.</string>
+    <string name="setting_top_height_note_long">אוטומטי משאיר את המועדפים נמוך במסך, בהישג האגודל. גובה שנבחר מציב אותם מיד מתחת לאזור העליון. לחיצה ארוכה על האזור העליון במסך הבית פותחת את ההגדרות האלה.</string>
+    <string name="setting_top_height_snap_clock">הגובה המלא של השעון</string>
+    <string name="setting_top_height_snap_widget">הגובה של הווידג׳ט עצמו</string>
+    <string name="setting_top_height_auto_shows">אוטומטי: לאזור העליון יש הגובה שהתוכן שלו צריך. יש לבטל את הסימון כדי לבחור גובה.</string>
+    <string name="setting_top_height_ok">אישור</string>
+
+    <string name="widget_pick_title">בחירת ווידג׳ט</string>
+    <string name="widget_none_available">אין ווידג׳טים מותקנים במכשיר הזה</string>
+    <string name="widget_failed">לא ניתן להוסיף את הווידג׳ט</string>
+    <string name="setting_top_widget_unavailable">הווידג׳ט שנבחר אינו זמין; האזור העליון יישאר ריק עד שייבחר ווידג׳ט אחר</string>
+    <string name="setting_top_widget_note">לחיצה ארוכה על האזור העליון במסך הבית פותחת את ההגדרות האלה</string>
+    <string name="setting_scrub_only">הצגת האות הנבחרת בלבד בזמן הגלילה בפס</string>
+    <string name="setting_scrub_only_note">בזמן נגיעה בפס האותיות, הרשימה מציגה רק את האות שעליה נמצאים; השאר חוזר כשמרפים. כבוי: כל הרשימה נגללת.</string>
+
+    <!-- Short notification times (round 12) -->
     <string name="notif_time_now">עכשיו</string>
     <string name="notif_time_min">&#x200F;%1$d דק׳</string>
     <string name="notif_time_days">&#x200F;%1$d י׳</string>
+
+    <!-- Task 005 (groundwork) -->
+    <string name="setting_top_clock_agenda">שעון, תאריך ויומן</string>
+    <string name="setting_top_height_snap_agenda">הגובה של השעון והיומן</string>
+    <string name="dot_b_agenda">פתיחת היומן</string>
+    <string name="agenda_no_app">אין אפליקציה שיכולה להציג את זה</string>
+    <string name="group_weather_agenda">מזג אוויר ויומן</string>
 </resources>
