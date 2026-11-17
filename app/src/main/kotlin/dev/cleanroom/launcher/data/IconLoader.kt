@@ -59,13 +59,15 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
             val id = entry.key.id
             if (!urgent && cache.get(id) != null) continue // served meanwhile
             val bmp = try { repo.loadIcon(entry, sizePx) } catch (ex: Exception) { null }
-            val first = results.isEmpty()
             results.add(Result(id, bmp, gen))
-            if (first) mainHandler.post { drain() }
+            if (drainPosted.compareAndSet(false, true)) mainHandler.post { drain() }
         }
     }
 
+    private val drainPosted = java.util.concurrent.atomic.AtomicBoolean(false)
+
     private fun drain() {
+        drainPosted.set(false) // before polling: a result added meanwhile posts a new drain
         while (true) {
             val r = results.poll() ?: break
             val callbacks = pending.remove(r.id)

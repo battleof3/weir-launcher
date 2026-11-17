@@ -207,8 +207,6 @@ class AppRepository(
     }
 
     private fun publish(reads: List<Read>, current: Set<Long>) {
-        val tp = System.nanoTime(); fun lap(n: String) = android.util.Log.i("LauncherPerf", "dbg publish $n ${(System.nanoTime() - tp) / 1000000}ms")
-        lap("start")
         val okSerials = HashSet<Long>()
         val next = HashMap(perProfile)
         for (r in reads) {
@@ -217,24 +215,21 @@ class AppRepository(
             okSerials.add(r.serial)
             if (r.live) {
                 val present = r.list.mapTo(HashSet()) { InstallTimes.id(r.serial, it.key.component) }
+                installTimes.markRead(r.serial)
                 installTimes.forgetGone(r.serial, present) { pkg -> packageGone(pkg, r.serial) }
             }
         }
         next.keys.retainAll(current)
         perProfile = next
-        lap("merged")
         installTimes.save()
         saveWork()
-        lap("saved")
         val all = next.values.flatten()
         val keys = all.mapTo(HashSet()) { it.key }
         infos.keys.retainAll(keys)
         stampByKey.keys.retainAll(keys)
         if (reads.all { it.list != null }) labelCache.retainOnly(all.mapTo(HashSet()) { it.key.component })
         labelCache.save()
-        lap("labels")
         if (iconSizePx > 0 && (pkgsTouchedOrFirst())) { val snap = HashMap(stampByKey); pool.execute { sweepIcons(iconSizePx, snap) } }
-        lap("sweep")
         val tr = System.nanoTime()
         favourites.reconcile(all, okSerials, System.currentTimeMillis()) { pkg, serial -> packageGone(pkg, serial) }
         onReconciled?.invoke(all, okSerials, System.currentTimeMillis())
@@ -257,9 +252,7 @@ class AppRepository(
         val stamps = HashMap<String, String>()
         val beforePkgs = before?.mapTo(HashSet()) { it.packageName }
         val out = ArrayList<AppEntry>(list.size)
-        val t = System.nanoTime(); hits = 0; misses = 0
         for (info in list) toEntry(info, serial, isWork, dimmed, stamps, beforePkgs)?.let(out::add)
-        android.util.Log.i("LauncherPerf", "dbg toEntries serial=$serial n=${list.size} hits=$hits misses=$misses ${(System.nanoTime()-t)/1000000}ms labelMs=${labelNs/1000000} normMs=${normNs/1000000} timeMs=${timeNs/1000000} stampMs=${stampNs/1000000}")
         return out
     }
 
@@ -360,24 +353,17 @@ class AppRepository(
         val flat = cn.flattenToString()
         val key = EntryKey(flat, serial)
         infos[key] = info
-        var t0 = System.nanoTime()
         val stamp = stampOf(app, stamps)
         stampByKey[key] = stamp
-        stampNs += System.nanoTime() - t0; t0 = System.nanoTime()
         val cached = labelCache.get(flat, stamp)
-        if (cached != null) hits++ else misses++
         val label = cached?.label ?: (info.label?.toString().orEmpty().ifBlank { cn.packageName })
-        labelNs += System.nanoTime() - t0; t0 = System.nanoTime()
         val norm = cached?.norm ?: normMemo.getOrPut(label) { normalizer.normalize(label) }
         if (cached?.norm == null) labelCache.put(flat, stamp, label, norm)
-        normNs += System.nanoTime() - t0; t0 = System.nanoTime()
         val pkgKey = serial.toString() + "|" + cn.packageName
         val added = addedAt[pkgKey]?.takeIf { (removedAt[pkgKey] ?: 0L) < it - 60_000L || removedAt[pkgKey] == null }
-        val time = installTimes.timeFor(InstallTimes.id(serial, flat), info.firstInstallTime, added, beforePkgs != null && cn.packageName !in beforePkgs, remember && beforePkgs != null)
-        timeNs += System.nanoTime() - t0
+        val time = installTimes.timeFor(InstallTimes.id(serial, flat), info.firstInstallTime, added, beforePkgs != null && cn.packageName !in beforePkgs, remember, System.currentTimeMillis())
         return AppEntry(key, cn.packageName, label, isWork, time, dimmed, canUninstall = app.flags and ApplicationInfo.FLAG_SYSTEM == 0, norm = norm)
     }
-    @Volatile private var hits = 0; @Volatile private var misses = 0; @Volatile private var labelNs = 0L; @Volatile private var normNs = 0L; @Volatile private var timeNs = 0L; @Volatile private var stampNs = 0L
 
     /**
      * Resolves one assigned activity without waiting for the full load (dot button, spec 05 §1/§5): a targeted

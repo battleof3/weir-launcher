@@ -12,6 +12,11 @@ import java.io.File
  * (an "added" callback for a package that was not in the profile's list before and was not just removed, which is what an update
  * looks like) more than [LATE_MS] after the platform time, that callback's time is used and remembered here.
  *
+ * The second wrong case is a package that is not installed for the personal user at all (a work-only app): the platform then
+ * answers 0. Such an entry is "new" from the moment the launcher saw it appear (its install callback, else the first read that
+ * listed it) - but only once the profile had been read live before ([markRead]); entries met on the very first live read
+ * of a profile keep 0 (old), because nothing says when they were installed.
+ *
  * Never derived from availability events: disabling and enabling an app (or pausing a profile) neither creates nor drops a
  * decision. A remembered decision is only forgotten when the package is really gone from the profile ([forgetGone]).
  */
@@ -39,14 +44,27 @@ class InstallTimes(private val file: File) {
      * previous list. Remembered decisions win.
      */
     @Synchronized
-    fun timeFor(id: String, platform: Long, addedAt: Long?, newToProfile: Boolean, remember: Boolean = true): Long {
+    fun timeFor(id: String, platform: Long, addedAt: Long?, newToProfile: Boolean, remember: Boolean = true, now: Long = 0L): Long {
         load()
         decided[id]?.let { return it }
+        if (platform <= 0L) {
+            if (!remember) return 0L
+            val t = if (decided.containsKey(id.substringBefore('|') + "|")) (addedAt ?: now) else 0L
+            decided[id] = t; dirty = true
+            return t
+        }
         if (addedAt != null && newToProfile && addedAt - platform > LATE_MS) {
             if (remember) { decided[id] = addedAt; dirty = true }
             return addedAt
         }
         return platform
+    }
+
+    /** The profile [serial] has now been read live once: entries that first show up later are installs the launcher witnessed. */
+    @Synchronized
+    fun markRead(serial: Long) {
+        load()
+        if (decided.putIfAbsent("$serial|", 0L) == null) dirty = true
     }
 
     /** Drops decisions of profile [serial] whose package [gone] reports as not installed any more (reinstalling then starts afresh). */
@@ -57,7 +75,7 @@ class InstallTimes(private val file: File) {
         val it = decided.keys.iterator()
         while (it.hasNext()) {
             val k = it.next()
-            if (!k.startsWith(prefix) || k in present) continue
+            if (!k.startsWith(prefix) || k == prefix || k in present) continue
             val pkg = k.substring(prefix.length).substringBefore('/')
             if (gone(pkg)) { it.remove(); dirty = true }
         }

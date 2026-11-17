@@ -580,9 +580,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val mostUsed = settings.mostUsedFirst
         val usage = app.usage.counts(now)
         Thread({
-            val w0 = System.nanoTime(); val c0 = android.os.Debug.threadCpuTimeNanos()
             val m = AppListBuilder.build(list, mostUsed, usage, now)
-            android.util.Log.i("LauncherPerf", "dbg model wall=${(System.nanoTime() - w0) / 1000000}ms cpu=${(android.os.Debug.threadCpuTimeNanos() - c0) / 1000000}ms")
             runOnUiThread {
                 if (isDestroyed || entriesLoaded) return@runOnUiThread
                 Perf.once("entriesLoaded")
@@ -595,15 +593,13 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private class Built(val entries: List<AppEntry>, val mostUsed: Boolean, val usage: Map<EntryKey, Int>, val now: Long, val model: ListModel)
 
     private fun onEntriesChanged(built: Built?) {
-        var t = System.nanoTime(); fun lap(n: String) { android.util.Log.i("LauncherPerf", "dbg main $n ${(System.nanoTime() - t) / 1000000}ms"); t = System.nanoTime() }
         app.icons.retryFailed()
-        refreshFavourites(); lap("favs")
+        refreshFavourites()
         checkReady()
-        updateScrubberVisibility(); lap("scrub")
-        dot.onEntriesChanged(); lap("dot")
+        updateScrubberVisibility()
+        dot.onEntriesChanged()
         if (built != null && settings.mostUsedFirst == built.mostUsed) { usageSnapshot = built.usage; applyModel(built.model, built.entries, built.now, snapshot = true) }
         else refreshListModel(snapshot = false)
-        lap("model")
         applyPendingSelect()
         updateLoadingState(animate = true)
         tryRestore()
@@ -611,9 +607,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // Rows that were showing a placeholder (or a just-evicted icon) draw again and reload it; warm the rest.
         for (rv in listOf(favs, listRv, searchPanel.results)) for (i in 0 until rv.childCount) rv.getChildAt(i).invalidate()
         app.icons.onChanged = { for (i in 0 until favs.childCount) favs.getChildAt(i).invalidate() }
-        lap("invalidate")
         app.icons.prefetch(visibleFavs)
-        app.icons.prefetch(model.rows.mapNotNull { (it as? AppRow)?.entry }); lap("prefetch")
+        app.icons.prefetch(model.rows.mapNotNull { (it as? AppRow)?.entry })
     }
 
     /** Home is revealed with the favourites' real icons (persisted from the last run); the grace time covers a failure. */
