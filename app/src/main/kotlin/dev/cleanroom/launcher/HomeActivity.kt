@@ -125,7 +125,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private var usageSnapshot: Map<EntryKey, Int> = emptyMap()
     private var bars: Insets = Insets.NONE
     private var imeBottom = 0
-    private var resumedNow = false // between onResume and onPause: the launcher is in front (B5)
+    private var startedNow = false // between onStart and onStop: the launcher was visible, not brought back from another app (B5)
     private var sheet: Dialog? = null
 
     private lateinit var root: RootLayout
@@ -282,8 +282,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
             onContentChanged = { layoutFavs(animate = homeLayer.isShown && revealedOnce) }
         }
         homeLayer = FrameLayout(this).apply {
-            addView(topArea, FrameLayout.LayoutParams(-1, 0, Gravity.TOP))
             addView(favs, FrameLayout.LayoutParams(-1, -1))
+            addView(topArea, FrameLayout.LayoutParams(-1, 0, Gravity.TOP)) // above the list view, which spans the whole layer (padding only)
             addView(hint, FrameLayout.LayoutParams(-1, -2))
             visibility = View.INVISIBLE // until settings and favourites are loaded
         }
@@ -1089,6 +1089,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     override fun onStart() {
         super.onStart()
+        startedNow = true
         registerReceiver(screenReceiver, IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT) },
             Context.RECEIVER_NOT_EXPORTED)
         topArea.start()
@@ -1101,7 +1102,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
             // B5: a Home press while plain Home is already in front opens search. A press that brings the launcher back
             // from an app arrives while the Activity is stopped or paused (not resumed with the window focus): plain Home only.
-            val wasPlainFront = resumedNow && hasWindowFocus() && plainHome()
+            // (The system pauses and resumes the Activity around this intent even when it is already in front, so the
+            // resumed state says nothing; "started and focused" does: coming back from an app arrives while stopped.)
+            val wasPlainFront = startedNow && hasWindowFocus() && plainHome()
             if (wasPlainFront && settings.homeOpensSearch) { openSearch(); return }
             sheet?.dismiss()
             dot.dismissAll() // the Home button in the picker or menu: plain Home, no menu (spec 05 §9)
@@ -1121,7 +1124,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         startActivity(i, ActivityOptions.makeScaleUpAnimation(from, 0, 0, from.width.coerceAtLeast(1), from.height.coerceAtLeast(1)).toBundle())
         awayFromHome = true
         true
-    } catch (e: Exception) { false }
+    } catch (e: Exception) { android.util.Log.w("TopArea", "tap intent failed", e); false }
 
     private fun openDotMenuFromIntent(i: Intent) {
         i.removeExtra(Intents.EXTRA_OPEN_DOT_MENU)
@@ -1142,6 +1145,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     override fun onStop() {
         super.onStop()
+        startedNow = false
         topArea.stop()
         settle()
         sheet?.dismiss()
@@ -1319,14 +1323,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         applyModalA11y() // Home behind the panel is hidden from screen readers at once, not on the next layout pass
     }
 
-    override fun onPause() {
-        resumedNow = false
-        super.onPause()
-    }
-
     override fun onResume() {
         super.onResume()
-        resumedNow = true
         settle()
         verifyAccess()
         applyPreviews()
