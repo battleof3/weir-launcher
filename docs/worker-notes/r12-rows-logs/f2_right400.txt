@@ -1,0 +1,6 @@
+rep 1 wait=9 right 400ms result=1 shade=2
+rep 2 wait=6 right 400ms result=1 shade=2
+rep 3 wait=6 right 400ms result=1 shade=2
+rep 4 wait=9 right 400ms result=1 shade=2
+rep 5 wait=8 right 400ms result=1 shade=2
+SUMMARY right 400ms pass=5 of 5

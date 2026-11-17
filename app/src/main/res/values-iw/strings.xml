@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Round 12: Hebrew forms of the short notification times. Only these strings are translated so far; everything else falls
+     back to the default (English) resources. A right-to-left mark (U+200F) starts the numeric forms so that the digits
+     and the unit keep their order whatever the layout direction around them. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="notif_time_now">עכשיו</string>
+    <string name="notif_time_min">&#x200F;%1$d דק׳</string>
+    <string name="notif_time_days">&#x200F;%1$d י׳</string>
+</resources>

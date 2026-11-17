@@ -1,0 +1,13 @@
+rep 1 wait=7 listleft 200ms dismissed=1 (shade lines left=0)
+rep 2 wait=9 listleft 200ms dismissed=1 (shade lines left=0)
+rep 3 wait=3 listleft 200ms dismissed=1 (shade lines left=0)
+rep 4 wait=6 listleft 200ms dismissed=1 (shade lines left=0)
+rep 5 wait=5 listleft 200ms dismissed=1 (shade lines left=0)
+rep 6 wait=3 listleft 200ms dismissed=1 (shade lines left=0)
+rep 7 wait=10 listleft 200ms dismissed=1 (shade lines left=0)
+rep 8 wait=10 listleft 200ms dismissed=1 (shade lines left=0)
+rep 9 wait=3 listleft 200ms dismissed=1 (shade lines left=0)
+rep 10 wait=7 listleft 200ms dismissed=1 (shade lines left=0)
+rep 11 wait=7 listleft 200ms dismissed=1 (shade lines left=0)
+rep 12 wait=10 listleft 200ms dismissed=1 (shade lines left=0)
+SUMMARY listleft 200ms pass=12 of 12

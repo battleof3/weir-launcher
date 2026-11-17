@@ -1,0 +1,23 @@
+rep 1 wait=10 right 200ms result=1 shade=2
+rep 2 wait=9 right 200ms result=1 shade=2
+rep 3 wait=6 right 200ms result=1 shade=2
+rep 4 wait=8 right 200ms result=1 shade=2
+rep 5 wait=7 right 200ms result=1 shade=2
+rep 6 wait=8 right 200ms result=1 shade=2
+rep 7 wait=4 right 200ms result=1 shade=2
+rep 8 wait=4 right 200ms result=1 shade=2
+rep 9 wait=4 right 200ms result=1 shade=2
+rep 10 wait=10 right 200ms result=1 shade=2
+rep 11 wait=9 right 200ms result=1 shade=2
+rep 12 wait=4 right 200ms result=1 shade=2
+rep 13 wait=6 right 200ms result=1 shade=2
+rep 14 wait=9 right 200ms result=1 shade=2
+rep 15 wait=3 right 200ms result=1 shade=2
+rep 16 wait=6 right 200ms result=1 shade=2
+rep 17 wait=6 right 200ms result=1 shade=2
+rep 18 wait=8 right 200ms result=1 shade=2
+rep 19 wait=7 right 200ms result=1 shade=2
+rep 20 wait=5 right 200ms result=1 shade=2
+rep 21 wait=10 right 200ms result=1 shade=2
+rep 22 wait=4 right 200ms result=1 shade=2
+SUMMARY right 200ms pass=22 of 22

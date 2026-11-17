@@ -1,0 +1,33 @@
+rep 1 [ sP C C sH Sc ] rows=1 open=1 dismiss=1 ok
+rep 2 [ sP C Sc sH Sc LH sH P ] rows=1 open=1 dismiss=1 ok
+rep 3 [ sP sS Sc P L ] rows=1 open=1 dismiss=1 ok
+rep 4 [ C H LH sH P sS P ] rows=1 open=1 dismiss=1 ok
+rep 5 [ L L L LH Sc H ] rows=1 open=1 dismiss=1 ok
+rep 6 [ L H sH Sc sP L sS sS ] rows=1 open=1 dismiss=1 ok
+rep 7 [ sP Sc sP C H C ] rows=1 open=1 dismiss=1 ok
+rep 8 [ H LH H H P LH ] rows=1 open=1 dismiss=1 ok
+rep 9 [ LH H H C LH ] rows=1 open=1 dismiss=1 ok
+rep 10 [ sP P sP sP ] rows=1 open=1 dismiss=1 ok
+rep 11 [ L L LH L H P sS ] rows=1 open=1 dismiss=1 ok
+rep 12 [ P P sH sS L sP P sS Sc sS LH ] rows=1 open=1 dismiss=1 ok
+rep 13 [ Sc LH sP L ] rows=1 open=1 dismiss=1 ok
+rep 14 [ Sc sH C P sH LH ] rows=1 open=1 dismiss=1 ok
+rep 15 [ sP sH sP LH LH C sS Sc sP C sH ] rows=1 open=1 dismiss=1 ok
+rep 16 [ LH Sc L L LH P sP P sS ] rows=1 open=1 dismiss=1 ok
+rep 17 [ sP L C LH LH Sc H LH LH LH ] rows=1 open=1 dismiss=1 ok
+rep 18 [ sS H P sH LH Sc sP Sc L ] rows=1 open=1 dismiss=1 ok
+rep 19 [ Sc C sS Sc P C Sc sP ] rows=1 open=1 dismiss=1 ok
+rep 20 [ sH C sP Sc ] rows=1 open=1 dismiss=1 ok
+rep 21 [ C sS C Sc sP sP LH Sc C C P ] rows=1 open=1 dismiss=1 ok
+rep 22 [ LH H sP Sc H Sc sH ] rows=1 open=1 dismiss=1 ok
+rep 23 [ LH L sS P Sc L H Sc ] rows=1 open=1 dismiss=1 ok
+rep 24 [ H sH L sS sP LH C ] rows=1 open=1 dismiss=1 ok
+rep 25 [ Sc sH sS Sc sP H H ] rows=1 open=1 dismiss=1 ok
+rep 26 [ C P C LH sS H sS C sS L ] rows=1 open=1 dismiss=1 ok
+rep 27 [ C LH P sS L ] rows=1 open=1 dismiss=1 ok
+rep 28 [ C P sP C sS ] rows=1 open=1 dismiss=1 ok
+rep 29 [ P P sS P sH sH ] rows=1 open=1 dismiss=1 ok
+rep 30 [ sH LH C sH P C ] rows=1 open=1 dismiss=1 ok
+rep 31 [ sS sP sS H H sS LH ] rows=1 open=1 dismiss=1 ok
+rep 32 [ C L P Sc sH P C sS ] rows=1 open=1 dismiss=1 ok
+SUMMARY reps=32 bad=0
