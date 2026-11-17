@@ -58,9 +58,11 @@ class SettingsSearch(private val context: Context, normalizer: LabelNormalizer) 
         }
         val items = root.getJSONArray("items")
         val out = ArrayList<SettingsEntry>(items.length())
+        val missing = missingFeatureKeys()
         for (i in 0 until items.length()) {
             val it = items.getJSONObject(i)
             val sc = it.getInt("sc")
+            if (it.getString("k") in missing) continue // the settings app hides these items on this device (QA r10 part 4 obs. 2)
             out.add(SettingsEntry(
                 title = fixHyphens(it.getString("t")),
                 keywords = it.optString("w").ifEmpty { null },
@@ -74,6 +76,23 @@ class SettingsSearch(private val context: Context, normalizer: LabelNormalizer) 
         }
         return out
     }
+
+    /**
+     * Index items that the settings app shows only where the device has the feature. Adaptive brightness depends on the
+     * framework's config_automatic_brightness_available (the stock emulator image has none): without it, the Display
+     * screen has no such item and search must not offer it.
+     */
+    private fun missingFeatureKeys(): Set<String> {
+        val out = HashSet<String>()
+        if (!frameworkBool("config_automatic_brightness_available", true)) { out.add("auto_brightness_entry"); out.add("auto_brightness") }
+        return out
+    }
+
+    private fun frameworkBool(name: String, default: Boolean): Boolean = try {
+        val r = context.resources // includes runtime overlays on the framework (QA enables the feature with one)
+        val id = r.getIdentifier(name, "bool", "android")
+        if (id == 0) default else r.getBoolean(id)
+    } catch (e: Exception) { default }
 
     private fun fixHyphens(s: String) = s.replace('‑', '-').replace('‐', '-')
 
