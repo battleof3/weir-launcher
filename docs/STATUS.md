@@ -1,3 +1,82 @@
+# Round 8: QA rounds 7 and 8 feedback, answer 006 (2026-11-17)
+
+Updated 2026-11-17. Build: `gradle assembleDebug test lint` (the wrapper cannot download Gradle in this sandbox; with network use `./gradlew ...`). Merged master:
+`assembleDebug` (app, notifier, a11yprobe, samples), `testDebugUnitTest` and `lintDebug` pass. Every APK (app, notifier, a11yprobe, samples) is signed with the committed
+debug keystore (SHA-256 9087ae59...3230c, checked with apksigner on the merged build). Workers: **notif** (crash, a11y, hint, times, indicator, edge clip, panel scroll, chevron swipe),
+**list** (answer 006, second-edge indicator, newly-installed), **home** (clock, contrast, motion, reorder, start-up touches), **search** (spelling + automated check, RTL message rows,
+spoken labels, store-row text). Lead: Hebrew/RTL groundwork (`Activity.syncLayoutDirection`, locale-derived direction), merges, deferral of the time listeners, final checks.
+Worker notes: `docs/worker-notes/r8-*.md`; screenshots `docs/screenshots/r10/<notif|list|home|search|final>/`; recordings `r10/list/scrub-spotlight.mp4` (scrubbing and release, with
+frame strips `frames-section-change.png`, `frames-release.png`).
+
+## The four priority items
+| | Result | Evidence |
+|---|---|---|
+| (a) crash with a notification arriving while a panel of >= 2 entries is open | Cause: item animations/predictive animations of the panel's RecyclerView during measure. Panel list now has no item animator and no predictive animations. **Verified on emulator**: 72 tries by the notif worker (EN gesture 36, Hebrew app language 18, 3-button 18; 2 to 5 entries, 0-2 swipe dismissals first, post right after open / during the open animation / 1.2 s later), 0 crashes, same pid each time. On the merged build: 36 tries (EN) + 30 tries (system Hebrew), 0 crashes, pid unchanged (`final/panel-stress-merged-36.log`, `final/panel-stress-merged-system-hebrew-30.log`, panel screenshots next to them). | r10/notif, r10/final |
+| (b) Hebrew as system language not mirrored | Cause: after the launcher's own language was reset to the system default (and similar changes), `Configuration.layoutDirection` stayed left-to-right although the locale was Hebrew; the activity handles language changes itself, so the stale value reached the views. Direction is now taken from the locale and set on the window in `onCreate` and `onConfigurationChanged` (Home and Settings). **Verified on emulator (merged build)**: Hebrew system language cold start; app language he, en-US, then reset to default while running (RTL again at once, was the bug); 3-button navigation; animations off; settings screen. Switching the *system* language while the launcher runs was not driven (no scripted way); the same code path as the per-app switch handles it. | `final/he-*.png` |
+| (c) panel entries lose screen-reader actions when a service starts after the panel was opened | Actions now come from the entry view's own overrides, not a delegate that RecyclerView replaces. **Verified on emulator** with `:a11yprobe`: before 4/4 lost, after 10/10 kept (reopen cases included). | r10/notif |
+| (d) 12/24-hour and British spelling | Clock, favourite previews, app-list rows and the panel follow the system 12/24 setting and the locale and refresh on tick, time, zone, locale and setting change (unit tests + emulator). "Battery optimization" fixed; `SpellingTest` scans all values resources, the search titles/keywords and Kotlin string literals (fails with file and line, shown by inserting "Colour"). | r10/notif, r10/home, r10/search |
+
+## Feedback items
+Legend: E = verified on emulator, U = verified by unit test, N = not verifiable here (reason).
+| Source | Item | Status |
+|---|---|---|
+| r8p3 FAIL 1 | panel crash | E (see (a)) |
+| r8p3 FAIL 2 | Home hint returns | E + U (both variants) |
+| r8p3 known | a11y actions | E |
+| r8p3 visual 1 | indicator contrast over light wallpaper | E (light and dark areas); not re-checked on a dark favourite row |
+| r8p3 visual 2 | row cut 50 px before the edge | E (EN and Hebrew, both directions) |
+| r8p3 usability 1 | adding a favourite / top-area change show no motion | E (recorded frames for add, remove, Nothing to Clock); not run with animations off (code path skips motion) |
+| r8p3 usability 2 | heads-up covers first favourite | Not changeable: system window, a top gap would break T12. Documented in DECISIONS; "Clock and date" or a top-area height avoids it. N |
+| r8p3 usability 3, r8p1 usab. 1, r8p4 visual 2 | Hebrew system language / per-app reset not mirrored | E (see (b)) |
+| r8p1 visual 1 | clock wraps in Hebrew 12 h | E (system and app language) |
+| r8p1 visual 2 | clock clipped at small heights | E (32 dp, 60 dp) |
+| r8p1 visual 3 | low contrast at top of Home | E (default, near-white, black wallpaper); preview band not re-checked |
+| r8p1 visual 4 | indicator over rows from the second edge | E (Home and list, LTR and Hebrew) |
+| r8p1 visual 5 | double space in widget list | U/code only (dialog not opened on the emulator) |
+| r8p1 known | reorder screen scrolled past favourites | E |
+| r8p1 known | wallpaper-only time before the reveal | **Not improved**: measured, no gain; the time is activity launch (about 200 ms) plus the first frame. Not slower (see cold start). |
+| r8p1 known / r7p1 | "newly installed" differs between profiles | Not reproduced on the old code; likely cause fixed (stale callback, "became available" rule); E with a work profile (clock +4 days) + U. Cause not proven. |
+| r8p4 T22 | British spelling | E + U (`SpellingTest`) |
+| r8p4 T23, visual 1, 3 | preview times 12/24, clock lag, stale "now" | E + U |
+| r8p4 known | RTL message rows swap name/time by script | E (Hebrew app language, Latin name, Hebrew name, number) |
+| r8p4 known | spoken labels of contact/message rows, buttons | code only (no screen reader run on the search rows) N |
+| r8p4 known | store-row setting description | text fixed (behaviour kept, DECISIONS) |
+| r7p4 visual 2 | RTL long mixed query ellipsis | E for a long ASCII query in Hebrew; mixed Hebrew/Latin text not typeable by `input` N |
+| r7p3 usab. 1, 2 | panel reopens scrolled; swipe on the chevron does nothing | E (still applied on master; fixed) |
+| r7p4 other 1 | swipe down 1.0-1.5 s after start launches an app | Reproduced (15 of 20) and fixed: 0 of 30 launches after; the 5 swipes that opened nothing came before Home was ready (1.0 s). E |
+| r7p4 other 2 | search stays open after a setting | Not reproduced in 24 runs; no code change. |
+| r7p1 | reorder screen, wallpaper-only time, newly installed | see above |
+
+## Answer 006
+| | Status |
+|---|---|
+| S1 section gaps (24 dp x size step; `#`, extra section, action picker) | E (`r10/list/S1-*`) |
+| S2 only the selected section, change within one frame | E (`S2-J-only`, `S2-M-only`, recording) |
+| S3 short M section, release keeps position, neighbours return (100 ms fade) | E (`S3-M-release`, `frames-release.png`) |
+| S4 more marker only extra section; favourites marker Home | E |
+| S5 `#` and more release, no jump, no blank space | E |
+| S6 action picker | E (`S6-picker-*`) |
+| S7 setting off (default on, applies without restart) | E |
+| placement maths | U (`SectionPlacementTest`) |
+Merged build re-check: scrub and release in Hebrew (system and app language), 3-button navigation and animations off (`final/he-*`); S-criteria in English were checked by the list worker on its branch; the merge did not touch the list code except textual conflicts in `Stores.kt`.
+
+## Cold start (merged vs 9599b3c, same emulator and data, alternating runs, `tools/coldstart.sh`, 7 favourites; ms after the launcher's process start markers)
+| | 9599b3c | merged | notes |
+|---|---|---|---|
+| firstDraw (median of 5) | 156 | 165 | within the run-to-run spread (base 156-259) |
+| favourites revealed | 112 | 116 | |
+| reveal drawn | 161 | 172 | |
+| entries loaded | 636 | 724 | about 80 ms later in the background; the screen is complete earlier |
+Before this check the merge showed +20 ms firstDraw (the time listeners were registered in `onStart`); they are now registered 350 ms later. The home worker's own before/after (10 runs, `docs/worker-notes/r8-home-coldstart-*.txt`): reveal 688 vs 700 ms. Per branch (4 runs each) no single worker's branch was slower than base; `entriesLoaded` of the merge is the only number that stayed about 10 % higher. Raw: `docs/worker-notes/r8-coldstart-merged.txt`. Not slower for what the user sees; not faster either.
+
+## Known gaps (round 8)
+- Wallpaper-only time on cold start: unchanged (see above).
+- System-language switch while the launcher runs was only exercised through the per-app language switch.
+- Screen-reader wording of search rows, mixed-script query ellipsis and the widget label are code-only.
+- The regression lists (task 001 19-34, T7-T10, spec 07) were exercised, not re-run criterion by criterion, on the merged build.
+- Work-profile paused/unpaused flows were not re-run this round beyond the list worker's check.
+
+
 # Status
 
 Updated 2026-11-16 (round 7: task 004 merged). Build: `./gradlew assembleDebug test lint` (if the wrapper cannot fetch Gradle in a

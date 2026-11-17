@@ -52,3 +52,6 @@ C07.2 rules out. (The far-distance rule of A05.8 is withdrawn by task 004 A3; ho
 
 ## Round 7 (task 004)
 None open. Choices left to us are in DECISIONS "Round 7".
+
+## Round 8
+No blocking questions. For the owner/spec team, FYI: (1) a heads-up notification covers the first favourite when the top area is "Nothing"; it is system UI and T12 forbids a top gap, so it is documented, not changed (DECISIONS "Round 8 (home)"). (2) The "newly installed" rule now treats a package that appears in a profile's list after being absent as new again (01 §6 "became available"), identically for both profiles; say if the older "never from availability" rule was intended.
