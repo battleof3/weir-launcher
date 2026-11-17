@@ -284,7 +284,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val callbacks = RowCallbacks(
             onClick = { e, v -> launchEntry(e, v, mode == Mode.SEARCH) },
             onLongClick = { e, v, s -> showOptions(e, v, s) },
-            onSettings = { startActivity(Intent(this, SettingsActivity::class.java)) },
+            onSettings = { startActivity(Intents.settings(this)) },
             onExpand = { e, v -> openPanel(e, v) },
             onDismissPreview = { _, keys -> app.notifications.dismiss(keys) },
         )
@@ -311,7 +311,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         topArea = TopArea(this).apply {
             visibility = View.GONE
             launch = { i, from -> startTopIntent(i, from) }
-            onLongPress = { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); startActivity(Intent(this@HomeActivity, SettingsActivity::class.java)) }
+            onLongPress = { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); startActivity(Intents.settings(this@HomeActivity)) }
             onContentChanged = { layoutFavs(animate = homeLayer.isShown && revealedOnce) }
         }
         homeScrim = dev.cleanroom.launcher.ui.HomeScrim(this)
@@ -387,7 +387,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             visibility = View.GONE
             onQueryChanged = { refreshSearch(it) }
             onGo = { goTopResult() }
-            onMore = { startActivity(Intent(this@HomeActivity, SettingsActivity::class.java).putExtra(Intents.EXTRA_SHOW_SEARCH_GROUP, true)) }
+            onMore = { startActivity(Intents.settings(this@HomeActivity).putExtra(Intents.EXTRA_SHOW_SEARCH_GROUP, true)) }
         }
         searchCtl.attach(searchAdapter, searchPanel)
         root.addView(searchPanel, FrameLayout.LayoutParams(-1, -1))
@@ -446,7 +446,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
                         app.settings.update { it.copy(notificationsOn = true) }
                         return@setOnClickListener
                     }
-                    startActivity(Intent(this@HomeActivity, SettingsActivity::class.java).putExtra(Intents.EXTRA_NOTIF_FLOW, true))
+                    startActivity(Intents.settings(this@HomeActivity).putExtra(Intents.EXTRA_NOTIF_FLOW, true))
                 }
             }, LinearLayout.LayoutParams(-2, dpi(48f)))
             addView(Button(context, null, android.R.attr.borderlessButtonStyle).apply {
@@ -1195,7 +1195,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         permCallback = onResult
         permRequest.launch(permission)
     }
-    override fun openLauncherSettings() { startActivity(Intent(this, SettingsActivity::class.java)) }
+    override fun openLauncherSettings() { startActivity(Intents.settings(this)) }
 
     // ------------------------------------------------------------------ system interaction
 
@@ -1364,7 +1364,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         override fun openAppListTop() = openListAt(1)
         override fun expandShade() = this@HomeActivity.expandShade()
         override fun expandQuickSettings() = this@HomeActivity.expandQuickSettings()
-        override fun openSettings() = startActivity(Intent(this@HomeActivity, SettingsActivity::class.java))
+        override fun openSettings() = startActivity(Intents.settings(this@HomeActivity))
         override fun startExternal(i: Intent, from: View): Boolean = try {
             startActivity(i, ActivityOptions.makeScaleUpAnimation(from, 0, 0, from.width.coerceAtLeast(1), from.height.coerceAtLeast(1)).toBundle())
             awayFromHome = true
