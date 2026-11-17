@@ -93,7 +93,6 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.min
 
 /**
  * The single home activity. Three states layered over the wallpaper: Home (favourites), the app list and search,
@@ -299,6 +298,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         lifecycleScope.launch { app.repo.quickFavourites.filterNotNull().collect { Perf.once("quickLoaded"); quick = it; refreshFavourites(); checkReady() } }
         lifecycleScope.launch { app.repo.entries.filterNotNull().collect { onEntriesPublished(it) } }
         initWallpaperHint()
+        // The system UI's heads-up dimensions are read off the main thread; the layout uses the fallbacks (the same values on the emulator image) until then.
+        root.postDelayed({ dev.cleanroom.launcher.ui.HeadsUp.preload(this) { runOnUiThread { if (!isDestroyed) layoutFavs() } } }, 1500)
         // One build-up step: favourites and strip appear together; after the grace time whatever is ready is shown.
         root.postDelayed({ revealed = true; updateScrubberVisibility() }, REVEAL_GRACE_MS)
         lifecycleScope.launch { app.dot.state.filterNotNull().collect { dot.onAssignments(it) } }
@@ -949,17 +950,18 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val topTarget = want.coerceIn(0, maxTop.coerceAtLeast(0))
         // Answer 007 §1: on automatic the favourites sit low (bottom edge at 90 % of the screen height, growing upward, DECISIONS r14).
         val low = settings.topHeightDp == Settings.TOP_HEIGHT_AUTO
-        val upper = usableTop + (if (low && topTarget == 0) (dev.cleanroom.launcher.ui.HeadsUp.bottomPx(this, bars.top) - usableTop) else topTarget)
+        val upper = if (low) dev.cleanroom.launcher.ui.LowPlacement.upperLimit(usableTop, topTarget, dev.cleanroom.launcher.ui.HeadsUp.bottomPx(this, bars.top))
+            else usableTop + topTarget
         // While the notification hint card is shown, the favourites' scroll area starts below it: no row lies under the card.
         val cardTop = usableTop + topTarget + dpi(12f)
         val cardBottom = if (notifHint.visibility == View.VISIBLE) cardTop + (if (notifHint.height > 0) notifHint.height else dpi(64f)) + dpi(8f) else usableTop
         val padTarget = max(upper, cardBottom)
         // The bottom edge: 90 % of the full screen height, but never below the top of the dot button's band (and the system bar).
-        val bottomLine = (if (low) min((h * LOW_BOTTOM_FRACTION).toInt(), usableBottom - (if (settings.dotShown) dot.bandReserve else 0)) else usableBottom)
-            .coerceAtLeast(padTarget + rowH)
+        val bottomLine = if (low) dev.cleanroom.launcher.ui.LowPlacement.bottomLine(h, LOW_BOTTOM_FRACTION, usableBottom, if (settings.dotShown) dot.bandReserve else 0, padTarget, rowH)
+            else usableBottom
         val padBottomTarget = if (low) h - bottomLine else bars.bottom
         lowMode = low
-        val favTopTarget = if (low) max(padTarget, bottomLine - favContentHeight()) else padTarget // where the first row is expected to start
+        val favTopTarget = if (low) dev.cleanroom.launcher.ui.LowPlacement.firstRowTop(padTarget, bottomLine, favContentHeight()) else padTarget // where the first row is expected to start
         val atTop = !favs.canScrollVertically(-1)
         val cardLp = notifHint.layoutParams as FrameLayout.LayoutParams
         fun place(top: Int, pad: Int) {

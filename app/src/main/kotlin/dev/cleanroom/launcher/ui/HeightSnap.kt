@@ -7,8 +7,8 @@ import kotlin.math.abs
  * Heights within [RANGE_DP] of the point settle on it; anything outside is kept as it is.
  */
 object HeightSnap {
-    /** Half-width of the snap range in dp: 8 dp each side (16 dp of the slider's 1 dp steps in all). */
-    const val RANGE_DP = 8
+    /** Half-width of the snap range in dp: 10 dp each side (21 of the slider's 1 dp steps in all). */
+    const val RANGE_DP = 10
 
     /** [raw] dp after the snap: the point itself when [raw] is within the range, else [raw]. */
     fun apply(raw: Int, point: Int?): Int = if (point != null && abs(raw - point) <= RANGE_DP) point else raw

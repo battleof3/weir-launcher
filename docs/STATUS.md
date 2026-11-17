@@ -1,3 +1,38 @@
+# Round 14: answer 007 (favourites low, height snap, first-launch fade) and QA round 10 part 3 (build 7863c2c)
+
+Build: `gradle assembleDebug testDebugUnitTest lintDebug` passes on the merged master (the wrapper cannot fetch Gradle here: use the installed `gradle`; daemons stopped at the end). App, notifier, a11yprobe and samples are signed with the committed debug keystore (checked with `apksigner verify`: SHA-256 `9087ae59...3230c`, one v2 signer each). Worked alone (no workers, one emulator). Evidence: `docs/screenshots/r14/`; scripts `tools/r14_*.sh`.
+Emulator notes: system language English (en-IL: only en-IL could be added through the language screen), Hebrew checked as the launcher's app language and, for U1/U2, as the system language; 3-button navigation needed `qemu.hw.mainkeys=0` plus a framework restart to get a bar (without it the image has no navigation bar at all, so the earlier screenshots in `u1-*-favourites.png` have none; the `-3button` ones do). Animation scales were 0 at the start of the session and were set to 1 for the motion checks, 0 for the animations-off checks.
+
+## Cold start (before = 92dbc49 = `/tmp/base.apk`, after = this round; `tools/r14_cold.sh`, 7 favourites, 3 interleaved cycles of 5 runs per build, same emulator, host loaded by the QA team; ms after Home press; raw: `docs/worker-notes/r14-cold/`)
+| pooled median of 15 runs | before | after |
+|---|---|---|
+| firstDraw | 444 | 441 |
+| favsReveal | 619 | 614 |
+| entriesLoaded | 795 | 683 |
+| favourites in their final look (recording) | 830 | 863 |
+Not slower: first draw and reveal are equal; the final look differs by 33 ms, inside the run-to-run spread (cycle ranges 763-1089 ms). A first version read the system UI's resources on the main thread at every layout; the first cycle showed firstDraw +30 ms, so the read moved to a worker thread started 1.5 s after Home (`HeadsUp.preload`) and the layout uses the same values as fallbacks until then.
+
+## Per-item table
+V-E = verified on emulator, V-U = verified by unit test, N = not verifiable here (reason given).
+| Item | What changed | Status |
+|---|---|---|
+| U1 favourites low, bottom edge at 90 %, growing upward, nine fit | `layoutFavs`: automatic height = low placement (`stackFromEnd`, bottom padding to 90 % of the full screen height or just above the dot button, `LowPlacement`) | V-E (3, 6, 9 favourites: the last row ends at y 2160 = 90 % every time, icons 2054-2139; `u1-{3,6,9}-favourites.png`; Hebrew `-he`; 3-button `-3button`: last row above the dot button's band; launcher language Hebrew); V-U (`R14PlacementTest`) |
+| U2 heads-up does not cover the first row | `HeadsUp` (system UI's `heads_up_status_bar_padding` + `notification_min_height` + 8 dp margin = 320 px); test helper scenario `headsup` | V-E (`u2-headsup-16-favourites.png`: card 80-286 px, first row from 320, icon 340; Hebrew `-he`). N: other system UIs and font scales (see QUESTIONS) |
+| U3 none / larger / back to automatic, restart, three favourites with a set height | set height = old placement; automatic = low; slide between them from the first row's expected top | V-E (`u3-u4-u6-heights.png`: 0, 300, clock at 60, 106, 140 dp; restart: settings are stored values as before; automatic again = U1 screenshots); N: the restart itself was not driven separately (stored preference, unchanged path) |
+| U4 clock with the default: favourites still end at 90 % | upper limit = clock's automatic height | V-E (`u3-u4-u6-heights.png`, Hebrew launcher + 3-button `u4-clock-launcher-he-3button.png`) |
+| U5 snap at the clock's full height | `HeightSnap` (+-10 dp), slider in 1 dp steps with a tick mark, label "106 dp · Clock's full height", haptic tick | V-E (`snap-slider.mp4`: 65, 70, 75, 80, 85, 91, then 106 for 6 frames, then 121, 127 ...; `snap-slider-past.png` 219 dp kept); V-U (`R14PlacementTest`); N: the haptic tick cannot be felt on the emulator; the kept height after restart is the stored preference |
+| U6 clock inside the area, never over a favourite | clock scaled/clipped to the area; clipped to the first row's top while the favourites slide | V-E (`u3-u4-u6-heights.png` at 60 dp: scaled clock, rows below; `top-nothing-to-clock-9fav.mp4`) |
+| U7 fresh install: strip not drawn until usable, fades in, touch works | provisional strip removed; Home not held for the list; strip and hint fade in over 220 ms | V-E (`fresh-launch.mp4`: 50 samples in the personal and the work profile (created with `pm create-user --profileOf 0 --managed`), data cleared: Home without strip, strip fades in over 4 recorded frames about 1.0 s later; `fresh-launch-animations-off.mp4`: one step; taps 1.5-2.2 s after Home open the list at P (`fresh-touch-after-strip-appears.png`), a tap 0.8-1.2 s after Home, before the strip exists, does nothing). N: a touch during the fade itself (4 frames, 130 ms) could not be timed with `input tap` |
+| U8 normal cold start: strip from the first frame | cached letters unchanged | V-E (cold start table above; strip and favourites in the same frame in the recordings) |
+| QA r10 FAIL: times keep the old language after a live switch | `refreshTimes()` in `onConfigurationChanged` | V-E for a live per-app language change, same pid, both directions (`live-language-switch-times.png`: "עכשיו" then "now"). N: a live change of the SYSTEM language (not scriptable here; same `onConfigurationChanged` path); the old build was not re-run to see the failure |
+| Visual 1 row empty during a dismissal | icon and label return at once, only the dismissed text stays hidden | V-E (`dismissal-row.mp4`, `dismissal-row-frames.png`: no frame with an empty row) |
+| Visual 2 clock over the first favourite / reorder overlap | top area clipped to the first row's top during the slide; a row that moves more than 1.5 rows fades in at its new place | V-E for the top area (`top-nothing-to-clock-9fav.mp4`; with nine favourites the list does not move in the low placement, so the clock fades in with no overlap); reorder: code only, N: no reorder drag was driven this round |
+| Visual 3 faint cross after a slowed panel close | symbol drawn only on the side last moved to | N: needs animator scale 10 and a Back at the right moment; not reproduced here, change is by reading the code |
+| Usability 1 times in the old language | same as the FAIL | as above |
+| Usability 2 heads-up over the first favourite | answered by U2 for the default layout; system window otherwise | V-E (U2 screenshot) |
+| Usability 3 chevron not a node | unchanged by choice, QUESTIONS 3 | N |
+| Everything else in qa-r10-part3 (PASS items) | not touched except through the paths above; build, unit tests, lint pass | V-U (293 tests) |
+
 # Round 13: QA round 9 parts 1 and 2 on builds e2f8bce and 845b127 (2026-11-17)
 
 Build: `gradle assembleDebug testDebugUnitTest lintDebug` passes on the merged master (wrapper cannot fetch Gradle here; Gradle daemons stopped at the end). App, notifier, a11yprobe and samples are signed with the committed debug keystore (signing config unchanged).
@@ -28,7 +63,7 @@ V-E = verified on emulator, V-U = verified by unit test, N = not verifiable here
 | 006 S4 jump onto the more marker | The more marker now always uses the list-at-end position | V-E (8 of 8 + 4 of 4 3-button/no-anim + 3 of 3 Hebrew, merged 6 of 6); V-U (`SectionPlacementTest`) |
 | 004 T14 widget empty | Widget size was only pushed from `onSizeChanged` (never fires when the size is unchanged, so the clock app saw 0x0). Pushed on creation, layout and size change | V-E (12 of 12 + 25 of 25 on branch, 10 of 10 merged; Analog and test widgets once each) and V-U (`TopAreaSizeTest`). One unexplained empty run out of the first 12, not seen in 25 later runs: not proven gone. 3-button widget flow N |
 | 003 T2 both edges on | Band shortened above the button on both edges; now only on the edge the button shares | V-E (glyph extent in 5 configurations, gesture, 3-button, Hebrew). Exclusion rects N (cannot be dumped on this image) |
-| 02 §1/§2 provisional strip untouchable (F1) | Chosen: the strip works from the moment it is drawn (`inert` removed; touch uses the cached-letters path, a letter without apps leads to the next section). DECISIONS "Round 13 (list)" | V-E (first touch processed before the list loaded in 3 of 3 fresh installs) and V-U (`stripIndexAfter`). Latency from the first drawn frame not measurable (`input tap` start-up) |
+| 02 §1/§2 provisional strip untouchable (F1) *(superseded in round 14: no provisional strip any more)* | Chosen: the strip works from the moment it is drawn (`inert` removed; touch uses the cached-letters path, a letter without apps leads to the next section). DECISIONS "Round 13 (list)" | V-E (first touch processed before the list loaded in 3 of 3 fresh installs) and V-U (`stripIndexAfter`). Latency from the first drawn frame not measurable (`input tap` start-up) |
 | 02 §5 / 004 B1 picker indicator (F2) | `indicatorBesideStrip`: beside the strip on the touched edge, centre side, mirrored, RTL; DECISIONS entry corrected | V-E (English and Hebrew, both edges, 3-button, animations off; merged Hebrew) |
 | Strip vanishing on cold start (part 2 visual 1) | `warmUp()` set the visible strip to alpha 0.004 for 330 ms; now a hidden twin view | V-E (0 gaps in 17 + 18 cold starts; before 14 of 15 had one) |
 | Cut-off names, menu (Hebrew "Pause or resume work ap…") | Value text wraps up to 2 lines (200 dp max); checked at font scale 1.5 | V-E |
