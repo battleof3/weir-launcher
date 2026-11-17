@@ -309,7 +309,12 @@ class ScrubberView(context: Context) : View(context) {
         if (ta > 0.01f) {
             // Letter indicator beside the finger, on the centre side so the thumb doesn't cover it.
             val r = dp(28f)
-            val bx = ex + towardCentre * (touchWidth + dp(30f))
+            // Round 8: on the edge where rows begin (left in LTR, right in RTL) the centre side is where the icons and first letters are,
+            // so the bubble moves to the opposite edge, where the rows only end (and the strip's own reserve is empty).
+            val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+            val rowsBeginHere = left != rtl
+            val bx = if (rowsBeginHere) (if (left) width - r - dp(10f) else r + dp(10f))
+                     else ex + towardCentre * (touchWidth + dp(30f))
             val by = fingerY.coerceIn(insetTop + r, height - insetBottom - r)
             bubblePaint.alpha = (255 * ta).toInt()
             bubbleText.alpha = (255 * ta).toInt()

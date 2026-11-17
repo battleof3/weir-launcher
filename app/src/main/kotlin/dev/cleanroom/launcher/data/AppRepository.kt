@@ -190,8 +190,12 @@ class AppRepository(
         }
     }
 
+    /** One time for every entry decided in the same load, so the personal and work copies of a package tie. */
+    @Volatile private var passTime = System.currentTimeMillis()
+
     private fun loadAll() {
         val t0 = System.nanoTime()
+        passTime = System.currentTimeMillis()
         if (_entries.value == null) primeStarted.await(1500, java.util.concurrent.TimeUnit.MILLISECONDS)
         val users = launcherApps.profiles
         val prev = perProfile
@@ -270,9 +274,15 @@ class AppRepository(
     /** Entries of one profile's query result. Labels come from the cache when the app's resources are unchanged. */
     private fun toEntries(list: List<LauncherActivityInfo>, serial: Long, isWork: Boolean, dimmed: Boolean, before: List<AppEntry>?): List<AppEntry> {
         val stamps = HashMap<String, String>()
-        val beforePkgs = before?.mapTo(HashSet()) { it.packageName }
+        // Packages that were not in this profile's previous list: installed, enabled again, unsuspended ... (01 §6 "became available").
+        // Only against a real previous list, and not for a bulk change such as a profile coming back with all its apps.
+        val appeared: Set<String>? = before?.takeIf { it.isNotEmpty() }?.let { b ->
+            val known = b.mapTo(HashSet()) { it.packageName }
+            val fresh = list.map { it.componentName.packageName }.filterTo(HashSet()) { it !in known }
+            fresh.takeIf { it.size <= InstallTimes.BULK_PACKAGES }
+        }
         val out = ArrayList<AppEntry>(list.size)
-        for (info in list) toEntry(info, serial, isWork, dimmed, stamps, beforePkgs)?.let(out::add)
+        for (info in list) toEntry(info, serial, isWork, dimmed, stamps, appeared, now = passTime)?.let(out::add)
         return out
     }
 
@@ -367,7 +377,7 @@ class AppRepository(
 
     private fun toEntry(
         info: LauncherActivityInfo, serial: Long, isWork: Boolean, dimmed: Boolean,
-        stamps: MutableMap<String, String>, beforePkgs: Set<String>?, remember: Boolean = true,
+        stamps: MutableMap<String, String>, appeared: Set<String>?, remember: Boolean = true, now: Long = System.currentTimeMillis(),
     ): AppEntry? {
         val app = info.applicationInfo
         // A paused work profile suspends its apps; those stay listed (dimmed). Otherwise suspended apps are hidden.
@@ -385,8 +395,8 @@ class AppRepository(
         val norm = cached?.norm ?: normMemo.getOrPut(label) { normalizer.normalize(label) }
         if (cached?.norm == null) labelCache.put(flat, stamp, label, norm)
         val pkgKey = serial.toString() + "|" + cn.packageName
-        val added = addedAt[pkgKey]?.takeIf { (removedAt[pkgKey] ?: 0L) < it - 60_000L || removedAt[pkgKey] == null }
-        val time = installTimes.timeFor(InstallTimes.id(serial, flat), info.firstInstallTime, added, beforePkgs != null && cn.packageName !in beforePkgs, remember, System.currentTimeMillis())
+        val added = addedAt[pkgKey]?.takeIf { removedAt[pkgKey].let { r -> r == null || r < it - 60_000L } }
+        val time = installTimes.timeFor(InstallTimes.id(serial, flat), info.firstInstallTime, added, appeared != null && cn.packageName in appeared, remember, now)
         return AppEntry(key, cn.packageName, label, isWork, time, dimmed, canUninstall = app.flags and ApplicationInfo.FLAG_SYSTEM == 0, norm = norm)
     }
 

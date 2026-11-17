@@ -306,6 +306,14 @@ class AppRowView(
         shownSubtitle = subtitle?.let { TextUtils.ellipsize(it, subPaint, avail, TextUtils.TruncateAt.END) }
     }
 
+    private var spotMuted = false
+    /** Answer 006: rows outside the section shown while scrubbing are hidden (alpha 0), without touching other users of the view's alpha. */
+    fun setSpotAlpha(a: Float) {
+        if (a >= 1f && !spotMuted) return
+        spotMuted = a < 1f
+        alpha = a
+    }
+
     override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), curH.toInt())
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { relayoutText() }
