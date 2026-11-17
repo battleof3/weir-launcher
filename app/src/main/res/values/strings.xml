@@ -262,7 +262,12 @@
     <string name="setting_top_height">Top area height</string>
     <string name="setting_top_height_auto">Automatic</string>
     <string name="setting_top_height_value">%1$d dp</string>
-    <string name="setting_top_height_dialog_auto">Automatic (the height the content needs)</string>
+    <string name="setting_top_height_dialog_auto">Automatic (favorites sit low on the screen)</string>
+    <string name="setting_top_height_note">Automatic keeps the favorites low on the screen, in thumb reach. A height you set puts them right below the top area.</string>
+    <string name="setting_top_height_note_long">Automatic keeps the favorites low on the screen, in thumb reach. A height you set puts them right below the top area. Long press the top area on Home to open these settings.</string>
+    <string name="setting_top_height_snap_clock">Clock\'s full height</string>
+    <string name="setting_top_height_snap_widget">Widget\'s own height</string>
+    <string name="setting_top_height_auto_shows">Automatic: the top area has the height its content needs. Untick to set a height.</string>
     <string name="setting_top_height_ok">OK</string>
     <!-- Task 004 C1: short notification times -->
     <string name="notif_time_now">now</string>

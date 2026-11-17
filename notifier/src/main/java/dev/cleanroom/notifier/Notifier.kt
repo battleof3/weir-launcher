@@ -26,6 +26,7 @@ import android.os.Bundle
  *   cancel      id | cancelall | channels
  *   scenario    name = group3 (summary + 3 children at once) | group3slow (summary, then children 2 s apart, 5 s total)
  *                       | auto5 | burst20 | background4 | mixed | ongoing_only | actions | call | progress | progress_indet
+ *                       | headsup (answer 007 U2: high-importance, one line of title and of text, no buttons)
  *   policy      effects (int)   Do Not Disturb display effects
  * The "opened notification N" status of MainActivity shows which content/action intent started it.
  */
@@ -95,6 +96,9 @@ object Notifier {
             "call" -> post(c, b("id" to 703, "title" to "Call from Alice", "text" to "Ongoing call", "kind" to "call"))
             "progress" -> post(c, b("id" to 704, "title" to "Download", "text" to "Progress 40 percent", "kind" to "progress"))
             "progress_indet" -> post(c, b("id" to 705, "title" to "Preparing", "text" to "Please wait", "kind" to "progress", "indet" to true))
+            // Answer 007 U2: a short heads-up: one line of title, one of text, no action buttons, high importance
+            // (the "high" channel makes the system show it as a heads-up card at the top of the screen).
+            "headsup" -> post(c, b("id" to 801, "title" to "Heads-up", "text" to "One short line of text", "channel" to "high"))
             "mixed" -> {
                 post(c, b("id" to 501, "title" to "Default one", "text" to "default importance"))
                 post(c, b("id" to 502, "title" to "High one", "text" to "high importance", "channel" to "high"))

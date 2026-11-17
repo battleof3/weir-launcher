@@ -80,14 +80,37 @@ class AppRowView(
         this,
         enabled = { rp != null && rp?.masked != true },
         dismissable = { rp?.info?.dismissable == true },
-        onDismiss = { rp?.info?.dismissKeys?.let { k -> onSwipeDismiss?.invoke(k) }; postDelayed({ if (alpha == 0f) swipe.reset() }, 600) },
+        onDismiss = { rp?.info?.dismissKeys?.let { k -> dismissed(k) } },
         onStart = { cancelLongPress(); isPressed = false },
         split = { rp?.split == true },
         onOpen = { onExpand?.invoke() },
-        onProgress = { dx, committed -> swipeDx = dx; setCommitted(committed); invalidate() },
+        onProgress = { dx, committed ->
+            swipeDx = dx; setCommitted(committed)
+            if (abs(dx) > sdp(8f)) swipeSide = if (dx > 0) 1f else -1f else if (dx == 0f) swipeSide = 0f
+            invalidate()
+        },
     )
+    /**
+     * QA r10 visual 1: after a committed swipe the row used to stay off screen (empty) until the next notification's preview
+     * arrived, 0.1-0.15 s. Now, once the row has left, icon and label come back at once (a short fade) and only the dismissed
+     * notification's text, time and chevron stay hidden until the preview changes (or 1.5 s have passed).
+     */
+    private var dismissedKeys: List<String>? = null
+    private fun dismissed(keys: List<String>) {
+        dismissedKeys = keys
+        onSwipeDismiss?.invoke(keys)
+        if (dismissedKeys == null) return // the new preview was already there
+        swipe.reset()
+        alpha = 0f
+        animate().alpha(1f).setDuration(Motion.FAST).start()
+        invalidate()
+        postDelayed({ if (dismissedKeys === keys) { dismissedKeys = null; invalidate() } }, 1500)
+    }
+
     /** Task 004 D1: the row's sideways offset, and 0..1 emphasis of the indicator once past the commit point. */
     private var swipeDx = 0f
+    /** Side (screen direction) the row was last moved to; the spring back overshoots through zero and must not draw the other side's symbol (QA r10 visual 3). */
+    private var swipeSide = 0f
     private var committed = false
     private var emphasis = 0f
     private var emphasisAnim: ValueAnimator? = null
@@ -207,6 +230,7 @@ class AppRowView(
     fun setPreview(p: RowPreview?, animate: Boolean) {
         val before = rp
         rp = p
+        if (dismissedKeys != null && p?.info?.dismissKeys != dismissedKeys) dismissedKeys = null
         if (actionsSignature(before) != actionsSignature(p)) actionsChanged()
         swipe.reset()
         arriveAnim?.cancel(); arrive = 1f
@@ -418,6 +442,7 @@ class AppRowView(
         val a = abs(tx)
         val p = rp
         if (a < 1f || p == null || p.masked) return
+        if (swipeSide != 0f && (tx > 0) != (swipeSide > 0f)) return
         val opens = tx > 0 && p.split
         if (!opens && !p.info.dismissable) return
         val reveal = (a / sdp(56f)).coerceIn(0f, 1f)
@@ -469,7 +494,7 @@ class AppRowView(
             return
         }
         // Expand control: a chevron in its own 48 dp column at the row's end (06 §6.5).
-        if (!p.split) {
+        if (!p.split && dismissedKeys == null) {
             val cx = mx(width - endInset - expandW / 2f)
             if (expandPressed) c.drawCircle(cx, h / 2f, dp(22f), pressPaint)
             c.drawLine(cx - dp(7f), h / 2f - dp(3f), cx, h / 2f + dp(4f), chevron)
@@ -482,6 +507,7 @@ class AppRowView(
             return
         }
         drawLabel(c, tx, sdp(26f))
+        if (dismissedKeys != null) return // the dismissed notification's text is gone; the next preview fades in when it arrives
         val arriving = arrive < 1f
         if (arriving) { c.saveLayerAlpha(0f, 0f, width.toFloat(), h, (255 * arrive).toInt()); c.translate(0f, (1f - arrive) * sdp(8f)) }
         timeText?.let { c.drawText(it, mx(width - endInset - (if (p.split) dpi(12f) else expandW) - dp(2f) - timeW), sdp(25f), timePaint) }
