@@ -530,3 +530,34 @@ Task 004 wins over earlier specs, tasks and answers where they differ.
   so copies tie and sort personal first); a platform time within 60 s of it (a real fresh install) is used as is. Callbacks older than 2 min
   are ignored (a stale work install callback was the cause of the asymmetry after disable/enable). More than 30 new packages in one read
   (profile coming back, restore) is a bulk change and counts as nothing new.
+## Round 8 (home)
+
+1. **Clock on one line, every locale and format.** Time and date are plain TextViews (no TextClock). The time is a `FitTextView`: one line, 56 sp, shrunk
+   (down to 24 sp) until it fits the width it has. The day period ("AM", "לפנה״צ", any length) is a span at 40 % of the digit size, so it cannot
+   take a second line. Pattern from `DateFormat.getBestDateTimePattern(locale, "hm" / "Hm")`, 12 or 24 hour from `DateFormat.is24HourFormat`.
+2. **Top area height smaller than the clock.** The clock keeps its natural layout and is scaled (pivot at its start edge, so it stays in the favourites'
+   icon column) between 50 % and 100 % to the height the area has. Below 50 % of the clock's natural height the area keeps that minimum (a set height of
+   32 dp shows the clock at half size, taking about its minimum), because showing half a clock is worse than a few dp more space. 0 dp still hides the
+   clock (T15). Date and time are therefore never clipped part-way. Widget and "nothing" are unchanged.
+3. **Clock follows system changes at once.** ContentObserver on `Settings.System.TIME_12_24`, receivers for TIME_TICK, TIME_CHANGED, TIMEZONE_CHANGED and
+   LOCALE_CHANGED (registered while the clock is shown and Home is started), a refresh in Home's `onResume` and on configuration changes. The date uses
+   the locale's own pattern ("EEEMMMMd" skeleton).
+4. **Legibility on a bright wallpaper.** Home draws a soft black veil (`HomeScrim`) behind the status-bar zone, the top area and the favourites (to the end of
+   the last row, then fading out over 56 dp); it never changes the layout. Its strength follows the BRIGHTEST of the wallpaper's three main colours
+   (`WallpaperTone.scrimAlpha`: 25 % for dark wallpapers up to 55 % for near-white ones or a wallpaper that asks for dark text), because Home's top part may be
+   far brighter than the average colours. Because a veil is always behind the text, Home keeps WHITE status-bar icons on every wallpaper (the dark-icon
+   mode would put dark icons on a darkened bar). Clock digits are medium weight instead of light, shadows are stronger (8 dp / 90 %).
+   Not changed: labels' own shadow (already 5 dp black), notification preview band (it sits on the veil).
+5. **Heads-up notifications over the first favourite.** Not changeable by the launcher: a heads-up is a system window above every app and takes the
+   touches there. A small default top space is not allowed (it would break T12, favourites directly below the status bar), and a gesture region cannot
+   reach beneath a system window. A user who wants favourites out of the heads-up's way chooses "Clock and date" (about 100 dp) or sets a top-area
+   height (both existed); the heads-up also dismisses by itself after a few seconds, or by a swipe up on the card.
+6. **Changes made while Home is covered play when it is back.** A favourite added/removed (from the list, search, the sheet's reorder) or the top
+   area's content or height changed in settings is not applied to the visible Home until Home is uncovered (activity started, list/search/reorder closed);
+   then, after a 160 ms delay (the cross-fade or window transition), the new row slides in or out (the row animator of D1/D2) and the top area grows or
+   shrinks with `Motion.ENTER` and fades/slides in. Not played when system animations are off (Motion/ValueAnimator scale 0 = instant).
+7. **Widget list label** is `label (app)` with one space.
+8. **Reorder screen** opens at the top; only when the chosen favourite would be off screen it is placed with three and a half rows above it.
+9. **Cold start:** see docs/worker-notes/r8-home.md (root cause found; no change that makes it faster without restructuring Home's start-up).
+10. **Taps that follow a swipe.** A row ignores an UP far from its DOWN when no MOVE was seen between (a busy main thread delivered them together), and
+    Home's root recognises such a DOWN-UP pair as a swipe by its travel. While the list is drawn once invisibly (warm-up) touches pass through to Home.

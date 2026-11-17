@@ -1,0 +1,51 @@
+# r8-home cold start after (base a88b513 / this branch), 7 favourites, gesture nav, default wallpaper, alternating runs, tools/coldstart.sh; set 2 (10 runs)
+{"appCreate": 260, "settingsRead": 273, "appCreated": 285, "iconsPreloaded": 286, "favsRead": 313, "quickStart": 314, "activityCreate": 332, "query0": 699, "firstDraw": 899, "toEntries0": 941, "profilesRead": 942, "reconcile": 963, "quickLoaded": 1097, "favsReveal": 1100, "revealPreDraw": 1115, "revealDraw": 1115, "stripDrawn": 1118, "entriesPublished": 1121, "entriesLoaded": 1121, "bulgeDrawn": 2204, "react_t": 2168, "home_t": 2336, "strip": 211, "strip_frame": 43, "strip_stable": 1163, "favs": null, "dot": 933, "dot_frame": 47, "dot_stable": 933, "gap_ms": null, "same_frame": false, "spread_frames": 4}
+{"appCreate": 466, "settingsRead": 473, "appCreated": 494, "iconsPreloaded": 500, "favsRead": 528, "quickStart": 528, "activityCreate": 559, "query0": 601, "firstDraw": 724, "toEntries0": 730, "profilesRead": 740, "reconcile": 769, "quickLoaded": 927, "favsReveal": 929, "revealPreDraw": 945, "revealDraw": 946, "stripDrawn": 952, "entriesPublished": 959, "entriesLoaded": 959, "bulgeDrawn": 1991, "react_t": 2184, "home_t": 2377, "strip": 868, "strip_frame": 35, "strip_stable": 1031, "favs": null, "dot": 868, "dot_frame": 35, "dot_stable": 901, "gap_ms": null, "same_frame": false, "spread_frames": 0}
+{"appCreate": 241, "settingsRead": 247, "iconsPreloaded": 262, "appCreated": 262, "favsRead": 279, "quickStart": 279, "activityCreate": 311, "query0": 376, "firstDraw": 443, "toEntries0": 513, "profilesRead": 514, "reconcile": 529, "quickLoaded": 640, "favsReveal": 642, "revealPreDraw": 658, "revealDraw": 658, "stripDrawn": 664, "entriesPublished": 668, "entriesLoaded": 668, "bulgeDrawn": 1654, "react_t": 1858, "home_t": 2049, "strip": 205, "strip_frame": 39, "strip_stable": 1006, "favs": null, "dot": 849, "dot_frame": 44, "dot_stable": 849, "gap_ms": null, "same_frame": false, "spread_frames": 5}
+{"appCreate": 262, "settingsRead": 270, "appCreated": 286, "iconsPreloaded": 286, "favsRead": 306, "quickStart": 306, "activityCreate": 328, "query0": 369, "firstDraw": 469, "quickLoaded": 693, "favsReveal": 701, "revealPreDraw": 728, "revealDraw": 728, "stripDrawn": 731, "toEntries0": 755, "profilesRead": 756, "reconcile": 794, "entriesPublished": 1459, "entriesLoaded": 1459, "bulgeDrawn": 2210, "react_t": 1912, "home_t": 2078, "strip": 656, "strip_frame": 31, "strip_stable": 725, "favs": null, "dot": 656, "dot_frame": 31, "dot_stable": 725, "gap_ms": null, "same_frame": false, "spread_frames": 0}
+{"appCreate": 372, "settingsRead": 382, "appCreated": 415, "iconsPreloaded": 437, "favsRead": 484, "quickStart": 485, "activityCreate": 503, "query0": 679, "firstDraw": 989, "quickLoaded": 1369, "favsReveal": 1398, "revealPreDraw": 1474, "revealDraw": 1474, "stripDrawn": 1477, "toEntries0": 2159, "profilesRead": 2161, "reconcile": 2176, "entriesPublished": 2973, "entriesLoaded": 2973, "bulgeDrawn": 3720, "react_t": 2586, "home_t": 2838, "strip": 1331, "strip_frame": 39, "strip_stable": 1331, "favs": null, "dot": 1331, "dot_frame": 39, "dot_stable": 1331, "gap_ms": null, "same_frame": false, "spread_frames": 0}
+{"appCreate": 277, "settingsRead": 285, "appCreated": 301, "iconsPreloaded": 303, "favsRead": 315, "quickStart": 317, "activityCreate": 340, "query0": 393, "firstDraw": 500, "toEntries0": 516, "profilesRead": 539, "reconcile": 558, "quickLoaded": 698, "favsReveal": 700, "revealPreDraw": 723, "revealDraw": 724, "stripDrawn": 727, "entriesPublished": 730, "entriesLoaded": 730, "bulgeDrawn": 1669, "react_t": 1902, "home_t": 2081, "strip": 213, "strip_frame": 32, "strip_stable": 1046, "favs": null, "dot": 794, "dot_frame": 37, "dot_stable": 794, "gap_ms": null, "same_frame": false, "spread_frames": 5}
+{"appCreate": 241, "settingsRead": 247, "iconsPreloaded": 263, "appCreated": 265, "favsRead": 281, "quickStart": 281, "activityCreate": 305, "query0": 351, "toEntries0": 440, "profilesRead": 441, "firstDraw": 452, "reconcile": 515, "quickLoaded": 663, "favsReveal": 665, "revealPreDraw": 678, "revealDraw": 678, "stripDrawn": 681, "entriesPublished": 687, "entriesLoaded": 688, "bulgeDrawn": 1690, "react_t": 1848, "home_t": 2032, "strip": 215, "strip_frame": 31, "strip_stable": 1166, "favs": null, "dot": 851, "dot_frame": 37, "dot_stable": 851, "gap_ms": null, "same_frame": false, "spread_frames": 6}
+{"appCreate": 274, "settingsRead": 281, "appCreated": 295, "iconsPreloaded": 299, "favsRead": 312, "quickStart": 312, "activityCreate": 346, "query0": 434, "firstDraw": 479, "quickLoaded": 696, "favsReveal": 699, "revealPreDraw": 735, "revealDraw": 736, "stripDrawn": 742, "toEntries0": 1609, "profilesRead": 1610, "reconcile": 1634, "entriesPublished": 2175, "entriesLoaded": 2175, "bulgeDrawn": 2909, "react_t": 1911, "home_t": 2151, "strip": 402, "strip_frame": 24, "strip_stable": 240, "favs": null, "dot": null, "gap_ms": null, "same_frame": false, "spread_frames": 0}
+{"appCreate": 281, "settingsRead": 290, "iconsPreloaded": 315, "appCreated": 319, "favsRead": 331, "quickStart": 332, "activityCreate": 355, "query0": 401, "firstDraw": 500, "toEntries0": 514, "profilesRead": 514, "reconcile": 534, "quickLoaded": 728, "favsReveal": 730, "revealPreDraw": 750, "revealDraw": 750, "stripDrawn": 760, "entriesPublished": 770, "entriesLoaded": 770, "bulgeDrawn": 2033, "react_t": 1823, "home_t": 1987, "strip": 1114, "strip_frame": 36, "strip_stable": 1114, "favs": null, "dot": 1114, "dot_frame": 36, "dot_stable": 1114, "gap_ms": null, "same_frame": false, "spread_frames": 0}
+{"appCreate": 263, "settingsRead": 272, "appCreated": 286, "iconsPreloaded": 295, "favsRead": 319, "quickStart": 319, "activityCreate": 328, "query0": 397, "firstDraw": 470, "toEntries0": 524, "profilesRead": 525, "reconcile": 546, "quickLoaded": 680, "favsReveal": 683, "revealPreDraw": 699, "revealDraw": 699, "stripDrawn": 707, "entriesPublished": 712, "entriesLoaded": 712, "bulgeDrawn": 1778, "react_t": 1905, "home_t": 2087, "strip": 194, "strip_frame": 38, "strip_stable": 1080, "favs": null, "dot": 924, "dot_frame": 44, "dot_stable": 924, "gap_ms": null, "same_frame": false, "spread_frames": 6}
+
+# summary
+firstDraw: median 490 range 443-989 (n=10)
+favsReveal: median 700 range 642-1398 (n=10)
+stripDrawn: median 736 range 664-1477 (n=10)
+activityCreate: median 336 range 305-559 (n=10)
+quickLoaded: median 697 range 640-1369 (n=10)
+entriesLoaded: median 864 range 668-2973 (n=10)
+react_t: median 1908 range 1823-2586 (n=10)
+strip: median 308 range 194-1331 (n=10)
+favs: -
+dot: median 868 range 656-1331 (n=9)
+favs_stable: -
+strip_stable: median 1063 range 240-1331 (n=10)
+dot_stable: median 901 range 725-1331 (n=9)
+spread_frames: median 2 range 0-6 (n=10)
+gap_ms: -
+same frame (strip+favs+dot): 0 of 10
+within one frame (spread <= 1): 5 of 10
+strip+favs same frame: 0 of 10
+
+# set 1 (6 runs, black wallpaper) summary
+firstDraw: median 514 range 461-1665 (n=6)
+favsReveal: median 740 range 666-2146 (n=6)
+stripDrawn: median 766 range 689-2320 (n=6)
+activityCreate: median 364 range 318-1124 (n=6)
+quickLoaded: median 739 range 664-2137 (n=6)
+entriesLoaded: median 1554 range 710-4185 (n=6)
+react_t: median 1930 range 1828-3064 (n=6)
+strip: median 932 range 769-1130 (n=4)
+favs: -
+dot: median 932 range 769-1130 (n=4)
+favs_stable: -
+strip_stable: median 952 range 844-1130 (n=4)
+dot_stable: median 952 range 844-1130 (n=4)
+spread_frames: median 0 range 0-0 (n=4)
+gap_ms: -
+same frame (strip+favs+dot): 0 of 6
+within one frame (spread <= 1): 4 of 6
+strip+favs same frame: 0 of 6

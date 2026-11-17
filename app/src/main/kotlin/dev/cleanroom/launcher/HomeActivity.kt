@@ -136,6 +136,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private lateinit var root: RootLayout
     private lateinit var homeLayer: FrameLayout
     private lateinit var topScrim: View
+    private lateinit var homeScrim: dev.cleanroom.launcher.ui.HomeScrim
     private lateinit var favs: RecyclerView
     private lateinit var topArea: TopArea
     private lateinit var hint: TextView
@@ -155,6 +156,28 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private var previewMap: Map<AppId, PreviewInfo> = emptyMap()
     private var firstRunSession = false
     private var favPadAnim: ValueAnimator? = null
+    private var startedLifecycle = false
+    private var holdUntil = 0L // Home was uncovered a moment ago: changes made while it was covered play now, not before
+    private var pendingHome = false // favourites or top area changed while Home was covered: played when it is back (round 8, usability)
+    private var pendingTopFade = false
+
+    /** Home is not what the user is looking at: stopped, under the list, search or reorder screen, or just coming back. */
+    private fun homeCovered() = revealedOnce && (!startedLifecycle || listShown || mode == Mode.SEARCH || reorderShown ||
+        android.os.SystemClock.uptimeMillis() < holdUntil)
+
+    /** Called where Home becomes visible again: changes made meanwhile are played with the same motion as D1/D2 use. */
+    private fun homeUncovered() {
+        if (!pendingHome) return
+        holdUntil = android.os.SystemClock.uptimeMillis() + HOME_BACK_DELAY_MS
+        root.removeCallbacks(flushPending); root.postDelayed(flushPending, HOME_BACK_DELAY_MS + 10)
+    }
+    private val flushPending = Runnable {
+        if (!pendingHome || homeCovered()) return@Runnable
+        pendingHome = false
+        refreshFavourites()
+        layoutFavs(animate = true)
+        if (pendingTopFade) { pendingTopFade = false; if (topArea.visibility == View.VISIBLE) Motion.slideFadeIn(topArea, -dpi(16f).toFloat()) else topArea.alpha = 1f }
+    }
     private lateinit var searchCtl: SearchController
     private var permCallback: ((Boolean) -> Unit)? = null
     private val permRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { permCallback?.invoke(it) }
@@ -287,13 +310,17 @@ class HomeActivity : ComponentActivity(), SearchHost {
             onLongPress = { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); startActivity(Intent(this@HomeActivity, SettingsActivity::class.java)) }
             onContentChanged = { layoutFavs(animate = homeLayer.isShown && revealedOnce) }
         }
+        homeScrim = dev.cleanroom.launcher.ui.HomeScrim(this)
         homeLayer = FrameLayout(this).apply {
+            addView(homeScrim, FrameLayout.LayoutParams(-1, -1))
             addView(favs, FrameLayout.LayoutParams(-1, -1))
             addView(topArea, FrameLayout.LayoutParams(-1, 0, Gravity.TOP)) // above the list view, which spans the whole layer (padding only)
             addView(hint, FrameLayout.LayoutParams(-1, -2))
             visibility = View.INVISIBLE // until settings and favourites are loaded
         }
         root.addView(homeLayer, FrameLayout.LayoutParams(-1, -1))
+        // The veil follows the favourites' real extent (rows added, previews growing, hint): checked before every draw, redrawn only when it moved.
+        homeLayer.viewTreeObserver.addOnPreDrawListener { updateScrim(); true }
         topScrim = View(this).apply {
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x73000000, 0x00000000))
             isClickable = false
@@ -334,7 +361,10 @@ class HomeActivity : ComponentActivity(), SearchHost {
                 }
             })
         }
-        listLayer = FrameLayout(this).apply {
+        listLayer = object : FrameLayout(this) {
+            /** While the list is only being drawn once invisibly (warm-up), touches pass through to Home behind it (round 8). */
+            override fun dispatchTouchEvent(ev: MotionEvent): Boolean = if (warming) false else super.dispatchTouchEvent(ev)
+        }.apply {
             setBackgroundColor(getColor(R.color.scrim_list))
             isClickable = true
             visibility = View.INVISIBLE // laid out from the start so the first jump is exact
@@ -512,6 +542,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     }
 
     private var warmed = false
+    private var warming = false
     /**
      * The first touch on the strip must not pay for the first draw of the list: once Home has appeared and the list rows
      * exist, the list layer is drawn once at an alpha that cannot be seen (about 1/255), then hidden again.
@@ -521,9 +552,11 @@ class HomeActivity : ComponentActivity(), SearchHost {
         warmed = true
         root.postDelayed({
             if (listShown || mode != Mode.HOME) return@postDelayed
+            warming = true
             listLayer.alpha = 0.004f; listLayer.visibility = View.VISIBLE
             scrubber.warmUp()
             root.postDelayed({
+                warming = false
                 if (!listShown) { listLayer.visibility = View.INVISIBLE; listLayer.alpha = 0f }
             }, 150)
         }, 700)
@@ -563,20 +596,20 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     /** Dark status-bar icons when the wallpaper asks for dark text and Home itself is showing. */
     private fun updateBarAppearance() {
-        val light = wallpaperLight && mode == Mode.HOME && !listShown && !reorderShown
+        // Home's labels are white, so the veil behind them darkens the top and the status-bar icons stay light on every wallpaper.
+        val light = false
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = light
         // White icons need a soft darkening behind them unless the wallpaper is known to be dark at the top (DECISIONS r2 #1).
-        if (::topScrim.isInitialized) topScrim.visibility = if (!light && mode == Mode.HOME && !listShown && !reorderShown) View.VISIBLE else View.GONE
+        if (::topScrim.isInitialized) topScrim.visibility = if (mode == Mode.HOME && !listShown && !reorderShown) View.VISIBLE else View.GONE
     }
 
     private fun initWallpaperHint() {
         if (Build.VERSION.SDK_INT < 27) return // WallpaperColors are public from Android 8.1
         val wm = getSystemService(android.app.WallpaperManager::class.java) ?: return
         fun read(c: android.app.WallpaperColors?) {
-            wallpaperLight = c != null && WallpaperTone.isLight(
-                Build.VERSION.SDK_INT >= 31 && c.colorHints and android.app.WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0,
-                c.primaryColor.toArgb(), c.secondaryColor?.toArgb(), c.tertiaryColor?.toArgb(),
-            )
+            val darkText = c != null && Build.VERSION.SDK_INT >= 31 && c.colorHints and android.app.WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0
+            wallpaperLight = c != null && WallpaperTone.isLight(darkText, c.primaryColor.toArgb(), c.secondaryColor?.toArgb(), c.tertiaryColor?.toArgb())
+            if (c != null) homeScrim.strength = WallpaperTone.scrimAlpha(darkText, c.primaryColor.toArgb(), c.secondaryColor?.toArgb(), c.tertiaryColor?.toArgb())
             updateBarAppearance()
         }
         try {
@@ -595,7 +628,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
     }
 
     private fun applySettings(s: Settings) {
+        val oldTopHeight = settings.topHeightDp
         settings = s
+        if (s.topHeightDp != oldTopHeight && homeCovered()) pendingHome = true
         if (UiScale.forStep(s.sizeStep) != builtScale && !isDestroyed) { // size changed: rows are rebuilt (no process restart)
             pendingRestore = Restore(
                 if (mode == Mode.SEARCH) searchPanel.field.text.toString() else null,
@@ -611,7 +646,10 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (mode == Mode.SEARCH) searchCtl.refresh(searchPanel.field.text.toString())
         scrubber.leftSide = s.stripLeft
         scrubber.bothEdges = s.stripBothEdges
-        if (topArea.setContent(s) && revealedOnce && homeLayer.isShown) Motion.slideFadeIn(topArea, -dpi(16f).toFloat())
+        if (topArea.setContent(s) && revealedOnce) {
+            if (homeCovered()) { pendingHome = true; pendingTopFade = true; topArea.alpha = 0f }
+            else Motion.slideFadeIn(topArea, -dpi(16f).toFloat())
+        }
         scrubber.restVisible = listShown || s.stripShownOnHome
         refreshDot()
         applyInsets(animate = true)
@@ -673,6 +711,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun refreshFavourites() {
         val byKey = (if (entriesLoaded) entries else quick ?: emptyList()).associateBy { it.key }
         visibleFavs = storedFavs.mapNotNull { byKey[it.key] }
+        if (homeCovered() && visibleFavs.map { it.key } != favAdapter.items.map { it.key }) { pendingHome = true; return }
         if (!revealed) for (e in visibleFavs) if (app.icons.cached(e) == null) app.icons.load(e) { if (!revealed) updateScrubberVisibility() }
         favAdapter.submit(visibleFavs)
         if (entriesLoaded) app.icons.keepOnDisk(visibleFavs)
@@ -741,6 +780,16 @@ class HomeActivity : ComponentActivity(), SearchHost {
         layoutFavs(animate)
     }
 
+    /** The veil behind the white labels reaches the end of the favourites (or the hint, when there are none). */
+    private fun updateScrim() {
+        if (!::homeScrim.isInitialized) return
+        val n = favAdapter.itemCount
+        val limit = root.height - bars.bottom
+        val content = if (n == 0) padCur + dpi(96f)
+            else (favs.layoutManager as LinearLayoutManager).findViewByPosition(n - 1)?.let { favs.top + it.bottom + dpi(8f) } ?: limit // last row not on screen: the list fills it
+        homeScrim.contentBottom = content.coerceAtMost(limit)
+    }
+
     private var topCur = -1 // top area height now on screen (px); -1 before the first layout
     private var padCur = -1
 
@@ -751,6 +800,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun layoutFavs(animate: Boolean = false) {
         val h = root.height
         if (h == 0) return
+        if (homeCovered() && pendingHome) return // the new height is played when Home is back
         val sideL = bars.left + sideReserve(true)
         val sideR = bars.right + sideReserve(false)
         favAdapter.endInset = endInsetFor(sideL, sideR)
@@ -758,7 +808,12 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val usableBottom = h - bars.bottom
         // The top area never reaches the dot button's band; the favourites always keep at least a row.
         val maxTop = ((usableBottom - usableTop) * 0.85f).toInt().coerceAtMost(usableBottom - usableTop - (if (settings.dotShown) dot.bandReserve else 0) - rowH)
-        val want = if (settings.topHeightDp >= 0) dpi(settings.topHeightDp.toFloat()) else topArea.autoHeight(root.width - sideL - sideR)
+        val topW = root.width - sideL - sideR
+        val auto = topArea.autoHeight(topW)
+        var want = if (settings.topHeightDp >= 0) dpi(settings.topHeightDp.toFloat()) else auto
+        // The clock is never cut off: a small height shrinks it, and below half its size the area keeps that minimum
+        // (0 still hides it, T15; DECISIONS r8-home).
+        if (want > 0) want = max(want, topArea.minHeight(topW))
         val topTarget = want.coerceIn(0, maxTop.coerceAtLeast(0))
         // While the notification hint card is shown, the favourites' scroll area starts below it: no row lies under the card.
         val cardTop = usableTop + topTarget + dpi(12f)
@@ -775,7 +830,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
                 topArea.layoutParams = lp
             }
             topArea.visibility = if (top > 0) View.VISIBLE else View.GONE
+            if (top > 0) topArea.fit(top)
             favs.setPadding(sideL, pad, sideR, bars.bottom)
+            updateScrim()
             if (atTop) favs.scrollToPosition(0)
         }
         if (animate && topCur >= 0 && (topCur != topTarget || padCur != padTarget) && favs.isAttachedToWindow &&
@@ -841,6 +898,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun showList(animate: Boolean) {
         if (listShown) return
         listShown = true
+        warming = false
         mode = Mode.LIST
         Perf.once("showList")
         listLayer.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
@@ -885,6 +943,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun hideList(animate: Boolean) {
         if (!listShown) return
         listShown = false
+        homeUncovered()
         stripPinned = false
         if (mode == Mode.LIST) mode = Mode.HOME
         updateBarAppearance()
@@ -1057,6 +1116,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun closeReorder() {
         if (!reorderShown) return
         reorderShown = false
+        homeUncovered()
         reorderPanel.visibility = View.GONE
         updateScrubberVisibility()
         // A new order leaves the favourites list wherever the moves put it: Home comes back with the list at its top.
@@ -1088,6 +1148,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun closeSearch(animate: Boolean) {
         if (mode != Mode.SEARCH) return
         mode = Mode.HOME
+        homeUncovered()
         searchCtl.onClose()
         refreshFavourites()
         searchPanel.reset()
@@ -1142,7 +1203,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     override fun onStart() {
         super.onStart()
-        startedNow = true
+        startedNow = true; startedLifecycle = true
+        if (pendingHome) { holdUntil = android.os.SystemClock.uptimeMillis() + HOME_BACK_DELAY_MS + 100; root.removeCallbacks(flushPending); root.postDelayed(flushPending, HOME_BACK_DELAY_MS + 110) }
         registerReceiver(screenReceiver, IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT) },
             Context.RECEIVER_NOT_EXPORTED)
         topArea.start()
@@ -1204,7 +1266,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     override fun onStop() {
         super.onStop()
-        startedNow = false
+        startedNow = false; startedLifecycle = false
         topArea.stop()
         settle()
         sheet?.dismiss()
@@ -1402,6 +1464,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     override fun onResume() {
         super.onResume()
+        topArea.refreshClock() // 12/24-hour or locale may have changed while away
         settle()
         verifyAccess()
         applyPreviews()
@@ -1456,6 +1519,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         const val SUGGESTED_FAVOURITES = 9
         const val REVEAL_GRACE_MS = 600L
         const val REVEAL_FADE_MS = 150L
+        const val HOME_BACK_DELAY_MS = 160L
         var pendingRestore: Restore? = null
     }
 

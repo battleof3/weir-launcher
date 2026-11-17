@@ -245,7 +245,7 @@ class SettingsActivity : ComponentActivity() {
         val sorted = infos.sortedBy { it.loadLabel(pm).toString().lowercase() }
         val labels = sorted.map { i ->
             val app = try { pm.getApplicationLabel(pm.getApplicationInfo(i.provider.packageName, 0)).toString() } catch (e: Exception) { i.provider.packageName }
-            "${i.loadLabel(pm)}  ($app)"
+            "${i.loadLabel(pm).toString().trim()} ($app)"
         }.toTypedArray()
         AlertDialog.Builder(this).setTitle(R.string.widget_pick_title)
             .setItems(labels) { _, which -> startWidgetBind(sorted[which]) }
