@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Task 005 (groundwork, lead). Weather strings: strings_005_weather.xml; agenda strings: strings_005_agenda.xml. -->
+<resources>
+    <string name="setting_top_clock_agenda">Clock, date and agenda</string>
+    <string name="setting_top_height_snap_agenda">Clock and agenda height</string>
+    <string name="dot_b_agenda">Open agenda</string>
+    <string name="agenda_no_app">No app can show this</string>
+    <string name="group_weather_agenda">Weather and agenda</string>
+</resources>

@@ -29,6 +29,10 @@ interface DotHome {
     /** Launches like a tap in the app list (not a search launch); opening animation from [from]. */
     fun launchApp(e: AppEntry, from: View)
     fun openSearch()
+    /** Task 005 C1: the built-in agenda sheet. */
+    fun openAgenda()
+    /** Task 005 C1: asked when the agenda action is assigned (spec 05 §2's rule for actions that need a permission). */
+    fun requestCalendarPermission(onResult: (Boolean) -> Unit)
     fun openAppListTop()
     fun expandShade()
     fun expandQuickSettings()
@@ -280,6 +284,7 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
             }
             is DotAction.Builtin -> when (a.builtinId) {
                 DotAction.Builtin.SEARCH -> home.openSearch()
+                DotAction.Builtin.AGENDA -> home.openAgenda()
                 DotAction.Builtin.APP_LIST -> home.openAppListTop()
                 DotAction.Builtin.SHADE -> home.expandShade()
                 DotAction.Builtin.QUICK_SETTINGS -> home.expandQuickSettings()

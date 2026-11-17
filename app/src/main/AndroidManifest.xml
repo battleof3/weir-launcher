@@ -8,6 +8,12 @@
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <!-- Placing a call from a contact row (task 003 C07.3); asked the first time a call button is tapped. -->
     <uses-permission android:name="android.permission.CALL_PHONE" />
+    <!-- Task 005 B: used by the weather feature only, and only while weather is on (net/NetGate). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Task 005 B2: "device location" for the weather; asked when the user picks it. Coarse only, never background. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Task 005 C: the built-in agenda; asked when the agenda action is assigned or the agenda is chosen for the top area. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
 
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -77,6 +83,15 @@
         </intent>
         <!-- Search sources (07): settings actions (curated pages and index entries), the default browser, the settings app. -->
         <package android:name="com.android.settings" />
+        <!-- Task 005 C1: opening an event or the calendar app. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="content" android:host="com.android.calendar" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.APP_CALENDAR" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.BROWSABLE" />
@@ -139,6 +154,7 @@
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
+        android:networkSecurityConfig="${netConfig}"
         android:theme="@style/Theme.Launcher.Settings">
 
         <activity

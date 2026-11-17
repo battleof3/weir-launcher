@@ -128,9 +128,58 @@ enum class Density(val id: String, val contacts: Int, val settings: Int, val mes
     companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s } ?: STANDARD }
 }
 
-/** Task 004 B4: what the top area of Home holds. */
-enum class TopContent(val id: String) { NOTHING("nothing"), CLOCK("clock"), WIDGET("widget");
+/** Task 004 B4 (+ task 005 C2): what the top area of Home holds. The settings list shows them in this order. */
+enum class TopContent(val id: String) { NOTHING("nothing"), CLOCK("clock"), CLOCK_AGENDA("clock_agenda"), WIDGET("widget");
+    /** Clock and date are shown (with weather when it is on, task 005 B1). */
+    val hasClock get() = this == CLOCK || this == CLOCK_AGENDA
     companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s } ?: NOTHING } }
+
+/** Task 005 B2: where the weather is for. */
+enum class WeatherWhere(val id: String) { PLACE("place"), DEVICE("device");
+    companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s } ?: PLACE } }
+
+/** Task 005 B1: temperature unit. AUTO follows the system's preference, else the region's usual unit. */
+enum class TempUnit(val id: String) { AUTO("auto"), CELSIUS("c"), FAHRENHEIT("f");
+    companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s } ?: AUTO } }
+
+/** Task 005 B2: a place the user chose by name, stored as fixed coordinates (no device location is read for it). */
+data class WeatherPlace(val name: String, val lat: Double, val lon: Double) {
+    fun encode() = "$lat;$lon;$name"
+    companion object {
+        fun decode(s: String?): WeatherPlace? {
+            if (s.isNullOrEmpty()) return null
+            val p = s.split(';', limit = 3)
+            if (p.size < 3) return null
+            val lat = p[0].toDoubleOrNull() ?: return null; val lon = p[1].toDoubleOrNull() ?: return null
+            return WeatherPlace(p[2], lat, lon)
+        }
+    }
+}
+
+/** Task 005 C3: agenda range choices in days; 7 is the default. */
+object AgendaRange {
+    val CHOICES = intArrayOf(1, 3, 7, 14, 30)
+    const val DEFAULT = 7
+    fun valid(d: Int) = if (d in CHOICES) d else DEFAULT
+}
+
+/**
+ * Task 005 C3 "calendars shown": the user's explicit choices per calendar id (true = shown). A calendar without an entry
+ * follows the system's visible flag, so the default is "all calendars the system marks as visible" and new calendars
+ * appear without a step.
+ */
+data class CalendarChoices(val map: Map<Long, Boolean> = emptyMap()) {
+    fun shown(id: Long, systemVisible: Boolean) = map[id] ?: systemVisible
+    fun with(id: Long, on: Boolean) = CalendarChoices(map + (id to on))
+    fun encode() = map.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${if (it.value) 1 else 0}" }
+    companion object {
+        fun decode(s: String?): CalendarChoices = CalendarChoices(
+            s.orEmpty().split(',').mapNotNull { e ->
+                val k = e.substringBefore(':').toLongOrNull() ?: return@mapNotNull null
+                k to (e.substringAfter(':', "1") == "1")
+            }.toMap())
+    }
+}
 
 data class Settings(
     val mostUsedFirst: Boolean = false,
@@ -180,6 +229,19 @@ data class Settings(
     val sizeStep: Int = dev.cleanroom.launcher.ui.UiScale.DEFAULT_STEP,
     /** Answer 006: while scrubbing, the list (and the action picker) shows only the selected section. Default on. */
     val scrubOnlySection: Boolean = true,
+    // Task 005
+    /** B1: weather next to the clock. Off by default; while off the launcher makes no network request at all. */
+    val weatherOn: Boolean = false,
+    /** B2 */
+    val weatherWhere: WeatherWhere = WeatherWhere.PLACE,
+    /** B2: the named place (kept when weather is turned off, DECISIONS). */
+    val weatherPlace: WeatherPlace? = null,
+    /** B1 */
+    val tempUnit: TempUnit = TempUnit.AUTO,
+    /** C3 */
+    val agendaRangeDays: Int = AgendaRange.DEFAULT,
+    /** C3 */
+    val calendars: CalendarChoices = CalendarChoices(),
 ) {
     companion object { const val TOP_HEIGHT_AUTO = -1 }
 }
@@ -228,6 +290,12 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         prefs.getBoolean(K_HOME_SEARCH, true),
         sizeStepNow(),
         prefs.getBoolean(K_SCRUB_ONLY, true),
+        weatherOn = prefs.getBoolean(K_WEATHER, false),
+        weatherWhere = WeatherWhere.fromId(prefs.getString(K_WEATHER_WHERE, null)),
+        weatherPlace = WeatherPlace.decode(prefs.getString(K_WEATHER_PLACE, null)),
+        tempUnit = TempUnit.fromId(prefs.getString(K_TEMP_UNIT, null)),
+        agendaRangeDays = AgendaRange.valid(prefs.getInt(K_AGENDA_RANGE, AgendaRange.DEFAULT)),
+        calendars = CalendarChoices.decode(prefs.getString(K_CALENDARS, null)),
     )
 
     /** The size step, read straight from the prefs file: Home needs it to build its rows before the settings flow has delivered. */
@@ -270,6 +338,12 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
             .putInt(K_SIZE, n.sizeStep)
             .putBoolean(K_NOTIF_HINT, NotifHint.doneAfter(prefs.getBoolean(K_NOTIF_HINT, false), n.notificationsOn))
             .putBoolean(K_SCRUB_ONLY, n.scrubOnlySection)
+            .putBoolean(K_WEATHER, n.weatherOn)
+            .putString(K_WEATHER_WHERE, n.weatherWhere.id)
+            .putString(K_WEATHER_PLACE, n.weatherPlace?.encode() ?: "")
+            .putString(K_TEMP_UNIT, n.tempUnit.id)
+            .putInt(K_AGENDA_RANGE, n.agendaRangeDays)
+            .putString(K_CALENDARS, n.calendars.encode())
             .apply()
     }
 
@@ -320,5 +394,11 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         const val K_TOP_WIDGET_ID = "top_widget_id"
         const val K_HOME_SEARCH = "home_opens_search"
         const val K_SIZE = "size_step"
+        const val K_WEATHER = "weather_on"
+        const val K_WEATHER_WHERE = "weather_where"
+        const val K_WEATHER_PLACE = "weather_place"
+        const val K_TEMP_UNIT = "temp_unit"
+        const val K_AGENDA_RANGE = "agenda_range_days"
+        const val K_CALENDARS = "calendars_shown"
     }
 }

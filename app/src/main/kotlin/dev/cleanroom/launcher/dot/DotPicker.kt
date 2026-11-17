@@ -47,6 +47,7 @@ object DotBuiltins {
     fun name(c: Context, id: String) = c.getString(
         when (id) {
             DotAction.Builtin.SEARCH -> R.string.dot_b_search
+            DotAction.Builtin.AGENDA -> R.string.dot_b_agenda
             DotAction.Builtin.APP_LIST -> R.string.dot_b_apps
             DotAction.Builtin.SHADE -> R.string.dot_b_shade
             DotAction.Builtin.CAMERA -> R.string.dot_b_camera
@@ -60,6 +61,7 @@ object DotBuiltins {
 
     fun symbol(id: String) = when (id) {
         DotAction.Builtin.SEARCH -> R.drawable.ic_dot_search
+        DotAction.Builtin.AGENDA -> R.drawable.ic_dot_agenda
         DotAction.Builtin.APP_LIST -> R.drawable.ic_dot_apps
         DotAction.Builtin.SHADE -> R.drawable.ic_dot_shade
         DotAction.Builtin.CAMERA -> R.drawable.ic_dot_camera

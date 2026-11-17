@@ -1,0 +1,16 @@
+package dev.cleanroom.launcher.weather
+
+import dev.cleanroom.launcher.R
+
+/** The launcher's own condition symbols (original vector drawables, res/drawable/ic_wx_*). */
+object WeatherSymbols {
+    fun drawable(c: WeatherCondition, isDay: Boolean): Int = when (c) {
+        WeatherCondition.CLEAR -> if (isDay) R.drawable.ic_wx_clear_day else R.drawable.ic_wx_clear_night
+        WeatherCondition.PARTLY_CLOUDY -> if (isDay) R.drawable.ic_wx_partly_day else R.drawable.ic_wx_partly_night
+        WeatherCondition.CLOUDY, WeatherCondition.UNKNOWN -> R.drawable.ic_wx_cloudy
+        WeatherCondition.FOG -> R.drawable.ic_wx_fog
+        WeatherCondition.DRIZZLE, WeatherCondition.RAIN -> R.drawable.ic_wx_rain
+        WeatherCondition.SNOW -> R.drawable.ic_wx_snow
+        WeatherCondition.THUNDER -> R.drawable.ic_wx_thunder
+    }
+}

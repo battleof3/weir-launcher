@@ -1,0 +1,61 @@
+package dev.cleanroom.launcher.net
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.util.Log
+import dev.cleanroom.launcher.BuildConfig
+import dev.cleanroom.launcher.weather.WeatherEndpoints
+
+/**
+ * Task 005 B4 testing aids, debug builds only. Release builds ignore all of this ([BuildConfig.DEBUG] is false there):
+ * they always use the real services and the real durations.
+ *
+ * Set from the host with a broadcast (the receiver is registered only in debug builds):
+ *   adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es base http://10.0.2.2:8765 \
+ *       --el refresh_ms 60000 --el fresh_ms 30000 --el hide_ms 90000
+ *   adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es base real     # back to the real services
+ *   adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --ez reset true    # everything back to normal
+ * A value of 0 (or a missing extra) leaves that knob unchanged; `reset` clears all of them.
+ */
+object DebugKnobs {
+    const val ACTION = "dev.cleanroom.launcher.DEBUG_WEATHER"
+    private const val PREFS = "debug_knobs"
+    @Volatile private var base = ""
+    @Volatile private var refreshMs = 0L
+    @Volatile private var freshMs = 0L
+    @Volatile private var hideMs = 0L
+    /** Called after a knob changed (the weather code re-evaluates its schedule and display). */
+    @Volatile var onChanged: (() -> Unit)? = null
+
+    fun endpoints(): WeatherEndpoints =
+        if (BuildConfig.DEBUG && base.isNotEmpty()) WeatherEndpoints.standIn(base) else WeatherEndpoints.REAL
+
+    /** Debug overrides in ms, or 0 for "use the normal value". Always 0 in release builds. */
+    fun refreshOverride() = if (BuildConfig.DEBUG) refreshMs else 0L
+    fun freshOverride() = if (BuildConfig.DEBUG) freshMs else 0L
+    fun hideOverride() = if (BuildConfig.DEBUG) hideMs else 0L
+
+    fun init(c: Context) {
+        if (!BuildConfig.DEBUG) return
+        val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        base = p.getString("base", "") ?: ""
+        refreshMs = p.getLong("refresh_ms", 0); freshMs = p.getLong("fresh_ms", 0); hideMs = p.getLong("hide_ms", 0)
+        Http.onRequest = { purpose, url -> Log.i("WeirNet", "request $purpose $url") }
+        val r = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context, i: Intent) {
+                val e = p.edit()
+                if (i.getBooleanExtra("reset", false)) e.clear()
+                i.getStringExtra("base")?.let { e.putString("base", if (it == "real") "" else it.trimEnd('/')) }
+                for (k in listOf("refresh_ms", "fresh_ms", "hide_ms")) i.getLongExtra(k, 0L).takeIf { it > 0 }?.let { e.putLong(k, it) }
+                e.commit()
+                base = p.getString("base", "") ?: ""
+                refreshMs = p.getLong("refresh_ms", 0); freshMs = p.getLong("fresh_ms", 0); hideMs = p.getLong("hide_ms", 0)
+                Log.i("WeirNet", "knobs base=${base.ifEmpty { "real" }} refresh=$refreshMs fresh=$freshMs hide=$hideMs")
+                onChanged?.invoke()
+            }
+        }
+        androidx.core.content.ContextCompat.registerReceiver(c, r, IntentFilter(ACTION), androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
+    }
+}

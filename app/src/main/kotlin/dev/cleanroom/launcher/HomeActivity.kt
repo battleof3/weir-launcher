@@ -145,6 +145,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private lateinit var homeScrim: dev.cleanroom.launcher.ui.HomeScrim
     private lateinit var favs: RecyclerView
     private lateinit var topArea: TopArea
+    /** Task 005 C1: the agenda sheet (a view over Home or the app list). */
+    private lateinit var agendaSheet: dev.cleanroom.launcher.agenda.AgendaSheet
     private lateinit var hint: TextView
     private lateinit var listLayer: FrameLayout
     private lateinit var listRv: dev.cleanroom.launcher.ui.RowRecyclerView
@@ -309,6 +311,11 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (intent.getBooleanExtra(Intents.EXTRA_OPEN_DOT_MENU, false)) openDotMenuFromIntent(intent)
         firstRunSession = !app.settings.homePromptShown
         lifecycleScope.launch { app.notifications.previews.collect { previewMap = it; applyPreviews() } }
+        // Task 005: weather and the agenda's next events in the top area (served from memory; Home never waits for them).
+        lifecycleScope.launch { app.weather.display.collect { topArea.setWeather(it) } }
+        lifecycleScope.launch { app.agenda.state.collect { st ->
+            topArea.setAgenda(if (st.status == dev.cleanroom.launcher.agenda.AgendaState.Status.READY) st.events else emptyList())
+        } }
         lifecycleScope.launch { app.notifications.revision.collect { notifPanel.refresh() } }
         // Home waits for the first look at the shade (within the grace time), so previews are there from the first frame.
         lifecycleScope.launch { app.notifications.synced.collect { if (it) { snapshotSeen = true; updateScrubberVisibility() } } }
@@ -362,6 +369,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
             launch = { i, from -> startTopIntent(i, from) }
             onLongPress = { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); startActivity(Intents.settings(this@HomeActivity)) }
             onContentChanged = { layoutFavs(animate = homeLayer.isShown && revealedOnce) }
+            onWeatherTap = { v -> dev.cleanroom.launcher.weather.WeatherUi.onTap(this@HomeActivity, v) }
+            onAgendaEventTap = { e, v -> dev.cleanroom.launcher.agenda.AgendaActions.openEvent(agendaHost, e, v) }
+            onAgendaAreaTap = { openAgenda() }
         }
         homeScrim = dev.cleanroom.launcher.ui.HomeScrim(this)
         homeLayer = FrameLayout(this).apply {
@@ -482,6 +492,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
             onClose = { applyModalA11y() }
         }
         root.addView(notifPanel, FrameLayout.LayoutParams(-1, -1))
+        agendaSheet = dev.cleanroom.launcher.agenda.AgendaSheet(this).apply { host = agendaHost }
+        root.addView(agendaSheet, FrameLayout.LayoutParams(-1, -1))
 
         notifHint = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; isClickable = true // touches on the card never reach a row behind it
@@ -513,7 +525,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
         snack = dev.cleanroom.launcher.ui.HomeSnack(this)
         root.addView(snack, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
-        root.enabled = { mode == Mode.HOME && !listShown && !reorderShown && ready && !dot.overlayOpen && !notifPanel.isOpen }
+        root.enabled = { mode == Mode.HOME && !listShown && !reorderShown && ready && !dot.overlayOpen && !notifPanel.isOpen && !agendaSheet.isOpen }
         root.inStrip = { x, y -> dot.hits(x, y) || (scrubber.visibility == View.VISIBLE && scrubber.hits(x - scrubber.left, y - scrubber.top)) }
         root.allowed = { dir ->
             if (dir > 0) !favs.canScrollVertically(-1)
@@ -1414,6 +1426,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun onBack() {
         when {
             dot.onBack() -> Unit
+            agendaSheet.onBack() -> Unit
             notifPanel.isOpen -> notifPanel.close()
             reorderShown -> closeReorder()
             mode == Mode.SEARCH -> closeSearch(true) // the keyboard, if showing, takes the first Back itself
@@ -1429,6 +1442,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         registerReceiver(screenReceiver, IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT) },
             Context.RECEIVER_NOT_EXPORTED)
         topArea.start()
+        app.weather.onHomeStarted()
         // Not on the start-up path: the listeners are registered once the first frames are out (cold start must not get slower).
         root.removeCallbacks(registerTime); root.postDelayed(registerTime, 350)
         refreshTimes()
@@ -1447,6 +1461,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             if (wasPlainFront && settings.homeOpensSearch) { openSearch(); return }
             sheet?.dismiss()
             HomeDialogs.dismissAll() // number picker, contact menu, panel chooser, dot explanations (QA r10 part 4 FAIL)
+            agendaSheet.close(animate = false) // task 005 C4: the agenda sheet counts as "something else open"
             dot.dismissAll() // the Home button in the picker or menu: plain Home, no menu (spec 05 §9)
             notifPanel.close()
             if (reorderShown || mode != Mode.HOME || listShown) resetToHome(animate = false)
@@ -1457,7 +1472,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     /** Nothing else open: no list, search, panel, sheet, menu, picker, reorder screen (settings is another Activity). */
     private fun plainHome() = ready && mode == Mode.HOME && !listShown && !reorderShown && sheet?.isShowing != true &&
-        !dot.overlayOpen && !notifPanel.isOpen && !HomeDialogs.anyShowing
+        !dot.overlayOpen && !notifPanel.isOpen && !HomeDialogs.anyShowing && !agendaSheet.isOpen
 
     /** A tap on the top area (clock, date): starts the intent like a launch from a row. A missing app does nothing. */
     private fun startTopIntent(i: Intent, from: View): Boolean = try {
@@ -1487,6 +1502,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         super.onStop()
         startedNow = false; startedLifecycle = false
         topArea.stop()
+        app.weather.onHomeStopped()
+        agendaSheet.close(animate = false)
         settle()
         sheet?.dismiss()
         notifPanel.close()
@@ -1571,6 +1588,28 @@ class HomeActivity : ComponentActivity(), SearchHost {
         }
     }
 
+    /** Task 005 C1: opens the agenda sheet over the current view (Home or the app list). */
+    private fun openAgenda() {
+        notifPanel.close()
+        agendaSheet.open()
+        applyModalA11y()
+    }
+
+    /** What the agenda needs from Home (task 005 C). */
+    private val agendaHost = object : dev.cleanroom.launcher.agenda.AgendaHost {
+        override fun startFromHome(i: Intent, from: View?): Boolean = try {
+            if (from != null) startActivity(i, ActivityOptions.makeScaleUpAnimation(from, 0, 0, from.width.coerceAtLeast(1), from.height.coerceAtLeast(1)).toBundle())
+            else startActivity(i)
+            awayFromHome = true
+            true
+        } catch (e: Exception) { false }
+        override fun message(res: Int) = toast(res)
+        override fun requestCalendarPermission(onResult: (Boolean) -> Unit) =
+            requestPermission(android.Manifest.permission.READ_CALENDAR) { ok -> app.agenda.permissionChanged(); onResult(ok) }
+        override fun bottomInset(): Int = bars.bottom + (if (settings.dotShown) dot.bandReserve else 0)
+        override fun onSheetClosed() = applyModalA11y()
+    }
+
     /** What the dot button needs from Home (spec 05). */
     private val dotHome = object : DotHome {
         override val context: Context get() = this@HomeActivity
@@ -1578,6 +1617,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         override fun orderedEntries() = model.rows.filterIsInstance<AppRow>().map { it.entry }
         override fun launchApp(e: AppEntry, from: View) = launchEntry(e, from, false)
         override fun openSearch() = this@HomeActivity.openSearch()
+        override fun openAgenda() = this@HomeActivity.openAgenda()
+        override fun requestCalendarPermission(onResult: (Boolean) -> Unit) = agendaHost.requestCalendarPermission(onResult)
         override fun openAppListTop() = openListAt(1)
         override fun expandShade() = this@HomeActivity.expandShade()
         override fun expandQuickSettings() = this@HomeActivity.expandQuickSettings()

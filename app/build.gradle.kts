@@ -20,6 +20,9 @@ android {
         // Message search (READ_SMS) can be left out: ./gradlew assembleDebug -PnoSms. The setting is then hidden.
         val sms = !project.hasProperty("noSms")
         buildConfigField("boolean", "SMS_SEARCH", sms.toString())
+        // Task 005 B3: the project's address in the weather requests' User-Agent (the services' identification rule).
+        val projectUrl = (project.findProperty("projectUrl") as String?) ?: "https://example.org/weir" // placeholder until the owner names the project page (docs/QUESTIONS.md)
+        buildConfigField("String", "PROJECT_URL", "\"$projectUrl\"")
     }
     buildFeatures { buildConfig = true }
     signingConfigs {
@@ -30,8 +33,9 @@ android {
         }
     }
     buildTypes {
-        debug { signingConfig = signingConfigs.getByName("shared") }
-        release { isMinifyEnabled = false; signingConfig = signingConfigs.getByName("shared") }
+        // Debug builds may reach the local weather stand-in over http (res/xml/net_debug.xml); release builds: https only.
+        debug { signingConfig = signingConfigs.getByName("shared"); manifestPlaceholders["netConfig"] = "@xml/net_debug" }
+        release { isMinifyEnabled = false; signingConfig = signingConfigs.getByName("shared"); manifestPlaceholders["netConfig"] = "@xml/net_release" }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -58,4 +62,5 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303") // the platform's org.json is a stub in local unit tests
 }

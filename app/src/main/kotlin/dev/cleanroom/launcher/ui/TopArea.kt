@@ -31,6 +31,10 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import dev.cleanroom.launcher.data.Settings
 import dev.cleanroom.launcher.data.TopContent
+import dev.cleanroom.launcher.agenda.AgendaEvent
+import dev.cleanroom.launcher.agenda.AgendaTopList
+import dev.cleanroom.launcher.weather.WeatherBadge
+import dev.cleanroom.launcher.weather.WeatherDisplay
 import java.util.Locale
 
 /** One-line text at [maxSp] that shrinks (down to [minSp]) until it fits the width it is given; its height follows the final size. */
@@ -66,6 +70,13 @@ object TopWidgets {
 
 /**
  * Task 004 B4: the area above Home's favourites. Holds nothing, the clock and date, or one app widget.
+ * Task 005: the clock has padding on all sides scaled by the size step (A), the weather next to it (B, [setWeather]), and
+ * with content "clock, date and agenda" the next events below it (C2, [setAgenda]).
+ *
+ * Layout of the clock content (one vertical column with the padding):
+ *   head row: [time / date column, takes the width] [weather badge]
+ *   agenda list (content CLOCK_AGENDA with events only)
+ * At a set height below the content's, [fit] first drops agenda rows from the end, then shrinks the clock (never cropped).
  * The height is decided by the host (Home): [autoHeight] says what the content needs.
  *
  * Clock and date are plain TextViews refreshed by [refreshClock]: on every minute, on Home's resume and at once when the
@@ -81,11 +92,20 @@ class TopArea(context: Context) : FrameLayout(context) {
     var onLongPress: () -> Unit = {}
     /** The content's own size changed (clock text, widget came or went): Home lays out again. */
     var onContentChanged: () -> Unit = {}
+    /** Task 005: a tap on the weather, on an agenda event, and on the agenda area outside an event. */
+    var onWeatherTap: (View) -> Unit = {}
+    var onAgendaEventTap: (AgendaEvent, View) -> Unit = { _, _ -> }
+    var onAgendaAreaTap: (View) -> Unit = {}
 
     private var content = TopContent.NOTHING
     private var widgetId = -1
     private var widgetProvider = ""
     private var clock: LinearLayout? = null
+    private var head: LinearLayout? = null
+    private var weatherBadge: WeatherBadge? = null
+    private var agendaList: AgendaTopList? = null
+    private var weather: WeatherDisplay? = null
+    private var agenda: List<AgendaEvent> = emptyList()
     private var timeView: TextView? = null
     private var dateView: TextView? = null
     private var widgetView: AppWidgetHostView? = null
@@ -120,10 +140,10 @@ class TopArea(context: Context) : FrameLayout(context) {
         val changed = changes(s)
         content = newContent; widgetId = s.topWidgetId; widgetProvider = s.topWidgetProvider
         if (!changed) return false
-        removeAllViews(); clock = null; timeView = null; dateView = null; widgetView = null
+        removeAllViews(); clock = null; head = null; weatherBadge = null; agendaList = null; timeView = null; dateView = null; widgetView = null
         when (content) {
             TopContent.NOTHING -> Unit
-            TopContent.CLOCK -> buildClock()
+            TopContent.CLOCK, TopContent.CLOCK_AGENDA -> buildClock()
             TopContent.WIDGET -> rebuildWidget()
         }
         updateListening(); updateClockLive()
@@ -135,9 +155,12 @@ class TopArea(context: Context) : FrameLayout(context) {
     private fun buildClock() {
         val col = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPaddingRelative(dpi(50f), dpi(8f), dpi(16f), dpi(8f)) // the favourites' icon column
+            // Task 005 A: more room on all sides than build 845b127 (50/8/16/8 dp, unscaled), scaled with the size step.
+            setPaddingRelative(sdpi(PAD_START_DP), sdpi(PAD_TOP_DP), sdpi(PAD_END_DP), sdpi(PAD_BOTTOM_DP))
             gravity = Gravity.START
         }
+        val headRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val timeCol = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         // Time on ONE line in every language and format: the text shrinks to the width (autosize) and the day period
         // ("AM", "לפנה״צ", any length) is a smaller span. Plain TextViews, updated by this class (see [refreshClock]).
         val t = FitTextView(context).apply {
@@ -155,9 +178,28 @@ class TopArea(context: Context) : FrameLayout(context) {
             setOnClickListener { open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), this) }
             setOnLongClickListener { onLongPress(); true }
         }
-        col.addView(t, LinearLayout.LayoutParams(-1, -2))
-        col.addView(d, LinearLayout.LayoutParams(-1, -2))
-        clock = col; timeView = t; dateView = d
+        timeCol.addView(t, LinearLayout.LayoutParams(-1, -2))
+        timeCol.addView(d, LinearLayout.LayoutParams(-1, -2))
+        headRow.addView(timeCol, LinearLayout.LayoutParams(0, -2, 1f))
+        val wb = WeatherBadge(context).apply {
+            setOnClickListener { onWeatherTap(it) }
+            setOnLongClickListener { onLongPress(); true }
+        }
+        headRow.addView(wb, LinearLayout.LayoutParams(-2, -2).apply { marginStart = sdpi(12f) })
+        col.addView(headRow, LinearLayout.LayoutParams(-1, -2))
+        if (content == TopContent.CLOCK_AGENDA) {
+            val al = AgendaTopList(context).apply {
+                onEvent = { e, v -> onAgendaEventTap(e, v) }
+                setOnClickListener { onAgendaAreaTap(it) }
+                setOnLongClickListener { onLongPress(); true }
+                setPaddingRelative(0, sdpi(8f), 0, 0)
+            }
+            col.addView(al, LinearLayout.LayoutParams(-1, -2))
+            agendaList = al
+        }
+        clock = col; head = headRow; timeView = t; dateView = d; weatherBadge = wb
+        wb.bind(weather)
+        agendaList?.let { it.visibility = if (it.bind(agenda)) View.VISIBLE else View.GONE }
         applyFormats()
         addView(col, LayoutParams(-1, -2, Gravity.TOP))
     }
@@ -188,7 +230,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         if (d.text.toString() != dx) { d.text = dx; changed = true }
         if (changed) { clock?.requestLayout(); post { onContentChanged() } }
         tickHandler.removeCallbacks(tick)
-        if (listening && content == TopContent.CLOCK) tickHandler.postDelayed(tick, 60_000L - now.time % 60_000L + 50)
+        if (listening && content.hasClock) tickHandler.postDelayed(tick, 60_000L - now.time % 60_000L + 50)
     }
 
     private val tickHandler = Handler(Looper.getMainLooper())
@@ -197,12 +239,54 @@ class TopArea(context: Context) : FrameLayout(context) {
     /** Patterns by the system language and region: the clock text is rebuilt. */
     fun applyFormats() { refreshClock() }
 
+    /** Task 005 B1: the weather next to the clock (null: none). Returns whether the content's size may have changed. */
+    fun setWeather(w: WeatherDisplay?) {
+        if (w == weather) return
+        val sizeChange = (w == null) != (weather == null) || w?.text != weather?.text
+        weather = w
+        weatherBadge?.bind(w)
+        if (sizeChange && clock != null) { clock?.requestLayout(); post { onContentChanged() } }
+    }
+
+    /** Task 005 C2: the next events (content CLOCK_AGENDA only; ignored otherwise). An empty list shows clock and date only. */
+    fun setAgenda(events: List<AgendaEvent>) {
+        if (events == agenda) return
+        agenda = events
+        val al = agendaList ?: return
+        al.visibility = if (al.bind(events)) View.VISIBLE else View.GONE
+        clock?.requestLayout(); post { onContentChanged() }
+    }
+
+    /** Whether the agenda part currently shows events. */
+    val agendaShown get() = agendaList?.visibility == View.VISIBLE
+
     /**
-     * Fits the clock to the height the area has: scaled down (never cropped) between [MIN_SCALE] and 1, hidden below that.
+     * Fits the content to the height the area has. With agenda rows: rows are dropped from the end until the rest fits
+     * (clock first, never drawn outside the area). Without (or when even the clock alone does not fit): the clock is scaled
+     * down (never cropped) between [MIN_SCALE] and 1, hidden below that.
      */
     fun fit(h: Int) {
         val col = clock ?: return
-        val nat = naturalClockHeight
+        val al = agendaList
+        var nat = naturalClockHeight
+        if (al != null && al.visibility == View.VISIBLE && al.childCount > 0) {
+            // The clock part alone: padding + head row; the agenda gets what is left, in whole rows.
+            val clockPart = col.paddingTop + (head?.measuredHeight ?: 0) + col.paddingBottom
+            var room = h - clockPart - al.paddingTop
+            var changedRows = false
+            for (i in 0 until al.childCount) {
+                val r = al.getChildAt(i)
+                val rh = r.measuredHeight
+                val fits = room >= rh
+                val v = if (fits) View.VISIBLE else View.GONE
+                if (r.visibility != v) { r.visibility = v; changedRows = true }
+                if (fits) room -= rh else room = -1 // once a row is left out, the later ones are too (order kept)
+            }
+            nat = clockPart
+            if (changedRows) col.post { col.requestLayout() }
+            if (h >= clockPart) { col.visibility = View.VISIBLE; col.scaleX = 1f; col.scaleY = 1f; return }
+            for (i in 0 until al.childCount) al.getChildAt(i).visibility = View.GONE
+        }
         val raw = if (nat <= 0) 1f else h.toFloat() / nat
         // Round 13: the set height is always honoured (task 004 B4: "a height the user set is kept"). The clock shrinks with it,
         // never cropped; where even the smallest size does not fit it is not drawn at all (the area stays empty at that height).
@@ -224,7 +308,7 @@ class TopArea(context: Context) : FrameLayout(context) {
     }
     private var clockLive = false
     private fun updateClockLive() {
-        val want = listening && content == TopContent.CLOCK
+        val want = listening && content.hasClock
         if (want && !clockLive) {
             clockLive = true
             context.registerReceiver(clockReceiver, IntentFilter().apply {
@@ -290,7 +374,9 @@ class TopArea(context: Context) : FrameLayout(context) {
     /** The height the content needs when it is [widthPx] wide; 0 for nothing and for a widget that cannot be shown. */
     fun autoHeight(widthPx: Int): Int = when (content) {
         TopContent.NOTHING -> 0
-        TopContent.CLOCK -> clock?.let {
+        TopContent.CLOCK, TopContent.CLOCK_AGENDA -> clock?.let {
+            // All agenda rows count (fit() may have hidden some at a smaller set height).
+            agendaList?.let { al -> for (i in 0 until al.childCount) al.getChildAt(i).visibility = View.VISIBLE }
             it.measure(MeasureSpec.makeMeasureSpec(widthPx.coerceAtLeast(1), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
             naturalClockHeight = it.measuredHeight
             it.measuredHeight
@@ -352,16 +438,22 @@ class TopArea(context: Context) : FrameLayout(context) {
          * Answer 007 §2: the height in dp (rounded up, so the clock is shown at full size) that the content needs when it is
          * [s].topContent; null for nothing. Measured the same way as Home does ([autoHeight]), on a detached area.
          */
-        fun snapPointDp(c: Context, s: Settings): Int? {
+        fun snapPointDp(c: Context, s: Settings, weather: WeatherDisplay? = null, agenda: List<AgendaEvent> = emptyList()): Int? {
             val density = c.resources.displayMetrics.density
             val px = when (s.topContent) {
                 TopContent.NOTHING -> 0
-                TopContent.CLOCK -> TopArea(c).also { it.setContent(s) }.autoHeight(c.resources.displayMetrics.widthPixels)
+                TopContent.CLOCK, TopContent.CLOCK_AGENDA -> TopArea(c).also { it.setContent(s); it.setWeather(weather); it.setAgenda(agenda) }
+                    .autoHeight(c.resources.displayMetrics.widthPixels)
                 TopContent.WIDGET -> TopWidgets.info(c, s.topWidgetId)?.let { it.minHeight.coerceAtLeast(it.minResizeHeight) } ?: 0
             }
             return if (px <= 0) null else Math.ceil((px / density).toDouble()).toInt()
         }
         fun pxToDp(px: Int, density: Float): Int = if (px <= 0) 0 else Math.round(px / density).coerceAtLeast(1)
+        /** Task 005 A: clock padding in dp at size factor 1 (multiplied by the size step's factor). */
+        const val PAD_START_DP = 64f
+        const val PAD_TOP_DP = 24f
+        const val PAD_END_DP = 24f
+        const val PAD_BOTTOM_DP = 24f
         const val CLOCK_SP = 56
         const val CLOCK_MIN_SP = 24
         const val DATE_SP = 18f

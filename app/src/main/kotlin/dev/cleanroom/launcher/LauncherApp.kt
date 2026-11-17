@@ -40,6 +40,9 @@ class LauncherApp : Application() {
     lateinit var dotShortcuts: DotShortcuts
     lateinit var dotResolver: DotResolver
     lateinit var notifications: dev.cleanroom.launcher.notif.NotificationStore
+    /** Task 005 B and C. Created at start but idle until their features are used (no network, no calendar reads). */
+    lateinit var weather: dev.cleanroom.launcher.weather.WeatherRepository
+    lateinit var agenda: dev.cleanroom.launcher.agenda.AgendaRepository
 
     override fun onCreate() {
         super.onCreate()
@@ -65,6 +68,10 @@ class LauncherApp : Application() {
         dot.load()
         notifications = dev.cleanroom.launcher.notif.NotificationStore(this)
         scope.launch { settings.state.filterNotNull().collect { notifications.setOptions(it.showCallProgress, it.groupPreview); notifications.setEnabled(it.notificationsOn) } }
+        dev.cleanroom.launcher.net.DebugKnobs.init(this)
+        weather = dev.cleanroom.launcher.weather.WeatherRepository(this, scope, io)
+        agenda = dev.cleanroom.launcher.agenda.AgendaRepository(this, scope, io)
+        scope.launch { settings.state.filterNotNull().collect { weather.onSettings(it); agenda.onSettings(it) } }
         favourites.load()
         scope.launch(io) { // runs right after the favourites are read, before the full load below
             favourites.state.value?.let { repo.loadQuick(it) }

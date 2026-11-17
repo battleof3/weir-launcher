@@ -45,7 +45,32 @@ class SettingsActivity : ComponentActivity() {
     /** Set while the user is in the system's notification-access screen after turning the feature on (06 §1). */
     private var awaitingAccess = false
 
-    private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { render() }
+    private var permissionCallback: ((Boolean) -> Unit)? = null
+    private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        permissionCallback?.let { permissionCallback = null; it(ok) }
+        render()
+    }
+
+    /** Task 005: the settings screen's rows and dialogs for the feature sections (weather, agenda). */
+    val rows = object : dev.cleanroom.launcher.ui.SettingsRows {
+        override val activity get() = this@SettingsActivity
+        override val store get() = this@SettingsActivity.store
+        override fun row(title: Int, value: Int?, note: Int?, valueText: String?, enabled: Boolean, onClick: () -> Unit) =
+            this@SettingsActivity.row(title, value, note, valueText, enabled, onClick)
+        override fun switchRow(title: Int, note: Int, checked: Boolean, onChange: (Boolean) -> Unit) =
+            this@SettingsActivity.switchRow(title, note, checked, onChange)
+        override fun switchRowChecked(title: Int, note: Int, checked: Boolean, onChange: (Boolean) -> Boolean) =
+            this@SettingsActivity.switchRowChecked(title, note, checked, onChange)
+        override fun choose(title: Int, options: List<Int>, current: Int, apply: (Int) -> Unit) =
+            this@SettingsActivity.choose(title, options, current, apply)
+        override fun chooseText(title: Int, options: List<String>, current: Int, apply: (Int) -> Unit) =
+            this@SettingsActivity.chooseText(title, options, current, apply)
+        override fun requestPermission(permission: String, onResult: (Boolean) -> Unit) {
+            permissionCallback = onResult
+            this@SettingsActivity.permission.launch(permission)
+        }
+        override fun render() = this@SettingsActivity.render()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -123,9 +148,10 @@ class SettingsActivity : ComponentActivity() {
         row(R.string.setting_top, when (s.topContent) {
             TopContent.NOTHING -> R.string.setting_top_nothing
             TopContent.CLOCK -> R.string.setting_top_clock
+            TopContent.CLOCK_AGENDA -> R.string.setting_top_clock_agenda
             TopContent.WIDGET -> R.string.setting_top_widget
         }) {
-            choose(R.string.setting_top, listOf(R.string.setting_top_nothing, R.string.setting_top_clock, R.string.setting_top_widget), s.topContent.ordinal) { i ->
+            choose(R.string.setting_top, listOf(R.string.setting_top_nothing, R.string.setting_top_clock, R.string.setting_top_clock_agenda, R.string.setting_top_widget), s.topContent.ordinal) { i ->
                 chooseTopContent(TopContent.entries[i])
             }
         }
@@ -141,6 +167,11 @@ class SettingsActivity : ComponentActivity() {
             valueText = if (s.topHeightDp == Settings.TOP_HEIGHT_AUTO) getString(R.string.setting_top_height_auto) else getString(R.string.setting_top_height_value, s.topHeightDp)) {
             chooseTopHeight(s.topHeightDp)
         }
+
+        // Task 005: weather (B) and agenda (C) settings. Each feature renders its own rows through these hooks.
+        group(R.string.group_weather_agenda)
+        dev.cleanroom.launcher.weather.WeatherSettings.render(rows, s)
+        dev.cleanroom.launcher.agenda.AgendaSettings.render(rows, s)
 
         group(R.string.group_gestures)
         switchRow(R.string.setting_dot_show, R.string.setting_dot_show_note, s.dotShown) { on -> store.update { it.copy(dotShown = on) }; render() }
@@ -230,6 +261,8 @@ class SettingsActivity : ComponentActivity() {
         // "Widget": an already chosen widget that can still be shown is kept; otherwise the user picks one now.
         if (c == TopContent.WIDGET && TopWidgets.info(this, store.current().topWidgetId) == null) { pickWidget(); return }
         store.update { it.copy(topContent = c) }
+        // Task 005 C1: the calendar permission is asked when the agenda is chosen for the top area.
+        if (c == TopContent.CLOCK_AGENDA) dev.cleanroom.launcher.agenda.AgendaSettings.onAgendaChosen(rows)
     }
 
     // ------------------------------------------------------------------ widget choice (task 004 B4)
@@ -303,14 +336,21 @@ class SettingsActivity : ComponentActivity() {
         val maxDp = ((dm.heightPixels / dm.density) * 0.8f).toInt()
         val s0 = store.state.value ?: Settings()
         // The snap point: the height the content needs in full (the clock's; the widget's own default); none for "nothing".
-        val point = dev.cleanroom.launcher.ui.TopArea.snapPointDp(this, s0)?.takeIf { it in 1..maxDp }
+        val app = application as LauncherApp
+        val ag = app.agenda.state.value
+        val point = dev.cleanroom.launcher.ui.TopArea.snapPointDp(this, s0, app.weather.display.value,
+            if (ag.status == dev.cleanroom.launcher.agenda.AgendaState.Status.READY) ag.events else emptyList())?.takeIf { it in 1..maxDp }
         val autoDp = point ?: 0
         var auto = currentDp == Settings.TOP_HEIGHT_AUTO
         // While on automatic the control shows the height the content has by itself (DECISIONS r14); unticking keeps that height.
         var value = if (auto) autoDp else currentDp.coerceIn(0, maxDp)
         var touching = false
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(24f), dpi(8f), dpi(24f), 0) }
-        val snapName = getString(if (s0.topContent == TopContent.CLOCK) R.string.setting_top_height_snap_clock else R.string.setting_top_height_snap_widget)
+        val snapName = getString(when (s0.topContent) {
+            TopContent.CLOCK -> R.string.setting_top_height_snap_clock
+            TopContent.CLOCK_AGENDA -> R.string.setting_top_height_snap_agenda
+            else -> R.string.setting_top_height_snap_widget
+        })
         val label = TextView(this).apply { textSize = 16f }
         fun showLabel() {
             label.text = getString(R.string.setting_top_height_value, value) + if (point != null && value == point && !auto) " · $snapName" else ""
@@ -450,10 +490,13 @@ class SettingsActivity : ComponentActivity() {
         content.addView(r, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
-    private fun choose(title: Int, options: List<Int>, current: Int, apply: (Int) -> Unit) {
+    private fun choose(title: Int, options: List<Int>, current: Int, apply: (Int) -> Unit) =
+        chooseText(title, options.map { getString(it) }, current, apply)
+
+    private fun chooseText(title: Int, options: List<String>, current: Int, apply: (Int) -> Unit) {
         AlertDialog.Builder(this)
             .setTitle(title)
-            .setSingleChoiceItems(options.map { getString(it) }.toTypedArray(), current) { d, which ->
+            .setSingleChoiceItems(options.toTypedArray(), current) { d, which ->
                 apply(which); d.dismiss(); render()
             }
             .show()

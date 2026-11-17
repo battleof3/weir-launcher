@@ -1,0 +1,72 @@
+package dev.cleanroom.launcher.net
+
+import dev.cleanroom.launcher.BuildConfig
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.zip.GZIPInputStream
+
+/**
+ * The launcher's only way onto the network (task 005 B3). Plain HTTPS through the platform's own HttpURLConnection: no
+ * third-party SDK, no cookies, no identifiers. Every request passes [NetGate] first, so with weather off nothing can leave.
+ *
+ * Release builds accept https only. Debug builds may also use http to the local stand-in (see DebugKnobs and
+ * res/xml/net_debug.xml, which permits cleartext to the emulator's host address only).
+ */
+object Http {
+    class Response(val code: Int, val body: String, val headers: Map<String, String>)
+
+    /** What a request is for; [NetGate] decides per purpose. */
+    enum class Purpose { FORECAST, PLACE_SEARCH }
+
+    /** Debug builds: every request (purpose and URL) is reported here, for logcat and tests. */
+    @Volatile var onRequest: ((Purpose, String) -> Unit)? = null
+
+    const val TIMEOUT_MS = 10_000
+
+    @Throws(IOException::class)
+    fun get(purpose: Purpose, url: String, headers: Map<String, String> = emptyMap()): Response {
+        if (!NetGate.allows(purpose)) throw IOException("network not allowed for $purpose")
+        val u = URL(url)
+        if (u.protocol != "https" && !(BuildConfig.DEBUG && u.protocol == "http")) throw IOException("https only")
+        onRequest?.invoke(purpose, url)
+        val c = u.openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = TIMEOUT_MS; c.readTimeout = TIMEOUT_MS
+            c.instanceFollowRedirects = false
+            c.useCaches = false
+            c.setRequestProperty("User-Agent", Identity.USER_AGENT)
+            c.setRequestProperty("Accept", "application/json")
+            c.setRequestProperty("Accept-Encoding", "gzip")
+            for ((k, v) in headers) c.setRequestProperty(k, v)
+            val code = c.responseCode
+            val stream = (if (code >= 400) c.errorStream else c.inputStream)
+            val raw = stream?.let { if (c.contentEncoding.equals("gzip", true)) GZIPInputStream(it) else it }
+            val body = raw?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
+            val h = HashMap<String, String>()
+            for ((k, v) in c.headerFields) if (k != null && !v.isNullOrEmpty()) h[k.lowercase()] = v[0]
+            return Response(code, body, h)
+        } finally { c.disconnect() }
+    }
+}
+
+/**
+ * The identification the services ask for (MET Norway's terms require a User-Agent naming the application and a way to
+ * contact its makers; Open-Meteo gets the same). It names the app and the project, never the user or the device.
+ */
+object Identity {
+    val USER_AGENT = "Weir/${BuildConfig.VERSION_NAME} (open-source launcher; ${BuildConfig.PROJECT_URL})"
+}
+
+/**
+ * Task 005 B3 "When weather is off, the launcher makes no network requests". The weather code sets [weatherOn] from the
+ * setting and opens [placeSearchOpen] only while the user types in the place search.
+ */
+object NetGate {
+    @Volatile var weatherOn = false
+    @Volatile var placeSearchOpen = false
+    fun allows(p: Http.Purpose) = when (p) {
+        Http.Purpose.FORECAST -> weatherOn
+        Http.Purpose.PLACE_SEARCH -> placeSearchOpen || weatherOn
+    }
+}
