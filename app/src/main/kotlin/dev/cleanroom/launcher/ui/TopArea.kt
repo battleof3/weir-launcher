@@ -179,7 +179,6 @@ class TopArea(context: Context) : FrameLayout(context) {
             setOnLongClickListener { onLongPress(); true }
         }
         timeCol.addView(t, LinearLayout.LayoutParams(-1, -2))
-        timeCol.addView(d, LinearLayout.LayoutParams(-1, -2))
         headRow.addView(timeCol, LinearLayout.LayoutParams(0, -2, 1f))
         val wb = WeatherBadge(context).apply {
             setOnClickListener { onWeatherTap(it) }
@@ -187,6 +186,8 @@ class TopArea(context: Context) : FrameLayout(context) {
         }
         headRow.addView(wb, LinearLayout.LayoutParams(-2, -2).apply { marginStart = sdpi(12f) })
         col.addView(headRow, LinearLayout.LayoutParams(-1, -2))
+        // The date sits below the head row at the full width, so the weather beside the time never narrows it.
+        col.addView(d, LinearLayout.LayoutParams(-1, -2))
         if (content == TopContent.CLOCK_AGENDA) {
             val al = AgendaTopList(context).apply {
                 onEvent = { e, v -> onAgendaEventTap(e, v) }
