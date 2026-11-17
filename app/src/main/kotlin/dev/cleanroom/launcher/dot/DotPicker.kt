@@ -287,13 +287,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
     private fun sectionAtTop(): Int {
         var i = (list.layoutManager as LinearLayoutManager).findFirstVisibleItemPosition()
         if (i < 0) return 0
-        while (i < items.size && items[i] !is Item.App) {
-            if (items[i] is Item.Shortcut || items[i] is Item.Note) { // a shortcut row belongs to the app above it
-                var j = i; while (j > 0 && items[j] !is Item.App) j--
-                i = j; break
-            }
-            i++
-        }
+        while (i > 0 && (items.getOrNull(i) is Item.Shortcut || items.getOrNull(i) is Item.Note)) i-- // belongs to the app above
         val a = items.getOrNull(i) as? Item.App ?: return 0
         return stripLetters.indexOf(letterOf(a.entry)) + 1
     }
