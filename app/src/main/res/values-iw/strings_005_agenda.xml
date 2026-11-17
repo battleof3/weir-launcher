@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Task 005 C: the built-in agenda (Hebrew). -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="agenda_title">יומן</string>
+    <string name="agenda_open_calendar">פתיחת היומן</string>
+    <string name="agenda_today">היום</string>
+    <string name="agenda_tomorrow">מחר</string>
+    <string name="agenda_all_day">כל היום</string>
+    <string name="agenda_until">עד %1$s</string>
+    <string name="agenda_untitled">(ללא כותרת)</string>
+    <string name="agenda_loading">טוען אירועים…</string>
+    <string name="agenda_range_today">היום</string>
+    <plurals name="agenda_range_next">
+        <item quantity="one">היום הקרוב</item>
+        <item quantity="two">היומיים הקרובים</item>
+        <item quantity="other">%d הימים הקרובים</item>
+    </plurals>
+    <string name="agenda_empty_today">אין אירועים היום</string>
+    <plurals name="agenda_empty">
+        <item quantity="one">אין אירועים ביום הקרוב</item>
+        <item quantity="two">אין אירועים ביומיים הקרובים</item>
+        <item quantity="other">אין אירועים ב-%d הימים הקרובים</item>
+    </plurals>
+    <string name="agenda_no_permission">ל-Weir נדרשת גישה ליומן כדי להציג את האירועים שלך.</string>
+    <string name="agenda_allow">אישור</string>
+    <string name="agenda_open_app_info">פתיחת הגדרות האפליקציה</string>
+    <string name="setting_agenda_range">טווח היומן</string>
+    <plurals name="agenda_days">
+        <item quantity="one">יום אחד</item>
+        <item quantity="two">יומיים</item>
+        <item quantity="other">%d ימים</item>
+    </plurals>
+    <string name="setting_agenda_range_note">כמה ימים קדימה היומן מציג, כולל היום</string>
+    <string name="setting_calendars">היומנים המוצגים</string>
+    <string name="setting_calendars_note">אילו יומנים מופיעים ברשימה</string>
+    <string name="setting_calendars_needs_access">נדרשת גישה ליומן: יש להקיש כדי לאשר</string>
+    <string name="setting_calendars_none">אין יומנים במכשיר</string>
+    <string name="setting_calendars_done">סיום</string>
+</resources>
