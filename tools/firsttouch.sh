@@ -1,5 +1,5 @@
 #!/bin/bash
-# First strip touch after a cold start (docs/worker-notes/r4-core.md). Usage: tools/firsttouch.sh <serial> <runs> <wait_s> [y=1030]
+# First strip touch after a cold start (docs/history/worker-notes/r4-core.md). Usage: tools/firsttouch.sh <serial> <runs> <wait_s> [y=1030]
 # Per run: force-stop, Home, wait, touch the strip (G) for 700 ms. Prints ms from the touch marker to the first list draw and
 # the first bulge draw (LauncherPerf markers stripTouch, listDrawn, bulgeDrawn), then median/range.
 S=$1; RUNS=${2:-10}; W=${3:-4}; Y=${4:-1030}
