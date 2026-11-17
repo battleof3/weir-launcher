@@ -32,6 +32,7 @@ import dev.cleanroom.launcher.list.SECTION_GAP_DP
 import dev.cleanroom.launcher.list.SPOT_RETURN_MS
 import dev.cleanroom.launcher.list.StripItem
 import dev.cleanroom.launcher.ui.Motion
+import dev.cleanroom.launcher.text.LabelDirection
 import dev.cleanroom.launcher.ui.ScrubberView
 import dev.cleanroom.launcher.ui.UiScale
 import dev.cleanroom.launcher.ui.dp
@@ -187,6 +188,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         val host = FrameLayout(context)
         host.addView(list, LayoutParams(-1, -1))
         scrubber.visibility = View.GONE
+        scrubber.indicatorBesideStrip = true
         scrubber.listener = object : ScrubberView.Listener {
             override fun onScrubStart(index: Int) {
                 scrubbing = true; list.stopScroll()
@@ -549,6 +551,14 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         }
     }
 
+    /** True when [tv]'s text layout is cut by its view (wrong width or height at the time of measuring). */
+    private fun nameNeedsRemeasure(tv: TextView): Boolean {
+        val lay = tv.layout ?: return false
+        if (tv.width <= 0) return false
+        val availH = tv.height - tv.compoundPaddingTop - tv.compoundPaddingBottom
+        return lay.height > availH
+    }
+
     /** One picker row: icon, name, current mark, optional expand chevron. */
     private inner class Row(context: Context) : LinearLayout(context) {
         private val icon = ImageView(context)
@@ -577,12 +587,27 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
             addView(chevron, LayoutParams(sdpi(48f), sdpi(48f)).apply { marginStart = dpi(4f) })
         }
 
+        /**
+         * QA r9 visual 2: once, after a fresh install, a two-line name was drawn on one line ("Pull down"): the text had been
+         * laid out at a different width than the final one and the row kept that height. A name whose text layout is taller than
+         * its view is measured again (once per bind).
+         */
+        private var healed = false // once per bind: no layout loop
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            super.onLayout(changed, l, t, r, b)
+            if (!healed && nameNeedsRemeasure(name)) { healed = true; android.util.Log.i("DotPicker", "name layout did not fit its view, measured again: " + name.text); post { name.forceLayout(); (name.parent as? View)?.forceLayout(); requestLayout() } }
+        }
+
         fun bind(
             bmp: Bitmap?, symbol: Int, label: String, isCurrent: Boolean, indent: Int, expandable: Boolean,
             isExpanded: Boolean = false, onExpand: (() -> Unit)? = null, spokenLabel: String = label, sub: String? = null, onClick: () -> Unit,
         ) {
+            healed = false
+            val dir = LabelDirection.textDirection(layoutDirection == View.LAYOUT_DIRECTION_RTL)
+            name.textDirection = dir; subText.textDirection = dir
+            name.textAlignment = View.TEXT_ALIGNMENT_VIEW_START; subText.textAlignment = View.TEXT_ALIGNMENT_VIEW_START
             subText.text = sub; subText.visibility = if (sub == null) View.GONE else View.VISIBLE
-            setPaddingRelative(dpi(24f) + indent, dpi(4f), dpi(8f), dpi(4f))
+            setPaddingRelative(dpi(12f) + indent, dpi(4f), dpi(8f), dpi(4f))
             if (bmp != null) { icon.setImageBitmap(bmp); icon.clearColorFilter(); icon.setPadding(0, 0, 0, 0) }
             else if (symbol != 0) { icon.setImageResource(symbol); icon.setColorFilter(Color.WHITE); icon.setPadding(dpi(6f), dpi(6f), dpi(6f), dpi(6f)) }
             else { icon.setImageDrawable(null) }

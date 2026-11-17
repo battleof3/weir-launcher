@@ -39,6 +39,11 @@ android {
         create("webA") { dimension = "app"; applicationIdSuffix = ".webA"; resValue("string", "app_label", "Test Browser A"); resValue("color", "icon_bg", "#EF5350") }
         create("webB") { dimension = "app"; applicationIdSuffix = ".webB"; resValue("string", "app_label", "Test Browser B"); resValue("color", "icon_bg", "#42A5F5") }
     }
+    // Labels that start with a symbol (QA r9 visual 4: "#Tags" must not turn into "Tags#" in right-to-left rows).
+    productFlavors {
+        create("tags") { dimension = "app"; applicationIdSuffix = ".tags"; resValue("string", "app_label", "#Tags"); resValue("color", "icon_bg", "#26A69A") }
+        create("athome") { dimension = "app"; applicationIdSuffix = ".athome"; resValue("string", "app_label", "@Home"); resValue("color", "icon_bg", "#7E57C2") }
+    }
     // "bulk1..3": 160 launcher activities each (tools/gen-bulk.sh), for the cold-start tests with about 1,100 rows.
     productFlavors {
         for (n in 1..3) create("bulk$n") { dimension = "app"; applicationIdSuffix = ".bulk$n"; resValue("string", "app_label", "Bulk $n"); resValue("color", "icon_bg", "#5C6BC0") }

@@ -198,21 +198,22 @@ class TopArea(context: Context) : FrameLayout(context) {
     fun applyFormats() { refreshClock() }
 
     /**
-     * Fits the clock to the height the area has: scaled down (never cropped) between [MIN_SCALE] and 1; the host never
-     * gives the clock less than [minHeight].
+     * Fits the clock to the height the area has: scaled down (never cropped) between [MIN_SCALE] and 1, hidden below that.
      */
     fun fit(h: Int) {
         val col = clock ?: return
         val nat = naturalClockHeight
-        val k = if (nat <= 0) 1f else (h.toFloat() / nat).coerceIn(MIN_SCALE, 1f)
+        val raw = if (nat <= 0) 1f else h.toFloat() / nat
+        // Round 13: the set height is always honoured (task 004 B4: "a height the user set is kept"). The clock shrinks with it,
+        // never cropped; where even the smallest size does not fit it is not drawn at all (the area stays empty at that height).
+        col.visibility = if (raw < MIN_SCALE) View.INVISIBLE else View.VISIBLE
+        val k = raw.coerceIn(MIN_SCALE, 1f)
         col.pivotY = 0f
         col.pivotX = if (layoutDirection == LAYOUT_DIRECTION_RTL) (width - col.paddingStart).toFloat() else col.paddingStart.toFloat() // the text keeps its start edge
         col.scaleX = k; col.scaleY = k
     }
     private var naturalClockHeight = 0
 
-    /** The least height that shows the clock whole (at the smallest scale); 0 when there is no clock. */
-    fun minHeight(widthPx: Int): Int = if (content == TopContent.CLOCK) (autoHeight(widthPx) * MIN_SCALE).toInt() else 0
 
     // ---- live updates of the clock: the 12/24-hour setting, locale, zone and time changes arrive at once
     private val clockReceiver = object : BroadcastReceiver() {
@@ -259,7 +260,31 @@ class TopArea(context: Context) : FrameLayout(context) {
         val hv = try { host.createView(context, widgetId, info) } catch (e: Exception) { return }
         hv.setOnLongClickListener { onLongPress(); true }
         widgetView = hv
+        pushedW = -1; pushedH = -1
         addView(hv, LayoutParams(-1, -1))
+        pushWidgetSize() // an area that already has its size gets no onSizeChanged: the provider would never learn it (QA r9 T14)
+    }
+
+    private var pushedW = -1
+    private var pushedH = -1
+
+    /**
+     * Tells the widget's provider how big it is drawn (options min/max width/height). Done when the view is created and
+     * whenever the area's size changes; a provider that sizes its content from these options (the clock's digital widget
+     * logs "widgetSizePx=0x0" without them) stays empty otherwise.
+     */
+    private fun pushWidgetSize() {
+        val hv = widgetView ?: return
+        val w = width; val h = height
+        if (w <= 0 || h <= 0 || (w == pushedW && h == pushedH)) return
+        pushedW = w; pushedH = h
+        val wd = pxToDp(w, resources.displayMetrics.density); val hd = pxToDp(h, resources.displayMetrics.density)
+        try { hv.updateAppWidgetSize(null, wd, hd, wd, hd) } catch (e: Exception) { /* sizes are only a hint */ }
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        pushWidgetSize()
     }
 
     /** The height the content needs when it is [widthPx] wide; 0 for nothing and for a widget that cannot be shown. */
@@ -287,11 +312,7 @@ class TopArea(context: Context) : FrameLayout(context) {
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         super.onSizeChanged(w, h, ow, oh)
         if (clock != null && h > 0) fit(h)
-        val hv = widgetView ?: return
-        if (w <= 0 || h <= 0) return
-        val d = resources.displayMetrics.density
-        val wd = (w / d).toInt(); val hd = (h / d).toInt()
-        try { hv.updateAppWidgetSize(null, wd, hd, wd, hd) } catch (e: Exception) { /* sizes are only a hint */ }
+        pushWidgetSize()
     }
 
     // ------------------------------------------------------------------ lifecycle
@@ -326,13 +347,15 @@ class TopArea(context: Context) : FrameLayout(context) {
     }
 
     companion object {
+        /** Pixels to the dp the widget options use (rounded, never below 1 for a visible size). */
+        fun pxToDp(px: Int, density: Float): Int = if (px <= 0) 0 else Math.round(px / density).coerceAtLeast(1)
         const val CLOCK_SP = 56
         const val CLOCK_MIN_SP = 24
         const val DATE_SP = 18f
         /** The day period ("AM", "לפנה״צ") next to the digits. */
         const val DAY_PERIOD_SCALE = 0.4f
-        /** The clock never shrinks below half its size to fit a small area. */
-        const val MIN_SCALE = 0.5f
+        /** The clock never shrinks below 30 % of its size (time about 17 sp); a smaller area shows no clock. */
+        const val MIN_SCALE = 0.3f
     }
 
     override fun onDetachedFromWindow() { stop(); super.onDetachedFromWindow() }

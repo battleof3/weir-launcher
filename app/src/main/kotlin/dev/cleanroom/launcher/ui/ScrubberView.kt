@@ -48,6 +48,8 @@ class ScrubberView(context: Context) : View(context) {
         set(v) { field = v; updateExclusion(); invalidate() }
 
     var leftSide = false
+    /** The action picker's rows clear both strip areas, so its indicator always sits beside the finger (02 §5, 004 B1, QA r9 F2). */
+    var indicatorBesideStrip = false
         set(v) { field = v; if (!touching) drawLeft = v; updateExclusion(); invalidate() }
     /** The edge the strip is drawn on while it is in use (the touched one); back on [leftSide] once the release has relaxed. */
     private var drawLeft = false
@@ -329,7 +331,7 @@ class ScrubberView(context: Context) : View(context) {
             // so the bubble moves to the opposite edge, where the rows only end (and the strip's own reserve is empty).
             val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
             val rowsBeginHere = left != rtl
-            val bx = if (rowsBeginHere) (if (left) width - r - dp(10f) else r + dp(10f))
+            val bx = if (rowsBeginHere && !indicatorBesideStrip) (if (left) width - r - dp(10f) else r + dp(10f))
                      else ex + towardCentre * (touchWidth + dp(30f))
             val by = fingerY.coerceIn(insetTop + r, height - insetBottom - r)
             bubblePaint.alpha = (255 * ta).toInt()

@@ -64,8 +64,13 @@ class DotEffectsView(context: Context) : View(context) {
             val alpha = h.strength.peakAlpha * (1f - h.p)
             val peak = ((alpha * 255).toInt() shl 24) or (COLOUR and 0xFFFFFF)
             val none = COLOUR and 0xFFFFFF
-            val f = (h.inner / outer).coerceIn(0f, 0.999f)
-            paint.shader = RadialGradient(h.cx, h.cy, outer, intArrayOf(none, none, peak, none), floatArrayOf(0f, f, f, 1f), Shader.TileMode.CLAMP)
+            val f = (h.inner / outer).coerceIn(0f, 0.998f)
+            // Round 13 (QA r9, 05 criterion 24): the ring keeps most of its opacity out to about 70 % of its width and only then
+            // fades, so how far it has travelled can be seen: a soft and a bright halo at the same moment differ clearly in reach
+            // (before, the linear fade made both look as if they ended close to the button's edge).
+            val mid = f + (1f - f) * 0.7f
+            val shoulder = ((alpha * 0.55f * 255).toInt() shl 24) or (COLOUR and 0xFFFFFF)
+            paint.shader = RadialGradient(h.cx, h.cy, outer, intArrayOf(none, none, peak, shoulder, none), floatArrayOf(0f, f, f, mid, 1f), Shader.TileMode.CLAMP)
             c.drawCircle(h.cx, h.cy, outer, paint)
         }
     }
