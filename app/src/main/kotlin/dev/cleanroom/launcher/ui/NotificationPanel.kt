@@ -92,11 +92,15 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
         card.clipToOutline = true
 
         val header = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        title.apply { setTextColor(Color.WHITE); textSize = 16f; typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        title.apply { textAlignment = TEXT_ALIGNMENT_VIEW_START; setTextColor(Color.WHITE); textSize = 16f; typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         header.addView(title, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dpi(18f) })
         card.addView(header, LinearLayout.LayoutParams(-1, dpi(52f)))
 
-        list.layoutManager = LinearLayoutManager(context)
+        list.layoutManager = object : LinearLayoutManager(context) {
+            // A focus search that falls off the end (moving focus into or out of the reply field while entries are
+            // updating) makes the list view re-attach a view it is still animating, which crashes. Not needed here.
+            override fun onFocusSearchFailed(focused: View, focusDirection: Int, recycler: RecyclerView.Recycler, state: RecyclerView.State): View? = null
+        }
         list.adapter = adapter
         list.overScrollMode = OVER_SCROLL_NEVER
         (list.itemAnimator as? androidx.recyclerview.widget.DefaultItemAnimator)?.supportsChangeAnimations = false // entries update in place (progress, text)
@@ -203,9 +207,21 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
             Toast.makeText(context, R.string.notif_action_gone, Toast.LENGTH_SHORT).show()
     }
 
+    /**
+     * Re-binds the entries that are on screen (reply field shown or hidden). Done by hand rather than with a change
+     * notification: a change notification during the list's item animations crashed the list view in a right-to-left layout.
+     */
+    private fun rebindVisible() {
+        for (i in 0 until list.childCount) {
+            val child = list.getChildAt(i)
+            val pos = list.getChildAdapterPosition(child)
+            if (pos in adapter.items.indices && child is PanelItemView) child.bind(adapter.items[pos])
+        }
+    }
+
     private fun openReply(e: PanelEntry) {
         replyKey = e.n.key
-        adapter.notifyItemRangeChanged(0, adapter.itemCount, REPLY_PAYLOAD)
+        rebindVisible()
     }
 
     private fun sendReply(e: PanelEntry, a: ActionInfo, text: String): Boolean {
@@ -214,7 +230,7 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
             NotificationStore.SendResult.SENT -> {
                 hideKeyboard()
                 replyKey = null
-                adapter.notifyItemRangeChanged(0, adapter.itemCount, REPLY_PAYLOAD)
+                rebindVisible()
                 Toast.makeText(context, R.string.notif_reply_sent, Toast.LENGTH_SHORT).show()
                 true
             }
@@ -342,10 +358,10 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
             foreground = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, ColorDrawable(Color.WHITE))
             isClickable = true; isLongClickable = true
             val top = LinearLayout(context).apply { orientation = HORIZONTAL }
-            head.apply { setTextColor(Color.WHITE); textSize = 14f; typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+            head.apply { textAlignment = TEXT_ALIGNMENT_VIEW_START; setTextColor(Color.WHITE); textSize = 14f; typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
             time.apply { setTextColor(0xB3FFFFFF.toInt()); textSize = 12f; setPaddingRelative(dpi(8f), 0, 0, 0) }
             top.addView(head, LayoutParams(0, -2, 1f)); top.addView(time, LayoutParams(-2, -2))
-            body.apply { setTextColor(0xD9FFFFFF.toInt()); textSize = 13f; maxLines = 4; ellipsize = TextUtils.TruncateAt.END }
+            body.apply { textAlignment = TEXT_ALIGNMENT_VIEW_START; setTextColor(0xD9FFFFFF.toInt()); textSize = 13f; maxLines = 4; ellipsize = TextUtils.TruncateAt.END }
             progress.apply {
                 progressTintList = ColorStateList.valueOf(context.getColor(R.color.accent))
                 progressBackgroundTintList = ColorStateList.valueOf(0x33FFFFFF)
@@ -355,7 +371,7 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
             actions.orientation = HORIZONTAL
             replyRow.apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             edit.apply {
-                setTextColor(Color.WHITE); setHintTextColor(0x99FFFFFF.toInt()); textSize = 14f
+                textAlignment = TEXT_ALIGNMENT_VIEW_START; setTextColor(Color.WHITE); setHintTextColor(0x99FFFFFF.toInt()); textSize = 14f
                 hint = context.getString(R.string.notif_reply_hint)
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
                 imeOptions = EditorInfo.IME_ACTION_SEND
@@ -471,8 +487,13 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
             val reply = replyKey == n.key && replyAction != null
             if (reply && replyRow.visibility != VISIBLE) {
                 replyRow.visibility = VISIBLE
-                edit.requestFocus()
-                edit.post { context.getSystemService(InputMethodManager::class.java).showSoftInput(edit, InputMethodManager.SHOW_IMPLICIT) }
+                // Not inside the bind (the list is being laid out: a focus search there can crash the list view).
+                edit.post {
+                    if (replyRow.visibility == VISIBLE && edit.isAttachedToWindow) {
+                        edit.requestFocus()
+                        context.getSystemService(InputMethodManager::class.java).showSoftInput(edit, InputMethodManager.SHOW_IMPLICIT)
+                    }
+                }
             } else if (!reply) replyRow.visibility = GONE
             updateSend()
             invalidate()
@@ -481,7 +502,7 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
         private fun actionButton(e: PanelEntry, a: ActionInfo) = TextView(context).apply {
             text = a.title; contentDescription = a.title
             setTextColor(context.getColor(R.color.accent)); textSize = 13f; typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER_VERTICAL or Gravity.START; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            textAlignment = TEXT_ALIGNMENT_VIEW_START; gravity = Gravity.CENTER_VERTICAL or Gravity.START; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             setPaddingRelative(dpi(2f), 0, dpi(8f), 0)
             background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, ColorDrawable(Color.WHITE))
             isClickable = true
