@@ -99,12 +99,15 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
         list.layoutManager = object : LinearLayoutManager(context) {
             // A focus search that falls off the end (moving focus into or out of the reply field while entries are
             // updating) makes the list view re-attach a view it is still animating, which crashes. Not needed here.
+            // No predictive animations: with a wrap_content list inside a capped card the list lays out twice per
+            // pass (measure, then layout) and the pre-layout pass of an insert re-attached a holder it still owned
+            // ("Called attach on a child which is not detached", QA r8). Entries change without item animations.
+            override fun supportsPredictiveItemAnimations() = false
             override fun onFocusSearchFailed(focused: View, focusDirection: Int, recycler: RecyclerView.Recycler, state: RecyclerView.State): View? = null
         }
         list.adapter = adapter
         list.overScrollMode = OVER_SCROLL_NEVER
-        (list.itemAnimator as? androidx.recyclerview.widget.DefaultItemAnimator)?.supportsChangeAnimations = false // entries update in place (progress, text)
-        list.itemAnimator?.apply { removeDuration = 160; moveDuration = 160; addDuration = 120 }
+        list.itemAnimator = null // see above: structural changes are applied at once (the card resizes, a swipe already slid the entry out)
         card.addView(list, LinearLayout.LayoutParams(-1, -2))
         addView(card, LayoutParams(-1, -2))
     }
@@ -130,6 +133,7 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
         if (entries.isEmpty()) { app = null; return }
         session++; replyKey = null
         adapter.submit(entries, animate = false)
+        list.stopScroll(); list.scrollToPosition(0) // a new session always starts at the top (also for another row of the same app)
         this.anchor = Rect(anchor)
         layoutCard()
         visibility = VISIBLE
@@ -203,6 +207,11 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
         val firstBefore = adapter.items.firstOrNull()?.n?.key
         adapter.submit(ordered, animate = true)
         if (atTop && ordered.firstOrNull()?.n?.key != firstBefore) list.post { if (app != null) list.scrollToPosition(0) }
+    }
+
+    /** Clock, 12/24-hour setting, language or minute changed: the times of the entries on screen are made again. */
+    fun refreshTimes() {
+        for (i in 0 until list.childCount) (list.getChildAt(i) as? PanelItemView)?.refreshTime()
     }
 
     // ------------------------------------------------------------------ actions (B06.5)
@@ -418,31 +427,34 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
             addView(progress, LayoutParams(-1, dpi(6f)).apply { topMargin = dpi(8f) })
             addView(actions, LayoutParams(-1, -2))
             addView(replyRow, LayoutParams(-1, -2))
+        }
 
-            ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
-                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
-                    super.onInitializeAccessibilityNodeInfo(host, info)
-                    val e = entry ?: return
-                    if (e.n.dismissable) {
-                        info.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat(
-                            AccessibilityNodeInfoCompat.ACTION_DISMISS, context.getString(R.string.a11y_notif_dismiss)))
-                        info.isDismissable = true
-                    }
-                    if (canChannelSettings(e)) info.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat(
-                        R.id.a11y_panel_channel, context.getString(R.string.notif_chooser_channel)))
-                    if (canSnooze(e)) info.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat(
-                        R.id.a11y_panel_snooze, context.getString(R.string.notif_chooser_snooze)))
-                }
-                override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
-                    val e = entry
-                    if (e != null) when (action) {
-                        R.id.a11y_panel_dismiss, AccessibilityNodeInfoCompat.ACTION_DISMISS -> { if (e.n.dismissable) onDismiss(); return true }
-                        R.id.a11y_panel_channel -> { channelSettings(e); return true }
-                        R.id.a11y_panel_snooze -> { snoozeChooser(e); return true }
-                    }
-                    return super.performAccessibilityAction(host, action, args)
-                }
-            })
+        // The entry's screen-reader actions live in the view's own overrides, not in a delegate: the list view installs
+        // (or wraps) its own item delegate only for views bound while a screen reader is on, which dropped ours when the
+        // service was turned on after the panel had been opened (QA r8). Overrides are used whatever delegate is set.
+        override fun onInitializeAccessibilityNodeInfo(info: android.view.accessibility.AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(info)
+            val e = entry ?: return
+            val c = AccessibilityNodeInfoCompat.wrap(info)
+            if (e.n.dismissable) {
+                c.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                    AccessibilityNodeInfoCompat.ACTION_DISMISS, context.getString(R.string.a11y_notif_dismiss)))
+                c.isDismissable = true
+            }
+            if (canChannelSettings(e)) c.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                R.id.a11y_panel_channel, context.getString(R.string.notif_chooser_channel)))
+            if (canSnooze(e)) c.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                R.id.a11y_panel_snooze, context.getString(R.string.notif_chooser_snooze)))
+        }
+
+        override fun performAccessibilityAction(action: Int, args: Bundle?): Boolean {
+            val e = entry
+            if (e != null) when (action) {
+                R.id.a11y_panel_dismiss, AccessibilityNodeInfoCompat.ACTION_DISMISS -> { if (e.n.dismissable) onDismiss(); return true }
+                R.id.a11y_panel_channel -> { channelSettings(e); return true }
+                R.id.a11y_panel_snooze -> { snoozeChooser(e); return true }
+            }
+            return super.performAccessibilityAction(action, args)
         }
 
         private fun updateSend() { send.alpha = if (edit.text.isNullOrBlank()) 0.4f else 1f }
@@ -452,6 +464,11 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
             val a = replyAction ?: return
             val t = edit.text.toString()
             if (sendReply(e, a, t)) edit.setText("") // memory only: gone once sent; kept when sending failed
+        }
+
+        fun refreshTime() {
+            val n = entry?.n ?: return
+            if (n.showWhen) time.text = RelativeTime.format(context, System.currentTimeMillis(), n.whenMs)
         }
 
         fun bind(e: PanelEntry) {

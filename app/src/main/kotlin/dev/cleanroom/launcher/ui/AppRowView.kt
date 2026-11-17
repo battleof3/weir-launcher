@@ -96,6 +96,7 @@ class AppRowView(
     private var emphasisAnim: ValueAnimator? = null
     private val indFill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val indStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+    private val indRing = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val indPath = android.graphics.Path()
     /** Arrival of new preview text after a change (0 -> 1): fades in and rises a little. */
     private var arrive = 1f
@@ -230,6 +231,15 @@ class AppRowView(
         val i = p.info
         if (!i.title.isNullOrBlank() && i.title != label) titleText = i.title
         if (i.showWhen) { timeText = RelativeTime.format(context, System.currentTimeMillis(), i.whenMs); timeW = timePaint.measureText(timeText) }
+    }
+
+    /** The clock moved, the minute changed, or the 12/24-hour setting or the language did: the time text is made again. */
+    fun refreshTime() {
+        val p = rp ?: return
+        if (p.indicator || p.masked || !p.info.showWhen) return
+        val old = timeText
+        prepareTexts()
+        if (timeText != old) { relayoutText(); invalidate() }
     }
 
     /** A row that is not an app (the launcher's own settings entry). */
@@ -380,9 +390,15 @@ class AppRowView(
         c.save()
         c.clipRect(rect)
         val accent = context.getColor(R.color.accent)
-        indFill.color = blend(0x40FFFFFF, accent, emphasis)
+        // Reads on light and dark wallpapers (QA r8): a dark translucent disc with a thin light ring and a white symbol
+        // before the commit point; the filled accent disc with a dark symbol after it (unchanged).
+        indFill.color = blend(0xB3101820.toInt(), accent, emphasis)
         indFill.alpha = (indFill.alpha * reveal).toInt()
         c.drawCircle(cx, cy, r, indFill)
+        indRing.color = 0xCCFFFFFF.toInt()
+        indRing.alpha = (indRing.alpha * reveal * (1f - emphasis)).toInt()
+        indRing.strokeWidth = dp(1.4f)
+        c.drawCircle(cx, cy, r, indRing)
         indStroke.color = blend(0xE6FFFFFF.toInt(), 0xFF10151A.toInt(), emphasis)
         indStroke.alpha = (indStroke.alpha * reveal).toInt()
         indStroke.strokeWidth = dp(2.2f) * (1f + 0.25f * emphasis)
@@ -468,9 +484,15 @@ class AppRowView(
         if (rp != null && rp?.masked != true) {
             if (expandShown && ev.actionMasked == MotionEvent.ACTION_DOWN && sx >= width - endInset - expandW && (endInset == 0 || sx < width - endInset)) {
                 expandDown = true; expandPressed = true; invalidate()
+                swipe.handle(ev) // a sideways swipe that starts on the chevron acts like one anywhere else on the row
                 return true
             }
             if (expandDown) {
+                if (swipe.handle(ev)) {
+                    if (expandPressed) { expandPressed = false; invalidate() }
+                    if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) expandDown = false
+                    return true
+                }
                 when (ev.actionMasked) {
                     MotionEvent.ACTION_UP -> {
                         val inside = sx >= width - endInset - expandW && (endInset == 0 || sx < width - endInset) && ev.y in 0f..height.toFloat()

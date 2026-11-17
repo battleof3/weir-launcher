@@ -182,6 +182,11 @@ data class Settings(
     companion object { const val TOP_HEIGHT_AUTO = -1 }
 }
 
+/** State logic of the one-time Home hint (06 §1.5): once the feature has been on, by whatever route, the hint never returns. */
+object NotifHint {
+    fun doneAfter(done: Boolean, notificationsOn: Boolean) = done || notificationsOn
+}
+
 class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispatcher) {
     private val prefs: SharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private val _state = MutableStateFlow<Settings?>(null)
@@ -260,6 +265,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
             .putInt(K_TOP_WIDGET_ID, n.topWidgetId)
             .putBoolean(K_HOME_SEARCH, n.homeOpensSearch)
             .putInt(K_SIZE, n.sizeStep)
+            .putBoolean(K_NOTIF_HINT, NotifHint.doneAfter(prefs.getBoolean(K_NOTIF_HINT, false), n.notificationsOn))
             .apply()
     }
 

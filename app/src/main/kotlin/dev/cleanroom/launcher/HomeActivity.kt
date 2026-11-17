@@ -13,6 +13,7 @@ import android.widget.LinearLayout
 import dev.cleanroom.launcher.notif.AppId
 import dev.cleanroom.launcher.notif.NotificationAccess
 import dev.cleanroom.launcher.notif.PreviewInfo
+import dev.cleanroom.launcher.ui.AppRowView
 import dev.cleanroom.launcher.ui.NotificationPanel
 import dev.cleanroom.launcher.ui.syncLayoutDirection
 import dev.cleanroom.launcher.ui.PreviewItemAnimator
@@ -136,7 +137,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private lateinit var topArea: TopArea
     private lateinit var hint: TextView
     private lateinit var listLayer: FrameLayout
-    private lateinit var listRv: RecyclerView
+    private lateinit var listRv: dev.cleanroom.launcher.ui.RowRecyclerView
     private lateinit var snack: dev.cleanroom.launcher.ui.HomeSnack
     private lateinit var listSkeleton: dev.cleanroom.launcher.ui.ListSkeleton
     private lateinit var scrubber: ScrubberView
@@ -260,11 +261,11 @@ class HomeActivity : ComponentActivity(), SearchHost {
         root = RootLayout(this)
 
         favAdapter = FavouritesAdapter(app.icons, callbacks) { previewFor(it, list = false) }.also { it.animatePreviews = { previewAnimNow } }
-        favs = RecyclerView(this).apply {
+        favs = dev.cleanroom.launcher.ui.RowRecyclerView(this).apply {
             defaultFocusHighlightEnabled = false // the platform focus highlight would veil the whole screen after key events
             layoutManager = LinearLayoutManager(context)
             adapter = favAdapter
-            clipToPadding = true // rows stay clear of the status bar and the navigation area
+            // rows stay clear of the status bar and the navigation area (vertical clip only, see RowRecyclerView)
             itemAnimator = PreviewItemAnimator(slide = true)
             favItemAnimator = itemAnimator
             itemAnimator = null // the first fill must not fade its rows in a second time; restored once Home is revealed
@@ -297,11 +298,10 @@ class HomeActivity : ComponentActivity(), SearchHost {
         root.addView(topScrim, FrameLayout.LayoutParams(-1, dpi(48f), Gravity.TOP))
 
         listAdapter = AppListAdapter(app.icons, callbacks, getDrawable(R.drawable.ic_settings)!!, "…") { previewFor(it, list = true) }.also { it.animatePreviews = { previewAnimNow } }
-        listRv = RecyclerView(this).apply {
+        listRv = dev.cleanroom.launcher.ui.RowRecyclerView(this).apply {
             defaultFocusHighlightEnabled = false // the platform focus highlight would veil the whole screen after key events
             layoutManager = LinearLayoutManager(context)
             adapter = listAdapter
-            clipToPadding = true
             itemAnimator = PreviewItemAnimator().apply { addDuration = 120; removeDuration = 120; moveDuration = 120 }
             addOnScrollListener(object : RecyclerView.OnScrollListener() {
                 override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) = updateHighlightFromScroll()
@@ -705,7 +705,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val sideL = l + sideReserve(true)
         val sideR = r + sideReserve(false)
         listRv.setPadding(sideL, bars.top, sideR, bars.bottom + listEndExtra)
-        listRv.clipToPadding = listEndExtra == 0
+        listRv.clipVertical = listEndExtra == 0
         listSkeleton.setPadding(sideL, bars.top, sideR, bars.bottom)
         listAdapter.endInset = endInsetFor(sideL, sideR)
         searchPanel.applyInsets(l, r, bars.top, bars.bottom, imeBottom)
@@ -1095,6 +1095,12 @@ class HomeActivity : ComponentActivity(), SearchHost {
         registerReceiver(screenReceiver, IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT) },
             Context.RECEIVER_NOT_EXPORTED)
         topArea.start()
+        registerReceiver(timeReceiver, IntentFilter().apply {
+            addAction(Intent.ACTION_TIME_TICK); addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED); addAction(Intent.ACTION_LOCALE_CHANGED)
+        }, Context.RECEIVER_NOT_EXPORTED)
+        contentResolver.registerContentObserver(android.provider.Settings.System.getUriFor(android.provider.Settings.System.TIME_12_24), false, timeObserver)
+        refreshTimes()
         favs.scrollToPosition(0) // whenever Home is shown again, favourites rest at the top so a swipe down opens search
     }
 
@@ -1153,6 +1159,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         sheet?.dismiss()
         notifPanel.close()
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) { }
+        try { unregisterReceiver(timeReceiver) } catch (_: Exception) { }
+        contentResolver.unregisterContentObserver(timeObserver)
         root.removeCallbacks(enableAnim); root.removeCallbacks(keyguardPoll)
         previewAnimOk = false
         if (awayFromHome) { // after launching something, coming back shows plain Home
@@ -1257,6 +1265,20 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     private val keyguardLocked get() = getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
+    /** Notification times ("now", "5m", clock time) follow the minute, the clock, the time zone, the language and the 12/24-hour setting (task 004 T23). */
+    private val timeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) = refreshTimes()
+    }
+    private val timeObserver = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) = refreshTimes()
+    }
+
+    private fun refreshTimes() {
+        if (!::favs.isInitialized) return
+        for (rv in listOf(favs, listRv)) for (i in 0 until rv.childCount) (rv.getChildAt(i) as? AppRowView)?.refreshTime()
+        notifPanel.refreshTimes()
+    }
+
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) = applyPreviews()
     }
@@ -1310,6 +1332,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     private fun updateHint() {
         if (!::notifHint.isInitialized) return
+        if (settingsLoaded && settings.notificationsOn && !app.settings.notifHintDone) app.settings.notifHintDone = true // data from before: on once = done
         val show = settingsLoaded && ready && !settings.notificationsOn && !app.settings.notifHintDone && !firstRunSession &&
             mode == Mode.HOME && !listShown && !reorderShown
         val was = notifHint.visibility == View.VISIBLE

@@ -22,6 +22,20 @@ object RelativeTime {
         }
     }
 
+    /** Skeleton for the locale's best time pattern: 24-hour or 12-hour (task 004 C1/T23). */
+    fun skeleton(is24: Boolean) = if (is24) "Hm" else "hm"
+
+    /** Renders [whenMs] with [pattern] in [locale] and [zone]. Pure, for tests. */
+    fun render(whenMs: Long, pattern: String, locale: java.util.Locale, zone: java.util.TimeZone): String =
+        java.text.SimpleDateFormat(pattern, locale).apply { timeZone = zone }.format(java.util.Date(whenMs))
+
+    /** Time of day by the system's 12/24-hour setting and the current locale, read afresh on every call. */
+    fun clock(context: Context, whenMs: Long): String {
+        val locale = context.resources.configuration.locales[0]
+        val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton(android.text.format.DateFormat.is24HourFormat(context)))
+        return render(whenMs, pattern, locale, java.util.TimeZone.getDefault())
+    }
+
     fun format(context: Context, now: Long, whenMs: Long): String {
         val cal = java.util.Calendar.getInstance().apply {
             timeInMillis = now
@@ -33,7 +47,7 @@ object RelativeTime {
         return when (kind(now, whenMs, start)) {
             Kind.NOW -> context.getString(R.string.notif_time_now)
             Kind.MINUTES -> context.getString(R.string.notif_time_min, d / 60)
-            Kind.CLOCK -> android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(whenMs))
+            Kind.CLOCK -> clock(context, whenMs)
             Kind.DAYS -> context.getString(R.string.notif_time_days, ((start - whenMs).coerceAtLeast(0) / 86_400_000L) + 1)
         }
     }
