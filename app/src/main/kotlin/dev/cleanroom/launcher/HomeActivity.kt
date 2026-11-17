@@ -354,7 +354,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         root.addView(notifPanel, FrameLayout.LayoutParams(-1, -1))
 
         notifHint = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+            orientation = LinearLayout.HORIZONTAL; isClickable = true // touches on the card never reach a row behind it
             gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
             background = GradientDrawable().apply { setColor(0xE6262B32.toInt()); cornerRadius = dp(16f) }
@@ -379,6 +379,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             }, LinearLayout.LayoutParams(dpi(48f), dpi(48f)))
         }
         homeLayer.addView(notifHint, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+        notifHint.addOnLayoutChangeListener { _, _, t, _, b, _, ot, _, ob -> if (b - t != ob - ot && notifHint.visibility == View.VISIBLE) layoutFavs() }
 
         root.enabled = { mode == Mode.HOME && !listShown && !reorderShown && ready && !dot.overlayOpen && !notifPanel.isOpen }
         root.inStrip = { x, y -> dot.hits(x, y) || (scrubber.visibility == View.VISIBLE && scrubber.hits(x - scrubber.left, y - scrubber.top)) }
@@ -697,15 +698,18 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val startY = usableTop + 0.40f * (usableBottom - usableTop)
         val content = favAdapter.contentHeight(this)
         val below = usableBottom - startY
-        val padTop = if (content <= below) startY else max(usableTop.toFloat(), startY - (content - below))
+        // While the notification hint card is shown, the favourites' scroll area starts below it: no row lies under the card.
+        val cardBottom = if (notifHint.visibility == View.VISIBLE) bars.top + dpi(12f) + (if (notifHint.height > 0) notifHint.height else dpi(64f)) + dpi(8f) else usableTop
+        val padTop = if (content <= below) startY else max(max(usableTop, cardBottom).toFloat(), startY - (content - below))
         favPadAnim?.cancel()
+        val atTop = !favs.canScrollVertically(-1)
         if (animate && favs.paddingTop != padTop.toInt() && favs.isAttachedToWindow) {
             favPadAnim = ValueAnimator.ofInt(favs.paddingTop, padTop.toInt()).apply {
                 duration = 160
-                addUpdateListener { favs.setPadding(sideL, it.animatedValue as Int, sideR, bars.bottom) }
+                addUpdateListener { favs.setPadding(sideL, it.animatedValue as Int, sideR, bars.bottom); if (atTop) favs.scrollToPosition(0) }
                 start()
             }
-        } else favs.setPadding(sideL, padTop.toInt(), sideR, bars.bottom)
+        } else { favs.setPadding(sideL, padTop.toInt(), sideR, bars.bottom); if (atTop) favs.scrollToPosition(0) }
         val hintRtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
         hint.setPadding(sideL + dpi(if (hintRtl) 16f else 28f), 0, sideR + dpi(if (hintRtl) 28f else 16f), 0)
         hint.translationY = startY
@@ -1219,7 +1223,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (!::notifHint.isInitialized) return
         val show = settingsLoaded && ready && !settings.notificationsOn && !app.settings.notifHintDone && !firstRunSession &&
             mode == Mode.HOME && !listShown && !reorderShown
+        val was = notifHint.visibility == View.VISIBLE
         notifHint.visibility = if (show) View.VISIBLE else View.GONE
+        if (was != show) layoutFavs(animate = homeLayer.isShown)
     }
 
     private fun openPanel(e: AppEntry, v: View) {
