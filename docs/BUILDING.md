@@ -55,3 +55,30 @@ no launcher-icon entry of its own: it is started by the Home button, or with
 Every module (launcher, `:samples`, `:notifier`) and every build type is signed with the committed throwaway
 development key `keystore/debug.keystore` (password `android`, alias `androiddebugkey`). It is not a secret and not a
 release key; it only makes each new APK install over the previous one (`adb install -r`).
+
+## Test helpers
+
+* `:samples` builds tiny labelled apps (`gradle :samples:assembleDebug`) so the app list and strip look realistic.
+* `:notifier` is the debug test helper (notification scenarios, test widgets and, since task 005, a local test calendar;
+  see its `CmdReceiver.kt` for the commands).
+* `:a11yprobe` is a debug accessibility-service probe.
+
+### Weather stand-in (task 005 B4, debug builds only)
+
+The weather feature talks to Open-Meteo (forecast, geocoding) and MET Norway. Debug builds can be pointed at a local
+stand-in instead; release builds always use the real services.
+
+```
+python3 tools/weather-standin.py --port 8765 --log /tmp/standin.jsonl &      # on the host
+adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es base http://10.0.2.2:8765
+# shorter durations for tests: refresh interval, fresh (normal look) and hide times in ms
+adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --el refresh_ms 60000 --el fresh_ms 30000 --el hide_ms 90000
+adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --ez reset true   # back to the real services and durations
+```
+
+The stand-in logs every request (JSON lines) and can make each service fail or hang separately:
+`/_control?service=openmeteo|geo|metno&mode=ok|fail|block|refuse|empty`, `/_log`, `/_reset` (see the script's header).
+Debug builds also log each request in logcat under the tag `WeirNet`.
+
+The User-Agent sent to the weather services names the app and the project's address, taken from the Gradle property
+`projectUrl` (`./gradlew assembleRelease -PprojectUrl=https://...`); the default is a placeholder.
