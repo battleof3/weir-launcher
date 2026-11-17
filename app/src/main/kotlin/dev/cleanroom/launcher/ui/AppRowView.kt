@@ -357,6 +357,7 @@ class AppRowView(
     private var downX = 0f
     private var downY = 0f
     private var dragged = false
+    private var sawMove = false
 
     /**
      * Task 004 D1: in the space beside the moving row, the symbol for what releasing would do: a cross for dismissing,
@@ -451,8 +452,10 @@ class AppRowView(
     override fun onTouchEvent(ev: MotionEvent): Boolean {
         // A touch that travels beyond the slop in any direction is a drag, never a tap or long press (spec 01 §5).
         when (ev.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { downX = ev.x; downY = ev.y; dragged = false }
-            MotionEvent.ACTION_MOVE -> if (!dragged && (abs(ev.x - downX) > slop || abs(ev.y - downY) > slop) && !handle && rp == null) {
+            MotionEvent.ACTION_DOWN -> { downX = ev.x; downY = ev.y; dragged = false; sawMove = false }
+            // A busy main thread can deliver DOWN and then UP far away with no MOVE between: that is a swipe, not a tap (round 8).
+            MotionEvent.ACTION_UP -> if (!sawMove && !handle && (abs(ev.x - downX) > slop || abs(ev.y - downY) > slop)) ev.action = MotionEvent.ACTION_CANCEL
+            MotionEvent.ACTION_MOVE -> if (!dragged.also { sawMove = true } && (abs(ev.x - downX) > slop || abs(ev.y - downY) > slop) && !handle && rp == null) {
                 dragged = true
                 val c = MotionEvent.obtain(ev); c.action = MotionEvent.ACTION_CANCEL
                 super.onTouchEvent(c); c.recycle()

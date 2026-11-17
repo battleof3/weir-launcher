@@ -121,7 +121,13 @@ class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayo
         items.clear(); items.addAll(favourites)
         highlight = highlightKey
         adapter.notifyDataSetChanged()
-        highlightKey?.let { k -> items.indexOfFirst { it.key == k }.takeIf { it >= 0 }?.let { list.scrollToPosition(it) } }
+        // Opens at the top (the favourites above the chosen one are not hidden). Only when the chosen row would be off screen
+        // it is brought in with three and a half rows above it, so the ones before it are visibly there and the list is plainly scrollable.
+        val idx = highlightKey?.let { k -> items.indexOfFirst { it.key == k } } ?: -1
+        val lm = list.layoutManager as LinearLayoutManager
+        val rowPx = sdpi(56f).toFloat()
+        val visibleRows = (resources.displayMetrics.heightPixels * 0.8f / rowPx).toInt()
+        if (idx >= visibleRows - 1) lm.scrollToPositionWithOffset(idx, (rowPx * 3.5f).toInt()) else lm.scrollToPositionWithOffset(0, 0)
     }
 
     fun applyInsets(l: Int, t: Int, r: Int, b: Int) {

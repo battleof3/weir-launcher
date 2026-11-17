@@ -64,6 +64,16 @@ class RootLayout(context: Context) : FrameLayout(context) {
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                // A busy main thread can hand over DOWN and UP with no MOVE between: the travel decides (round 8).
+                if (tracking && e.actionMasked == MotionEvent.ACTION_UP) {
+                    val dy = e.y - downY; val dx = e.x - downX
+                    val dir = if (dy > 0) 1 else -1
+                    if (abs(dy) > height / 8f && abs(dy) >= abs(dx) * 1.2f && allowed(dir)) {
+                        tracking = false; tracker?.recycle(); tracker = null
+                        onSwipe(dir)
+                        return true
+                    }
+                }
                 tracking = false
                 tracker?.recycle(); tracker = null
             }

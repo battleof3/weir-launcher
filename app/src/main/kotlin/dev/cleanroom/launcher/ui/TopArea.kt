@@ -17,10 +17,39 @@ import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.TextClock
+import android.widget.TextView
+import android.content.res.Resources
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings as SysSettings
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.RelativeSizeSpan
+import android.util.TypedValue
+import java.text.SimpleDateFormat
+import java.util.Date
 import dev.cleanroom.launcher.data.Settings
 import dev.cleanroom.launcher.data.TopContent
 import java.util.Locale
+
+/** One-line text at [maxSp] that shrinks (down to [minSp]) until it fits the width it is given; its height follows the final size. */
+class FitTextView(context: Context) : TextView(context) {
+    var maxSp = 56f
+    var minSp = 24f
+    override fun onMeasure(wSpec: Int, hSpec: Int) {
+        val avail = MeasureSpec.getSize(wSpec) - paddingLeft - paddingRight
+        var sp = maxSp
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+        if (avail > 0 && MeasureSpec.getMode(wSpec) != MeasureSpec.UNSPECIFIED) {
+            repeat(3) {
+                val w = paint.measureText(text, 0, text.length)
+                if (w > avail && sp > minSp) { sp = maxOf(minSp, sp * avail / w * 0.99f); setTextSize(TypedValue.COMPLEX_UNIT_SP, sp) }
+            }
+        }
+        super.onMeasure(wSpec, hSpec)
+    }
+}
 
 /** The app widget host shared by Home (shows the widget) and settings (allocates, binds and configures it). */
 object TopWidgets {
@@ -39,8 +68,8 @@ object TopWidgets {
  * Task 004 B4: the area above Home's favourites. Holds nothing, the clock and date, or one app widget.
  * The height is decided by the host (Home): [autoHeight] says what the content needs.
  *
- * Clock and date use [TextClock], which follows the system's 12/24-hour setting, time zone and clock changes by itself;
- * the patterns come from the locale (language and region) and are set again when the configuration changes.
+ * Clock and date are plain TextViews refreshed by [refreshClock]: on every minute, on Home's resume and at once when the
+ * 12/24-hour setting, the locale, the time zone or the time change; the patterns come from the locale (language and region).
  * Widget: bound through [TopWidgets]; shown only while the platform still knows the widget id and its provider's app.
  * If it cannot be shown the area behaves as "nothing" (the setting keeps "widget").
  */
@@ -57,8 +86,8 @@ class TopArea(context: Context) : FrameLayout(context) {
     private var widgetId = -1
     private var widgetProvider = ""
     private var clock: LinearLayout? = null
-    private var timeView: TextClock? = null
-    private var dateView: TextClock? = null
+    private var timeView: TextView? = null
+    private var dateView: TextView? = null
     private var widgetView: AppWidgetHostView? = null
     private var listening = false
     private val host = object : AppWidgetHost(context.applicationContext, TopWidgets.HOST_ID) {
@@ -93,7 +122,7 @@ class TopArea(context: Context) : FrameLayout(context) {
             TopContent.CLOCK -> buildClock()
             TopContent.WIDGET -> rebuildWidget()
         }
-        updateListening()
+        updateListening(); updateClockLive()
         return true
     }
 
@@ -105,38 +134,106 @@ class TopArea(context: Context) : FrameLayout(context) {
             setPaddingRelative(dpi(50f), dpi(8f), dpi(16f), dpi(8f)) // the favourites' icon column
             gravity = Gravity.START
         }
-        val t = TextClock(context).apply {
-            textSize = 56f; setTextColor(Color.WHITE); typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+        // Time on ONE line in every language and format: the text shrinks to the width (autosize) and the day period
+        // ("AM", "לפנה״צ", any length) is a smaller span. Plain TextViews, updated by this class (see [refreshClock]).
+        val t = FitTextView(context).apply {
+            setTextColor(Color.WHITE); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             includeFontPadding = false
-            setShadowLayer(dp(6f), 0f, dp(1f), 0xCC000000.toInt())
+            maxLines = 1; setHorizontallyScrolling(false)
+            setShadowLayer(dp(8f), 0f, dp(1f), 0xE6000000.toInt())
             setOnClickListener { open(Intent(AlarmClock.ACTION_SHOW_ALARMS), this) }
             setOnLongClickListener { onLongPress(); true }
         }
-        val d = TextClock(context).apply {
-            textSize = 18f; setTextColor(0xF2FFFFFF.toInt())
-            setShadowLayer(dp(4f), 0f, dp(1f), 0xCC000000.toInt())
+        val d = TextView(context).apply {
+            textSize = DATE_SP; setTextColor(Color.WHITE); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+            setShadowLayer(dp(6f), 0f, dp(1f), 0xE6000000.toInt())
             setOnClickListener { open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), this) }
             setOnLongClickListener { onLongPress(); true }
         }
-        col.addView(t, LinearLayout.LayoutParams(-2, -2))
-        col.addView(d, LinearLayout.LayoutParams(-2, -2))
+        col.addView(t, LinearLayout.LayoutParams(-1, -2))
+        col.addView(d, LinearLayout.LayoutParams(-1, -2))
         clock = col; timeView = t; dateView = d
         applyFormats()
         addView(col, LayoutParams(-1, -2, Gravity.TOP))
     }
 
-    /** Patterns by the system language and region; the 12/24-hour choice is the system's (TextClock reads it live). */
-    fun applyFormats() {
+    /** Text of the time: pattern by locale and the system's 12/24-hour choice; the day period is a smaller span. */
+    private fun timeText(now: Date, loc: Locale, is24: Boolean): CharSequence {
+        val pattern = DateFormat.getBestDateTimePattern(loc, if (is24) "Hm" else "hm")
+        val full = SimpleDateFormat(pattern, loc).format(now)
+        val sb = SpannableStringBuilder(full)
+        if (!is24) {
+            val ap = SimpleDateFormat("a", loc).format(now)
+            val i = if (ap.isEmpty()) -1 else full.indexOf(ap)
+            if (i >= 0) sb.setSpan(RelativeSizeSpan(DAY_PERIOD_SCALE), i, i + ap.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        return sb
+    }
+
+    /** Sets time and date from the system clock now (12/24-hour setting, locale, time zone are read here, never cached). */
+    fun refreshClock() {
+        val t = timeView ?: return
+        val d = dateView ?: return
         val loc = context.resources.configuration.locales[0] ?: Locale.getDefault()
-        timeView?.apply {
-            format12Hour = DateFormat.getBestDateTimePattern(loc, "hm")
-            format24Hour = DateFormat.getBestDateTimePattern(loc, "Hm")
+        val now = Date()
+        val tx = timeText(now, loc, DateFormat.is24HourFormat(context))
+        val dx = SimpleDateFormat(DateFormat.getBestDateTimePattern(loc, "EEEMMMMd"), loc).format(now)
+        var changed = false
+        if (t.text.toString() != tx.toString()) { t.text = tx; changed = true }
+        if (d.text.toString() != dx) { d.text = dx; changed = true }
+        if (changed) { clock?.requestLayout(); post { onContentChanged() } }
+        tickHandler.removeCallbacks(tick)
+        if (listening && content == TopContent.CLOCK) tickHandler.postDelayed(tick, 60_000L - now.time % 60_000L + 50)
+    }
+
+    private val tickHandler = Handler(Looper.getMainLooper())
+    private val tick = Runnable { refreshClock() }
+
+    /** Patterns by the system language and region: the clock text is rebuilt. */
+    fun applyFormats() { refreshClock() }
+
+    /**
+     * Fits the clock to the height the area has: scaled down (never cropped) between [MIN_SCALE] and 1; the host never
+     * gives the clock less than [minHeight].
+     */
+    fun fit(h: Int) {
+        val col = clock ?: return
+        val nat = naturalClockHeight
+        val k = if (nat <= 0) 1f else (h.toFloat() / nat).coerceIn(MIN_SCALE, 1f)
+        col.pivotY = 0f
+        col.pivotX = if (layoutDirection == LAYOUT_DIRECTION_RTL) (width - col.paddingStart).toFloat() else col.paddingStart.toFloat() // the text keeps its start edge
+        col.scaleX = k; col.scaleY = k
+    }
+    private var naturalClockHeight = 0
+
+    /** The least height that shows the clock whole (at the smallest scale); 0 when there is no clock. */
+    fun minHeight(widthPx: Int): Int = if (content == TopContent.CLOCK) (autoHeight(widthPx) * MIN_SCALE).toInt() else 0
+
+    // ---- live updates of the clock: the 12/24-hour setting, locale, zone and time changes arrive at once
+    private val clockReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) { refreshClock() }
+    }
+    private val formatObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) { refreshClock() }
+    }
+    private var clockLive = false
+    private fun updateClockLive() {
+        val want = listening && content == TopContent.CLOCK
+        if (want && !clockLive) {
+            clockLive = true
+            context.registerReceiver(clockReceiver, IntentFilter().apply {
+                addAction(Intent.ACTION_TIME_TICK); addAction(Intent.ACTION_TIME_CHANGED)
+                addAction(Intent.ACTION_TIMEZONE_CHANGED); addAction(Intent.ACTION_LOCALE_CHANGED)
+            })
+            context.contentResolver.registerContentObserver(SysSettings.System.getUriFor(SysSettings.System.TIME_12_24), false, formatObserver)
+            refreshClock()
+        } else if (!want && clockLive) {
+            clockLive = false
+            try { context.unregisterReceiver(clockReceiver) } catch (e: Exception) { }
+            context.contentResolver.unregisterContentObserver(formatObserver)
+            tickHandler.removeCallbacks(tick)
         }
-        dateView?.apply {
-            val p = DateFormat.getBestDateTimePattern(loc, "EEEMMMMd")
-            format12Hour = p; format24Hour = p
-        }
-        timeView?.requestLayout()
     }
 
     private fun open(i: Intent, from: View) {
@@ -166,13 +263,26 @@ class TopArea(context: Context) : FrameLayout(context) {
         TopContent.NOTHING -> 0
         TopContent.CLOCK -> clock?.let {
             it.measure(MeasureSpec.makeMeasureSpec(widthPx.coerceAtLeast(1), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            naturalClockHeight = it.measuredHeight
             it.measuredHeight
         } ?: 0
         TopContent.WIDGET -> TopWidgets.info(context, widgetId)?.takeIf { widgetView != null }?.let { it.minHeight.coerceAtLeast(it.minResizeHeight) } ?: 0
     }
 
+    /** The clock keeps its natural height whatever height the area has (it is scaled, see [fit]); the widget fills the area. */
+    override fun onMeasure(wSpec: Int, hSpec: Int) {
+        val w = MeasureSpec.getSize(wSpec); val h = MeasureSpec.getSize(hSpec)
+        setMeasuredDimension(w, h)
+        for (i in 0 until childCount) {
+            val c = getChildAt(i)
+            if (c === clock) c.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            else c.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY))
+        }
+    }
+
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         super.onSizeChanged(w, h, ow, oh)
+        if (clock != null && h > 0) fit(h)
         val hv = widgetView ?: return
         if (w <= 0 || h <= 0) return
         val d = resources.displayMetrics.density
@@ -184,14 +294,14 @@ class TopArea(context: Context) : FrameLayout(context) {
 
     /** Home's onStart / onStop: the host receives widget updates only while the launcher is visible. */
     fun start() {
-        listening = true; updateListening()
+        listening = true; updateListening(); updateClockLive()
         if (content == TopContent.WIDGET && (widgetView == null || TopWidgets.info(context, widgetId) == null)) {
             val before = widgetView != null
             rebuildWidget()
             if (before != (widgetView != null)) onContentChanged()
         }
     }
-    fun stop() { listening = false; updateListening() }
+    fun stop() { listening = false; updateListening(); updateClockLive() }
 
     private fun updateListening() {
         val want = listening && content == TopContent.WIDGET
@@ -209,6 +319,16 @@ class TopArea(context: Context) : FrameLayout(context) {
             try { host.stopListening() } catch (e: Exception) { }
             if (receiverOn) { receiverOn = false; try { context.unregisterReceiver(packageReceiver) } catch (e: Exception) { } }
         }
+    }
+
+    companion object {
+        const val CLOCK_SP = 56
+        const val CLOCK_MIN_SP = 24
+        const val DATE_SP = 18f
+        /** The day period ("AM", "לפנה״צ") next to the digits. */
+        const val DAY_PERIOD_SCALE = 0.4f
+        /** The clock never shrinks below half its size to fit a small area. */
+        const val MIN_SCALE = 0.5f
     }
 
     override fun onDetachedFromWindow() { stop(); super.onDetachedFromWindow() }
