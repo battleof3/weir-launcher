@@ -56,7 +56,7 @@ class AppRepository(
     var onPackageTouched: ((String) -> Unit)? = null
 
     /** Called on the IO thread after each reload, with the entries, the profiles read successfully and the time (spec 05 §10). */
-    var onReconciled: ((List<AppEntry>, Set<Long>, Long) -> Unit)? = null
+    var onReconciled: ((List<AppEntry>, Set<Long>, Long, Set<Long>) -> Unit)? = null
 
     /** Platform activity record for an entry (icon layers for the dot button). */
     fun infoFor(key: EntryKey): LauncherActivityInfo? = infos[key]
@@ -161,7 +161,7 @@ class AppRepository(
         dev.cleanroom.launcher.Perf.span("normalize", System.nanoTime() - normNs)
         val tr = System.nanoTime()
         favourites.reconcile(all, okSerials, System.currentTimeMillis()) { pkg, serial -> packageGone(pkg, serial) }
-        onReconciled?.invoke(all, okSerials, System.currentTimeMillis())
+        onReconciled?.invoke(all, okSerials, System.currentTimeMillis(), current)
         dev.cleanroom.launcher.Perf.span("reconcile", tr)
         val pkgs = synchronized(touchedPkgs) { touchedPkgs.toList().also { touchedPkgs.clear() } }
         scope.launch { // main thread: evict stale icons, then publish

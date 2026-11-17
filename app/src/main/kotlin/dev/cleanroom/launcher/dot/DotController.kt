@@ -154,7 +154,7 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
         button.layoutParams = lp
         picker.setInsets(bars.left, bars.top, bars.right, bars.bottom)
         menu.setInsets(bars.bottom, margin + button.touchSize + ctx.dpi(8f))
-        chooser.setInsets(bars.bottom)
+        chooser.setInsets(bars.bottom, margin + button.touchSize + ctx.dpi(8f))
         snack.setInsets(bars.bottom + margin + button.touchSize + ctx.dpi(8f), bars.left + ctx.dpi(16f), bars.right + ctx.dpi(84f))
     }
 
@@ -348,6 +348,7 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
 
     /** First assignment of the lock action: say what the access is for and offer the system screen (A05.5). */
     private fun askLockAccess() {
+        picker.hideKeyboard() // typed in the search field: the dialog must not open over the keyboard
         android.app.AlertDialog.Builder(ctx)
             .setTitle(R.string.dot_lock_dialog_title)
             .setMessage(R.string.dot_lock_dialog_message)

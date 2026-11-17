@@ -17,7 +17,7 @@ import dev.cleanroom.launcher.ui.dpi
 /** A short message above the button's corner, with an optional action (for example "Open settings"). It never blocks touches elsewhere. */
 @SuppressLint("ViewConstructor")
 class DotSnack(context: Context) : LinearLayout(context) {
-    private val text = TextView(context).apply { textSize = 14f; setTextColor(Color.WHITE) }
+    private val text = TextView(context).apply { textSize = 14f; setTextColor(Color.WHITE); textDirection = View.TEXT_DIRECTION_LOCALE }
     private val action = Button(context, null, android.R.attr.borderlessButtonStyle).apply {
         minWidth = 0; minimumWidth = 0; setTextColor(context.getColor(dev.cleanroom.launcher.R.color.accent))
     }
@@ -27,7 +27,7 @@ class DotSnack(context: Context) : LinearLayout(context) {
         orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
         visibility = View.GONE
         background = GradientDrawable().apply { setColor(0xF2262B32.toInt()); cornerRadius = context.dp(16f) }
-        setPadding(dpi(16f), dpi(4f), dpi(8f), dpi(4f))
+        setPaddingRelative(dpi(16f), dpi(4f), dpi(8f), dpi(4f))
         elevation = dp(8f)
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         addView(text, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))

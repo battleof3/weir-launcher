@@ -79,6 +79,34 @@ class DotLogicTest {
         val m = mapOf(Gesture.TAP to DotAssignment(DotAction.Builtin("launch_camera")))
         assertEquals(m, DotLogic.reconcile(m, emptyList(), ok, 1L, packageGone = { _, _ -> true }))
     }
+
+    @Test fun assignmentOfRemovedProfileIsClearedAtOnce() {
+        val m = mapOf(
+            Gesture.TAP to DotAssignment(app(a)), Gesture.SWIPE_RIGHT to DotAssignment(app(aWork)),
+            Gesture.SWIPE_UP to DotAssignment(DotAction.Shortcut(a.packageName, "s", 10L)),
+            Gesture.SWIPE_DOWN to DotAssignment(DotAction.Builtin(DotAction.Builtin.WORK_PROFILE)),
+        )
+        val r = DotLogic.reconcile(m, listOf(a), setOf(0L), 5L, existing = setOf(0L))
+        assertEquals(setOf(Gesture.TAP, Gesture.SWIPE_DOWN), r.keys)
+    }
+
+    @Test fun recreatedProfileWithNewSerialDoesNotRevive() {
+        val m = mapOf(Gesture.SWIPE_RIGHT to DotAssignment(app(aWork)))
+        val cleared = DotLogic.reconcile(m, listOf(a), setOf(0L), 5L, existing = setOf(0L))
+        val aWork11 = entry("Alpha", comp = a.key.component, work = true, serial = 11L)
+        assertEquals(0, DotLogic.reconcile(cleared, listOf(a, aWork11), setOf(0L, 11L), 6L, existing = setOf(0L, 11L)).size)
+    }
+
+    @Test fun unknownProfileListClearsNothing() {
+        val m = mapOf(Gesture.SWIPE_RIGHT to DotAssignment(app(aWork)))
+        assertEquals(m, DotLogic.reconcile(m, listOf(a), setOf(0L), 5L, existing = null))
+    }
+
+    @Test fun profileExistsButAppNotInstalledInItIsClearedButUnavailableKept() {
+        val m = mapOf(Gesture.SWIPE_RIGHT to DotAssignment(app(aWork)))
+        assertEquals(0, DotLogic.reconcile(m, listOf(a), ok, 5L, existing = ok, packageGone = { _, _ -> true }).size)
+        assertEquals(5L, DotLogic.reconcile(m, listOf(a), ok, 5L, existing = ok)[Gesture.SWIPE_RIGHT]!!.missingSince)
+    }
 }
 
 class TorchStateTest {

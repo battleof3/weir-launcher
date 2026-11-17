@@ -122,7 +122,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val bar = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(dpi(4f), dpi(4f), dpi(16f), dpi(4f))
+            setPaddingRelative(dpi(4f), dpi(4f), dpi(16f), dpi(4f))
         }
         back.apply {
             setImageResource(R.drawable.ic_arrow_back)
@@ -131,7 +131,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
             setOnClickListener { onBack() }
         }
         bar.addView(back, LinearLayout.LayoutParams(dpi(48f), dpi(48f)))
-        title.apply { textSize = 20f; setTextColor(Color.WHITE); maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(dpi(8f), 0, 0, 0) }
+        title.apply { textSize = 20f; setTextColor(Color.WHITE); maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPaddingRelative(dpi(8f), 0, 0, 0); textDirection = View.TEXT_DIRECTION_LOCALE }
         bar.addView(title)
         col.addView(bar)
         field.apply {
@@ -141,7 +141,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
             background = GradientDrawable().apply { setColor(0x33FFFFFF); cornerRadius = context.dp(24f) }
-            setPadding(dpi(20f), 0, dpi(20f), 0)
+            setPadding(dpi(20f), 0, dpi(20f), 0); gravity = Gravity.CENTER_VERTICAL or Gravity.START; textAlignment = View.TEXT_ALIGNMENT_VIEW_START
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
@@ -191,7 +191,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
 
     fun updateApps(ordered: List<AppEntry>) { if (isOpen) { apps = ordered; rebuild() } }
 
-    private fun hideKeyboard() {
+    fun hideKeyboard() {
         context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(windowToken, 0)
         field.clearFocus()
     }
@@ -314,15 +314,15 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
             val v = when (viewType) {
                 0 -> TextView(context).apply {
-                    textSize = 13f; setTextColor(context.getColor(R.color.accent)); isAllCaps = true
+                    textSize = 13f; setTextColor(context.getColor(R.color.accent)); isAllCaps = true; textDirection = View.TEXT_DIRECTION_LOCALE
                     setPadding(dpi(24f), dpi(16f), dpi(24f), dpi(4f))
                 }
                 1 -> TextView(context).apply {
                     textSize = 13f; setTextColor(context.getColor(R.color.on_surface_dim))
-                    setPadding(dpi(88f), dpi(4f), dpi(24f), dpi(8f))
+                    setPaddingRelative(dpi(88f), dpi(4f), dpi(24f), dpi(8f)); textDirection = View.TEXT_DIRECTION_LOCALE
                 }
                 3 -> TextView(context).apply {
-                    textSize = 14f; setTextColor(Color.WHITE); setText(R.string.dot_picker_tip)
+                    textSize = 14f; setTextColor(Color.WHITE); setText(R.string.dot_picker_tip); textDirection = View.TEXT_DIRECTION_LOCALE
                     setPadding(dpi(24f), dpi(12f), dpi(24f), dpi(12f))
                     background = GradientDrawable().apply { setColor(0x1FFFFFFF); cornerRadius = context.dp(12f) }
                 }
@@ -383,9 +383,9 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
             minimumHeight = dpi(56f)
             setBackgroundResource(android.R.drawable.list_selector_background)
             addView(icon, LayoutParams(dpi(36f), dpi(36f)))
-            name.apply { textSize = 16f; setTextColor(Color.WHITE); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-            subText.apply { textSize = 12f; setTextColor(context.getColor(R.color.on_surface_dim)); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-            val names = LinearLayout(context).apply { orientation = VERTICAL; setPadding(dpi(16f), 0, dpi(8f), 0); addView(name); addView(subText) }
+            name.apply { textDirection = View.TEXT_DIRECTION_LOCALE; textSize = 16f; setTextColor(Color.WHITE); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+            subText.apply { textDirection = View.TEXT_DIRECTION_LOCALE; textSize = 12f; setTextColor(context.getColor(R.color.on_surface_dim)); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+            val names = LinearLayout(context).apply { orientation = VERTICAL; setPaddingRelative(dpi(16f), 0, dpi(8f), 0); addView(name); addView(subText) }
             addView(names, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             mark.apply { textSize = 12f; setTextColor(context.getColor(R.color.accent)); setText(R.string.dot_picker_current) }
             addView(mark)
@@ -402,7 +402,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
             isExpanded: Boolean = false, onExpand: (() -> Unit)? = null, spokenLabel: String = label, sub: String? = null, onClick: () -> Unit,
         ) {
             subText.text = sub; subText.visibility = if (sub == null) View.GONE else View.VISIBLE
-            setPadding(dpi(24f) + indent, dpi(4f), dpi(8f), dpi(4f))
+            setPaddingRelative(dpi(24f) + indent, dpi(4f), dpi(8f), dpi(4f))
             if (bmp != null) { icon.setImageBitmap(bmp); icon.clearColorFilter(); icon.setPadding(0, 0, 0, 0) }
             else if (symbol != 0) { icon.setImageResource(symbol); icon.setColorFilter(Color.WHITE); icon.setPadding(dpi(6f), dpi(6f), dpi(6f), dpi(6f)) }
             else { icon.setImageDrawable(null) }
