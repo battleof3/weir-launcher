@@ -237,8 +237,11 @@ class AppRowView(
     }
     override fun onRtlPropertiesChanged(layoutDirection: Int) { relayoutText(); invalidate() }
 
+    private var builtRtl = false
+
     private fun relayoutText() {
         if (width == 0) return
+        builtRtl = rtl
         val p = rp
         val right = if (handle) handleW else if (p == null) dpi(12f) else if (p.split) dpi(12f) + endInset else expandW + endInset
         val avail = (width - textStart() - right).coerceAtLeast(0).toFloat()
@@ -251,9 +254,12 @@ class AppRowView(
             val lines = if (titleText != null) 1 else 2
             val shown = if (titleText != null) TextUtils.ellipsize(titleText, titlePaint, avail, TextUtils.TruncateAt.END) else null
             titleShown = shown
-            textLayout = StaticLayout.Builder.obtain(txt.replace('\n', ' '), 0, txt.replace('\n', ' ').length, textPaint, avail.toInt())
+            val flat = txt.replace('\n', ' ')
+            // Used for line breaking and ellipsis only; the lines are drawn by hand (see drawPreview) so that they
+            // start at the layout's start edge, whatever the direction of the text itself.
+            textLayout = StaticLayout.Builder.obtain(flat, 0, flat.length, textPaint, avail.toInt())
                 .setMaxLines(lines).setEllipsize(TextUtils.TruncateAt.END).setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                .setTextDirection(if (rtl) android.text.TextDirectionHeuristics.RTL else android.text.TextDirectionHeuristics.LTR).build()
+                .setTextDirection(android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR).build()
         }
         shownSubtitle = subtitle?.let { TextUtils.ellipsize(it, subPaint, avail, TextUtils.TruncateAt.END) }
     }
@@ -345,7 +351,16 @@ class AppRowView(
             y += dp(17f)
         }
         textLayout?.let { l ->
-            c.save(); c.translate(if (rtl) width - tx - availW else tx, y); l.draw(c); c.restore()
+            val oldAlign = textPaint.textAlign
+            textPaint.textAlign = if (rtl) Paint.Align.RIGHT else Paint.Align.LEFT
+            val x = mx(tx)
+            for (i in 0 until l.lineCount) {
+                val st = l.getLineStart(i)
+                val line: CharSequence = if (l.getEllipsisCount(i) > 0)
+                    l.text.subSequence(st, st + l.getEllipsisStart(i)).toString() + "\u2026" else l.text.subSequence(st, l.getLineEnd(i)).toString().trimEnd()
+                c.drawText(line, 0, line.length, x, y + l.getLineBaseline(i), textPaint)
+            }
+            textPaint.textAlign = oldAlign
         }
     }
 
