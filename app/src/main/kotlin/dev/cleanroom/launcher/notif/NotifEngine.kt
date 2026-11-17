@@ -91,6 +91,22 @@ data class PanelEntry(val n: NotifData, val grouped: Boolean)
 /** What a panel entry shows below its title (spec 06 §7 item 3, answer 004 item 3). */
 object PanelText {
     /**
+     * Spoken description of a panel entry: "title: text" plus the progress phrase, unless the text already says it
+     * (a title/text that contains the percentage, or the phrase itself) so that nothing is read twice.
+     */
+    fun speech(title: String?, text: String?, progressSpeech: String?, percent: Int?): String? {
+        val main = listOfNotNull(title, text).filter { it.isNotBlank() }.joinToString(": ").ifEmpty { null }
+        val alreadySaid = main != null && progressSpeech != null &&
+            (main.contains(progressSpeech, ignoreCase = true) || (percent != null && Regex("(^|\\D)$percent(\\D|$)").containsMatchIn(main)))
+        val parts = if (alreadySaid) listOfNotNull(main) else listOfNotNull(main, progressSpeech)
+        return parts.joinToString(", ").ifEmpty { null }
+    }
+
+    /** "Reply to <title>" for the reply button; just the action's own title if the notification has no title or that would repeat it. */
+    fun replySpeech(actionTitle: String, notifTitle: String?, format: String): String =
+        if (notifTitle.isNullOrBlank() || notifTitle.equals(actionTitle, true)) actionTitle else String.format(format, notifTitle)
+
+    /**
      * Normally the notification's own text. With [showLastMessages] (optional setting, off by default) a conversation
      * lists its last three messages, each with its sender. Ordering of entries is not affected by this.
      */

@@ -45,6 +45,7 @@ import dev.cleanroom.launcher.notif.NotificationStore
 import dev.cleanroom.launcher.notif.PanelEntry
 import dev.cleanroom.launcher.notif.PanelText
 import dev.cleanroom.launcher.notif.RelativeTime
+import dev.cleanroom.launcher.notif.stableOrder
 import kotlin.math.max
 import kotlin.math.min
 
@@ -178,7 +179,12 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
         val entries = store.panel(id)
         if (entries.isEmpty()) { close(); return }
         if (replyKey != null && entries.none { it.n.key == replyKey }) replyKey = null
-        adapter.submit(entries, animate = true)
+        // Stable order while open (round 6): entries keep their places when they update; new ones go after their §5 predecessor.
+        val atTop = !list.canScrollVertically(-1)
+        val ordered = stableOrder(adapter.items.map { it.n.key }, entries) { it.n.key }
+        val firstBefore = adapter.items.firstOrNull()?.n?.key
+        adapter.submit(ordered, animate = true)
+        if (atTop && ordered.firstOrNull()?.n?.key != firstBefore) list.scrollToPosition(0)
     }
 
     // ------------------------------------------------------------------ actions (B06.5)
@@ -387,8 +393,13 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
                 override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
                     super.onInitializeAccessibilityNodeInfo(host, info)
                     val e = entry ?: return
-                    if (e.n.dismissable) info.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat(
-                        R.id.a11y_panel_dismiss, context.getString(R.string.a11y_notif_dismiss)))
+                    if (e.n.dismissable) {
+                        info.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                            R.id.a11y_panel_dismiss, context.getString(R.string.a11y_notif_dismiss)))
+                        info.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                            AccessibilityNodeInfoCompat.ACTION_DISMISS, context.getString(R.string.a11y_notif_dismiss)))
+                        info.isDismissable = true
+                    }
                     if (canChannelSettings(e)) info.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat(
                         R.id.a11y_panel_channel, context.getString(R.string.notif_chooser_channel)))
                     if (canSnooze(e)) info.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat(
@@ -397,7 +408,7 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
                 override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
                     val e = entry
                     if (e != null) when (action) {
-                        R.id.a11y_panel_dismiss -> { if (e.n.dismissable) onDismiss(); return true }
+                        R.id.a11y_panel_dismiss, AccessibilityNodeInfoCompat.ACTION_DISMISS -> { if (e.n.dismissable) onDismiss(); return true }
                         R.id.a11y_panel_channel -> { channelSettings(e); return true }
                         R.id.a11y_panel_snooze -> { snoozeChooser(e); return true }
                     }
@@ -441,8 +452,8 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
                 n.progressIndeterminate -> context.getString(R.string.a11y_notif_progress_unknown)
                 else -> context.getString(R.string.a11y_notif_progress, (100L * n.progressValue / n.progressMax).toInt().coerceIn(0, 100))
             }
-            contentDescription = listOfNotNull(listOfNotNull(n.title, n.text).joinToString(": ").ifEmpty { null }, progressSpeech)
-                .joinToString(", ")
+            contentDescription = PanelText.speech(n.title, n.text, progressSpeech, if (n.progressIndeterminate) null else
+                (100L * n.progressValue / n.progressMax.coerceAtLeast(1)).toInt().coerceIn(0, 100))
 
             // Action buttons and the reply control (B06.5): rebuilt only when the set of actions changes.
             val sig = n.actions
@@ -477,7 +488,7 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
                 override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
                     super.onInitializeAccessibilityNodeInfo(host, info)
                     info.className = "android.widget.Button"
-                    if (a.reply) info.contentDescription = context.getString(R.string.a11y_notif_reply, a.title)
+                    if (a.reply) info.contentDescription = PanelText.replySpeech(a.title, entry?.n?.title ?: e.n.title, context.getString(R.string.a11y_notif_reply))
                 }
             })
         }
