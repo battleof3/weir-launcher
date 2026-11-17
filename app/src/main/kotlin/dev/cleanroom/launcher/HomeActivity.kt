@@ -105,6 +105,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private var mode = Mode.HOME
     private var listShown = false
     private var reorderShown = false
+    private var reorderHomeFade: ValueAnimator? = null
     private var reorderEntering = false // Home stays drawn (fading out) under the reorder screen while that fades in
     private var scrubbing = false
     private var awayFromHome = false
@@ -1197,8 +1198,18 @@ class HomeActivity : ComponentActivity(), SearchHost {
         Motion.slideFadeIn(reorderPanel, dpi(24f).toFloat()) // task 004 D2: the reorder screen rises and fades in
         if (Motion.enabled(this)) {
             reorderEntering = true
-            homeLayer.animate().cancel()
-            homeLayer.animate().alpha(0f).setDuration(Motion.ENTER).withEndAction { reorderEntering = false; homeLayer.alpha = 1f; updateScrubberVisibility() }.start()
+            reorderHomeFade?.cancel()
+            reorderHomeFade = ValueAnimator.ofFloat(1f, 0f).apply {
+                duration = Motion.ENTER
+                addUpdateListener { homeLayer.alpha = it.animatedValue as Float }
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(a: android.animation.Animator) {
+                        if (reorderHomeFade === a) reorderHomeFade = null
+                        reorderEntering = false; homeLayer.alpha = 1f; updateScrubberVisibility()
+                    }
+                })
+                start()
+            }
         }
         updateScrubberVisibility()
     }
@@ -1206,7 +1217,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun closeReorder() {
         if (!reorderShown) return
         reorderShown = false
-        if (reorderEntering) { reorderEntering = false; homeLayer.animate().cancel(); homeLayer.alpha = 1f }
+        reorderHomeFade?.cancel(); reorderHomeFade = null
+        if (reorderEntering) { reorderEntering = false; homeLayer.alpha = 1f }
         homeUncovered()
         // D2: it fades out with a short drop; touches already go through to Home (input is never held up by the motion).
         reorderPanel.passThrough = true
@@ -1297,7 +1309,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     override fun onStart() {
         super.onStart()
         startedNow = true; startedLifecycle = true
-        if (pendingHome) { holdUntil = android.os.SystemClock.uptimeMillis() + HOME_BACK_DELAY_MS + 100; root.removeCallbacks(flushPending); root.postDelayed(flushPending, HOME_BACK_DELAY_MS + 110) }
+        if (pendingHome) { holdUntil = android.os.SystemClock.uptimeMillis() + HOME_BACK_DELAY_MS + 250; root.removeCallbacks(flushPending); root.postDelayed(flushPending, HOME_BACK_DELAY_MS + 260) }
         registerReceiver(screenReceiver, IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT) },
             Context.RECEIVER_NOT_EXPORTED)
         topArea.start()
