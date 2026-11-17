@@ -155,7 +155,7 @@ class SearchAdapter(
                 v.setOnClickListener(null); v.setOnLongClickListener(null); v.isClickable = false; v.isLongClickable = false
             }
             is SearchItem.StoreAction -> simple(h, ctx.getDrawable(R.drawable.ic_store)!!,
-                ctx.getString(R.string.search_store, it.query), null) { act.onStore(it.query) }
+                ctx.getString(R.string.search_store, it.query), null, ctx.getString(R.string.search_store), it.query) { act.onStore(it.query) }
             is SearchItem.Header -> (h.itemView as TextView).setText(when (it.section) {
                 Section.CONTACTS -> R.string.search_section_contacts
                 Section.SETTINGS -> R.string.search_section_settings
@@ -169,7 +169,8 @@ class SearchAdapter(
                     if (it.enterTarget) s + " \u00b7 " + ctx.getString(R.string.search_enter_hint) else s }) { act.onSetting(it.entry) }
             is SearchItem.WebRow -> simple(h, ctx.getDrawable(R.drawable.ic_web)!!,
                 ctx.getString(R.string.search_web_row, it.query),
-                if (it.enterTarget) ctx.getString(R.string.search_hint_enter, it.target) else it.target) { act.onWeb(it.query) }
+                if (it.enterTarget) ctx.getString(R.string.search_hint_enter, it.target) else it.target,
+                ctx.getString(R.string.search_web_row), it.query) { act.onWeb(it.query) }
             is SearchItem.ShowMore -> simple(h, ctx.getDrawable(R.drawable.ic_dot_chevron)!!,
                 ctx.getString(R.string.search_show_more, it.extra), null) { act.onShowMore() }
             is SearchItem.Permission -> {
@@ -180,9 +181,9 @@ class SearchAdapter(
         }
     }
 
-    private fun simple(h: RecyclerView.ViewHolder, icon: Drawable, title: String, sub: String?, click: () -> Unit) {
+    private fun simple(h: RecyclerView.ViewHolder, icon: Drawable, title: String, sub: String?, fmt: String? = null, arg: String? = null, click: () -> Unit) {
         val v = (h as RowHolder).row
-        v.bindCustom(title, null, icon.mutate(), sub)
+        v.bindCustom(title, null, icon.mutate(), sub, fmt, arg)
         v.setOnClickListener { click() }
         v.setOnLongClickListener(null)
         v.isLongClickable = false
@@ -259,7 +260,9 @@ class ContactRow(context: Context) : LinearLayout(context) {
         hint.visibility = if (enterTarget) VISIBLE else GONE
         val label = h.name.ifBlank { context.getString(R.string.search_unnamed_contact) }
         name.text = label
-        contentDescription = label
+        contentDescription = if (enterTarget) label + ", " + context.getString(R.string.search_enter_hint) else label
+        call.contentDescription = context.getString(R.string.search_call_named, label)
+        msg.contentDescription = context.getString(R.string.search_message_named, label)
         val letter = label.trim().firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()?.toString() ?: "#"
         val size = dpi(30f)
         fun render(bmp: android.graphics.Bitmap?): Drawable {
@@ -295,7 +298,8 @@ class ContactRow(context: Context) : LinearLayout(context) {
 /** Message row: sender, relative time and a one-line snippet (spec 07 §4.4). */
 class SmsRow(context: Context) : LinearLayout(context) {
     private val icon = ImageView(context)
-    private val top = TextView(context)
+    private val who = TextView(context)
+    private val time = TextView(context)
     private val snippet = TextView(context)
     private val hint = TextView(context)
 
@@ -310,7 +314,12 @@ class SmsRow(context: Context) : LinearLayout(context) {
         icon.setPadding(dpi(8f), dpi(8f), dpi(8f), dpi(8f))
         addView(icon, LayoutParams(sdpi(36f), sdpi(36f)))
         val col = LinearLayout(context).apply { orientation = VERTICAL }
-        top.apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_START; textSize = 15f * UiScale.factor; setTextColor(Color.WHITE); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        // Who at the start edge, when at the end edge, whatever the script of the name (the layout decides, not the text).
+        who.apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_START; textDirection = View.TEXT_DIRECTION_LOCALE; textSize = 15f * UiScale.factor; setTextColor(Color.WHITE); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        time.apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_END; textDirection = View.TEXT_DIRECTION_LOCALE; textSize = 15f * UiScale.factor; setTextColor(context.getColor(R.color.on_surface_dim)); maxLines = 1 }
+        val top = LinearLayout(context).apply { orientation = HORIZONTAL }
+        top.addView(who, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        top.addView(time, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dpi(8f) })
         snippet.apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_START; textSize = 13f * UiScale.factor; setTextColor(context.getColor(R.color.on_surface_dim)); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         hint.apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_START; textSize = 12f * UiScale.factor; setTextColor(context.getColor(R.color.accent)); maxLines = 1; visibility = GONE; text = context.getString(R.string.search_enter_hint) }
         col.addView(top); col.addView(snippet); col.addView(hint)
@@ -322,12 +331,12 @@ class SmsRow(context: Context) : LinearLayout(context) {
         val who = act.senderName(h.address)
         val whenText = DateUtils.getRelativeTimeSpanString(h.date, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS,
             DateUtils.FORMAT_ABBREV_RELATIVE)
-        top.text = "$who · $whenText"
+        this.who.text = who; time.text = whenText
         val s = SmsText.snippet(h.body, act.query(), if (h.sent) context.getString(R.string.search_sent_marker) else null)
         val sp = SpannableString(s.text)
         if (s.matchStart >= 0) sp.setSpan(StyleSpan(Typeface.BOLD), s.matchStart, s.matchEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         snippet.text = sp
-        contentDescription = "$who, $whenText, ${s.text}"
+        contentDescription = "$who, $whenText, ${s.text}" + if (enterTarget) ", " + context.getString(R.string.search_enter_hint) else ""
         setOnClickListener { act.onSms(h) }
     }
 

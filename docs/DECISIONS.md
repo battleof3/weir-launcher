@@ -492,3 +492,9 @@ Task 004 wins over earlier specs, tasks and answers where they differ.
   140 ms spring emphasis. Next preview arrives with a 200 ms fade after a dismissal. Panel opens from the row (pivot at the row's centre x), 140 ms scrim fade + 220 ms pop with overshoot, 150 ms leave.
 - **D2:** options sheet 220 ms slide-up with overshoot, 150 ms down; favorites rows 200 ms add/move, 150 ms remove, 28 dp slide along the start side; preview text 200 ms; height change 200 ms decelerate.
   Home / app list / search transitions untouched (quick fade).
+
+## Round 8 (search)
+- Store row setting: with matching apps the optional row (04 §8, design choice) stays NOT shown (as since round 3, accepted by QA criteria 2, 3); the setting's description now says what it does: "When no app matches, a row that searches the app store for the query."
+- British spellings: "Battery optimization" is the title of the curated page; the keywords keep "optimisation", "colour", "aeroplane" so both spellings find the page. `SpellingTest` scans res/values, search titles/keywords and Kotlin string literals (Db.kt's SQL table name `favourites` is exempt: renaming needs a migration).
+- Message row who/when: two TextViews in a horizontal layout (name weight 1 at the start, time at the end), so the layout direction, not the script of the name, decides the sides; the "·" separator is dropped.
+- Store and web titles: the typed query is ellipsized on its own (reading-order end) and wrapped in FSI..PDI before it is put into the template.

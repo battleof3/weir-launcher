@@ -93,7 +93,7 @@
     <string name="setting_web_target_browser">Default browser</string>
     <string name="setting_web_target_google">Google app</string>
     <string name="setting_store_row">Show the app-store search row</string>
-    <string name="setting_store_row_note">A row at the end of the apps that searches the app store for the query.</string>
+    <string name="setting_store_row_note">When no app matches, a row that searches the app store for the query.</string>
     <string name="setting_density">Result density</string>
     <string name="setting_density_fewest">Fewest (2 contacts, 3 settings, 2 messages)</string>
     <string name="setting_density_standard">Standard (3 contacts, 5 settings, 4 messages)</string>

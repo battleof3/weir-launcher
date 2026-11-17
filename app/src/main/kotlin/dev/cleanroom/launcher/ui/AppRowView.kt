@@ -233,11 +233,16 @@ class AppRowView(
     }
 
     /** A row that is not an app (the launcher's own settings entry). */
-    fun bindCustom(text: String, marker: String?, icon: Drawable, sub: String? = null) {
+    fun bindCustom(text: String, marker: String?, icon: Drawable, sub: String? = null, fmt: String? = null, arg: String? = null) {
+        titleFmt = fmt; titleArg = arg
         entry = null; markerText = marker; label = text; subtitle = sub; drawable = icon; dimmed = false; handle = false
         description(text, sub, false)
         relayoutText(); invalidate()
     }
+
+    /** Title made of a template and a typed query: the query is cut at its reading-order end, inside isolates (RTL fix). */
+    private var titleFmt: String? = null
+    private var titleArg: String? = null
 
     private fun description(text: String, sub: String?, work: Boolean) {
         val p = rp
@@ -279,7 +284,12 @@ class AppRowView(
         val avail = (width - textStart() - right).coerceAtLeast(0).toFloat()
         availW = avail.toInt()
         val labelAvail = if (p != null && !p.indicator && timeW > 0f) avail - timeW - dpi(8f) else avail
-        shownLabel = TextUtils.ellipsize(label, labelPaint, labelAvail.coerceAtLeast(0f), TextUtils.TruncateAt.END)
+        val fmt = titleFmt; val arg = titleArg
+        shownLabel = if (fmt != null && arg != null) {
+            val room = labelAvail - labelPaint.measureText(String.format(fmt, "")) - dpi(2f)
+            val q = TextUtils.ellipsize(arg, labelPaint, room.coerceAtLeast(0f), TextUtils.TruncateAt.END)
+            String.format(fmt, "\u2068$q\u2069")
+        } else TextUtils.ellipsize(label, labelPaint, labelAvail.coerceAtLeast(0f), TextUtils.TruncateAt.END)
         textLayout = null
         if (p != null && !p.indicator && !p.masked && avail > 0) {
             val txt = p.info.text ?: ""
