@@ -200,6 +200,7 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
             val st2 = s
             if (g != gen || st2 == null || !st2.weatherOn || st2.weatherWhere != WeatherWhere.DEVICE) return@read
             lastLocationRead = System.currentTimeMillis()
+            dbg("location read: ${if (loc == null) "none" else "got a reading"}")
             var f = force; var why = reason
             if (loc != null) {
                 // Only the rounded reading is ever kept or sent (task 005 B2).
