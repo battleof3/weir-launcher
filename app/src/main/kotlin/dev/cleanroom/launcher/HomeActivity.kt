@@ -617,6 +617,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (dot.picker.isOpen) modal.add(dot.picker)
         if (dot.chooser.isOpen) modal.add(dot.chooser)
         if (notifPanel.isOpen && open(notifPanel)) modal.add(notifPanel)
+        if (::agendaSheet.isInitialized && agendaSheet.isOpen) modal.add(agendaSheet)
         var topModal = -1
         for (i in 0 until root.childCount) if (root.getChildAt(i) in modal) topModal = i
         for (i in 0 until root.childCount) {

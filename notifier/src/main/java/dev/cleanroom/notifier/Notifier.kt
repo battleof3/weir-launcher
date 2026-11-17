@@ -50,6 +50,7 @@ object Notifier {
     }
 
     fun handle(c: Context, e: Bundle) {
+        if (e.getString("cmd")?.startsWith("cal_") == true) { CalFixture.handle(c, e); return } // task 005 C5
         when (e.getString("cmd")) {
             "post" -> post(c, e)
             "cancel" -> c.getSystemService(NotificationManager::class.java).cancel(e.getInt("id", 1))

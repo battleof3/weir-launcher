@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <application
         android:allowBackup="false"
         android:icon="@drawable/ic_launcher"
@@ -36,6 +38,21 @@
         </receiver>
         <activity android:name=".WidgetConfigActivity" android:exported="true" android:label="Configure test widget">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+        </activity>
+        <!-- Task 005 C5: stand-ins for a calendar app (view an event; open the calendar). -->
+        <activity android:name=".ViewEventActivity" android:exported="true" android:label="Test calendar: event">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:host="com.android.calendar" android:mimeType="vnd.android.cursor.item/event" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".CalendarAppActivity" android:exported="true" android:label="Test calendar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.APP_CALENDAR" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
         <receiver android:name=".ActionReceiver" android:exported="false" />
         <receiver android:name=".CmdReceiver" android:exported="true">

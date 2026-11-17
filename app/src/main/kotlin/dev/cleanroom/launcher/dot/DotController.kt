@@ -116,6 +116,7 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
             app.dot.assign(pickerGesture, a)
             if (a is DotAction.Builtin && a.builtinId == DotAction.Builtin.FLASHLIGHT) torch.start()
             if (a is DotAction.Builtin && a.builtinId == DotAction.Builtin.LOCK_SCREEN && !LockService.enabled(ctx)) askLockAccess()
+            else if (a is DotAction.Builtin && a.builtinId == DotAction.Builtin.AGENDA && needsCalendarAsk()) askCalendar()
             else closePicker(wantMenu = true)
         }
         picker.onClear = { app.dot.clear(pickerGesture); closePicker(wantMenu = true) }
@@ -362,6 +363,15 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
             .setNegativeButton(R.string.dot_lock_dialog_later, null)
             .setOnDismissListener { closePicker(wantMenu = true) }
             .let { dev.cleanroom.launcher.ui.HomeDialogs.track(it.show()) }
+    }
+
+    /** Task 005 C1: the agenda needs the calendar permission; it is asked when the action is assigned, not when the gesture is made. */
+    private fun needsCalendarAsk() = ctx.checkSelfPermission(android.Manifest.permission.READ_CALENDAR) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+        !app.agenda.blockedForever(ctx as? android.app.Activity)
+
+    private fun askCalendar() {
+        picker.hideKeyboard()
+        home.requestCalendarPermission { closePicker(wantMenu = true) }
     }
 
     private fun cancelPending() { returnToMenu?.let { handler.removeCallbacks(it) }; returnToMenu = null }
