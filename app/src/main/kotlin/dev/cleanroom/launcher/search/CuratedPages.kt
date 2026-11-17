@@ -38,7 +38,7 @@ object CuratedPages {
         p("Modify system settings", "modify system settings write settings", "android.settings.action.MANAGE_WRITE_SETTINGS"),
         p("Install unknown apps", "install unknown apps unknown sources sideload apk", "android.settings.MANAGE_UNKNOWN_APP_SOURCES"),
         p("All files access", "all files access manage files storage permission external", "android.settings.MANAGE_ALL_FILES_ACCESS_PERMISSION"),
-        p("Battery optimisation", "battery optimisation battery optimization doze unrestricted background restrict", "android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS"),
+        p("Battery optimization", "battery optimization optimisation doze unrestricted background restrict", "android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS"),
         p("Battery", "battery power usage charge charging percentage drain", "android.intent.action.POWER_USAGE_SUMMARY"),
         p("Battery saver", "battery saver power saving low power mode", "android.settings.BATTERY_SAVER_SETTINGS"),
         p("Storage", "storage space memory disk internal free up sd card", "android.settings.INTERNAL_STORAGE_SETTINGS"),
