@@ -720,3 +720,9 @@ Legend: **pass (unit)** = covered by unit tests; **implemented** = written, not 
 `NotifyDataSetChanged` (list reset when it is hidden or re-opened), `UseKtx` style hints, `LockedOrientationActivity`
 (portrait is required), `ObsoleteSdkInt` for the v26 mipmap folder, missing monochrome icon, unused strings, `ViewConstructor`
 for programmatically created views.
+
+## Round 12 (home): worker r12-home
+
+Built: (1) top-area change (QA r9 004 T27): the content swap waits until Home is back, the old look fades out as a picture, the favourites, hint card and empty-state hint slide (spring, 220 ms) after one layout pass; same for height changes; instant with animations off; nothing animates on a cold start. (2) D2 reorder screen: rises/fades in with Home fading under it, fades out with touches passing through. (3) 003 T52 call button: contact rows no longer vanish and return on same-text refreshes (and while typing when the name still matches), the call-permission request is made in the tap and the number is looked up after the answer; the exact QA state was not reproduced (see DECISIONS "Round 12 (home)" and docs/worker-notes/r12-home.md for counts). (4) usability: per-app language change with the settings screen in the background no longer throws ("Can't change activity type once set"): settings opens with the HOME category so its task has the same type as Home's (`Intents.settings`).
+Evidence: docs/screenshots/r12/home/ (MP4 recordings and PNG frame strips, Hebrew, 3-button, animations off), docs/worker-notes/r12-home.md, cold start before/after: docs/worker-notes/r12-home-coldstart-{before,after}.txt (median react 2084 to 2050 ms, no slower).
+Known gaps: the QA lost-tap state was not reproduced; no in-app Language row exists; Size-step change still recreates Home (no slide); a settings task is no longer listed in Recents (home-type task).
