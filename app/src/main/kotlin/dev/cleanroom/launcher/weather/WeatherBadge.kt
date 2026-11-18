@@ -1,22 +1,31 @@
 package dev.cleanroom.launcher.weather
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.view.Gravity
 import android.view.View
+import android.view.animation.LinearInterpolator
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import dev.cleanroom.launcher.ui.Motion
 import dev.cleanroom.launcher.ui.sdp
 import dev.cleanroom.launcher.ui.sdpi
 
 /**
  * Task 005 B1: temperature and condition symbol next to the clock. [bind] with null hides it.
- * Groundwork version (lead); the weather worker owns this file.
+ * Task 006 A: a quiet working sign ([setWorking]) and a short symbol animation ([playRefresh]). Both only move the symbol
+ * (transform, alpha, canvas overlay inside its box), so the badge's measured size never changes, they consume no touches, and
+ * the badge's own alpha (the faded look of an old value) is untouched.
  */
 class WeatherBadge(context: Context) : LinearLayout(context) {
-    private val icon = ImageView(context)
+    private val icon = SymbolView(context)
     private val temp = TextView(context).apply {
         setTextColor(Color.WHITE); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         textSize = 22f * dev.cleanroom.launcher.ui.UiScale.factor
@@ -24,10 +33,16 @@ class WeatherBadge(context: Context) : LinearLayout(context) {
         setShadowLayer(sdp(6f), 0f, sdp(1f), 0xE6000000.toInt())
         textDirection = View.TEXT_DIRECTION_LOCALE
     }
+    private var shown: WeatherDisplay? = null
+    private var workingAnim: ValueAnimator? = null
+    private var workingSince = 0L
+    private var playAnim: ValueAnimator? = null
+    private val stopWorking = Runnable { endWorking() }
 
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
+        clipChildren = false; clipToPadding = false
         val s = sdpi(28f)
         addView(icon, LayoutParams(s, s).apply { marginEnd = sdpi(6f) })
         addView(temp, LayoutParams(-2, -2))
@@ -36,12 +51,115 @@ class WeatherBadge(context: Context) : LinearLayout(context) {
     }
 
     fun bind(d: WeatherDisplay?) {
-        if (d == null) { visibility = GONE; return }
+        shown = d
+        if (d == null) { cancelAnim(); visibility = GONE; return }
         visibility = VISIBLE
         temp.text = d.text
         icon.setImageResource(WeatherSymbols.drawable(d.condition, d.isDay))
         alpha = if (d.faded) FADED_ALPHA else 1f
         contentDescription = d.description
+    }
+
+    /** A manual request is under way (true) or it has answered (false; the sign stays up at least [WeatherAnim.WORKING_MIN_MS]). */
+    fun setWorking(on: Boolean) {
+        if (!isShown || !Motion.enabled(context)) { endWorking(); return }
+        if (on) {
+            if (workingAnim != null) return
+            removeCallbacks(stopWorking)
+            workingSince = System.currentTimeMillis()
+            workingAnim = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 1100; repeatCount = ValueAnimator.INFINITE; interpolator = LinearInterpolator()
+                addUpdateListener { icon.alpha = WeatherAnim.workingAlpha(it.animatedFraction) }
+                start()
+            }
+            postDelayed(stopWorking, WeatherAnim.WORKING_CAP_MS)
+        } else {
+            val left = WeatherAnim.workingRemainingMs(System.currentTimeMillis() - workingSince)
+            removeCallbacks(stopWorking)
+            if (left > 0 && workingAnim != null) postDelayed(stopWorking, left) else endWorking()
+        }
+    }
+
+    private fun endWorking() {
+        removeCallbacks(stopWorking)
+        workingAnim?.cancel(); workingAnim = null
+        icon.alpha = 1f
+    }
+
+    /** Plays the short animation for the shown condition (any outcome). With system animations off, or not visible: nothing. */
+    fun playRefresh() {
+        val d = shown
+        if (d == null || !isShown || !Motion.enabled(context)) { cancelAnim(); return }
+        // The working sign ends first when the answer came quickly; the animation follows it.
+        val delay = if (workingAnim != null) WeatherAnim.workingRemainingMs(System.currentTimeMillis() - workingSince) else 0L
+        removeCallbacks(stopWorking); endWorking()
+        playAnim?.cancel()
+        val g = WeatherAnim.group(d.condition, d.isDay)
+        icon.group = g
+        playAnim = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = WeatherAnim.DURATION_MS; startDelay = delay
+            addUpdateListener { icon.setProgress(it.animatedValue as Float) }
+            addListener(object : AnimatorListenerAdapter() {
+                private var cancelled = false
+                override fun onAnimationCancel(a: Animator) { cancelled = true }
+                override fun onAnimationEnd(a: Animator) { icon.reset(); if (playAnim === a) playAnim = null }
+            })
+            start()
+        }
+    }
+
+    /** Home stopped or the badge left the screen: nothing keeps running. */
+    fun cancelAnim() {
+        endWorking()
+        playAnim?.cancel(); playAnim = null
+        icon.reset()
+    }
+
+    override fun onDetachedFromWindow() { cancelAnim(); super.onDetachedFromWindow() }
+
+    /** The symbol, with the animation's transform and overlay (drops, flakes, flash) drawn inside its own box. */
+    private class SymbolView(context: Context) : ImageView(context) {
+        var group = WeatherAnim.Group.UNKNOWN
+        private var t = -1f
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; strokeCap = Paint.Cap.ROUND }
+
+        init { clipToOutline = false }
+
+        fun setProgress(p: Float) {
+            t = p
+            val f = WeatherAnim.frame(group, p)
+            translationX = f.dx * width; translationY = f.dy * height
+            rotation = f.rotation; scaleX = f.scale; scaleY = f.scale
+            invalidate()
+        }
+
+        fun reset() {
+            t = -1f
+            translationX = 0f; translationY = 0f; rotation = 0f; scaleX = 1f; scaleY = 1f
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            if (t < 0f) return
+            val w = width.toFloat(); val h = height.toFloat()
+            val fl = WeatherAnim.flash(group, t)
+            if (fl > 0f) {
+                paint.style = Paint.Style.FILL; paint.alpha = (fl * 110).toInt()
+                canvas.drawCircle(w / 2, h / 2, w * 0.55f, paint)
+            }
+            for (i in 0 until WeatherAnim.PARTICLES) {
+                val p = WeatherAnim.particle(group, i, t) ?: continue
+                paint.alpha = (p.alpha * 255).toInt()
+                if (group == WeatherAnim.Group.RAIN) {
+                    paint.strokeWidth = w * 0.06f
+                    canvas.drawLine(p.x * w, p.y * h - h * 0.1f, p.x * w - w * 0.03f, p.y * h, paint)
+                } else {
+                    paint.style = Paint.Style.FILL
+                    canvas.drawCircle(p.x * w, p.y * h, w * 0.045f, paint)
+                }
+            }
+        }
     }
 
     companion object { const val FADED_ALPHA = 0.45f }

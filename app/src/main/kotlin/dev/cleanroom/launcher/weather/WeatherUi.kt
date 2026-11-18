@@ -38,6 +38,10 @@ object WeatherUi {
             .setTitle(info.placeName ?: activity.getString(R.string.weather_card_near))
             .setView(body)
             .setPositiveButton(R.string.weather_card_settings) { _, _ -> activity.startActivity(Intents.settings(activity)) }
+            .setNeutralButton(R.string.weather_card_refresh) { _, _ ->
+                // Task 006 A1: closes the card (the dialog does that) and asks for fresh weather; the limits are the repository's.
+                (activity.application as LauncherApp).weather.requestManual()
+            }
             .setNegativeButton(R.string.weather_card_close, null)
             .create()
         HomeDialogs.track(d).show()

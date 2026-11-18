@@ -297,6 +297,11 @@ class TopArea(context: Context) : FrameLayout(context) {
     /** Patterns by the system language and region: the clock text is rebuilt. */
     fun applyFormats() { refreshClock() }
 
+    /** Task 006 A: the working sign / the refresh animation on whichever badge is visible. */
+    fun setWeatherWorking(on: Boolean) { weatherBadge?.setWorking(on); weatherBadge2?.setWorking(on) }
+    fun playWeatherRefresh() { weatherBadge?.playRefresh(); weatherBadge2?.playRefresh() }
+    fun cancelWeatherAnim() { weatherBadge?.cancelAnim(); weatherBadge2?.cancelAnim() }
+
     /** Task 005 B1: the weather next to the clock (null: none). Returns whether the content's size may have changed. */
     fun setWeather(w: WeatherDisplay?) {
         if (w == weather) return

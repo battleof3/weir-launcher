@@ -322,6 +322,16 @@ class HomeActivity : ComponentActivity(), SearchHost {
         lifecycleScope.launch { app.notifications.previews.collect { previewMap = it; applyPreviews() } }
         // Task 005: weather and the agenda's next events in the top area (served from memory; Home never waits for them).
         lifecycleScope.launch { app.weather.display.collect { topArea.setWeather(it) } }
+        // Task 006 A: the working sign, the short animation after a manual refresh, and the brief sign when it failed.
+        lifecycleScope.launch { app.weather.manual.collect { ev ->
+            when (ev) {
+                is dev.cleanroom.launcher.weather.ManualEvent.Started -> topArea.setWeatherWorking(true)
+                is dev.cleanroom.launcher.weather.ManualEvent.Finished -> {
+                    topArea.playWeatherRefresh()
+                    if (ev.outcome == dev.cleanroom.launcher.weather.ManualOutcome.FAILED) snack.show(getString(R.string.weather_refresh_failed))
+                }
+            }
+        } }
         lifecycleScope.launch { app.agenda.state.collect { st ->
             topArea.setAgenda(if (st.status == dev.cleanroom.launcher.agenda.AgendaState.Status.READY) st.events else emptyList())
         } }
@@ -1549,6 +1559,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         super.onStop()
         startedNow = false; startedLifecycle = false
         topArea.stop()
+        topArea.cancelWeatherAnim()
         app.weather.onHomeStopped()
         agendaSheet.close(animate = false)
         settle()

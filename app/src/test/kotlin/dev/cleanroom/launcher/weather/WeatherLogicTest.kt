@@ -53,3 +53,24 @@ class WeatherLogicTest {
         assertTrue(WeatherFormat.text(-3.0, false, Locale.US).contains("3°"))
     }
 }
+
+class WeatherManualTest {
+    private val lim = WeatherSchedule.MANUAL_LIMIT_MS
+
+    @Test fun limitIsFiveMinutesInRelease() {
+        assertEquals(5 * 60_000L, lim)
+        for (o in listOf(0L, 1L, 1000L, -5L, Long.MAX_VALUE)) assertEquals(lim, WeatherSchedule.manualLimit(false, o))
+        assertEquals(lim, WeatherSchedule.manualLimit(true, 0))
+        assertEquals(lim, WeatherSchedule.manualLimit(true, -1))
+        assertEquals(2000L, WeatherSchedule.manualLimit(true, 2000))
+    }
+
+    @Test fun manualAllowedRespectsTheLimit() {
+        val now = 100_000_000L
+        assertTrue(WeatherSchedule.manualAllowed(now, 0, lim))
+        assertFalse(WeatherSchedule.manualAllowed(now, now - lim + 1, lim))
+        assertTrue(WeatherSchedule.manualAllowed(now, now - lim, lim))
+        assertFalse(WeatherSchedule.manualAllowed(now, now, lim))
+        assertTrue(WeatherSchedule.manualAllowed(500, 1000, lim)) // clock went back
+    }
+}
