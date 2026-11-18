@@ -1357,7 +1357,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
         sheet?.dismiss()
         sheet = OptionsSheet.show(this, e, isFav, 0, SheetActions( // the dialog window already sits above the navigation bar
             onDetails = {
-                if (app.repo.showDetails(e, bounds, null)) awayFromHome = true else toast(R.string.action_failed)
+                // QA r14 part 1: Back from the details page opened from the app list returns to the list (search likewise keeps
+                // its query); only from Home's favourites does coming back mean plain Home.
+                if (app.repo.showDetails(e, bounds, null)) { if (source == Source.FAVOURITE) awayFromHome = true } else toast(R.string.action_failed)
             },
             onUninstall = { uninstall(e) },
             onToggleFavourite = { toggleFavourite(e, isFav) },

@@ -234,6 +234,10 @@ class ScrubberView(context: Context) : View(context) {
                 if (!hits(e.x, e.y)) return false
                 drawLeft = edgeAt(e.x) ?: leftSide
                 downX = e.x; downY = e.y; downTime = e.downTime
+                // Every move as it comes, not batched per frame: batching resamples, and at very fast slides its prediction put
+                // the last position letters beyond the finger, where the selection then stayed while the finger rested (QA r14
+                // part 1 observation, "very fast slide").
+                requestUnbufferedDispatch(e)
                 if (forward != null && drawLeft != leftSide) {
                     pendingSecond = true
                     parent?.requestDisallowInterceptTouchEvent(true)
