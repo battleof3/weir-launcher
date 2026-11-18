@@ -57,6 +57,9 @@ class WeatherBadge(context: Context) : LinearLayout(context) {
         temp.text = d.text
         icon.setImageResource(WeatherSymbols.drawable(d.condition, d.isDay))
         alpha = if (d.faded) FADED_ALPHA else 1f
+        // QA r14 part 4: an old value must not look like a fresh one at a glance: grey symbol and a light, thin number.
+        icon.colorFilter = if (d.faded) android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(0f) }) else null
+        temp.typeface = Typeface.create(if (d.faded) "sans-serif-light" else "sans-serif-medium", Typeface.NORMAL)
         contentDescription = d.description
     }
 
@@ -145,8 +148,11 @@ class WeatherBadge(context: Context) : LinearLayout(context) {
             val w = width.toFloat(); val h = height.toFloat()
             val fl = WeatherAnim.flash(group, t)
             if (fl > 0f) {
-                paint.style = Paint.Style.FILL; paint.alpha = (fl * 110).toInt()
-                canvas.drawCircle(w / 2, h / 2, w * 0.55f, paint)
+                // A soft glow (fades out to its edge) rather than a disc, so the flash stays subtle.
+                val glow = android.graphics.Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = android.graphics.RadialGradient(w / 2, h / 2, w * 0.6f, (((fl * 120).toInt()) shl 24) or 0xFFF3C4, 0x00FFF3C4, android.graphics.Shader.TileMode.CLAMP)
+                }
+                canvas.drawCircle(w / 2, h / 2, w * 0.6f, glow)
             }
             for (i in 0 until WeatherAnim.PARTICLES) {
                 val p = WeatherAnim.particle(group, i, t) ?: continue
@@ -162,5 +168,5 @@ class WeatherBadge(context: Context) : LinearLayout(context) {
         }
     }
 
-    companion object { const val FADED_ALPHA = 0.45f }
+    companion object { const val FADED_ALPHA = 0.5f }
 }

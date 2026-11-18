@@ -253,6 +253,12 @@ class TopArea(context: Context) : FrameLayout(context) {
             }
             col.addView(al, LinearLayout.LayoutParams(-1, -2))
             agendaList = al
+            // QA r14 part 3: the agenda's tap area spans the top area's whole width at its height (also the column's side
+            // padding, which is wide at large size steps), not only the list's own width.
+            var downY = -1f
+            col.setOnTouchListener { _, ev -> if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) downY = ev.y; false }
+            col.setOnClickListener { if (al.visibility == View.VISIBLE && downY >= al.top) onAgendaAreaTap(al) }
+            col.setOnLongClickListener { onLongPress(); true }
         }
         clock = col; head = headRow; timeView = t; dateView = d; weatherBadge = wb
         wb.bind(weather); wb2.bind(weather)

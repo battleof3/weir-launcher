@@ -1684,7 +1684,14 @@ class HomeActivity : ComponentActivity(), SearchHost {
         override fun openSearch() = this@HomeActivity.openSearch()
         override fun openAgenda() = this@HomeActivity.openAgenda()
         override fun requestCalendarPermission(onResult: (Boolean) -> Unit) = agendaHost.requestCalendarPermission(onResult)
-        override fun openAppListTop() = openListAt(1)
+        override fun openAppListTop() {
+            // QA r14 part 3: always the list's very top (it was seen opening at the extra section's end block after earlier use).
+            openListAt(1)
+            listRv.removeCallbacks(endFix)
+            listRv.stopScroll()
+            (listRv.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(0, 0)
+            listRv.post { if (listShown) (listRv.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(0, 0) }
+        }
         override fun expandShade() = this@HomeActivity.expandShade()
         override fun expandQuickSettings() = this@HomeActivity.expandQuickSettings()
         override fun openSettings() = startActivity(Intents.settings(this@HomeActivity))

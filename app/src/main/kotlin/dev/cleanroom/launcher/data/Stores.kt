@@ -264,46 +264,51 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         scope.launch(io) { _state.value = read(); dev.cleanroom.launcher.Perf.once("settingsRead") }
     }
 
+    // QA r14 part 1: a stored value of the wrong type (hand-edited file, old build) falls back to the default instead of a crash loop.
+    private fun bool(k: String, d: Boolean) = try { prefs.getBoolean(k, d) } catch (e: ClassCastException) { d }
+    private fun int(k: String, d: Int) = try { prefs.getInt(k, d) } catch (e: ClassCastException) { d }
+    private fun str(k: String, d: String?) = try { prefs.getString(k, d) } catch (e: ClassCastException) { d }
+
     private fun read() = Settings(
-        prefs.getBoolean(K_MOST_USED, false),
-        prefs.getBoolean(K_STRIP_SHOWN, true),
-        if (prefs.getString(K_SWIPE, "search") == "shade") SwipeDown.SHADE else SwipeDown.SEARCH,
-        prefs.getBoolean(K_LEFT, false),
-        prefs.getBoolean(K_DOT, true),
-        prefs.getBoolean(K_DOT_WITH_STRIP, false),
-        prefs.getBoolean(K_NOTIF, false),
-        prefs.getBoolean(K_NOTIF_HIDE, false),
-        prefs.getBoolean(K_APPLIST_SWIPES, false),
-        AppListPreview.fromId(prefs.getString(K_APPLIST_PREVIEW, null)),
-        GroupPreview.fromId(prefs.getString(K_GROUP_PREVIEW, null)),
-        prefs.getBoolean(K_CALL_PROGRESS, false),
-        prefs.getBoolean(K_CONTACTS, true),
-        prefs.getBoolean(K_SETTINGS_SEARCH, true),
-        prefs.getBoolean(K_SMS, false),
-        prefs.getBoolean(K_WEB_ROW, true),
-        WebTarget.fromId(prefs.getString(K_WEB_TARGET, null)),
-        prefs.getBoolean(K_STORE_ROW, true),
-        Density.fromId(prefs.getString(K_DENSITY, null)),
-        prefs.getBoolean(K_LAST_MSGS, false),
-        prefs.getBoolean(K_BOTH_EDGES, true),
-        TopContent.fromId(prefs.getString(K_TOP_CONTENT, null)),
-        prefs.getInt(K_TOP_HEIGHT, Settings.TOP_HEIGHT_AUTO),
-        prefs.getString(K_TOP_WIDGET_PROVIDER, "") ?: "",
-        prefs.getInt(K_TOP_WIDGET_ID, -1),
-        prefs.getBoolean(K_HOME_SEARCH, true),
+        bool(K_MOST_USED, false),
+        bool(K_STRIP_SHOWN, true),
+        if (str(K_SWIPE, "search") == "shade") SwipeDown.SHADE else SwipeDown.SEARCH,
+        bool(K_LEFT, false),
+        bool(K_DOT, true),
+        bool(K_DOT_WITH_STRIP, false),
+        bool(K_NOTIF, false),
+        bool(K_NOTIF_HIDE, false),
+        bool(K_APPLIST_SWIPES, false),
+        AppListPreview.fromId(str(K_APPLIST_PREVIEW, null)),
+        GroupPreview.fromId(str(K_GROUP_PREVIEW, null)),
+        bool(K_CALL_PROGRESS, false),
+        bool(K_CONTACTS, true),
+        bool(K_SETTINGS_SEARCH, true),
+        bool(K_SMS, false),
+        bool(K_WEB_ROW, true),
+        WebTarget.fromId(str(K_WEB_TARGET, null)),
+        bool(K_STORE_ROW, true),
+        Density.fromId(str(K_DENSITY, null)),
+        bool(K_LAST_MSGS, false),
+        bool(K_BOTH_EDGES, true),
+        TopContent.fromId(str(K_TOP_CONTENT, null)),
+        int(K_TOP_HEIGHT, Settings.TOP_HEIGHT_AUTO),
+        str(K_TOP_WIDGET_PROVIDER, "") ?: "",
+        int(K_TOP_WIDGET_ID, -1),
+        bool(K_HOME_SEARCH, true),
         sizeStepNow(),
-        prefs.getBoolean(K_SCRUB_ONLY, true),
-        weatherOn = prefs.getBoolean(K_WEATHER, false),
-        weatherWhere = WeatherWhere.fromId(prefs.getString(K_WEATHER_WHERE, null)),
-        weatherPlace = WeatherPlace.decode(prefs.getString(K_WEATHER_PLACE, null)),
-        tempUnit = TempUnit.fromId(prefs.getString(K_TEMP_UNIT, null)),
-        agendaRangeDays = AgendaRange.valid(prefs.getInt(K_AGENDA_RANGE, AgendaRange.DEFAULT)),
-        calendars = CalendarChoices.decode(prefs.getString(K_CALENDARS, null)),
-        mediaOnHome = prefs.getBoolean(K_MEDIA, true),
+        bool(K_SCRUB_ONLY, true),
+        weatherOn = bool(K_WEATHER, false),
+        weatherWhere = WeatherWhere.fromId(str(K_WEATHER_WHERE, null)),
+        weatherPlace = WeatherPlace.decode(str(K_WEATHER_PLACE, null)),
+        tempUnit = TempUnit.fromId(str(K_TEMP_UNIT, null)),
+        agendaRangeDays = AgendaRange.valid(int(K_AGENDA_RANGE, AgendaRange.DEFAULT)),
+        calendars = CalendarChoices.decode(str(K_CALENDARS, null)),
+        mediaOnHome = bool(K_MEDIA, true),
     )
 
     /** The size step, read straight from the prefs file: Home needs it to build its rows before the settings flow has delivered. */
-    fun sizeStepNow(): Int = prefs.getInt(K_SIZE, dev.cleanroom.launcher.ui.UiScale.DEFAULT_STEP)
+    fun sizeStepNow(): Int = int(K_SIZE, dev.cleanroom.launcher.ui.UiScale.DEFAULT_STEP)
         .coerceIn(0, dev.cleanroom.launcher.ui.UiScale.STEPS.size - 1)
 
     /** Synchronous read for the settings screen, which is allowed to wait for its own small prefs file. */
@@ -340,7 +345,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
             .putInt(K_TOP_WIDGET_ID, n.topWidgetId)
             .putBoolean(K_HOME_SEARCH, n.homeOpensSearch)
             .putInt(K_SIZE, n.sizeStep)
-            .putBoolean(K_NOTIF_HINT, NotifHint.doneAfter(prefs.getBoolean(K_NOTIF_HINT, false), n.notificationsOn))
+            .putBoolean(K_NOTIF_HINT, NotifHint.doneAfter(bool(K_NOTIF_HINT, false), n.notificationsOn))
             .putBoolean(K_SCRUB_ONLY, n.scrubOnlySection)
             .putBoolean(K_WEATHER, n.weatherOn)
             .putString(K_WEATHER_WHERE, n.weatherWhere.id)
@@ -354,16 +359,16 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
 
     /** The one-time hint on Home offering to show notifications (spec 06 §1.4); never returns once set. */
     var notifHintDone: Boolean
-        get() = prefs.getBoolean(K_NOTIF_HINT, false)
+        get() = bool(K_NOTIF_HINT, false)
         set(v) { prefs.edit().putBoolean(K_NOTIF_HINT, v).apply() }
 
     /** C07.4: the launcher asks for the contacts permission on its own only once (first time a search could show contacts). */
     var contactsPermissionAsked: Boolean
-        get() = prefs.getBoolean(K_CONTACTS_ASKED, false)
+        get() = bool(K_CONTACTS_ASKED, false)
         set(v) { prefs.edit().putBoolean(K_CONTACTS_ASKED, v).apply() }
 
     var homePromptShown: Boolean
-        get() = prefs.getBoolean(K_PROMPT, false)
+        get() = bool(K_PROMPT, false)
         set(v) { prefs.edit().putBoolean(K_PROMPT, v).apply() }
 
     private companion object {

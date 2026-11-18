@@ -67,12 +67,23 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
             val c = getChildAt(0) as? ViewGroup ?: return
             val vh = measuredHeight
             if (c.measuredHeight <= vh) return
+            // QA r13 part 2: nor on a half-cut event row (seen above the 3-button bar at large sizes): it ends at the top of the
+            // row that would be cut, or above that row's day header when the header would be left alone at the bottom.
+            // A fading edge shows that the list goes on.
             val peek = dpi(32f)
             var y = 0
+            var headerTop = -1
             for (i in 0 until c.childCount) {
                 val v = c.getChildAt(i)
                 if (v.visibility == View.GONE) continue
-                if (v.tag == DAY_HEADER && y < vh && y + v.measuredHeight + peek > vh) { setMeasuredDimension(measuredWidth, y); break }
+                val isHeader = v.tag == DAY_HEADER
+                if (isHeader && y < vh && y + v.measuredHeight + peek > vh) { setMeasuredDimension(measuredWidth, y); break }
+                if (!isHeader && y < vh && y + v.measuredHeight > vh) {
+                    val end = if (headerTop >= 0 && headerTop > 0) headerTop else y
+                    if (end > 0) setMeasuredDimension(measuredWidth, end)
+                    break
+                }
+                headerTop = if (isHeader) y else -1
                 y += v.measuredHeight
             }
         }
@@ -117,6 +128,7 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
         card.addView(header, LinearLayout.LayoutParams(-1, -2))
 
         scroll.isVerticalScrollBarEnabled = false
+        scroll.isVerticalFadingEdgeEnabled = true; scroll.setFadingEdgeLength(dpi(20f))
         scroll.overScrollMode = View.OVER_SCROLL_NEVER
         scroll.addView(body, FrameLayout.LayoutParams(-1, -2))
         card.addView(scroll, LinearLayout.LayoutParams(-1, -2))
