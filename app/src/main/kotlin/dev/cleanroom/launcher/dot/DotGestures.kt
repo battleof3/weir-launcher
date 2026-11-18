@@ -122,6 +122,7 @@ class DotGestureRecognizer(
     private var active = false
     private var ended = false          // something already ran (swipe, long press, menu): the touch has no more meaning
     private var dragging = false
+    private var moves = 0              // moves seen since the down
     private var registered = false     // long press registered (long-press action assigned)
     private var lpAssigned = false
     private var downT = 0L
@@ -155,14 +156,15 @@ class DotGestureRecognizer(
         cancelTimers()
         cancel(::tPreviewReset)
         if (previewing) { previewing = false; previewG = null; out.preview(null) }
-        active = true; ended = false; dragging = false; registered = false
+        active = true; ended = false; dragging = false; registered = false; moves = 0
         downT = time; downX = x; downY = y; lastX = x; lastY = y
         lpAssigned = assigned(Gesture.LONG_PRESS)
         val id = ++touchId
-        // Timers count from the touch's own time stamp; when one fires, its decision waits until the input already queued has
-        // been seen (a late-delivered swipe's moves come first), and only applies to the touch it was set for.
-        fun timer(ms: Long, f: () -> Unit): Any =
-            env.post((ms - (env.now() - time)).coerceIn(0L, ms)) { env.afterInput { if (id == touchId) f() } }
+        // When a timer fires, its decision waits until the input already queued has been seen (a late-delivered swipe's moves
+        // come first), and only applies to the touch it was set for. Timers count from when the down was handled, so a down
+        // delivered late (stalled start-up) leaves room for the rest of the touch to arrive; the release still judges by the
+        // events' own times.
+        fun timer(ms: Long, f: () -> Unit): Any = env.post(ms) { env.afterInput { if (id == touchId) f() } }
         if (lpAssigned) {
             tRegister = timer(DotTiming.LONG_PRESS_REGISTERED_MS) { onRegister() }
             tMenu = timer(DotTiming.HOLD_FOR_MENU_MS) { onHoldForMenu() }
@@ -173,6 +175,7 @@ class DotGestureRecognizer(
 
     fun onMove(x: Float, y: Float, time: Long = env.now()) {
         if (!active || ended) return
+        moves++
         lastX = x; lastY = y
         val dx = x - downX; val dy = y - downY
         val d = hypot(dx, dy)
@@ -207,8 +210,11 @@ class DotGestureRecognizer(
         val held = time - downT
         // A stalled main thread (start-up) can deliver the release without the movement before it: the release point itself
         // shows that the finger travelled, so it is a swipe, not a tap (QA r12 T11).
-        if (!dragging && !registered && hypot(x - downX, y - downY) > cfg.slop &&
-            held < (if (lpAssigned) DotTiming.LONG_PRESS_REGISTERED_MS else cfg.longPressTimeoutMs)) {
+        // A release far from the down with no move at all in between is a swipe whatever the times say: a finger cannot jump,
+        // only the delivery was held up (QA r14 005 T11: the down handled about 1 s late, then the release alone).
+        if (!dragging && hypot(x - downX, y - downY) > cfg.slop &&
+            (moves == 0 || (!registered && held < (if (lpAssigned) DotTiming.LONG_PRESS_REGISTERED_MS else cfg.longPressTimeoutMs)))) {
+            registered = false
             dragging = true
             if (previewing) { previewing = false; previewG = null; out.preview(null) }
             dropPendingTap()

@@ -98,6 +98,17 @@ class GestureRecognizerTest {
         assertTrue(out.runs().isEmpty())
     }
 
+    // QA r14 005 T11: a down handled about 1 s late, then only the release far away (no moves): a swipe, never the menu.
+    @Test fun lateDownThenReleaseWithoutMovesIsASwipe() {
+        assign(Gesture.SWIPE_UP)
+        r.onDown(0f, 0f, -960L) // the event's own time stamp lies 960 ms before it was handled
+        env.advance(140)
+        r.onUp(0f, -800f, 0f, 150L)
+        env.advance(2000)
+        assertEquals(listOf("run:swipe_up"), out.runs())
+        assertTrue("menu" !in out.log)
+    }
+
     @Test fun smallWiggleWithinSlopIsATap() {
         assign(Gesture.TAP)
         down(); r.onMove(5f, 5f); env.advance(80); r.onUp(5f, 5f, 0f)
