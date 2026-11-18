@@ -142,6 +142,8 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Wallpaper-only time on cold start** is unchanged (no change found that makes it faster without restructuring Home's start-up).
 - **Round 15 size:** the debug APK grows by 169 KB (4.6 %) for the weather and agenda features (code, Hebrew strings, symbols); accepted, as task 005 asks for these features. With weather and agenda off nothing of them runs at start beyond creating two idle objects; debug-only knobs are read on a spare thread.
 
+- **Round 17 size and start-up:** the release APK grows by 33.8 KB (+1.2 %, 2,869,742 to 2,903,582 bytes) for the media controls, the refresh animations, their symbols and texts; accepted, as task 006 asks for these features. With weather off and nothing playing nothing of them runs at start: the media controller registers 450 ms after Home starts and only with notification access and the setting on; the card is built only when something plays. Cold start ("Displayed", 20 interleaved runs each): 325 ms before, 331.5 ms after; the second block of 10 + 10 alone gave 330 / 328.5 ms, so the difference is within the run-to-run spread (Perf markers: first draw +9 ms, favourites in final look equal).
+
 ## Testing tools
 - `:samples` builds tiny labelled test APKs; `:notifier` (debug) posts notification scenarios; `:a11yprobe` reads accessibility nodes; all signed with the debug keystore.
 - Scripts in `tools/` (cold start `coldstart.sh`, per-round `r*_*.sh`, UI dump helpers); unit tests cover sorting, matching, placement (`SectionPlacement`, `LowPlacement`, `HeightSnap`), `SwipeRule`, relative times, spelling.
