@@ -196,6 +196,12 @@ class SettingsActivity : ComponentActivity() {
         if (s.notificationsOn && (application as LauncherApp).notifications.broken.value) {
             row(R.string.setting_notif_broken, null) { NotificationAccess.openAccessScreen(this, checkListener = true) }
         }
+        val mediaAccess = NotificationAccess.isGranted(this)
+        switchRowChecked(R.string.setting_media, if (mediaAccess) R.string.setting_media_note else R.string.setting_media_needs_access, s.mediaOnHome && mediaAccess) { on ->
+            if (!on) { store.update { it.copy(mediaOnHome = false) }; true }
+            else if (NotificationAccess.isGranted(this)) { store.update { it.copy(mediaOnHome = true) }; render(); true }
+            else { store.update { it.copy(mediaOnHome = true) }; explainNotificationAccess(forMedia = true); false } // on once access is granted
+        }
         switchRow(R.string.setting_notif_hide, R.string.setting_notif_hide_note, s.hideNotificationText) { on ->
             store.update { it.copy(hideNotificationText = on) }
         }
@@ -395,12 +401,12 @@ class SettingsActivity : ComponentActivity() {
     private fun granted(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
 
     /** 06 §1.3: explain first, then open the system's notification-access screen. */
-    private fun explainNotificationAccess() {
+    private fun explainNotificationAccess(forMedia: Boolean = false) {
         AlertDialog.Builder(this)
-            .setTitle(R.string.notif_explain_title)
-            .setMessage(R.string.notif_explain_message)
+            .setTitle(if (forMedia) R.string.media_explain_title else R.string.notif_explain_title)
+            .setMessage(if (forMedia) R.string.media_explain_message else R.string.notif_explain_message)
             .setPositiveButton(R.string.notif_explain_continue) { _, _ ->
-                awaitingAccess = true
+                awaitingAccess = !forMedia // the media row needs access only; it does not turn the notifications switch on
                 NotificationAccess.openAccessScreen(this, checkListener = true)
             }
             .setNeutralButton(R.string.notif_explain_details) { _, _ -> NotificationAccess.openAppDetails(this) }

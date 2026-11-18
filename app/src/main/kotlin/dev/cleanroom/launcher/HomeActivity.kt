@@ -153,6 +153,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
      */
     private lateinit var mediaSlot: FrameLayout
     private var mediaReserve = 0
+    private lateinit var media: dev.cleanroom.launcher.media.HomeMedia
     private var mediaUpper = 0
     /** Task 005 C1: the agenda sheet (a view over Home or the app list). */
     private lateinit var agendaSheet: dev.cleanroom.launcher.agenda.AgendaSheet
@@ -403,6 +404,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             visibility = View.INVISIBLE // until settings and favourites are loaded
         }
         root.addView(homeLayer, FrameLayout.LayoutParams(-1, -1))
+        media = dev.cleanroom.launcher.media.HomeMedia(this, mediaSlot, ::setMediaReserve) { awayFromHome = true }
         // The veil follows the favourites' real extent (rows added, previews growing, hint): checked before every draw, redrawn only when it moved.
         homeLayer.viewTreeObserver.addOnPreDrawListener { updateScrim(); placeMediaSlot(); true }
         favs.viewTreeObserver.addOnGlobalLayoutListener { syncStack() }
@@ -758,6 +760,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun applySettings(s: Settings) {
         val oldTopHeight = settings.topHeightDp
         settings = s
+        media.onSetting(s.mediaOnHome)
         if (s.topHeightDp != oldTopHeight && homeCovered()) pendingHome = true
         if (UiScale.forStep(s.sizeStep) != builtScale && !isDestroyed) { // size changed: rows are rebuilt (no process restart)
             pendingRestore = Restore(
@@ -768,6 +771,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             recreate(); return
         }
         verifyAccess()
+        media.recheck()
         applyPreviews()
         root.removeCallbacks(enableAnim); root.postDelayed(enableAnim, 400)
         updateHint()
@@ -1497,6 +1501,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         registerReceiver(screenReceiver, IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT) },
             Context.RECEIVER_NOT_EXPORTED)
         topArea.start()
+        media.onStart(settingsLoaded && settings.mediaOnHome)
         app.weather.onHomeStarted()
         // Not on the start-up path: the listeners are registered once the first frames are out (cold start must not get slower).
         root.removeCallbacks(registerTime); root.postDelayed(registerTime, 350)
@@ -1561,6 +1566,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         startedNow = false; startedLifecycle = false
         topArea.stop()
         topArea.cancelWeatherAnim()
+        media.onStop()
         app.weather.onHomeStopped()
         agendaSheet.close(animate = false)
         settle()
