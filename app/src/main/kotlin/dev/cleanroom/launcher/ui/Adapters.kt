@@ -162,13 +162,22 @@ class AppListAdapter(
 
     /** Redraws only the rows whose preview changed since the last call (06 §9.5). */
     fun refreshPreviews() {
+        // An app can have two rows (its section and the extra section's "new" block, QA r14 06 §9 FAIL): first find what
+        // changed by app, then update every row of those apps.
+        val changed = HashMap<String, RowPreview?>()
+        for (r in rows) {
+            val e = (r as? AppRow)?.entry ?: (r as? NewAppRow)?.entry ?: continue
+            if (e.key.id in changed) continue
+            val p = previewFor(e)
+            if (shown[e.key.id] != p) changed[e.key.id] = p
+        }
+        if (changed.isEmpty()) return
         for (i in rows.indices) {
             val e = (rows[i] as? AppRow)?.entry ?: (rows[i] as? NewAppRow)?.entry ?: continue
-            val p = previewFor(e)
-            if (shown[e.key.id] != p) {
-                shown[e.key.id] = p
-                host.update(i, { it.row.setPreview(p, animate = animatePreviews()) }) { notifyItemChanged(i, PREVIEW_PAYLOAD) }
-            }
+            if (e.key.id !in changed) continue
+            val p = changed[e.key.id]
+            shown[e.key.id] = p
+            host.update(i, { it.row.setPreview(p, animate = animatePreviews()) }) { notifyItemChanged(i, PREVIEW_PAYLOAD) }
         }
     }
 
@@ -329,14 +338,15 @@ class FavouritesAdapter(
 
     /** Redraws only the rows whose preview changed; returns whether any did. */
     fun refreshPreviews(): Boolean {
-        var any = false
+        val changed = HashMap<String, RowPreview?>()
+        for (e in items) if (e.key.id !in changed) { val p = previewFor(e); if (shown[e.key.id] != p) changed[e.key.id] = p }
+        val any = changed.isNotEmpty()
         for (i in items.indices) {
             val e = items[i]
-            val p = previewFor(e)
-            if (shown[e.key.id] != p) {
-                shown[e.key.id] = p; any = true
-                host.update(i, { it.row.setPreview(p, animate = animatePreviews()) }) { notifyItemChanged(i, PREVIEW_PAYLOAD) }
-            }
+            if (e.key.id !in changed) continue
+            val p = changed[e.key.id]
+            shown[e.key.id] = p
+            host.update(i, { it.row.setPreview(p, animate = animatePreviews()) }) { notifyItemChanged(i, PREVIEW_PAYLOAD) }
         }
         return any
     }

@@ -917,7 +917,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         (notifHint.layoutParams as FrameLayout.LayoutParams).apply { leftMargin = sideL + dpi(12f); rightMargin = sideR + dpi(12f) }
         notifHint.requestLayout()
         scrubber.insetTop = bars.top
-        snack.setInsets(bars.bottom + dot.bandReserve, l, r)
+        // QA r14 001 38: with the keyboard up (search) the message sits above the search field, never behind the keyboard.
+        snack.setInsets(if (imeBottom > 0) imeBottom + max(searchPanel.field.height, dpi(56f)) + dpi(24f) else bars.bottom + dot.bandReserve, l, r)
         topScrim.layoutParams.height = bars.top + dpi(24f); topScrim.requestLayout()
         scrubber.insetBottom = bars.bottom
         dot.applyInsets(bars, dotLeft)

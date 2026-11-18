@@ -88,6 +88,12 @@ interface DotScheduler {
     fun now(): Long
     fun post(delayMs: Long, task: Runnable): Any
     fun cancel(token: Any)
+    /**
+     * Runs [task] once the input that is already waiting has been delivered (on a device: the next frame, after its input
+     * phase). Timer decisions go through it, so a timer that fires while a stalled main thread still holds the touch's moves
+     * in the input queue cannot win over them (QA r14 005 T11). Tests run it at once.
+     */
+    fun afterInput(task: Runnable) { task.run() }
 }
 
 /** What the recogniser asks the button to do. All calls happen on the UI thread. */
@@ -128,6 +134,7 @@ class DotGestureRecognizer(
     private var pendingTap = false     // first tap released, waiting for a second one
     private var lastSwipeAt = Long.MIN_VALUE / 2
 
+    private var touchId = 0
     private var tLongPress: Any? = null
     private var tRegister: Any? = null
     private var tMenu: Any? = null
@@ -151,11 +158,16 @@ class DotGestureRecognizer(
         active = true; ended = false; dragging = false; registered = false
         downT = time; downX = x; downY = y; lastX = x; lastY = y
         lpAssigned = assigned(Gesture.LONG_PRESS)
+        val id = ++touchId
+        // Timers count from the touch's own time stamp; when one fires, its decision waits until the input already queued has
+        // been seen (a late-delivered swipe's moves come first), and only applies to the touch it was set for.
+        fun timer(ms: Long, f: () -> Unit): Any =
+            env.post((ms - (env.now() - time)).coerceIn(0L, ms)) { env.afterInput { if (id == touchId) f() } }
         if (lpAssigned) {
-            tRegister = env.post(DotTiming.LONG_PRESS_REGISTERED_MS) { onRegister() }
-            tMenu = env.post(DotTiming.HOLD_FOR_MENU_MS) { onHoldForMenu() }
+            tRegister = timer(DotTiming.LONG_PRESS_REGISTERED_MS) { onRegister() }
+            tMenu = timer(DotTiming.HOLD_FOR_MENU_MS) { onHoldForMenu() }
         } else {
-            tLongPress = env.post(cfg.longPressTimeoutMs) { onPlainLongPress() }
+            tLongPress = timer(cfg.longPressTimeoutMs) { onPlainLongPress() }
         }
     }
 

@@ -59,6 +59,7 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
         override fun now() = SystemClock.uptimeMillis()
         override fun post(delayMs: Long, task: Runnable): Any { handler.postDelayed(task, delayMs); return task }
         override fun cancel(token: Any) = handler.removeCallbacks(token as Runnable)
+        override fun afterInput(task: Runnable) = android.view.Choreographer.getInstance().postFrameCallback { task.run() }
     }
     private val vc = ViewConfiguration.get(context)
     private val recogniser = DotGestureRecognizer(
