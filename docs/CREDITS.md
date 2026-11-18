@@ -108,3 +108,9 @@ No new third-party code, dependency or artwork in the app. New: the weather cond
 action symbol (`ic_dot_agenda`) are original vector drawings made for this project (GPL-3.0); the Hebrew translation is our
 own. Test-only dependency: `org.json:json` (released into the public domain by its author since late 2023; unit tests only, not distributed). New original tools: `tools/weather-standin.py`, `tools/net-traffic.sh`, `tools/net_traffic_poll.py`
 and the calendar fixture of `:notifier`. Weather data: see "Weather data" above.
+
+## Round 17 (task 006)
+No new third-party code, dependency, library or artwork. New original work made for this project (GPL-3.0): the media symbols
+(`ic_media_play`, `ic_media_pause`, `ic_media_prev`, `ic_media_next`, `ic_media_note`), the weather refresh animations
+(`WeatherAnim`, drawn with the platform's Canvas and animators), the media card and controller, and the test helper's
+`MediaService` (its artwork is generated in code).

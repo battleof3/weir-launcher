@@ -1026,9 +1026,11 @@ class HomeActivity : ComponentActivity(), SearchHost {
             if (top > 0) topArea.fit(top)
             favs.setPadding(sideL, pad, sideR, padBottomTarget)
             val mlp = mediaSlot.layoutParams as FrameLayout.LayoutParams
-            val rtl = window.decorView.layoutDirection == View.LAYOUT_DIRECTION_RTL
-            val endIn = favAdapter.endInset
-            val ml = sideL + (if (rtl) endIn else 0); val mr = sideR + (if (rtl) 0 else endIn)
+            // The card clears the strip's own touch area on its physical side (the second edge's touch passes sideways drags
+            // and the card's controls are away from it); in right-to-left it keeps the same width as in left-to-right.
+            val clear = scrubber.touchWidth + dpi(4f)
+            val ml = if (settings.stripLeft) max(sideL, clear) else sideL
+            val mr = if (settings.stripLeft) sideR else max(sideR, clear)
             if (mlp.leftMargin != ml || mlp.rightMargin != mr || mlp.height != mediaReserve.coerceAtLeast(1)) {
                 mlp.leftMargin = ml; mlp.rightMargin = mr; mlp.height = mediaReserve.coerceAtLeast(1); mediaSlot.layoutParams = mlp
             }

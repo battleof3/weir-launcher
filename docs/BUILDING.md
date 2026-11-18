@@ -112,3 +112,22 @@ adb logcat -s NotifierCal     # ids and results
 
 It also answers "view event" and "open calendar" when no calendar app is installed (it shows what was asked). Where the
 image has a calendar app, `pm disable-user --user 0 <its package>` makes the helper the target.
+
+### Media sessions (task 006 B4)
+
+The `:notifier` helper runs up to two media sessions ("A" and "B") controlled from the shell, and logs every control it
+receives (play, pause, next, previous, stop) under the tag `NotifierMedia`:
+
+```
+adb shell am start-foreground-service -n dev.cleanroom.notifier/.MediaService --es cmd play [--es s A|B] \
+    [--es title T --es artist A --es art red|blue|green|none --ez prevnext true|false]
+adb shell am start-foreground-service -n dev.cleanroom.notifier/.MediaService --es cmd pause|stop|status [--es s B]
+adb shell am start-foreground-service -n dev.cleanroom.notifier/.MediaService --es cmd track --es title T [--ez noartist true] [--es art none]
+adb shell am start-foreground-service -n dev.cleanroom.notifier/.MediaService --es cmd prevnext --ez on false
+adb logcat -s NotifierMedia
+```
+
+Two sessions at once: start "A", then `--es s B`. The launcher reads sessions only with notification access
+(`adb shell cmd notification allow_listener dev.cleanroom.launcher/dev.cleanroom.launcher.notif.LauncherNotificationListener`).
+Debug knobs on the weather broadcast: `--el media_grace_ms N` (how long a paused session stays), `--ez manual true` (a manual
+weather refresh, as the card's control), `--el manual_ms N` (the manual-refresh limit, normally 5 minutes).

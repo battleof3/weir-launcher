@@ -57,7 +57,7 @@ class MediaCard(context: Context) : LinearLayout(context) {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     private val title = TextView(context).apply {
-        setTextColor(Color.WHITE); setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, context.ssp(15f))
+        setTextColor(Color.WHITE); setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, context.ssp(14f))
         typeface = android.graphics.Typeface.DEFAULT_BOLD
         maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textAlignment = TEXT_ALIGNMENT_VIEW_START
     }
@@ -100,7 +100,7 @@ class MediaCard(context: Context) : LinearLayout(context) {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
     }
 
-    private fun btnSize() = maxOf(dpi(48f), context.sdpi(48f).coerceAtMost(dpi(54f)))
+    private fun btnSize() = dpi(48f) // the touch minimum; larger steps keep the room for the title
 
     private fun button(icon: Int, desc: Int, click: () -> Unit) = ImageButton(context).apply {
         setImageResource(icon)

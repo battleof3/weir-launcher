@@ -23,7 +23,7 @@ notifier, a11yprobe, samples) is signed with the committed debug keystore. Build
 - **Tools:** `:samples` test APKs, debug `:notifier` (also a test calendar) and `:a11yprobe`, the weather stand-in and the traffic observer, scripts in `tools/`, unit tests.
 
 ## This round's items
-Evidence: `docs/screenshots/006/`. Emulator: Android 14, 1080x2400, 400 dpi, `tools/r16_setup.sh`, `r16_dump.sh`, `r16_tap.sh`.
+Evidence: `docs/screenshots/r16/` (moved from 006/ in round 17). Emulator: Android 14, 1080x2400, 400 dpi, `tools/r16_setup.sh`, `r16_dump.sh`, `r16_tap.sh`.
 
 | Item | State | Evidence / notes |
 |---|---|---|

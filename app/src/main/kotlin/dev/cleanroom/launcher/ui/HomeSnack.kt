@@ -39,6 +39,7 @@ class HomeSnack(context: Context) : TextView(context) {
         alpha = 0f; visibility = View.VISIBLE
         animate().alpha(1f).setDuration(150).start()
         announceForAccessibility(message)
+        if (dev.cleanroom.launcher.BuildConfig.DEBUG) android.util.Log.i("HomeSnack", "shown: $message") // test aid (launcher's own texts only)
         postDelayed(hide, 2500)
     }
 }
