@@ -59,7 +59,9 @@ class DotEffectsView(context: Context) : View(context) {
 
     override fun onDraw(c: Canvas) {
         for (h in halos) {
-            val travel = TRAVEL_START + (1f - TRAVEL_START) * DECEL.getInterpolation(h.p)
+            // The bright halo reaches most of its size within about 120 ms, before the options menu rises over it (QA r14 part 2).
+            val curve = if (h.strength == HaloStrength.BRIGHT) DECEL_FAST else DECEL
+            val travel = TRAVEL_START + (1f - TRAVEL_START) * curve.getInterpolation(h.p)
             val outer = h.inner + (h.strength.outerFactor * h.inner - h.inner) * travel
             val alpha = h.strength.peakAlpha * (1f - h.p)
             val peak = ((alpha * 255).toInt() shl 24) or (COLOUR and 0xFFFFFF)
@@ -79,6 +81,7 @@ class DotEffectsView(context: Context) : View(context) {
         /** The halo appears already a third of the way out (spec 05 §7). */
         const val TRAVEL_START = 1f / 3f
         val DECEL = DecelerateInterpolator(2f)
+        val DECEL_FAST = DecelerateInterpolator(5f)
         /** Design choice: a saturated blue, visible over light and dark wallpapers. */
         const val COLOUR = 0xFF2F8BFF.toInt()
 

@@ -98,6 +98,9 @@ class ScrubberView(context: Context) : View(context) {
         set(v) { field = v; updateExclusion() }
 
     val touchWidth = dpi(72f) // about 1.5 x the 48dp minimum touch size
+    /** Touch width of the second edge (task 004 B1); the action picker uses a narrower one so its rows keep their width. */
+    var secondTouchWidth = touchWidth
+    private fun widthOf(left: Boolean) = if (left == leftSide) touchWidth else secondTouchWidth
     // Quiet at rest (spec 02 §1): small and low-contrast, but still readable (feedback 001 asked to tell which letters exist).
     private val restSizePx = context.dp(11f)
     private val restOffset = context.dp(18f)
@@ -142,8 +145,8 @@ class ScrubberView(context: Context) : View(context) {
 
     /** The edge whose touch area contains [x], or null: the strip's own edge, and the other one while [bothEdges] is on. */
     private fun edgeAt(x: Float): Boolean? = when {
-        x <= touchWidth && (leftSide || bothEdges) -> true
-        x >= width - touchWidth && (!leftSide || bothEdges) -> false
+        x <= widthOf(true) && (leftSide || bothEdges) -> true
+        x >= width - widthOf(false) && (!leftSide || bothEdges) -> false
         else -> null
     }
 
@@ -159,8 +162,9 @@ class ScrubberView(context: Context) : View(context) {
 
     /** Touch area of one edge in this view's coordinates, for hosts that need to ignore gestures there. */
     fun touchRect(left: Boolean = leftSide): Rect {
-        val l = if (left) 0 else width - touchWidth
-        return Rect(l, bandTop(left).toInt(), l + touchWidth, bandBottom(left).toInt())
+        val w = widthOf(left)
+        val l = if (left) 0 else width - w
+        return Rect(l, bandTop(left).toInt(), l + w, bandBottom(left).toInt())
     }
 
     private fun updateExclusion() {

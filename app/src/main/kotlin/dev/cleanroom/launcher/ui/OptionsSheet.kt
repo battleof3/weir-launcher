@@ -97,12 +97,29 @@ object OptionsSheet {
         action(if (isFavourite) R.string.sheet_remove_favourite else R.string.sheet_add_favourite) { actions.onToggleFavourite() }
         actions.onReorder?.let { r -> action(R.string.sheet_reorder) { r() } }
 
-        dialog.setContentView(root)
         dialog.setCanceledOnTouchOutside(true)
-        dialog.window?.apply {
-            setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
-            setGravity(Gravity.BOTTOM)
-            setDimAmount(0.5f)
+        if (Motion.enabled(context)) {
+            dialog.setContentView(root)
+            dialog.window?.apply {
+                setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
+                setGravity(Gravity.BOTTOM)
+                setDimAmount(0.5f)
+            }
+        } else {
+            // QA r14 part 3: with animations off the platform's dim still ramped up over about 0.3 s. Here the sheet draws its own
+            // scrim, at full strength from the first frame; a tap on it closes the sheet like a tap outside.
+            val frame = android.widget.FrameLayout(context).apply {
+                setBackgroundColor(0x80000000.toInt())
+                setOnClickListener { dialog.cancel() }
+                root.isClickable = true
+                addView(root, android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+            }
+            dialog.setContentView(frame)
+            dialog.window?.apply {
+                setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+                clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                setWindowAnimations(0)
+            }
         }
         dialog.show()
         // Task 004 D2: arrives with a short slide up and fade with a slight overshoot. Taps work at once (the views are hit where they are drawn).

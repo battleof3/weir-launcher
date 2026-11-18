@@ -50,7 +50,8 @@ class DotSnack(context: Context) : LinearLayout(context) {
         animate().cancel()
         alpha = 0f; visibility = View.VISIBLE
         animate().alpha(1f).setDuration(150).start()
-        announceForAccessibility(message)
-        postDelayed(hide, if (actionLabel != null) 6000 else 3500)
+        announceForAccessibility(if (actionLabel != null) "$message. $actionLabel" else message)
+        // QA r14 part 2: a message with a control stays long enough to read and reach (and while touched, see onTouch).
+        postDelayed(hide, if (actionLabel != null) 9000 else 4000)
     }
 }

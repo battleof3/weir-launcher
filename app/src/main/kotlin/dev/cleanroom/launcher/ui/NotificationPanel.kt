@@ -287,11 +287,12 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
         val ms = longArrayOf(60_000L, 15 * 60_000L, 60 * 60_000L, 4 * 60 * 60_000L)
         chooser?.dismiss()
         chooser = AlertDialog.Builder(context).setTitle(R.string.notif_snooze_title)
-            .setItems(Array(names.size) { context.getString(names[it]) }) { _, i -> snooze(e, ms[i]) }.showOnHome()
+            .setItems(Array(names.size) { context.getString(names[it]) }) { _, i -> snooze(e, ms[i], context.getString(names[i])) }.showOnHome()
     }
 
-    private fun snooze(e: PanelEntry, ms: Long) {
-        if (store.snooze(e.n.key, ms)) refresh() else Toast.makeText(context, R.string.notif_snooze_failed, Toast.LENGTH_SHORT).show()
+    private fun snooze(e: PanelEntry, ms: Long, label: String) {
+        // QA r14 part 3: a short confirmation, as the entry simply leaves the panel.
+        if (store.snooze(e.n.key, ms)) { refresh(); Toast.makeText(context, context.getString(R.string.notif_snoozed, label), Toast.LENGTH_SHORT).show() } else Toast.makeText(context, R.string.notif_snooze_failed, Toast.LENGTH_SHORT).show()
     }
 
     private fun open(e: PanelEntry, v: View) {

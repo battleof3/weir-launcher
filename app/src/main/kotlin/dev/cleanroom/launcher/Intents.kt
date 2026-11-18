@@ -21,4 +21,7 @@ object Intents {
      */
     fun settings(c: Context): Intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         .setClass(c, SettingsActivity::class.java)
+        // Opened from Home it always starts fresh at its top (QA r14 part 2: it reopened where it was left). Returning from a
+        // system screen it opened goes back to the same instance through the back stack, not through this intent.
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
 }

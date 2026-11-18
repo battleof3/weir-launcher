@@ -300,7 +300,8 @@ class AppRowView(
         val p = rp
         val extra = when {
             p == null || p.masked -> null
-            p.hide -> context.getString(R.string.a11y_has_notifications)
+            // The indicator-only style (app list) speaks no notification text either (QA r14 part 3).
+            p.hide || p.indicator -> context.getString(R.string.a11y_has_notifications)
             else -> listOfNotNull(p.info.title, p.info.text).joinToString(": ")
         }
         contentDescription = listOfNotNull(text, if (work) context.getString(R.string.work_suffix) else null, sub, extra)

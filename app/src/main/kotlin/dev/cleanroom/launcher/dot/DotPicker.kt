@@ -224,11 +224,13 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         val strip = scrubber.visibility == View.VISIBLE
         val own = if (strip) scrubber.touchWidth + dpi(4f) else 0
         // Rows clear the touch area of every edge that works as a strip, so a tap on a row never lands in a strip area.
-        val other = if (strip && stripBoth) own else 0
+        // The second edge is narrower here (QA r14 part 2: rows were squeezed into x 290-890 and names broke mid-word).
+        scrubber.secondTouchWidth = dpi(44f)
+        val other = if (strip && stripBoth) scrubber.secondTouchWidth + dpi(4f) else 0
         var l = if (stripLeft) own else other
         var r = if (stripLeft) other else own
         // Where the rows begin (left in LTR, right in RTL) the letter indicator would cover the icons: that side gets the room it needs.
-        val extra = if (strip) dpi(40f) else 0
+        val extra = if (strip) dpi(24f) else 0
         val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
         if (!rtl && l > 0) l += extra
         if (rtl && r > 0) r += extra
@@ -262,6 +264,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         if (dir != lastDir) { lastDir = dir; list.recycledViewPool.clear(); list.adapter = Adapter(); padList() }
         items = emptyList(); sigs = emptyList(); list.adapter?.notifyDataSetChanged()
         field.setText("")
+        field.hint = context.getString(R.string.dot_picker_search) // follows a language change made since the picker was built (QA r14 part 2)
         title.text = context.getString(R.string.dot_picker_title, context.getString(DotButton.gestureLabel(g)).lowercase())
         rebuild()
         list.scrollToPosition(0)

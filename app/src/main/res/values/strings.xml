@@ -227,6 +227,7 @@
     <string name="notif_chooser_channel">Channel settings</string>
     <string name="notif_chooser_snooze">Snooze</string>
     <string name="notif_snooze_title">Snooze for</string>
+    <string name="notif_snoozed">Snoozed for %1$s</string>
     <string name="notif_snooze_1m">1 minute</string>
     <string name="notif_snooze_15m">15 minutes</string>
     <string name="notif_snooze_1h">1 hour</string>
