@@ -36,6 +36,21 @@ class ScrubberView(context: Context) : View(context) {
 
     var listener: Listener? = null
 
+    /**
+     * QA r13/r14 (rightward swipe from x 100-150 on a row opened the app list): a touch on the SECOND edge (not the strip's own
+     * side) starts scrubbing only once it shows a vertical move, a hold of [SECOND_EDGE_HOLD_MS] or a release; a clearly
+     * sideways move instead hands the touch to the view underneath through [forward] (it receives a DOWN at the original point,
+     * then every later event), so a row's swipe works from there. Null: no hand-over (second-edge touches start at once).
+     */
+    var forward: ((MotionEvent) -> Unit)? = null
+    private var pendingSecond = false
+    private var forwarding = false
+    private var downX = 0f
+    private var downY = 0f
+    private var downTime = 0L
+    private val slopPx = android.view.ViewConfiguration.get(context).scaledTouchSlop
+    private val startPending = Runnable { if (pendingSecond) { pendingSecond = false; beginScrub(downY) } }
+
     var items: List<StripItem> = listOf(StripItem.Favourites, StripItem.More)
         set(v) {
             if (touching) { pendingItems = v; return } // applied after release (spec 02 §9)
@@ -211,24 +226,28 @@ class ScrubberView(context: Context) : View(context) {
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                forwarding = false; pendingSecond = false; removeCallbacks(startPending)
                 if (!hits(e.x, e.y)) return false
-                dev.cleanroom.launcher.Perf.once("stripTouch")
-                endWarm()
                 drawLeft = edgeAt(e.x) ?: leftSide
-                touching = true
-                fingerY = e.y
-                selected = rawIndex(e.y)
-                parent?.requestDisallowInterceptTouchEvent(true)
-                // The bulge is already visible in the first frame after the touch (the animator's first frame would still be 0).
-                if (touchAnim < 0.3f) touchAnim = 0.3f
-                animateTo(1f, 100)
-                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                lastTick = System.currentTimeMillis()
-                listener?.onScrubStart(selected)
-                invalidate()
+                downX = e.x; downY = e.y; downTime = e.downTime
+                if (forward != null && drawLeft != leftSide) {
+                    pendingSecond = true
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    postDelayed(startPending, SECOND_EDGE_HOLD_MS)
+                    return true
+                }
+                beginScrub(e.y)
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
+                if (forwarding) { forward?.invoke(e); return true }
+                if (pendingSecond) {
+                    val dx = abs(e.x - downX); val dy = abs(e.y - downY)
+                    if (maxOf(dx, dy) <= slopPx) return true
+                    pendingSecond = false; removeCallbacks(startPending)
+                    if (dx > dy * 1.2f) { handOver(e); return true }
+                    beginScrub(e.y)
+                }
                 if (!touching) return false
                 fingerY = e.y
                 if (updateSelection(e.y)) {
@@ -239,6 +258,12 @@ class ScrubberView(context: Context) : View(context) {
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (forwarding) { forward?.invoke(e); forwarding = false; return true }
+                if (pendingSecond) {
+                    pendingSecond = false; removeCallbacks(startPending)
+                    if (e.actionMasked == MotionEvent.ACTION_CANCEL) return true
+                    beginScrub(downY) // a tap on the second edge: as on the strip, the list opens at that letter
+                }
                 if (!touching) return false
                 if (e.actionMasked == MotionEvent.ACTION_UP) {
                     // The lift-off point decides, also when the last MOVE was reported elsewhere (fast swipes): spec 02 §4.
@@ -255,6 +280,31 @@ class ScrubberView(context: Context) : View(context) {
             }
         }
         return touching
+    }
+
+    private fun beginScrub(y: Float) {
+        dev.cleanroom.launcher.Perf.once("stripTouch")
+        endWarm()
+        touching = true
+        fingerY = y
+        selected = rawIndex(y)
+        parent?.requestDisallowInterceptTouchEvent(true)
+        // The bulge is already visible in the first frame after the touch (the animator's first frame would still be 0).
+        if (touchAnim < 0.3f) touchAnim = 0.3f
+        animateTo(1f, 100)
+        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        lastTick = System.currentTimeMillis()
+        listener?.onScrubStart(selected)
+        invalidate()
+    }
+
+    private fun handOver(e: MotionEvent) {
+        val f = forward ?: return
+        forwarding = true
+        drawLeft = leftSide
+        val down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, downX, downY, 0)
+        f(down); down.recycle()
+        f(e)
     }
 
     private var warm = false
@@ -348,5 +398,7 @@ class ScrubberView(context: Context) : View(context) {
     companion object {
         /** Share of the earlier band's height that the band keeps (task 004 B2); its bottom stays where it was. */
         const val BAND_SHARE = 0.75f
+        /** A still touch on the second edge starts scrubbing after this long (see [forward]). */
+        const val SECOND_EDGE_HOLD_MS = 120L
     }
 }
