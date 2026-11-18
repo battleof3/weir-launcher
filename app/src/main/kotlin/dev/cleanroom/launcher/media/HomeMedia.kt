@@ -1,0 +1,261 @@
+package dev.cleanroom.launcher.media
+
+import android.app.ActivityOptions
+import android.app.KeyguardManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSession
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.os.Build
+import android.os.SystemClock
+import android.view.View
+import android.widget.FrameLayout
+import dev.cleanroom.launcher.net.DebugKnobs
+import dev.cleanroom.launcher.notif.NotificationAccess
+import dev.cleanroom.launcher.ui.Motion
+
+/**
+ * Task 006 B1/B3: the media element on Home. Reads the active media sessions through the launcher's notification listener
+ * (so it needs notification access, not the notifications switch), only while Home is started, the setting is on and access
+ * is granted. Nothing is registered otherwise. What plays is kept in memory only, is never logged, and is hidden while the
+ * keyguard is showing.
+ *
+ * Which session: the playing one that started playing most recently (kept per session token, in memory); with none
+ * playing, the paused one that paused most recently, for [GRACE_MS]. A stopped, errored or vanished session disappears at once.
+ */
+class HomeMedia(
+    private val context: Context,
+    private val slot: FrameLayout,
+    private val setReserve: (heightPx: Int, animate: Boolean) -> Unit,
+    private val onOpened: () -> Unit,
+) {
+    private class Entry(val controller: MediaController, var playingSince: Long = 0, var pausedAt: Long = 0, var lastState: Int = PlaybackState.STATE_NONE) {
+        var callback: MediaController.Callback? = null
+    }
+
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val msm get() = context.getSystemService(MediaSessionManager::class.java)
+    private val component get() = NotificationAccess.component(context)
+    private val entries = LinkedHashMap<MediaSession.Token, Entry>()
+    private var card: MediaCard? = null
+    private var shown: Entry? = null
+    private var shownVisible = false
+    private var registered = false
+    private var started = false
+    private var enabled = false
+    private var screenOff = false
+    private var receiverOn = false
+    private var seq = 0L
+
+    private val listener = MediaSessionManager.OnActiveSessionsChangedListener { list -> sync(list ?: emptyList()) }
+    private val reevaluate = Runnable { evaluate() }
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            screenOff = i.action == Intent.ACTION_SCREEN_OFF
+            evaluate()
+        }
+    }
+    private val register = Runnable { registerNow() }
+
+    /** Home started/stopped (between onStart and onStop). */
+    fun onStart(on: Boolean) {
+        started = true; enabled = on
+        // Not on the start-up path: after the first frames.
+        handler.removeCallbacks(register); handler.postDelayed(register, 450)
+    }
+
+    fun onStop() {
+        started = false
+        handler.removeCallbacks(register); handler.removeCallbacks(reevaluate)
+        unregister()
+        hideNow()
+    }
+
+    /** The setting changed (or access may have). Takes effect at once. */
+    fun onSetting(on: Boolean) {
+        enabled = on
+        if (!started) return
+        if (!on) { unregister(); evaluate(); return }
+        handler.removeCallbacks(register); handler.postDelayed(register, 450) // never on the start-up path
+    }
+
+    /** Called from onResume: access may have been granted or revoked meanwhile. */
+    fun recheck() {
+        if (!started) return
+        if (registered && !(enabled && NotificationAccess.isGranted(context))) { unregister(); evaluate() } // access revoked
+    }
+
+    private fun registerNow() {
+        if (!started || !enabled || registered) return
+        if (!NotificationAccess.isGranted(context)) return
+        try {
+            msm.addOnActiveSessionsChangedListener(listener, component)
+            registered = true
+            if (!receiverOn) {
+                receiverOn = true
+                context.registerReceiver(screenReceiver, IntentFilter().apply {
+                    addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT)
+                }, Context.RECEIVER_NOT_EXPORTED)
+            }
+            sync(msm.getActiveSessions(component))
+        } catch (_: SecurityException) { registered = false } // access was withdrawn meanwhile
+    }
+
+    private fun unregister() {
+        if (registered) { try { msm.removeOnActiveSessionsChangedListener(listener) } catch (_: Exception) { }; registered = false }
+        if (receiverOn) { receiverOn = false; try { context.unregisterReceiver(screenReceiver) } catch (_: Exception) { } }
+        for (e in entries.values) e.callback?.let { e.controller.unregisterCallback(it) }
+        entries.clear()
+    }
+
+    private fun sync(list: List<MediaController>) {
+        val now = SystemClock.elapsedRealtime()
+        val keep = HashSet<MediaSession.Token>()
+        // The platform lists the most recently active session first: a session seen for the first time while playing is
+        // ranked by that order (older ones get earlier times).
+        list.forEachIndexed { idx, c ->
+            val t = c.sessionToken
+            keep.add(t)
+            if (entries.containsKey(t)) return@forEachIndexed
+            val e = Entry(c)
+            val cb = object : MediaController.Callback() {
+                override fun onPlaybackStateChanged(state: PlaybackState?) { track(e, state); evaluate() }
+                override fun onMetadataChanged(metadata: MediaMetadata?) { evaluate() }
+                override fun onSessionDestroyed() { handler.post { entries.remove(t); evaluate() } }
+            }
+            e.callback = cb
+            c.registerCallback(cb, handler)
+            entries[t] = e
+            track(e, c.playbackState, now - idx)
+        }
+        val gone = entries.keys.filter { it !in keep }
+        for (t in gone) entries.remove(t)?.let { e -> e.callback?.let { e.controller.unregisterCallback(it) } }
+        evaluate()
+    }
+
+    private fun track(e: Entry, state: PlaybackState?, at: Long = SystemClock.elapsedRealtime() + (++seq)) {
+        val s = state?.state ?: PlaybackState.STATE_NONE
+        val wasPlaying = isPlaying(e.lastState)
+        if (isPlaying(s)) { if (!wasPlaying) e.playingSince = at }
+        else if (s == PlaybackState.STATE_PAUSED) { if (e.lastState != PlaybackState.STATE_PAUSED) e.pausedAt = SystemClock.elapsedRealtime() }
+        e.lastState = s
+    }
+
+    private fun isPlaying(s: Int) = s == PlaybackState.STATE_PLAYING || s == PlaybackState.STATE_BUFFERING ||
+        s == PlaybackState.STATE_FAST_FORWARDING || s == PlaybackState.STATE_REWINDING ||
+        s == PlaybackState.STATE_SKIPPING_TO_NEXT || s == PlaybackState.STATE_SKIPPING_TO_PREVIOUS || s == PlaybackState.STATE_SKIPPING_TO_QUEUE_ITEM || s == PlaybackState.STATE_CONNECTING
+
+    private fun grace() = DebugKnobs.mediaGraceOverride().takeIf { it > 0 } ?: GRACE_MS
+
+    private fun pick(): Entry? {
+        val now = SystemClock.elapsedRealtime()
+        val playing = entries.values.filter { isPlaying(it.lastState) }.maxByOrNull { it.playingSince }
+        if (playing != null) return playing
+        val g = grace()
+        val paused = entries.values.filter { it.lastState == PlaybackState.STATE_PAUSED && now - it.pausedAt < g }.maxByOrNull { it.pausedAt }
+        if (paused != null) { handler.removeCallbacks(reevaluate); handler.postDelayed(reevaluate, g - (now - paused.pausedAt) + 20) }
+        return paused
+    }
+
+    private fun keyguardUp() = screenOff || context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+
+    private fun evaluate() {
+        handler.removeCallbacks(reevaluate)
+        val want = if (started && enabled && registered && !keyguardUp()) pick() else null
+        if (want == null) { hide(); return }
+        show(want)
+    }
+
+    private fun cardView(): MediaCard = card ?: MediaCard(context).also { c ->
+        card = c
+        slot.addView(c, FrameLayout.LayoutParams(-1, c.cardHeight, android.view.Gravity.TOP))
+        c.onControl = { ctl -> control(ctl) }
+        c.onOpen = { open() }
+    }
+
+    private fun show(e: Entry) {
+        val c = cardView()
+        val ctl = e.controller
+        val md = try { ctl.metadata } catch (_: Exception) { null }
+        val ps = ctl.playbackState
+        val acts = ps?.actions ?: 0L
+        val label = try { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(ctl.packageName, 0)).toString() } catch (_: Exception) { ctl.packageName }
+        val title = md?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: md?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
+        val artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: md?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)
+            ?: md?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
+        val art = md?.getBitmap(MediaMetadata.METADATA_KEY_ART) ?: md?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        val info = MediaInfo(
+            title = title?.takeIf { it.isNotBlank() } ?: context.getString(dev.cleanroom.launcher.R.string.media_untitled),
+            artist = artist?.takeIf { it.isNotBlank() },
+            art = art,
+            playing = isPlaying(e.lastState),
+            canPrev = acts and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L,
+            canNext = acts and PlaybackState.ACTION_SKIP_TO_NEXT != 0L,
+            appLabel = label,
+        )
+        val anim = Motion.enabled(context)
+        if (shown !== e) c.resetTrackMemory()
+        shown = e
+        c.bind(info, anim && shownVisible)
+        if (!shownVisible) {
+            shownVisible = true
+            slot.animate().cancel()
+            slot.visibility = View.VISIBLE
+            if (anim) { slot.alpha = 0f; slot.animate().alpha(1f).setDuration(Motion.FAST).start() } else slot.alpha = 1f
+            setReserve(c.cardHeight, anim)
+        }
+    }
+
+    private fun hide() {
+        if (!shownVisible) { shown = null; return }
+        val anim = Motion.enabled(context)
+        hideCommon(anim)
+    }
+
+    private fun hideNow() { if (shownVisible) hideCommon(false) else shown = null }
+
+    private fun hideCommon(anim: Boolean) {
+        shownVisible = false; shown = null
+        setReserve(0, anim)
+        slot.animate().cancel()
+        if (anim) slot.animate().alpha(0f).setDuration(Motion.EXIT).withEndAction { if (!shownVisible) { slot.visibility = View.GONE; card?.resetTrackMemory() } }.start()
+        else { slot.visibility = View.GONE; slot.alpha = 1f; card?.resetTrackMemory() }
+    }
+
+    private fun control(c: MediaCard.Control) {
+        val e = shown ?: return
+        val t = e.controller.transportControls
+        when (c) {
+            MediaCard.Control.PREV -> t.skipToPrevious()
+            MediaCard.Control.NEXT -> t.skipToNext()
+            MediaCard.Control.PLAY_PAUSE -> if (isPlaying(e.lastState)) t.pause() else t.play()
+        }
+    }
+
+    private fun open() {
+        val e = shown ?: return
+        val pi: PendingIntent? = e.controller.sessionActivity
+        try {
+            if (pi != null) {
+                val opts = ActivityOptions.makeBasic()
+                if (Build.VERSION.SDK_INT >= 34) opts.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+                pi.send(context, 0, null, null, null, null, opts.toBundle())
+                onOpened(); return
+            }
+        } catch (_: Exception) { }
+        val launch = context.packageManager.getLaunchIntentForPackage(e.controller.packageName)
+        if (launch != null) try { context.startActivity(launch); onOpened() } catch (_: Exception) { }
+    }
+
+    companion object {
+        /** How long the element stays, with play shown, after the session pauses (DECISIONS). */
+        const val GRACE_MS = 10 * 60 * 1000L
+    }
+}

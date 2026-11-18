@@ -14,6 +14,7 @@ import dev.cleanroom.launcher.weather.WeatherEndpoints
  *
  * Set from the host with a broadcast (the receiver is registered only in debug builds):
  *   adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es base http://127.0.0.1:8765 \
+ *       --el media_grace_ms 20000 (task 006: the media element's pause grace)
  *       --el refresh_ms 60000 --el fresh_ms 30000 --el hide_ms 90000 --el manual_ms 20000
  *   adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --ez manual true   # a manual refresh (task 006), as the card's control
  *   adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es base real     # back to the real services
@@ -28,6 +29,7 @@ object DebugKnobs {
     @Volatile private var freshMs = 0L
     @Volatile private var hideMs = 0L
     @Volatile private var manualMs = 0L
+    @Volatile private var mediaGraceMs = 0L
     /** Called after a knob changed (the weather code re-evaluates its schedule and display). */
     @Volatile var onChanged: (() -> Unit)? = null
 
@@ -38,6 +40,8 @@ object DebugKnobs {
     fun refreshOverride() = if (BuildConfig.DEBUG) refreshMs else 0L
     fun freshOverride() = if (BuildConfig.DEBUG) freshMs else 0L
     fun hideOverride() = if (BuildConfig.DEBUG) hideMs else 0L
+    /** Task 006 B1: how long the media element stays after a pause (normally 10 minutes). */
+    fun mediaGraceOverride() = if (BuildConfig.DEBUG) mediaGraceMs else 0L
     /** Task 006: the manual-refresh limit (normally 5 minutes). */
     fun manualOverride() = if (BuildConfig.DEBUG) manualMs else 0L
     /** Task 006 test aid: `--ez manual true` asks for a manual refresh as the weather card's control does. */
@@ -52,17 +56,17 @@ object DebugKnobs {
     private fun initNow(c: Context) {
         val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         base = p.getString("base", "") ?: ""
-        refreshMs = p.getLong("refresh_ms", 0); freshMs = p.getLong("fresh_ms", 0); hideMs = p.getLong("hide_ms", 0); manualMs = p.getLong("manual_ms", 0)
+        refreshMs = p.getLong("refresh_ms", 0); freshMs = p.getLong("fresh_ms", 0); hideMs = p.getLong("hide_ms", 0); manualMs = p.getLong("manual_ms", 0); mediaGraceMs = p.getLong("media_grace_ms", 0)
         Http.onRequest = { purpose, url -> Log.i("WeirNet", "request $purpose $url") }
         val r = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, i: Intent) {
                 val e = p.edit()
                 if (i.getBooleanExtra("reset", false)) e.clear()
                 i.getStringExtra("base")?.let { e.putString("base", if (it == "real") "" else it.trimEnd('/')) }
-                for (k in listOf("refresh_ms", "fresh_ms", "hide_ms", "manual_ms")) i.getLongExtra(k, 0L).takeIf { it > 0 }?.let { e.putLong(k, it) }
+                for (k in listOf("refresh_ms", "fresh_ms", "hide_ms", "manual_ms", "media_grace_ms")) i.getLongExtra(k, 0L).takeIf { it > 0 }?.let { e.putLong(k, it) }
                 e.commit()
                 base = p.getString("base", "") ?: ""
-                refreshMs = p.getLong("refresh_ms", 0); freshMs = p.getLong("fresh_ms", 0); hideMs = p.getLong("hide_ms", 0); manualMs = p.getLong("manual_ms", 0)
+                refreshMs = p.getLong("refresh_ms", 0); freshMs = p.getLong("fresh_ms", 0); hideMs = p.getLong("hide_ms", 0); manualMs = p.getLong("manual_ms", 0); mediaGraceMs = p.getLong("media_grace_ms", 0)
                 Log.i("WeirNet", "knobs base=${base.ifEmpty { "real" }} refresh=$refreshMs fresh=$freshMs hide=$hideMs manual=$manualMs")
                 if (i.getBooleanExtra("manual", false)) onManual?.invoke() else onChanged?.invoke()
             }
