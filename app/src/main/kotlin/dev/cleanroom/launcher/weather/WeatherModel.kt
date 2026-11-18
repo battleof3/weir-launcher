@@ -60,3 +60,21 @@ data class WeatherDisplay(
 
 /** A geocoding match for the place search (task 005 B2). */
 data class PlaceMatch(val name: String, val detail: String, val lat: Double, val lon: Double)
+
+/** Task 006 A: how a manual refresh ended. */
+enum class ManualOutcome {
+    /** New data arrived (they are already in [WeatherRepository.display]). */
+    NEW,
+    /** Within the 5-minute limit (or nothing to fetch): no request; the stored value stays as it is. */
+    LIMITED,
+    /** No connection or a failed fetch: the stored value stays; Home shows a brief non-blocking sign. */
+    FAILED,
+}
+
+/** Task 006 A: events of a manual refresh, for the weather on Home (automatic refreshes emit none). */
+sealed class ManualEvent {
+    /** A request went out: a quiet "working" sign is allowed. */
+    object Started : ManualEvent()
+    /** Done: play the condition's animation (the outcome says whether to show the "did not succeed" sign as well). */
+    data class Finished(val outcome: ManualOutcome) : ManualEvent()
+}

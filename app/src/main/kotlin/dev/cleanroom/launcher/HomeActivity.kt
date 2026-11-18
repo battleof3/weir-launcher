@@ -145,6 +145,15 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private lateinit var homeScrim: dev.cleanroom.launcher.ui.HomeScrim
     private lateinit var favs: RecyclerView
     private lateinit var topArea: TopArea
+    /**
+     * Task 006 B2: the slot for the media element. It sits directly above the first favourite row (below the top area, the
+     * heads-up room or the hint card at the least). While it is shown ([mediaReserve] > 0) the favourites' upper limit moves down
+     * by its height: on automatic height their bottom edge stays (answer 007 §1) and they may scroll; with a set height they move
+     * down by its height. Positioned before every draw ([placeMediaSlot]) so it follows the rows' own slides.
+     */
+    private lateinit var mediaSlot: FrameLayout
+    private var mediaReserve = 0
+    private var mediaUpper = 0
     /** Task 005 C1: the agenda sheet (a view over Home or the app list). */
     private lateinit var agendaSheet: dev.cleanroom.launcher.agenda.AgendaSheet
     private lateinit var hint: TextView
@@ -379,11 +388,13 @@ class HomeActivity : ComponentActivity(), SearchHost {
             addView(favs, FrameLayout.LayoutParams(-1, -1))
             addView(topArea, FrameLayout.LayoutParams(-1, 0, Gravity.TOP)) // above the list view, which spans the whole layer (padding only)
             addView(hint, FrameLayout.LayoutParams(-1, -2))
+            mediaSlot = FrameLayout(context).apply { visibility = View.GONE; clipChildren = false }
+            addView(mediaSlot, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
             visibility = View.INVISIBLE // until settings and favourites are loaded
         }
         root.addView(homeLayer, FrameLayout.LayoutParams(-1, -1))
         // The veil follows the favourites' real extent (rows added, previews growing, hint): checked before every draw, redrawn only when it moved.
-        homeLayer.viewTreeObserver.addOnPreDrawListener { updateScrim(); true }
+        homeLayer.viewTreeObserver.addOnPreDrawListener { updateScrim(); placeMediaSlot(); true }
         favs.viewTreeObserver.addOnGlobalLayoutListener { syncStack() }
         topScrim = View(this).apply {
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x73000000, 0x00000000))
@@ -970,7 +981,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // While the notification hint card is shown, the favourites' scroll area starts below it: no row lies under the card.
         val cardTop = usableTop + topTarget + dpi(12f)
         val cardBottom = if (notifHint.visibility == View.VISIBLE) cardTop + (if (notifHint.height > 0) notifHint.height else dpi(64f)) + dpi(8f) else usableTop
-        val padTarget = max(upper, cardBottom)
+        // Task 006 B2: the media element, while shown, counts as content above the favourites (their upper limit moves down by it).
+        mediaUpper = max(upper, cardBottom)
+        val padTarget = mediaUpper + (if (mediaReserve > 0) mediaReserve + mediaGap else 0)
         // The bottom edge: 90 % of the full screen height, but never below the top of the dot button's band (and the system bar).
         val bottomLine = if (low) dev.cleanroom.launcher.ui.LowPlacement.bottomLine(h, LOW_BOTTOM_FRACTION, usableBottom, if (settings.dotShown) dot.bandReserve else 0, padTarget, rowH)
             else usableBottom
@@ -991,6 +1004,13 @@ class HomeActivity : ComponentActivity(), SearchHost {
             topArea.visibility = if (top > 0) View.VISIBLE else View.GONE
             if (top > 0) topArea.fit(top)
             favs.setPadding(sideL, pad, sideR, padBottomTarget)
+            val mlp = mediaSlot.layoutParams as FrameLayout.LayoutParams
+            val rtl = window.decorView.layoutDirection == View.LAYOUT_DIRECTION_RTL
+            val endIn = favAdapter.endInset
+            val ml = sideL + (if (rtl) endIn else 0); val mr = sideR + (if (rtl) 0 else endIn)
+            if (mlp.leftMargin != ml || mlp.rightMargin != mr || mlp.height != mediaReserve.coerceAtLeast(1)) {
+                mlp.leftMargin = ml; mlp.rightMargin = mr; mlp.height = mediaReserve.coerceAtLeast(1); mediaSlot.layoutParams = mlp
+            }
             updateScrim()
             if (atTop) favs.scrollToPosition(0)
         }
@@ -1052,6 +1072,28 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val hintRtl = window.decorView.layoutDirection == View.LAYOUT_DIRECTION_RTL
         hint.setPadding(sideL + dpi(if (hintRtl) 16f else 28f), 0, sideR + dpi(if (hintRtl) 28f else 16f), 0)
         if (!hintAnimating || !animActive) hint.translationY = (padTarget + dpi(16f)).toFloat() // empty state: just below the top area (or the status bar)
+    }
+
+    private val mediaGap get() = dpi(8f)
+
+    /**
+     * Task 006 B2: reserve [heightPx] for the media element above the favourites (0: hidden). The slot itself is shown/hidden by
+     * the caller (with its own fade); this only moves the favourites' upper limit, with the usual slide when [animate].
+     */
+    fun setMediaReserve(heightPx: Int, animate: Boolean) {
+        if (heightPx == mediaReserve) return
+        mediaReserve = heightPx
+        layoutFavs(animate = animate && homeLayer.isShown && revealedOnce)
+    }
+
+    /** Keeps the media slot right above the first favourite row (never above [mediaUpper]); runs before every draw, cheap. */
+    private fun placeMediaSlot() {
+        if (!::mediaSlot.isInitialized || mediaSlot.visibility == View.GONE || mediaReserve == 0) return
+        val lm = favs.layoutManager as LinearLayoutManager
+        val first = lm.findViewByPosition(0)
+        val rowsTop = favs.top + favs.translationY + (first?.top ?: favs.paddingTop) // first row scrolled away: the list's top
+        val y = if (favAdapter.itemCount == 0) mediaUpper.toFloat() else max(mediaUpper.toFloat(), rowsTop - mediaGap - mediaReserve)
+        if (mediaSlot.translationY != y) mediaSlot.translationY = y
     }
 
     // ------------------------------------------------------------------ strip <-> list

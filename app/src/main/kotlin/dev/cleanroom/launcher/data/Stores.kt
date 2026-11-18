@@ -242,6 +242,9 @@ data class Settings(
     val agendaRangeDays: Int = AgendaRange.DEFAULT,
     /** C3 */
     val calendars: CalendarChoices = CalendarChoices(),
+    // Task 006
+    /** B1: slim media controls on Home while something plays (needs notification access). Default on. */
+    val mediaOnHome: Boolean = true,
 ) {
     companion object { const val TOP_HEIGHT_AUTO = -1 }
 }
@@ -296,6 +299,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         tempUnit = TempUnit.fromId(prefs.getString(K_TEMP_UNIT, null)),
         agendaRangeDays = AgendaRange.valid(prefs.getInt(K_AGENDA_RANGE, AgendaRange.DEFAULT)),
         calendars = CalendarChoices.decode(prefs.getString(K_CALENDARS, null)),
+        mediaOnHome = prefs.getBoolean(K_MEDIA, true),
     )
 
     /** The size step, read straight from the prefs file: Home needs it to build its rows before the settings flow has delivered. */
@@ -344,6 +348,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
             .putString(K_TEMP_UNIT, n.tempUnit.id)
             .putInt(K_AGENDA_RANGE, n.agendaRangeDays)
             .putString(K_CALENDARS, n.calendars.encode())
+            .putBoolean(K_MEDIA, n.mediaOnHome)
             .apply()
     }
 
@@ -400,5 +405,6 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         const val K_TEMP_UNIT = "temp_unit"
         const val K_AGENDA_RANGE = "agenda_range_days"
         const val K_CALENDARS = "calendars_shown"
+        const val K_MEDIA = "media_on_home"
     }
 }

@@ -18,7 +18,9 @@ import dev.cleanroom.launcher.net.NetGate
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -49,8 +51,16 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
     val display: StateFlow<WeatherDisplay?> = _display
 
     /** Everything stored: the last observation, MET Norway's cache, the last attempt and the last rounded device reading. */
+    /**
+     * Task 006 A: what a manual refresh request does, for the weather on Home: [ManualEvent.Started] when a request goes out (the
+     * quiet "working" sign), then [ManualEvent.Finished] with the outcome; a request within the 5-minute limit gives Finished
+     * with [ManualOutcome.LIMITED] at once. Automatic refreshes emit nothing.
+     */
+    private val _manual = MutableSharedFlow<ManualEvent>(extraBufferCapacity = 8)
+    val manual: SharedFlow<ManualEvent> = _manual
+
     private class Stored(
-        var obs: WeatherObs? = null, var met: MetNo.Cache? = null, var lastAttempt: Long = 0L,
+        var obs: WeatherObs? = null, var met: MetNo.Cache? = null, var lastAttempt: Long = 0L, var lastManual: Long = 0L,
         var devLat: Double = Double.NaN, var devLon: Double = Double.NaN, var key: String = "",
     ) {
         val hasDev get() = !devLat.isNaN() && !devLon.isNaN()
@@ -80,7 +90,10 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
     }
 
     init {
-        if (BuildConfig.DEBUG) DebugKnobs.onChanged = { handler.post { publish(); scheduleNext(); scheduleDisplay() } }
+        if (BuildConfig.DEBUG) {
+            DebugKnobs.onChanged = { handler.post { publish(); scheduleNext(); scheduleDisplay() } }
+            DebugKnobs.onManual = { handler.post { requestManual() } }
+        }
     }
 
     // ---- settings ----
@@ -103,7 +116,7 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
             if (started) { registerScreen(); scheduleNext(); scheduleDisplay() }
         } else if (placeKey(prev) != placeKey(st)) {
             gen++; inFlight = false
-            data = Stored(met = null, key = placeKey(st), devLat = data.devLat, devLon = data.devLon, lastAttempt = data.lastAttempt)
+            data = Stored(met = null, key = placeKey(st), devLat = data.devLat, devLon = data.devLon, lastAttempt = data.lastAttempt, lastManual = data.lastManual)
             persist(); publish()
             run("place", true)
             scheduleNext()
@@ -135,6 +148,7 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
 
     fun onHomeStopped() {
         started = false
+        if (manualPending && !inFlight) finishManual(ManualOutcome.FAILED)
         handler.removeCallbacks(refreshTimer); handler.removeCallbacks(displayTimer)
         unregisterScreen()
     }
@@ -183,6 +197,46 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
     }
     private fun unregisterLocale() { if (localeReceiverOn) { try { app.unregisterReceiver(localeReceiver) } catch (e: Exception) { }; localeReceiverOn = false } }
 
+    // ---- manual refresh (task 006 A1) ----
+
+    private var manualPending = false
+
+    /**
+     * A manual refresh from the user. At most one manual attempt per [WeatherSchedule.MANUAL_LIMIT_MS]: then one forecast request
+     * to the primary only (never the fallback). Within the limit, or with nothing to fetch, no request: [ManualOutcome.LIMITED]
+     * at once, so the weather still answers with its animation over the stored value. A manual attempt also counts as the
+     * automatic schedule's last attempt (the next automatic one is a full interval later).
+     */
+    fun requestManual() {
+        val st = s
+        if (st == null || !st.weatherOn || !loaded) return
+        val now = System.currentTimeMillis()
+        if (manualPending) return // one at a time; the running one will answer
+        if (!WeatherSchedule.manualAllowed(now, data.lastManual, manualLimit())) {
+            dbg("manual: within the limit, no request")
+            _manual.tryEmit(ManualEvent.Finished(ManualOutcome.LIMITED)); return
+        }
+        if (inFlight) { // an automatic attempt is running: its answer is the manual one's
+            manualPending = true; data.lastManual = now; persist()
+            _manual.tryEmit(ManualEvent.Started); return
+        }
+        manualPending = true
+        data.lastManual = now
+        _manual.tryEmit(ManualEvent.Started)
+        if (st.weatherWhere == WeatherWhere.DEVICE && !data.hasDev) { run("manual", true); if (!inFlight && !reading) finishManual(ManualOutcome.FAILED); return }
+        attempt("manual", true, manual = true)
+        if (!inFlight) finishManual(ManualOutcome.FAILED) // nothing could be asked (no place, screen off)
+    }
+
+    private fun finishManual(o: ManualOutcome) {
+        if (!manualPending) return
+        manualPending = false
+        dbg("manual: finished $o")
+        _manual.tryEmit(ManualEvent.Finished(o))
+    }
+
+    private fun manualLimit() = WeatherSchedule.manualLimit(BuildConfig.DEBUG, DebugKnobs.manualOverride())
+
     // ---- attempts ----
 
     /** The one entry for every attempt reason: location first in device mode, then [attempt]. */
@@ -216,7 +270,7 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
         }
     }
 
-    private fun attempt(reason: String, force: Boolean) {
+    private fun attempt(reason: String, force: Boolean, manual: Boolean = false) {
         val st = s ?: return
         if (!st.weatherOn || !loaded || inFlight || !interactive()) return
         val now = System.currentTimeMillis()
@@ -232,25 +286,30 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
         persist()
         dbg("attempt reason=$reason where=${st.weatherWhere} interval=${interval()}")
         val g = gen; val cache = data.met
+        // A manual attempt asks the primary only (task 006 A1); one that rides on a running automatic attempt takes its answer.
+        val primaryOnly = manual || reason == "manual"
         scope.launch {
-            val out = withContext(Dispatchers.IO) { fetch(lat, lon, now, cache) }
-            if (g != gen) return@launch // place changed or weather turned off meanwhile
+            val out = withContext(Dispatchers.IO) { fetch(lat, lon, now, cache, primaryOnly) }
+            if (g != gen) { if (manualPending) finishManual(ManualOutcome.FAILED); return@launch } // place changed or weather turned off meanwhile
             inFlight = false
             if (s?.weatherOn != true) return@launch
             if (out != null) {
                 data.obs = out.obs; if (out.met != null) data.met = out.met
                 dbg("result ok source=${out.obs.source} tempC=${out.obs.tempC} condition=${out.obs.condition}")
                 persist(); publish(); scheduleDisplay()
-            } else dbg("result failed: showing the stored value")
+                finishManual(ManualOutcome.NEW)
+            } else { dbg("result failed: showing the stored value"); finishManual(ManualOutcome.FAILED) }
+            scheduleNext()
         }
     }
 
     private class Outcome(val obs: WeatherObs, val met: MetNo.Cache?)
 
     /** Runs on Dispatchers.IO: the primary, then at most one request to the fallback. Never throws. */
-    private fun fetch(lat: Double, lon: Double, now: Long, cache: MetNo.Cache?): Outcome? {
+    private fun fetch(lat: Double, lon: Double, now: Long, cache: MetNo.Cache?, primaryOnly: Boolean = false): Outcome? {
         try { openMeteo.forecast(lat, lon, now)?.let { return Outcome(it, null) } }
         catch (e: Exception) { dbg("open-meteo failed: ${e.message}") }
+        if (primaryOnly) { dbg("manual: no fallback for a manual refresh"); return null }
         if (!Identity.fallbackAllowed(BuildConfig.PROJECT_URL, BuildConfig.DEBUG, DebugKnobs.endpoints().metNo != WeatherEndpoints.REAL.metNo)) {
             dbg("met.no unavailable: no project address set at build time"); return null
         }
@@ -319,7 +378,7 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
     private fun read(): Stored? = try {
         if (!file.exists()) null else {
             val j = JSONObject(file.readText())
-            val st = Stored(lastAttempt = j.optLong("last"), key = j.optString("key"))
+            val st = Stored(lastAttempt = j.optLong("last"), lastManual = j.optLong("manual"), key = j.optString("key"))
             j.optJSONObject("dev")?.let { st.devLat = it.getDouble("lat"); st.devLon = it.getDouble("lon") }
             st.obs = j.optJSONObject("obs")?.let { obsFrom(it) }
             st.met = j.optJSONObject("met")?.let { m ->
@@ -340,7 +399,7 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
         )
 
         private fun toJson(d: Stored): JSONObject {
-            val j = JSONObject().put("last", d.lastAttempt).put("key", d.key)
+            val j = JSONObject().put("last", d.lastAttempt).put("manual", d.lastManual).put("key", d.key)
             if (d.hasDev) j.put("dev", JSONObject().put("lat", d.devLat).put("lon", d.devLon))
             d.obs?.let { j.put("obs", obsTo(it)) }
             d.met?.let { m -> j.put("met", JSONObject().put("lat", m.lat).put("lon", m.lon).put("expires", m.expires).put("lm", m.lastModified).apply { m.obs?.let { put("obs", obsTo(it)) } }) }

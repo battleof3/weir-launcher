@@ -27,6 +27,14 @@ object WeatherSchedule {
         else -> Shown.NORMAL
     }
 
+    /** Task 006 A1: manual refresh attempts are allowed at most once per 5 minutes; within that a manual request makes none. */
+    const val MANUAL_LIMIT_MS = 5 * 60_000L
+
+    fun manualLimit(debug: Boolean, overrideMs: Long): Long = if (debug && overrideMs > 0) overrideMs else MANUAL_LIMIT_MS
+
+    /** Whether a manual request may make a network request now (the last manual attempt is older than [limitMs], never, or the clock went back). */
+    fun manualAllowed(now: Long, lastManual: Long, limitMs: Long): Boolean = lastManual <= 0 || now < lastManual || now - lastManual >= limitMs
+
     /** Whether an attempt is due: the last one is at least [intervalMs] ago (or never, or the clock went back). */
     fun due(now: Long, lastAttempt: Long, intervalMs: Long): Boolean = lastAttempt <= 0 || now < lastAttempt || now - lastAttempt >= intervalMs
 }
