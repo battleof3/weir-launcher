@@ -131,3 +131,19 @@ Two sessions at once: start "A", then `--es s B`. The launcher reads sessions on
 (`adb shell cmd notification allow_listener dev.cleanroom.launcher/dev.cleanroom.launcher.notif.LauncherNotificationListener`).
 Debug knobs on the weather broadcast: `--el media_grace_ms N` (how long a paused session stays), `--ez manual true` (a manual
 weather refresh, as the card's control), `--el manual_ms N` (the manual-refresh limit, normally 5 minutes).
+
+### Navigation modes on the emulator
+
+The `phone` image sometimes boots with `qemu.hw.mainkeys=1`, which means no navigation bar at all (neither gesture handle
+nor buttons; the bottom inset is 0). To get the 3-button bar:
+
+```
+adb root
+adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton
+adb shell cmd overlay disable com.android.internal.systemui.navbar.gestural
+adb shell setprop qemu.hw.mainkeys 0
+adb shell stop; adb shell start          # restarts the framework; wait for sys.boot_completed again
+adb reverse tcp:8765 tcp:8765            # adb root drops earlier reverse rules
+```
+
+Back to gesture navigation: enable `...navbar.gestural`, disable `...navbar.threebutton`, restart the framework the same way.
