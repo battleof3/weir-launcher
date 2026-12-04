@@ -17,6 +17,7 @@ import android.widget.TextView
 import dev.cleanroom.launcher.ui.Motion
 import dev.cleanroom.launcher.ui.sdp
 import dev.cleanroom.launcher.ui.sdpi
+import dev.cleanroom.launcher.ui.dpi
 
 /**
  * Task 005 B1: temperature and condition symbol next to the clock. [bind] with null hides it.
@@ -24,11 +25,11 @@ import dev.cleanroom.launcher.ui.sdpi
  * (transform, alpha, canvas overlay inside its box), so the badge's measured size never changes, they consume no touches, and
  * the badge's own alpha (the faded look of an old value) is untouched.
  */
-class WeatherBadge(context: Context) : LinearLayout(context) {
+class WeatherBadge(context: Context, large: Boolean = false) : LinearLayout(context) {
     private val icon = SymbolView(context)
     private val temp = TextView(context).apply {
         setTextColor(Color.WHITE); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        textSize = 22f * dev.cleanroom.launcher.ui.UiScale.factor
+        textSize = if (large) LARGE_TEMP_SP else 22f * dev.cleanroom.launcher.ui.UiScale.factor
         includeFontPadding = false; maxLines = 1
         setShadowLayer(sdp(6f), 0f, sdp(1f), 0xE6000000.toInt())
         textDirection = View.TEXT_DIRECTION_LOCALE
@@ -43,8 +44,8 @@ class WeatherBadge(context: Context) : LinearLayout(context) {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         clipChildren = false; clipToPadding = false
-        val s = sdpi(28f)
-        addView(icon, LayoutParams(s, s).apply { marginEnd = sdpi(6f) })
+        val s = if (large) dpi(LARGE_ICON_DP) else sdpi(28f)
+        addView(icon, LayoutParams(s, s).apply { marginEnd = if (large) dpi(8f) else sdpi(6f) })
         addView(temp, LayoutParams(-2, -2))
         visibility = GONE
         isClickable = true; isFocusable = true
@@ -154,19 +155,29 @@ class WeatherBadge(context: Context) : LinearLayout(context) {
                 }
                 canvas.drawCircle(w / 2, h / 2, w * 0.6f, glow)
             }
+            // QA r15 part 1: the moving drops and flakes use the resting symbol's own colour and stroke (blue drops, white
+            // flakes) and its faded (grey) filter, so they never look lighter than the symbol they fall from.
+            paint.color = if (group == WeatherAnim.Group.RAIN) WeatherSymbols.RAIN_DROP else WeatherSymbols.SNOW_FLAKE
+            paint.colorFilter = colorFilter
             for (i in 0 until WeatherAnim.PARTICLES) {
                 val p = WeatherAnim.particle(group, i, t) ?: continue
                 paint.alpha = (p.alpha * 255).toInt()
                 if (group == WeatherAnim.Group.RAIN) {
-                    paint.strokeWidth = w * 0.06f
+                    paint.style = Paint.Style.STROKE
+                    paint.strokeWidth = w * 1.8f / 24f
                     canvas.drawLine(p.x * w, p.y * h - h * 0.1f, p.x * w - w * 0.03f, p.y * h, paint)
                 } else {
                     paint.style = Paint.Style.FILL
-                    canvas.drawCircle(p.x * w, p.y * h, w * 0.045f, paint)
+                    canvas.drawCircle(p.x * w, p.y * h, w * 1.2f / 24f, paint)
                 }
             }
         }
     }
 
-    companion object { const val FADED_ALPHA = 0.5f }
+    companion object {
+        const val FADED_ALPHA = 0.5f
+        /** Answer 009 §1: the weather level with the larger time (not scaled by the size step, like the time). */
+        const val LARGE_ICON_DP = 40f
+        const val LARGE_TEMP_SP = 30f
+    }
 }

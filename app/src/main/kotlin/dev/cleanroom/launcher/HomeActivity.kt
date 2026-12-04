@@ -94,6 +94,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 
 /**
  * The single home activity. Three states layered over the wallpaper: Home (favourites), the app list and search,
@@ -928,7 +929,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
         notifHint.requestLayout()
         scrubber.insetTop = bars.top
         // QA r14 001 38: with the keyboard up (search) the message sits above the search field, never behind the keyboard.
-        snack.setInsets(if (imeBottom > 0) imeBottom + max(searchPanel.field.height, dpi(56f)) + dpi(24f) else bars.bottom + dot.bandReserve, l, r)
+        // QA r15 part 1: on Home it sits in the band below the last favourite row (beside the dot button), not over the rows.
+        if (imeBottom > 0) snack.setInsets(imeBottom + max(searchPanel.field.height, dpi(56f)) + dpi(24f), l, r)
+        else snack.setInsets(bars.bottom, l, r, band = dot.bandReserve, sideExtra = dot.sideColumn)
         topScrim.layoutParams.height = bars.top + dpi(24f); topScrim.requestLayout()
         scrubber.insetBottom = bars.bottom
         dot.applyInsets(bars, dotLeft)
@@ -989,7 +992,12 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val usableBottom = h - bars.bottom
         // The top area never reaches the dot button's band; the favourites always keep at least a row.
         val maxTop = ((usableBottom - usableTop) * 0.85f).toInt().coerceAtMost(usableBottom - usableTop - (if (settings.dotShown) dot.bandReserve else 0) - rowH)
-        val topW = root.width - sideL - sideR
+        // Answer 009 §1: the clock uses the width: equal side margins (the smaller one; the strip's band starts below the top
+        // area's content), so the time and the weather spread across it and centred content is centred on the screen.
+        val clockTop = settings.topContent.hasClock
+        val topL = if (clockTop) min(sideL, sideR) else sideL
+        val topR = if (clockTop) min(sideL, sideR) else sideR
+        val topW = root.width - topL - topR
         (application as LauncherApp).topAreaWidthPx = topW
         val auto = topArea.autoHeight(topW)
         var want = if (settings.topHeightDp >= 0) dpi(settings.topHeightDp.toFloat()) else auto
@@ -1018,19 +1026,20 @@ class HomeActivity : ComponentActivity(), SearchHost {
             val m = usableTop + top + dpi(12f)
             if (cardLp.topMargin != m) { cardLp.topMargin = m; notifHint.requestLayout() }
             val lp = topArea.layoutParams as FrameLayout.LayoutParams
-            if (lp.height != top || lp.topMargin != usableTop || lp.leftMargin != sideL || lp.rightMargin != sideR) {
-                lp.height = top; lp.topMargin = usableTop; lp.leftMargin = sideL; lp.rightMargin = sideR
+            if (lp.height != top || lp.topMargin != usableTop || lp.leftMargin != topL || lp.rightMargin != topR) {
+                lp.height = top; lp.topMargin = usableTop; lp.leftMargin = topL; lp.rightMargin = topR
                 topArea.layoutParams = lp
             }
             topArea.visibility = if (top > 0) View.VISIBLE else View.GONE
             if (top > 0) topArea.fit(top)
             favs.setPadding(sideL, pad, sideR, padBottomTarget)
             val mlp = mediaSlot.layoutParams as FrameLayout.LayoutParams
-            // The card clears the strip's own touch area on its physical side (the second edge's touch passes sideways drags
-            // and the card's controls are away from it); in right-to-left it keeps the same width as in left-to-right.
+            // QA r15 part 2: the card lines up with the favourite rows (same side margins); inside it, the strip's own touch area on
+            // its physical side is kept free of the controls (padding), as before.
             val clear = scrubber.touchWidth + dpi(4f)
-            val ml = if (settings.stripLeft) max(sideL, clear) else sideL
-            val mr = if (settings.stripLeft) sideR else max(sideR, clear)
+            val ml = sideL
+            val mr = sideR
+            if (::media.isInitialized) media.setStripClear(if (settings.stripLeft) max(0, clear - sideL) else 0, if (settings.stripLeft) 0 else max(0, clear - sideR))
             if (mlp.leftMargin != ml || mlp.rightMargin != mr || mlp.height != mediaReserve.coerceAtLeast(1)) {
                 mlp.leftMargin = ml; mlp.rightMargin = mr; mlp.height = mediaReserve.coerceAtLeast(1); mediaSlot.layoutParams = mlp
             }
@@ -1282,7 +1291,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         listAdapter.endSpotlight(SPOT_RETURN_MS) { applyHeldModel() }
     }
 
-    /** Puts the first row of the strip item's section at the vertical centre of the list area (spec 02 §4). */
+    /** Puts the first row of the strip item's section at the placement line of the list area (spec 02 §4, answer 009 §2). */
     private fun scrollListTo(stripIndex: Int, jump: Boolean) {
         if (spotActive) { placeSpotlight(stripIndex); return }
         val row = model.rowForStrip(stripIndex)
@@ -1318,12 +1327,20 @@ class HomeActivity : ComponentActivity(), SearchHost {
         override fun calculateTimeForDeceleration(dx: Int) = (calculateTimeForScrolling(dx) / 0.3356).toInt().coerceIn(90, 140)
     }
 
-    /** While the list is scrolled by hand, emphasise the section at its centre on the strip (spec 02 §7). */
+    /**
+     * While the list is scrolled by hand, emphasise the section at the placement line on the strip (spec 02 §7, answer 009 §2):
+     * the same line scrubbing places a section's first entry at, so the letter just scrubbed to stays current after release.
+     */
     private fun updateHighlightFromScroll() {
         if (!listShown || scrubbing || stripPinned) return
         val lm = listRv.layoutManager as LinearLayoutManager
-        val centre = listRv.paddingTop + (listRv.height - listRv.paddingTop - listRv.paddingBottom + listEndExtra) / 2f
-        val v = listRv.findChildViewUnder(listRv.width / 2f, centre) ?: return
+        val lineY = listRv.paddingTop + SectionPlacement.line(listArea(), listEndExtra) + 1f
+        // The line may fall into the gap above a section (no child there): the row just above the gap still belongs to the previous section.
+        val v = listRv.findChildViewUnder(listRv.width / 2f, lineY) ?: run {
+            var best: View? = null
+            for (i in 0 until listRv.childCount) { val c = listRv.getChildAt(i); if (c.bottom <= lineY && (best == null || c.bottom > best!!.bottom)) best = c }
+            best
+        } ?: return
         val pos = listRv.getChildAdapterPosition(v)
         if (pos < 0) return
         var idx = model.stripForRow(pos)
@@ -1681,7 +1698,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
         override fun message(res: Int) = toast(res)
         override fun requestCalendarPermission(onResult: (Boolean) -> Unit) =
             requestPermission(android.Manifest.permission.READ_CALENDAR) { ok -> app.agenda.permissionChanged(); onResult(ok) }
-        override fun bottomInset(): Int = bars.bottom + (if (settings.dotShown) dot.bandReserve else 0)
+        // QA r15 part 3: the sheet lies over the dot button (which is under it anyway), so its list uses the button's band too
+        // instead of leaving that band as empty sheet above the navigation bar.
+        override fun bottomInset(): Int = bars.bottom
         override fun onSheetClosed() = applyModalA11y()
     }
 

@@ -112,37 +112,19 @@ class TopArea(context: Context) : FrameLayout(context) {
     private var clock: LinearLayout? = null
     private var head: LinearLayout? = null
     private var weatherBadge: WeatherBadge? = null
-    private var weatherBadge2: WeatherBadge? = null
     private var dateLine: LinearLayout? = null
-    /** Whether the weather is in the date line (the time needs the head row's whole width at full size). */
-    private var weatherInDateRow = false
 
-    /** Chooses the weather's place for a head row [avail] px wide (content width). */
-    private fun placeWeather(avail: Int) {
-        val t = timeView ?: return
-        val wb = weatherBadge ?: return
-        val wb2 = weatherBadge2 ?: return
-        if (weather == null) { wb.visibility = View.GONE; wb2.visibility = View.GONE; return }
-        val timeW = (t as FitTextView).fullSizeWidth()
-        wb.visibility = View.VISIBLE
-        wb.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
-        val lp = wb.layoutParams as LinearLayout.LayoutParams
-        weatherInDateRow = timeW + lp.marginStart + wb.measuredWidth > avail
-        wb.visibility = if (weatherInDateRow) View.GONE else View.VISIBLE
-        wb2.visibility = if (weatherInDateRow) View.VISIBLE else View.GONE
-        // In the date line only if date and weather fit side by side; otherwise on a line of its own under the date.
-        val dl = dateLine ?: return
-        val d = dateView ?: return
-        val dateW = android.text.Layout.getDesiredWidth(d.text, d.paint)
-        val lp2 = wb2.layoutParams as LinearLayout.LayoutParams
-        val ownLine = weatherInDateRow && dateW + sdpi(16f) + wb.measuredWidth > avail
-        val o = if (ownLine) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
-        if (dl.orientation != o) {
-            dl.orientation = o
-            lp2.marginStart = if (ownLine) 0 else sdpi(16f)
-            lp2.topMargin = if (ownLine) sdpi(4f) else 0
-            wb2.layoutParams = lp2
-        }
+    /**
+     * Answer 009 §1: with weather the time (date below it) sits at the start side and the weather level with the time at the
+     * far side; without weather, time, date and agenda are centred across the width. Right-to-left mirrors this.
+     */
+    private fun applyArrangement() {
+        val centred = weather == null
+        val ta = if (centred) View.TEXT_ALIGNMENT_CENTER else View.TEXT_ALIGNMENT_VIEW_START
+        timeView?.textAlignment = ta
+        dateView?.textAlignment = ta
+        weatherBadge?.visibility = if (centred) View.GONE else View.VISIBLE
+        agendaList?.gravity = if (centred) Gravity.CENTER_HORIZONTAL else Gravity.START
     }
     private var agendaList: AgendaTopList? = null
     private var weather: WeatherDisplay? = null
@@ -181,7 +163,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         val changed = changes(s)
         content = newContent; widgetId = s.topWidgetId; widgetProvider = s.topWidgetProvider
         if (!changed) return false
-        removeAllViews(); clock = null; head = null; weatherBadge = null; weatherBadge2 = null; dateLine = null; agendaList = null; timeView = null; dateView = null; widgetView = null
+        removeAllViews(); clock = null; head = null; weatherBadge = null; dateLine = null; agendaList = null; timeView = null; dateView = null; widgetView = null
         when (content) {
             TopContent.NOTHING -> Unit
             TopContent.CLOCK, TopContent.CLOCK_AGENDA -> buildClock()
@@ -196,25 +178,22 @@ class TopArea(context: Context) : FrameLayout(context) {
     private fun buildClock() {
         val col = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            // Task 005 A: more room on all sides than build 845b127 (50/8/16/8 dp, unscaled), scaled with the size step.
+            // Task 005 A, answer 009 §1: room on all sides (much more above), scaled with the size step.
             setPaddingRelative(sdpi(PAD_START_DP), sdpi(PAD_TOP_DP), sdpi(PAD_END_DP), sdpi(PAD_BOTTOM_DP))
             gravity = Gravity.START
         }
-        // Round 15: the weather sits beside the time while the time keeps its full size there; when it would not (large size
-        // steps, long 12-hour formats), it moves to the end of the date line instead (decided at measure time, [placeWeather]).
-        val headRow = object : LinearLayout(context) {
-            override fun onMeasure(wSpec: Int, hSpec: Int) {
-                placeWeather(MeasureSpec.getSize(wSpec) - paddingLeft - paddingRight)
-                super.onMeasure(wSpec, hSpec)
-            }
-        }.apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        // Answer 009 §1: head row = [time, takes the width] [weather, level with the time at the far side]; the date below.
+        val headRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val timeCol = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         // Time on ONE line in every language and format: the text shrinks to the width (autosize) and the day period
         // ("AM", "לפנה״צ", any length) is a smaller span. Plain TextViews, updated by this class (see [refreshClock]).
         val t = FitTextView(context).apply {
+            maxSp = TIME_SP; minSp = CLOCK_MIN_SP.toFloat()
             setTextColor(Color.WHITE); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             includeFontPadding = false
             maxLines = 1; setHorizontallyScrolling(false)
+            // Digits make an LTR paragraph; the layout direction (not the text) decides which edge the time keeps (QA r15 part 1).
+            textDirection = View.TEXT_DIRECTION_LOCALE
             setShadowLayer(dp(8f), 0f, dp(1f), 0xE6000000.toInt())
             setOnClickListener { open(Intent(AlarmClock.ACTION_SHOW_ALARMS), this) }
             setOnLongClickListener { onLongPress(); true }
@@ -222,34 +201,29 @@ class TopArea(context: Context) : FrameLayout(context) {
         val d = TextView(context).apply {
             textSize = DATE_SP; setTextColor(Color.WHITE); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+            textDirection = View.TEXT_DIRECTION_LOCALE
             setShadowLayer(dp(6f), 0f, dp(1f), 0xE6000000.toInt())
             setOnClickListener { open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), this) }
             setOnLongClickListener { onLongPress(); true }
         }
         timeCol.addView(t, LinearLayout.LayoutParams(-1, -2))
         headRow.addView(timeCol, LinearLayout.LayoutParams(0, -2, 1f))
-        val wb = WeatherBadge(context).apply {
+        val wb = WeatherBadge(context, large = true).apply {
             setOnClickListener { onWeatherTap(it) }
             setOnLongClickListener { onLongPress(); true }
         }
-        headRow.addView(wb, LinearLayout.LayoutParams(-2, -2).apply { marginStart = sdpi(12f) })
+        headRow.addView(wb, LinearLayout.LayoutParams(-2, -2).apply { marginStart = sdpi(WEATHER_GAP_DP) })
         col.addView(headRow, LinearLayout.LayoutParams(-1, -2))
-        // The date sits below the head row; the second badge at its end is used when the time needs the whole head row.
         val dateRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        dateRow.addView(d, LinearLayout.LayoutParams(-2, -2))
-        val wb2 = WeatherBadge(context).apply {
-            setOnClickListener { onWeatherTap(it) }
-            setOnLongClickListener { onLongPress(); true }
-        }
-        dateRow.addView(wb2, LinearLayout.LayoutParams(-2, -2).apply { marginStart = sdpi(16f) })
-        col.addView(dateRow, LinearLayout.LayoutParams(-1, -2))
-        weatherBadge2 = wb2; dateLine = dateRow
+        dateRow.addView(d, LinearLayout.LayoutParams(0, -2, 1f))
+        col.addView(dateRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = sdpi(DATE_GAP_DP) })
+        dateLine = dateRow
         if (content == TopContent.CLOCK_AGENDA) {
             val al = AgendaTopList(context).apply {
                 onEvent = { e, v -> onAgendaEventTap(e, v) }
                 setOnClickListener { onAgendaAreaTap(it) }
                 setOnLongClickListener { onLongPress(); true }
-                setPaddingRelative(0, sdpi(8f), 0, 0)
+                setPaddingRelative(0, sdpi(12f), 0, 0)
             }
             col.addView(al, LinearLayout.LayoutParams(-1, -2))
             agendaList = al
@@ -261,8 +235,9 @@ class TopArea(context: Context) : FrameLayout(context) {
             col.setOnLongClickListener { onLongPress(); true }
         }
         clock = col; head = headRow; timeView = t; dateView = d; weatherBadge = wb
-        wb.bind(weather); wb2.bind(weather)
+        wb.bind(weather)
         agendaList?.let { it.visibility = if (it.bind(agenda)) View.VISIBLE else View.GONE }
+        applyArrangement()
         applyFormats()
         addView(col, LayoutParams(-1, -2, Gravity.TOP))
     }
@@ -304,16 +279,17 @@ class TopArea(context: Context) : FrameLayout(context) {
     fun applyFormats() { refreshClock() }
 
     /** Task 006 A: the working sign / the refresh animation on whichever badge is visible. */
-    fun setWeatherWorking(on: Boolean) { weatherBadge?.setWorking(on); weatherBadge2?.setWorking(on) }
-    fun playWeatherRefresh() { weatherBadge?.playRefresh(); weatherBadge2?.playRefresh() }
-    fun cancelWeatherAnim() { weatherBadge?.cancelAnim(); weatherBadge2?.cancelAnim() }
+    fun setWeatherWorking(on: Boolean) { weatherBadge?.setWorking(on) }
+    fun playWeatherRefresh() { weatherBadge?.playRefresh() }
+    fun cancelWeatherAnim() { weatherBadge?.cancelAnim() }
 
     /** Task 005 B1: the weather next to the clock (null: none). Returns whether the content's size may have changed. */
     fun setWeather(w: WeatherDisplay?) {
         if (w == weather) return
         val sizeChange = (w == null) != (weather == null) || w?.text != weather?.text
         weather = w
-        weatherBadge?.bind(w); weatherBadge2?.bind(w)
+        weatherBadge?.bind(w)
+        applyArrangement()
         if (sizeChange && clock != null) { clock?.requestLayout(); post { onContentChanged() } }
     }
 
@@ -362,7 +338,11 @@ class TopArea(context: Context) : FrameLayout(context) {
         col.visibility = if (raw < MIN_SCALE) View.INVISIBLE else View.VISIBLE
         val k = if (raw >= FULL_SCALE) 1f else raw.coerceIn(MIN_SCALE, 1f) // a snap point's dp rounding is not a smaller clock
         col.pivotY = 0f
-        col.pivotX = if (layoutDirection == LAYOUT_DIRECTION_RTL) (width - col.paddingStart).toFloat() else col.paddingStart.toFloat() // the text keeps its start edge
+        col.pivotX = when {
+            weather == null -> width / 2f // centred content stays centred
+            layoutDirection == LAYOUT_DIRECTION_RTL -> (width - col.paddingStart).toFloat()
+            else -> col.paddingStart.toFloat() // the text keeps its start edge
+        }
         col.scaleX = k; col.scaleY = k
     }
     private var naturalClockHeight = 0
@@ -518,14 +498,18 @@ class TopArea(context: Context) : FrameLayout(context) {
             return if (px <= 0) null else Math.ceil((px / density).toDouble()).toInt()
         }
         fun pxToDp(px: Int, density: Float): Int = if (px <= 0) 0 else Math.round(px / density).coerceAtLeast(1)
-        /** Task 005 A: clock padding in dp at size factor 1 (multiplied by the size step's factor). */
-        const val PAD_START_DP = 64f
-        const val PAD_TOP_DP = 24f
-        const val PAD_END_DP = 24f
-        const val PAD_BOTTOM_DP = 36f
-        const val CLOCK_SP = 56
+        /** Task 005 A, answer 009 §1: clock padding in dp at size factor 1 (multiplied by the size step's factor). */
+        const val PAD_START_DP = 44f
+        const val PAD_TOP_DP = 56f
+        const val PAD_END_DP = 16f
+        const val PAD_BOTTOM_DP = 32f
+        /** Answer 009 §1: the time's size (465a291: 56 sp); like the date it is not scaled by the size step, the padding is. */
+        const val TIME_SP = 76f
         const val CLOCK_MIN_SP = 24
-        const val DATE_SP = 18f
+        /** The date line under the time, and the gaps between time and date and between time and weather. */
+        const val DATE_SP = 19f
+        const val DATE_GAP_DP = 2f
+        const val WEATHER_GAP_DP = 16f
         /** The day period ("AM", "לפנה״צ") next to the digits. */
         const val DAY_PERIOD_SCALE = 0.4f
         /** The clock never shrinks below 30 % of its size (time about 17 sp); a smaller area shows no clock. */

@@ -25,11 +25,24 @@ class HomeSnack(context: Context) : TextView(context) {
         accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
     }
 
-    /** [bottom]: space to keep free below the message (navigation area plus the button's band). */
-    fun setInsets(bottom: Int, left: Int, right: Int) {
+    /** Height of the free band the message is centred in (0: it simply sits [bottom] above the screen's bottom). */
+    private var band = 0
+
+    /**
+     * [bottom]: space to keep free below the message. [band] > 0: the message is centred in a band of that height above
+     * [bottom] (on Home: the dot button's band below the last favourite row, QA r15 part 1, so it never covers a row), with
+     * [sideExtra] kept free on both sides (the button's column). A message taller than the band grows upward from it.
+     */
+    fun setInsets(bottom: Int, left: Int, right: Int, band: Int = 0, sideExtra: Int = 0) {
+        this.band = band
         (layoutParams as? FrameLayout.LayoutParams)?.let {
-            it.bottomMargin = bottom; it.leftMargin = left + dpi(16f); it.rightMargin = right + dpi(16f); layoutParams = it
+            it.bottomMargin = bottom; it.leftMargin = left + sideExtra + dpi(16f); it.rightMargin = right + sideExtra + dpi(16f); layoutParams = it
         }
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        translationY = if (band > 0) -maxOf(0, (band - height) / 2).toFloat() else 0f
     }
 
     fun show(message: CharSequence) {

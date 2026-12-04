@@ -51,6 +51,9 @@ object OptionsSheet {
             }
             setPadding(0, dpi(8f), 0, bottomInset + dpi(8f))
             onDismiss = { dialog.dismiss() }
+            // QA r15 part 3: the sheet takes the direction Home is actually laid out in (a dialog window may resolve its own
+            // direction from a configuration Home handles itself), so under force-RTL its rows mirror like the rows behind it.
+            (context as? android.app.Activity)?.window?.decorView?.layoutDirection?.let { layoutDirection = it }
         }
 
         val header = LinearLayout(context).apply {

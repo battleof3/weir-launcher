@@ -14,12 +14,19 @@ const val SPOT_RETURN_MS = 140L
  * section's first row). All values are px.
  */
 object SectionPlacement {
+    /** Answer 009 §2: the first entry's top is placed at this share of the visible area's height, from its top (the placement line). */
+    const val LINE_FRACTION = 1f / 3f
+
+    /** The placement line in an area [area] px high (plus [centreExtra], see [firstEntryTop]), from the area's top. */
+    fun line(area: Int, centreExtra: Int = 0): Int = ((area + centreExtra) * LINE_FRACTION).toInt()
+
     /**
      * Distance from the top of the visible area to the top of row [row] (the first entry of the section, without its gap)
-     * when the section is placed as 02 §4 says: the first entry's row centred vertically in [area]; where the list
+     * when the section is placed as 02 §4 says, amended by answer 009 §2: the first entry's top at the placement line ([line],
+     * one third of [area] from its top); where the list
      * cannot scroll that far (the section is near its start or its end), the list stays at its top or at its end.
      * [centreExtra] is room at the end of the area that only exists to keep the last row clear of the dot button on the other edge
-     * (003 A05.3): sections are centred in the area including it, so they sit where they would with the strip on either edge.
+     * (003 A05.3): sections are placed in the area including it, so they sit where they would with the strip on either edge.
      */
     fun firstEntryTop(heights: IntArray, gaps: IntArray, row: Int, area: Int, toEnd: Boolean = false, centreExtra: Int = 0): Int {
         if (heights.isEmpty()) return 0
@@ -29,9 +36,9 @@ object SectionPlacement {
         val entryTop = above + gaps[r]                 // content coordinate of the first entry's top
         var total = 0L
         for (i in heights.indices) total += heights[i] + gaps[i]
-        val wanted = (area + centreExtra) / 2 - heights[r] / 2         // where the first entry's top should be in the area
+        val wanted = line(area, centreExtra).toLong()                  // where the first entry's top should be in the area
         val maxScroll = maxOf(0L, total - area)
-        // The more marker (answer 006 §2) always means the list at its end, even when the extra section is long enough to be centred.
+        // The more marker (answer 006 §2) always means the list at its end, even when the extra section is long enough to reach the line.
         val scroll = if (toEnd) maxScroll else (entryTop - wanted).coerceIn(0L, maxScroll)
         return (entryTop - scroll).toInt()
     }

@@ -22,7 +22,7 @@ object WeatherUi {
         val body = android.widget.LinearLayout(activity).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding((24 * dp).toInt(), (8 * dp).toInt(), (24 * dp).toInt(), 0)
-            addView(android.widget.TextView(activity).apply { text = activity.getString(R.string.weather_card_updated, time); textSize = 16f })
+            addView(android.widget.TextView(activity).apply { text = activity.getString(if (info.old) R.string.weather_card_updated_old else R.string.weather_card_updated, time); textSize = 16f })
             // The credit is a link to the source's site (answer 008 W3); opening it is the browser's request, not ours.
             addView(android.widget.TextView(activity).apply {
                 text = credit; textSize = 16f

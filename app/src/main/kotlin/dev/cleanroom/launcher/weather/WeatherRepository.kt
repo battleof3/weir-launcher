@@ -216,6 +216,7 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
             dbg("manual: within the limit, no request")
             _manual.tryEmit(ManualEvent.Finished(ManualOutcome.LIMITED)); return
         }
+        manualBefore = data.lastManual
         if (inFlight) { // an automatic attempt is running: its answer is the manual one's
             manualPending = true; data.lastManual = now; persist()
             _manual.tryEmit(ManualEvent.Started); return
@@ -228,9 +229,13 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
         if (!inFlight) finishManual(ManualOutcome.FAILED) // nothing could be asked (no place, screen off)
     }
 
+    /** The last manual time before the running manual attempt: a failed attempt does not start the 5-minute window (QA r15 part 1). */
+    private var manualBefore = 0L
+
     private fun finishManual(o: ManualOutcome) {
         if (!manualPending) return
         manualPending = false
+        if (o == ManualOutcome.FAILED) { data.lastManual = manualBefore; persist() }
         dbg("manual: finished $o")
         _manual.tryEmit(ManualEvent.Finished(o))
     }
@@ -341,12 +346,12 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
     private fun platformUnit(): String? = try { androidx.core.text.util.LocalePreferences.getTemperatureUnit() } catch (e: Throwable) { null }
 
     /** For the tap card: where, when and from which service (null: nothing shown). */
-    class Info(val placeName: String?, val fetchedAt: Long, val source: WeatherSource)
+    class Info(val placeName: String?, val fetchedAt: Long, val source: WeatherSource, val old: Boolean = false)
 
     fun info(): Info? {
         val st = s ?: return null; val o = data.obs ?: return null
         if (_display.value == null) return null
-        return Info(if (st.weatherWhere == WeatherWhere.DEVICE) null else st.weatherPlace?.name, o.fetchedAt, o.source)
+        return Info(if (st.weatherWhere == WeatherWhere.DEVICE) null else st.weatherPlace?.name, o.fetchedAt, o.source, _display.value?.faded == true)
     }
 
     // ---- storage ----

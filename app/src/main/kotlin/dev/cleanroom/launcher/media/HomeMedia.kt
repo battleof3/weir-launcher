@@ -173,8 +173,14 @@ class HomeMedia(
         show(want)
     }
 
+    private var clearL = 0
+    private var clearR = 0
+    /** Room inside the card's physical left/right edge kept free for the strip's touch area (the card itself lines up with the rows). */
+    fun setStripClear(left: Int, right: Int) { clearL = left; clearR = right; card?.setStripClear(left, right) }
+
     private fun cardView(): MediaCard = card ?: MediaCard(context).also { c ->
         card = c
+        c.setStripClear(clearL, clearR)
         slot.addView(c, FrameLayout.LayoutParams(-1, c.cardHeight, android.view.Gravity.TOP))
         c.onControl = { ctl -> control(ctl) }
         c.onOpen = { open() }

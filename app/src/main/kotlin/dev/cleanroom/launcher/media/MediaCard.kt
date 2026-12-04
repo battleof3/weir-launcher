@@ -82,7 +82,7 @@ class MediaCard(context: Context) : LinearLayout(context) {
         elevation = dp(4f)
         isClickable = true
         isFocusable = true
-        setPaddingRelative(pad, 0, 0, 0)
+        applyPad()
         foreground = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(18f) })
         setOnClickListener { onOpen?.invoke() }
         val artSize = cardH - 2 * pad
@@ -99,6 +99,16 @@ class MediaCard(context: Context) : LinearLayout(context) {
         addView(group, LayoutParams(-2, -1))
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
     }
+
+    private var clearL = 0
+    private var clearR = 0
+    /** QA r15 part 2: the card lines up with the favourite rows; the strip's touch area inside it stays free of the controls. */
+    fun setStripClear(left: Int, right: Int) { if (left != clearL || right != clearR) { clearL = left; clearR = right; applyPad() } }
+    private fun applyPad() {
+        val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+        setPadding((if (rtl) 0 else pad) + clearL, 0, (if (rtl) pad else 0) + clearR, 0)
+    }
+    override fun onRtlPropertiesChanged(layoutDirection: Int) { super.onRtlPropertiesChanged(layoutDirection); applyPad() }
 
     private fun btnSize() = dpi(48f) // the touch minimum; larger steps keep the room for the title
 

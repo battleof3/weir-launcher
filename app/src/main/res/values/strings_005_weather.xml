@@ -25,6 +25,8 @@
     <string name="weather_credit_met">Weather data from MET Norway</string>
     <string name="weather_card_near">Near you</string>
     <string name="weather_card_updated">Updated %1$s</string>
+    <!-- QA r15 part 1: the card says when the shown value is old (it is drawn in the faded style on Home). -->
+    <string name="weather_card_updated_old">Updated %1$s. Not up to date.</string>
     <string name="weather_card_settings">Weather settings</string>
     <string name="weather_card_close">Close</string>
     <string name="weather_card_refresh">Refresh</string>

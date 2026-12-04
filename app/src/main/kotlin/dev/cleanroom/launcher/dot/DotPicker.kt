@@ -377,14 +377,20 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
             val end = if (next == null) items.size else items.indexOfFirst { it is Item.App && letterOf(it.entry) == next }.let { if (it < 0) items.size else it }
             range = pos until end
         }
-        // The first app of the section sits at the top of the picker (task 004 A1, T1), below no gap.
-        lm.scrollToPositionWithOffset(pos, -gapAbove(pos))
+        // Answer 009 §2 (L6): the first app of the section sits with its top at the placement line (one third of the list's
+        // visible area), like the app list; near the end the list stops at its end, the built-in actions keep it at its top.
+        val line = if (index <= 0) 0 else dev.cleanroom.launcher.list.SectionPlacement.line(list.height - list.paddingTop - list.paddingBottom)
+        lm.scrollToPositionWithOffset(pos, line - gapAbove(pos))
         if (spotActive) setSpot(range, 0f)
     }
-    /** Strip index of the section at the top of the list, for the resting highlight. */
+    /** Strip index of the section at the placement line of the list (answer 009 §2), for the resting highlight. */
     private fun sectionAtTop(): Int {
-        var i = (list.layoutManager as LinearLayoutManager).findFirstVisibleItemPosition()
-        if (i < 0) return 0
+        val lm = list.layoutManager as LinearLayoutManager
+        if (lm.findFirstVisibleItemPosition() < 0) return 0
+        val lineY = list.paddingTop + dev.cleanroom.launcher.list.SectionPlacement.line(list.height - list.paddingTop - list.paddingBottom) + 1f
+        var i = -1
+        for (k in 0 until list.childCount) { val c = list.getChildAt(k); if (c.top <= lineY) { val p = list.getChildAdapterPosition(c); if (p > i) i = p } }
+        if (i < 0) i = lm.findFirstVisibleItemPosition()
         while (i > 0 && (items.getOrNull(i) is Item.Shortcut || items.getOrNull(i) is Item.Note)) i-- // belongs to the app above
         val a = items.getOrNull(i) as? Item.App ?: return 0
         return stripLetters.indexOf(letterOf(a.entry)) + 1

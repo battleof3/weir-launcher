@@ -11,11 +11,11 @@ class SectionPlacementTest {
     /** gap above rows listed in [starts] (except row 0, which has none). */
     private fun gaps(n: Int, starts: List<Int>) = IntArray(n) { if (it in starts && it > 0) gap else 0 }
 
-    @Test fun middleSectionHasFirstEntryCentred() {
+    @Test fun middleSectionHasFirstEntryAtOneThird() {
         val n = 60; val starts = listOf(0, 10, 20, 30, 40, 50)
-        val area = 1000
+        val area = 1200
         val top = SectionPlacement.firstEntryTop(rows(n), gaps(n, starts), 30, area)
-        assertEquals(area / 2 - h / 2, top)
+        assertEquals(400, top) // answer 009 §2: the entry's top at one third of the area
     }
 
     @Test fun firstSectionStaysAtTop() {
@@ -24,9 +24,9 @@ class SectionPlacementTest {
     }
 
     @Test fun sectionNearStartCannotReachCentre() {
-        val n = 60; val starts = listOf(0, 3, 20)
-        // entry 3 sits 3 rows + the 60 px gap below the top, above the centre (450): the list stays at its top
-        assertEquals(360, SectionPlacement.firstEntryTop(rows(n), gaps(n, starts), 3, 1000))
+        val n = 60; val starts = listOf(0, 2, 20)
+        // entry 2 sits 2 rows + the 60 px gap below the top, above the line (333): the list stays at its top
+        assertEquals(260, SectionPlacement.firstEntryTop(rows(n), gaps(n, starts), 2, 1000))
     }
 
     @Test fun lastSectionIsShownBelowCentreWithListAtEnd() {
@@ -46,14 +46,16 @@ class SectionPlacementTest {
 
     @Test fun layoutOffsetSubtractsGap() {
         val n = 60; val starts = listOf(0, 10, 20, 30, 40, 50); val g = gaps(n, starts)
-        assertEquals(1000 / 2 - h / 2 - gap, SectionPlacement.layoutOffset(rows(n), g, 30, 1000))
+        assertEquals(1000 / 3 - gap, SectionPlacement.layoutOffset(rows(n), g, 30, 1000))
     }
 
     @Test fun variableRowHeights() {
         val hs = intArrayOf(100, 100, 150, 100, 100, 100, 100, 100)
         val g = IntArray(8)
-        // row 5 top in content = 550; centred in an area of 400 -> wanted 200 - 50 = 150; scroll 400; max = 850-400 = 450
-        assertEquals(150, SectionPlacement.firstEntryTop(hs, g, 5, 400))
+        // row 5 top in content = 550; line in an area of 600 -> wanted 200; scroll 350; max = 850-600 = 250 -> clamped: 300
+        assertEquals(300, SectionPlacement.firstEntryTop(hs, g, 5, 600))
+        // row 3 top in content = 350; wanted 200; scroll 150
+        assertEquals(200, SectionPlacement.firstEntryTop(hs, g, 3, 600))
     }
 
     @Test fun sectionRanges() {
@@ -75,7 +77,7 @@ class SectionPlacementR13Test {
         val n = 40; val g = gaps(n, listOf(0, 10, 20, 29)); val area = 1000
         val centred = SectionPlacement.firstEntryTop(rows(n), g, 29, area)
         val atEnd = SectionPlacement.firstEntryTop(rows(n), g, 29, area, toEnd = true)
-        assertEquals(area / 2 - h / 2, centred)
+        assertEquals(area / 3, centred)
         assertEquals(area - 11 * h, atEnd) // the last row ends at the area's bottom
         assertEquals(atEnd - gap, SectionPlacement.layoutOffset(rows(n), g, 29, area, toEnd = true))
     }
@@ -84,7 +86,7 @@ class SectionPlacementR13Test {
         val n = 60; val starts = listOf(0, 10, 20, 30, 40, 50); val g = gaps(n, starts)
         val plain = SectionPlacement.firstEntryTop(rows(n), g, 30, 1000)
         val extra = SectionPlacement.firstEntryTop(rows(n), g, 30, 1000, centreExtra = 140)
-        assertEquals(plain + 70, extra)
+        assertEquals(plain + 47, extra) // (1000 + 140) / 3 = 380 vs 333
         assertEquals(SectionPlacement.firstEntryTop(rows(n), g, 59, 1000), SectionPlacement.firstEntryTop(rows(n), g, 59, 1000, centreExtra = 0))
     }
 }
