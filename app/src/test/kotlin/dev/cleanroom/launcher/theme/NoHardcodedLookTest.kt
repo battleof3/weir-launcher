@@ -47,34 +47,9 @@ class NoHardcodedLookTest {
      * worker removes the files it moved.
      */
     private val pending = setOf<String>(
-        "dev/cleanroom/launcher/HomeActivity.kt",
         "dev/cleanroom/launcher/SettingsActivity.kt",
-        "dev/cleanroom/launcher/agenda/AgendaRepository.kt",
-        "dev/cleanroom/launcher/agenda/AgendaSheet.kt",
-        "dev/cleanroom/launcher/agenda/AgendaTopList.kt",
-        "dev/cleanroom/launcher/dot/DotButton.kt",
-        "dev/cleanroom/launcher/dot/DotEffects.kt",
-        "dev/cleanroom/launcher/dot/DotIconChooser.kt",
-        "dev/cleanroom/launcher/dot/DotMenuPanel.kt",
-        "dev/cleanroom/launcher/dot/DotPicker.kt",
-        "dev/cleanroom/launcher/dot/DotResolver.kt",
-        "dev/cleanroom/launcher/dot/DotSnack.kt",
-        "dev/cleanroom/launcher/media/MediaCard.kt",
-        "dev/cleanroom/launcher/ui/AppRowView.kt",
-        "dev/cleanroom/launcher/ui/HomeSnack.kt",
-        "dev/cleanroom/launcher/ui/ListSkeleton.kt",
-        "dev/cleanroom/launcher/ui/NotificationPanel.kt",
-        "dev/cleanroom/launcher/ui/OptionsSheet.kt",
-        "dev/cleanroom/launcher/ui/ReorderPanel.kt",
-        "dev/cleanroom/launcher/ui/ScrubberView.kt",
-        "dev/cleanroom/launcher/ui/SearchAdapter.kt",
-        "dev/cleanroom/launcher/ui/SearchPanel.kt",
         "dev/cleanroom/launcher/ui/TickSeekBar.kt",
-        "dev/cleanroom/launcher/ui/TopArea.kt",
-        "dev/cleanroom/launcher/weather/PlaceSearch.kt",
-        "dev/cleanroom/launcher/weather/WeatherBadge.kt",
-        "dev/cleanroom/launcher/weather/WeatherSymbols.kt",
-        "dev/cleanroom/launcher/weather/WeatherUi.kt"
+        "dev/cleanroom/launcher/weather/PlaceSearch.kt"
     )
 
     fun scan(): List<String> {

@@ -25,6 +25,9 @@ import kotlin.math.abs
 import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.data.IconLoader
 import dev.cleanroom.launcher.model.AppEntry
+import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.ThemeKit
+import dev.cleanroom.launcher.theme.ThemeManager
 
 /**
  * One list row (icon + one-line label, optional section marker column, optional subtitle), drawn by hand
@@ -138,47 +141,58 @@ class AppRowView(
     private val gap = dpi(12f)
     private val handleW = dpi(56f)
 
-    private val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE; textSize = context.ssp(16f)
-        setShadowLayer(context.dp(5f), 0f, context.dp(1f), 0xFF000000.toInt())
-    }
-    private val haloPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE; textSize = context.ssp(16f)
-        setShadowLayer(context.dp(10f), 0f, context.dp(1f), 0xCC000000.toInt())
-    }
-    private val subPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.accent); textSize = context.ssp(13f)
-        setShadowLayer(context.dp(3f), 0f, context.dp(1f), 0xCC000000.toInt())
-    }
-    private val markerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.accent); textSize = context.ssp(17f)
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER
-    }
-    private val placeholder = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33FFFFFF }
+    private val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = context.ssp(16f) }
+    private val haloPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = context.ssp(16f) }
+    private val subPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = context.ssp(13f) }
+    private val markerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = context.ssp(17f); textAlign = Paint.Align.CENTER }
+    private val placeholder = Paint(Paint.ANTI_ALIAS_FLAG)
     private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
-    private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; strokeWidth = context.dp(2.5f); strokeCap = Paint.Cap.ROUND }
+    private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = context.dp(2.5f); strokeCap = Paint.Cap.ROUND }
     private val iconRect = RectF()
-    private val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xF2FFFFFF.toInt(); textSize = context.ssp(13f); typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        setShadowLayer(context.dp(3f), 0f, context.dp(1f), 0xCC000000.toInt())
+    private val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = context.ssp(13f) }
+    private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = context.ssp(13f) }
+    private val timePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = context.ssp(12f) }
+    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val chevron = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = context.dp(2.2f); strokeCap = Paint.Cap.ROUND }
+    private val pressPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    /** The theme these paints were last set from (task 007 B: a row re-reads the theme when it is bound after a change). */
+    private var th: Theme = ThemeManager.current
+
+    /** Task 007 B: colours, shadows and fonts of every paint from [t]; the row's text is measured again. */
+    fun applyTheme(t: Theme) {
+        th = t
+        val c = t.colors
+        val body = ThemeKit.typeface(context, t.type.body)
+        val bold = ThemeKit.typeface(context, t.type.bold)
+        val shadow = context.dp(1f)
+        labelPaint.color = c.homeText; labelPaint.typeface = body
+        labelPaint.setShadowLayer(context.dp(5f), 0f, shadow, c.homeShadowLabel)
+        haloPaint.color = c.homeText; haloPaint.typeface = body
+        haloPaint.setShadowLayer(context.dp(10f), 0f, shadow, c.homeShadow)
+        subPaint.color = c.accent; subPaint.typeface = body
+        subPaint.setShadowLayer(context.dp(3f), 0f, shadow, c.homeShadow)
+        markerPaint.color = c.accent; markerPaint.typeface = bold
+        placeholder.color = c.homePlaceholder
+        handlePaint.color = c.homeText
+        titlePaint.color = c.homePreviewTitle; titlePaint.typeface = bold
+        titlePaint.setShadowLayer(context.dp(3f), 0f, shadow, c.homeShadow)
+        textPaint.color = c.homePreview; textPaint.typeface = body
+        textPaint.setShadowLayer(context.dp(3f), 0f, shadow, c.homeShadow)
+        timePaint.color = c.homeTextSecondary; timePaint.typeface = body
+        timePaint.setShadowLayer(context.dp(3f), 0f, shadow, c.homeShadow)
+        dotPaint.color = c.accent
+        chevron.color = c.homeText
+        chevron.setShadowLayer(context.dp(3f), 0f, shadow, c.homeShadow)
+        pressPaint.color = c.ripple
+        drawable?.setTint(c.homeText)
+        if (foreground != null && foreground is RippleDrawable) foreground = ThemeKit.ripple(c.ripple)
+        relayoutText()
+        invalidate()
     }
-    private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xCCFFFFFF.toInt(); textSize = context.ssp(13f)
-        setShadowLayer(context.dp(3f), 0f, context.dp(1f), 0xCC000000.toInt())
-    }
-    private val timePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xB3FFFFFF.toInt(); textSize = context.ssp(12f)
-        setShadowLayer(context.dp(3f), 0f, context.dp(1f), 0xCC000000.toInt())
-    }
-    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.accent) }
-    private val chevron = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = context.dp(2.2f); strokeCap = Paint.Cap.ROUND
-        setShadowLayer(context.dp(3f), 0f, context.dp(1f), 0xCC000000.toInt())
-    }
-    private val pressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33FFFFFF }
 
     init {
-        foreground = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, ColorDrawable(Color.WHITE))
+        applyTheme(th)
+        foreground = ThemeKit.ripple(th.colors.ripple)
         isClickable = true
         isLongClickable = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
@@ -220,6 +234,7 @@ class AppRowView(
         e: AppEntry, marker: String?, sub: String?, loader: IconLoader, showHandle: Boolean = false,
         preview: RowPreview? = null,
     ) {
+        if (th !== ThemeManager.current) applyTheme(ThemeManager.current)
         entry = e; markerText = marker; label = e.label; subtitle = sub; drawable = null
         dimmed = e.dimmed; icons = loader; handle = showHandle
         ensureIcon(e, loader)
@@ -286,8 +301,9 @@ class AppRowView(
 
     /** A row that is not an app (the launcher's own settings entry). */
     fun bindCustom(text: String, marker: String?, icon: Drawable, sub: String? = null, fmt: String? = null, arg: String? = null) {
+        if (th !== ThemeManager.current) applyTheme(ThemeManager.current)
         titleFmt = fmt; titleArg = arg
-        entry = null; markerText = marker; label = text; subtitle = sub; drawable = icon; dimmed = false; handle = false
+        entry = null; markerText = marker; label = text; subtitle = sub; drawable = icon.also { it.setTint(th.colors.homeText) }; dimmed = false; handle = false
         description(text, sub, false)
         relayoutText(); invalidate()
     }
@@ -457,17 +473,17 @@ class AppRowView(
         val r = sdp(15f) * (0.5f + 0.5f * reveal) * (1f + 0.3f * emphasis.coerceAtLeast(0f))
         c.save()
         c.clipRect(rect)
-        val accent = context.getColor(R.color.accent)
+        val accent = th.colors.accent
         // Reads on light and dark wallpapers (QA r8): a dark translucent disc with a thin light ring and a white symbol
         // before the commit point; the filled accent disc with a dark symbol after it (unchanged).
-        indFill.color = blend(0xB3101820.toInt(), accent, em)
+        indFill.color = blend(th.colors.indicatorFill, accent, em)
         indFill.alpha = (indFill.alpha * reveal).toInt()
         c.drawCircle(cx, cy, r, indFill)
-        indRing.color = 0xCCFFFFFF.toInt()
+        indRing.color = th.colors.indicatorRing
         indRing.alpha = (indRing.alpha * reveal * (1f - em)).toInt()
         indRing.strokeWidth = dp(1.4f)
         c.drawCircle(cx, cy, r, indRing)
-        indStroke.color = blend(0xE6FFFFFF.toInt(), 0xFF10151A.toInt(), em)
+        indStroke.color = blend(th.colors.indicatorStroke, th.colors.onAccent, em)
         indStroke.alpha = (indStroke.alpha * reveal).toInt()
         indStroke.strokeWidth = dp(2.2f) * (1f + 0.25f * em)
         val u = r * 0.42f

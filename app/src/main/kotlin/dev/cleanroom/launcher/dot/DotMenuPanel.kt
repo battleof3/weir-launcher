@@ -2,8 +2,6 @@ package dev.cleanroom.launcher.dot
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
@@ -17,6 +15,10 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import dev.cleanroom.launcher.R
+import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.ThemeKit
+import dev.cleanroom.launcher.theme.ThemeManager
+import dev.cleanroom.launcher.theme.sheetBackground
 import dev.cleanroom.launcher.ui.Motion
 import dev.cleanroom.launcher.ui.dp
 import dev.cleanroom.launcher.ui.dpi
@@ -54,7 +56,7 @@ class DotMenuPanel(
 
     init {
         visibility = View.GONE
-        setBackgroundColor(0x80000000.toInt())
+        setBackgroundColor(ThemeManager.current.colors.scrimSheet)
         isClickable = true
         setOnClickListener { close() }
         sheet.onDismiss = { close(animate = false) }
@@ -64,15 +66,34 @@ class DotMenuPanel(
 
     fun setInsets(bottom: Int, spot: Int) { bottomInset = bottom; spotHeight = spot }
 
+    private var shownMap: DotMap? = null
+
+    /** Task 007 B: an open menu (and the scrim of a closed one) takes the new theme at once. */
+    fun applyTheme(t: Theme) {
+        setBackgroundColor(t.colors.scrimSheet)
+        val m = shownMap
+        if (m != null && visibility == View.VISIBLE) { val y = scroll.scrollY; build(m); scroll.post { scroll.scrollTo(0, y) } }
+    }
+
     fun open(assignments: DotMap) {
+        build(assignments)
+        gen++; closing = false
+        visibility = View.VISIBLE
+        // The scrim fades, the sheet rises a short way with a little overshoot (D2); touches act from the first frame.
+        animate().cancel(); sheet.animate().cancel()
+        if (Motion.enabled(context)) {
+            alpha = 0f
+            animate().alpha(1f).setDuration(Motion.FAST).start()
+            Motion.slideFadeIn(sheet, dp(72f))
+        } else { alpha = 1f; sheet.alpha = 1f }
+    }
+
+    private fun build(assignments: DotMap) {
+        shownMap = assignments
         sheet.removeAllViews()
         scroll.removeAllViews()
         sheet.translationY = 0f
-        sheet.background = GradientDrawable().apply {
-            setColor(context.getColor(R.color.surface))
-            val r = context.dp(20f)
-            cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
-        }
+        sheet.background = ThemeManager.current.sheetBackground(context)
         // The bottom corner where the button sits stays clear of rows: a stray tap there must not hide the button.
         sheet.setPadding(0, dpi(8f), 0, bottomInset + spotHeight)
         sheet.addView(header())
@@ -86,15 +107,6 @@ class DotMenuPanel(
         scroll.scrollTo(0, 0)
         sheet.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         sheet.scroll = scroll
-        gen++; closing = false
-        visibility = View.VISIBLE
-        // The scrim fades, the sheet rises a short way with a little overshoot (D2); touches act from the first frame.
-        animate().cancel(); sheet.animate().cancel()
-        if (Motion.enabled(context)) {
-            alpha = 0f
-            animate().alpha(1f).setDuration(Motion.FAST).start()
-            Motion.slideFadeIn(sheet, dp(72f))
-        } else { alpha = 1f; sheet.alpha = 1f }
     }
 
     /** [animate] false: gone at once (hand-over to another panel, Home button). */
@@ -121,13 +133,14 @@ class DotMenuPanel(
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         setPadding(dpi(24f), dpi(12f), dpi(24f), dpi(12f))
+        val th = ThemeManager.current
         addView(ImageView(context).apply {
-            setImageResource(R.drawable.ic_dot_unset)
+            setImageResource(R.drawable.ic_dot_unset); setColorFilter(th.colors.textPrimary)
             layoutParams = LinearLayout.LayoutParams(dpi(32f), dpi(32f))
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         })
         addView(TextView(context).apply {
-            setText(R.string.dot_title); textSize = 20f; setTextColor(Color.WHITE)
+            setText(R.string.dot_title); textSize = 20f; setTextColor(th.colors.textPrimary); typeface = ThemeKit.typeface(context, th.type.body)
             textDirection = View.TEXT_DIRECTION_LOCALE
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dpi(16f) } // a margin, not padding: the gap shows in both directions (QA r11 visual 2)
         })
@@ -135,21 +148,22 @@ class DotMenuPanel(
 
     private fun row(g: Gesture, action: DotAction?): View {
         val name = context.getString(DotButton.gestureLabel(g))
+        val th = ThemeManager.current
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dpi(24f), dpi(8f), dpi(24f), dpi(8f))
             minimumHeight = dpi(56f)
-            setBackgroundResource(android.R.drawable.list_selector_background)
+            background = ThemeKit.ripple(th.colors.ripple)
             setOnClickListener { onGesture(g) }
         }
         row.addView(ImageView(context).apply {
-            setImageResource(DotButton.gestureSymbol(g))
+            setImageResource(DotButton.gestureSymbol(g)); setColorFilter(th.colors.textPrimary)
             layoutParams = LinearLayout.LayoutParams(dpi(24f), dpi(24f))
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         })
         row.addView(TextView(context).apply {
-            text = name; textSize = 16f; setTextColor(Color.WHITE)
+            text = name; textSize = 16f; setTextColor(th.colors.textPrimary); typeface = ThemeKit.typeface(context, th.type.body)
             setPaddingRelative(dpi(16f), 0, dpi(8f), 0); textDirection = View.TEXT_DIRECTION_LOCALE
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
@@ -161,7 +175,7 @@ class DotMenuPanel(
         val value = TextView(context).apply {
             // A long assignment name wraps to a second line instead of being cut ("Pause or resume work ap…", QA r9 visual 3).
             textSize = 14f; maxLines = 2; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.END or Gravity.CENTER_VERTICAL
-            setTextColor(context.getColor(if (action == null) R.color.on_surface_dim else R.color.accent))
+            setTextColor(if (action == null) th.colors.textSecondary else th.colors.accent); typeface = ThemeKit.typeface(context, th.type.body)
             maxWidth = dpi(200f); textDirection = View.TEXT_DIRECTION_LOCALE
             setText(R.string.dot_not_set)
         }
@@ -174,7 +188,7 @@ class DotMenuPanel(
                 value.textDirection = dev.cleanroom.launcher.text.LabelDirection.textDirection(layoutDirection == View.LAYOUT_DIRECTION_RTL)
                 value.text = r.name
                 icon.setImageBitmap(r.list); icon.visibility = View.VISIBLE
-                if (r.listMono) icon.setColorFilter(Color.WHITE) else icon.clearColorFilter()
+                if (r.listMono) icon.setColorFilter(th.colors.textPrimary) else icon.clearColorFilter()
                 row.contentDescription = rowDescription(name, r.spoken, notSet)
             }
             d
@@ -188,19 +202,20 @@ class DotMenuPanel(
     }
 
     private fun plainRow(text: Int, symbol: Int, run: () -> Unit) = LinearLayout(context).apply {
+        val th = ThemeManager.current
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         setPadding(dpi(24f), dpi(8f), dpi(24f), dpi(8f))
         minimumHeight = dpi(52f)
-        setBackgroundResource(android.R.drawable.list_selector_background)
+        background = ThemeKit.ripple(th.colors.ripple)
         setOnClickListener { run() }
         addView(ImageView(context).apply {
-            setImageResource(symbol); setColorFilter(context.getColor(R.color.on_surface_dim))
+            setImageResource(symbol); setColorFilter(th.colors.textSecondary)
             layoutParams = LinearLayout.LayoutParams(dpi(24f), dpi(24f))
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         })
         addView(TextView(context).apply {
-            setText(text); textSize = 16f; setTextColor(context.getColor(R.color.on_surface_dim))
+            setText(text); textSize = 16f; setTextColor(th.colors.textSecondary); typeface = ThemeKit.typeface(context, th.type.body)
             textDirection = View.TEXT_DIRECTION_LOCALE
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dpi(16f) } // a margin, not padding: the gap shows in both directions (QA r11 visual 2)
         })

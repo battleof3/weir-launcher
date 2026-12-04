@@ -18,6 +18,7 @@ import dev.cleanroom.launcher.weather.WeatherEndpoints
  *       --el refresh_ms 60000 --el fresh_ms 30000 --el hide_ms 90000 --el manual_ms 20000
  *   adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --ez manual true   # a manual refresh (task 006), as the card's control
  *   adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es base real     # back to the real services
+ *   adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es theme test       # task 007: switch the theme setting (debug aid)
  *   adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --ez reset true    # everything back to normal
  * A value of 0 (or a missing extra) leaves that knob unchanged; `reset` clears all of them.
  */
@@ -60,6 +61,8 @@ object DebugKnobs {
         Http.onRequest = { purpose, url -> Log.i("WeirNet", "request $purpose $url") }
         val r = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, i: Intent) {
+                // Task 007 test aid: `--es theme default|test` changes the theme setting as the settings screen does (live switching checks).
+                i.getStringExtra("theme")?.let { id -> (c.applicationContext as dev.cleanroom.launcher.LauncherApp).settings.update { it.copy(themeId = id) } }
                 val e = p.edit()
                 if (i.getBooleanExtra("reset", false)) e.clear()
                 i.getStringExtra("base")?.let { e.putString("base", if (it == "real") "" else it.trimEnd('/')) }

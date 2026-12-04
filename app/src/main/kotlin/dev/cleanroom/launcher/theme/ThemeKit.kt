@@ -100,6 +100,17 @@ object ThemeKit {
         t.colors.switchThumbOn?.let { e.backgroundTintList = ColorStateList.valueOf(it) }
     }
 
+    /** A plain filled button (platform look unless the theme gives [Palette.buttonFill]). */
+    fun styleButton(b: Button, t: Theme) {
+        b.setTextColor(t.colors.textPrimary); b.typeface = typeface(b.context, t.type.medium)
+        // The platform's own background is remembered the first time; a fill tints a copy of it (the view-level tint would
+        // also wipe the drawable's own colours), no fill brings the platform look back.
+        if (b.getTag(TAG_PLATFORM_BG) == null) b.setTag(TAG_PLATFORM_BG, b.background?.constantState ?: return)
+        val d = (b.getTag(TAG_PLATFORM_BG) as android.graphics.drawable.Drawable.ConstantState).newDrawable(b.resources).mutate()
+        t.colors.buttonFill?.let { d.setTint(it) }
+        b.background = d
+    }
+
     /** Applies the theme's body font to a text view (keeps its own size and style choices otherwise). */
     fun body(v: TextView, t: Theme) { v.typeface = typeface(v.context, t.type.body) }
 
@@ -144,7 +155,7 @@ object ThemeKit {
             }
             is CompoundButton -> tintCompound(v, t)
             is EditText -> styleField(v, t)
-            is TextView -> { v.setTextColor(if (v.id == android.R.id.message) t.colors.textSecondary else t.colors.textPrimary); v.typeface = typeface(v.context, t.type.body) }
+            is TextView -> { v.setTextColor(if (v.tag == LINK_TAG) t.colors.link else if (v.id == android.R.id.message) t.colors.textSecondary else t.colors.textPrimary); v.typeface = typeface(v.context, t.type.body) }
             is SeekBar -> tintSeek(v, t)
             is ViewGroup -> for (i in 0 until v.childCount) recolour(v.getChildAt(i), t)
         }
@@ -160,6 +171,10 @@ object ThemeKit {
         ctl.isAppearanceLightStatusBars = !t.dark
         ctl.isAppearanceLightNavigationBars = !t.dark
     }
+
+    private val TAG_PLATFORM_BG = dev.cleanroom.launcher.R.id.theme_platform_tint
+    /** Views tagged with this are links: [recolour] gives them the theme's link colour instead of the text colour. */
+    const val LINK_TAG = "theme-link"
 
     /** A mask colour for ripples: only its alpha matters (the ripple's own colour is the theme's). */
     private const val OPAQUE_MASK = -1

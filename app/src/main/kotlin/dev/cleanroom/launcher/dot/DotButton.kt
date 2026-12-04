@@ -1,12 +1,14 @@
 package dev.cleanroom.launcher.dot
 
+import dev.cleanroom.launcher.theme.DotShapeKind
+import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.ThemeManager
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.PorterDuff
@@ -101,7 +103,7 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
     /** Display size or font scale changed: take the new density into account (sizes are read live). */
     fun onDensityChanged() {
         (face.layoutParams as LayoutParams).apply { width = faceSize; height = faceSize }
-        face.elevation = dp(4f)
+        face.elevation = dp(ThemeManager.current.effects.elevationDp / 2f)
         requestLayout(); face.requestLayout(); face.invalidate()
     }
 
@@ -113,6 +115,9 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
         super.onLayout(changed, l, t, r, b)
         if (Build.VERSION.SDK_INT >= 29) systemGestureExclusionRects = listOf(android.graphics.Rect(0, 0, r - l, b - t))
     }
+
+    /** Task 007 B: disc, ring, symbol colour, shape and elevation of the drawn face follow the theme (live). */
+    fun applyTheme(t: Theme) = face.applyTheme(t)
 
     // ---- state shown
 
@@ -222,10 +227,12 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
     // ---- the drawn face
 
     private class Face(context: Context) : View(context) {
-        private val disc = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = DISC }
-        private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = context.dp(1f); color = RING }
+        private val disc = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = context.dp(1f) }
         private val bmp = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        private val tint = PorterDuffColorFilter(ICON_COLOUR, PorterDuff.Mode.SRC_IN)
+        private var tint = PorterDuffColorFilter(0, PorterDuff.Mode.SRC_IN)
+        private var rounded = false
+        private var corner = 0f // share of the face's size
         private var cur: DotIcon? = null
         private var prev: DotIcon? = null
         private var p = 1f
@@ -236,11 +243,20 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
         private val rect = RectF()
 
         init {
-            elevation = context.dp(4f)
             outlineProvider = object : ViewOutlineProvider() {
-                override fun getOutline(v: View, o: Outline) = o.setOval(0, 0, v.width, v.height)
+                override fun getOutline(v: View, o: Outline) =
+                    if (rounded) o.setRoundRect(0, 0, v.width, v.height, v.width * corner) else o.setOval(0, 0, v.width, v.height) // theme-ok: the radius is the theme's dot corner share
             }
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            applyTheme(ThemeManager.current)
+        }
+
+        fun applyTheme(t: Theme) {
+            disc.color = t.colors.dotDisc; ring.color = t.colors.dotRing
+            tint = PorterDuffColorFilter(t.colors.dotSymbol, PorterDuff.Mode.SRC_IN)
+            rounded = t.shapes.dot == DotShapeKind.ROUNDED_SQUARE; corner = t.shapes.dotCornerFraction
+            elevation = context.dp(t.effects.elevationDp / 2f)
+            invalidateOutline(); invalidate()
         }
 
         fun pressed(down: Boolean) { animate().scaleX(if (down) 0.94f else 1f).scaleY(if (down) 0.94f else 1f).setDuration(90).start() }
@@ -255,8 +271,14 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
 
         override fun onDraw(c: Canvas) {
             val r = width / 2f
-            c.drawCircle(r, r, r, disc)
-            c.drawCircle(r, r, r - ring.strokeWidth / 2f, ring)
+            if (rounded) {
+                val k = width * corner; val h = ring.strokeWidth / 2f
+                rect.set(0f, 0f, width.toFloat(), height.toFloat()); c.drawRoundRect(rect, k, k, disc) // theme-ok: radius from the theme's dot shape
+                rect.set(h, h, width - h, height - h); c.drawRoundRect(rect, k - h, k - h, ring) // theme-ok: radius from the theme's dot shape
+            } else {
+                c.drawCircle(r, r, r, disc)
+                c.drawCircle(r, r, r - ring.strokeWidth / 2f, ring)
+            }
             prev?.let { if (p < 1f) draw(c, it, 1f - p) }
             cur?.let { draw(c, it, p) }
         }
@@ -272,11 +294,6 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
     }
 
     companion object {
-        /** Design choices recorded in the worker notes. */
-        const val DISC = 0xEB262B33.toInt()
-        const val RING = 0x40FFFFFF
-        /** The button's own icon colour: white on the dark disc, in light and dark system themes alike. */
-        const val ICON_COLOUR = Color.WHITE
         const val CROSSFADE_MS = 140L
         const val SHAKE_MS = 380L
         val SHAKE_SWINGS = listOf(0.12f, 0.09f, 0.045f)

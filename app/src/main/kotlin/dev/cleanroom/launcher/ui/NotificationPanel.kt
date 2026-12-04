@@ -35,8 +35,10 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import androidx.recyclerview.widget.DiffUtil
+import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.ThemeKit
+import dev.cleanroom.launcher.theme.ThemeManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import dev.cleanroom.launcher.R
@@ -82,17 +84,14 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
     init {
         visibility = GONE
         isClickable = true
-        setBackgroundColor(0x55000000)
         setOnClickListener { close() }
 
         card.orientation = LinearLayout.VERTICAL
-        card.elevation = dp(12f)
         card.isClickable = true // swallow touches inside the card
-        card.background = GradientDrawable().apply { setColor(0xFF262B32.toInt()); cornerRadius = dp(20f) }
         card.clipToOutline = true
 
         val header = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        title.apply { textAlignment = TEXT_ALIGNMENT_VIEW_START; setTextColor(Color.WHITE); textSize = 16f * UiScale.factor; typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        title.apply { textAlignment = TEXT_ALIGNMENT_VIEW_START; textSize = 16f * UiScale.factor; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         header.addView(title, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dpi(18f) })
         card.addView(header, LinearLayout.LayoutParams(-1, sdpi(52f)))
 
@@ -110,7 +109,22 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
         list.itemAnimator = null // see above: structural changes are applied at once (the card resizes, a swipe already slid the entry out)
         card.addView(list, LinearLayout.LayoutParams(-1, -2))
         addView(card, LayoutParams(-1, -2))
+        applyTheme(ThemeManager.current)
     }
+
+    /** Task 007 B: the panel's dim, card, title and every visible entry follow the theme (live). */
+    fun applyTheme(t: Theme) {
+        setBackgroundColor(t.colors.scrimNotifications)
+        card.elevation = dp(t.effects.elevationDp * 1.5f)
+        card.background = ThemeKit.rounded(t.colors.surface, dp(t.shapes.cardDp))
+        title.setTextColor(t.colors.textPrimary); title.typeface = ThemeKit.typeface(context, t.type.bold)
+        for (i in 0 until list.childCount) (list.getChildAt(i) as? PanelItemView)?.applyTheme(t)
+        chooser?.let { c -> if (c.isShowing) ThemeKit.style(c, t) }
+    }
+
+    /** The host shows the panel's short messages (replaces system toasts; Home's own message pill). */
+    var onMessage: (CharSequence) -> Unit = {}
+    private fun say(res: Int) = onMessage(context.getString(res))
 
     fun applyInsets(l: Int, t: Int, r: Int, b: Int) {
         insetTop = t; insetBottom = b
@@ -232,7 +246,7 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
     private fun sendAction(e: PanelEntry, a: ActionInfo) {
         if (a.reply) { openReply(e); return }
         if (store.sendAction(e.n.key, a.index, actionOptions()) != NotificationStore.SendResult.SENT)
-            Toast.makeText(context, R.string.notif_action_gone, Toast.LENGTH_SHORT).show()
+            say(R.string.notif_action_gone)
     }
 
     /**
@@ -259,10 +273,10 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
                 hideKeyboard()
                 replyKey = null
                 rebindVisible()
-                Toast.makeText(context, R.string.notif_reply_sent, Toast.LENGTH_SHORT).show()
+                say(R.string.notif_reply_sent)
                 true
             }
-            else -> { Toast.makeText(context, R.string.notif_reply_failed, Toast.LENGTH_SHORT).show(); false } // text stays
+            else -> { say(R.string.notif_reply_failed); false } // text stays
         }
     }
 
@@ -292,7 +306,7 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
 
     private fun snooze(e: PanelEntry, ms: Long, label: String) {
         // QA r14 part 3: a short confirmation, as the entry simply leaves the panel.
-        if (store.snooze(e.n.key, ms)) { refresh(); Toast.makeText(context, context.getString(R.string.notif_snoozed, label), Toast.LENGTH_SHORT).show() } else Toast.makeText(context, R.string.notif_snooze_failed, Toast.LENGTH_SHORT).show()
+        if (store.snooze(e.n.key, ms)) { refresh(); onMessage(context.getString(R.string.notif_snoozed, label)) } else say(R.string.notif_snooze_failed)
     }
 
     private fun open(e: PanelEntry, v: View) {
@@ -302,7 +316,7 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
             onOpened()
             close()
         } else {
-            Toast.makeText(context, R.string.notif_open_failed, Toast.LENGTH_SHORT).show()
+            say(R.string.notif_open_failed)
         }
     }
 
@@ -373,7 +387,8 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
         private var boundSession = -1
         private var replyAction: ActionInfo? = null
         var onDismiss: () -> Unit = {}
-        private val bar = Paint().apply { color = context.getColor(R.color.accent) }
+        private val bar = Paint()
+        private var th: Theme = ThemeManager.current
         private val swipe: HorizontalSwipe = HorizontalSwipe(
             this, enabled = { true }, dismissable = { dismissable },
             onDismiss = { onDismiss(); postDelayed({ if (alpha == 0f) swipe.reset() }, 600) },
@@ -384,28 +399,23 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
             orientation = VERTICAL
             setWillNotDraw(false)
             setPaddingRelative(dpi(18f), dpi(10f), dpi(18f), dpi(10f))
-            foreground = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, ColorDrawable(Color.WHITE))
             isClickable = true; isLongClickable = true
             val top = LinearLayout(context).apply { orientation = HORIZONTAL }
-            head.apply { textAlignment = TEXT_ALIGNMENT_VIEW_START; setTextColor(Color.WHITE); textSize = 14f * UiScale.factor; typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-            time.apply { setTextColor(0xB3FFFFFF.toInt()); textSize = 12f * UiScale.factor; setPaddingRelative(dpi(8f), 0, 0, 0) }
+            head.apply { textAlignment = TEXT_ALIGNMENT_VIEW_START; textSize = 14f * UiScale.factor; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+            time.apply { textSize = 12f * UiScale.factor; setPaddingRelative(dpi(8f), 0, 0, 0) }
             top.addView(head, LayoutParams(0, -2, 1f)); top.addView(time, LayoutParams(-2, -2))
-            body.apply { textAlignment = TEXT_ALIGNMENT_VIEW_START; setTextColor(0xD9FFFFFF.toInt()); textSize = 13f * UiScale.factor; maxLines = 4; ellipsize = TextUtils.TruncateAt.END }
+            body.apply { textAlignment = TEXT_ALIGNMENT_VIEW_START; textSize = 13f * UiScale.factor; maxLines = 4; ellipsize = TextUtils.TruncateAt.END }
             progress.apply {
-                progressTintList = ColorStateList.valueOf(context.getColor(R.color.accent))
-                progressBackgroundTintList = ColorStateList.valueOf(0x33FFFFFF)
-                indeterminateTintList = ColorStateList.valueOf(context.getColor(R.color.accent))
                 importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
             }
             actions.orientation = HORIZONTAL
             replyRow.apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             edit.apply {
-                textAlignment = TEXT_ALIGNMENT_VIEW_START; setTextColor(Color.WHITE); setHintTextColor(0x99FFFFFF.toInt()); textSize = 14f * UiScale.factor
+                textAlignment = TEXT_ALIGNMENT_VIEW_START; textSize = 14f * UiScale.factor
                 hint = context.getString(R.string.notif_reply_hint)
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
                 imeOptions = EditorInfo.IME_ACTION_SEND
                 maxLines = 4
-                backgroundTintList = ColorStateList.valueOf(context.getColor(R.color.accent))
                 setOnEditorActionListener { _, id, _ -> if (id == EditorInfo.IME_ACTION_SEND) { doSend(); true } else false }
                 addTextChangedListener(object : android.text.TextWatcher {
                     override fun afterTextChanged(s: android.text.Editable?) { updateSend() }
@@ -415,10 +425,9 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
             }
             send.apply {
                 text = context.getString(R.string.notif_reply_send)
-                setTextColor(context.getColor(R.color.accent)); textSize = 14f * UiScale.factor; typeface = Typeface.DEFAULT_BOLD
+                textSize = 14f * UiScale.factor
                 gravity = Gravity.CENTER; minHeight = dpi(48f); minWidth = dpi(64f)
                 setPaddingRelative(dpi(12f), 0, dpi(12f), 0)
-                background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, ColorDrawable(Color.WHITE))
                 isClickable = true
                 setOnClickListener { doSend() }
                 ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
@@ -435,6 +444,31 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
             addView(progress, LayoutParams(-1, dpi(6f)).apply { topMargin = dpi(8f) })
             addView(actions, LayoutParams(-1, -2))
             addView(replyRow, LayoutParams(-1, -2))
+            applyTheme(th)
+        }
+
+        fun applyTheme(t: Theme) {
+            th = t
+            val c = t.colors
+            val body = ThemeKit.typeface(context, t.type.body); val bold = ThemeKit.typeface(context, t.type.bold)
+            bar.color = c.accent
+            foreground = ThemeKit.ripple(c.ripple)
+            head.setTextColor(c.textPrimary); head.typeface = bold
+            time.setTextColor(c.textSecondary); time.typeface = body
+            this.body.setTextColor(c.textBody); this.body.typeface = body
+            progress.progressTintList = ColorStateList.valueOf(c.accent)
+            progress.progressBackgroundTintList = ColorStateList.valueOf(c.ripple)
+            progress.indeterminateTintList = ColorStateList.valueOf(c.accent)
+            edit.setTextColor(c.textPrimary); edit.setHintTextColor(c.textHint); edit.typeface = body
+            edit.backgroundTintList = ColorStateList.valueOf(c.accent)
+            send.setTextColor(c.accent); send.typeface = bold; send.background = ThemeKit.ripple(c.ripple)
+            for (i in 0 until actions.childCount) (actions.getChildAt(i) as? TextView)?.let { styleAction(it, t) }
+            invalidate()
+        }
+
+        private fun styleAction(v: TextView, t: Theme) {
+            v.setTextColor(t.colors.accent); v.typeface = ThemeKit.typeface(context, t.type.bold)
+            v.background = ThemeKit.ripple(t.colors.ripple)
         }
 
         // The entry's screen-reader actions live in the view's own overrides, not in a delegate: the list view installs
@@ -485,6 +519,7 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
         }
 
         fun bind(e: PanelEntry) {
+            if (th !== ThemeManager.current) applyTheme(ThemeManager.current)
             swipe.reset()
             val n = e.n
             entry = e
@@ -541,10 +576,10 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
 
         private fun actionButton(e: PanelEntry, a: ActionInfo) = TextView(context).apply {
             text = a.title; contentDescription = a.title
-            setTextColor(context.getColor(R.color.accent)); textSize = 13f * UiScale.factor; typeface = Typeface.DEFAULT_BOLD
+            textSize = 13f * UiScale.factor
             textAlignment = TEXT_ALIGNMENT_VIEW_START; gravity = Gravity.CENTER_VERTICAL or Gravity.START; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             setPaddingRelative(dpi(2f), 0, dpi(8f), 0)
-            background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, ColorDrawable(Color.WHITE))
+            styleAction(this, th)
             isClickable = true
             setOnClickListener { sendAction(entry ?: e, a) }
             ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {

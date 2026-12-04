@@ -33,6 +33,9 @@ import dev.cleanroom.launcher.data.Settings
 import dev.cleanroom.launcher.data.TopContent
 import dev.cleanroom.launcher.agenda.AgendaEvent
 import dev.cleanroom.launcher.agenda.AgendaTopList
+import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.ThemeKit
+import dev.cleanroom.launcher.theme.ThemeManager
 import dev.cleanroom.launcher.weather.WeatherBadge
 import dev.cleanroom.launcher.weather.WeatherDisplay
 import java.util.Locale
@@ -66,7 +69,7 @@ class FitTextView(context: Context) : TextView(context) {
 
 /** The app widget host shared by Home (shows the widget) and settings (allocates, binds and configures it). */
 object TopWidgets {
-    const val HOST_ID = 0x4C4E4348 // "LNCH": this launcher's own host id
+    const val HOST_ID = 0x4C4E4348 // theme-ok: an app widget host id ("LNCH"), not a colour
 
     fun host(c: Context) = AppWidgetHost(c.applicationContext, HOST_ID)
 
@@ -189,20 +192,17 @@ class TopArea(context: Context) : FrameLayout(context) {
         // ("AM", "לפנה״צ", any length) is a smaller span. Plain TextViews, updated by this class (see [refreshClock]).
         val t = FitTextView(context).apply {
             maxSp = TIME_SP; minSp = CLOCK_MIN_SP.toFloat()
-            setTextColor(Color.WHITE); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             includeFontPadding = false
             maxLines = 1; setHorizontallyScrolling(false)
             // Digits make an LTR paragraph; the layout direction (not the text) decides which edge the time keeps (QA r15 part 1).
             textDirection = View.TEXT_DIRECTION_LOCALE
-            setShadowLayer(dp(8f), 0f, dp(1f), 0xE6000000.toInt())
             setOnClickListener { open(Intent(AlarmClock.ACTION_SHOW_ALARMS), this) }
             setOnLongClickListener { onLongPress(); true }
         }
         val d = TextView(context).apply {
-            textSize = DATE_SP; setTextColor(Color.WHITE); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            textSize = DATE_SP
             maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
             textDirection = View.TEXT_DIRECTION_LOCALE
-            setShadowLayer(dp(6f), 0f, dp(1f), 0xE6000000.toInt())
             setOnClickListener { open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), this) }
             setOnLongClickListener { onLongPress(); true }
         }
@@ -235,11 +235,28 @@ class TopArea(context: Context) : FrameLayout(context) {
             col.setOnLongClickListener { onLongPress(); true }
         }
         clock = col; head = headRow; timeView = t; dateView = d; weatherBadge = wb
+        styleClock(ThemeManager.current)
         wb.bind(weather)
         agendaList?.let { it.visibility = if (it.bind(agenda)) View.VISIBLE else View.GONE }
         applyArrangement()
         applyFormats()
         addView(col, LayoutParams(-1, -2, Gravity.TOP))
+    }
+
+    /** Task 007 B: clock, date, weather and agenda lines take their colours, shadows and fonts from [t] (live). */
+    fun applyTheme(t: Theme) { styleClock(t); requestLayout() }
+
+    private fun styleClock(t: Theme) {
+        timeView?.apply {
+            setTextColor(t.colors.homeText); typeface = ThemeKit.typeface(context, t.type.clock)
+            setShadowLayer(dp(8f), 0f, dp(1f), t.colors.homeShadowClock)
+        }
+        dateView?.apply {
+            setTextColor(t.colors.homeText); typeface = ThemeKit.typeface(context, t.type.medium)
+            setShadowLayer(dp(6f), 0f, dp(1f), t.colors.homeShadowClock)
+        }
+        weatherBadge?.applyTheme(t)
+        agendaList?.applyTheme(t)
     }
 
     /** Text of the time: pattern by locale and the system's 12/24-hour choice; the day period is a smaller span. */

@@ -14,7 +14,6 @@ import android.os.SystemClock
 import android.provider.ContactsContract
 import android.provider.Settings as SysSettings
 import android.view.View
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
 import dev.cleanroom.launcher.BuildConfig
@@ -398,7 +397,9 @@ class SearchController(
         }.showOnHome()
     }
 
-    private fun toast(res: Int) = Toast.makeText(ctx, res, Toast.LENGTH_SHORT).show()
+    /** Where the short messages go: Home shows its own pill (task 007 B: no system toasts on Home). */
+    var onMessage: (CharSequence) -> Unit = {}
+    private fun toast(res: Int) = onMessage(ctx.getString(res))
 
     private companion object {
         const val DEBOUNCE_MS = 150L

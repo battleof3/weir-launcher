@@ -18,6 +18,10 @@ import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.data.IconLoader
 import dev.cleanroom.launcher.model.AppEntry
 import dev.cleanroom.launcher.model.EntryKey
+import dev.cleanroom.launcher.theme.Contrast
+import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.ThemeKit
+import dev.cleanroom.launcher.theme.ThemeManager
 
 /** Reorder favourites (spec 03 §6): drag handles, accessibility move actions, each drop saved at once. Rows launch nothing. */
 class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayout(context) {
@@ -56,7 +60,7 @@ class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayo
             h.row.setBackgroundColor(Color.TRANSPARENT)
             if (e.key == highlight) {
                 highlight = null
-                ValueAnimator.ofArgb(0x665CD6C0, 0x005CD6C0).apply {
+                ValueAnimator.ofArgb(Contrast.withAlpha(ThemeManager.current.colors.accent, 0x66), Contrast.withAlpha(ThemeManager.current.colors.accent, 0)).apply {
                     duration = 1400; startDelay = 200
                     addUpdateListener { h.row.setBackgroundColor(it.animatedValue as Int) }
                     start()
@@ -77,14 +81,14 @@ class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayo
 
     init {
         orientation = VERTICAL
-        setBackgroundColor(context.getColor(R.color.scrim_panel))
+        setBackgroundColor(ThemeManager.current.colors.scrimPanel)
         isClickable = true
         val bar = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPaddingRelative(dpi(24f), dpi(8f), dpi(16f), dpi(8f))
         }
         title.apply {
-            setText(R.string.reorder_title); textSize = 20f * UiScale.factor; setTextColor(Color.WHITE); textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+            setText(R.string.reorder_title); textSize = 20f * UiScale.factor; textAlignment = View.TEXT_ALIGNMENT_VIEW_START
             layoutParams = LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         done.apply { setText(R.string.reorder_done); setOnClickListener { onDone() } }
@@ -108,7 +112,7 @@ class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayo
             override fun onSelectedChanged(h: RecyclerView.ViewHolder?, actionState: Int) {
                 super.onSelectedChanged(h, actionState)
                 // The dragged row gets an opaque background so it does not blend with the row it passes over.
-                if (actionState == ItemTouchHelper.ACTION_STATE_DRAG) h?.itemView?.setBackgroundColor(0xFF2C3238.toInt())
+                if (actionState == ItemTouchHelper.ACTION_STATE_DRAG) h?.itemView?.setBackgroundColor(ThemeManager.current.colors.field)
             }
             override fun clearView(rv: RecyclerView, h: RecyclerView.ViewHolder) {
                 super.clearView(rv, h)
@@ -118,6 +122,16 @@ class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayo
         })
         touch.attachToRecyclerView(list)
         addView(list)
+        applyTheme(ThemeManager.current)
+    }
+
+    /** Task 007 B: the screen's scrim, title, button and the visible rows follow the theme (live). */
+    fun applyTheme(t: Theme) {
+        setBackgroundColor(t.colors.scrimPanel)
+        title.setTextColor(t.colors.textPrimary); title.typeface = ThemeKit.typeface(context, t.type.body)
+        ThemeKit.styleButton(done, t)
+        for (i in 0 until list.childCount) (list.getChildAt(i) as? AppRowView)?.applyTheme(t)
+        list.recycledViewPool.clear()
     }
 
     fun open(favourites: List<AppEntry>, highlightKey: EntryKey?) {

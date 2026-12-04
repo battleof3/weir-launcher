@@ -2,8 +2,6 @@ package dev.cleanroom.launcher.ui
 
 import android.app.Dialog
 import android.content.Context
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -17,6 +15,11 @@ import android.widget.TextView
 import dev.cleanroom.launcher.LauncherApp
 import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.model.AppEntry
+import dev.cleanroom.launcher.theme.SurfaceKit
+import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.ThemeKit
+import dev.cleanroom.launcher.theme.ThemeManager
+import dev.cleanroom.launcher.theme.sheetBackground
 import kotlin.math.abs
 
 class SheetActions(
@@ -28,10 +31,19 @@ class SheetActions(
 
 /** The options sheet (spec 01 §5): header with icon and label, then action rows. Swipe down, Back or tap outside closes it. */
 object OptionsSheet {
+    /** Restyles the sheet that is open (task 007 B: a theme change applies at once to open sheets); null when none is. */
+    private var restyleOpen: ((Theme) -> Unit)? = null
+
+    fun applyTheme(t: Theme) { restyleOpen?.invoke(t) }
+
     fun show(context: Context, entry: AppEntry, isFavourite: Boolean, bottomInset: Int, actions: SheetActions): Dialog {
         val app = context.applicationContext as LauncherApp
         lateinit var root: SheetLayout
-        val dialog = object : Dialog(context, R.style.Theme_Launcher_Sheet) {
+        val th = ThemeManager.current
+        val titles = ArrayList<TextView>(); val dims = ArrayList<TextView>(); val rows = ArrayList<View>()
+        var frame: android.widget.FrameLayout? = null
+        lateinit var dialog: Dialog
+        dialog = object : Dialog(context, R.style.Theme_Launcher_Sheet) {
             private var leaving = false
             /** Task 004 D2: leaves with a short slide down and a fade; at once with animations off. Idempotent. */
             override fun dismiss() {
@@ -39,16 +51,13 @@ object OptionsSheet {
                 if (!isShowing || !Motion.enabled(context) || !root.isAttachedToWindow) { super.dismiss(); return }
                 leaving = true
                 Motion.slideFadeOut(root, root.height * 0.5f) { super.dismiss() }
-                animateDim(window, 0.5f, 0f, Motion.EXIT)
+                animateDim(window, SurfaceKit.dim(ThemeManager.current), 0f, Motion.EXIT)
             }
+            override fun onStop() { super.onStop(); restyleOpen = null }
         }
         root = SheetLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply {
-                setColor(context.getColor(R.color.surface))
-                val r = context.dp(20f)
-                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
-            }
+            background = th.sheetBackground(context)
             setPadding(0, dpi(8f), 0, bottomInset + dpi(8f))
             onDismiss = { dialog.dismiss() }
             // QA r15 part 3: the sheet takes the direction Home is actually laid out in (a dialog window may resolve its own
@@ -67,11 +76,12 @@ object OptionsSheet {
         }
         icon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         val title = TextView(context).apply {
-            text = entry.label; textSize = 20f * UiScale.factor; setTextColor(Color.WHITE); maxLines = 1
+            text = entry.label; textSize = 20f * UiScale.factor; maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
             setPaddingRelative(dpi(16f), 0, 0, 0)
             textAlignment = View.TEXT_ALIGNMENT_VIEW_START
         }
+        titles.add(title)
         header.addView(icon); header.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(header)
 
@@ -83,14 +93,12 @@ object OptionsSheet {
                 gravity = Gravity.CENTER_VERTICAL
                 isEnabled = enabled
                 alpha = if (enabled) 1f else 0.45f
-                // Subtle pressed state that suits the dark panel (no platform selector colours).
-                background = android.graphics.drawable.RippleDrawable(
-                    android.content.res.ColorStateList.valueOf(0x24FFFFFF), null,
-                    android.graphics.drawable.ColorDrawable(Color.WHITE),
-                )
+                // Subtle pressed state that suits the panel (no platform selector colours).
+                background = ThemeKit.ripple(th.colors.rippleSubtle)
             }
-            row.addView(TextView(context).apply { setText(text); textSize = 16f * UiScale.factor; setTextColor(Color.WHITE); textAlignment = View.TEXT_ALIGNMENT_VIEW_START }, LinearLayout.LayoutParams(-1, -2))
-            if (sub != null) row.addView(TextView(context).apply { setText(sub); textSize = 13f * UiScale.factor; setTextColor(context.getColor(R.color.on_surface_dim)); textAlignment = View.TEXT_ALIGNMENT_VIEW_START }, LinearLayout.LayoutParams(-1, -2))
+            rows.add(row)
+            row.addView(TextView(context).apply { setText(text); textSize = 16f * UiScale.factor; textAlignment = View.TEXT_ALIGNMENT_VIEW_START }.also { titles.add(it) }, LinearLayout.LayoutParams(-1, -2))
+            if (sub != null) row.addView(TextView(context).apply { setText(sub); textSize = 13f * UiScale.factor; textAlignment = View.TEXT_ALIGNMENT_VIEW_START }.also { dims.add(it) }, LinearLayout.LayoutParams(-1, -2))
             if (enabled) row.setOnClickListener { dialog.dismiss(); run() } else row.isClickable = false
             root.addView(row)
         }
@@ -106,24 +114,35 @@ object OptionsSheet {
             dialog.window?.apply {
                 setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
                 setGravity(Gravity.BOTTOM)
-                setDimAmount(0.5f)
+                setDimAmount(SurfaceKit.dim(th))
             }
         } else {
             // QA r14 part 3: with animations off the platform's dim still ramped up over about 0.3 s. Here the sheet draws its own
             // scrim, at full strength from the first frame; a tap on it closes the sheet like a tap outside.
-            val frame = android.widget.FrameLayout(context).apply {
-                setBackgroundColor(0x80000000.toInt())
+            frame = android.widget.FrameLayout(context).apply {
+                setBackgroundColor(th.colors.scrimSheet)
                 setOnClickListener { dialog.cancel() }
                 root.isClickable = true
                 addView(root, android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
             }
-            dialog.setContentView(frame)
+            dialog.setContentView(frame!!)
             dialog.window?.apply {
                 setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
                 clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
                 setWindowAnimations(0)
             }
         }
+        val restyle = { t: Theme ->
+            root.background = t.sheetBackground(context)
+            frame?.setBackgroundColor(t.colors.scrimSheet)
+            for (v in titles) { v.setTextColor(t.colors.textPrimary); v.typeface = ThemeKit.typeface(context, t.type.body) }
+            for (v in dims) { v.setTextColor(t.colors.textSecondary); v.typeface = ThemeKit.typeface(context, t.type.body) }
+            for (v in rows) v.background = ThemeKit.ripple(t.colors.rippleSubtle)
+            dialog.window?.let { w -> if (frame == null) w.setDimAmount(SurfaceKit.dim(t)); SurfaceKit.blurBehind(w, context, t) }
+            Unit
+        }
+        restyle(th)
+        restyleOpen = restyle
         dialog.show()
         // Task 004 D2: arrives with a short slide up and fade with a slight overshoot. Taps work at once (the views are hit where they are drawn).
         if (Motion.enabled(context)) {
@@ -135,7 +154,7 @@ object OptionsSheet {
                     return true
                 }
             })
-            animateDim(dialog.window, 0f, 0.5f, Motion.ENTER)
+            animateDim(dialog.window, 0f, SurfaceKit.dim(th), Motion.ENTER)
         }
         return dialog
     }

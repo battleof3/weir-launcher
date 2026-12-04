@@ -178,6 +178,8 @@ class HomeMedia(
     /** Room inside the card's physical left/right edge kept free for the strip's touch area (the card itself lines up with the rows). */
     fun setStripClear(left: Int, right: Int) { clearL = left; clearR = right; card?.setStripClear(left, right) }
 
+    fun applyTheme(t: dev.cleanroom.launcher.theme.Theme) { card?.applyTheme(t) }
+
     private fun cardView(): MediaCard = card ?: MediaCard(context).also { c ->
         card = c
         c.setStripClear(clearL, clearR)

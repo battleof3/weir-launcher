@@ -6,11 +6,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.RippleDrawable
-import android.content.res.ColorStateList
 import android.net.Uri
 import android.provider.Settings
 import android.text.TextUtils
@@ -26,6 +21,10 @@ import android.widget.ScrollView
 import android.widget.TextView
 import dev.cleanroom.launcher.LauncherApp
 import dev.cleanroom.launcher.R
+import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.ThemeKit
+import dev.cleanroom.launcher.theme.ThemeManager
+import dev.cleanroom.launcher.theme.sheetBackground
 import dev.cleanroom.launcher.ui.Motion
 import dev.cleanroom.launcher.ui.UiScale
 import dev.cleanroom.launcher.ui.dp
@@ -55,7 +54,9 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
     private var collector: Job? = null
     private var lastRendered: AgendaState? = null
 
-    private val scrim = View(context).apply { setBackgroundColor(0x99000000.toInt()); setOnClickListener { close() } }
+    private var th: Theme = ThemeManager.current
+    private val scrim = View(context).apply { setOnClickListener { close() } }
+    private val handle = View(context)
     private val card = Card(context)
     private val title = TextView(context)
     private val range = TextView(context)
@@ -97,30 +98,23 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
         addView(scrim, LayoutParams(-1, -1))
 
         card.orientation = LinearLayout.VERTICAL
-        card.background = GradientDrawable().apply {
-            setColor(context.getColor(R.color.surface))
-            val r = context.dp(20f)
-            cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
-        }
         card.isClickable = true // touches on the card never reach the scrim
         // Drag handle.
-        card.addView(View(context).apply {
-            background = GradientDrawable().apply { setColor(0x55FFFFFF); cornerRadius = context.dp(2f) }
-        }, LinearLayout.LayoutParams(dpi(36f), dpi(4f)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dpi(10f); bottomMargin = dpi(2f) })
+        card.addView(handle, LinearLayout.LayoutParams(dpi(36f), dpi(4f)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dpi(10f); bottomMargin = dpi(2f) })
 
         val header = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPaddingRelative(dpi(24f), dpi(8f), dpi(12f), dpi(8f))
         }
         val titles = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        title.apply { setText(R.string.agenda_title); textSize = 20f * UiScale.factor; setTextColor(Color.WHITE); maxLines = 1; textAlignment = View.TEXT_ALIGNMENT_VIEW_START }
-        range.apply { textSize = 13f * UiScale.factor; setTextColor(context.getColor(R.color.on_surface_dim)); maxLines = 1; textAlignment = View.TEXT_ALIGNMENT_VIEW_START }
+        title.apply { setText(R.string.agenda_title); textSize = 20f * UiScale.factor; maxLines = 1; textAlignment = View.TEXT_ALIGNMENT_VIEW_START }
+        range.apply { textSize = 13f * UiScale.factor; maxLines = 1; textAlignment = View.TEXT_ALIGNMENT_VIEW_START }
         titles.addView(title, LinearLayout.LayoutParams(-1, -2)); titles.addView(range, LinearLayout.LayoutParams(-1, -2))
         openCal.apply {
-            setText(R.string.agenda_open_calendar); textSize = 14f * UiScale.factor; setTextColor(context.getColor(R.color.accent))
+            setText(R.string.agenda_open_calendar); textSize = 14f * UiScale.factor
             gravity = Gravity.CENTER; minHeight = sdpi(44f); setPaddingRelative(dpi(12f), 0, dpi(12f), 0)
             maxLines = 2
-            background = ripple(); isClickable = true
+            isClickable = true
             setOnClickListener { host?.let { h -> AgendaActions.openCalendar(h, it) } }
         }
         header.addView(titles, LinearLayout.LayoutParams(0, -2, 1f))
@@ -135,6 +129,19 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
         card.scroll = scroll
         card.onDismiss = { close() }
         addView(card, LayoutParams(-1, -2, Gravity.BOTTOM))
+        applyTheme(th)
+    }
+
+    /** Task 007 B: scrim, sheet, handle, header and (when open) the event rows follow the theme (live). */
+    fun applyTheme(t: Theme) {
+        th = t
+        scrim.setBackgroundColor(t.colors.scrimAgenda)
+        card.background = t.sheetBackground(context)
+        handle.background = ThemeKit.rounded(t.colors.handle, dp(t.shapes.smallDp))
+        title.setTextColor(t.colors.textPrimary); title.typeface = ThemeKit.typeface(context, t.type.body)
+        range.setTextColor(t.colors.textSecondary); range.typeface = ThemeKit.typeface(context, t.type.body)
+        openCal.setTextColor(t.colors.accent); openCal.typeface = ThemeKit.typeface(context, t.type.body); openCal.background = ripple()
+        if (isOpen) lastRendered?.let { render(it) }
     }
 
     val isOpen get() = visibility == View.VISIBLE
@@ -236,7 +243,7 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
     }
 
     private fun note(text: String) = TextView(context).apply {
-        this.text = text; textSize = 16f * UiScale.factor; setTextColor(context.getColor(R.color.on_surface_dim))
+        this.text = text; textSize = 16f * UiScale.factor; setTextColor(th.colors.textSecondary); typeface = ThemeKit.typeface(context, th.type.body)
         setPaddingRelative(dpi(24f), dpi(16f), dpi(24f), dpi(24f)); textAlignment = View.TEXT_ALIGNMENT_VIEW_START
     }
 
@@ -245,7 +252,7 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
         val blocked = repo.blockedForever(context as? Activity)
         body.addView(TextView(context).apply {
             setText(if (blocked) R.string.agenda_open_app_info else R.string.agenda_allow)
-            textSize = 16f * UiScale.factor; setTextColor(context.getColor(R.color.accent)); gravity = Gravity.CENTER
+            textSize = 16f * UiScale.factor; setTextColor(th.colors.accent); typeface = ThemeKit.typeface(context, th.type.body); gravity = Gravity.CENTER
             minHeight = sdpi(48f); setPaddingRelative(dpi(24f), 0, dpi(24f), 0)
             background = ripple(); isClickable = true
             setOnClickListener {
@@ -268,7 +275,7 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
                 body.addView(TextView(context).apply {
                     tag = DAY_HEADER
                     text = AgendaFormat.dayLabel(context, d, now); textSize = 13f * UiScale.factor
-                    setTextColor(context.getColor(R.color.accent)); typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    setTextColor(th.colors.accent); typeface = ThemeKit.typeface(context, th.type.bold)
                     setPaddingRelative(dpi(24f), dpi(14f), dpi(24f), dpi(4f)); textAlignment = View.TEXT_ALIGNMENT_VIEW_START
                     androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
                 })
@@ -286,24 +293,24 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
             setOnClickListener { v -> host?.let { h -> AgendaActions.openEvent(h, e, v) } }
         }
         row.addView(View(context).apply {
-            background = GradientDrawable().apply { setColor(e.color); cornerRadius = context.dp(2f) }
+            background = ThemeKit.rounded(e.color, context.dp(th.shapes.smallDp)) // the calendar's own colour
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }, LinearLayout.LayoutParams(dpi(4f), -1).apply { marginEnd = dpi(14f) })
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         fun line(text: String, size: Float, color: Int, bold: Boolean = false, lines: Int = 1) = TextView(context).apply {
             this.text = text; textSize = size * UiScale.factor; setTextColor(color); maxLines = lines
             ellipsize = TextUtils.TruncateAt.END; textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-            if (bold) typeface = android.graphics.Typeface.DEFAULT_BOLD
+            typeface = ThemeKit.typeface(context, if (bold) th.type.bold else th.type.body)
         }
-        val dim = context.getColor(R.color.on_surface_dim)
+        val dim = th.colors.textSecondary
         col.addView(line(AgendaFormat.sheetTime(context, e, now), 13f, dim), LinearLayout.LayoutParams(-1, -2))
-        col.addView(line(e.title.ifBlank { context.getString(R.string.agenda_untitled) }, 16f, Color.WHITE, lines = 2), LinearLayout.LayoutParams(-1, -2))
+        col.addView(line(e.title.ifBlank { context.getString(R.string.agenda_untitled) }, 16f, th.colors.textPrimary, lines = 2), LinearLayout.LayoutParams(-1, -2))
         if (e.location.isNotEmpty()) col.addView(line(e.location, 13f, dim), LinearLayout.LayoutParams(-1, -2))
         row.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
         return row
     }
 
-    private fun ripple() = RippleDrawable(ColorStateList.valueOf(0x24FFFFFF), null, ColorDrawable(Color.WHITE))
+    private fun ripple() = ThemeKit.ripple(th.colors.rippleSubtle)
 
     // ------------------------------------------------------------------ the card: capped height, swipe down to close
 

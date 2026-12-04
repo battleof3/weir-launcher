@@ -1,8 +1,9 @@
 package dev.cleanroom.launcher.ui
 
 import android.content.Context
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
+import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.ThemeKit
+import dev.cleanroom.launcher.theme.ThemeManager
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -17,12 +18,18 @@ class HomeSnack(context: Context) : TextView(context) {
 
     init {
         visibility = View.GONE
-        textSize = 14f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-        background = GradientDrawable().apply { setColor(0xF2262B32.toInt()); cornerRadius = context.dp(20f) }
+        textSize = 14f; gravity = Gravity.CENTER
         setPaddingRelative(dpi(18f), dpi(10f), dpi(18f), dpi(10f))
-        elevation = dp(8f)
+        applyTheme(ThemeManager.current)
         isClickable = false
         accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
+    }
+
+    fun applyTheme(t: Theme) {
+        setTextColor(t.colors.textPrimary)
+        typeface = ThemeKit.typeface(context, t.type.body)
+        background = ThemeKit.rounded(t.colors.card, dp(t.shapes.buttonDp))
+        elevation = dp(t.effects.elevationDp)
     }
 
     /** Height of the free band the message is centred in (0: it simply sits [bottom] above the screen's bottom). */

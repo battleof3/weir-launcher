@@ -2,11 +2,7 @@ package dev.cleanroom.launcher.media
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.Color
 import android.graphics.Outline
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.RippleDrawable
-import android.content.res.ColorStateList
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
@@ -17,6 +13,9 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import dev.cleanroom.launcher.R
+import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.ThemeKit
+import dev.cleanroom.launcher.theme.ThemeManager
 import dev.cleanroom.launcher.ui.dp
 import dev.cleanroom.launcher.ui.dpi
 import dev.cleanroom.launcher.ui.sdp
@@ -46,23 +45,23 @@ class MediaCard(context: Context) : LinearLayout(context) {
 
     enum class Control { PREV, PLAY_PAUSE, NEXT }
 
+    private var radiusDp = ThemeManager.current.shapes.artDp
     private val cardH = context.sdpi(70f)
     private val pad = context.sdpi(10f)
     private val art = ImageView(context).apply {
         scaleType = ImageView.ScaleType.CENTER_CROP
         outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(v: View, o: Outline) = o.setRoundRect(0, 0, v.width, v.height, context.sdp(8f))
+            override fun getOutline(v: View, o: Outline) = o.setRoundRect(0, 0, v.width, v.height, context.sdp(radiusDp)) // theme-ok: radius is the theme's artDp
         }
         clipToOutline = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     private val title = TextView(context).apply {
-        setTextColor(Color.WHITE); setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, context.ssp(14f))
-        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, context.ssp(14f))
         maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textAlignment = TEXT_ALIGNMENT_VIEW_START
     }
     private val artist = TextView(context).apply {
-        setTextColor(0xB3FFFFFF.toInt()); setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, context.ssp(13f))
+        setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, context.ssp(13f))
         maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textAlignment = TEXT_ALIGNMENT_VIEW_START
     }
     private val texts = LinearLayout(context).apply { orientation = VERTICAL; gravity = Gravity.CENTER_VERTICAL }
@@ -78,12 +77,9 @@ class MediaCard(context: Context) : LinearLayout(context) {
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        background = GradientDrawable().apply { setColor(0xF2262B32.toInt()); cornerRadius = context.dp(18f) * (cardH / context.dp(70f)).coerceAtMost(1.3f) }
-        elevation = dp(4f)
         isClickable = true
         isFocusable = true
         applyPad()
-        foreground = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(18f) })
         setOnClickListener { onOpen?.invoke() }
         val artSize = cardH - 2 * pad
         content.orientation = HORIZONTAL
@@ -98,6 +94,19 @@ class MediaCard(context: Context) : LinearLayout(context) {
         group.addView(prev, LayoutParams(b, b)); group.addView(play, LayoutParams(b, b)); group.addView(next, LayoutParams(b, b))
         addView(group, LayoutParams(-2, -1))
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+        applyTheme(ThemeManager.current)
+    }
+
+    /** Task 007 B: the card, its texts, artwork corners and buttons follow the theme (live). */
+    fun applyTheme(t: Theme) {
+        radiusDp = t.shapes.artDp
+        background = ThemeKit.rounded(t.colors.card, context.dp(t.shapes.mediaDp) * (cardH / context.dp(70f)).coerceAtMost(1.3f))
+        elevation = t.effects.elevationDp / 2f
+        foreground = ThemeKit.ripple(t.colors.ripple, dp(t.shapes.mediaDp))
+        title.setTextColor(t.colors.textPrimary); title.typeface = ThemeKit.typeface(context, t.type.bold)
+        artist.setTextColor(t.colors.textSecondary); artist.typeface = ThemeKit.typeface(context, t.type.body)
+        for (b in listOf(prev, play, next)) { b.background = ThemeKit.rippleOval(t.colors.rippleStrong); ThemeKit.tintIcon(b, t.colors.textPrimary) }
+        art.invalidateOutline()
     }
 
     private var clearL = 0
@@ -117,7 +126,6 @@ class MediaCard(context: Context) : LinearLayout(context) {
         val ip = context.sdpi(10f)
         setPadding(ip, ip, ip, ip)
         scaleType = ImageView.ScaleType.FIT_CENTER
-        background = RippleDrawable(ColorStateList.valueOf(0x44FFFFFF), null, GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.WHITE) })
         contentDescription = context.getString(desc)
         setOnClickListener { click() }
     }

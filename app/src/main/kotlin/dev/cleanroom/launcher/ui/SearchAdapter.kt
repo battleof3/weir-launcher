@@ -32,6 +32,9 @@ import dev.cleanroom.launcher.search.SearchItem
 import dev.cleanroom.launcher.search.SettingsEntry
 import dev.cleanroom.launcher.search.SmsText
 import dev.cleanroom.launcher.model.AppEntry
+import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.ThemeKit
+import dev.cleanroom.launcher.theme.ThemeManager
 
 /** Everything a tap on a search row can do; implemented by the search controller. */
 interface SearchActions {
@@ -63,6 +66,10 @@ class SearchAdapter(
 
     var items: List<SearchItem> = emptyList()
         private set
+
+    /** Task 007 B: rows re-read the theme when they are bound again. */
+    @android.annotation.SuppressLint("NotifyDataSetChanged")
+    fun applyTheme() { notifyDataSetChanged() }
 
     fun submit(new: List<SearchItem>) {
         val old = items
@@ -123,8 +130,6 @@ class SearchAdapter(
                 textSize = 12f * UiScale.factor
                 isAllCaps = true
                 letterSpacing = 0.08f
-                setTypeface(typeface, Typeface.BOLD)
-                setTextColor(ctx.getColor(R.color.accent))
                 textAlignment = View.TEXT_ALIGNMENT_VIEW_START
                 setPaddingRelative(ctx.dpi(28f), ctx.dpi(14f), ctx.dpi(28f), ctx.dpi(2f))
             }) {}
@@ -133,7 +138,6 @@ class SearchAdapter(
                 textSize = 16f * UiScale.factor
                 textAlignment = View.TEXT_ALIGNMENT_VIEW_START
                 setPaddingRelative(ctx.dpi(28f), ctx.dpi(14f), ctx.dpi(28f), ctx.dpi(14f))
-                setTextColor(ctx.getColor(if (t == T_MSG) R.color.on_surface_dim else R.color.accent))
                 minHeight = ctx.dpi(48f)
             }) {}
         }
@@ -156,14 +160,17 @@ class SearchAdapter(
             }
             is SearchItem.StoreAction -> simple(h, ctx.getDrawable(R.drawable.ic_store)!!,
                 ctx.getString(R.string.search_store, it.query), null, ctx.getString(R.string.search_store), it.query) { act.onStore(it.query) }
-            is SearchItem.Header -> (h.itemView as TextView).setText(when (it.section) {
+            is SearchItem.Header -> (h.itemView as TextView).apply {
+                val th = ThemeManager.current
+                setTextColor(th.colors.accent); typeface = ThemeKit.typeface(ctx, th.type.bold)
+            }.setText(when (it.section) {
                 Section.CONTACTS -> R.string.search_section_contacts
                 Section.SETTINGS -> R.string.search_section_settings
                 Section.MESSAGES -> R.string.search_section_messages
                 Section.WEB -> R.string.search_section_web
             })
-            is SearchItem.Contact -> (h.itemView as ContactRow).bind(it.hit, act, it.enterTarget)
-            is SearchItem.Sms -> (h.itemView as SmsRow).bind(it.hit, act, it.enterTarget)
+            is SearchItem.Contact -> (h.itemView as ContactRow).also { r -> if (r.th !== ThemeManager.current) r.applyTheme(ThemeManager.current) }.bind(it.hit, act, it.enterTarget)
+            is SearchItem.Sms -> (h.itemView as SmsRow).also { r -> if (r.th !== ThemeManager.current) r.applyTheme(ThemeManager.current) }.bind(it.hit, act, it.enterTarget)
             is SearchItem.Setting -> simple(h, ctx.getDrawable(R.drawable.ic_settings)!!, it.entry.title,
                 (it.entry.screenTitle ?: ctx.getString(R.string.search_settings_subtitle)).let { s ->
                     if (it.enterTarget) s + " \u00b7 " + ctx.getString(R.string.search_enter_hint) else s }) { act.onSetting(it.entry) }
@@ -196,12 +203,13 @@ class SearchAdapter(
 }
 
 /** Coloured circle with the first letter of the name; the colour comes from the name (spec 07 §2.4). */
+
 class LetterDrawable(private val letter: String, name: String) : Drawable() {
     private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        val hue = ((name.lowercase().hashCode() and 0x7fffffff) % 360).toFloat()
-        color = Color.HSVToColor(floatArrayOf(hue, 0.45f, 0.62f))
+        val hue = ((name.lowercase().hashCode() and 0x7fffffff) % 360).toFloat() // theme-ok: a bit mask for a hash, not a colour
+        color = Color.HSVToColor(floatArrayOf(hue, 0.45f, 0.62f)) // theme-ok: generated per-name avatar colour
     }
-    private val fg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textAlign = Paint.Align.CENTER }
+    private val fg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textAlign = Paint.Align.CENTER } // theme-ok: letter on the generated avatar colour
     override fun draw(c: Canvas) {
         val b = bounds
         c.drawCircle(b.exactCenterX(), b.exactCenterY(), b.width() / 2f, bg)
@@ -213,8 +221,6 @@ class LetterDrawable(private val letter: String, name: String) : Drawable() {
     @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
 }
 
-private fun ripple(ctx: Context) =
-    RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, ColorDrawable(Color.WHITE))
 
 /** Contact row: picture, name, and call/message buttons when the contact has a number (spec 07 §2.4). */
 class ContactRow(context: Context) : LinearLayout(context) {
@@ -229,7 +235,6 @@ class ContactRow(context: Context) : LinearLayout(context) {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = sdpi(60f)
-        foreground = ripple(context)
         isClickable = true
         setPaddingRelative(dpi(28f), 0, dpi(8f), 0) // photo: same 30 dp size and 43 dp centre as every row icon
         val frame = android.widget.FrameLayout(context)
@@ -237,22 +242,32 @@ class ContactRow(context: Context) : LinearLayout(context) {
         photo.scaleType = ImageView.ScaleType.FIT_CENTER
         addView(frame, LayoutParams(sdpi(30f), sdpi(30f)))
         name.apply {
-            textAlignment = View.TEXT_ALIGNMENT_VIEW_START; textSize = 16f * UiScale.factor; setTextColor(Color.WHITE); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-            setShadowLayer(context.dp(4f), 0f, context.dp(1f), 0xCC000000.toInt())
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START; textSize = 16f * UiScale.factor; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
         }
         val col = LinearLayout(context).apply { orientation = VERTICAL }
         col.addView(name)
-        hint.apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_START; textSize = 12f * UiScale.factor; setTextColor(context.getColor(R.color.accent)); maxLines = 1; visibility = GONE; text = context.getString(R.string.search_enter_hint) }
+        hint.apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_START; textSize = 12f * UiScale.factor; maxLines = 1; visibility = GONE; text = context.getString(R.string.search_enter_hint) }
         col.addView(hint)
         addView(col, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dpi(12f) }) // title at 70 dp
         for ((b, res, desc) in listOf(Triple(call, R.drawable.ic_call, R.string.search_call), Triple(msg, R.drawable.ic_message, R.string.search_message))) {
             b.setImageResource(res)
             b.contentDescription = context.getString(desc)
-            b.setColorFilter(context.getColor(R.color.accent))
             b.setPadding(dpi(12f), dpi(12f), dpi(12f), dpi(12f))
-            b.background = ripple(context)
             addView(b, LayoutParams(dpi(48f), dpi(48f)))
         }
+        applyTheme(ThemeManager.current)
+    }
+
+    var th: Theme = ThemeManager.current
+        private set
+
+    fun applyTheme(t: Theme) {
+        th = t
+        foreground = ThemeKit.ripple(t.colors.ripple)
+        name.setTextColor(t.colors.homeText); name.typeface = ThemeKit.typeface(context, t.type.body)
+        name.setShadowLayer(context.dp(4f), 0f, context.dp(1f), t.colors.homeShadow)
+        hint.setTextColor(t.colors.accent); hint.typeface = ThemeKit.typeface(context, t.type.body)
+        for (b in listOf(call, msg)) { b.setColorFilter(t.colors.accent); b.background = ThemeKit.ripple(t.colors.ripple) }
     }
 
     fun bind(h: ContactHit, act: SearchActions, enterTarget: Boolean = false) {
@@ -307,7 +322,6 @@ class SmsRow(context: Context) : LinearLayout(context) {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = sdpi(64f)
-        foreground = ripple(context)
         isClickable = true
         setPaddingRelative(dpi(25f), dpi(6f), dpi(16f), dpi(6f)) // icon centre 43 dp
         icon.setImageResource(R.drawable.ic_message)
@@ -315,15 +329,30 @@ class SmsRow(context: Context) : LinearLayout(context) {
         addView(icon, LayoutParams(sdpi(36f), sdpi(36f)))
         val col = LinearLayout(context).apply { orientation = VERTICAL }
         // Who at the start edge, when at the end edge, whatever the script of the name (the layout decides, not the text).
-        who.apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_START; textDirection = View.TEXT_DIRECTION_LOCALE; textSize = 15f * UiScale.factor; setTextColor(Color.WHITE); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-        time.apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_END; textDirection = View.TEXT_DIRECTION_LOCALE; textSize = 15f * UiScale.factor; setTextColor(context.getColor(R.color.on_surface_dim)); maxLines = 1 }
+        who.apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_START; textDirection = View.TEXT_DIRECTION_LOCALE; textSize = 15f * UiScale.factor; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        time.apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_END; textDirection = View.TEXT_DIRECTION_LOCALE; textSize = 15f * UiScale.factor; maxLines = 1 }
         val top = LinearLayout(context).apply { orientation = HORIZONTAL }
         top.addView(who, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         top.addView(time, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dpi(8f) })
-        snippet.apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_START; textSize = 13f * UiScale.factor; setTextColor(context.getColor(R.color.on_surface_dim)); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-        hint.apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_START; textSize = 12f * UiScale.factor; setTextColor(context.getColor(R.color.accent)); maxLines = 1; visibility = GONE; text = context.getString(R.string.search_enter_hint) }
+        snippet.apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_START; textSize = 13f * UiScale.factor; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        hint.apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_START; textSize = 12f * UiScale.factor; maxLines = 1; visibility = GONE; text = context.getString(R.string.search_enter_hint) }
         col.addView(top); col.addView(snippet); col.addView(hint)
         addView(col, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dpi(9f) }) // title at 70 dp
+        applyTheme(ThemeManager.current)
+    }
+
+    var th: Theme = ThemeManager.current
+        private set
+
+    fun applyTheme(t: Theme) {
+        th = t
+        foreground = ThemeKit.ripple(t.colors.ripple)
+        val body = ThemeKit.typeface(context, t.type.body)
+        who.setTextColor(t.colors.textPrimary); who.typeface = body
+        time.setTextColor(t.colors.textSecondary); time.typeface = body
+        snippet.setTextColor(t.colors.textSecondary); snippet.typeface = body
+        hint.setTextColor(t.colors.accent); hint.typeface = body
+        ThemeKit.tintIcon(icon, t.colors.textPrimary)
     }
 
     fun bind(h: MessageHit, act: SearchActions, enterTarget: Boolean = false) {

@@ -6,6 +6,8 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.view.View
+import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.ThemeManager
 
 /**
  * Stand-in for the app list while the entries are still being read (strip touched right after a start): rows made of an
@@ -25,6 +27,11 @@ class ListSkeleton(context: Context) : View(context) {
     /** Width of the label bar of row i as a fraction of the available width: fixed pseudo-random pattern. */
     private val widths = floatArrayOf(0.34f, 0.5f, 0.28f, 0.44f, 0.38f, 0.56f, 0.3f, 0.47f, 0.36f)
 
+    private var tint = ThemeManager.current.colors.textPrimary and 0xFFFFFF
+    private var barR = dpi(ThemeManager.current.shapes.barDp).toFloat()
+
+    fun applyTheme(t: Theme) { tint = t.colors.textPrimary and 0xFFFFFF; barR = dpi(t.shapes.barDp).toFloat(); invalidate() }
+
     init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES }
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); animator.start() }
@@ -39,7 +46,7 @@ class ListSkeleton(context: Context) : View(context) {
         val start = dpi(50f).toFloat() // as the rows: 16 dp padding + 34 dp section-letter column
         val top = paddingTop; val bottom = height - paddingBottom
         val availW = width - paddingLeft - paddingRight - start - icon - dpi(12f) - dpi(40f)
-        paint.color = ((0x22 + (0x1C * pulse).toInt()) shl 24) or 0xFFFFFF
+        paint.color = ((0x22 + (0x1C * pulse).toInt()) shl 24) or tint
         var y = top.toFloat(); var i = 0
         while (y + rowH <= bottom) {
             val cy = y + rowH / 2
@@ -48,7 +55,7 @@ class ListSkeleton(context: Context) : View(context) {
             val bw = availW * widths[i % widths.size]
             val bx = if (rtl) width - paddingRight - start - icon - dpi(12f) - bw else paddingLeft + start + icon + dpi(12f)
             rect.set(bx, cy - dpi(6f), bx + bw, cy + dpi(6f))
-            c.drawRoundRect(rect, dpi(6f).toFloat(), dpi(6f).toFloat(), paint)
+            c.drawRoundRect(rect, barR, barR, paint) // theme-ok: radius is the theme's barDp
             y += rowH; i++
         }
     }

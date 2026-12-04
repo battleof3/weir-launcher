@@ -5,15 +5,16 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Typeface
 import android.view.Gravity
 import android.view.View
 import android.view.animation.LinearInterpolator
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.ThemeKit
+import dev.cleanroom.launcher.theme.ThemeManager
 import dev.cleanroom.launcher.ui.Motion
 import dev.cleanroom.launcher.ui.sdp
 import dev.cleanroom.launcher.ui.sdpi
@@ -28,12 +29,11 @@ import dev.cleanroom.launcher.ui.dpi
 class WeatherBadge(context: Context, large: Boolean = false) : LinearLayout(context) {
     private val icon = SymbolView(context)
     private val temp = TextView(context).apply {
-        setTextColor(Color.WHITE); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         textSize = if (large) LARGE_TEMP_SP else 22f * dev.cleanroom.launcher.ui.UiScale.factor
         includeFontPadding = false; maxLines = 1
-        setShadowLayer(sdp(6f), 0f, sdp(1f), 0xE6000000.toInt())
         textDirection = View.TEXT_DIRECTION_LOCALE
     }
+    private var th: Theme = ThemeManager.current
     private var shown: WeatherDisplay? = null
     private var workingAnim: ValueAnimator? = null
     private var workingSince = 0L
@@ -49,6 +49,15 @@ class WeatherBadge(context: Context, large: Boolean = false) : LinearLayout(cont
         addView(temp, LayoutParams(-2, -2))
         visibility = GONE
         isClickable = true; isFocusable = true
+        applyTheme(th)
+    }
+
+    /** Task 007 B: the number's colour, shadow and font follow the theme (live); the symbol keeps its own artwork colours. */
+    fun applyTheme(t: Theme) {
+        th = t
+        temp.setTextColor(t.colors.homeText)
+        temp.setShadowLayer(sdp(6f), 0f, sdp(1f), t.colors.homeShadowClock)
+        temp.typeface = ThemeKit.typeface(context, if (shown?.faded == true) t.type.light else t.type.medium)
     }
 
     fun bind(d: WeatherDisplay?) {
@@ -60,7 +69,7 @@ class WeatherBadge(context: Context, large: Boolean = false) : LinearLayout(cont
         alpha = if (d.faded) FADED_ALPHA else 1f
         // QA r14 part 4: an old value must not look like a fresh one at a glance: grey symbol and a light, thin number.
         icon.colorFilter = if (d.faded) android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(0f) }) else null
-        temp.typeface = Typeface.create(if (d.faded) "sans-serif-light" else "sans-serif-medium", Typeface.NORMAL)
+        temp.typeface = ThemeKit.typeface(context, if (d.faded) th.type.light else th.type.medium)
         contentDescription = d.description
     }
 
@@ -125,7 +134,7 @@ class WeatherBadge(context: Context, large: Boolean = false) : LinearLayout(cont
     private class SymbolView(context: Context) : ImageView(context) {
         var group = WeatherAnim.Group.UNKNOWN
         private var t = -1f
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; strokeCap = Paint.Cap.ROUND }
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
 
         init { clipToOutline = false }
 
@@ -151,7 +160,8 @@ class WeatherBadge(context: Context, large: Boolean = false) : LinearLayout(cont
             if (fl > 0f) {
                 // A soft glow (fades out to its edge) rather than a disc, so the flash stays subtle.
                 val glow = android.graphics.Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    shader = android.graphics.RadialGradient(w / 2, h / 2, w * 0.6f, (((fl * 120).toInt()) shl 24) or 0xFFF3C4, 0x00FFF3C4, android.graphics.Shader.TileMode.CLAMP)
+                    shader = android.graphics.RadialGradient(w / 2, h / 2, w * 0.6f, (((fl * 120).toInt()) shl 24) or 0xFFF3C4, 0x00FFF3C4, // theme-ok: the sun symbol's own glow, artwork colour
+                         android.graphics.Shader.TileMode.CLAMP)
                 }
                 canvas.drawCircle(w / 2, h / 2, w * 0.6f, glow)
             }

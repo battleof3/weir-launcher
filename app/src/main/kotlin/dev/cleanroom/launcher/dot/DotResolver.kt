@@ -170,7 +170,7 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
         d.draw(Canvas(b))
         // Keep only the alpha so that the button can tint it with its own icon colour.
         val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val p = android.graphics.Paint().apply { colorFilter = android.graphics.PorterDuffColorFilter(0xFFFFFFFF.toInt(), android.graphics.PorterDuff.Mode.SRC_IN) }
+        val p = android.graphics.Paint().apply { colorFilter = android.graphics.PorterDuffColorFilter(0xFFFFFFFF.toInt(), android.graphics.PorterDuff.Mode.SRC_IN) } // theme-ok: alpha mask only, the button tints it with the theme symbol colour
         Canvas(out).drawBitmap(b, 0f, 0f, p)
         return out
     }
