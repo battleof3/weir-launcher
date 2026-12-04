@@ -118,8 +118,15 @@ interface SettingsContext {
     fun str(res: Int, vararg args: Any): String = activity.getString(res, *args)
     fun render()
     fun requestPermission(permission: String, onResult: (Boolean) -> Unit)
-    /** Opens [category] (at [itemId] when given), e.g. a link row from Home's media row to Notifications. */
-    fun open(category: SettingsCategory, itemId: String? = null)
+    /** Opens [category] (at [target], an item or section id, when given), e.g. a link row from one category to another. */
+    fun open(category: SettingsCategory, target: String? = null)
+    /** A short themed message at the bottom of the screen (replaces system toasts). */
+    fun message(res: Int)
+    /** Flows that live in the activity: dialogs and system screens. */
+    fun explainNotificationAccess(forMedia: Boolean = false)
+    fun chooseTopContent(c: dev.cleanroom.launcher.data.TopContent)
+    fun pickWidget()
+    fun chooseTopHeight(currentDp: Int)
 }
 
 /** A search hit: the item and where it lives. */

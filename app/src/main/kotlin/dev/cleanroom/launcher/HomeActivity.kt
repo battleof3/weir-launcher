@@ -388,7 +388,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         topArea = TopArea(this).apply {
             visibility = View.GONE
             launch = { i, from -> startTopIntent(i, from) }
-            onLongPress = { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); startActivity(Intents.settings(this@HomeActivity)) }
+            onLongPress = { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); startActivity(Intents.settings(this@HomeActivity, dev.cleanroom.launcher.settings.SettingsCategory.HOME, "top")) }
             onContentChanged = { layoutFavs(animate = homeLayer.isShown && revealedOnce) }
             onWeatherTap = { v -> dev.cleanroom.launcher.weather.WeatherUi.onTap(this@HomeActivity, v) }
             onAgendaEventTap = { e, v -> dev.cleanroom.launcher.agenda.AgendaActions.openEvent(agendaHost, e, v) }
@@ -471,7 +471,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             visibility = View.GONE
             onQueryChanged = { refreshSearch(it) }
             onGo = { goTopResult() }
-            onMore = { startActivity(Intents.settings(this@HomeActivity).putExtra(Intents.EXTRA_SHOW_SEARCH_GROUP, true)) }
+            onMore = { startActivity(Intents.settings(this@HomeActivity, dev.cleanroom.launcher.settings.SettingsCategory.SEARCH)) }
         }
         searchCtl.attach(searchAdapter, searchPanel)
         root.addView(searchPanel, FrameLayout.LayoutParams(-1, -1))

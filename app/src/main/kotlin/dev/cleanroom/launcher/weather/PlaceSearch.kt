@@ -2,7 +2,6 @@ package dev.cleanroom.launcher.weather
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
 import android.text.Editable
@@ -18,6 +17,8 @@ import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.data.WeatherPlace
 import dev.cleanroom.launcher.net.DebugKnobs
 import dev.cleanroom.launcher.net.NetGate
+import dev.cleanroom.launcher.theme.ThemeKit
+import dev.cleanroom.launcher.theme.ThemeManager
 import dev.cleanroom.launcher.ui.dpi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +43,7 @@ object PlaceSearch {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val api = OpenMeteo { DebugKnobs.endpoints() }
         val pad = activity.dpi(20f)
+        val t = ThemeManager.current
         val field = EditText(activity).apply {
             hint = activity.getString(R.string.weather_place_hint)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
@@ -51,7 +53,7 @@ object PlaceSearch {
             contentDescription = activity.getString(R.string.weather_place_hint)
         }
         val status = TextView(activity).apply {
-            setTextColor(activity.getColor(R.color.on_surface_dim)); textSize = 14f
+            setTextColor(t.colors.textSecondary); textSize = 14f; typeface = ThemeKit.typeface(activity, t.type.body)
             textAlignment = View.TEXT_ALIGNMENT_VIEW_START
             setPadding(0, activity.dpi(10f), 0, activity.dpi(6f))
             text = activity.getString(R.string.weather_search_short)
@@ -73,7 +75,7 @@ object PlaceSearch {
             list.removeAllViews()
             for (m in items) list.addView(TextView(activity).apply {
                 text = if (m.detail.isEmpty()) m.name else "${m.name}, ${m.detail}"
-                textSize = 17f; setTextColor(Color.WHITE)
+                textSize = 17f; setTextColor(t.colors.textPrimary); typeface = ThemeKit.typeface(activity, t.type.body)
                 textAlignment = View.TEXT_ALIGNMENT_VIEW_START
                 setPadding(0, activity.dpi(12f), 0, activity.dpi(12f))
                 minimumHeight = activity.dpi(48f)
@@ -117,5 +119,6 @@ object PlaceSearch {
         NetGate.placeSearchOpen = true
         dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE or android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         dialog.show()
+        ThemeKit.style(dialog, t)
     }
 }

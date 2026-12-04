@@ -17,8 +17,9 @@ object WeatherLinks {
 
     fun siteOf(source: WeatherSource) = if (source == WeatherSource.MET_NORWAY) MET_NORWAY else OPEN_METEO
 
-    fun open(activity: Activity, url: String) {
+    /** [onNone] runs when no browser exists (default: a toast; the settings screen shows its own themed message). */
+    fun open(activity: Activity, url: String, onNone: (() -> Unit)? = null) {
         try { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)) }
-        catch (e: ActivityNotFoundException) { Toast.makeText(activity, R.string.weather_link_none, Toast.LENGTH_SHORT).show() }
+        catch (e: ActivityNotFoundException) { onNone?.invoke() ?: Toast.makeText(activity, R.string.weather_link_none, Toast.LENGTH_SHORT).show() }
     }
 }

@@ -1,46 +1,70 @@
 package dev.cleanroom.launcher
 
-import android.Manifest
 import android.app.AlertDialog
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
-import dev.cleanroom.launcher.ui.TopWidgets
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.graphics.Color
 import android.os.Bundle
-import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageButton
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Switch
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import dev.cleanroom.launcher.data.Settings
 import dev.cleanroom.launcher.data.SettingsStore
 import dev.cleanroom.launcher.data.TopContent
-import dev.cleanroom.launcher.data.SwipeDown
 import dev.cleanroom.launcher.notif.NotificationAccess
-import dev.cleanroom.launcher.data.AppListPreview
-import dev.cleanroom.launcher.data.Density
-import dev.cleanroom.launcher.data.GroupPreview
-import dev.cleanroom.launcher.data.WebTarget
-import dev.cleanroom.launcher.search.GoogleApp
+import dev.cleanroom.launcher.settings.SettingsCategory
+import dev.cleanroom.launcher.settings.SettingsContext
+import dev.cleanroom.launcher.settings.SettingsPages
+import dev.cleanroom.launcher.settings.SettingsSearchMatcher
+import dev.cleanroom.launcher.settings.SettingsViews
+import dev.cleanroom.launcher.settings.SettingItem
+import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.ThemeKit
+import dev.cleanroom.launcher.theme.ThemeManager
+import dev.cleanroom.launcher.ui.TopWidgets
 import dev.cleanroom.launcher.ui.dpi
 import dev.cleanroom.launcher.ui.syncLayoutDirection
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 
-/** The launcher's settings, in groups. Changes are applied by the home screen as soon as it sees them. */
+/**
+ * The launcher's settings (task 007 A): a first screen of categories with live summaries and a search of the settings, and one
+ * screen per category with sections. What each category holds is described in `settings/SettingsPages`; this activity shows
+ * it, follows the theme live and owns the dialogs, permission requests and system flows the rows start. Changes are applied
+ * by the home screen as soon as it sees them.
+ */
 class SettingsActivity : ComponentActivity() {
     private lateinit var store: SettingsStore
+    private lateinit var root: FrameLayout
     private lateinit var content: LinearLayout
     private lateinit var scroll: ScrollView
-    private var searchGroupHeader: TextView? = null
+    private lateinit var messageBar: TextView
+    private lateinit var views: SettingsViews
+    private var renderedTheme: Theme? = null
+
+    /** The open category; null on the first screen. */
+    private var category: SettingsCategory? = null
+    private var query = ""
+    private var firstScrollY = 0
+    /** The first screen's search results or category list, rebuilt without touching the field above it. */
+    private var listBox: LinearLayout? = null
+    private var searchField: android.widget.EditText? = null
+    private var pendingTarget: String? = null
+    private val rowViews = HashMap<String, View>()
+    private val sectionViews = HashMap<String, View>()
 
     /** Set while the user is in the system's notification-access screen after turning the feature on (06 §1). */
     private var awaitingAccess = false
@@ -51,49 +75,81 @@ class SettingsActivity : ComponentActivity() {
         render()
     }
 
-    /** Task 005: the settings screen's rows and dialogs for the feature sections (weather, agenda). */
-    val rows = object : dev.cleanroom.launcher.ui.SettingsRows {
+    private val backCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() { goBack() }
+    }
+
+    /** What the pages need from this screen (A2). */
+    private val ctx = object : SettingsContext {
         override val activity get() = this@SettingsActivity
+        override val settings get() = store.current()
         override val store get() = this@SettingsActivity.store
-        override fun row(title: Int, value: Int?, note: Int?, valueText: String?, enabled: Boolean, onClick: () -> Unit) =
-            this@SettingsActivity.row(title, value, note, valueText, enabled, onClick)
-        override fun switchRow(title: Int, note: Int, checked: Boolean, onChange: (Boolean) -> Unit) =
-            this@SettingsActivity.switchRow(title, note, checked, onChange)
-        override fun switchRowChecked(title: Int, note: Int, checked: Boolean, onChange: (Boolean) -> Boolean) =
-            this@SettingsActivity.switchRowChecked(title, note, checked, onChange)
-        override fun choose(title: Int, options: List<Int>, current: Int, apply: (Int) -> Unit) =
-            this@SettingsActivity.choose(title, options, current, apply)
-        override fun chooseText(title: Int, options: List<String>, current: Int, apply: (Int) -> Unit) =
-            this@SettingsActivity.chooseText(title, options, current, apply)
+        override fun render() = this@SettingsActivity.render()
         override fun requestPermission(permission: String, onResult: (Boolean) -> Unit) {
             permissionCallback = onResult
             this@SettingsActivity.permission.launch(permission)
         }
-        override fun render() = this@SettingsActivity.render()
+        override fun open(category: SettingsCategory, target: String?) = openCategory(category, target)
+        override fun message(res: Int) = showMessage(res)
+        override fun explainNotificationAccess(forMedia: Boolean) = this@SettingsActivity.explainNotificationAccess(forMedia)
+        override fun chooseTopContent(c: TopContent) = this@SettingsActivity.chooseTopContent(c)
+        override fun pickWidget() = this@SettingsActivity.pickWidget()
+        override fun chooseTopHeight(currentDp: Int) = this@SettingsActivity.chooseTopHeight(currentDp)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = (application as LauncherApp).settings
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        val t = ThemeManager.current
+        renderedTheme = t
+        views = SettingsViews(this, t)
+        ThemeKit.applyWindow(this, t)
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll = ScrollView(this).apply { addView(content) }
-        setContentView(scroll)
+        messageBar = views.messageBar()
+        root = FrameLayout(this).apply {
+            addView(scroll, FrameLayout.LayoutParams(-1, -1))
+            addView(messageBar, views.messageParams())
+        }
+        setContentView(root)
         syncLayoutDirection(resources.configuration)
-        ViewCompat.setOnApplyWindowInsetsListener(scroll) { v, insets ->
-            val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
             v.setPadding(b.left, b.top, b.right, b.bottom)
             WindowInsetsCompat.CONSUMED
         }
+        onBackPressedDispatcher.addCallback(this, backCallback)
+
+        if (savedInstanceState != null) {
+            category = SettingsCategory.byKey(savedInstanceState.getString(STATE_CATEGORY))
+            query = savedInstanceState.getString(STATE_QUERY).orEmpty()
+        } else {
+            val cat = SettingsCategory.byKey(intent.getStringExtra(Intents.EXTRA_CATEGORY))
+            category = cat
+            pendingTarget = intent.getStringExtra(Intents.EXTRA_TARGET)
+            intent.removeExtra(Intents.EXTRA_CATEGORY); intent.removeExtra(Intents.EXTRA_TARGET)
+            if (intent.getBooleanExtra(Intents.EXTRA_NOTIF_FLOW, false)) {
+                intent.removeExtra(Intents.EXTRA_NOTIF_FLOW)
+                category = SettingsCategory.NOTIFICATIONS
+                if (NotificationAccess.isGranted(this)) store.update { it.copy(notificationsOn = true) } else explainNotificationAccess()
+            }
+        }
         render()
-        if (intent.getBooleanExtra(Intents.EXTRA_SHOW_SEARCH_GROUP, false)) {
-            intent.removeExtra(Intents.EXTRA_SHOW_SEARCH_GROUP)
-            scroll.post { searchGroupHeader?.let { scroll.scrollTo(0, (it.top - dpi(8f)).coerceAtLeast(0)) } }
+
+        // B2: the open screen re-renders at once when the theme changes; A1: summaries and rows follow the settings.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { (application as LauncherApp).themes.theme.drop(1).collect { render() } }
+                launch { store.state.filterNotNull().drop(1).collect { render() } }
+            }
         }
-        if (intent.getBooleanExtra(Intents.EXTRA_NOTIF_FLOW, false)) {
-            intent.removeExtra(Intents.EXTRA_NOTIF_FLOW)
-            if (NotificationAccess.isGranted(this)) store.update { it.copy(notificationsOn = true) } else explainNotificationAccess()
-        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(STATE_CATEGORY, category?.key)
+        outState.putString(STATE_QUERY, query)
     }
 
     override fun onPause() {
@@ -112,159 +168,107 @@ class SettingsActivity : ComponentActivity() {
         render()
     }
 
+    // ------------------------------------------------------------------ navigation
+
+    /** Back: a category returns to the first screen; there a search is cleared first; then settings is left. */
+    private fun goBack() {
+        when {
+            category != null -> { category = null; pendingTarget = null; render(); scroll.post { scroll.scrollTo(0, firstScrollY) } }
+            query.isNotEmpty() -> searchField?.setText("")
+            else -> finish()
+        }
+    }
+
+    private fun openCategory(c: SettingsCategory, target: String?) {
+        if (category == null) firstScrollY = scroll.scrollY
+        category = c
+        pendingTarget = target
+        scroll.scrollTo(0, 0)
+        render()
+    }
+
+    // ------------------------------------------------------------------ rendering
+
     private fun render() {
+        val t = ThemeManager.current
+        if (t !== renderedTheme) {
+            renderedTheme = t
+            views = SettingsViews(this, t)
+            ThemeKit.applyWindow(this, t)
+            root.removeView(messageBar)
+            messageBar = views.messageBar().also { root.addView(it, views.messageParams()) }
+            listBox = null // the first screen is built again in the new look
+        }
+        backCallback.isEnabled = category != null || query.isNotEmpty()
+        val c = category
+        if (c == null) renderFirst() else renderCategory(c)
+    }
+
+    private fun renderFirst() {
+        if (listBox == null || content.getChildAt(0) == null || searchField == null || searchField?.parent !== content) {
+            val hadFocus = searchField?.hasFocus() == true
+            content.removeAllViews()
+            content.addView(views.titleBar(getString(R.string.settings_title)) { goBack() })
+            searchField = views.searchField(query) { q -> query = q; backCallback.isEnabled = true; fillFirstList() }
+            content.addView(searchField, views.searchFieldParams())
+            listBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            content.addView(listBox, LinearLayout.LayoutParams(-1, -2))
+            if (hadFocus) searchField?.requestFocus()
+        }
+        fillFirstList()
+    }
+
+    /** The categories with their summaries, or the search results while the field has text. */
+    private fun fillFirstList() {
+        val box = listBox ?: return
+        backCallback.isEnabled = category != null || query.isNotEmpty()
+        box.removeAllViews()
+        val pages = SettingsPages.all
+        if (query.isBlank()) {
+            for (p in pages) box.addView(views.categoryRow(p.category, p.summary(ctx)) { openCategory(p.category, null) })
+            return
+        }
+        val hits = SettingsSearchMatcher.search(query, pages.map { it.build(ctx) }) { getString(it.titleRes) }
+        if (hits.isEmpty()) box.addView(views.message(getString(R.string.settings_search_none)))
+        for (h in hits) box.addView(views.hitRow(h) { openCategory(h.category, h.item.id) })
+    }
+
+    private fun renderCategory(c: SettingsCategory) {
+        listBox = null; searchField = null
         content.removeAllViews()
-        val s = store.current()
-        header()
+        rowViews.clear(); sectionViews.clear()
+        content.addView(views.titleBar(getString(c.titleRes)) { goBack() })
+        val page = SettingsPages.of(c).build(ctx)
+        for (s in page.sections) {
+            sectionViews[s.id] = views.sectionHeader(s.title).also { content.addView(it) }
+            for (i in s.items) rowViews[i.id] = views.itemRow(i) { showChoice(it) }.also { content.addView(it, ViewGroup.LayoutParams(-1, -2)) }
+        }
+        pendingTarget?.let { target ->
+            pendingTarget = null
+            scroll.post {
+                val row = rowViews[target]
+                val v = row ?: sectionViews[target] ?: return@post
+                scroll.scrollTo(0, (v.top - (if (row != null) scroll.height / 3 else dpi(8f))).coerceAtLeast(0))
+                if (row != null) views.highlight(row)
+            }
+        }
+    }
 
-        group(R.string.group_home)
-        row(R.string.setting_order, if (s.mostUsedFirst) R.string.setting_order_used else R.string.setting_order_alpha) {
-            choose(R.string.setting_order, listOf(R.string.setting_order_alpha, R.string.setting_order_used), if (s.mostUsedFirst) 1 else 0) { i ->
-                store.update { it.copy(mostUsedFirst = i == 1) }
-            }
-        }
-        row(R.string.setting_strip, if (s.stripShownOnHome) R.string.setting_strip_shown else R.string.setting_strip_hidden) {
-            choose(R.string.setting_strip, listOf(R.string.setting_strip_shown, R.string.setting_strip_hidden), if (s.stripShownOnHome) 0 else 1) { i ->
-                store.update { it.copy(stripShownOnHome = i == 0) }
-            }
-        }
-        row(R.string.setting_swipe, if (s.swipeDown == SwipeDown.SHADE) R.string.setting_swipe_shade else R.string.setting_swipe_search,
-            if (s.swipeDown == SwipeDown.SHADE) R.string.setting_swipe_shade_note else null) {
-            choose(R.string.setting_swipe, listOf(R.string.setting_swipe_search, R.string.setting_swipe_shade), if (s.swipeDown == SwipeDown.SHADE) 1 else 0) { i ->
-                store.update { it.copy(swipeDown = if (i == 1) SwipeDown.SHADE else SwipeDown.SEARCH) }
-            }
-        }
-        row(R.string.setting_side, if (s.stripLeft) R.string.setting_side_left else R.string.setting_side_right) {
-            choose(R.string.setting_side, listOf(R.string.setting_side_right, R.string.setting_side_left), if (s.stripLeft) 1 else 0) { i ->
-                store.update { it.copy(stripLeft = i == 1) }
-            }
-        }
+    /** A choice among several values: every value listed, the current one marked (A2). */
+    private fun showChoice(item: SettingItem.Choice) {
+        ThemeKit.show(AlertDialog.Builder(this)
+            .setTitle(item.title)
+            .setSingleChoiceItems(item.options.map { it.toString() }.toTypedArray(), item.current) { d, which ->
+                item.onChoose(which); d.dismiss(); render()
+            })
+    }
 
-        row(R.string.setting_size, when (s.sizeStep) {
-            0 -> R.string.setting_size_0; 1 -> R.string.setting_size_1; 3 -> R.string.setting_size_3; 4 -> R.string.setting_size_4
-            else -> R.string.setting_size_2
-        }, R.string.setting_size_note) {
-            choose(R.string.setting_size, listOf(R.string.setting_size_0, R.string.setting_size_1, R.string.setting_size_2, R.string.setting_size_3, R.string.setting_size_4),
-                s.sizeStep) { i -> store.update { it.copy(sizeStep = i) } }
-        }
-        switchRow(R.string.setting_both_edges, R.string.setting_both_edges_note, s.stripBothEdges) { on -> store.update { it.copy(stripBothEdges = on) } }
-        switchRow(R.string.setting_scrub_only, R.string.setting_scrub_only_note, s.scrubOnlySection) { on -> store.update { it.copy(scrubOnlySection = on) } }
-        switchRow(R.string.setting_home_search, R.string.setting_home_search_note, s.homeOpensSearch) { on -> store.update { it.copy(homeOpensSearch = on) } }
-        row(R.string.setting_top, when (s.topContent) {
-            TopContent.NOTHING -> R.string.setting_top_nothing
-            TopContent.CLOCK -> R.string.setting_top_clock
-            TopContent.CLOCK_AGENDA -> R.string.setting_top_clock_agenda
-            TopContent.WIDGET -> R.string.setting_top_widget
-        }) {
-            choose(R.string.setting_top, listOf(R.string.setting_top_nothing, R.string.setting_top_clock, R.string.setting_top_clock_agenda, R.string.setting_top_widget), s.topContent.ordinal) { i ->
-                chooseTopContent(TopContent.entries[i])
-            }
-        }
-        if (s.topContent == TopContent.WIDGET) {
-            val info = TopWidgets.info(this, s.topWidgetId)
-            if (info != null) {
-                row(R.string.setting_top_widget_pick, null, valueText = getString(R.string.setting_top_widget_change, info.loadLabel(packageManager))) { pickWidget() }
-            } else {
-                row(R.string.setting_top_widget_pick, null, R.string.setting_top_widget_unavailable) { pickWidget() }
-            }
-        }
-        row(R.string.setting_top_height, null, if (s.topContent == TopContent.NOTHING) R.string.setting_top_height_note else R.string.setting_top_height_note_long,
-            valueText = if (s.topHeightDp == Settings.TOP_HEIGHT_AUTO) getString(R.string.setting_top_height_auto) else getString(R.string.setting_top_height_value, s.topHeightDp)) {
-            chooseTopHeight(s.topHeightDp)
-        }
-
-        // Task 005: weather (B) and agenda (C) settings. Each feature renders its own rows through these hooks.
-        group(R.string.group_weather_agenda)
-        dev.cleanroom.launcher.weather.WeatherSettings.render(rows, s)
-        dev.cleanroom.launcher.agenda.AgendaSettings.render(rows, s)
-
-        group(R.string.group_gestures)
-        switchRow(R.string.setting_dot_show, R.string.setting_dot_show_note, s.dotShown) { on -> store.update { it.copy(dotShown = on) }; render() }
-        switchRow(R.string.setting_dot_with_strip, R.string.setting_dot_with_strip_note, s.dotWithStrip) { on -> store.update { it.copy(dotWithStrip = on) } }
-        row(R.string.setting_dot_gestures, null, if (s.dotShown) R.string.setting_dot_gestures_note else R.string.setting_dot_gestures_off,
-            enabled = s.dotShown) {
-            startActivity(Intent(this, HomeActivity::class.java).putExtra(Intents.EXTRA_OPEN_DOT_MENU, true))
-            finish()
-        }
-
-        group(R.string.group_notifications)
-        switchRowChecked(R.string.setting_notif, R.string.setting_notif_note, s.notificationsOn) { on ->
-            if (!on) { store.update { it.copy(notificationsOn = false) }; true }
-            else if (NotificationAccess.isGranted(this)) { store.update { it.copy(notificationsOn = true) }; true } // checked now, no dialog
-            else { explainNotificationAccess(); false } // the switch stays off until access is really granted (06 §1.3)
-        }
-        if (s.notificationsOn && (application as LauncherApp).notifications.broken.value) {
-            row(R.string.setting_notif_broken, null) { NotificationAccess.openAccessScreen(this, checkListener = true) }
-        }
-        val mediaAccess = NotificationAccess.isGranted(this)
-        switchRowChecked(R.string.setting_media, if (mediaAccess) R.string.setting_media_note else R.string.setting_media_needs_access, s.mediaOnHome && mediaAccess) { on ->
-            if (!on) { store.update { it.copy(mediaOnHome = false) }; true }
-            else if (NotificationAccess.isGranted(this)) { store.update { it.copy(mediaOnHome = true) }; render(); true }
-            else { store.update { it.copy(mediaOnHome = true) }; explainNotificationAccess(forMedia = true); false } // on once access is granted
-        }
-        switchRow(R.string.setting_notif_hide, R.string.setting_notif_hide_note, s.hideNotificationText) { on ->
-            store.update { it.copy(hideNotificationText = on) }
-        }
-
-        switchRow(R.string.setting_applist_swipes, R.string.setting_applist_swipes_note, s.appListSwipes) { on ->
-            store.update { it.copy(appListSwipes = on) }
-        }
-        row(R.string.setting_applist_preview,
-            if (s.appListPreview == AppListPreview.FULL) R.string.setting_applist_preview_full else R.string.setting_applist_preview_indicator) {
-            choose(R.string.setting_applist_preview, listOf(R.string.setting_applist_preview_full, R.string.setting_applist_preview_indicator),
-                if (s.appListPreview == AppListPreview.FULL) 0 else 1) { i ->
-                store.update { it.copy(appListPreview = if (i == 0) AppListPreview.FULL else AppListPreview.INDICATOR) }
-            }
-        }
-        row(R.string.setting_group_preview, when (s.groupPreview) {
-            GroupPreview.SUMMARY -> R.string.setting_group_preview_summary
-            GroupPreview.NEWEST -> R.string.setting_group_preview_newest
-            GroupPreview.OLDEST -> R.string.setting_group_preview_oldest
-        }) {
-            choose(R.string.setting_group_preview, listOf(R.string.setting_group_preview_summary, R.string.setting_group_preview_newest, R.string.setting_group_preview_oldest),
-                s.groupPreview.ordinal) { i -> store.update { it.copy(groupPreview = GroupPreview.entries[i]) } }
-        }
-        switchRow(R.string.setting_call_progress, R.string.setting_call_progress_note, s.showCallProgress) { on ->
-            store.update { it.copy(showCallProgress = on) }
-        }
-        switchRow(R.string.setting_notif_last, R.string.setting_notif_last_note, s.showLastMessages) { on ->
-            store.update { it.copy(showLastMessages = on) }
-        }
-
-        group(R.string.group_search)
-        switchRow(R.string.setting_contacts, R.string.setting_contacts_note, s.searchContacts) { on ->
-            store.update { it.copy(searchContacts = on) }
-            if (on && !granted(Manifest.permission.READ_CONTACTS)) permission.launch(Manifest.permission.READ_CONTACTS)
-        }
-        switchRow(R.string.setting_device_settings, R.string.setting_device_settings_note, s.searchSettings) { on ->
-            store.update { it.copy(searchSettings = on) }
-        }
-        if (BuildConfig.SMS_SEARCH) {
-            switchRow(R.string.setting_messages, R.string.setting_messages_note, s.searchMessages) { on ->
-                store.update { it.copy(searchMessages = on) }
-                if (on && !granted(Manifest.permission.READ_SMS)) permission.launch(Manifest.permission.READ_SMS)
-            }
-        }
-        switchRow(R.string.setting_web, R.string.setting_web_note, s.webSearchRow) { on -> store.update { it.copy(webSearchRow = on) } }
-        // The Google app is offered only while it is installed and handles the web-search action (C07.2).
-        val googleOk = GoogleApp.usable(this)
-        val target = if (s.webTarget == WebTarget.GOOGLE && googleOk) WebTarget.GOOGLE else WebTarget.BROWSER
-        row(R.string.setting_web_target, if (target == WebTarget.GOOGLE) R.string.setting_web_target_google else R.string.setting_web_target_browser,
-            enabled = s.webSearchRow) {
-            if (!googleOk) choose(R.string.setting_web_target, listOf(R.string.setting_web_target_browser), 0) { }
-            else choose(R.string.setting_web_target, listOf(R.string.setting_web_target_browser, R.string.setting_web_target_google), target.ordinal) { i ->
-                store.update { it.copy(webTarget = WebTarget.entries[i]) }
-            }
-        }
-        switchRow(R.string.setting_store_row, R.string.setting_store_row_note, s.appStoreRow) { on -> store.update { it.copy(appStoreRow = on) } }
-        row(R.string.setting_density, when (s.density) {
-            Density.FEWEST -> R.string.setting_density_fewest
-            Density.STANDARD -> R.string.setting_density_standard
-            Density.MOST -> R.string.setting_density_most
-        }) {
-            choose(R.string.setting_density, listOf(R.string.setting_density_fewest, R.string.setting_density_standard, R.string.setting_density_most),
-                s.density.ordinal) { i -> store.update { it.copy(density = Density.entries[i]) } }
-        }
+    private var hideMessage: Runnable? = null
+    private fun showMessage(res: Int) {
+        messageBar.text = getString(res)
+        messageBar.visibility = View.VISIBLE
+        hideMessage?.let { messageBar.removeCallbacks(it) }
+        hideMessage = Runnable { messageBar.visibility = View.GONE }.also { messageBar.postDelayed(it, 3500) }
     }
 
     /** Hook for the widget picker (home worker): content "widget" starts the bind flow; the other two just store the choice. */
@@ -273,7 +277,7 @@ class SettingsActivity : ComponentActivity() {
         if (c == TopContent.WIDGET && TopWidgets.info(this, store.current().topWidgetId) == null) { pickWidget(); return }
         store.update { it.copy(topContent = c) }
         // Task 005 C1: the calendar permission is asked when the agenda is chosen for the top area.
-        if (c == TopContent.CLOCK_AGENDA) dev.cleanroom.launcher.agenda.AgendaSettings.onAgendaChosen(rows)
+        if (c == TopContent.CLOCK_AGENDA) dev.cleanroom.launcher.agenda.AgendaSettings.onAgendaChosen(ctx)
     }
 
     // ------------------------------------------------------------------ widget choice (task 004 B4)
@@ -282,18 +286,18 @@ class SettingsActivity : ComponentActivity() {
     private var pendingWidget: PendingWidget? = null
 
     /** Lists the installed widgets; the chosen one is bound (permission screen if the platform asks) and configured if it needs to be. */
-    private fun pickWidget() {
+    fun pickWidget() {
         val infos = try { AppWidgetManager.getInstance(this).installedProviders } catch (e: Exception) { emptyList() }
-        if (infos.isEmpty()) { android.widget.Toast.makeText(this, R.string.widget_none_available, android.widget.Toast.LENGTH_SHORT).show(); return }
+        if (infos.isEmpty()) { showMessage(R.string.widget_none_available); return }
         val pm = packageManager
         val sorted = infos.sortedBy { it.loadLabel(pm).toString().lowercase() }
         val labels = sorted.map { i ->
             val app = try { pm.getApplicationLabel(pm.getApplicationInfo(i.provider.packageName, 0)).toString() } catch (e: Exception) { i.provider.packageName }
             "${i.loadLabel(pm).toString().trim()} ($app)"
         }.toTypedArray()
-        AlertDialog.Builder(this).setTitle(R.string.widget_pick_title)
+        ThemeKit.show(AlertDialog.Builder(this).setTitle(R.string.widget_pick_title)
             .setItems(labels) { _, which -> startWidgetBind(sorted[which]) }
-            .setNegativeButton(android.R.string.cancel, null).show()
+            .setNegativeButton(android.R.string.cancel, null))
     }
 
     private fun startWidgetBind(info: AppWidgetProviderInfo) {
@@ -330,7 +334,7 @@ class SettingsActivity : ComponentActivity() {
         pendingWidget = null
     }
 
-    private fun failWidget() = android.widget.Toast.makeText(this, R.string.widget_failed, android.widget.Toast.LENGTH_SHORT).show()
+    private fun failWidget() = showMessage(R.string.widget_failed)
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -342,7 +346,7 @@ class SettingsActivity : ComponentActivity() {
     }
 
     /** Top area height: automatic, or a slider from none to most of the screen (task 004 B4) with the snap of answer 007 §2. */
-    private fun chooseTopHeight(currentDp: Int) {
+    fun chooseTopHeight(currentDp: Int) {
         val dm = resources.displayMetrics
         val maxDp = ((dm.heightPixels / dm.density) * 0.8f).toInt()
         val s0 = store.state.value ?: Settings()
@@ -394,15 +398,13 @@ class SettingsActivity : ComponentActivity() {
             }
         }
         box.addView(cb); box.addView(label); box.addView(bar)
-        AlertDialog.Builder(this).setTitle(R.string.setting_top_height).setView(box)
-            .setPositiveButton(R.string.setting_top_height_ok, null).setOnDismissListener { render() }.show()
+        ThemeKit.show(AlertDialog.Builder(this).setTitle(R.string.setting_top_height).setView(box)
+            .setPositiveButton(R.string.setting_top_height_ok, null).setOnDismissListener { render() })
     }
-
-    private fun granted(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
 
     /** 06 §1.3: explain first, then open the system's notification-access screen. */
     private fun explainNotificationAccess(forMedia: Boolean = false) {
-        AlertDialog.Builder(this)
+        ThemeKit.show(AlertDialog.Builder(this)
             .setTitle(if (forMedia) R.string.media_explain_title else R.string.notif_explain_title)
             .setMessage(if (forMedia) R.string.media_explain_message else R.string.notif_explain_message)
             .setPositiveButton(R.string.notif_explain_continue) { _, _ ->
@@ -411,110 +413,13 @@ class SettingsActivity : ComponentActivity() {
             }
             .setNeutralButton(R.string.notif_explain_details) { _, _ -> NotificationAccess.openAppDetails(this) }
             .setNegativeButton(android.R.string.cancel, null)
-            .setOnDismissListener { render() }
-            .show()
-    }
-
-    // ------------------------------------------------------------------ building blocks
-
-    /** Plain grey press ripple; no theme selector, so no focus/selected tint can show (round 3 visual 2). */
-    private fun View.setPressBackground() {
-        background = android.graphics.drawable.RippleDrawable(
-            android.content.res.ColorStateList.valueOf(0x33FFFFFF), null, android.graphics.drawable.ColorDrawable(Color.WHITE))
-        defaultFocusHighlightEnabled = false
-    }
-
-    private fun header() {
-        val bar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPaddingRelative(dpi(8f), dpi(8f), dpi(24f), dpi(8f))
-        }
-        bar.addView(ImageButton(this).apply {
-            setImageResource(R.drawable.ic_arrow_back)
-            contentDescription = getString(R.string.settings_back)
-            setPressBackground()
-            setOnClickListener { finish() }
-        }, LinearLayout.LayoutParams(dpi(48f), dpi(48f)))
-        bar.addView(TextView(this).apply {
-            setText(R.string.settings_title); textSize = 28f; setTextColor(Color.WHITE)
-            setPaddingRelative(dpi(8f), 0, 0, 0); textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-        })
-        content.addView(bar)
-    }
-
-    private fun group(title: Int) {
-        val header = TextView(this)
-        if (title == R.string.group_search) searchGroupHeader = header
-        content.addView(header.apply {
-            setText(title); textSize = 13f; setTextColor(getColor(R.color.accent)); isAllCaps = true; textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-            setPadding(dpi(24f), dpi(24f), dpi(24f), dpi(4f))
-        })
-    }
-
-    private fun row(
-        title: Int, value: Int?, note: Int? = null, valueText: String? = null, enabled: Boolean = true, onClick: () -> Unit,
-    ) {
-        val r = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dpi(24f), dpi(14f), dpi(24f), dpi(14f))
-            minimumHeight = dpi(64f)
-            isClickable = true
-            alpha = if (enabled) 1f else 0.45f
-            setPressBackground()
-            if (enabled) setOnClickListener { onClick() } else isEnabled = false
-        }
-        r.addView(TextView(this).apply { setText(title); textSize = 17f; setTextColor(Color.WHITE) ; textAlignment = View.TEXT_ALIGNMENT_VIEW_START }, LinearLayout.LayoutParams(-1, -2))
-        if (value != null) r.addView(TextView(this).apply { setText(value); textSize = 14f; setTextColor(getColor(R.color.accent)) ; textAlignment = View.TEXT_ALIGNMENT_VIEW_START }, LinearLayout.LayoutParams(-1, -2))
-        if (valueText != null) r.addView(TextView(this).apply { text = valueText; textSize = 14f; setTextColor(getColor(R.color.accent)) ; textAlignment = View.TEXT_ALIGNMENT_VIEW_START }, LinearLayout.LayoutParams(-1, -2))
-        if (note != null) r.addView(TextView(this).apply { setText(note); textSize = 13f; setTextColor(getColor(R.color.on_surface_dim)) ; textAlignment = View.TEXT_ALIGNMENT_VIEW_START }, LinearLayout.LayoutParams(-1, -2))
-        content.addView(r, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-    }
-
-    private fun switchRow(title: Int, note: Int, checked: Boolean, onChange: (Boolean) -> Unit) =
-        switchRowChecked(title, note, checked) { onChange(it); true }
-
-    /** [onChange] returns whether the new state is accepted; if not, the switch is drawn off/on as before at once. */
-    private fun switchRowChecked(title: Int, note: Int, checked: Boolean, onChange: (Boolean) -> Boolean) {
-        val r = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dpi(24f), dpi(14f), dpi(24f), dpi(14f))
-            minimumHeight = dpi(64f)
-            isClickable = true
-            setPressBackground()
-        }
-        val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        texts.addView(TextView(this).apply { setText(title); textSize = 17f; setTextColor(Color.WHITE); textAlignment = View.TEXT_ALIGNMENT_VIEW_START }, LinearLayout.LayoutParams(-1, -2))
-        texts.addView(TextView(this).apply { setText(note); textSize = 13f; setTextColor(getColor(R.color.on_surface_dim)); textAlignment = View.TEXT_ALIGNMENT_VIEW_START }, LinearLayout.LayoutParams(-1, -2))
-        r.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val sw = Switch(this).apply {
-            isChecked = checked
-            isClickable = false // the whole row is the target
-        }
-        r.addView(sw)
-        r.setOnClickListener {
-            val on = !sw.isChecked
-            sw.isChecked = on
-            if (!onChange(on)) sw.isChecked = !on
-        }
-        content.addView(r, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-    }
-
-    private fun choose(title: Int, options: List<Int>, current: Int, apply: (Int) -> Unit) =
-        chooseText(title, options.map { getString(it) }, current, apply)
-
-    private fun chooseText(title: Int, options: List<String>, current: Int, apply: (Int) -> Unit) {
-        AlertDialog.Builder(this)
-            .setTitle(title)
-            .setSingleChoiceItems(options.toTypedArray(), current) { d, which ->
-                apply(which); d.dismiss(); render()
-            }
-            .show()
+            .setOnDismissListener { render() })
     }
 
     private companion object {
         const val REQ_WIDGET_BIND = 7100
         const val REQ_WIDGET_CONFIG = 7101
+        const val STATE_CATEGORY = "category"
+        const val STATE_QUERY = "query"
     }
 }

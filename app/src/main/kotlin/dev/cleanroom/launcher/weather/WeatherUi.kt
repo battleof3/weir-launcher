@@ -37,7 +37,7 @@ object WeatherUi {
         val d = AlertDialog.Builder(activity)
             .setTitle(info.placeName ?: activity.getString(R.string.weather_card_near))
             .setView(body)
-            .setPositiveButton(R.string.weather_card_settings) { _, _ -> activity.startActivity(Intents.settings(activity)) }
+            .setPositiveButton(R.string.weather_card_settings) { _, _ -> activity.startActivity(Intents.settings(activity, dev.cleanroom.launcher.settings.SettingsCategory.CLOCK_WEATHER_AGENDA, "weather")) }
             .setNeutralButton(R.string.weather_card_refresh) { _, _ ->
                 // Task 006 A1: closes the card (the dialog does that) and asks for fresh weather; the limits are the repository's.
                 (activity.application as LauncherApp).weather.requestManual()
