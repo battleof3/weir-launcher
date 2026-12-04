@@ -94,6 +94,11 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
     private fun entryMap(): Map<EntryKey, AppEntry> = home.entries().associateBy { it.key }
 
     /** Adds the views to Home's root, in the right z-order (menu and picker above the content, the halo above everything). */
+    /** Task 007 B: every surface of the dot button takes the new theme at once (the open menu, picker and chooser too). */
+    fun applyTheme(t: dev.cleanroom.launcher.theme.Theme) {
+        button.applyTheme(t); menu.applyTheme(t); picker.applyTheme(t); chooser.applyTheme(t); snack.applyTheme(t)
+    }
+
     fun attach(root: FrameLayout) {
         root.addView(button, FrameLayout.LayoutParams(button.touchSize, button.touchSize, Gravity.BOTTOM or Gravity.RIGHT))
         root.addView(effects, FrameLayout.LayoutParams(-1, -1)) // below the menu and picker: no halo over their rows
@@ -366,7 +371,7 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
             .setNeutralButton(R.string.dot_lock_dialog_info) { _, _ -> home.openAppInfo() }
             .setNegativeButton(R.string.dot_lock_dialog_later, null)
             .setOnDismissListener { closePicker(wantMenu = true) }
-            .let { dev.cleanroom.launcher.ui.HomeDialogs.track(it.show()) }
+            .let { dev.cleanroom.launcher.ui.HomeDialogs.track(dev.cleanroom.launcher.ui.HomeDialogs.showThemed(it)) }
     }
 
     /** Task 005 C1: the agenda needs the calendar permission; it is asked when the action is assigned, not when the gesture is made. */

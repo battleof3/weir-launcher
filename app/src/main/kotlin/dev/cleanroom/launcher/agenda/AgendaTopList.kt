@@ -1,7 +1,6 @@
 package dev.cleanroom.launcher.agenda
 
 import android.content.Context
-import android.graphics.Color
 import android.graphics.Typeface
 import android.text.BidiFormatter
 import android.text.SpannableStringBuilder
@@ -11,6 +10,9 @@ import android.text.style.StyleSpan
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.ThemeKit
+import dev.cleanroom.launcher.theme.ThemeManager
 import dev.cleanroom.launcher.ui.UiScale
 import dev.cleanroom.launcher.ui.sdp
 import dev.cleanroom.launcher.ui.sdpi
@@ -24,7 +26,18 @@ class AgendaTopList(context: Context) : LinearLayout(context) {
     var onEvent: (AgendaEvent, View) -> Unit = { _, _ -> }
     private var shown: List<AgendaEvent> = emptyList()
 
+    private var th: Theme = ThemeManager.current
+
     init { orientation = VERTICAL }
+
+    /** Task 007 B: the rows' text, shadow and fonts follow the theme (live). */
+    fun applyTheme(t: Theme) { th = t; for (i in 0 until childCount) (getChildAt(i) as? TextView)?.let { style(it) } }
+
+    private fun style(v: TextView) {
+        v.setTextColor(th.colors.homeText)
+        v.typeface = ThemeKit.typeface(context, th.type.body)
+        v.setShadowLayer(sdp(6f), 0f, sdp(1f), th.colors.homeShadowClock)
+    }
 
     /** Shows up to [MAX_ROWS] of [events]; returns whether anything is shown. */
     fun bind(events: List<AgendaEvent>): Boolean {
@@ -34,9 +47,9 @@ class AgendaTopList(context: Context) : LinearLayout(context) {
         for (e in shown) {
             addView(TextView(context).apply {
                 text = rowText(e, now)
-                setTextColor(Color.WHITE); textSize = 15f * UiScale.factor
+                textSize = 15f * UiScale.factor
                 maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-                setShadowLayer(sdp(6f), 0f, sdp(1f), 0xE6000000.toInt())
+                style(this)
                 setPaddingRelative(0, sdpi(4f), sdpi(8f), sdpi(4f))
                 textAlignment = View.TEXT_ALIGNMENT_VIEW_START
                 setOnClickListener { v -> onEvent(e, v) }
@@ -59,7 +72,7 @@ class AgendaTopList(context: Context) : LinearLayout(context) {
     private fun rowText(e: AgendaEvent, now: Long): CharSequence {
         val time = AgendaFormat.topTime(context, e, now)
         val sb = SpannableStringBuilder(time)
-        sb.setSpan(StyleSpan(Typeface.BOLD), 0, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        sb.setSpan(StyleSpan(Typeface.BOLD), 0, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) // the time part in bold
         sb.append("  ").append(BidiFormatter.getInstance().unicodeWrap(e.title.ifBlank { context.getString(dev.cleanroom.launcher.R.string.agenda_untitled) }))
         return sb
     }

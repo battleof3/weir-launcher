@@ -27,6 +27,9 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import dev.cleanroom.launcher.LauncherApp
 import dev.cleanroom.launcher.R
+import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.ThemeKit
+import dev.cleanroom.launcher.theme.ThemeManager
 import dev.cleanroom.launcher.model.AppEntry
 import dev.cleanroom.launcher.list.SECTION_GAP_DP
 import dev.cleanroom.launcher.list.SPOT_RETURN_MS
@@ -139,7 +142,6 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
 
     init {
         visibility = View.GONE
-        setBackgroundColor(0xFF121519.toInt())
         isClickable = true
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val bar = LinearLayout(context).apply {
@@ -153,16 +155,14 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
             setOnClickListener { onBack() }
         }
         bar.addView(back, LinearLayout.LayoutParams(dpi(48f), dpi(48f)))
-        title.apply { textSize = 20f; setTextColor(Color.WHITE); maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPaddingRelative(dpi(8f), 0, 0, 0); textDirection = View.TEXT_DIRECTION_LOCALE }
+        title.apply { textSize = 20f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPaddingRelative(dpi(8f), 0, 0, 0); textDirection = View.TEXT_DIRECTION_LOCALE }
         bar.addView(title)
         col.addView(bar)
         field.apply {
             hint = context.getString(R.string.dot_picker_search)
-            setHintTextColor(context.getColor(R.color.on_surface_dim))
-            setTextColor(Color.WHITE); textSize = 16f; isSingleLine = true
+            textSize = 16f; isSingleLine = true
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
-            background = GradientDrawable().apply { setColor(0x33FFFFFF); cornerRadius = context.dp(24f) }
             setPadding(dpi(20f), 0, dpi(20f), 0); gravity = Gravity.CENTER_VERTICAL or Gravity.START; textAlignment = View.TEXT_ALIGNMENT_VIEW_START
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
@@ -210,6 +210,20 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         })
         col.addView(host, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         addView(col, LayoutParams(-1, -1))
+        applyTheme(ThemeManager.current)
+    }
+
+    /** Task 007 B: the screen, its bar, field and strip follow the theme at once; the rows re-read it when re-bound. */
+    @android.annotation.SuppressLint("NotifyDataSetChanged")
+    fun applyTheme(t: Theme) {
+        setBackgroundColor(t.colors.pickerBackground)
+        title.setTextColor(t.colors.textPrimary); title.typeface = ThemeKit.typeface(context, t.type.body)
+        ThemeKit.tintIcon(back, t.colors.textPrimary)
+        field.setHintTextColor(t.colors.textSecondary); field.setTextColor(t.colors.textPrimary)
+        field.typeface = ThemeKit.typeface(context, t.type.body)
+        field.background = ThemeKit.rounded(t.colors.tileSelected, context.dp(t.shapes.pickerFieldDp))
+        scrubber.applyTheme(t)
+        list.adapter?.notifyDataSetChanged()
     }
 
     fun setInsets(l: Int, t: Int, r: Int, b: Int) {
@@ -520,17 +534,16 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
             val v = when (viewType) {
                 0 -> TextView(context).apply {
-                    textSize = 13f * UiScale.factor; setTextColor(context.getColor(R.color.accent)); isAllCaps = true; textDirection = View.TEXT_DIRECTION_LOCALE
+                    textSize = 13f * UiScale.factor; isAllCaps = true; textDirection = View.TEXT_DIRECTION_LOCALE
                     setPadding(dpi(24f), dpi(16f), dpi(24f), dpi(4f))
                 }
                 1 -> TextView(context).apply {
-                    textSize = 13f * UiScale.factor; setTextColor(context.getColor(R.color.on_surface_dim))
+                    textSize = 13f * UiScale.factor
                     setPaddingRelative(dpi(88f), dpi(4f), dpi(24f), dpi(8f)); textDirection = View.TEXT_DIRECTION_LOCALE
                 }
                 3 -> TextView(context).apply {
-                    textSize = 14f * UiScale.factor; setTextColor(Color.WHITE); setText(R.string.dot_picker_tip); textDirection = View.TEXT_DIRECTION_LOCALE
+                    textSize = 14f * UiScale.factor; setText(R.string.dot_picker_tip); textDirection = View.TEXT_DIRECTION_LOCALE
                     setPadding(dpi(24f), dpi(12f), dpi(24f), dpi(12f))
-                    background = GradientDrawable().apply { setColor(0x1FFFFFFF); cornerRadius = context.dp(12f) }
                 }
                 else -> Row(context)
             }
@@ -540,10 +553,15 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         }
 
         override fun onBindViewHolder(h: RecyclerView.ViewHolder, position: Int) {
+            val th = ThemeManager.current
+            val body = ThemeKit.typeface(context, th.type.body)
             when (val it = items[position]) {
-                is Item.Header -> (h.itemView as TextView).setText(it.text)
-                is Item.Note -> (h.itemView as TextView).setText(it.text)
-                is Item.Tip -> Unit
+                is Item.Header -> (h.itemView as TextView).apply { setText(it.text); setTextColor(th.colors.accent); typeface = body }
+                is Item.Note -> (h.itemView as TextView).apply { setText(it.text); setTextColor(th.colors.textSecondary); typeface = body }
+                is Item.Tip -> (h.itemView as TextView).apply {
+                    setTextColor(th.colors.textPrimary); typeface = body
+                    background = ThemeKit.rounded(th.colors.divider, context.dp(th.shapes.tipDp))
+                }
                 is Item.Clear -> (h.itemView as Row).bind(
                     null, R.drawable.ic_dot_unset, context.getString(R.string.dot_picker_clear), false, 0, false,
                 ) { onClear() }
@@ -595,13 +613,12 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         init {
             orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             minimumHeight = sdpi(56f)
-            setBackgroundResource(android.R.drawable.list_selector_background)
             addView(icon, LayoutParams(sdpi(36f), sdpi(36f)))
-            name.apply { textDirection = View.TEXT_DIRECTION_LOCALE; textSize = 16f * UiScale.factor; setTextColor(Color.WHITE); maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
-            subText.apply { textDirection = View.TEXT_DIRECTION_LOCALE; textSize = 12f * UiScale.factor; setTextColor(context.getColor(R.color.on_surface_dim)); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+            name.apply { textDirection = View.TEXT_DIRECTION_LOCALE; textSize = 16f * UiScale.factor; maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
+            subText.apply { textDirection = View.TEXT_DIRECTION_LOCALE; textSize = 12f * UiScale.factor; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
             val names = LinearLayout(context).apply { orientation = VERTICAL; setPaddingRelative(dpi(16f), 0, dpi(8f), 0); addView(name); addView(subText) }
             addView(names, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            mark.apply { textSize = 12f * UiScale.factor; setTextColor(context.getColor(R.color.accent)); setText(R.string.dot_picker_current) }
+            mark.apply { textSize = 12f * UiScale.factor; setText(R.string.dot_picker_current) }
             addView(mark)
             chevron.apply {
                 setImageResource(R.drawable.ic_dot_chevron)
@@ -627,13 +644,20 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
             isExpanded: Boolean = false, onExpand: (() -> Unit)? = null, spokenLabel: String = label, sub: String? = null, onClick: () -> Unit,
         ) {
             healed = false
+            val th = ThemeManager.current
+            val body = ThemeKit.typeface(context, th.type.body)
+            background = ThemeKit.ripple(th.colors.ripple)
+            name.setTextColor(th.colors.textPrimary); name.typeface = body
+            subText.setTextColor(th.colors.textSecondary); subText.typeface = body
+            mark.setTextColor(th.colors.accent); mark.typeface = body
+            ThemeKit.tintIcon(chevron, th.colors.textPrimary)
             val dir = LabelDirection.textDirection(layoutDirection == View.LAYOUT_DIRECTION_RTL)
             name.textDirection = dir; subText.textDirection = dir
             name.textAlignment = View.TEXT_ALIGNMENT_VIEW_START; subText.textAlignment = View.TEXT_ALIGNMENT_VIEW_START
             subText.text = sub; subText.visibility = if (sub == null) View.GONE else View.VISIBLE
             setPaddingRelative(dpi(12f) + indent, dpi(4f), dpi(8f), dpi(4f))
             if (bmp != null) { icon.setImageBitmap(bmp); icon.clearColorFilter(); icon.setPadding(0, 0, 0, 0) }
-            else if (symbol != 0) { icon.setImageResource(symbol); icon.setColorFilter(Color.WHITE); icon.setPadding(dpi(6f), dpi(6f), dpi(6f), dpi(6f)) }
+            else if (symbol != 0) { icon.setImageResource(symbol); icon.setColorFilter(th.colors.textPrimary); icon.setPadding(dpi(6f), dpi(6f), dpi(6f), dpi(6f)) }
             else { icon.setImageDrawable(null) }
             name.text = label
             mark.visibility = if (isCurrent) View.VISIBLE else View.GONE

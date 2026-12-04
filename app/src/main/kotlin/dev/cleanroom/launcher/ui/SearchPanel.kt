@@ -1,8 +1,6 @@
 package dev.cleanroom.launcher.ui
 
 import android.content.Context
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
@@ -21,6 +19,9 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import dev.cleanroom.launcher.R
+import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.ThemeKit
+import dev.cleanroom.launcher.theme.ThemeManager
 
 /**
  * Search state (spec 04): result list above, text field at the bottom just over the keyboard so the whole
@@ -40,10 +41,10 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
     private var sidePad = 0
     private var bars = 0
     private var ime = 0
+    private lateinit var more: android.widget.ImageView
 
     init {
         orientation = VERTICAL
-        setBackgroundColor(context.getColor(R.color.scrim_panel))
         isClickable = true
 
         results.layoutManager = LinearLayoutManager(context) // top to bottom: apps first, web last (answer 004 item 1)
@@ -66,15 +67,12 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
         }
         field.apply {
             hint = context.getString(R.string.search_hint)
-            setHintTextColor(context.getColor(R.color.on_surface_dim))
-            setTextColor(Color.WHITE)
             textSize = 18f * UiScale.factor
             maxLines = 1
             isSingleLine = true
             // No auto-correction, no auto-capitalisation, no personalised learning (spec 04 §2).
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or EditorInfo.IME_FLAG_NO_EXTRACT_UI
-            background = GradientDrawable().apply { setColor(0xFF2C3238.toInt()); cornerRadius = context.dp(28f) }
             // Text and hint start at the start edge (also for English text in a right-to-left layout); the end padding keeps the clear control clear of the text.
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             textAlignment = View.TEXT_ALIGNMENT_VIEW_START
@@ -97,7 +95,6 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
         clear.apply {
             text = "✕"
             textSize = 18f * UiScale.factor
-            setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
             contentDescription = context.getString(R.string.search_clear)
             visibility = GONE
@@ -108,7 +105,7 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
         fieldBox.addView(field)
         fieldBox.addView(clear)
         bar.addView(fieldBox)
-        val more = android.widget.ImageView(context).apply {
+        more = android.widget.ImageView(context).apply {
             setImageResource(R.drawable.ic_more)
             contentDescription = context.getString(R.string.search_more_options)
             setPadding(dpi(12f), dpi(14f), dpi(12f), dpi(14f))
@@ -117,6 +114,19 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
         }
         bar.addView(more)
         addView(bar)
+        applyTheme(ThemeManager.current)
+    }
+
+    /** Task 007 B: scrim, field, clear control and menu icon follow the theme (live); the result rows re-read it when re-bound. */
+    fun applyTheme(t: Theme) {
+        setBackgroundColor(t.colors.scrimPanel)
+        field.setHintTextColor(t.colors.textSecondary)
+        field.setTextColor(t.colors.textPrimary)
+        field.typeface = ThemeKit.typeface(context, t.type.body)
+        field.background = ThemeKit.rounded(t.colors.field, context.dp(t.shapes.fieldDp))
+        clear.setTextColor(t.colors.textPrimary)
+        ThemeKit.tintIcon(more, t.colors.homeText)
+        (results.adapter as? SearchAdapter)?.applyTheme()
     }
 
     fun applyInsets(left: Int, right: Int, top: Int, bottomBars: Int, imeBottom: Int) {

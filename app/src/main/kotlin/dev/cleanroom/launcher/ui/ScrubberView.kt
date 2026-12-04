@@ -14,6 +14,9 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.animation.DecelerateInterpolator
 import dev.cleanroom.launcher.R
+import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.ThemeKit
+import dev.cleanroom.launcher.theme.ThemeManager
 import dev.cleanroom.launcher.list.StripItem
 import kotlin.math.PI
 import kotlin.math.abs
@@ -106,8 +109,8 @@ class ScrubberView(context: Context) : View(context) {
     private val restOffset = context.dp(18f)
     private val gap = context.dp(4f)
     private val reach = 3.5f
-    private val regular: Typeface = Typeface.DEFAULT
-    private val bold: Typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    private var regular: Typeface = ThemeKit.typeface(context, ThemeManager.current.type.body)
+    private var bold: Typeface = ThemeKit.typeface(context, ThemeManager.current.type.bold)
 
     private var touching = false
     private var selected = 0
@@ -116,18 +119,23 @@ class ScrubberView(context: Context) : View(context) {
     private var lastTick = 0L
     private val animator = ValueAnimator()
 
-    private val accent = context.getColor(R.color.accent)
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textAlign = Paint.Align.CENTER
-        setShadowLayer(context.dp(3f), 0f, context.dp(1f), 0xCC000000.toInt())
-    }
-    private val bubblePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent; setShadowLayer(context.dp(6f), 0f, context.dp(2f), 0x66000000) }
-    private val bubbleText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.BLACK; textAlign = Paint.Align.CENTER; textSize = context.dp(32f)
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    private var th: Theme = ThemeManager.current
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+    private val bubblePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val bubbleText = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = context.dp(32f) }
+
+    /** Task 007 B: letters, shadow, bubble and fonts from [t] (live). */
+    fun applyTheme(t: Theme) {
+        th = t
+        regular = ThemeKit.typeface(context, t.type.body); bold = ThemeKit.typeface(context, t.type.bold)
+        paint.setShadowLayer(context.dp(3f), 0f, context.dp(1f), t.colors.homeShadow)
+        bubblePaint.color = t.colors.homeAccent; bubblePaint.setShadowLayer(context.dp(6f), 0f, context.dp(2f), t.colors.bubbleShadow)
+        bubbleText.color = t.colors.bubbleText; bubbleText.typeface = bold
+        invalidate()
     }
 
     init {
+        applyTheme(th)
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         setLayerType(LAYER_TYPE_NONE, null)
     }
@@ -376,12 +384,12 @@ class ScrubberView(context: Context) : View(context) {
             paint.textSize = restSizePx * scale * (if (items[i] === StripItem.Favourites || items[i] === StripItem.Actions) 0.85f else 1f)
             paint.typeface = if (isSel || isHigh) bold else regular
             val base = when {
-                isSel -> Color.WHITE
-                isHigh -> accent
-                else -> 0x99FFFFFF.toInt()
+                isSel -> th.colors.stripTextActive
+                isHigh -> th.colors.homeAccent
+                else -> th.colors.stripText
             }
             val a = (Color.alpha(base) * vis).toInt()
-            paint.color = (base and 0x00FFFFFF) or (a shl 24)
+            paint.color = (base and 0x00FFFFFF) or (a shl 24) // theme-ok: bit mask that sets the alpha byte of a theme colour
             c.drawText(glyph(items[i]), x, cy + paint.textSize * 0.35f, paint)
         }
         if (ta > 0.01f) {

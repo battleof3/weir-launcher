@@ -6,6 +6,8 @@ import android.view.View
 import dev.cleanroom.launcher.Intents
 import dev.cleanroom.launcher.LauncherApp
 import dev.cleanroom.launcher.R
+import dev.cleanroom.launcher.theme.ThemeKit
+import dev.cleanroom.launcher.theme.ThemeManager
 import dev.cleanroom.launcher.ui.HomeDialogs
 
 /**
@@ -14,24 +16,25 @@ import dev.cleanroom.launcher.ui.HomeDialogs
  * closes it (task 005 C4).
  */
 object WeatherUi {
-    fun onTap(activity: Activity, from: View) {
+    fun onTap(activity: Activity, from: View, say: (Int) -> Unit) {
         val info = (activity.application as LauncherApp).weather.info() ?: return
         val time = android.text.format.DateFormat.getTimeFormat(activity).format(java.util.Date(info.fetchedAt))
         val credit = activity.getString(if (info.source == WeatherSource.MET_NORWAY) R.string.weather_credit_met else R.string.weather_credit_om)
         val dp = activity.resources.displayMetrics.density
+        val th = ThemeManager.current
         val body = android.widget.LinearLayout(activity).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding((24 * dp).toInt(), (8 * dp).toInt(), (24 * dp).toInt(), 0)
-            addView(android.widget.TextView(activity).apply { text = activity.getString(if (info.old) R.string.weather_card_updated_old else R.string.weather_card_updated, time); textSize = 16f })
+            addView(android.widget.TextView(activity).apply { text = activity.getString(if (info.old) R.string.weather_card_updated_old else R.string.weather_card_updated, time); textSize = 16f; setTextColor(th.colors.textPrimary); typeface = ThemeKit.typeface(activity, th.type.body) })
             // The credit is a link to the source's site (answer 008 W3); opening it is the browser's request, not ours.
             addView(android.widget.TextView(activity).apply {
                 text = credit; textSize = 16f
                 paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
-                setTextColor(0xFF8AB4F8.toInt())
+                tag = ThemeKit.LINK_TAG; setTextColor(th.colors.link); typeface = ThemeKit.typeface(activity, th.type.body)
                 minHeight = (48 * dp).toInt(); gravity = android.view.Gravity.CENTER_VERTICAL or android.view.Gravity.START
                 isClickable = true
                 contentDescription = credit + ", " + activity.getString(R.string.weather_link_note)
-                setOnClickListener { WeatherLinks.open(activity, WeatherLinks.siteOf(info.source)) }
+                setOnClickListener { WeatherLinks.open(activity, WeatherLinks.siteOf(info.source), say) }
             })
         }
         val d = AlertDialog.Builder(activity)
@@ -44,6 +47,7 @@ object WeatherUi {
             }
             .setNegativeButton(R.string.weather_card_close, null)
             .create()
-        HomeDialogs.track(d).show()
+        d.show()
+        HomeDialogs.track(HomeDialogs.styled(d))
     }
 }

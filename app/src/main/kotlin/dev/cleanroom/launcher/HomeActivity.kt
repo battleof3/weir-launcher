@@ -77,6 +77,8 @@ import dev.cleanroom.launcher.ui.ReorderPanel
 import dev.cleanroom.launcher.ui.RootLayout
 import dev.cleanroom.launcher.ui.RowCallbacks
 import dev.cleanroom.launcher.ui.ScrubberView
+import dev.cleanroom.launcher.theme.ThemeKit
+import dev.cleanroom.launcher.theme.ThemeManager
 import dev.cleanroom.launcher.ui.SearchAdapter
 import dev.cleanroom.launcher.ui.SearchPanel
 import dev.cleanroom.launcher.ui.SheetActions
@@ -172,6 +174,11 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private lateinit var dot: DotController
     private lateinit var notifPanel: NotificationPanel
     private lateinit var notifHint: LinearLayout
+    private val notifHintText by lazy { TextView(this) }
+    private val notifHintOn by lazy { Button(this, null, android.R.attr.borderlessButtonStyle) }
+    private val notifHintOff by lazy { Button(this, null, android.R.attr.borderlessButtonStyle) }
+    /** The theme the views were last set from (task 007 B): the first value of the theme flow is skipped when it is this one. */
+    private var appliedTheme: dev.cleanroom.launcher.theme.Theme = ThemeManager.current
     private var previewMap: Map<AppId, PreviewInfo> = emptyMap()
     private var firstRunSession = false
     private var favPadAnim: ValueAnimator? = null
@@ -308,6 +315,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         })
 
         lifecycleScope.launch { app.settings.state.filterNotNull().collect { settingsLoaded = true; applySettings(it) } }
+        // Task 007 B: a theme change (the setting, the system's light/dark mode, the wallpaper colours) applies at once, without recreating Home.
+        lifecycleScope.launch { app.themes.theme.collect { if (it !== appliedTheme) applyTheme(it) } }
         lifecycleScope.launch { app.favourites.state.filterNotNull().collect { storedFavs = it; favsLoaded = true; refreshFavourites(); checkReady() } }
         lifecycleScope.launch { app.repo.quickFavourites.filterNotNull().collect { Perf.once("quickLoaded"); quick = it; refreshFavourites(); checkReady() } }
         lifecycleScope.launch { app.repo.entries.filterNotNull().collect { onEntriesPublished(it) } }
@@ -340,6 +349,52 @@ class HomeActivity : ComponentActivity(), SearchHost {
         lifecycleScope.launch { app.notifications.revision.collect { notifPanel.refresh() } }
         // Home waits for the first look at the shade (within the grace time), so previews are there from the first frame.
         lifecycleScope.launch { app.notifications.synced.collect { if (it) { snapshotSeen = true; updateScrubberVisibility() } } }
+    }
+
+    private fun topFade(t: dev.cleanroom.launcher.theme.Theme) = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+        intArrayOf(dev.cleanroom.launcher.theme.Contrast.withAlpha(t.colors.homeVeil, 0x73), dev.cleanroom.launcher.theme.Contrast.withAlpha(t.colors.homeVeil, 0)))
+
+    /** The hint under the favourites (a plain text view over the wallpaper). */
+    private fun applyHomeText(t: dev.cleanroom.launcher.theme.Theme) {
+        hint.setTextColor(t.colors.homeText)
+        hint.setShadowLayer(dp(4f), 0f, dp(1f), t.colors.homeShadow)
+        hint.typeface = ThemeKit.typeface(this, t.type.body)
+    }
+
+    private fun styleNotifHint(t: dev.cleanroom.launcher.theme.Theme) {
+        notifHint.background = ThemeKit.rounded(t.colors.hintCard, dp(t.shapes.hintDp))
+        notifHintText.setTextColor(t.colors.textPrimary); notifHintText.typeface = ThemeKit.typeface(this, t.type.body)
+        notifHintOn.setTextColor(t.colors.accent); notifHintOn.typeface = ThemeKit.typeface(this, t.type.medium)
+        notifHintOff.setTextColor(t.colors.textPrimary); notifHintOff.typeface = ThemeKit.typeface(this, t.type.medium)
+    }
+
+    /**
+     * Task 007 B3: the theme changed. Every surface re-reads it, open ones included; nothing is recreated and no layout geometry
+     * changes (the shown frame goes straight from the old look to the new one). The bars' icons stay as they are (over the wallpaper).
+     */
+    private fun applyTheme(t: dev.cleanroom.launcher.theme.Theme) {
+        appliedTheme = t
+        applyHomeText(t)
+        styleNotifHint(t)
+        topScrim.background = topFade(t)
+        homeScrim.applyTheme(t)
+        listLayer.setBackgroundColor(t.colors.scrimList)
+        listSkeleton.applyTheme(t)
+        scrubber.applyTheme(t)
+        topArea.applyTheme(t)
+        media.applyTheme(t)
+        for (rv in arrayOf<RecyclerView>(favs, listRv)) {
+            for (i in 0 until rv.childCount) (rv.getChildAt(i) as? dev.cleanroom.launcher.ui.AppRowView)?.applyTheme(t)
+            rv.recycledViewPool.clear()
+        }
+        searchPanel.applyTheme(t)
+        notifPanel.applyTheme(t)
+        agendaSheet.applyTheme(t)
+        reorderPanel.applyTheme(t)
+        dot.applyTheme(t)
+        snack.applyTheme(t)
+        dev.cleanroom.launcher.ui.OptionsSheet.applyTheme(t)
+        dev.cleanroom.launcher.ui.HomeDialogs.applyTheme(t)
     }
 
     private fun loadCachedStrip() {
@@ -380,8 +435,6 @@ class HomeActivity : ComponentActivity(), SearchHost {
         hint = TextView(this).apply {
             setText(R.string.favourites_hint)
             textSize = 16f
-            setTextColor(Color.WHITE)
-            setShadowLayer(dp(4f), 0f, dp(1f), 0xCC000000.toInt())
             visibility = View.GONE
             setOnClickListener { openListAt(1) } // design choice: tapping the hint opens the app list
         }
@@ -390,7 +443,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             launch = { i, from -> startTopIntent(i, from) }
             onLongPress = { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); startActivity(Intents.settings(this@HomeActivity)) }
             onContentChanged = { layoutFavs(animate = homeLayer.isShown && revealedOnce) }
-            onWeatherTap = { v -> dev.cleanroom.launcher.weather.WeatherUi.onTap(this@HomeActivity, v) }
+            onWeatherTap = { v -> dev.cleanroom.launcher.weather.WeatherUi.onTap(this@HomeActivity, v) { toast(it) } }
             onAgendaEventTap = { e, v -> dev.cleanroom.launcher.agenda.AgendaActions.openEvent(agendaHost, e, v) }
             onAgendaAreaTap = { openAgenda() }
         }
@@ -410,7 +463,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         homeLayer.viewTreeObserver.addOnPreDrawListener { updateScrim(); placeMediaSlot(); true }
         favs.viewTreeObserver.addOnGlobalLayoutListener { syncStack() }
         topScrim = View(this).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x73000000, 0x00000000))
+            background = topFade(ThemeManager.current)
             isClickable = false
         }
         root.addView(topScrim, FrameLayout.LayoutParams(-1, dpi(48f), Gravity.TOP))
@@ -453,7 +506,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             /** While the list is only being drawn once invisibly (warm-up), touches pass through to Home behind it (round 8). */
             override fun dispatchTouchEvent(ev: MotionEvent): Boolean = if (warming) false else super.dispatchTouchEvent(ev)
         }.apply {
-            setBackgroundColor(getColor(R.color.scrim_list))
+            setBackgroundColor(ThemeManager.current.colors.scrimList)
             isClickable = true
             visibility = View.INVISIBLE // laid out from the start so the first jump is exact
             addView(listRv, FrameLayout.LayoutParams(-1, -1))
@@ -523,12 +576,11 @@ class HomeActivity : ComponentActivity(), SearchHost {
             orientation = LinearLayout.HORIZONTAL; isClickable = true // touches on the card never reach a row behind it
             gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
-            background = GradientDrawable().apply { setColor(0xE6262B32.toInt()); cornerRadius = dp(16f) }
             setPaddingRelative(dpi(16f), dpi(4f), dpi(4f), dpi(4f))
-            addView(TextView(context).apply { setText(R.string.notif_hint_text); setTextColor(Color.WHITE); textSize = 14f },
+            addView(notifHintText.apply { setText(R.string.notif_hint_text); textSize = 14f },
                 LinearLayout.LayoutParams(0, -2, 1f))
-            addView(Button(context, null, android.R.attr.borderlessButtonStyle).apply {
-                setText(R.string.notif_hint_turn_on); setTextColor(getColor(R.color.accent)); minWidth = 0; minimumWidth = 0
+            addView(notifHintOn.apply {
+                setText(R.string.notif_hint_turn_on); minWidth = 0; minimumWidth = 0
                 setOnClickListener {
                     app.settings.notifHintDone = true; updateHint()
                     if (NotificationAccess.isGranted(this@HomeActivity)) { // already allowed: just switch on, no dialog (answer 10)
@@ -538,16 +590,20 @@ class HomeActivity : ComponentActivity(), SearchHost {
                     startActivity(Intents.settings(this@HomeActivity).putExtra(Intents.EXTRA_NOTIF_FLOW, true))
                 }
             }, LinearLayout.LayoutParams(-2, dpi(48f)))
-            addView(Button(context, null, android.R.attr.borderlessButtonStyle).apply {
+            addView(notifHintOff.apply {
                 text = "\u2715"; contentDescription = getString(R.string.notif_hint_dismiss)
-                setTextColor(Color.WHITE); minWidth = 0; minimumWidth = 0
+                minWidth = 0; minimumWidth = 0
                 setOnClickListener { app.settings.notifHintDone = true; updateHint() }
             }, LinearLayout.LayoutParams(dpi(48f), dpi(48f)))
         }
+        styleNotifHint(ThemeManager.current)
         homeLayer.addView(notifHint, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
         notifHint.addOnLayoutChangeListener { _, _, t, _, b, _, ot, _, ob -> if (b - t != ob - ot && notifHint.visibility == View.VISIBLE) layoutFavs() }
 
         snack = dev.cleanroom.launcher.ui.HomeSnack(this)
+        notifPanel.onMessage = { snack.show(it) }
+        searchCtl.onMessage = { snack.show(it) }
+        applyHomeText(ThemeManager.current)
         root.addView(snack, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         root.enabled = { mode == Mode.HOME && !listShown && !reorderShown && ready && !dot.overlayOpen && !notifPanel.isOpen && !agendaSheet.isOpen }
         // A sideways drag that began on the strip's second edge goes to the rows underneath (QA r13/r14, see ScrubberView.forward).
@@ -1901,7 +1957,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             }
             .setNegativeButton(R.string.home_prompt_no, null)
             .setOnDismissListener { ignoreTouchUntil = android.os.SystemClock.uptimeMillis() + 400 }
-            .show()
+            .let { dev.cleanroom.launcher.ui.HomeDialogs.showThemed(it) }
     }
 
     /** After the first-run dialog closes, the dismiss tap must not reach Home (feedback 001, first run). */

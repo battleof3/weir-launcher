@@ -29,6 +29,26 @@ Every field has a KDoc comment in `Theme.kt` saying which surfaces read it. In s
 - **Effects** (`Effects`): `translucent` (sheets may be see-through; otherwise `sheetSolid`), `blurDp` (blur behind the
   launcher's dialogs on Android 12+ where cross-window blur is on; elsewhere the solid fallback), `elevationDp`.
 
+## Fields added for the surfaces (task 007 B, part 2)
+
+Default's value is the look the field replaced (build 6dfef8b); both test-theme variants differ clearly.
+
+| Field | Used by |
+|---|---|
+| `Palette.homeShadowLabel`, `homeShadowClock` | shadow under favourite labels / under clock, date, weather, agenda lines |
+| `homeAccent` | accent over the wallpaper and dark scrims: row sublines, section markers, strip highlight and bubble, search headers and hints, reorder flash |
+| `homePreviewTitle`, `homePreview`, `homePlaceholder` | notification preview lines under a favourite; icon placeholder disc |
+| `indicatorFill`, `indicatorRing`, `indicatorStroke` | the swipe indicator on rows |
+| `stripTextActive`, `bubbleText`, `bubbleShadow` | the letter under the finger, the bubble's letter and shadow |
+| `scrimAgenda`, `scrimNotifications` | dim behind the agenda sheet / behind the panel's card |
+| `textHint`, `textBody` | reply field hint; body text of panel cards |
+| `pickerBackground`, `tile`, `tileSelected`, `dotHalo`, `buttonFill` | action picker screen; icon chooser tiles and picker field; halo glow; filled buttons (null = the platform look) |
+| `Typography.light` | the weather number while its value is stale |
+| `Shapes.hintDp`, `mediaDp`, `tipDp`, `pickerFieldDp`, `barDp` | hint card and dot messages; media card; picker tip; picker field; skeleton bars |
+
+`ThemeKit.LINK_TAG` marks a text view as a link: dialogs restyled by `ThemeKit.style` give it `Palette.link`.
+Surfaces expose `applyTheme(t)`; `HomeActivity` calls them all when the theme flow emits (rows re-read the theme when bound).
+
 ## Variants and wallpaper colors
 
 A `ThemeSpec.resolve(dark, wallpaper)` gives the `Theme` for the system's light or dark mode and the wallpaper colors the

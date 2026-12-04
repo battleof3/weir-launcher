@@ -82,6 +82,48 @@ data class Palette(
     val switchThumbOff: Int?,
     val switchTrackOff: Int?,
 
+    /** Shadow under the favourites' labels (row labels, hint) over the wallpaper. */
+    val homeShadowLabel: Int,
+    /** Accent over the wallpaper and the dark scrims (list, search results, reorder, strip highlight, row sublines); [accent] is for surfaces. */
+    val homeAccent: Int,
+    /** Shadow under the clock, date, weather and agenda lines. */
+    val homeShadowClock: Int,
+    /** Title line of a notification preview under a favourite. */
+    val homePreviewTitle: Int,
+    /** Text line of a notification preview under a favourite. */
+    val homePreview: Int,
+    /** Placeholder disc of a favourite's icon while it loads, and the pressed row highlight. */
+    val homePlaceholder: Int,
+    /** The swipe indicator on rows: disc before the commit point (it turns [accent] after it). */
+    val indicatorFill: Int,
+    /** Ring of the swipe indicator before the commit point. */
+    val indicatorRing: Int,
+    /** Symbol of the swipe indicator before the commit point (it turns [onAccent] after it). */
+    val indicatorStroke: Int,
+    /** The letter under the finger on the strip. */
+    val stripTextActive: Int,
+    /** The letter inside the strip's indicator bubble (the bubble itself is [accent]). */
+    val bubbleText: Int,
+    val bubbleShadow: Int,
+    /** Dim behind the agenda sheet. */
+    val scrimAgenda: Int,
+    /** Dim behind the notification panel's cards. */
+    val scrimNotifications: Int,
+    /** Hints in input fields inside notification cards; placeholder text. */
+    val textHint: Int,
+    /** Body text of notification cards. */
+    val textBody: Int,
+    /** The action picker's screen (a little deeper than [background]). */
+    val pickerBackground: Int,
+    /** Choice tiles (dot icon chooser) and the picker's search field when selected. */
+    val tile: Int,
+    val tileSelected: Int,
+    /** The glow of the dot button's halo effects. */
+    val dotHalo: Int,
+
+    /** Fill of plain (filled) buttons such as the reorder screen's Done; null = the platform's own button look (Default). */
+    val buttonFill: Int?,
+
     // ---- the dot button
     val dotDisc: Int,
     val dotRing: Int,
@@ -108,6 +150,8 @@ data class Typography(
     val body: FontSpec,
     /** Bold text (titles of cards, the time of an agenda line). */
     val bold: FontSpec,
+    /** The weather badge's number while its data is stale. */
+    val light: FontSpec,
     val clockSp: Float,
     val dateSp: Float,
     val weatherSp: Float,
@@ -137,6 +181,16 @@ data class Shapes(
     val smallDp: Float,
     /** Artwork of the media card. */
     val artDp: Float,
+    /** Home hint card and the dot button's messages. */
+    val hintDp: Float,
+    /** The media card (at its normal height; it scales with the card). */
+    val mediaDp: Float,
+    /** Tip box in the action picker. */
+    val tipDp: Float,
+    /** The action picker's search field. */
+    val pickerFieldDp: Float,
+    /** Label bars of the list skeleton. */
+    val barDp: Float,
     /** The shape behind the dot button, and for ROUNDED_SQUARE its corner radius as a share of the button's size. */
     val dot: DotShapeKind,
     val dotCornerFraction: Float = 0f,

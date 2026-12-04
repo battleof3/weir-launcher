@@ -2,6 +2,8 @@ package dev.cleanroom.launcher.ui
 
 import android.app.AlertDialog
 import android.app.Dialog
+import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.ThemeKit
 import java.util.Collections
 import java.util.WeakHashMap
 
@@ -15,6 +17,8 @@ import java.util.WeakHashMap
  */
 object HomeDialogs {
     private val open: MutableSet<Dialog> = Collections.newSetFromMap(WeakHashMap())
+    /** Every launcher dialog shown from Home, styled with the theme (task 007 B): restyled when the theme changes while it is open. */
+    private val themed: MutableSet<AlertDialog> = Collections.newSetFromMap(WeakHashMap())
     @Volatile var epoch = 0
         private set
 
@@ -22,6 +26,15 @@ object HomeDialogs {
         open.add(d)
         return d
     }
+
+    /** Shows [b] styled with the current theme, remembered for live theme changes (not registered for Home presses). */
+    fun showThemed(b: AlertDialog.Builder): AlertDialog = styled(b.show())
+
+    /** Styles an already shown dialog with the current theme and remembers it for live changes. */
+    fun styled(d: AlertDialog): AlertDialog { ThemeKit.style(d); themed.add(d); return d }
+
+    /** A theme change: open launcher dialogs get the new look at once. */
+    fun applyTheme(t: Theme) { for (d in themed.toList()) if (d.isShowing) ThemeKit.style(d, t) }
 
     fun dismissAll() {
         epoch++
@@ -33,4 +46,4 @@ object HomeDialogs {
 }
 
 /** Shows the dialog and registers it with [HomeDialogs]. */
-fun AlertDialog.Builder.showOnHome(): AlertDialog = HomeDialogs.track(show())
+fun AlertDialog.Builder.showOnHome(): AlertDialog = HomeDialogs.track(HomeDialogs.showThemed(this))

@@ -2,8 +2,9 @@ package dev.cleanroom.launcher.dot
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
+import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.ThemeKit
+import dev.cleanroom.launcher.theme.ThemeManager
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -17,21 +18,27 @@ import dev.cleanroom.launcher.ui.dpi
 /** A short message above the button's corner, with an optional action (for example "Open settings"). It never blocks touches elsewhere. */
 @SuppressLint("ViewConstructor")
 class DotSnack(context: Context) : LinearLayout(context) {
-    private val text = TextView(context).apply { textSize = 14f; setTextColor(Color.WHITE); textDirection = View.TEXT_DIRECTION_LOCALE }
+    private val text = TextView(context).apply { textSize = 14f; textDirection = View.TEXT_DIRECTION_LOCALE }
     private val action = Button(context, null, android.R.attr.borderlessButtonStyle).apply {
-        minWidth = 0; minimumWidth = 0; setTextColor(context.getColor(dev.cleanroom.launcher.R.color.accent))
+        minWidth = 0; minimumWidth = 0
     }
     private val hide = Runnable { animate().alpha(0f).setDuration(150).withEndAction { visibility = View.GONE }.start() }
 
     init {
         orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
         visibility = View.GONE
-        background = GradientDrawable().apply { setColor(0xF2262B32.toInt()); cornerRadius = context.dp(16f) }
         setPaddingRelative(dpi(16f), dpi(4f), dpi(8f), dpi(4f))
-        elevation = dp(8f)
+        applyTheme(ThemeManager.current)
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         addView(text, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         addView(action, LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpi(48f)))
+    }
+
+    fun applyTheme(t: Theme) {
+        text.setTextColor(t.colors.textPrimary); text.typeface = ThemeKit.typeface(context, t.type.body)
+        action.setTextColor(t.colors.accent); action.typeface = ThemeKit.typeface(context, t.type.medium)
+        background = ThemeKit.rounded(t.colors.card, dp(t.shapes.hintDp))
+        elevation = dp(t.effects.elevationDp)
     }
 
     fun setInsets(bottom: Int, left: Int, right: Int) {

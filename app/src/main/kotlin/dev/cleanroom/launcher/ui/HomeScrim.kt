@@ -6,6 +6,8 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
 import android.view.View
+import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.ThemeManager
 
 /**
  * Round 8: a soft black veil behind Home's top zone (status bar, top area, favourites) so white text stays legible on a
@@ -19,6 +21,9 @@ class HomeScrim(context: Context) : View(context) {
     var contentBottom = 0
         set(v) { if (field != v) { field = v; rebuild(); invalidate() } }
     private val paint = Paint()
+    private var veil = ThemeManager.current.colors.homeVeil and 0xFFFFFF
+
+    fun applyTheme(t: Theme) { veil = t.colors.homeVeil and 0xFFFFFF; rebuild(); invalidate() }
     private val fade = context.dp(FADE_DP)
 
     init { isClickable = false; importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
@@ -28,8 +33,8 @@ class HomeScrim(context: Context) : View(context) {
     private fun rebuild() {
         val end = (contentBottom + fade).coerceIn(1f, height.toFloat().coerceAtLeast(1f))
         val solidTo = (contentBottom.toFloat() / end).coerceIn(0f, 1f)
-        val c = strength shl 24
-        paint.shader = LinearGradient(0f, 0f, 0f, end, intArrayOf(c, c, 0), floatArrayOf(0f, solidTo, 1f), Shader.TileMode.CLAMP)
+        val c = (strength shl 24) or veil
+        paint.shader = LinearGradient(0f, 0f, 0f, end, intArrayOf(c, c, veil), floatArrayOf(0f, solidTo, 1f), Shader.TileMode.CLAMP)
     }
 
     override fun onDraw(canvas: Canvas) {
