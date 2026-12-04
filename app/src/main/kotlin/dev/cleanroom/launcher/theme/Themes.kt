@@ -1,0 +1,187 @@
+package dev.cleanroom.launcher.theme
+
+import dev.cleanroom.launcher.R
+
+/**
+ * The built-in themes (task 007 B3). [DEFAULT] is the launcher's look as it was before the theme engine (build 6dfef8b):
+ * one dark style in both system modes, no wallpaper colours. [TEST] (debug builds only) differs in every value and uses
+ * both the light/dark variants and the wallpaper colours, so anything that does not follow the theme stands out.
+ *
+ * How to add a theme: docs/THEMES.md.
+ */
+object Themes {
+    const val DEFAULT_ID = "default"
+    const val TEST_ID = "test"
+
+    // ------------------------------------------------------------------ Default: today's look
+
+    private val defaultPalette = Palette(
+        background = 0xFF1F2328.toInt(),
+        sheet = 0xFF1F2328.toInt(),
+        sheetSolid = 0xFF1F2328.toInt(),
+        surface = 0xFF262B32.toInt(),
+        card = 0xF2262B32.toInt(),
+        hintCard = 0xE6262B32.toInt(),
+        field = 0xFF2C3238.toInt(),
+        iconPlaceholder = 0xFF1F2D3D.toInt(),
+        textPrimary = 0xFFFFFFFF.toInt(),
+        textSecondary = 0xB3FFFFFF.toInt(),
+        textDisabled = 0x73FFFFFF,
+        accent = 0xFF5CD6C0.toInt(),
+        onAccent = 0xFF10151A.toInt(),
+        link = 0xFF8AB4F8.toInt(),
+        divider = 0x1FFFFFFF,
+        homeText = 0xFFFFFFFF.toInt(),
+        homeTextSecondary = 0xB3FFFFFF.toInt(),
+        homeShadow = 0xCC000000.toInt(),
+        homeVeil = 0xFF000000.toInt(),
+        stripText = 0x99FFFFFF.toInt(),
+        scrimList = 0x99000000.toInt(),
+        scrimPanel = 0xCC000000.toInt(),
+        scrimSheet = 0x80000000.toInt(),
+        ripple = 0x33FFFFFF,
+        rippleSubtle = 0x24FFFFFF,
+        rippleStrong = 0x44FFFFFF,
+        handle = 0x55FFFFFF,
+        switchThumbOn = null, switchTrackOn = null, switchThumbOff = null, switchTrackOff = null,
+        dotDisc = 0xEB262B33.toInt(),
+        dotRing = 0x40FFFFFF,
+        dotSymbol = 0xFFFFFFFF.toInt(),
+    )
+
+    private val defaultType = Typography(
+        clock = FontSpec("sans-serif-medium"),
+        medium = FontSpec("sans-serif-medium"),
+        body = FontSpec("sans-serif"),
+        bold = FontSpec("sans-serif", weight = 700),
+        clockSp = 76f, dateSp = 19f, weatherSp = 30f,
+        titleSp = 28f, rowSp = 17f, secondarySp = 14f, captionSp = 13f,
+    )
+
+    private val defaultShapes = Shapes(
+        sheetDp = 20f, cardDp = 20f, buttonDp = 20f, fieldDp = 28f, smallDp = 2f, artDp = 8f,
+        dot = DotShapeKind.CIRCLE,
+    )
+
+    private val defaultTheme = Theme(DEFAULT_ID, true, defaultPalette, defaultType, defaultShapes,
+        Effects(translucent = false, blurDp = 0f, elevationDp = 8f))
+
+    val DEFAULT = ThemeSpec(DEFAULT_ID, R.string.theme_default, debugOnly = false, followsDarkMode = false, usesWallpaper = false) { _, _ -> defaultTheme }
+
+    // ------------------------------------------------------------------ Test theme (debug builds): different in every value
+
+    private fun testTheme(dark: Boolean, wp: WallpaperTones?): Theme {
+        val base = if (dark) Palette(
+            background = 0xFF1B1030.toInt(),
+            sheet = 0xD92A1A47.toInt(),
+            sheetSolid = 0xFF2A1A47.toInt(),
+            surface = 0xFF38245E.toInt(),
+            card = 0xE62A1A47.toInt(),
+            hintCard = 0xD938245E.toInt(),
+            field = 0xFF432B6E.toInt(),
+            iconPlaceholder = 0xFF5A3D8A.toInt(),
+            textPrimary = 0xFFFFF0C8.toInt(),
+            textSecondary = 0xD9FFE2A0.toInt(),
+            textDisabled = 0x80FFF0C8.toInt(),
+            accent = 0xFFFFB86B.toInt(),
+            onAccent = 0xFF2A1A47.toInt(),
+            link = 0xFF9AD0FF.toInt(),
+            divider = 0x40FFB86B,
+            homeText = 0xFFFFF0C8.toInt(),
+            homeTextSecondary = 0xE6FFE2A0.toInt(),
+            homeShadow = 0xE62A0A40.toInt(),
+            homeVeil = 0xFF2A0A40.toInt(),
+            stripText = 0xCCFFE2A0.toInt(),
+            scrimList = 0xB32A0A40.toInt(),
+            scrimPanel = 0xD92A0A40.toInt(),
+            scrimSheet = 0x992A0A40.toInt(),
+            ripple = 0x55FFB86B,
+            rippleSubtle = 0x33FFB86B,
+            rippleStrong = 0x77FFB86B,
+            handle = 0x99FFB86B.toInt(),
+            switchThumbOn = 0xFFFFB86B.toInt(), switchTrackOn = 0x99FFB86B.toInt(),
+            switchThumbOff = 0xFFB9A6D9.toInt(), switchTrackOff = 0x66B9A6D9,
+            dotDisc = 0xE6FFB86B.toInt(),
+            dotRing = 0xFF2A1A47.toInt(),
+            dotSymbol = 0xFF2A1A47.toInt(),
+        ) else Palette(
+            background = 0xFFF6EFE2.toInt(),
+            sheet = 0xE6FFF8EC.toInt(),
+            sheetSolid = 0xFFFFF8EC.toInt(),
+            surface = 0xFFEDE1CC.toInt(),
+            card = 0xF0FFF8EC.toInt(),
+            hintCard = 0xF2EDE1CC.toInt(),
+            field = 0xFFE5D7BE.toInt(),
+            iconPlaceholder = 0xFFD9C7A6.toInt(),
+            textPrimary = 0xFF2A1E12.toInt(),
+            textSecondary = 0xE6553A1E.toInt(),
+            textDisabled = 0x802A1E12.toInt(),
+            accent = 0xFF9C3D00.toInt(),
+            onAccent = 0xFFFFF8EC.toInt(),
+            link = 0xFF1E4FB8.toInt(),
+            divider = 0x402A1E12,
+            homeText = 0xFFFFF3D6.toInt(),
+            homeTextSecondary = 0xE6FFE7B8.toInt(),
+            homeShadow = 0xF03B1F00.toInt(),
+            homeVeil = 0xFF3B1F00.toInt(),
+            stripText = 0xE6FFE7B8.toInt(),
+            scrimList = 0xB33B1F00.toInt(),
+            scrimPanel = 0xD93B1F00.toInt(),
+            scrimSheet = 0x803B1F00.toInt(),
+            ripple = 0x449C3D00,
+            rippleSubtle = 0x2A9C3D00,
+            rippleStrong = 0x669C3D00,
+            handle = 0x999C3D00.toInt(),
+            switchThumbOn = 0xFF9C3D00.toInt(), switchTrackOn = 0x889C3D00.toInt(),
+            switchThumbOff = 0xFF8A7A66.toInt(), switchTrackOff = 0x668A7A66,
+            dotDisc = 0xF0FFF8EC.toInt(),
+            dotRing = 0xFF9C3D00.toInt(),
+            dotSymbol = 0xFF9C3D00.toInt(),
+        )
+        // Task 007 B4: wallpaper colours tint the accent and the veil; the accent is moved until it reads on the sheet.
+        val p = if (wp == null) base.copy(accent = readableOnAll(base.accent, base)) else {
+            val accent = readableOnAll(Contrast.withAlpha(wp.primary, 0xFF), base)
+            base.copy(
+                accent = accent,
+                homeVeil = Contrast.blend(Contrast.withAlpha(wp.secondary ?: wp.primary, 0xFF), base.homeVeil, 0.6f),
+                dotRing = accent,
+            )
+        }
+        return Theme(TEST_ID, dark, p,
+            Typography(
+                clock = FontSpec("serif", weight = 700),
+                medium = FontSpec("serif", weight = 600),
+                body = FontSpec("serif"),
+                bold = FontSpec("serif", weight = 800),
+                clockSp = 64f, dateSp = 21f, weatherSp = 26f,
+                titleSp = 30f, rowSp = 18f, secondarySp = 15f, captionSp = 14f,
+            ),
+            Shapes(sheetDp = 36f, cardDp = 6f, buttonDp = 6f, fieldDp = 6f, smallDp = 0f, artDp = 20f,
+                dot = DotShapeKind.ROUNDED_SQUARE, dotCornerFraction = 0.22f),
+            Effects(translucent = true, blurDp = 24f, elevationDp = 14f),
+        )
+    }
+
+    /** [c] moved until it reads (4.5:1) on every surface of [p], translucent ones composited over black and over white. */
+    private fun readableOnAll(c: Int, p: Palette): Int {
+        val grounds = listOf(p.background, p.sheet, p.sheetSolid, p.surface, p.card, p.hintCard, p.field)
+            .flatMap { listOf(Contrast.over(it, Contrast.OPAQUE_BLACK), Contrast.over(it, Contrast.OPAQUE_WHITE)) }
+        var out = c
+        repeat(4) { for (g in grounds) out = Contrast.ensure(out, g) }
+        return out
+    }
+
+    val TEST = ThemeSpec(TEST_ID, R.string.theme_test, debugOnly = true, followsDarkMode = true, usesWallpaper = true, ::testTheme)
+
+    /** Every built-in theme (also the debug-only ones; [offered] filters by build type). */
+    val ALL = listOf(DEFAULT, TEST)
+
+    /** The themes settings offers in this build (release: Default only, 007 B3). */
+    fun offered(debug: Boolean) = ALL.filter { debug || !it.debugOnly }
+
+    /** The spec for a stored id; unknown ids and debug-only themes in a release build fall back to Default. */
+    fun byId(id: String?, debug: Boolean): ThemeSpec = offered(debug).firstOrNull { it.id == id } ?: DEFAULT
+
+    /** Default's resolved look, usable before anything is read (the first frames). */
+    val defaultResolved: Theme get() = defaultTheme
+}

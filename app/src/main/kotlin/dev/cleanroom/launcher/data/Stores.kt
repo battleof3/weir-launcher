@@ -245,6 +245,9 @@ data class Settings(
     // Task 006
     /** B1: slim media controls on Home while something plays (needs notification access). Default on. */
     val mediaOnHome: Boolean = true,
+    // Task 007
+    /** B3: the chosen theme ([dev.cleanroom.launcher.theme.Themes]); unknown or debug-only ids in a release build mean Default. */
+    val themeId: String = dev.cleanroom.launcher.theme.Themes.DEFAULT_ID,
 ) {
     companion object { const val TOP_HEIGHT_AUTO = -1 }
 }
@@ -305,6 +308,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         agendaRangeDays = AgendaRange.valid(int(K_AGENDA_RANGE, AgendaRange.DEFAULT)),
         calendars = CalendarChoices.decode(str(K_CALENDARS, null)),
         mediaOnHome = bool(K_MEDIA, true),
+        themeId = str(K_THEME, null) ?: dev.cleanroom.launcher.theme.Themes.DEFAULT_ID,
     )
 
     /** The size step, read straight from the prefs file: Home needs it to build its rows before the settings flow has delivered. */
@@ -354,6 +358,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
             .putInt(K_AGENDA_RANGE, n.agendaRangeDays)
             .putString(K_CALENDARS, n.calendars.encode())
             .putBoolean(K_MEDIA, n.mediaOnHome)
+            .putString(K_THEME, n.themeId)
             .apply()
     }
 
@@ -411,5 +416,6 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         const val K_AGENDA_RANGE = "agenda_range_days"
         const val K_CALENDARS = "calendars_shown"
         const val K_MEDIA = "media_on_home"
+        const val K_THEME = "theme"
     }
 }

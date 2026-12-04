@@ -30,6 +30,8 @@ class LauncherApp : Application() {
     private val io = Executors.newSingleThreadExecutor { Thread(it, "launcher-io") }.asCoroutineDispatcher()
 
     lateinit var settings: SettingsStore
+    /** Task 007 B: the current theme; every surface reads it. */
+    lateinit var themes: dev.cleanroom.launcher.theme.ThemeManager
     /** Width in px Home gives the top area (screen minus the side reserves); settings measures the snap point with it (QA r12 T14). */
     @Volatile var topAreaWidthPx = 0
     lateinit var favourites: FavouritesStore
@@ -51,6 +53,7 @@ class LauncherApp : Application() {
         Perf.once("appCreate")
         val db = Db(this)
         settings = SettingsStore(this, scope, io)
+        themes = dev.cleanroom.launcher.theme.ThemeManager(this, scope, settings.state)
         favourites = FavouritesStore(db, scope, io)
         usage = UsageStore(db, scope, io)
         normalizer = LabelNormalizer(if (Build.VERSION.SDK_INT >= 29) icuTransliterator() else null)

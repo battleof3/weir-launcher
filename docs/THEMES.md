@@ -1,0 +1,65 @@
+# Themes
+
+Task 007 B. The launcher's look is defined in one place, as a **theme**: a set of named values that every surface reads.
+Code: `app/src/main/kotlin/dev/cleanroom/launcher/theme/`.
+
+| File | What it holds |
+|---|---|
+| `Theme.kt` | The value types: `Theme` = `Palette` (colors) + `Typography` (fonts, text sizes) + `Shapes` (corner radii, the dot button's shape) + `Effects` (translucency, blur, elevation); `ThemeSpec` (a theme that resolves for light/dark mode and wallpaper colors). |
+| `Themes.kt` | The built-in themes: **Default** (the look of build 6dfef8b, the baseline) and the debug-only **test theme**. |
+| `ThemeManager.kt` | Holds the current theme (`ThemeManager.current`, `app.themes.theme` as a flow) and re-resolves it when the setting, the system's light/dark mode or (for themes that use them) the wallpaper colors change. |
+| `ThemeKit.kt` | Helpers surfaces use: typefaces, rounded/sheet backgrounds, ripples, control tints, styling the launcher's dialogs, window colors of opaque screens. |
+| `Contrast.kt` | Contrast ratios (WCAG 2 luminance) and color helpers used by themes and the contrast test. |
+
+## The values
+
+Every field has a KDoc comment in `Theme.kt` saying which surfaces read it. In short:
+
+- **Colors** (`Palette`): screens (`background`), sheets and dialogs (`sheet`, opaque fallback `sheetSolid`), raised surfaces
+  (`surface`), cards over the wallpaper (`card`, `hintCard`), fields, text (`textPrimary`, `textSecondary`, `textDisabled`),
+  `accent` / `onAccent`, `link`, `divider`; over the wallpaper: `homeText`, `homeTextSecondary`, `homeShadow`, `homeVeil`,
+  `stripText`, scrims (`scrimList`, `scrimPanel`, `scrimSheet`); controls (`ripple*`, `handle`, switch colors — null means
+  the platform's own); the dot button (`dotDisc`, `dotRing`, `dotSymbol`).
+- **Type** (`Typography`): `FontSpec`s for the clock, medium, body and bold text (a platform family name such as
+  `sans-serif-medium`, `serif`, `monospace`, a weight, or a bundled font resource), and text sizes in sp at size factor 1
+  (`clockSp`, `dateSp`, `weatherSp`, `titleSp`, `rowSp`, `secondarySp`, `captionSp`); surfaces still multiply by the size
+  step where they did before (task 004 B6).
+- **Shapes** (`Shapes`): corner radii in dp for sheets, cards, buttons and pills, fields, small marks, media artwork; the
+  dot button's shape (circle or rounded square with a corner share).
+- **Effects** (`Effects`): `translucent` (sheets may be see-through; otherwise `sheetSolid`), `blurDp` (blur behind the
+  launcher's dialogs on Android 12+ where cross-window blur is on; elsewhere the solid fallback), `elevationDp`.
+
+## Variants and wallpaper colors
+
+A `ThemeSpec.resolve(dark, wallpaper)` gives the `Theme` for the system's light or dark mode and the wallpaper colors the
+platform reports (`WallpaperColors`: primary, secondary, tertiary). `followsDarkMode` and `usesWallpaper` tell the manager
+what to listen to. Default ignores both (one dark style). The test theme uses both: a cream light variant and a deep
+purple dark variant, with the accent and the Home veil taken from the wallpaper (the accent is moved until it reads 4.5:1
+on every surface). No image of the wallpaper is read; only the platform's color summary.
+
+## Rules
+
+- **Nothing outside the theme spells out a color, a font family or a corner radius.** `NoHardcodedLookTest` (a unit test,
+  part of `gradle testDebugUnitTest`) fails the build when one appears in Kotlin outside `theme/` or in a resource outside
+  `values/colors.xml` / `values/themes.xml` (the window styles drawn before any code runs, holding Default's values).
+  A line may opt out with `// theme-ok: <reason>`; every exception is listed in DECISIONS ("Theme engine").
+- **Vector icons** are white masks tinted from the theme where they are used (`imageTintList`). Artwork keeps its own
+  colors: the weather symbols (`ic_wx_*`), the role icons (`ic_role_*`) and the app's own icon.
+- **Readable:** `ThemeContrastTest` checks every built-in theme, in both variants and with sample wallpaper colors, for
+  4.5:1 between body text, secondary text, the accent and links and every surface they sit on (translucent surfaces
+  composited over black and over white). Text over the wallpaper keeps the theme's shadow and veil.
+- **Fonts** are platform families or fonts bundled under `res/font` with an open license (recorded in CREDITS.md). Fonts are
+  never downloaded. None are bundled yet.
+
+## How to add a theme
+
+1. In `Themes.kt`, write a function `(dark: Boolean, wallpaper: WallpaperTones?) -> Theme` that fills every field of
+   `Palette`, `Typography`, `Shapes` and `Effects` (the compiler makes sure none is forgotten), and register it:
+   `val MINE = ThemeSpec("mine", R.string.theme_mine, debugOnly = false, followsDarkMode = ..., usesWallpaper = ..., ::mine)`.
+2. Add it to `Themes.ALL` and its name to `strings_007.xml`.
+3. Run `gradle testDebugUnitTest`: the contrast test checks it in both variants and with the sample wallpapers.
+4. Check it on the emulator: every surface listed in task 007 B2 (the test theme's screenshots in
+   `docs/screenshots/007/` show what to look at).
+
+A new field (a color a new surface needs) goes into `Theme.kt` with a KDoc line naming the surfaces, gets a value in every
+theme (Default's value = the look it replaces) and a line in this file.

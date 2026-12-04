@@ -1,0 +1,176 @@
+package dev.cleanroom.launcher.theme
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.os.Build
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.CheckedTextView
+import android.widget.CompoundButton
+import android.widget.EditText
+import android.widget.ImageView
+import android.widget.SeekBar
+import android.widget.Switch
+import android.widget.TextView
+import androidx.core.view.WindowCompat
+
+/**
+ * Task 007 B2: the building blocks surfaces use to draw from the theme. Every colour, font and corner radius a surface needs
+ * comes from a [Theme] through these helpers or straight from its fields; nothing else in the app spells one out.
+ */
+object ThemeKit {
+    private val faces = HashMap<FontSpec, Typeface>()
+
+    /** The typeface of [f] (cached). Platform families only for now; bundled fonts (B5) load through [Context]. */
+    fun typeface(c: Context?, f: FontSpec): Typeface = synchronized(faces) {
+        faces.getOrPut(f) {
+            val base = if (f.bundledRes != 0 && c != null) (try { c.resources.getFont(f.bundledRes) } catch (_: Exception) { null }) else null
+            val fam = base ?: Typeface.create(f.family, Typeface.NORMAL)
+            when {
+                f.weight == 400 && !f.italic -> fam
+                Build.VERSION.SDK_INT >= 28 -> Typeface.create(fam, f.weight, f.italic)
+                else -> Typeface.create(fam, (if (f.weight >= 600) Typeface.BOLD else 0) or (if (f.italic) Typeface.ITALIC else 0))
+            }
+        }
+    }
+
+    fun dp(c: Context, v: Float) = v * c.resources.displayMetrics.density
+
+    /** A filled rounded rectangle; [radiusPx] on all corners. */
+    fun rounded(color: Int, radiusPx: Float): GradientDrawable = GradientDrawable().apply { setColor(color); cornerRadius = radiusPx }
+
+    /** A filled shape with only the top corners rounded (bottom sheets). */
+    fun topRounded(color: Int, radiusPx: Float): GradientDrawable = GradientDrawable().apply {
+        setColor(color); cornerRadii = floatArrayOf(radiusPx, radiusPx, radiusPx, radiusPx, 0f, 0f, 0f, 0f)
+    }
+
+    fun oval(color: Int): GradientDrawable = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
+
+    /** Press feedback in the theme's ripple colour, bounded by the view (or by [maskRadiusPx] rounded corners). */
+    fun ripple(color: Int, maskRadiusPx: Float = 0f): RippleDrawable =
+        RippleDrawable(ColorStateList.valueOf(color), null, if (maskRadiusPx > 0f) rounded(OPAQUE_MASK, maskRadiusPx) else ColorDrawable(OPAQUE_MASK))
+
+    /** Round press feedback (icon buttons). */
+    fun rippleOval(color: Int): RippleDrawable = RippleDrawable(ColorStateList.valueOf(color), null, oval(OPAQUE_MASK))
+
+    /** Sheet colour honouring [Effects.translucent] (the solid fallback otherwise). */
+    fun sheetColor(t: Theme): Int = if (t.effects.translucent) t.colors.sheet else t.colors.sheetSolid
+
+    fun tintIcon(v: ImageView, color: Int) { v.imageTintList = ColorStateList.valueOf(color) }
+
+    /** Switch colours from the theme; a theme without them (Default) keeps the platform's own. */
+    fun tintSwitch(sw: Switch, t: Theme) {
+        val p = t.colors
+        if (p.switchThumbOn == null || p.switchTrackOn == null || p.switchThumbOff == null || p.switchTrackOff == null) {
+            sw.thumbTintList = null; sw.trackTintList = null; return
+        }
+        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        sw.thumbTintList = ColorStateList(states, intArrayOf(p.switchThumbOn, p.switchThumbOff))
+        sw.trackTintList = ColorStateList(states, intArrayOf(p.switchTrackOn, p.switchTrackOff))
+    }
+
+    /** Check boxes and radio buttons: the accent when the theme gives control colours. */
+    fun tintCompound(b: CompoundButton, t: Theme) {
+        b.setTextColor(t.colors.textPrimary)
+        b.buttonTintList = t.colors.switchThumbOn?.let { on ->
+            ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(on, t.colors.switchThumbOff ?: on))
+        }
+    }
+
+    fun tintSeek(s: SeekBar, t: Theme) {
+        val on = t.colors.switchThumbOn
+        s.thumbTintList = on?.let { ColorStateList.valueOf(it) }
+        s.progressTintList = on?.let { ColorStateList.valueOf(it) }
+        s.progressBackgroundTintList = t.colors.switchTrackOff?.let { ColorStateList.valueOf(it) }
+    }
+
+    fun styleField(e: EditText, t: Theme) {
+        e.setTextColor(t.colors.textPrimary)
+        e.setHintTextColor(t.colors.textSecondary)
+        e.typeface = typeface(e.context, t.type.body)
+        t.colors.switchThumbOn?.let { e.backgroundTintList = ColorStateList.valueOf(it) }
+    }
+
+    /** Applies the theme's body font to a text view (keeps its own size and style choices otherwise). */
+    fun body(v: TextView, t: Theme) { v.typeface = typeface(v.context, t.type.body) }
+
+    /**
+     * The launcher's own dialogs (settings dialogs, Home's dialogs) are platform AlertDialogs styled after [AlertDialog.show]:
+     * the window gets the theme's sheet with its corner radius (and blur where the theme asks and the device can), titles,
+     * messages and list rows the theme's text colours and font, buttons the accent. Call it right after show().
+     */
+    fun style(d: AlertDialog, t: Theme = ThemeManager.current) {
+        val w = d.window ?: return
+        val c = d.context
+        val blur = t.effects.blurDp > 0f && Build.VERSION.SDK_INT >= 31 &&
+            (c.getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled == true)
+        val bg = if (t.effects.translucent && blur) t.colors.sheet else t.colors.sheetSolid
+        w.setBackgroundDrawable(android.graphics.drawable.InsetDrawable(rounded(bg, dp(c, t.shapes.sheetDp)), dp(c, 16f).toInt()))
+        if (blur && Build.VERSION.SDK_INT >= 31) {
+            w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            w.attributes = w.attributes.apply { blurBehindRadius = dp(c, t.effects.blurDp).toInt() }
+        }
+        w.setDimAmount(((t.colors.scrimSheet ushr 24) and 0xFF) / 255f)
+        recolour(w.decorView, t)
+        for (which in intArrayOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL)) {
+            d.getButton(which)?.let { b -> b.setTextColor(t.colors.accent); b.typeface = typeface(c, t.type.medium); b.background = ripple(t.colors.ripple, dp(c, t.shapes.buttonDp)) }
+        }
+        // List rows of setItems/setSingleChoiceItems are created as the list lays out: recolour them as they appear.
+        d.listView?.let { lv ->
+            lv.setOnHierarchyChangeListener(object : ViewGroup.OnHierarchyChangeListener {
+                override fun onChildViewAdded(parent: View, child: View) = recolour(child, t)
+                override fun onChildViewRemoved(parent: View, child: View) {}
+            })
+            lv.selector = ripple(t.colors.ripple)
+        }
+    }
+
+    /** Text colours and fonts of a view tree (dialog contents built by the platform). Buttons are left to [style]. */
+    fun recolour(v: View, t: Theme) {
+        when (v) {
+            is Button -> Unit
+            is CheckedTextView -> {
+                v.setTextColor(t.colors.textPrimary); v.typeface = typeface(v.context, t.type.body)
+                t.colors.switchThumbOn?.let { v.checkMarkTintList = ColorStateList.valueOf(it) }
+            }
+            is CompoundButton -> tintCompound(v, t)
+            is EditText -> styleField(v, t)
+            is TextView -> { v.setTextColor(if (v.id == android.R.id.message) t.colors.textSecondary else t.colors.textPrimary); v.typeface = typeface(v.context, t.type.body) }
+            is SeekBar -> tintSeek(v, t)
+            is ViewGroup -> for (i in 0 until v.childCount) recolour(v.getChildAt(i), t)
+        }
+    }
+
+    /** Shows [b]'s dialog styled with the current theme. */
+    fun show(b: AlertDialog.Builder): AlertDialog = b.show().also { style(it) }
+
+    /** Opaque screens (settings, picker): window background and bar icon colours for the theme's light or dark variant. */
+    fun applyWindow(a: Activity, t: Theme) {
+        a.window.setBackgroundDrawable(ColorDrawable(t.colors.background))
+        val ctl = WindowCompat.getInsetsController(a.window, a.window.decorView)
+        ctl.isAppearanceLightStatusBars = !t.dark
+        ctl.isAppearanceLightNavigationBars = !t.dark
+    }
+
+    /** A mask colour for ripples: only its alpha matters (the ripple's own colour is the theme's). */
+    private const val OPAQUE_MASK = -1
+}
+
+/** Shorthand for drawable code: the current theme. */
+val theme: Theme get() = ThemeManager.current
+
+/** Convenience for views: background drawable from the theme, typed as [Drawable]. */
+fun Theme.sheetBackground(c: Context, topOnly: Boolean = true): Drawable {
+    val r = ThemeKit.dp(c, shapes.sheetDp)
+    val col = ThemeKit.sheetColor(this)
+    return if (topOnly) ThemeKit.topRounded(col, r) else ThemeKit.rounded(col, r)
+}

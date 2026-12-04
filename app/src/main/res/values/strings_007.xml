@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Task 007 B3: theme names. -->
+    <string name="theme_default">Default</string>
+    <string name="theme_test" translatable="false">Test theme (debug)</string>
+    <!-- Task 007 A1: settings categories. -->
+    <string name="cat_appearance">Appearance</string>
+    <string name="cat_home">Home</string>
+    <string name="cat_clock">Clock, weather and agenda</string>
+    <string name="cat_applist">App list and letter strip</string>
+    <string name="cat_dot">Dot button</string>
+    <string name="cat_notifications">Notifications</string>
+    <string name="cat_search">Search</string>
+    <string name="cat_about">About</string>
+</resources>
