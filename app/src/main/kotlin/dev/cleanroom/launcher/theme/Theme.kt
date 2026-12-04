@@ -84,6 +84,8 @@ data class Palette(
 
     /** Shadow under the favourites' labels (row labels, hint) over the wallpaper. */
     val homeShadowLabel: Int,
+    /** Accent over the wallpaper and the dark scrims (list, search results, reorder, strip highlight, row sublines); [accent] is for surfaces. */
+    val homeAccent: Int,
     /** Shadow under the clock, date, weather and agenda lines. */
     val homeShadowClock: Int,
     /** Title line of a notification preview under a favourite. */

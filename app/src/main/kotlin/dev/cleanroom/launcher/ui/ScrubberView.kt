@@ -129,7 +129,7 @@ class ScrubberView(context: Context) : View(context) {
         th = t
         regular = ThemeKit.typeface(context, t.type.body); bold = ThemeKit.typeface(context, t.type.bold)
         paint.setShadowLayer(context.dp(3f), 0f, context.dp(1f), t.colors.homeShadow)
-        bubblePaint.color = t.colors.accent; bubblePaint.setShadowLayer(context.dp(6f), 0f, context.dp(2f), t.colors.bubbleShadow)
+        bubblePaint.color = t.colors.homeAccent; bubblePaint.setShadowLayer(context.dp(6f), 0f, context.dp(2f), t.colors.bubbleShadow)
         bubbleText.color = t.colors.bubbleText; bubbleText.typeface = bold
         invalidate()
     }
@@ -385,7 +385,7 @@ class ScrubberView(context: Context) : View(context) {
             paint.typeface = if (isSel || isHigh) bold else regular
             val base = when {
                 isSel -> th.colors.stripTextActive
-                isHigh -> th.colors.accent
+                isHigh -> th.colors.homeAccent
                 else -> th.colors.stripText
             }
             val a = (Color.alpha(base) * vis).toInt()

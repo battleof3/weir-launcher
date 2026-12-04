@@ -169,9 +169,9 @@ class AppRowView(
         labelPaint.setShadowLayer(context.dp(5f), 0f, shadow, c.homeShadowLabel)
         haloPaint.color = c.homeText; haloPaint.typeface = body
         haloPaint.setShadowLayer(context.dp(10f), 0f, shadow, c.homeShadow)
-        subPaint.color = c.accent; subPaint.typeface = body
+        subPaint.color = c.homeAccent; subPaint.typeface = body
         subPaint.setShadowLayer(context.dp(3f), 0f, shadow, c.homeShadow)
-        markerPaint.color = c.accent; markerPaint.typeface = bold
+        markerPaint.color = c.homeAccent; markerPaint.typeface = bold
         placeholder.color = c.homePlaceholder
         handlePaint.color = c.homeText
         titlePaint.color = c.homePreviewTitle; titlePaint.typeface = bold
@@ -180,7 +180,7 @@ class AppRowView(
         textPaint.setShadowLayer(context.dp(3f), 0f, shadow, c.homeShadow)
         timePaint.color = c.homeTextSecondary; timePaint.typeface = body
         timePaint.setShadowLayer(context.dp(3f), 0f, shadow, c.homeShadow)
-        dotPaint.color = c.accent
+        dotPaint.color = c.homeAccent
         chevron.color = c.homeText
         chevron.setShadowLayer(context.dp(3f), 0f, shadow, c.homeShadow)
         pressPaint.color = c.ripple
@@ -473,7 +473,7 @@ class AppRowView(
         val r = sdp(15f) * (0.5f + 0.5f * reveal) * (1f + 0.3f * emphasis.coerceAtLeast(0f))
         c.save()
         c.clipRect(rect)
-        val accent = th.colors.accent
+        val accent = th.colors.homeAccent
         // Reads on light and dark wallpapers (QA r8): a dark translucent disc with a thin light ring and a white symbol
         // before the commit point; the filled accent disc with a dark symbol after it (unchanged).
         indFill.color = blend(th.colors.indicatorFill, accent, em)

@@ -162,7 +162,7 @@ class SearchAdapter(
                 ctx.getString(R.string.search_store, it.query), null, ctx.getString(R.string.search_store), it.query) { act.onStore(it.query) }
             is SearchItem.Header -> (h.itemView as TextView).apply {
                 val th = ThemeManager.current
-                setTextColor(th.colors.accent); typeface = ThemeKit.typeface(ctx, th.type.bold)
+                setTextColor(th.colors.homeAccent); typeface = ThemeKit.typeface(ctx, th.type.bold)
             }.setText(when (it.section) {
                 Section.CONTACTS -> R.string.search_section_contacts
                 Section.SETTINGS -> R.string.search_section_settings
@@ -266,8 +266,8 @@ class ContactRow(context: Context) : LinearLayout(context) {
         foreground = ThemeKit.ripple(t.colors.ripple)
         name.setTextColor(t.colors.homeText); name.typeface = ThemeKit.typeface(context, t.type.body)
         name.setShadowLayer(context.dp(4f), 0f, context.dp(1f), t.colors.homeShadow)
-        hint.setTextColor(t.colors.accent); hint.typeface = ThemeKit.typeface(context, t.type.body)
-        for (b in listOf(call, msg)) { b.setColorFilter(t.colors.accent); b.background = ThemeKit.ripple(t.colors.ripple) }
+        hint.setTextColor(t.colors.homeAccent); hint.typeface = ThemeKit.typeface(context, t.type.body)
+        for (b in listOf(call, msg)) { b.setColorFilter(t.colors.homeAccent); b.background = ThemeKit.ripple(t.colors.ripple) }
     }
 
     fun bind(h: ContactHit, act: SearchActions, enterTarget: Boolean = false) {
@@ -348,11 +348,11 @@ class SmsRow(context: Context) : LinearLayout(context) {
         th = t
         foreground = ThemeKit.ripple(t.colors.ripple)
         val body = ThemeKit.typeface(context, t.type.body)
-        who.setTextColor(t.colors.textPrimary); who.typeface = body
-        time.setTextColor(t.colors.textSecondary); time.typeface = body
-        snippet.setTextColor(t.colors.textSecondary); snippet.typeface = body
-        hint.setTextColor(t.colors.accent); hint.typeface = body
-        ThemeKit.tintIcon(icon, t.colors.textPrimary)
+        who.setTextColor(t.colors.homeText); who.typeface = body
+        time.setTextColor(t.colors.homeTextSecondary); time.typeface = body
+        snippet.setTextColor(t.colors.homeTextSecondary); snippet.typeface = body
+        hint.setTextColor(t.colors.homeAccent); hint.typeface = body
+        ThemeKit.tintIcon(icon, t.colors.homeText)
     }
 
     fun bind(h: MessageHit, act: SearchActions, enterTarget: Boolean = false) {

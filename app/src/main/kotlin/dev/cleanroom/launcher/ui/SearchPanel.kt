@@ -125,7 +125,7 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
         field.typeface = ThemeKit.typeface(context, t.type.body)
         field.background = ThemeKit.rounded(t.colors.field, context.dp(t.shapes.fieldDp))
         clear.setTextColor(t.colors.textPrimary)
-        ThemeKit.tintIcon(more, t.colors.textPrimary)
+        ThemeKit.tintIcon(more, t.colors.homeText)
         (results.adapter as? SearchAdapter)?.applyTheme()
     }
 

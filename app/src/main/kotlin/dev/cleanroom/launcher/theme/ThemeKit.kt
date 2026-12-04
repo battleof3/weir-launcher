@@ -38,7 +38,12 @@ object ThemeKit {
             when {
                 f.weight == 400 && !f.italic -> fam
                 Build.VERSION.SDK_INT >= 28 -> Typeface.create(fam, f.weight, f.italic)
-                else -> Typeface.create(fam, (if (f.weight >= 600) Typeface.BOLD else 0) or (if (f.italic) Typeface.ITALIC else 0))
+                else -> Typeface.create(fam, when {
+                    f.weight >= 600 && f.italic -> Typeface.BOLD_ITALIC
+                    f.weight >= 600 -> Typeface.BOLD
+                    f.italic -> Typeface.ITALIC
+                    else -> Typeface.NORMAL
+                })
             }
         }
     }

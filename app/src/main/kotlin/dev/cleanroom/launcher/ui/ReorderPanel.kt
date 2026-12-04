@@ -60,7 +60,7 @@ class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayo
             h.row.setBackgroundColor(Color.TRANSPARENT)
             if (e.key == highlight) {
                 highlight = null
-                ValueAnimator.ofArgb(Contrast.withAlpha(ThemeManager.current.colors.accent, 0x66), Contrast.withAlpha(ThemeManager.current.colors.accent, 0)).apply {
+                ValueAnimator.ofArgb(Contrast.withAlpha(ThemeManager.current.colors.homeAccent, 0x66), Contrast.withAlpha(ThemeManager.current.colors.homeAccent, 0)).apply {
                     duration = 1400; startDelay = 200
                     addUpdateListener { h.row.setBackgroundColor(it.animatedValue as Int) }
                     start()
@@ -128,7 +128,7 @@ class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayo
     /** Task 007 B: the screen's scrim, title, button and the visible rows follow the theme (live). */
     fun applyTheme(t: Theme) {
         setBackgroundColor(t.colors.scrimPanel)
-        title.setTextColor(t.colors.textPrimary); title.typeface = ThemeKit.typeface(context, t.type.body)
+        title.setTextColor(t.colors.homeText); title.typeface = ThemeKit.typeface(context, t.type.body)
         ThemeKit.styleButton(done, t)
         for (i in 0 until list.childCount) (list.getChildAt(i) as? AppRowView)?.applyTheme(t)
         list.recycledViewPool.clear()
