@@ -107,7 +107,13 @@ object ThemeKit {
 
     /** A plain filled button (platform look unless the theme gives [Palette.buttonFill]). */
     fun styleButton(b: Button, t: Theme) {
-        b.setTextColor(t.colors.textPrimary); b.typeface = typeface(b.context, t.type.medium)
+        // A theme without a button fill (Default) keeps the platform's whole button look, text included (T7: the reorder
+        // screen's "Done" had changed colour and font).
+        if (b.getTag(TAG_PLATFORM_TEXT) == null) b.setTag(TAG_PLATFORM_TEXT, Pair(b.textColors, b.typeface))
+        if (t.colors.buttonFill == null) {
+            @Suppress("UNCHECKED_CAST") val keep = b.getTag(TAG_PLATFORM_TEXT) as Pair<android.content.res.ColorStateList, Typeface?>
+            b.setTextColor(keep.first); b.typeface = keep.second
+        } else { b.setTextColor(t.colors.textPrimary); b.typeface = typeface(b.context, t.type.medium) }
         // The platform's own background is remembered the first time; a fill tints a copy of it (the view-level tint would
         // also wipe the drawable's own colours), no fill brings the platform look back.
         if (b.getTag(TAG_PLATFORM_BG) == null) b.setTag(TAG_PLATFORM_BG, b.background?.constantState ?: return)
@@ -178,6 +184,7 @@ object ThemeKit {
     }
 
     private val TAG_PLATFORM_BG = dev.cleanroom.launcher.R.id.theme_platform_tint
+    private val TAG_PLATFORM_TEXT = dev.cleanroom.launcher.R.id.theme_platform_text
     /** Views tagged with this are links: [recolour] gives them the theme's link colour instead of the text colour. */
     const val LINK_TAG = "theme-link"
 
