@@ -64,3 +64,16 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303") // the platform's org.json is a stub in local unit tests
 }
+
+// Task 007 B2 / T9: the theme check (NoHardcodedLookTest) also runs with every assemble, so a color, font family or corner
+// radius spelled out outside the theme definitions fails the build itself, not only the unit-test run.
+val lookCheck = tasks.register<Test>("lookCheck") {
+    description = "Fails when a color, a font family or a corner radius is hard-coded outside the theme definitions."
+    group = "verification"
+    val unit = tasks.getByName<Test>("testDebugUnitTest")
+    testClassesDirs = unit.testClassesDirs
+    classpath = unit.classpath
+    workingDir = unit.workingDir
+    filter.includeTestsMatching("dev.cleanroom.launcher.theme.NoHardcodedLookTest")
+}
+tasks.matching { it.name == "assembleDebug" || it.name == "assembleRelease" }.configureEach { dependsOn(lookCheck) }

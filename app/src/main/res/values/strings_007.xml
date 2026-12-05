@@ -12,4 +12,71 @@
     <string name="cat_notifications">Notifications</string>
     <string name="cat_search">Search</string>
     <string name="cat_about">About</string>
+
+    <!-- Task 007 A: sections, summaries, search, about. -->
+    <string name="sec_theme">Theme</string>
+    <string name="sec_size">Size</string>
+    <string name="sec_top">Top area</string>
+    <string name="sec_gestures">Gestures</string>
+    <string name="sec_media">Media</string>
+    <string name="sec_weather">Weather</string>
+    <string name="sec_agenda">Agenda</string>
+    <string name="sec_list">App list</string>
+    <string name="sec_strip">Letter strip</string>
+    <string name="sec_dot_button">Button</string>
+    <string name="sec_dot_icon">Icon</string>
+    <string name="sec_dot_gestures">Gestures</string>
+    <string name="sec_notif_access">Notifications</string>
+    <string name="sec_notif_text">Previews and panel</string>
+    <string name="sec_notif_ongoing">Calls and progress</string>
+    <string name="sec_search_sources">Sources</string>
+    <string name="sec_search_web">Web and store</string>
+    <string name="sec_search_results">Results</string>
+    <string name="sec_about_app">The app</string>
+    <string name="sec_about_credits">Credits</string>
+
+    <string name="setting_theme">Theme</string>
+    <string name="setting_theme_note">Colors, fonts and shapes of Home and every screen</string>
+    <string name="setting_web_target_off">Turn on the web search row to choose where searches go.</string>
+    <string name="setting_dot_icon_note">What the button shows. Also changed from the button\u2019s own menu.</string>
+    <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_none">No settings match</string>
+    <string name="settings_search_clear">Clear</string>
+    <string name="settings_search_hit_in">%1$s \u203a %2$s</string>
+    <string name="settings_message_dismiss">Dismiss</string>
+
+    <string name="sum_appearance">%1$s \u00b7 %2$s</string>
+    <string name="sum_home">Top area: %1$s \u00b7 Swipe down: %2$s</string>
+    <string name="sum_swipe_search">search</string>
+    <string name="sum_swipe_shade">notifications</string>
+    <string name="sum_clock">Weather: %1$s \u00b7 Agenda: %2$s</string>
+    <string name="sum_applist">%1$s \u00b7 %2$s</string>
+    <string name="sum_strip_right">Strip on the right</string>
+    <string name="sum_strip_left">Strip on the left</string>
+    <string name="sum_strip_hidden">Strip hidden</string>
+    <string name="sum_dot_off">Off</string>
+    <string name="sum_dot_on">On</string>
+    <string name="sum_dot_with_strip">On \u00b7 follows the strip</string>
+    <string name="sum_notif_off">Off</string>
+    <string name="sum_notif_on">On</string>
+    <string name="sum_notif_hidden">On \u00b7 text hidden</string>
+    <string name="sum_search_none">No sources on</string>
+    <string name="src_contacts">Contacts</string>
+    <string name="src_settings">Device settings</string>
+    <string name="src_messages">Messages</string>
+    <string name="src_web">Web</string>
+    <string name="src_store">App store</string>
+    <string name="sum_about">Version %1$s</string>
+
+    <string name="about_version">Version</string>
+    <string name="about_license">License</string>
+    <string name="about_license_value">GNU General Public License, version 3</string>
+    <string name="about_license_link">Read the license text</string>
+    <string name="about_source">Source code</string>
+    <string name="about_credits_title">Third-party components</string>
+    <string name="about_credits_text" translatable="false">Kotlin standard library, kotlinx.coroutines, AndroidX core, activity, lifecycle and RecyclerView: Apache-2.0.\nDevice settings search index generated from the Android Open Source Project Settings app: Apache-2.0.\nWeather data: Open-Meteo.com and MET Norway (CC BY 4.0, NLOD 2.0); place names from GeoNames (CC BY 4.0).\nFull list: docs/CREDITS.md in the source.</string>
+    <string name="about_link_none">No browser available</string>
+
+    <string name="dot_hide_msg">Button hidden. Turn it back on in Settings, under %1$s.</string>
+    <string name="dot_hide_open">Open settings</string>
 </resources>

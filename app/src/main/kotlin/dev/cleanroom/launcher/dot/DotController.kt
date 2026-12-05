@@ -111,7 +111,9 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
         menu.onGesture = { g -> menu.close(notify = false, animate = false); openPicker(g, fromMenu = true) }
         menu.onHideButton = {
             app.settings.update { it.copy(dotShown = false) }
-            snack.show(ctx.getString(R.string.dot_hide_note))
+            snack.show(ctx.getString(R.string.dot_hide_msg, ctx.getString(R.string.cat_dot)), ctx.getString(R.string.dot_hide_open)) {
+                ctx.startActivity(dev.cleanroom.launcher.Intents.settings(ctx, dev.cleanroom.launcher.settings.SettingsCategory.DOT))
+            }
         }
         menu.onChangeIcon = { menu.close(notify = false, animate = false); chooser.open(iconChoice); pickerOpenedAt = SystemClock.elapsedRealtime() }
         menu.onOpenSettings = { cancelPending(); home.openSettings() }

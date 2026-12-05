@@ -1,58 +1,57 @@
 package dev.cleanroom.launcher.weather
 
 import dev.cleanroom.launcher.R
-import dev.cleanroom.launcher.data.Settings
 import dev.cleanroom.launcher.data.TempUnit
 import dev.cleanroom.launcher.data.WeatherWhere
-import dev.cleanroom.launcher.ui.SettingsRows
+import dev.cleanroom.launcher.settings.SectionBuilder
+import dev.cleanroom.launcher.settings.SettingsContext
 
-/** Task 005 B settings rows: show weather, weather location (place search / device location), units, credit. */
+/** Task 005 B settings rows: show weather, weather location (place search / device location), units, credit. Task 007: described as items of the Clock, weather and agenda category. */
 object WeatherSettings {
-    fun render(rows: SettingsRows, s: Settings) {
-        rows.switchRowChecked(R.string.weather_show, R.string.weather_show_note, s.weatherOn) { on -> turn(rows, on) }
-        rows.row(R.string.weather_where, if (s.weatherWhere == WeatherWhere.DEVICE) R.string.weather_where_device else R.string.weather_where_place,
-            if (s.weatherWhere == WeatherWhere.DEVICE) R.string.weather_where_device_note else null) {
-            rows.choose(R.string.weather_where, listOf(R.string.weather_where_place, R.string.weather_where_device), s.weatherWhere.ordinal) { i ->
-                if (i == WeatherWhere.PLACE.ordinal) rows.store.update { it.copy(weatherWhere = WeatherWhere.PLACE) }
-                else if (WeatherLocation.granted(rows.activity)) rows.store.update { it.copy(weatherWhere = WeatherWhere.DEVICE) }
-                else rows.requestPermission(WeatherLocation.PERMISSION) { ok -> // refused: stay on the place
-                    if (ok) rows.store.update { it.copy(weatherWhere = WeatherWhere.DEVICE) }
-                }
+    fun build(b: SectionBuilder, ctx: SettingsContext) {
+        val s = ctx.settings
+        b.toggle("weather_show", ctx.str(R.string.weather_show), ctx.str(R.string.weather_show_note), s.weatherOn,
+            keywords = listOf("forecast", "temperature")) { on -> turn(ctx, on) }
+        b.choice("weather_where", ctx.str(R.string.weather_where),
+            if (s.weatherWhere == WeatherWhere.DEVICE) ctx.str(R.string.weather_where_device_note) else null,
+            listOf(ctx.str(R.string.weather_where_place), ctx.str(R.string.weather_where_device)), s.weatherWhere.ordinal,
+            keywords = listOf("location")) { i ->
+            if (i == WeatherWhere.PLACE.ordinal) ctx.store.update { it.copy(weatherWhere = WeatherWhere.PLACE) }
+            else if (WeatherLocation.granted(ctx.activity)) ctx.store.update { it.copy(weatherWhere = WeatherWhere.DEVICE) }
+            else ctx.requestPermission(WeatherLocation.PERMISSION) { ok -> // refused: stay on the place
+                if (ok) ctx.store.update { it.copy(weatherWhere = WeatherWhere.DEVICE) }
             }
         }
         if (s.weatherWhere == WeatherWhere.PLACE) {
             val name = s.weatherPlace?.name
-            rows.row(R.string.weather_place, if (name == null) R.string.weather_place_none else null, valueText = name) {
-                PlaceSearch.show(rows.activity) { p -> rows.store.update { it.copy(weatherPlace = p) }; rows.render() }
+            b.action("weather_place", ctx.str(R.string.weather_place), name ?: ctx.str(R.string.weather_place_none), null) {
+                PlaceSearch.show(ctx.activity) { p -> ctx.store.update { it.copy(weatherPlace = p) }; ctx.render() }
             }
         }
-        rows.row(R.string.weather_unit, when (s.tempUnit) {
-            TempUnit.AUTO -> R.string.weather_unit_auto; TempUnit.CELSIUS -> R.string.weather_unit_c; TempUnit.FAHRENHEIT -> R.string.weather_unit_f
-        }, if (s.tempUnit == TempUnit.AUTO) R.string.weather_unit_note else null) {
-            rows.choose(R.string.weather_unit, listOf(R.string.weather_unit_auto, R.string.weather_unit_c, R.string.weather_unit_f), s.tempUnit.ordinal) { i ->
-                rows.store.update { it.copy(tempUnit = TempUnit.entries[i]) }
-            }
-        }
-        rows.row(R.string.weather_credit_title, null, R.string.weather_credit_note) { }
-        rows.row(R.string.weather_link_om, null, R.string.weather_link_note) { WeatherLinks.open(rows.activity, WeatherLinks.OPEN_METEO) }
-        rows.row(R.string.weather_link_met, null, R.string.weather_link_note) { WeatherLinks.open(rows.activity, WeatherLinks.MET_NORWAY) }
-        rows.row(R.string.weather_link_licence, null, R.string.weather_link_note) { WeatherLinks.open(rows.activity, WeatherLinks.LICENCE) }
+        b.choice("weather_unit", ctx.str(R.string.weather_unit), if (s.tempUnit == TempUnit.AUTO) ctx.str(R.string.weather_unit_note) else null,
+            listOf(ctx.str(R.string.weather_unit_auto), ctx.str(R.string.weather_unit_c), ctx.str(R.string.weather_unit_f)), s.tempUnit.ordinal,
+            keywords = listOf("celsius", "fahrenheit")) { i -> ctx.store.update { it.copy(tempUnit = TempUnit.entries[i]) } }
+        b.info("weather_credit", ctx.str(R.string.weather_credit_title), ctx.str(R.string.weather_credit_note))
+        val none = { ctx.message(R.string.weather_link_none) }
+        b.action("weather_link_om", ctx.str(R.string.weather_link_om), null, ctx.str(R.string.weather_link_note), link = true) { WeatherLinks.open(ctx.activity, WeatherLinks.OPEN_METEO, none) }
+        b.action("weather_link_met", ctx.str(R.string.weather_link_met), null, ctx.str(R.string.weather_link_note), link = true) { WeatherLinks.open(ctx.activity, WeatherLinks.MET_NORWAY, none) }
+        b.action("weather_link_license", ctx.str(R.string.weather_link_licence), null, ctx.str(R.string.weather_link_note), link = true) { WeatherLinks.open(ctx.activity, WeatherLinks.LICENCE, none) }
     }
 
     /** The switch: off at once; on only when there is somewhere to ask about (a place, or the device location with permission). */
-    private fun turn(rows: SettingsRows, on: Boolean): Boolean {
-        val s = rows.store.current()
-        if (!on) { rows.store.update { it.copy(weatherOn = false) }; return true }
+    private fun turn(ctx: SettingsContext, on: Boolean): Boolean {
+        val s = ctx.store.current()
+        if (!on) { ctx.store.update { it.copy(weatherOn = false) }; return true }
         if (s.weatherWhere == WeatherWhere.DEVICE) {
-            if (WeatherLocation.granted(rows.activity)) { rows.store.update { it.copy(weatherOn = true) }; return true }
-            rows.requestPermission(WeatherLocation.PERMISSION) { ok ->
-                if (ok) rows.store.update { it.copy(weatherOn = true) }
+            if (WeatherLocation.granted(ctx.activity)) { ctx.store.update { it.copy(weatherOn = true) }; return true }
+            ctx.requestPermission(WeatherLocation.PERMISSION) { ok ->
+                if (ok) ctx.store.update { it.copy(weatherOn = true) }
             }
             return false
         }
-        if (s.weatherPlace != null) { rows.store.update { it.copy(weatherOn = true) }; return true }
+        if (s.weatherPlace != null) { ctx.store.update { it.copy(weatherOn = true) }; return true }
         // No place yet: ask for one first; weather turns on only after it is chosen.
-        PlaceSearch.show(rows.activity) { p -> rows.store.update { it.copy(weatherPlace = p, weatherOn = true) }; rows.render() }
+        PlaceSearch.show(ctx.activity) { p -> ctx.store.update { it.copy(weatherPlace = p, weatherOn = true) }; ctx.render() }
         return false
     }
 }

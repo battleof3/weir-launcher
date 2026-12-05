@@ -38,26 +38,18 @@ class NoHardcodedLookTest {
     )
     private val xml = listOf(
         Regex("""<solid\b"""), Regex("""<corners\b"""), Regex("""android:radius"""),
-        Regex("""android:(textColor|background|tint|fontFamily|typeface|colorBackground|colorAccent)\s*=\s*"[#@?]"""),
+        Regex("""android:(textColor|background|tint|colorBackground|colorAccent)\s*=\s*"[#@?]"""),
+        Regex("""android:(fontFamily|typeface|textFontWeight)\s*="""),
         Regex("""android:(strokeColor|fillColor)\s*=\s*"#(?!(FF)?FFFFFF\b|00)"""),
     )
 
-    /**
-     * Files not moved onto the theme yet (task 007 work in progress). This list must be empty when the task is done; each
-     * worker removes the files it moved.
-     */
-    private val pending = setOf<String>(
-        "dev/cleanroom/launcher/SettingsActivity.kt",
-        "dev/cleanroom/launcher/ui/TickSeekBar.kt",
-        "dev/cleanroom/launcher/weather/PlaceSearch.kt"
-    )
 
     fun scan(): List<String> {
         val out = ArrayList<String>()
         val kt = File(root, "src/main/kotlin")
         kt.walkTopDown().filter { it.isFile && it.extension == "kt" }.forEach { f ->
             val rel = f.relativeTo(kt).invariantSeparatorsPath
-            if (rel.startsWith("dev/cleanroom/launcher/theme/") || rel in pending) return@forEach
+            if (rel.startsWith("dev/cleanroom/launcher/theme/")) return@forEach
             f.readLines().forEachIndexed { i, raw ->
                 if (raw.contains("// theme-ok:")) return@forEachIndexed
                 val line = raw.substringBefore("//").replace(Regex("\"[^\"]*\"")) { m -> if (font[1].matches(m.value)) m.value else "\"\"" }

@@ -118,8 +118,15 @@ interface SettingsContext {
     fun str(res: Int, vararg args: Any): String = activity.getString(res, *args)
     fun render()
     fun requestPermission(permission: String, onResult: (Boolean) -> Unit)
-    /** Opens [category] (at [itemId] when given), e.g. a link row from Home's media row to Notifications. */
-    fun open(category: SettingsCategory, itemId: String? = null)
+    /** Opens [category] (at [target], an item or section id, when given), e.g. a link row from one category to another. */
+    fun open(category: SettingsCategory, target: String? = null)
+    /** A short themed message at the bottom of the screen (replaces system toasts). */
+    fun message(res: Int)
+    /** Flows that live in the activity: dialogs and system screens. */
+    fun explainNotificationAccess(forMedia: Boolean = false)
+    fun chooseTopContent(c: dev.cleanroom.launcher.data.TopContent)
+    fun pickWidget()
+    fun chooseTopHeight(currentDp: Int)
 }
 
 /** A search hit: the item and where it lives. */
@@ -153,11 +160,12 @@ object SettingsSearchMatcher {
         return q.all { qw -> w.any { it.startsWith(qw) } }
     }
 
-    /** Hits over [pages] in category order; a word may also match the section's or the category's title. */
-    fun search(query: String, pages: List<SettingsPage>, categoryTitle: (SettingsCategory) -> CharSequence): List<SettingsHit> {
+    /** Hits over [pages] in category order. Only the row's own words are matched (task 007 A3), not its section's or category's name. */
+    @Suppress("UNUSED_PARAMETER")
+    fun search(query: String, pages: List<SettingsPage>, categoryTitle: (SettingsCategory) -> CharSequence = { it.key }): List<SettingsHit> {
         val out = ArrayList<SettingsHit>()
         for (p in pages) for (s in p.sections) for (i in s.items) {
-            if (matches(query, i, listOf(s.title, categoryTitle(p.category)))) out += SettingsHit(p.category, s.id, s.title, i)
+            if (matches(query, i)) out += SettingsHit(p.category, s.id, s.title, i)
         }
         // Rows whose own name matches come first.
         return out.sortedBy { if (matches(query, SettingItem.Info("", it.item.title, null))) 0 else 1 }

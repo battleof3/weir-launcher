@@ -34,13 +34,13 @@ object WeatherUi {
                 minHeight = (48 * dp).toInt(); gravity = android.view.Gravity.CENTER_VERTICAL or android.view.Gravity.START
                 isClickable = true
                 contentDescription = credit + ", " + activity.getString(R.string.weather_link_note)
-                setOnClickListener { WeatherLinks.open(activity, WeatherLinks.siteOf(info.source), say) }
+                setOnClickListener { WeatherLinks.open(activity, WeatherLinks.siteOf(info.source)) { say(R.string.weather_link_none) } }
             })
         }
         val d = AlertDialog.Builder(activity)
             .setTitle(info.placeName ?: activity.getString(R.string.weather_card_near))
             .setView(body)
-            .setPositiveButton(R.string.weather_card_settings) { _, _ -> activity.startActivity(Intents.settings(activity)) }
+            .setPositiveButton(R.string.weather_card_settings) { _, _ -> activity.startActivity(Intents.settings(activity, dev.cleanroom.launcher.settings.SettingsCategory.CLOCK_WEATHER_AGENDA, "weather")) }
             .setNeutralButton(R.string.weather_card_refresh) { _, _ ->
                 // Task 006 A1: closes the card (the dialog does that) and asks for fresh weather; the limits are the repository's.
                 (activity.application as LauncherApp).weather.requestManual()
