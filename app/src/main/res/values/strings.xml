@@ -244,7 +244,7 @@
     <string name="list_loading">Loading apps</string>
     <!-- Task 004 -->
     <string name="setting_size">Size</string>
-    <string name="setting_size_note">Icons, text and rows everywhere in the launcher.</string>
+    <string name="setting_size_note">Icons, text and rows on Home, in lists and in panels.</string>
     <string name="setting_size_0">Smaller</string>
     <string name="setting_size_1">Small (like the first versions)</string>
     <string name="setting_size_2">Default</string>
