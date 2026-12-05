@@ -210,9 +210,18 @@ object Themes {
             // QA r16: the accent used on Home (strip highlight, row sublines, dot fill) stayed the preset orange; it follows the
             // wallpaper too, lightened and moved until it reads on the veil and on black.
             val homeAccent = Contrast.ensure(Contrast.ensure(Contrast.blend(Contrast.withAlpha(wp.primary, 0xFF), Contrast.OPAQUE_WHITE, 0.35f), veil), Contrast.OPAQUE_BLACK)
+            val soft = Contrast.ensure(Contrast.blend(homeAccent, Contrast.OPAQUE_WHITE, 0.45f), veil)
+            val disc = if (dark) Contrast.withAlpha(homeAccent, 0xE6) else base.dotDisc
             base.copy(
                 accent = accent,
                 homeAccent = homeAccent,
+                // QA r17: the strip letters, the highlighted letter, the row sublines and the dot button's fill stayed orange too.
+                stripText = Contrast.withAlpha(soft, 0xCC),
+                stripTextActive = if (dark) homeAccent else base.stripTextActive,
+                homePreview = Contrast.withAlpha(soft, 0xE6),
+                homePlaceholder = Contrast.withAlpha(homeAccent, 0x55),
+                dotDisc = disc,
+                dotSymbol = if (dark) Contrast.ensure(Contrast.ensure(base.dotSymbol, Contrast.over(disc, Contrast.OPAQUE_BLACK)), Contrast.over(disc, Contrast.OPAQUE_WHITE)) else base.dotSymbol,
                 homeVeil = veil,
                 dotRing = accent,
             )

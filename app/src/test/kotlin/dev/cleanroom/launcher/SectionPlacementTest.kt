@@ -129,3 +129,26 @@ class SectionPlacementR16Test {
         assertEquals(400, SectionPlacement.firstEntryTop(rows(n), g, 20, area, alphaEnd = 55))
     }
 }
+
+class R20PlacementTest {
+    private val h = 100
+    private val gap = 60
+    private fun rows(n: Int) = IntArray(n) { h }
+    private fun gaps(n: Int, starts: List<Int>) = IntArray(n) { if (it in starts && it > 0) gap else 0 }
+
+    @Test fun firstLetterAfterHashLeavesListAtTop() {
+        // QA r17: several entries in the # section; the first letter (row 8) would scroll the list 45 px to reach the line.
+        val n = 60; val starts = listOf(0, 8, 20, 40)
+        val area = 1200
+        val top = SectionPlacement.firstEntryTop(rows(n), gaps(n, starts), 8, area, stayTop = true)
+        assertEquals(8 * h + gap, top)
+    }
+
+    @Test fun lastLettersKeepTheirSectionOnScreen() {
+        // The list's end is further than the section's start: the section's first entry stops at the area's top, never above it.
+        val n = 40; val starts = listOf(0, 5, 10)
+        val area = 3000
+        val top = SectionPlacement.firstEntryTop(rows(n), gaps(n, starts), 10, area, alphaEnd = 12)
+        assert(top >= 0) { "top=$top" }
+    }
+}

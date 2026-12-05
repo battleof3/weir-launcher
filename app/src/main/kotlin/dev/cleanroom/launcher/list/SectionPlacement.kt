@@ -51,9 +51,12 @@ object SectionPlacement {
             tail = end - entryTop
         }
         val lastLetters = tail <= area - wanted
+        // A letter's own section must stay on screen: when the list's end is further away than the section's start (the rows after
+        // the alphabetical part are long), the list stops with the section's first entry at the area's top instead (QA r17 observation).
+        val endScroll = if (alphaEnd >= 1) minOf(maxScroll, entryTop) else maxScroll
         val scroll = when {
-            toEnd || lastLetters -> maxScroll
             stayTop -> 0L
+            toEnd || lastLetters -> endScroll
             else -> (entryTop - wanted).coerceIn(0L, maxScroll)
         }
         return (entryTop - scroll).toInt()

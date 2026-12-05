@@ -25,10 +25,12 @@ object WeatherUi {
         val body = android.widget.LinearLayout(activity).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding((24 * dp).toInt(), (8 * dp).toInt(), (24 * dp).toInt(), 0)
-            addView(android.widget.TextView(activity).apply { text = activity.getString(if (info.old) R.string.weather_card_updated_old else R.string.weather_card_updated, time); textSize = 16f; setTextColor(th.colors.textPrimary); typeface = ThemeKit.typeface(activity, th.type.body) })
+            // QA r17: under force-RTL the lines stayed at the left while the title was at the right; follow the window's direction.
+            layoutDirection = activity.window.decorView.layoutDirection
+            addView(android.widget.TextView(activity).apply { text = activity.getString(if (info.old) R.string.weather_card_updated_old else R.string.weather_card_updated, time); textSize = 16f; textAlignment = View.TEXT_ALIGNMENT_VIEW_START; setTextColor(th.colors.textPrimary); typeface = ThemeKit.typeface(activity, th.type.body) })
             // The credit is a link to the source's site (answer 008 W3); opening it is the browser's request, not ours.
             addView(android.widget.TextView(activity).apply {
-                text = credit; textSize = 16f
+                text = credit; textSize = 16f; textAlignment = View.TEXT_ALIGNMENT_VIEW_START
                 paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
                 tag = ThemeKit.LINK_TAG; setTextColor(th.colors.link); typeface = ThemeKit.typeface(activity, th.type.body)
                 minHeight = (48 * dp).toInt(); gravity = android.view.Gravity.CENTER_VERTICAL or android.view.Gravity.START

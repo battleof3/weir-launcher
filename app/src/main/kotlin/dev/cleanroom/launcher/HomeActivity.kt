@@ -1326,7 +1326,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun placementOffset(row: Int, toEnd: Boolean = false, stripIndex: Int = -1): Int {
         val (h, g) = listAdapter.rowMetrics(this, sectionGap)
         val letter = stripIndex in 1 until model.stripItems.size - 1
-        return SectionPlacement.layoutOffset(h, g, row, listArea(), toEnd || (letter && stripIndex >= model.stripItems.size - 3 && stripIndex > 1), listEndExtra, stayTop = stripIndex == 1, alphaEnd = if (letter) model.extraRow else -1)
+        return SectionPlacement.layoutOffset(h, g, row, listArea(), toEnd || (letter && stripIndex >= model.stripItems.size - 3 && stripIndex > 1), listEndExtra, stayTop = stripIndex == 1 || (stripIndex == 2 && model.sections.firstOrNull()?.letter == "#"), alphaEnd = if (letter) model.extraRow else -1)
     }
 
     /**

@@ -1,12 +1,12 @@
 # Status
 
-Round 18: answer 009, the qa-r15 feedback, task 007 (settings by category, theme engine), and the second sentence of 005
+Round 20 (fix round on a2f9713); earlier: answer 009, the qa-r15 feedback, task 007 (settings by category, theme engine), and the second sentence of 005
 T11. Commit: see `git log -1` (this file is updated in the round's last commit; the APKs in `app/build/outputs` are built
 from it). A home-screen launcher ("Weir", package `dev.cleanroom.launcher`) built from the released specs: Android Views,
 minSdk 26, targetSdk 36. `gradle assembleDebug assembleRelease testDebugUnitTest lintDebug` is the full check (use the
 installed `gradle`; the wrapper cannot fetch Gradle in the build environment). Every APK (app, notifier, a11yprobe,
 samples) is signed with the committed debug keystore. Building and test helpers: `docs/BUILDING.md`. The previous report
-is `docs/history/STATUS-r17.md`.
+is `docs/history/STATUS-r18.md`.
 
 **Task 007 baseline (B3, T7, T13): commit `6dfef8b`** (answer 009 and the qa-r15 fixes, before any task 007 change).
 
@@ -16,16 +16,16 @@ is `docs/history/STATUS-r17.md`.
 - **Themes (new, 007 B):** every launcher surface reads its look from one theme definition. Setting "Theme" in Appearance: Default (the baseline look) in release builds; debug builds also offer a test theme (serif, other colors and corners, translucent and blurred sheets, light and dark variants, wallpaper colors). Switching applies at once without a restart. A build-time check fails on hard-coded colors, font families and corner radii; a unit test checks 4.5:1 contrast for every theme.
 - **Tools:** `:samples`, debug `:notifier` (notifications, calendar, widgets, media sessions, test wallpapers), `:a11yprobe` (now logs headings), the weather stand-in, the traffic observer, scripts in `tools/`, unit tests.
 
-## Round 19 (QA r16 fixes)
+## Round 20 (QA r17 part 1 fixes)
+Evidence: `docs/screenshots/r20/`. Emulator `phone`, gesture navigation, animations off.
 | Item | State | Evidence |
 |---|---|---|
-| Answer 009 L4 (first letter at top, last letters to the end) | fixed; A leaves the list at its top, X, M at the line, Y and Z at the list's end (settings row visible) | `docs/screenshots/r16/l4-scrub-A-X-Y-Z-M.png`; unit test `SectionPlacementR16Test` |
-| Choice dialogs and weather card under force-RTL | choice dialog mirrored (checked); the weather card uses the same code path (not opened under RTL: no stand-in run) | `docs/screenshots/r16/rtl-choice-dialog.png` |
-| Options sheet under the 3-button bar | fixed, animations on and off | `docs/screenshots/r16/options-sheet-3button-anim-off.png` |
-| Centered clock off center, weather off | fixed (center at x 540) | seen in the L4 setup screenshots |
-| Test theme Home accent | changed in code, covered by the contrast test; not checked on the emulator | unverified |
-| Summary capitalization | fixed | unverified visually |
-Cold start and PSS were not re-measured this round (small UI changes only); size above. Other observations: see DECISIONS "Kept as is".
+| Answer 009 L4, first letter at the list's top | fixed in code: the first letter after `#` also leaves the list at its top (QA's set has several entries in the `#` section, so strip index 2 was placed at the line and scrolled 45 px). Checked on the emulator for A (list top row at its top, gesture navigation, spotlight off). 3-button navigation not run: the headless image draws no bar | `first_letter_A.png` (gesture navigation), unit test `R20PlacementTest` |
+| Scrub to V/W keeps the section on screen | fixed: a letter's list-end scroll is limited so the section's first entry is not above the area's top | V and W checked on the emulator (own section at the line's neighborhood); unit test |
+| Test theme Home accent (dark) | fixed and checked: strip letters, highlighted letter, row sublines and the dot button fill follow the wallpaper (dot fill sampled at x 950, y 2265: pink 205,122,156; green 107,156,111; blue 99,146,200) | `theme_pink.png`, `theme_green.png`, `theme_blue.png` |
+| Weather card under force-RTL | fixed: "Updated" line and credit link right-aligned like the title | `rtl_weather_card.png` |
+| 3-button: rows behind the bar | kept (DECISIONS) | |
+Cold start was not re-measured this round (no startup path changed). TOTAL PSS 15 s after Home: 185.8 MB right after install (first sample; earlier rounds 115-170 MB first samples). Debug APK 4,221,702 bytes.
 
 ## This round's items
 Emulator: Android 14, 1080x2400, 400 dpi, gesture navigation unless stated. Evidence: `docs/screenshots/009/` (answer
