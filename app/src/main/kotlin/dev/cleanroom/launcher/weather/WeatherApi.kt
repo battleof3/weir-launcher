@@ -34,7 +34,7 @@ class OpenMeteo(private val ep: () -> WeatherEndpoints) {
 
     @Throws(IOException::class)
     fun forecast(lat: Double, lon: Double, now: Long, manual: Boolean = false): WeatherObs? {
-        val r = if (manual) Http.get(Http.Purpose.FORECAST, forecastUrl(lat, lon), connectMs = Http.MANUAL_TIMEOUT_MS / 2, readMs = Http.MANUAL_TIMEOUT_MS / 2)
+        val r = if (manual) Http.get(Http.Purpose.FORECAST, forecastUrl(lat, lon), connectMs = Http.MANUAL_TIMEOUT_MS / 3, readMs = Http.MANUAL_TIMEOUT_MS * 2 / 3)
             else Http.get(Http.Purpose.FORECAST, forecastUrl(lat, lon))
         if (r.code != 200) throw IOException("open-meteo ${r.code}")
         return parseForecast(r.body, now)

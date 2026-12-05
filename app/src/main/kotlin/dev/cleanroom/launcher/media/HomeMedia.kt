@@ -107,7 +107,7 @@ class HomeMedia(
                 }, Context.RECEIVER_NOT_EXPORTED)
             }
             // While the keyguard is up nothing is read; USER_PRESENT registers the sessions.
-            if (keyguardUp()) return
+            if (keyguardUp()) { handler.removeCallbacks(register); handler.postDelayed(register, 250); return } // USER_PRESENT may have passed already
             msm.addOnActiveSessionsChangedListener(listener, component)
             registered = true
             sync(msm.getActiveSessions(component))
