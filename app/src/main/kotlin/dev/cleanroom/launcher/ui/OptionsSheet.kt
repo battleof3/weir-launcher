@@ -128,8 +128,23 @@ object OptionsSheet {
             dialog.setContentView(frame!!)
             dialog.window?.apply {
                 setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+                setGravity(Gravity.BOTTOM)
                 clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
                 setWindowAnimations(0)
+            }
+        }
+        // QA r16: under the 3-button bar the floating window ended above the bar and left a strip of the bar's own color. A floating
+        // window is laid out above the bars, so with the bar showing it is moved down by the bar's height and the sheet's bottom
+        // padding grows by the same amount: the sheet's surface then reaches the screen's bottom edge, behind the bar.
+        val navH = (context as? android.app.Activity)?.window?.decorView?.let { androidx.core.view.ViewCompat.getRootWindowInsets(it) }
+            ?.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
+        // (the frame of the no-animation branch is laid out to the full display height below)
+        if (navH > 0) {
+            root.setPadding(root.paddingLeft, root.paddingTop, root.paddingRight, root.paddingBottom + navH - bottomInset.coerceAtMost(navH))
+            dialog.window?.let { w ->
+                w.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+                w.attributes = w.attributes.apply { y = -navH }
+                if (!Motion.enabled(context)) w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, context.resources.displayMetrics.heightPixels + navH)
             }
         }
         val restyle = { t: Theme ->

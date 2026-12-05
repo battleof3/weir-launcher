@@ -157,6 +157,14 @@ object ThemeKit {
     fun style(d: AlertDialog, t: Theme = ThemeManager.current) {
         val w = d.window ?: return
         val c = d.context
+        // Dialog windows came up left-to-right under the platform's "Force RTL" option while the screen behind them mirrored:
+        // give the window the direction the app's configuration has.
+        // (the activity's own window is synced from the locale, see syncLayoutDirection)
+        var base = c
+        while (base is android.content.ContextWrapper && base !is Activity) base = base.baseContext
+        val dir = (base as? Activity)?.window?.decorView?.layoutDirection
+        // The window's root sets the configuration's direction on its first pass, after show(): apply ours right after that.
+        if (dir != null) w.decorView.post { w.decorView.layoutDirection = dir }
         val blur = t.effects.blurDp > 0f && Build.VERSION.SDK_INT >= 31 &&
             (c.getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled == true)
         val bg = if (t.effects.translucent && blur) t.colors.sheet else t.colors.sheetSolid

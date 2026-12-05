@@ -114,7 +114,7 @@ object SettingsPages {
         }
     }) { ctx ->
         val s = ctx.settings
-        ctx.str(R.string.sum_home, ctx.str(topLabel(s.topContent)),
+        ctx.str(R.string.sum_home, ctx.str(topLabel(s.topContent)).replaceFirstChar { it.lowercase() },
             ctx.str(if (s.swipeDown == SwipeDown.SHADE) R.string.sum_swipe_shade else R.string.sum_swipe_search))
     }
 

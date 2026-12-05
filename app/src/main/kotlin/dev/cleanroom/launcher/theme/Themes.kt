@@ -206,9 +206,14 @@ object Themes {
         // Task 007 B4: wallpaper colours tint the accent and the veil; the accent is moved until it reads on the sheet.
         val p = if (wp == null) base.copy(accent = readableOnAll(base.accent, base)) else {
             val accent = readableOnAll(Contrast.withAlpha(wp.primary, 0xFF), base)
+            val veil = Contrast.blend(Contrast.withAlpha(wp.secondary ?: wp.primary, 0xFF), base.homeVeil, 0.6f)
+            // QA r16: the accent used on Home (strip highlight, row sublines, dot fill) stayed the preset orange; it follows the
+            // wallpaper too, lightened and moved until it reads on the veil and on black.
+            val homeAccent = Contrast.ensure(Contrast.ensure(Contrast.blend(Contrast.withAlpha(wp.primary, 0xFF), Contrast.OPAQUE_WHITE, 0.35f), veil), Contrast.OPAQUE_BLACK)
             base.copy(
                 accent = accent,
-                homeVeil = Contrast.blend(Contrast.withAlpha(wp.secondary ?: wp.primary, 0xFF), base.homeVeil, 0.6f),
+                homeAccent = homeAccent,
+                homeVeil = veil,
                 dotRing = accent,
             )
         }

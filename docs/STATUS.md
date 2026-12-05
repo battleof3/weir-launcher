@@ -16,6 +16,17 @@ is `docs/history/STATUS-r17.md`.
 - **Themes (new, 007 B):** every launcher surface reads its look from one theme definition. Setting "Theme" in Appearance: Default (the baseline look) in release builds; debug builds also offer a test theme (serif, other colors and corners, translucent and blurred sheets, light and dark variants, wallpaper colors). Switching applies at once without a restart. A build-time check fails on hard-coded colors, font families and corner radii; a unit test checks 4.5:1 contrast for every theme.
 - **Tools:** `:samples`, debug `:notifier` (notifications, calendar, widgets, media sessions, test wallpapers), `:a11yprobe` (now logs headings), the weather stand-in, the traffic observer, scripts in `tools/`, unit tests.
 
+## Round 19 (QA r16 fixes)
+| Item | State | Evidence |
+|---|---|---|
+| Answer 009 L4 (first letter at top, last letters to the end) | fixed; A leaves the list at its top, X, M at the line, Y and Z at the list's end (settings row visible) | `docs/screenshots/r16/l4-scrub-A-X-Y-Z-M.png`; unit test `SectionPlacementR16Test` |
+| Choice dialogs and weather card under force-RTL | choice dialog mirrored (checked); the weather card uses the same code path (not opened under RTL: no stand-in run) | `docs/screenshots/r16/rtl-choice-dialog.png` |
+| Options sheet under the 3-button bar | fixed, animations on and off | `docs/screenshots/r16/options-sheet-3button-anim-off.png` |
+| Centered clock off center, weather off | fixed (center at x 540) | seen in the L4 setup screenshots |
+| Test theme Home accent | changed in code, covered by the contrast test; not checked on the emulator | unverified |
+| Summary capitalization | fixed | unverified visually |
+Cold start and PSS were not re-measured this round (small UI changes only); size above. Other observations: see DECISIONS "Kept as is".
+
 ## This round's items
 Emulator: Android 14, 1080x2400, 400 dpi, gesture navigation unless stated. Evidence: `docs/screenshots/009/` (answer
 009), `docs/screenshots/r18/` (QA and 005 T11), `docs/screenshots/007/` (task 007).
@@ -105,7 +116,7 @@ each, alternating, the APK reinstalled with data kept between blocks).
 
 - The absolute times are about twice round 17's (325 / 331.5 ms) on the same AVD; both builds were measured the same way in the same session, so the comparison holds, the absolute value does not compare with earlier rounds.
 - **Memory (TOTAL PSS 15 s after Home, interleaved, the first sample after each install left out):** before 114.5 / 115.9 MB, after 115.5 / 120.5 MB (first samples about 170 MB in both). Within the spread; reason for any small growth in DECISIONS "Round 18 size, memory and start-up".
-- **APK size:** release 2,995,274 bytes (e5f9212: 2,903,582; +91.7 KB for task 007, reason in DECISIONS); debug 4,309,422 bytes.
+- **APK size:** release 2,995,618 bytes (round 19 fix round; was 2,995,274) (e5f9212: 2,903,582; +91.7 KB for task 007, reason in DECISIONS); debug 4,309,422 bytes.
 
 ## Evidence
 Key screenshots are under `docs/screenshots/`, one folder per round or task (`007/` task 007, `009/` answer 009, `r18/`

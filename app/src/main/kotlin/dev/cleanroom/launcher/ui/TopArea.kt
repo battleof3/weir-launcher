@@ -128,6 +128,8 @@ class TopArea(context: Context) : FrameLayout(context) {
         dateView?.textAlignment = ta
         weatherBadge?.visibility = if (centred) View.GONE else View.VISIBLE
         agendaList?.gravity = if (centred) Gravity.CENTER_HORIZONTAL else Gravity.START
+        // QA r16: the paddings differ (44 and 16 dp), which put centred content about 40 px right of the screen's center.
+        clock?.let { c -> val end = sdpi(if (centred) PAD_START_DP else PAD_END_DP); if (c.paddingEnd != end) c.setPaddingRelative(c.paddingStart, c.paddingTop, end, c.paddingBottom) }
     }
     private var agendaList: AgendaTopList? = null
     private var weather: WeatherDisplay? = null

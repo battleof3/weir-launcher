@@ -1323,9 +1323,10 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun listArea() = listRv.height - listRv.paddingTop - listRv.paddingBottom
 
     /** The layout offset that places the first entry of [row]'s section as 02 §4 says (shared by the spotlight and the release position). */
-    private fun placementOffset(row: Int, toEnd: Boolean = false): Int {
+    private fun placementOffset(row: Int, toEnd: Boolean = false, stripIndex: Int = -1): Int {
         val (h, g) = listAdapter.rowMetrics(this, sectionGap)
-        return SectionPlacement.layoutOffset(h, g, row, listArea(), toEnd, listEndExtra)
+        val letter = stripIndex in 1 until model.stripItems.size - 1
+        return SectionPlacement.layoutOffset(h, g, row, listArea(), toEnd || (letter && stripIndex >= model.stripItems.size - 3 && stripIndex > 1), listEndExtra, stayTop = stripIndex == 1, alphaEnd = if (letter) model.extraRow else -1)
     }
 
     /**
@@ -1337,7 +1338,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val row = model.rowForStrip(stripIndex)
         val lm = listRv.layoutManager as LinearLayoutManager
         listRv.stopScroll()
-        lm.scrollToPositionWithOffset(row, placementOffset(row, stripIndex >= model.stripItems.size - 1))
+        lm.scrollToPositionWithOffset(row, placementOffset(row, stripIndex >= model.stripItems.size - 1, stripIndex))
         val starts = model.sections.map { it.firstRow } + model.extraRow
         listAdapter.setSpotlight(SectionPlacement.sectionRange(starts, model.rows.size, row))
         if (stripIndex >= model.stripItems.size - 1) keepAtEnd()
@@ -1354,7 +1355,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (spotActive) { placeSpotlight(stripIndex); return }
         val row = model.rowForStrip(stripIndex)
         val lm = listRv.layoutManager as LinearLayoutManager
-        val offset = placementOffset(row, stripIndex >= model.stripItems.size - 1)
+        val offset = placementOffset(row, stripIndex >= model.stripItems.size - 1, stripIndex)
         val far = abs(row - lm.findFirstVisibleItemPosition()) * rowH > listRv.height
         if (jump || far || listRv.height == 0) {
             listRv.stopScroll()

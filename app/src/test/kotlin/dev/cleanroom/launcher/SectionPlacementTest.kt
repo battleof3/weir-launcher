@@ -107,3 +107,25 @@ class StripIndexAfterTest {
         assertEquals(3, dev.cleanroom.launcher.list.stripIndexAfter(it, dev.cleanroom.launcher.list.StripItem.Letter("Z")))
     }
 }
+
+class SectionPlacementR16Test {
+    private val h = 100
+    private fun rows(n: Int) = IntArray(n) { h }
+
+    @Test fun firstLetterStaysAtTopEvenWhenItsEntryIsBelowTheLine() {
+        val n = 60; val g = IntArray(n); g[10] = 50
+        // row 10 sits at 1050, the line of a 1200 area is 400; stayTop keeps the list at its top
+        assertEquals(1050, SectionPlacement.firstEntryTop(rows(n), g, 10, 1200, stayTop = true))
+    }
+
+    @Test fun lastLettersScrollToTheEnd() {
+        val n = 60; val g = IntArray(n); g[50] = 50
+        val area = 1200
+        val total = n * h + g.sum()
+        // alphabet ends at row 55 (rows 55.. are the extra section): the letter at row 50 has 5 rows below it, they fit under the line
+        val top = SectionPlacement.firstEntryTop(rows(n), g, 50, area, alphaEnd = 55)
+        assertEquals(50 * h + 50 - (total - area), top)
+        // a letter with a long remainder is placed at the line
+        assertEquals(400, SectionPlacement.firstEntryTop(rows(n), g, 20, area, alphaEnd = 55))
+    }
+}

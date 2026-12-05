@@ -28,7 +28,10 @@ object SectionPlacement {
      * [centreExtra] is room at the end of the area that only exists to keep the last row clear of the dot button on the other edge
      * (003 A05.3): sections are placed in the area including it, so they sit where they would with the strip on either edge.
      */
-    fun firstEntryTop(heights: IntArray, gaps: IntArray, row: Int, area: Int, toEnd: Boolean = false, centreExtra: Int = 0): Int {
+    fun firstEntryTop(
+        heights: IntArray, gaps: IntArray, row: Int, area: Int, toEnd: Boolean = false, centreExtra: Int = 0,
+        stayTop: Boolean = false, alphaEnd: Int = -1,
+    ): Int {
         if (heights.isEmpty()) return 0
         val r = row.coerceIn(0, heights.size - 1)
         var above = 0L
@@ -39,13 +42,29 @@ object SectionPlacement {
         val wanted = line(area, centreExtra).toLong()                  // where the first entry's top should be in the area
         val maxScroll = maxOf(0L, total - area)
         // The more marker (answer 006 §2) always means the list at its end, even when the extra section is long enough to reach the line.
-        val scroll = if (toEnd) maxScroll else (entryTop - wanted).coerceIn(0L, maxScroll)
+        // Answer 009 L4: the first letter leaves the list at its top; the last letters (everything from the section to the end of
+        // the alphabetical part fits below the line) scroll the list to its end, so the rows after them (settings, recent apps) show.
+        var tail = Long.MAX_VALUE
+        if (alphaEnd in 1..heights.size) {
+            var end = 0L
+            for (i in 0 until alphaEnd) end += heights[i] + gaps[i]
+            tail = end - entryTop
+        }
+        val lastLetters = tail <= area - wanted
+        val scroll = when {
+            toEnd || lastLetters -> maxScroll
+            stayTop -> 0L
+            else -> (entryTop - wanted).coerceIn(0L, maxScroll)
+        }
         return (entryTop - scroll).toInt()
     }
 
     /** The layout manager's offset for scrollToPositionWithOffset: it positions the decorated row, i.e. including the gap above it. */
-    fun layoutOffset(heights: IntArray, gaps: IntArray, row: Int, area: Int, toEnd: Boolean = false, centreExtra: Int = 0): Int =
-        firstEntryTop(heights, gaps, row, area, toEnd, centreExtra) - gaps[row.coerceIn(0, gaps.size - 1)]
+    fun layoutOffset(
+        heights: IntArray, gaps: IntArray, row: Int, area: Int, toEnd: Boolean = false, centreExtra: Int = 0,
+        stayTop: Boolean = false, alphaEnd: Int = -1,
+    ): Int =
+        firstEntryTop(heights, gaps, row, area, toEnd, centreExtra, stayTop, alphaEnd) - gaps[row.coerceIn(0, gaps.size - 1)]
 
     /** Row range [start, end) of the section whose first row is [firstRow]; [starts] are all section starts in ascending order, [rowCount] ends the last. */
     fun sectionRange(starts: List<Int>, rowCount: Int, firstRow: Int): IntRange {
