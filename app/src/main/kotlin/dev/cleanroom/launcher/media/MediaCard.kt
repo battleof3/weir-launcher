@@ -81,11 +81,10 @@ class MediaCard(context: Context) : LinearLayout(context) {
         isFocusable = true
         applyPad()
         setOnClickListener { onOpen?.invoke() }
-        // QA r18: the artwork stops growing with the size step so the title and artist keep their room.
-        val artSize = minOf(cardH - 2 * pad, context.dpi(if (cardH > context.dpi(80f)) 36f else 44f))
+        val artSize = cardH - 2 * pad
         content.orientation = HORIZONTAL
         content.gravity = Gravity.CENTER_VERTICAL
-        content.addView(art, LayoutParams(artSize, artSize).apply { marginEnd = minOf(pad, context.dpi(8f)) })
+        content.addView(art, LayoutParams(artSize, artSize).apply { marginEnd = pad })
         texts.addView(title, LayoutParams(-1, -2)); texts.addView(artist, LayoutParams(-1, -2))
         content.addView(texts, LayoutParams(0, -2, 1f))
         addView(content, LayoutParams(0, -2, 1f))
