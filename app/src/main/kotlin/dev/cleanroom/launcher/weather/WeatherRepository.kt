@@ -312,7 +312,7 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
 
     /** Runs on Dispatchers.IO: the primary, then at most one request to the fallback. Never throws. */
     private fun fetch(lat: Double, lon: Double, now: Long, cache: MetNo.Cache?, primaryOnly: Boolean = false): Outcome? {
-        try { openMeteo.forecast(lat, lon, now)?.let { return Outcome(it, null) } }
+        try { openMeteo.forecast(lat, lon, now, primaryOnly)?.let { return Outcome(it, null) } }
         catch (e: Exception) { dbg("open-meteo failed: ${e.message}") }
         if (primaryOnly) { dbg("manual: no fallback for a manual refresh"); return null }
         if (!Identity.fallbackAllowed(BuildConfig.PROJECT_URL, BuildConfig.DEBUG, DebugKnobs.endpoints().metNo != WeatherEndpoints.REAL.metNo)) {

@@ -53,12 +53,15 @@ class HomeMedia(
     private var screenOff = false
     private var receiverOn = false
     private var seq = 0L
+    private var everStarted = false
 
     private val listener = MediaSessionManager.OnActiveSessionsChangedListener { list -> sync(list ?: emptyList()) }
     private val reevaluate = Runnable { evaluate() }
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             screenOff = i.action == Intent.ACTION_SCREEN_OFF
+            if (screenOff) { hideNow(); return } // QA r18: nothing of the track stays in the view tree while locked
+            if (i.action == Intent.ACTION_USER_PRESENT && !registered) { registerNow(); return }
             evaluate()
         }
     }
@@ -67,8 +70,9 @@ class HomeMedia(
     /** Home started/stopped (between onStart and onStop). */
     fun onStart(on: Boolean) {
         started = true; enabled = on
-        // Not on the start-up path: after the first frames.
-        handler.removeCallbacks(register); handler.postDelayed(register, 450)
+        // Not on the start-up path: after the first frames (a later start, e.g. after unlocking, is quick).
+        handler.removeCallbacks(register); handler.postDelayed(register, if (everStarted) 30L else 450L)
+        everStarted = true
     }
 
     fun onStop() {
@@ -96,14 +100,16 @@ class HomeMedia(
         if (!started || !enabled || registered) return
         if (!NotificationAccess.isGranted(context)) return
         try {
-            msm.addOnActiveSessionsChangedListener(listener, component)
-            registered = true
             if (!receiverOn) {
                 receiverOn = true
                 context.registerReceiver(screenReceiver, IntentFilter().apply {
                     addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT)
                 }, Context.RECEIVER_NOT_EXPORTED)
             }
+            // While the keyguard is up nothing is read; USER_PRESENT registers the sessions.
+            if (keyguardUp()) return
+            msm.addOnActiveSessionsChangedListener(listener, component)
+            registered = true
             sync(msm.getActiveSessions(component))
         } catch (_: SecurityException) { registered = false } // access was withdrawn meanwhile
     }
@@ -231,10 +237,11 @@ class HomeMedia(
 
     private fun hideCommon(anim: Boolean) {
         shownVisible = false; shown = null
+        if (!anim) card?.clearContent()
         setReserve(0, anim)
         slot.animate().cancel()
-        if (anim) slot.animate().alpha(0f).setDuration(Motion.EXIT).withEndAction { if (!shownVisible) { slot.visibility = View.GONE; card?.resetTrackMemory() } }.start()
-        else { slot.visibility = View.GONE; slot.alpha = 1f; card?.resetTrackMemory() }
+        if (anim) slot.animate().alpha(0f).setDuration(Motion.EXIT).withEndAction { if (!shownVisible) { slot.visibility = View.GONE; card?.clearContent() } }.start()
+        else { slot.visibility = View.GONE; slot.alpha = 1f; card?.clearContent() }
     }
 
     private fun control(c: MediaCard.Control) {
