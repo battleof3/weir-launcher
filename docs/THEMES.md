@@ -60,7 +60,7 @@ on every surface). No image of the wallpaper is read; only the platform's color 
 ## Rules
 
 - **Nothing outside the theme spells out a color, a font family or a corner radius.** `NoHardcodedLookTest` (a unit test,
-  part of `gradle testDebugUnitTest`) fails the build when one appears in Kotlin outside `theme/` or in a resource outside
+  part of `gradle testDebugUnitTest`, and run before every `assembleDebug`/`assembleRelease` as the `lookCheck` task) fails the build when one appears in Kotlin outside `theme/` or in a resource outside
   `values/colors.xml` / `values/themes.xml` (the window styles drawn before any code runs, holding Default's values).
   A line may opt out with `// theme-ok: <reason>`; every exception is listed in DECISIONS ("Theme engine").
 - **Vector icons** are white masks tinted from the theme where they are used (`imageTintList`). Artwork keeps its own

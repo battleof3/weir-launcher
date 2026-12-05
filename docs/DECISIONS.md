@@ -59,7 +59,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Plain Home** = started, window focused, mode Home, nothing else open ("started", not "resumed"). Home resets to plain Home when it stops after launching something and on a Home press.
 - **Legibility:** a soft black veil (`HomeScrim`) behind the status-bar zone, top area and favourites (to the last row, then fading over 56 dp; strength 25-55 % from the brightest of the wallpaper's three main colours, `WallpaperTone.scrimAlpha`); status-bar icons stay white; labels have a wide soft halo under two dense shadows.
 - **Taps after a swipe:** a row ignores an UP far from its DOWN with no MOVE between, unless it ends a clearly sideways swipe on a row with a preview; Home's root recognises such a DOWN-UP pair by its travel. Touches pass through while the list warms up invisibly.
-- **Home messages** use the launcher's own pill (`HomeSnack`, 2.5 s). On Home it is centred in the dot button's band below the last favourite row, keeping the button's column free on both sides (QA r15 part 1: it covered the lowest row when it sat above the band); a message taller than the band grows upward. With the keyboard up it sits above the search field. Search and notification panels use system toasts.
+- **Home messages** use the launcher's own pill (`HomeSnack`, 2.5 s). On Home it is centred in the dot button's band below the last favourite row, keeping the button's column free on both sides (QA r15 part 1: it covered the lowest row when it sat above the band); a message taller than the band grows upward. With the keyboard up it sits above the search field. Search and the notification panel use the same pill (task 007: no system toasts on the launcher's own surfaces).
 - **Home prompt:** shown once, only if the launcher lacks the home role; `RoleManager` (API 29+) or `ACTION_HOME_SETTINGS`. Touches are swallowed for 400 ms after its dialog closes.
 - **Cold-start reveal:** favourites, strip and dot button are revealed together with one 150 ms fade once ready; after the 600 ms grace whatever is ready is shown. With notifications on the reveal also waits for the first notification snapshot (within the same grace). The favourites list has no item animator until the reveal has finished.
 - **Swipe down (task 004, spec 04):** setting search (default) or notification shade. Search triggers on a drag of more than 1/8 of the screen height or a fling above the platform minimum (after 2x touch slop), anywhere except the strip, and on the favourites only when the list is at its top. Shade uses reflection on the status-bar service (`EXPAND_STATUS_BAR`, toast on failure); in shade mode swipe up on Home opens search (when favourites cannot scroll further). Setting "Home opens search by typing" (`homeOpensSearch`, on); the hardware search key and hardware-keyboard typing also open search.
@@ -118,14 +118,73 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Device-dependent index items (QA r10 part 4 obs. 2):** "Adaptive brightness" items are left out unless the framework's `config_automatic_brightness_available` is true (read through the app's resources, so a runtime overlay that enables it counts).
 - **Web row with a browser that lacks the web-search action** (e.g. Chrome as default): the row uses the unrestricted web-search path (system chooser); viewing a search URL instead is ruled out by 003 C07.2.
 
-## Settings
-- Groups on the screen: Home and app list (list order, strip on Home, swipe down, strip side, size step, both edges, only-selected-section, home opens search, top-area content, widget, height), Weather and agenda, Dot button (show, with strip, gestures), Notifications (with "Media controls on Home", task 006), Search (contacts, device settings, messages if built, web row and target, store row, result density).
-- The settings screen uses a fixed dark style; texts use view-start alignment and relative padding. Keys: see `SettingsStore`; `sizeStep` is also read straight from the file by `onCreate` (`sizeStepNow()`).
+## Settings (task 007 A)
+- **Structure:** a first screen with a search field and eight categories (Appearance, Home, Clock weather and agenda, App list and letter strip, Dot button, Notifications, Search, About), each with an icon (own vector masks, tinted from the theme) and a one-line summary of its main values, computed from the current settings and refreshed on every change. A category is its own screen with sections (headers are accessibility headings). Code: `settings/SettingsPages.kt` (pages, summaries), `settings/SettingsViews.kt` (views from the theme), `SettingsActivity.kt` (navigation, dialogs, flows), `settings/SettingsModel.kt` (items, search matcher). `SettingsCategoriesTest` checks the table below against the sources (every setting of e5f9212 in exactly one page).
+- **Setting-to-category table:**
+
+| Category | Section (id) | Row (id) | Setting |
+|---|---|---|---|
+| Appearance | Theme (theme) | theme | theme (new, task 007 B3) |
+| Appearance | Size (size) | size | size step |
+| Home | Top area (top) | top_content | top area content |
+| Home | Top area | top_widget | widget (only with content "widget") |
+| Home | Top area | top_height | top area height (slider dialog with the snap) |
+| Home | Gestures (gestures) | home_search | the Home button on Home opens search |
+| Home | Gestures | swipe_down | swipe down on Home |
+| Home | Media (media) | media | media controls on Home (task 006 B; explains and offers the access flow without notification access) |
+| Clock, weather and agenda | Weather (weather) | weather_show, weather_where, weather_place, weather_unit | the weather settings |
+| Clock, weather and agenda | Weather | weather_credit, weather_link_om, weather_link_met, weather_link_license | source credits and license link |
+| Clock, weather and agenda | Agenda (agenda) | agenda_range, agenda_calendars | the agenda settings |
+| App list and letter strip | App list (list) | order, applist_preview, applist_swipes | order inside a letter, preview style, the favorites' swipes |
+| App list and letter strip | Letter strip (strip) | strip, strip_side, strip_both, strip_scrub | strip on Home, side, both edges, only the selected section while scrubbing |
+| Dot button | Button (button) | dot_show, dot_with_strip | show, move with the strip |
+| Dot button | Icon (icon) | dot_icon | the button's icon (new row; also still in the button's own menu) |
+| Dot button | Gestures (gestures) | dot_gestures | gestures (disabled with the reason while the button is hidden) |
+| Notifications | Notifications (access) | notif, notif_broken | the toggle and the "not reaching the launcher" row (spec 06 §1 item 7, shown only then) |
+| Notifications | Previews and panel (text) | notif_hide, notif_group, notif_last | hide text, group preview text, last messages of conversations |
+| Notifications | Calls and progress (ongoing) | notif_call | call and progress notifications |
+| Search | Sources (sources) | contacts, device_settings, messages (only builds with SMS search) | search sources |
+| Search | Web and store (web) | web, web_target, store | web row, where it goes, app-store row |
+| Search | Results (results) | density | result density |
+| About | The app (app) | about_version, about_license, about_license_link, about_source | name and version, GPL-3.0 with a link to the license text, source address (only when `projectUrl` is not the placeholder) |
+| About | Credits (credits) | about_credits | third-party components (short text in strings; the full list stays in docs/CREDITS.md) |
+
+- **Rows:** on/off is a switch row (the row is the switch for screen readers: name, "switch", state); a setting with several values opens a dialog listing every value with the current one marked; free values (height slider, place search, calendars) keep their own controls. Notes stay one line where possible (round 18 cut the long ones); the weather credit note stays as the source's required wording. Disabled rows say why (dot gestures while the button is hidden); media without notification access keeps the 006 B3 explanation and grant flow.
+- **Summaries:** Appearance "Theme: X · Size: Y"; Home top-area content and swipe down; Clock weather and agenda on/off and range; App list strip side (also while hidden: "Strip hidden (right side)") and order; Dot button on/off; Notifications on/off and hidden text; Search the sources that are on; About the version.
+- **Settings added later** go into the category whose row in task 007 A1 names their feature, in the section about the same surface (a new section when none fits). Without a fitting feature: things shown on Home go to Home, look and size to Appearance. A setting that matters in a second category gets a link row there (`SettingsContext.open`), never a second copy. Every row has a stable id; ids and stored keys never change.
+- **Search (A3):** matches the words of a row's own name, note, values and keywords (not its section's or category's name); each query word must start a word of that text; rows whose name matches come first. Results show the row with "Category › Section". Tapping one opens the category scrolled to the row and marks it for 1.5 s (accent at 33 %, fading over the last 0.9 s; held still with animations off).
+- **Entry points (A4):**
+
+| From | Opens |
+|---|---|
+| App list's settings row, dot menu "Open launcher settings", dot button's built-in settings action | first screen |
+| Search panel menu | Search |
+| Weather card "Weather settings" | Clock, weather and agenda at the Weather section |
+| Long press on the top area | Home at the Top area section |
+| Message after hiding the dot button (names "Dot button", action "Open settings") | Dot button |
+| Home hint "Turn on" (notifications flow) | Notifications, with the explanation dialog |
+| Dot menu from settings ("Dot button gestures") | Home with the dot menu (as before) |
+
+  Intent extras `Intents.EXTRA_CATEGORY` (category key) and `Intents.EXTRA_TARGET` (row or section id), built by `Intents.settings(context, category, target)`. Back: category → first screen (search text kept) → a search is cleared → leaves settings (back to where it was opened from). Home from any settings screen returns to plain Home (task 004).
+- **About:** name and version, GPL-3.0 with a link to the license text, the source address only when `projectUrl` is not the placeholder, and a short credits text in strings (`about_credits_text`, not translated; the full table stays in docs/CREDITS.md; update both when a dependency or data source changes).
+- **Stored values:** keys unchanged (SharedPreferences `settings`, `dot.db`); the new `theme` key defaults to Default. T6: all 34 keys of e5f9212 set to non-default values survived the update unchanged. `sizeStep` is also read straight from the file by `onCreate` (`sizeStepNow()`). Settings text follows the system font scale, not the launcher's size step (as before).
+- **Messages on the settings screens** use a themed bar at the bottom (no system toasts).
+
+## Theme engine (task 007 B)
+- **One definition:** `theme/Theme.kt` (fields: `Palette`, `Typography`, `Shapes`, `Effects`), `theme/Themes.kt` (Default = the look of the baseline 6dfef8b; debug-only test theme), `ThemeManager` (current theme, system dark mode, wallpaper colours, listeners), `ThemeKit` (applies a theme to platform views: switches, check marks, fields, buttons, dialogs). Full field list and how to add a theme: docs/THEMES.md.
+- **Reading it:** the theme is resolved from the settings already read at start (no extra disk read); surfaces read it when built and re-apply on change (`ThemeManager` listeners), so a switch needs no restart or recreate (pid unchanged, no blank frame in a recording; one frame may show the sheet still in the old theme while Home behind it is already in the new one).
+- **Default** keeps platform looks where the baseline had them (button look, check marks, field underline): a theme field that is null means "the platform's look". A field with its own filled shape takes no control tint (round 18: the settings search field turned orange in the test theme).
+- **Test theme (debug builds only):** serif fonts, square-ish corners, translucent and blurred sheets, a cream light variant and a deep purple dark variant following the system, accent and Home veil from the wallpaper colours. Release builds offer only Default (`releaseBuildsOfferOnlyDefault` test).
+- **Wallpaper colours:** only `WallpaperManager.getWallpaperColors` (primary, secondary, tertiary), listened to while the launcher runs; no image is read.
+- **Hard-coded look check (B2/T9):** `NoHardcodedLookTest` scans Kotlin outside `theme/` and every XML resource (except `values/colors.xml` and `values/themes.xml`, the window styles drawn before code runs, holding Default's values) for colour literals, `Color.*` constants, font families and typefaces, corner radii and round-rect calls. It runs in the unit tests and, as `lookCheck`, before every `assembleDebug`/`assembleRelease`, so the build itself fails. Shown failing once each for a colour, a font family and a corner radius in code, and for a colour, a font family and `<corners>` in XML (round 18).
+- **Exceptions (`// theme-ok: <reason>` on the line):** artwork colours of the weather symbols (rain, snow, the sun's glow); the generated per-name avatar colour and its letter (search contacts); the calendar's fallback event colour; bit masks and a widget host id that look like colours; radii computed from theme values (dot shape, artDp, barDp). Other apps' icons are drawn as they are.
+- **Contrast (B7/T11):** `ThemeContrastTest` checks every built-in theme in both variants and with sample wallpaper colours for 4.5:1 (body and secondary text, accent, links against every surface, translucent ones over black and over white); it includes a deliberately weak pair that must fail, and a weakened test-theme colour made it fail (round 18, then reverted).
+- **Fonts:** platform families only; none bundled; never downloaded.
 
 ## Size, look and motion
 - **Size steps (task 004 B6):** factors 0.90, 1.00, **1.15 (default)**, 1.30, 1.50 (`UiScale.STEPS`) scale row height, icon size and row text (`sdp`/`sdpi`); the system font scale applies on top, so at the largest font and step text can exceed the row (accepted). A change recreates Home.
 - **Motion (task 004 D2):** `Motion.FAST` 140 ms (fades), `ENTER` 220 ms (slides and pops, overshoot interpolator tension 1.1), `EXIT` 150 ms, `ROW` 200 ms; scaled by the animator duration scale, so animations off is instant (`Motion.enabled()` for code with its own delays). Options sheet 220 ms up with overshoot, 150 ms down; favourites rows 200 ms add/move, 150 ms remove, 28 dp slide along the start side; panel pops from the row (140 ms scrim fade + 220 ms pop, 150 ms leave); picker enter 220 ms spring, 40 dp rise, exit 150 ms; menu sheet 220 ms spring 72 dp rise. Home/list/search transitions stay a quick fade.
-- **Colours:** white text with shadow over the wallpaper and a 60 % black scrim in the app list; sheet, settings and reorder screens use a fixed dark style in light and dark system modes. No theming.
+- **Colours:** from the theme (see Theme engine). Default: white text with shadow over the wallpaper and a 60 % black scrim in the app list; sheets, settings and reorder screens in one dark style in light and dark system modes.
 - **Heads-up and wallpaper:** see "Home, favourites and top area".
 - **Grey veil fix:** `defaultFocusHighlightEnabled = false` on every RecyclerView; `settle()` resets fades on onStop, onResume, onNewIntent and focus.
 - **Row lists** clip at top and bottom padding only (`RowRecyclerView`), so a dragged row slides to the screen edge.
@@ -144,8 +203,10 @@ answer numbers name what an entry implements; later answers and tasks win over e
 
 - **Round 17 size and start-up:** the release APK grows by 33.8 KB (+1.2 %, 2,869,742 to 2,903,582 bytes) for the media controls, the refresh animations, their symbols and texts; accepted, as task 006 asks for these features. With weather off and nothing playing nothing of them runs at start: the media controller registers 450 ms after Home starts and only with notification access and the setting on; the card is built only when something plays. Cold start ("Displayed", 20 interleaved runs each): 325 ms before, 331.5 ms after; the second block of 10 + 10 alone gave 330 / 328.5 ms, so the difference is within the run-to-run spread (Perf markers: first draw +9 ms, favourites in final look equal).
 
+- **Round 18 size, memory and start-up (task 007):** the release APK grows by 91.7 KB (2,903,582 to 2,995,274 bytes, +3.2 %) for the settings categories and search, the theme engine with the debug test theme's code (its values are a few hundred bytes; the code paths are shared), the category icons and the new strings; accepted, as task 007 asks for these. Memory after Home settles: 115.5 / 120.5 MB against 114.5 / 115.9 MB for the baseline (two samples each, interleaved, first sample after install left out): within the run-to-run spread, at most a few MB for the theme objects and listeners. Cold start with Default is not slower (see STATUS).
+
 ## Testing tools
-- `:samples` builds tiny labelled test APKs; `:notifier` (debug) posts notification scenarios; `:a11yprobe` reads accessibility nodes; all signed with the debug keystore.
+- `:samples` builds tiny labelled test APKs; `:notifier` (debug) posts notification scenarios, runs media sessions, the test calendar and (round 18) test wallpapers (`wallpaper --es color RRGGBB --es color2 RRGGBB`, `wallpaper_clear`); `:a11yprobe` reads accessibility nodes (with `heading=` since round 18); all signed with the debug keystore. Debug knob `--es theme default|test` on `DEBUG_WEATHER` switches the theme setting.
 - Scripts in `tools/` (cold start `coldstart.sh`, per-round `r*_*.sh`, UI dump helpers); unit tests cover sorting, matching, placement (`SectionPlacement`, `LowPlacement`, `HeightSnap`), `SwipeRule`, relative times, spelling.
 
 ## Task 005: clock padding, weather, agenda
@@ -185,7 +246,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 ### Hebrew
 - Round 15 adds a full Hebrew translation (`values-iw`) of the launcher's own text, including the 005 strings (QA r10 part 4 obs. 3). Device-settings titles in search come from the shipped English index and stay English.
 
-## Fixes from QA (rounds 16 and 17)
+## Fixes from QA (rounds 16 to 18)
 - **Cold-start swipe guard (005 T11):** `DotGestureRecognizer.onUp` treats a release more than a touch slop from the down point as a swipe whenever no move reached it, whatever the held time (round 17: under host load the down was handled about 1 s late and then the release came alone; held time said "long press", so the menu opened). Timer decisions (long press, register, hold for menu) run through `DotScheduler.afterInput` (the next frame, after its input phase) and belong to the touch they were set for, so queued moves of a late-delivered swipe are seen first. Timers count from when the down was handled; the release still judges by the events' own times.
 - **Language change:** the dot resolver's names and saved faces are keyed by the locale and cleared on a live locale change; the agenda sheet's title and control are set at each render; the picker is rebuilt when the layout direction changed since it was last open; the picker's row side where rows begin has 40 dp more room so the letter indicator does not cover icons.
 - **Agenda sheet viewport:** never ends on a day header with less than 32 dp of its first event in view (it ends above the header instead).
@@ -206,6 +267,15 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Small items:** indicator-only app-list rows speak "has notifications" only; snooze shows "Snoozed for …"; the picker's search hint follows a language change; the bright halo reaches most of its size within about 120 ms (before the menu rises over it); the dot's message with a control stays 9 s; a stored setting of the wrong type falls back to its default instead of a crash loop.
 - **Not changed (by design):** the fresh-install phase with only wallpaper while the apps are first read (answer 007 §3: hint and strip appear together once the apps are known); search results that overflow scroll above the field with the web row last (answer 004 item 1); the end-of-list "new" block repeats rows of the main list (spec 01 §3/§6).
 
+### QA r15 items handled in round 18 (besides those noted under their features)
+- **Dot button messages** ("Button hidden…", the lock-screen action message) sit in the dot button's band below the last favourite row like the Home messages, keeping the button's column free on its side (they covered the last row; found in round 18 while checking 007 A4).
+- **Set top-area height with the media card:** the favourites' scroll end stays above the dot button's band (QA r15 part 2: the last row reached the screen's bottom edge at 400 dp).
+- **Media card on the lock screen:** at screen off the card is hidden at once and its texts, artwork and descriptions are dropped, so no stale title stays in the view tree; sessions are neither registered nor read while the keyguard is locked, and are registered right after unlock (USER_PRESENT, or a 250 ms retry when the unlock finished before Home restarted); a later Home start registers after 30 ms instead of 450 ms. Card shown about 1.5 s after the PIN in the worker's run (QA saw 2.4 s).
+- **Manual weather refresh with the primary unreachable:** a manual request gives up after 6 s (2 s connect, 4 s read; automatic ones keep 10 s); the message came 4.6 s after the tap (was 10 s). The pulse stays the only sign while it runs.
+- **Media card title at large steps:** kept as one line with an ellipsis; the card's description carries the full title and artist. A worker's artwork cap gained only a few letters and changed Default's look at the default step, so it was reverted. The 48 dp controls stay.
+- **Force-RTL, step 0, weather close to the time:** not reproduced with the answer 009 layout (about 55 px gap at steps 0 and 1). Weather beside the date at step 0: superseded by answer 009 (the weather sits level with the time).
+- **Kept by design:** "Refresh" closes the card so the sign and the animation are seen on Home; the notifications toggle stays off after access is revoked and granted again (spec 06 §1 item 6: the toggle shows off and turning it on again runs the grant flow), while the media controls return by themselves (they follow access, not the toggle); a swipe from inside the strip's second touch area (x < about 70 px) on a row does nothing; a favourite whose app is disabled is hidden silently (spec 03: a temporarily unavailable app disappears from favourites and its slot is remembered); the contacts permission dialog on the first search is task 003 C07.4's ask on first use; swipes sent before the first frame under heavy load are lost (no frame to touch yet).
+
 ## Task 006: manual weather refresh, media controls on Home
 
 ### A. Manual refresh
@@ -224,6 +294,6 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Actions:** controls call the session's transport controls; elsewhere on the card opens the session's activity (background start allowed on API 34+), else the app's launch intent.
 - **Motion:** fades with `Motion.FAST`/`EXIT`, track change cross-fades the content; instant with animations off.
 - **Privacy:** what plays is kept in memory only, never logged or written, hidden while the keyguard is locked or the screen is off; artwork only from the session's bitmap (no network).
-- **Setting:** "Media controls on Home" (default on) in the Notifications group; without notification access its summary says access is needed and a tap offers the grant flow (its own explanation, which does not switch notification previews on).
+- **Setting:** "Media controls on Home" (default on) in Home › Media (task 007); without notification access its summary says access is needed and a tap offers the grant flow (its own explanation, which does not switch notification previews on).
 - **Test helper:** `notifier` `MediaService`, shell-controlled sessions "A" and "B" (play, pause, stop, track with title/artist/art or none, previous/next support), every received control logged under `NotifierMedia`.
 

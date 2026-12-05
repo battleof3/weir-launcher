@@ -61,7 +61,21 @@ release key; it only makes each new APK install over the previous one (`adb inst
 * `:samples` builds tiny labelled apps (`gradle :samples:assembleDebug`) so the app list and strip look realistic.
 * `:notifier` is the debug test helper (notification scenarios, test widgets and, since task 005, a local test calendar;
   see its `CmdReceiver.kt` for the commands).
-* `:a11yprobe` is a debug accessibility-service probe.
+* `:a11yprobe` is a debug accessibility-service probe (`am broadcast -a dev.cleanroom.a11yprobe.CMD --es cmd dump`, tag
+  `A11YP`; each node line includes `heading=`).
+
+### Themes and wallpapers (task 007)
+
+```
+adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es theme test      # or default (debug builds)
+adb shell cmd uimode night yes|no                                                     # the test theme's light/dark variant
+adb shell am broadcast -a dev.cleanroom.notifier.CMD -n dev.cleanroom.notifier/.CmdReceiver --es cmd wallpaper --es color C2185B --es color2 2A0A1A
+adb shell am broadcast -a dev.cleanroom.notifier.CMD -n dev.cleanroom.notifier/.CmdReceiver --es cmd wallpaper_clear   # system default again
+```
+
+Colors go without `#` (the device shell would read it as a comment). The settings screen is not exported; with `adb root`
+it can be opened directly: `adb shell am start -n dev.cleanroom.launcher/.SettingsActivity -a android.intent.action.MAIN -c android.intent.category.HOME`.
+The build runs `lookCheck` (the hard-coded look check) before every assemble.
 
 ### Weather stand-in (task 005 B4, debug builds only)
 
