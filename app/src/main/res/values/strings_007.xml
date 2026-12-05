@@ -45,7 +45,7 @@
     <string name="settings_search_hit_in">%1$s \u203a %2$s</string>
     <string name="settings_message_dismiss">Dismiss</string>
 
-    <string name="sum_appearance">%1$s \u00b7 %2$s</string>
+    <string name="sum_appearance">Theme: %1$s \u00b7 Size: %2$s</string>
     <string name="sum_home">Top area: %1$s \u00b7 Swipe down: %2$s</string>
     <string name="sum_swipe_search">search</string>
     <string name="sum_swipe_shade">notifications</string>

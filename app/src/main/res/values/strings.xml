@@ -265,7 +265,7 @@
     <string name="setting_top_height_value">%1$d dp</string>
     <string name="setting_top_height_dialog_auto">Automatic (favorites sit low on the screen)</string>
     <string name="setting_top_height_note">Automatic keeps favorites low; a set height puts them below it.</string>
-    <string name="setting_top_height_note_long">Automatic keeps favorites low. Long press the top area to come here.</string>
+    <string name="setting_top_height_note_long">Long press the top area on Home to come here.</string>
     <string name="setting_top_height_snap_clock">Clock\'s full height</string>
     <string name="setting_top_height_snap_widget">Widget\'s own height</string>
     <string name="setting_top_height_auto_shows">Automatic: the top area has the height its content needs. Untick to set a height.</string>

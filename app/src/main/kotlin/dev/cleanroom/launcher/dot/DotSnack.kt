@@ -41,10 +41,23 @@ class DotSnack(context: Context) : LinearLayout(context) {
         elevation = dp(t.effects.elevationDp)
     }
 
-    fun setInsets(bottom: Int, left: Int, right: Int) {
+    /** Height of the band the message is centred in (the dot button's band below the last row; 0: it sits [bottom] above the edge). */
+    private var band = 0
+
+    /**
+     * Like the Home message (QA r15 part 1): centred in the dot button's band below the last favourite row, with [sideExtra]
+     * (the button's column) kept free on the button's side, so it covers neither a row nor the button. Taller messages grow upward.
+     */
+    fun setInsets(bottom: Int, left: Int, right: Int, band: Int = 0, sideExtra: Int = 0, buttonLeft: Boolean = false) {
+        this.band = band
         (layoutParams as? FrameLayout.LayoutParams)?.let {
-            it.bottomMargin = bottom; it.leftMargin = left; it.rightMargin = right; layoutParams = it
+            it.bottomMargin = bottom; it.leftMargin = left + (if (buttonLeft) sideExtra else 0) + dpi(16f); it.rightMargin = right + (if (buttonLeft) 0 else sideExtra) + dpi(16f); layoutParams = it
         }
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        translationY = if (band > 0) -maxOf(0, (band - height) / 2).toFloat() else 0f
     }
 
     fun show(message: String, actionLabel: String? = null, run: (() -> Unit)? = null) {

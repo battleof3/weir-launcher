@@ -171,7 +171,7 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
         picker.setInsets(bars.left, bars.top, bars.right, bars.bottom)
         menu.setInsets(bars.bottom, margin + button.touchSize + ctx.dpi(8f))
         chooser.setInsets(bars.bottom, margin + button.touchSize + ctx.dpi(8f))
-        snack.setInsets(bars.bottom + margin + button.touchSize + ctx.dpi(8f), bars.left + ctx.dpi(16f), bars.right + ctx.dpi(84f))
+        snack.setInsets(bars.bottom, bars.left, bars.right, band = bandReserve, sideExtra = sideColumn, buttonLeft = buttonLeft)
     }
 
     /** True when the point (in Home's root coordinates) is on the visible button. */
