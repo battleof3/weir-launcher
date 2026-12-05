@@ -86,8 +86,30 @@ object ThemeKit {
     /** Check boxes and radio buttons: the accent when the theme gives control colours. */
     fun tintCompound(b: CompoundButton, t: Theme) {
         b.setTextColor(t.colors.textPrimary)
+        checkMark(b.context, t, multi = b !is android.widget.RadioButton)?.let { b.buttonDrawable = it; return }
         b.buttonTintList = t.colors.switchThumbOn?.let { on ->
             ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(on, t.colors.switchThumbOff ?: on))
+        }
+    }
+
+    /**
+     * Radio and check box marks drawn from the theme's control colours. The platform's own marks take their colour from theme
+     * attributes that a runtime colour cannot replace, so a theme with control colours draws its own; null (Default) keeps the platform's.
+     */
+    fun checkMark(c: Context, t: Theme, multi: Boolean): Drawable? {
+        val on = t.colors.switchThumbOn ?: return null
+        val off = t.colors.switchThumbOff ?: on
+        val size = dp(c, 20f).toInt()
+        val stroke = dp(c, 2f).toInt()
+        fun box(fill: Int, line: Int) = GradientDrawable().apply {
+            if (multi) { shape = GradientDrawable.RECTANGLE; cornerRadius = dp(c, t.shapes.smallDp / 2f) } else shape = GradientDrawable.OVAL
+            setSize(size, size); setColor(fill); setStroke(stroke, line)
+        }
+        val checked: Drawable = if (multi) box(on, on) else android.graphics.drawable.LayerDrawable(arrayOf(box(0, on), oval(on).apply { setSize(size, size) }))
+            .also { it.setLayerInset(1, size / 4, size / 4, size / 4, size / 4) }
+        return android.graphics.drawable.StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_checked), checked)
+            addState(intArrayOf(), box(0, off))
         }
     }
 
@@ -145,7 +167,12 @@ object ThemeKit {
             is Button -> Unit
             is CheckedTextView -> {
                 v.setTextColor(t.colors.textPrimary); v.typeface = typeface(v.context, t.type.body)
-                t.colors.switchThumbOn?.let { v.checkMarkTintList = ColorStateList.valueOf(it) }
+                // The platform's list rows keep their mark as a compound drawable at the start (or as the check mark): replace it.
+                checkMark(v.context, t, multi = (v.parent as? android.widget.ListView)?.choiceMode == android.widget.ListView.CHOICE_MODE_MULTIPLE)?.let { m ->
+                    val rel = v.compoundDrawablesRelative
+                    if (rel[0] != null || rel[2] != null) v.setCompoundDrawablesRelativeWithIntrinsicBounds(if (rel[0] != null) m else null, null, if (rel[2] != null) m else null, null)
+                    else v.checkMarkDrawable = m
+                }
             }
             is CompoundButton -> tintCompound(v, t)
             is EditText -> styleField(v, t)
