@@ -55,6 +55,17 @@ object Notifier {
             "post" -> post(c, e)
             "cancel" -> c.getSystemService(NotificationManager::class.java).cancel(e.getInt("id", 1))
             "cancelall" -> c.getSystemService(NotificationManager::class.java).cancelAll()
+            // Task 007 T10: a two-colour test wallpaper (--es color RRGGBB --es color2 RRGGBB; no "#", the device shell reads it as a comment) so the theme's wallpaper colours can change.
+            "wallpaper_clear" -> android.app.WallpaperManager.getInstance(c).clear() // back to the system's default wallpaper
+            "wallpaper" -> {
+                val top = android.graphics.Color.parseColor("#" + (e.getString("color") ?: "1E5BB8").removePrefix("#"))
+                val bottom = android.graphics.Color.parseColor("#" + (e.getString("color2") ?: "0B1A33").removePrefix("#"))
+                val bmp = android.graphics.Bitmap.createBitmap(540, 1200, android.graphics.Bitmap.Config.ARGB_8888)
+                android.graphics.Canvas(bmp).drawPaint(android.graphics.Paint().apply {
+                    shader = android.graphics.LinearGradient(0f, 0f, 0f, 1200f, top, bottom, android.graphics.Shader.TileMode.CLAMP)
+                })
+                android.app.WallpaperManager.getInstance(c).setBitmap(bmp)
+            }
             "scenario" -> scenario(c, e.getString("name") ?: "")
             "channels" -> ensureChannels(c)
             // DND display option: effects=256 hides notifications from the shade (needs `cmd notification allow_dnd`).
