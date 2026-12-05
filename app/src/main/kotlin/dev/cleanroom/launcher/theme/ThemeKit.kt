@@ -124,7 +124,9 @@ object ThemeKit {
         e.setTextColor(t.colors.textPrimary)
         e.setHintTextColor(t.colors.textSecondary)
         e.typeface = typeface(e.context, t.type.body)
-        t.colors.switchThumbOn?.let { e.backgroundTintList = ColorStateList.valueOf(it) }
+        // Only the platform's underline takes the control colour; a field with its own filled shape (the settings search) keeps
+        // its fill (the tint turned the test theme's search field orange under brown text).
+        e.backgroundTintList = if (e.background is GradientDrawable) null else t.colors.switchThumbOn?.let { ColorStateList.valueOf(it) }
     }
 
     /** A plain filled button (platform look unless the theme gives [Palette.buttonFill]). */
