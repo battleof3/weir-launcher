@@ -61,7 +61,7 @@ class ProbeService : AccessibilityService() {
 
     private fun describe(n: AccessibilityNodeInfo) =
         "${n.className.toString().substringAfterLast('.')} text='${n.text}' desc='${n.contentDescription}' state='${n.stateDescription}' " +
-            "focused=${n.isAccessibilityFocused} visible=${n.isVisibleToUser} clickable=${n.isClickable} id=${n.viewIdResourceName} " +
+            "heading=${n.isHeading} focused=${n.isAccessibilityFocused} visible=${n.isVisibleToUser} clickable=${n.isClickable} id=${n.viewIdResourceName} " +
             "actions=${n.actionList.map { it.label ?: it.id }}"
 
     private fun dump() {

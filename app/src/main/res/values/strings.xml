@@ -64,17 +64,17 @@
     <string name="group_search">Search</string>
 
     <string name="setting_dot_show">Show the dot button</string>
-    <string name="setting_dot_show_note">A round button in the bottom corner of Home and the app list. Its gestures run actions you choose.</string>
+    <string name="setting_dot_show_note">A round button at the bottom that runs your gestures.</string>
     <string name="setting_dot_gestures">Dot button gestures</string>
     <string name="setting_dot_gestures_note">Choose what each gesture does</string>
     <string name="setting_dot_gestures_off">Turned off: switch the button on to set up its gestures</string>
 
     <string name="setting_notif">Show notifications in the launcher</string>
-    <string name="setting_notif_note">Previews on favorites and in the app list. Notification text stays on this device.</string>
+    <string name="setting_notif_note">Previews on app rows. Text stays on this device.</string>
     <string name="setting_notif_hide">Hide notification text</string>
-    <string name="setting_notif_hide_note">Rows show only that an app has notifications; the panel still shows everything.</string>
+    <string name="setting_notif_hide_note">Rows only show that an app has notifications.</string>
     <string name="setting_notif_last">Show last messages of conversations in the panel</string>
-    <string name="setting_notif_last_note">In the notification panel, a conversation lists its last three messages instead of only the latest. Off: it is listed like any other notification.</string>
+    <string name="setting_notif_last_note">Conversations list their last three messages.</string>
     <string name="setting_notif_broken">Notifications are not reaching the launcher. Tap to open notification access.</string>
     <string name="notif_explain_title">Show notifications here?</string>
     <string name="notif_explain_message">The launcher can show a short preview of each app\u2019s notifications on its row, and let you open or dismiss them without the shade.\n\nNotification text stays on this device: it is kept in memory only and never saved or sent anywhere.\n\nThe next screen is a system screen where you allow notification access for this launcher. On Android 13 and later, an app installed outside a store may be blocked from this until you open its system details page, choose the \u22ee menu and allow restricted settings.</string>
@@ -82,26 +82,26 @@
     <string name="notif_explain_details">App details</string>
 
     <string name="setting_contacts">Search contacts</string>
-    <string name="setting_contacts_note">Asks for permission to read contacts. Turning this off does not remove the permission; do that in system settings.</string>
+    <string name="setting_contacts_note">Needs contacts access; turning it off keeps the permission.</string>
     <string name="setting_device_settings">Search device settings</string>
     <string name="setting_device_settings_note">Jump straight to a system setting</string>
     <string name="setting_messages">Search text messages</string>
-    <string name="setting_messages_note">Asks for permission to read SMS. Turning this off does not remove the permission; do that in system settings.</string>
+    <string name="setting_messages_note">Needs SMS access; turning it off keeps the permission.</string>
     <string name="setting_web">Web search row</string>
-    <string name="setting_web_note">Offers to search the web for the query in your browser. The launcher has no search engine of its own.</string>
+    <string name="setting_web_note">A row that searches the web in your browser.</string>
     <string name="setting_web_target">Web searches go to</string>
     <string name="setting_web_target_browser">Default browser</string>
     <string name="setting_web_target_google">Google app</string>
     <string name="setting_store_row">Show the app-store search row</string>
-    <string name="setting_store_row_note">When no app matches, a row that searches the app store for the query.</string>
+    <string name="setting_store_row_note">When no app matches, search the app store.</string>
     <string name="setting_density">Result density</string>
     <string name="setting_density_fewest">Fewest (2 contacts, 3 settings, 2 messages)</string>
     <string name="setting_density_standard">Standard (3 contacts, 5 settings, 4 messages)</string>
     <string name="setting_density_most">Most (5 contacts, 8 settings, 6 messages)</string>
     <string name="setting_dot_with_strip">Move the dot button with the letter strip</string>
-    <string name="setting_dot_with_strip_note">Off: the button stays in the bottom-right corner. On: it sits in the corner on the letter strip\'s side.</string>
+    <string name="setting_dot_with_strip_note">On: the button sits on the letter strip\'s side.</string>
     <string name="setting_applist_swipes">Use the favorites\' swipes in the app list</string>
-    <string name="setting_applist_swipes_note">Swipe right on a row with a notification opens its panel, swipe left dismisses it. Off: an expand control opens the panel and either swipe dismisses.</string>
+    <string name="setting_applist_swipes_note">Swipe right opens a row\'s notifications, left dismisses them.</string>
     <string name="setting_applist_preview">App-list preview style</string>
     <string name="setting_applist_preview_full">Full text preview</string>
     <string name="setting_applist_preview_indicator">Indicator only</string>
@@ -110,7 +110,7 @@
     <string name="setting_group_preview_newest">The newest message</string>
     <string name="setting_group_preview_oldest">The oldest message</string>
     <string name="setting_call_progress">Show call and progress notifications</string>
-    <string name="setting_call_progress_note">Calls and notifications with a progress bar are normally left to the system shade.</string>
+    <string name="setting_call_progress_note">These are normally left to the system shade.</string>
     <string name="setting_on">On</string>
     <string name="setting_off">Off</string>
 
@@ -244,14 +244,14 @@
     <string name="list_loading">Loading apps</string>
     <!-- Task 004 -->
     <string name="setting_size">Size</string>
-    <string name="setting_size_note">Icons, text and row height on Home, in the app list, search, the picker and the panel</string>
+    <string name="setting_size_note">Icons, text and rows everywhere in the launcher.</string>
     <string name="setting_size_0">Smaller</string>
     <string name="setting_size_1">Small (like the first versions)</string>
     <string name="setting_size_2">Default</string>
     <string name="setting_size_3">Large</string>
     <string name="setting_size_4">Largest</string>
     <string name="setting_both_edges">Letter strip from both edges</string>
-    <string name="setting_both_edges_note">Start the strip from either side edge; it is drawn on the edge you touch while in use</string>
+    <string name="setting_both_edges_note">Start the strip from either side edge.</string>
     <string name="setting_home_search">Home button on Home opens search</string>
     <string name="setting_home_search_note">Pressing Home while plain Home is showing opens search</string>
     <string name="setting_top">Top area</string>
@@ -264,8 +264,8 @@
     <string name="setting_top_height_auto">Automatic</string>
     <string name="setting_top_height_value">%1$d dp</string>
     <string name="setting_top_height_dialog_auto">Automatic (favorites sit low on the screen)</string>
-    <string name="setting_top_height_note">Automatic keeps the favorites low on the screen, in thumb reach. A height you set puts them right below the top area.</string>
-    <string name="setting_top_height_note_long">Automatic keeps the favorites low on the screen, in thumb reach. A height you set puts them right below the top area. Long press the top area on Home to open these settings.</string>
+    <string name="setting_top_height_note">Automatic keeps favorites low; a set height puts them below it.</string>
+    <string name="setting_top_height_note_long">Automatic keeps favorites low. Long press the top area to come here.</string>
     <string name="setting_top_height_snap_clock">Clock\'s full height</string>
     <string name="setting_top_height_snap_widget">Widget\'s own height</string>
     <string name="setting_top_height_auto_shows">Automatic: the top area has the height its content needs. Untick to set a height.</string>

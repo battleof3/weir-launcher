@@ -8,7 +8,7 @@
     <string name="sheet_reorder">Reorder favourites</string>
     <string name="too_many_favourites">More than 9 favourites may need scrolling on Home</string>
     <string name="reorder_title">Reorder favourites</string>
-    <string name="setting_notif_note">Previews on favourites and in the app list. Notification text stays on this device.</string>
+    <string name="setting_notif_note">Previews on app rows. Text stays on this device.</string>
     <string name="setting_applist_swipes">Use the favourites\' swipes in the app list</string>
     <string name="dot_lock_dialog_message">To lock the screen, this launcher needs its accessibility service “Dot button: lock the screen” switched on. It is used only to press the lock-screen action. It does not read what is on your screen.\n\nOn Android 13 and later, an app installed from outside a store may have the switch greyed out. Then open the launcher’s App info, choose the three-dot menu, tap “Allow restricted settings”, and come back to Accessibility.</string>
 </resources>

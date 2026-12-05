@@ -38,7 +38,7 @@
     <string name="setting_theme">Theme</string>
     <string name="setting_theme_note">Colors, fonts and shapes of Home and every screen</string>
     <string name="setting_web_target_off">Turn on the web search row to choose where searches go.</string>
-    <string name="setting_dot_icon_note">What the button shows. Also changed from the button\u2019s own menu.</string>
+    <string name="setting_dot_icon_note">Also changeable from the button\'s own menu.</string>
     <string name="settings_search_hint">Search settings</string>
     <string name="settings_search_none">No settings match</string>
     <string name="settings_search_clear">Clear</string>
@@ -53,7 +53,8 @@
     <string name="sum_applist">%1$s \u00b7 %2$s</string>
     <string name="sum_strip_right">Strip on the right</string>
     <string name="sum_strip_left">Strip on the left</string>
-    <string name="sum_strip_hidden">Strip hidden</string>
+    <string name="sum_strip_hidden_left">Strip hidden (left side)</string>
+    <string name="sum_strip_hidden_right">Strip hidden (right side)</string>
     <string name="sum_dot_off">Off</string>
     <string name="sum_dot_on">On</string>
     <string name="sum_dot_with_strip">On \u00b7 follows the strip</string>

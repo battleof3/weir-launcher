@@ -156,7 +156,7 @@ object SettingsPages {
     }) { ctx ->
         val s = ctx.settings
         ctx.str(R.string.sum_applist,
-            ctx.str(if (!s.stripShownOnHome) R.string.sum_strip_hidden else if (s.stripLeft) R.string.sum_strip_left else R.string.sum_strip_right),
+            ctx.str(if (!s.stripShownOnHome) (if (s.stripLeft) R.string.sum_strip_hidden_left else R.string.sum_strip_hidden_right) else if (s.stripLeft) R.string.sum_strip_left else R.string.sum_strip_right),
             ctx.str(if (s.mostUsedFirst) R.string.setting_order_used else R.string.setting_order_alpha))
     }
 
