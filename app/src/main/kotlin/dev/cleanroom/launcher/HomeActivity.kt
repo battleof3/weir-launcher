@@ -1072,7 +1072,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // The bottom edge: 90 % of the full screen height, but never below the top of the dot button's band (and the system bar).
         val bottomLine = if (low) dev.cleanroom.launcher.ui.LowPlacement.bottomLine(h, LOW_BOTTOM_FRACTION, usableBottom, if (settings.dotShown) dot.bandReserve else 0, padTarget, rowH)
             else usableBottom
-        val padBottomTarget = if (low) h - bottomLine else bars.bottom
+        // QA r18: with the media card shown and a set height, the last row's scroll end also stays above the dot button's band.
+        val mediaBand = if (!low && mediaReserve > 0 && settings.dotShown) (dot.bandReserve).coerceAtMost((usableBottom - padTarget - rowH).coerceAtLeast(0)) else 0
+        val padBottomTarget = if (low) h - bottomLine else bars.bottom + mediaBand
         lowMode = low
         val favTopTarget = if (low) dev.cleanroom.launcher.ui.LowPlacement.firstRowTop(padTarget, bottomLine, favContentHeight()) else padTarget // where the first row is expected to start
         val atTop = !favs.canScrollVertically(-1)
