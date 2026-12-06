@@ -124,6 +124,8 @@ class AppRowView(
     /** Arrival of new preview text after a change (0 -> 1): fades in and rises a little. */
     private var arrive = 1f
     private var arriveAnim: ValueAnimator? = null
+    /** QA r20 p1 V3: the text being replaced, faded out while the new text fades in (no frame without either). */
+    private var leaving: Triple<String?, CharSequence?, StaticLayout?>? = null
 
     private fun setCommitted(c: Boolean) {
         if (c == committed) return
@@ -249,10 +251,15 @@ class AppRowView(
         if (actionsSignature(before) != actionsSignature(p)) actionsChanged()
         swipe.reset()
         arriveAnim?.cancel(); arrive = 1f
+        leaving = null
         if (animate && isAttachedToWindow && width > 0 && p != null && !p.masked && (p.info.title != before?.info?.title || p.info.text != before?.info?.text)) {
+            if (before != null && !before.indicator && !before.masked && textLayout != null) leaving = Triple(timeText, titleShown, textLayout)
             arriveAnim = ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = Motion.ROW; interpolator = Motion.decel
                 addUpdateListener { arrive = it.animatedValue as Float; invalidate() }
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(a: android.animation.Animator) { leaving = null }
+                })
                 start()
             }
         }
@@ -526,14 +533,26 @@ class AppRowView(
         drawLabel(c, tx, sdp(26f))
         if (dismissedKeys != null) return // the dismissed notification's text is gone; the next preview fades in when it arrives
         val arriving = arrive < 1f
+        val old = leaving
+        if (arriving && old != null) {
+            c.saveLayerAlpha(0f, 0f, width.toFloat(), h, (255 * (1f - arrive)).toInt())
+            c.translate(0f, -arrive * sdp(4f))
+            drawPreviewBlock(c, p, tx, old.first, old.second, old.third)
+            c.restore()
+        }
         if (arriving) { c.saveLayerAlpha(0f, 0f, width.toFloat(), h, (255 * arrive).toInt()); c.translate(0f, (1f - arrive) * sdp(8f)) }
-        timeText?.let { c.drawText(it, mx(width - endInset - (if (p.split) dpi(12f) else expandW) - dp(2f) - timeW), sdp(25f), timePaint) }
+        drawPreviewBlock(c, p, tx, timeText, titleShown, textLayout)
+        if (arriving) c.restore()
+    }
+
+    private fun drawPreviewBlock(c: Canvas, p: RowPreview, tx: Float, time: String?, title: CharSequence?, layout: StaticLayout?) {
+        time?.let { c.drawText(it, mx(width - endInset - (if (p.split) dpi(12f) else expandW) - dp(2f) - timePaint.measureText(it)), sdp(25f), timePaint) }
         var y = sdp(32f)
-        titleShown?.let {
+        title?.let {
             c.drawText(it, 0, it.length, mx(tx), y + sdp(13f), titlePaint)
             y += sdp(17f)
         }
-        textLayout?.let { l ->
+        layout?.let { l ->
             val oldAlign = textPaint.textAlign
             textPaint.textAlign = if (rtl) Paint.Align.RIGHT else Paint.Align.LEFT
             val x = mx(tx)
@@ -545,7 +564,6 @@ class AppRowView(
             }
             textPaint.textAlign = oldAlign
         }
-        if (arriving) c.restore()
     }
 
     @SuppressLint("ClickableViewAccessibility")
