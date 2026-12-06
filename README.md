@@ -1,3 +1,5 @@
+<img src="docs/images/icon.png" width="96" alt="Weir app icon">
+
 # Weir
 
 > **weir** /wɪər/ *noun*: a low wall built across a river that holds the water back and lets it spill
