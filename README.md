@@ -49,8 +49,14 @@ No release builds yet. Build it yourself:
 3. `./gradlew assembleDebug`
 4. `adb install -r app/build/outputs/apk/debug/app-debug.apk`
 
-Requires Android 8.0 (API 26) or later. Debug builds are signed with the committed test key; do not treat
-them as release builds.
+Requires Android 8.0 (API 26) or later. The build expects a development signing key at
+`keystore/debug.keystore`, which is not in this repository. Create your own before the first build:
+
+```
+mkdir -p keystore && keytool -genkeypair -keystore keystore/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug"
+```
+
+A build signed this way is a development build, not a release.
 
 ## Usage
 
