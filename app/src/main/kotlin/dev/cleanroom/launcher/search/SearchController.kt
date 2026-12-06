@@ -93,6 +93,7 @@ class SearchController(
         settingsSearch.refreshDeveloperFlag() // §3.5: checked at every search open
         refreshWeb()
         storeOk = storeIntent("x").resolveActivity(ctx.packageManager) != null
+        storeCheckedAt = SystemClock.uptimeMillis()
         PermissionRules.forgetAfterPermissionChange(ctx, prefs)
         messages.newSearch()
         activity.lifecycleScope.launch(Dispatchers.Default) { settingsSearch.preload() }
@@ -137,6 +138,9 @@ class SearchController(
         if (!active) return
         val settings = app.settings.current()
         lastText = text
+        // QA r19 p1: a store installed while search is open (or after it opened) counts from the next keystroke on.
+        val now = SystemClock.uptimeMillis()
+        if (now - storeCheckedAt > STORE_RECHECK_MS) { storeCheckedAt = now; storeOk = storeIntent("x").resolveActivity(ctx.packageManager) != null }
         lastApps = computeApps(text)
         val gen = state.begin(text, { contactStillMatches(text.trim(), it) }) { settingsSearch.stillMatches(text.trim(), it) }
         jobs.values.forEach { it.cancel() }; jobs.clear()
@@ -212,6 +216,7 @@ class SearchController(
     }
 
     private var storeOk = false
+    private var storeCheckedAt = 0L
     private fun storeIntent(q: String) = Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=" + Uri.encode(q)))
 
     // ------------------------------------------------------------------ Enter
@@ -418,6 +423,7 @@ class SearchController(
         const val DEBOUNCE_MS = 150L
         /** Typing pause before the first contacts request (DECISIONS, search). */
         const val ASK_PAUSE_MS = 600L
+        const val STORE_RECHECK_MS = 1000L
         const val INSTANT_MS = 700L
         const val REQUEST_STALE_MS = 8000L
     }

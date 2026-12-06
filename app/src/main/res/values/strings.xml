@@ -17,7 +17,7 @@
     <string name="sheet_reorder">Reorder favorites</string>
     <string name="work_suffix">work profile</string>
 
-    <string name="too_many_favourites">More than 9 favorites may need scrolling on Home</string>
+    <string name="too_many_favourites">Over 9 favorites may need scrolling</string>
     <string name="launch_failed">Couldn’t open that app</string>
     <string name="action_failed">That action isn’t available</string>
 

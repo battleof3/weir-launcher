@@ -18,7 +18,7 @@ class HomeSnack(context: Context) : TextView(context) {
 
     init {
         visibility = View.GONE
-        textSize = 14f; gravity = Gravity.CENTER
+        textSize = TEXT_SP; gravity = Gravity.CENTER
         setPaddingRelative(dpi(18f), dpi(10f), dpi(18f), dpi(10f))
         applyTheme(ThemeManager.current)
         isClickable = false
@@ -38,18 +38,49 @@ class HomeSnack(context: Context) : TextView(context) {
     /**
      * [bottom]: space to keep free below the message. [band] > 0: the message is centred in a band of that height above
      * [bottom] (on Home: the dot button's band below the last favourite row, QA r15 part 1, so it never covers a row), with
-     * [sideExtra] kept free on both sides (the button's column). A message taller than the band grows upward from it.
+     * [sideExtra] kept free on the button's side ([buttonLeft]). A message taller than the band grows upward from it.
      */
-    fun setInsets(bottom: Int, left: Int, right: Int, band: Int = 0, sideExtra: Int = 0) {
+    fun setInsets(bottom: Int, left: Int, right: Int, band: Int = 0, sideExtra: Int = 0, buttonLeft: Boolean = false) {
         this.band = band
+        // QA r19 p1: only the button's side keeps its column free, so a longer message stays on one line inside the band
+        // instead of growing upward over the last favorite row.
         (layoutParams as? FrameLayout.LayoutParams)?.let {
-            it.bottomMargin = bottom; it.leftMargin = left + sideExtra + dpi(16f); it.rightMargin = right + sideExtra + dpi(16f); layoutParams = it
+            it.bottomMargin = bottom
+            it.leftMargin = left + (if (buttonLeft) sideExtra else 0) + dpi(16f)
+            it.rightMargin = right + (if (buttonLeft) 0 else sideExtra) + dpi(16f)
+            it.gravity = Gravity.BOTTOM or Gravity.LEFT // centred in the free width by onLayout (margins differ)
+            layoutParams = it
         }
     }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        // A message taller than the band would cover the row above it: the text gets smaller (down to MIN_SP) first.
+        // Decided once per text, width and band (setting the size requests a layout, so it is not redone every pass).
+        val key = Triple(text.toString(), widthMeasureSpec, band)
+        if (key == fitKey) { super.onMeasure(widthMeasureSpec, heightMeasureSpec); return }
+        fitKey = key
+        setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, TEXT_SP)
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        var sp = TEXT_SP
+        while (band > 0 && measuredHeight > band && sp > MIN_SP) {
+            sp -= 1f
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, sp)
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
+    }
+    private var fitKey: Triple<String, Int, Int>? = null
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
         translationY = if (band > 0) -maxOf(0, (band - height) / 2).toFloat() else 0f
+        val lp = layoutParams as? FrameLayout.LayoutParams
+        val parentW = (parent as? View)?.width ?: 0
+        translationX = if (lp == null || parentW == 0) 0f else maxOf(0, (parentW - lp.leftMargin - lp.rightMargin - width) / 2).toFloat()
+    }
+
+    private companion object {
+        const val TEXT_SP = 14f
+        const val MIN_SP = 12f
     }
 
     fun show(message: CharSequence) {

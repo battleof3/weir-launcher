@@ -65,7 +65,8 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
     private var loaded = false
     private var wantShown = false
     /** The button sits in the bottom-left corner (it follows a left letter strip, or not: Home decides). */
-    private var onLeft = false
+    var onLeft = false
+        private set
     private var shown = false
     /** The chosen button symbol id, or null to follow the tap action (003 A05.4). */
     private var iconChoice: String? = null

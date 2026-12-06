@@ -176,7 +176,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         list.layoutManager = LinearLayoutManager(context)
         list.adapter = Adapter()
         list.itemAnimator = null
-        list.clipToPadding = false
+        list.clipToPadding = true // QA r18/r19: rows end at the navigation bar's top, like the app list
         // Answer 006 S1: a visible gap above the first app of every letter section.
         list.addItemDecoration(object : RecyclerView.ItemDecoration() {
             override fun getItemOffsets(out: android.graphics.Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {

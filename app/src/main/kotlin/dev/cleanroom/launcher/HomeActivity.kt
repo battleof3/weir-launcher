@@ -499,6 +499,12 @@ class HomeActivity : ComponentActivity(), SearchHost {
                             atTop = false
                             hideList(true)
                         }
+                        // QA r19 p1: a quick flick down (released within PULL_FLICK_MS, a sixteenth of the list's height or
+                        // more) returns as well, however few move events the drag delivered.
+                        MotionEvent.ACTION_UP -> if (atTop && !scrubbing && e.y - startY > rv.height / 16f && e.eventTime - e.downTime < PULL_FLICK_MS) {
+                            atTop = false
+                            hideList(true)
+                        }
                     }
                     return false
                 }
@@ -989,7 +995,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // QA r14 001 38: with the keyboard up (search) the message sits above the search field, never behind the keyboard.
         // QA r15 part 1: on Home it sits in the band below the last favourite row (beside the dot button), not over the rows.
         if (imeBottom > 0) snack.setInsets(imeBottom + max(searchPanel.field.height, dpi(56f)) + dpi(24f), l, r)
-        else snack.setInsets(bars.bottom, l, r, band = dot.bandReserve, sideExtra = dot.sideColumn)
+        else snack.setInsets(bars.bottom, l, r, band = dot.bandReserve, sideExtra = dot.sideColumn, buttonLeft = dot.onLeft)
         topScrim.layoutParams.height = bars.top + dpi(24f); topScrim.requestLayout()
         scrubber.insetBottom = bars.bottom
         dot.applyInsets(bars, dotLeft)
@@ -1980,6 +1986,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private companion object {
         /** A HOME intent this soon after the settings screen finished itself is its return, not a Home press. */
         const val SETTINGS_RETURN_MS = 1500L
+        /** The pull down at the list's top: a release within this time counts as a flick (DECISIONS, app list). */
+        const val PULL_FLICK_MS = 300L
         const val STATE_SEARCH = "search_query"
         const val SUGGESTED_FAVOURITES = 9
         const val REVEAL_GRACE_MS = 600L

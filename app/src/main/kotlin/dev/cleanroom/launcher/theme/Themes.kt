@@ -96,7 +96,7 @@ object Themes {
     private fun testTheme(dark: Boolean, wp: WallpaperTones?): Theme {
         val base = if (dark) Palette(
             background = 0xFF1B1030.toInt(),
-            sheet = 0xD92A1A47.toInt(),
+            sheet = 0xF22A1A47.toInt(), // QA r19 p2: 95 %, so Home content behind a sheet never shows through its text
             sheetSolid = 0xFF2A1A47.toInt(),
             surface = 0xFF38245E.toInt(),
             card = 0xE62A1A47.toInt(),
@@ -150,7 +150,7 @@ object Themes {
             dotSymbol = 0xFF2A1A47.toInt(),
         ) else Palette(
             background = 0xFFF6EFE2.toInt(),
-            sheet = 0xE6FFF8EC.toInt(),
+            sheet = 0xF2FFF8EC.toInt(),
             sheetSolid = 0xFFFFF8EC.toInt(),
             surface = 0xFFEDE1CC.toInt(),
             card = 0xF0FFF8EC.toInt(),
