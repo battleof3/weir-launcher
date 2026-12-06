@@ -55,4 +55,18 @@ object Contrast {
 
     const val OPAQUE_BLACK = 0xFF000000.toInt()
     const val OPAQUE_WHITE = 0xFFFFFFFF.toInt()
+
+    /** An opaque color from hue (degrees), saturation and lightness (0..1). Plain math, so unit tests can use it. */
+    fun hsl(h: Float, s: Float, l: Float): Int {
+        val c = (1 - kotlin.math.abs(2 * l - 1)) * s
+        val hp = ((h % 360f + 360f) % 360f) / 60f
+        val x = c * (1 - kotlin.math.abs(hp % 2 - 1))
+        val (r1, g1, b1) = when (hp.toInt()) {
+            0 -> Triple(c, x, 0f); 1 -> Triple(x, c, 0f); 2 -> Triple(0f, c, x)
+            3 -> Triple(0f, x, c); 4 -> Triple(x, 0f, c); else -> Triple(c, 0f, x)
+        }
+        val m = l - c / 2
+        fun ch(v: Float) = Math.round((v + m) * 255f).coerceIn(0, 255)
+        return (0xFF shl 24) or (ch(r1) shl 16) or (ch(g1) shl 8) or ch(b1)
+    }
 }

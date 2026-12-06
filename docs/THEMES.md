@@ -49,6 +49,24 @@ Default's value is the look the field replaced (build 6dfef8b); both test-theme 
 `ThemeKit.LINK_TAG` marks a text view as a link: dialogs restyled by `ThemeKit.style` give it `Palette.link`.
 Surfaces expose `applyTheme(t)`; `HomeActivity` calls them all when the theme flow emits (rows re-read the theme when bound).
 
+## Dark value and icon color (tasks 008 and 010)
+
+Every theme has a **dark value** (`Theme.dark`, task 010 B: the variant now shown has light text on dark surfaces) and an
+**icon color** (`Palette.iconColor`, 010 C4: the color of tinted icon-pack icons and of uncovered apps' monochrome icons).
+Where a theme has no reason to choose otherwise, the icon color is its text over the wallpaper (`homeText`). The six
+themes of task 008 take both from `Themes.BASICS`, agreed before the two tasks were built; `ThemeBasicsTest` checks them.
+
+| Theme | Dark value | Icon color |
+|---|---|---|
+| Default | dark, in both system modes | `#FFFFFF` (homeText) |
+| Daylight | light | `#1D2330` |
+| Night | dark | `#F1E7DA` |
+| Pure black | dark | `#DEDEDE` |
+| Wallpaper tint | dark | a very light tint of the wallpaper's hue (`Themes.wallpaperTintText`); teal fallback `#E1F4F3` |
+| Paper | light | `#141414` (the ink) |
+| Glass | dark | `#FFFFFF` |
+| Test theme (debug) | follows the system mode | dark `#FFB86B`, light `#FFC27A` (clearly unlike Default's) |
+
 ## Variants and wallpaper colors
 
 A `ThemeSpec.resolve(dark, wallpaper)` gives the `Theme` for the system's light or dark mode and the wallpaper colors the

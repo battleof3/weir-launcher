@@ -65,6 +65,7 @@ object Themes {
         tileSelected = 0x33FFFFFF,
         dotHalo = 0xFF2F8BFF.toInt(),
         buttonFill = null,
+        iconColor = 0xFFFFFFFF.toInt(), // = homeText
         dotDisc = 0xEB262B33.toInt(),
         dotRing = 0x40FFFFFF,
         dotSymbol = 0xFFFFFFFF.toInt(),
@@ -145,6 +146,7 @@ object Themes {
             tileSelected = 0x66FFB86B,
             dotHalo = 0xFFFF5C9A.toInt(),
             buttonFill = 0xFF5A3D8A.toInt(),
+            iconColor = 0xFFFFB86B.toInt(), // 010 C4: clearly unlike Default's white
             dotDisc = 0xE6FFB86B.toInt(),
             dotRing = 0xFF2A1A47.toInt(),
             dotSymbol = 0xFF2A1A47.toInt(),
@@ -199,6 +201,7 @@ object Themes {
             tileSelected = 0x669C3D00,
             dotHalo = 0xFFD81B60.toInt(),
             buttonFill = 0xFFE0CFAE.toInt(),
+            iconColor = 0xFFFFC27A.toInt(), // 010 C4: clearly unlike Default's white (light variant: Home stays on a dark veil)
             dotDisc = 0xF0FFF8EC.toInt(),
             dotRing = 0xFF9C3D00.toInt(),
             dotSymbol = 0xFF9C3D00.toInt(),
@@ -254,8 +257,54 @@ object Themes {
 
     val TEST = ThemeSpec(TEST_ID, R.string.theme_test, debugOnly = true, followsDarkMode = true, usesWallpaper = true, ::testTheme)
 
+    // ------------------------------------------------------------------ Task 008's six themes: agreed basics (shared with task 010)
+
+    const val DAYLIGHT_ID = "daylight"
+    const val NIGHT_ID = "night"
+    const val PURE_BLACK_ID = "pure_black"
+    const val WALLPAPER_TINT_ID = "wallpaper_tint"
+    const val PAPER_ID = "paper"
+    const val GLASS_ID = "glass"
+
+    /**
+     * The values tasks 008 and 010 agreed on before either was built: each theme's dark value (010 B) and its icon color
+     * (010 C4, = the theme's text over the wallpaper, 008 A2 to A7). None of the six has a light/dark variant (008 A), so
+     * the dark value is fixed. Wallpaper tint's icon color is its light text tint, worked out from the wallpaper's hue
+     * ([wallpaperTintText]); the teal fallback hue's value is given here. Task 008's theme functions must use these.
+     */
+    class Basics(val id: String, val dark: Boolean, val iconColor: Int)
+
+    val BASICS: Map<String, Basics> = listOf(
+        Basics(DAYLIGHT_ID, dark = false, iconColor = 0xFF1D2330.toInt()),
+        Basics(NIGHT_ID, dark = true, iconColor = 0xFFF1E7DA.toInt()),
+        Basics(PURE_BLACK_ID, dark = true, iconColor = 0xFFDEDEDE.toInt()),
+        Basics(WALLPAPER_TINT_ID, dark = true, iconColor = 0xFFE1F4F3.toInt()), // teal fallback (hue 178); else wallpaperTintText(hue)
+        Basics(PAPER_ID, dark = false, iconColor = 0xFF141414.toInt()),
+        Basics(GLASS_ID, dark = true, iconColor = 0xFFFFFFFF.toInt()),
+    ).associateBy { it.id }
+
+    /** Wallpaper tint's text (and icon color): a very light tint of [hue] (degrees). Task 008 may refine the tone. */
+    fun wallpaperTintText(hue: Float): Int = Contrast.hsl(hue, 0.45f, 0.92f)
+
+    /**
+     * Placeholder for one of the six until task 008 draws it: Default's look with the agreed dark value and icon color, so
+     * task 010 can test light and dark themes. Debug builds only. Task 008 replaces each with its real theme function.
+     */
+    private fun placeholder(id: String, nameRes: Int, usesWallpaper: Boolean = false): ThemeSpec {
+        val b = BASICS.getValue(id)
+        val t = defaultTheme.copy(id = id, dark = b.dark, colors = defaultPalette.copy(iconColor = b.iconColor))
+        return ThemeSpec(id, nameRes, debugOnly = true, followsDarkMode = false, usesWallpaper = usesWallpaper) { _, _ -> t }
+    }
+
+    val DAYLIGHT = placeholder(DAYLIGHT_ID, R.string.theme_daylight)
+    val NIGHT = placeholder(NIGHT_ID, R.string.theme_night)
+    val PURE_BLACK = placeholder(PURE_BLACK_ID, R.string.theme_pure_black)
+    val WALLPAPER_TINT = placeholder(WALLPAPER_TINT_ID, R.string.theme_wallpaper_tint, usesWallpaper = true)
+    val PAPER = placeholder(PAPER_ID, R.string.theme_paper)
+    val GLASS = placeholder(GLASS_ID, R.string.theme_glass)
+
     /** Every built-in theme (also the debug-only ones; [offered] filters by build type). */
-    val ALL = listOf(DEFAULT, TEST)
+    val ALL = listOf(DEFAULT, DAYLIGHT, NIGHT, PURE_BLACK, WALLPAPER_TINT, PAPER, GLASS, TEST)
 
     /** The themes settings offers in this build (release: Default only, 007 B3). */
     fun offered(debug: Boolean) = ALL.filter { debug || !it.debugOnly }

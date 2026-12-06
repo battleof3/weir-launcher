@@ -12,7 +12,11 @@ package dev.cleanroom.launcher.theme
 data class Theme(
     /** The [ThemeSpec.id] it was resolved from. */
     val id: String,
-    /** Whether the resolved variant is the dark one (drives the status/navigation bar icon colour on opaque screens). */
+    /**
+     * The theme's **dark value** (task 010 B): whether the variant now shown has a dark style (light text on dark surfaces).
+     * Drives the status/navigation bar icon colour on opaque screens, and the night flag of the configuration icon packs'
+     * resources are loaded in (010 C2). Each built-in theme's value is listed in docs/THEMES.md.
+     */
     val dark: Boolean,
     val colors: Palette,
     val type: Typography,
@@ -123,6 +127,12 @@ data class Palette(
 
     /** Fill of plain (filled) buttons such as the reorder screen's Done; null = the platform's own button look (Default). */
     val buttonFill: Int?,
+
+    /**
+     * Task 010 C4: the theme's **icon color**. Icon-pack icons drawn with "match the theme" (010 B2) and uncovered apps'
+     * monochrome icons (010 B3 value 2) use it. Where a theme has no reason to choose otherwise it equals [homeText].
+     */
+    val iconColor: Int,
 
     // ---- the dot button
     val dotDisc: Int,

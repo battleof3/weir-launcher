@@ -2,6 +2,13 @@
 <resources>
     <!-- Task 007 B3: theme names. -->
     <string name="theme_default">Default</string>
+    <!-- Task 008 A: the six themes (names shared with task 010's work). -->
+    <string name="theme_daylight">Daylight</string>
+    <string name="theme_night">Night</string>
+    <string name="theme_pure_black">Pure black</string>
+    <string name="theme_wallpaper_tint">Wallpaper tint</string>
+    <string name="theme_paper">Paper</string>
+    <string name="theme_glass">Glass</string>
     <string name="theme_test" translatable="false">Test theme (debug)</string>
     <!-- Task 007 A1: settings categories. -->
     <string name="cat_appearance">Appearance</string>
