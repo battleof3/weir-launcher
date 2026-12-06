@@ -156,6 +156,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
      */
     private lateinit var mediaSlot: FrameLayout
     private var mediaReserve = 0
+    /** The slot's height: the card's while it is shown or fading out (004 T27: it keeps its size until the fade ends). */
+    private var mediaSlotH = 0
     private lateinit var media: dev.cleanroom.launcher.media.HomeMedia
     private var mediaUpper = 0
     /** Task 005 C1: the agenda sheet (a view over Home or the app list). */
@@ -1098,8 +1100,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
             val ml = sideL
             val mr = sideR
             if (::media.isInitialized) media.setStripClear(if (settings.stripLeft) max(0, clear - sideL) else 0, if (settings.stripLeft) 0 else max(0, clear - sideR))
-            if (mlp.leftMargin != ml || mlp.rightMargin != mr || mlp.height != mediaReserve.coerceAtLeast(1)) {
-                mlp.leftMargin = ml; mlp.rightMargin = mr; mlp.height = mediaReserve.coerceAtLeast(1); mediaSlot.layoutParams = mlp
+            val slotH = (if (mediaReserve > 0 || mediaSlot.visibility != View.GONE) mediaSlotH else 0).coerceAtLeast(1)
+            if (mlp.leftMargin != ml || mlp.rightMargin != mr || mlp.height != slotH) {
+                mlp.leftMargin = ml; mlp.rightMargin = mr; mlp.height = slotH; mediaSlot.layoutParams = mlp
             }
             updateScrim()
             if (atTop) favs.scrollToPosition(0)
@@ -1173,16 +1176,17 @@ class HomeActivity : ComponentActivity(), SearchHost {
     fun setMediaReserve(heightPx: Int, animate: Boolean) {
         if (heightPx == mediaReserve) return
         mediaReserve = heightPx
+        if (heightPx > 0) mediaSlotH = heightPx
         layoutFavs(animate = animate && homeLayer.isShown && revealedOnce)
     }
 
     /** Keeps the media slot right above the first favourite row (never above [mediaUpper]); runs before every draw, cheap. */
     private fun placeMediaSlot() {
-        if (!::mediaSlot.isInitialized || mediaSlot.visibility == View.GONE || mediaReserve == 0) return
+        if (!::mediaSlot.isInitialized || mediaSlot.visibility == View.GONE || mediaSlotH == 0) return
         val lm = favs.layoutManager as LinearLayoutManager
         val first = lm.findViewByPosition(0)
         val rowsTop = favs.top + favs.translationY + (first?.top ?: favs.paddingTop) // first row scrolled away: the list's top
-        val y = if (favAdapter.itemCount == 0) mediaUpper.toFloat() else max(mediaUpper.toFloat(), rowsTop - mediaGap - mediaReserve)
+        val y = if (favAdapter.itemCount == 0) mediaUpper.toFloat() else max(mediaUpper.toFloat(), rowsTop - mediaGap - mediaSlotH)
         if (mediaSlot.translationY != y) mediaSlot.translationY = y
     }
 

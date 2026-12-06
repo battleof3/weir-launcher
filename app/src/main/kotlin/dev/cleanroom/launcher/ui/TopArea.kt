@@ -327,7 +327,7 @@ class TopArea(context: Context) : FrameLayout(context) {
     /**
      * Fits the content to the height the area has. With agenda rows: rows are dropped from the end until the rest fits
      * (clock first, never drawn outside the area). Without (or when even the clock alone does not fit): the clock is scaled
-     * down (never cropped) between [MIN_SCALE] and 1, hidden below that.
+     * down (never cropped) (padding first, see the body), hidden below [MIN_CONTENT_SCALE].
      */
     fun fit(h: Int) {
         val col = clock ?: return
@@ -351,11 +351,34 @@ class TopArea(context: Context) : FrameLayout(context) {
             if (h >= clockPart) { col.visibility = View.VISIBLE; col.scaleX = 1f; col.scaleY = 1f; return }
             for (i in 0 until al.childCount) al.getChildAt(i).visibility = View.GONE
         }
-        val raw = if (nat <= 0) 1f else h.toFloat() / nat
         // Round 13: the set height is always honoured (task 004 B4: "a height the user set is kept"). The clock shrinks with it,
-        // never cropped; where even the smallest size does not fit it is not drawn at all (the area stays empty at that height).
-        col.visibility = if (raw < MIN_SCALE) View.INVISIBLE else View.VISIBLE
-        val k = if (raw >= FULL_SCALE) 1f else raw.coerceIn(MIN_SCALE, 1f) // a snap point's dp rounding is not a smaller clock
+        // never cropped. QA r19 p4 (small set heights drew no clock): below [PAD_KEEP_SCALE] the padding gives way first, so
+        // the time and date keep that scale until only a small margin is left, then shrink with the height; only where even
+        // [MIN_CONTENT_SCALE] of the time and date does not fit is nothing drawn. The scale is continuous in the height.
+        val padT = col.paddingTop; val padB = col.paddingBottom
+        val margin = sdpi(SMALL_MARGIN_DP)
+        fun scaleFor(natural: Int): Float {
+            val r = if (natural <= 0) 1f else h.toFloat() / natural
+            val kContent = (h - 2f * margin) / (natural - padT - padB).coerceAtLeast(1)
+            return when {
+                r >= FULL_SCALE -> 1f // a snap point's dp rounding is not a smaller clock
+                r >= PAD_KEEP_SCALE -> r
+                else -> maxOf(r, minOf(PAD_KEEP_SCALE, kContent))
+            }
+        }
+        var k = scaleFor(nat)
+        // Where the date would be smaller than [DATE_MIN_SCALE] of its size, the time is shown alone (larger).
+        val dl = dateLine
+        val dateH = if (dl != null && dl.measuredHeight > 0) dl.measuredHeight.also { dateHeight = it } else dateHeight
+        val timeOnly = k < DATE_MIN_SCALE && dl != null && dateH > 0
+        if (timeOnly) { nat -= dateH; k = scaleFor(nat) }
+        dl?.let { val v = if (timeOnly) View.GONE else View.VISIBLE; if (it.visibility != v) it.visibility = v }
+        val contentH = (nat - padT - padB).coerceAtLeast(1)
+        col.visibility = if (k < MIN_CONTENT_SCALE) View.INVISIBLE else View.VISIBLE
+        // The room left beside the scaled time and date is shared between above and below in the padding's own proportion
+        // (0 shift while the whole column fits, so nothing jumps at the threshold).
+        val slack = h - k * contentH
+        col.translationY = if (k == 1f || k * nat <= h + 0.5f) 0f else -k * padT + slack * padT / (padT + padB).coerceAtLeast(1)
         col.pivotY = 0f
         col.pivotX = when {
             weather == null -> width / 2f // centred content stays centred
@@ -365,6 +388,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         col.scaleX = k; col.scaleY = k
     }
     private var naturalClockHeight = 0
+    private var dateHeight = 0
 
 
     // ---- live updates of the clock: the 12/24-hour setting, locale, zone and time changes arrive at once
@@ -445,6 +469,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         TopContent.CLOCK, TopContent.CLOCK_AGENDA -> clock?.let {
             // All agenda rows count (fit() may have hidden some at a smaller set height).
             agendaList?.let { al -> for (i in 0 until al.childCount) al.getChildAt(i).visibility = View.VISIBLE }
+            dateLine?.visibility = View.VISIBLE // fit() may have left the time alone at a small set height
             it.measure(MeasureSpec.makeMeasureSpec(widthPx.coerceAtLeast(1), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
             naturalClockHeight = it.measuredHeight
             it.measuredHeight
@@ -531,8 +556,14 @@ class TopArea(context: Context) : FrameLayout(context) {
         const val WEATHER_GAP_DP = 16f
         /** The day period ("AM", "לפנה״צ") next to the digits. */
         const val DAY_PERIOD_SCALE = 0.4f
-        /** The clock never shrinks below 30 % of its size (time about 17 sp); a smaller area shows no clock. */
-        const val MIN_SCALE = 0.3f
+        /** Down to this share of its natural height the whole clock (padding included) scales; below it the padding gives way. */
+        const val PAD_KEEP_SCALE = 0.6f
+        /** The time never shrinks below this (about 11 sp); a smaller area shows no clock. */
+        const val MIN_CONTENT_SCALE = 0.15f
+        /** Below this scale the date line is left out and the time alone uses the room. */
+        const val DATE_MIN_SCALE = 0.45f
+        /** Room kept above and below the time and date once the padding has given way. */
+        const val SMALL_MARGIN_DP = 2f
         /** From this share of its natural height up the clock is drawn at full size (dp rounding of the snap point). */
         const val FULL_SCALE = 0.97f
     }

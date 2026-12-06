@@ -69,6 +69,16 @@ class SearchController(
     private var webOk = false
     private var webLabel = ""
     private var requesting = false
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    /** C07.4: the launcher's one request of its own, made once the typing pauses (see refresh). */
+    private val askContacts = Runnable {
+        if (!active || app.settings.contactsPermissionAsked || requestInFlight() || contacts.hasPermission()) return@Runnable
+        if (!app.settings.current().searchContacts) return@Runnable
+        val q = lastText.trim()
+        if (q.codePointCount(0, q.length) < SearchLayout.MIN_CHARS) return@Runnable
+        app.settings.contactsPermissionAsked = true
+        askPermission(Manifest.permission.READ_CONTACTS) { granted -> if (granted) refresh(lastText) }
+    }
     private var requestStart = 0L
     /** A request the launcher made is still waiting for its answer; one older than [REQUEST_STALE_MS] is taken as lost (nothing can be on top of a tap that arrives). */
     private fun requestInFlight() = requesting && SystemClock.uptimeMillis() - requestStart < REQUEST_STALE_MS
@@ -90,6 +100,7 @@ class SearchController(
 
     fun onClose() {
         active = false
+        handler.removeCallbacks(askContacts)
         jobs.values.forEach { it.cancel() }; jobs.clear()
         state.reset()
     }
@@ -134,6 +145,7 @@ class SearchController(
         panel.results.scrollToPosition(0)
         val q = text.trim()
         val long = q.codePointCount(0, q.length) >= SearchLayout.MIN_CHARS
+        if (!long) handler.removeCallbacks(askContacts)
         if (!long) { state.clearSection(Section.CONTACTS); state.clearSection(Section.SETTINGS); state.clearSection(Section.MESSAGES); render(); return }
 
         if (settings.searchSettings) {
@@ -147,9 +159,10 @@ class SearchController(
             if (!contacts.hasPermission()) {
                 state.deliverContacts(gen, SectionData(q, emptyList(), permissionMissing = true)); render()
                 // C07.4: the first time a search could show contacts the launcher asks, once, on its own.
+                // QA r18/r19: the system dialog takes the keyboard's input, so it waits for a short pause in the typing
+                // (ASK_PAUSE_MS); every keystroke restarts the wait, and a query shorter than the threshold cancels it.
                 if (!app.settings.contactsPermissionAsked && !requestInFlight()) {
-                    app.settings.contactsPermissionAsked = true
-                    askPermission(Manifest.permission.READ_CONTACTS) { granted -> if (granted) refresh(lastText) }
+                    handler.removeCallbacks(askContacts); handler.postDelayed(askContacts, ASK_PAUSE_MS)
                 }
             } else {
                 jobs[Section.CONTACTS] = activity.lifecycleScope.launch(Dispatchers.IO) {
@@ -403,6 +416,8 @@ class SearchController(
 
     private companion object {
         const val DEBOUNCE_MS = 150L
+        /** Typing pause before the first contacts request (DECISIONS, search). */
+        const val ASK_PAUSE_MS = 600L
         const val INSTANT_MS = 700L
         const val REQUEST_STALE_MS = 8000L
     }

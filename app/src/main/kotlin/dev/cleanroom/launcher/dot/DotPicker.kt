@@ -206,7 +206,12 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         }
         host.addView(scrubber, LayoutParams(-1, -1))
         list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-            override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) { if (!scrubbing) scrubber.highlightIndex = sectionAtTop() }
+            override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
+                // QA r19 p2: also called (0, 0) after the layout a scrub's jump causes; rows rebound or kept by that layout
+                // get the spotlight for their new positions (a stationary press makes only one scrubTo, before the layout).
+                spotRange?.let { setSpot(it, spotAlpha) }
+                if (!scrubbing) scrubber.highlightIndex = sectionAtTop()
+            }
         })
         col.addView(host, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         addView(col, LayoutParams(-1, -1))
