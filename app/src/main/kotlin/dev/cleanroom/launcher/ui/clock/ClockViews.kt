@@ -111,7 +111,12 @@ class AnalogFace(context: Context) : View(context) {
     private val tip = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    init { layoutDirection = LAYOUT_DIRECTION_LTR }
+    init {
+        layoutDirection = LAYOUT_DIRECTION_LTR
+        // Painted once a minute into a bitmap: the shadowed strokes would each need GPU programs of their own, compiled in
+        // Home's first full frame (0.6 s longer on the emulator).
+        setLayerType(LAYER_TYPE_SOFTWARE, null)
+    }
 
     fun applyTheme(t: Theme) {
         val c = t.colors

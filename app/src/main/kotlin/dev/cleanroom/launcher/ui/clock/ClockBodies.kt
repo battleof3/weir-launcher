@@ -134,6 +134,7 @@ class BigClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(c, 
     private val time = FitTextView(c).apply {
         maxSp = 150f * UiScale.factor; minSp = 36f; includeFontPadding = false; maxLines = 1; setHorizontallyScrolling(false)
         textDirection = View.TEXT_DIRECTION_LOCALE
+        setLayerType(View.LAYER_TYPE_SOFTWARE, null) // as in [AnalogFace]: digits this large with a shadow need GPU programs of their own
     }
     private val date = fit(21f) // shrinks instead of being cut at the large size steps
     private val bar = View(c)
