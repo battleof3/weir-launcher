@@ -2,7 +2,6 @@ package dev.cleanroom.launcher.ui.clock
 
 import android.content.Context
 import android.text.TextUtils
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -57,6 +56,11 @@ abstract class ClockBody(protected val c: Context, protected val act: ClockActio
         includeFontPadding = false; textDirection = View.TEXT_DIRECTION_LOCALE
     }
 
+    /** One line that shrinks to the width it gets instead of being cut. */
+    protected fun fit(sp: Float) = FitTextView(c).apply {
+        maxSp = sp * UiScale.factor; minSp = 9f; maxLines = 1; includeFontPadding = false; textDirection = View.TEXT_DIRECTION_LOCALE
+    }
+
     protected fun clickable(v: View, tap: (View) -> Unit) { v.setOnClickListener { tap(it) }; v.setOnLongClickListener { act.longPress(); true } }
 
     protected fun homeText(v: TextView, t: Theme, font: dev.cleanroom.launcher.theme.FontSpec, secondary: Boolean = false, shadowDp: Float = 6f) {
@@ -98,10 +102,7 @@ abstract class ClockBody(protected val c: Context, protected val act: ClockActio
     protected fun batteryChip(sp: Float = 14f) = Chip(c, 0, sp).apply { visibility = View.GONE; setOnLongClickListener { act.longPress(); true } }
 
     /** The small line (weather when on, then the extras), wrapping its items from the start edge. */
-    protected fun smallLine(vararg items: View): LinearLayout = LinearLayout(c).apply {
-        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-        for ((i, v) in items.withIndex()) addView(v, LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) marginStart = s(16f) })
-    }
+    protected fun smallLine(vararg items: View): FlowLine = FlowLine(c, s(16f), s(6f)).apply { for (v in items) addView(v) }
 
     protected fun hideEmpty(line: View, vararg items: View): Boolean {
         val vis = if (items.any { it.visibility == View.VISIBLE }) View.VISIBLE else View.GONE
@@ -215,9 +216,9 @@ class OneLineClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody
 /** B "Analog": the face (taps open the clock app) beside the weekday, the day in large numerals, the month and a small line. */
 class AnalogClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(c, act, wants) {
     private val face = AnalogFace(c)
-    private val weekday = text(13f)
+    private val weekday = fit(13f)
     private val day = text(50f)
-    private val month = text(17f)
+    private val month = fit(17f)
     private val alarm = alarmChip(); private val battery = batteryChip()
     private val small = smallLine(badge(), alarm, battery)
     override val head = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -227,7 +228,7 @@ class AnalogClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(
         col.setPaddingRelative(s(28f), s(52f), s(28f), s(24f))
         clickable(face) { act.openClock(it) }
         clickable(dateCol) { act.openCalendar(it) }
-        val fs = s(118f)
+        val fs = minOf(s(118f), (c.resources.displayMetrics.widthPixels * 0.36f).toInt()) // the date beside it keeps its room at large steps
         head.addView(face, LinearLayout.LayoutParams(fs, fs))
         dateCol.addView(weekday, LinearLayout.LayoutParams(-2, -2))
         dateCol.addView(day, LinearLayout.LayoutParams(-2, -2).apply { topMargin = s(2f) })
@@ -277,8 +278,8 @@ class AnalogClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(
  * battery, steps, screen time, each when on; no row at all with none); a small line with today's high and low.
  */
 class DashboardClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(c, act, wants) {
-    private val date = text(24f, 2)
-    private val time = text(24f)
+    private val date = FitLinesView(c, 24f * UiScale.factor, 2)
+    private val time = text(18f)
     private val wxTile: Tile
     private val alarmTile = Tile(c, R.drawable.ic_clk_alarm).apply { visibility = View.GONE }
     private val batteryTile = Tile(c, 0).apply { visibility = View.GONE }
@@ -303,7 +304,7 @@ class DashboardClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBo
         main.addView(time, LinearLayout.LayoutParams(-2, -2).apply { marginStart = s(12f) })
         head.addView(main, LinearLayout.LayoutParams(-1, -2))
         for ((i, t) in listOf(wxTile, alarmTile, batteryTile, stepsTile, screenTile).withIndex())
-            tiles.addView(t, LinearLayout.LayoutParams(0, -2, 1f).apply { if (i > 0) marginStart = s(8f) })
+            tiles.addView(t, LinearLayout.LayoutParams(0, -2, 1f).apply { if (i > 0) marginStart = c.dp(6f).toInt() })
         head.addView(tiles, LinearLayout.LayoutParams(-1, -2).apply { topMargin = s(14f) })
         col.addView(head, LinearLayout.LayoutParams(-1, -2))
         col.addView(hiLo, LinearLayout.LayoutParams(-1, -2).apply { topMargin = s(10f) })
@@ -367,12 +368,28 @@ class DashboardClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBo
 /** For TopArea's Standard layout: the extras' small line under the date (B2), built only when an extra is on. */
 class StandardExtras(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(c, act, wants) {
     private val alarm = alarmChip(); private val battery = batteryChip()
-    override val head: View = smallLine(alarm, battery).apply { visibility = View.GONE }
+    private val line = smallLine(alarm, battery).apply { visibility = View.GONE }
+    override val head: View = line
     override fun refresh(now: Date, loc: Locale, is24: Boolean) = false
     override fun applyTheme(t: Theme) { th = t; alarm.applyTheme(t); battery.applyTheme(t) }
     override fun setData(d: ClockData, loc: Locale, is24: Boolean) = bindChips(alarm, battery, d, loc, is24) or hideEmpty(head, alarm, battery)
     /** Centred with the date while the weather is off (answer 009 §1). */
-    fun centre(on: Boolean) { (head as LinearLayout).gravity = (if (on) Gravity.CENTER_HORIZONTAL else Gravity.START) or Gravity.CENTER_VERTICAL }
+    fun centre(on: Boolean) { line.centered = on }
 }
 
-@Suppress("unused") private fun TextView.sp(v: Float) = setTextSize(TypedValue.COMPLEX_UNIT_SP, v)
+/** Text on at most [lines] lines that shrinks from [maxSp] until every word and the whole text fit (Dashboard's full date). */
+class FitLinesView(c: Context, private val maxSp: Float, private val lines: Int) : TextView(c) {
+    init { maxLines = lines; includeFontPadding = false; textDirection = TEXT_DIRECTION_LOCALE }
+
+    override fun onMeasure(wSpec: Int, hSpec: Int) {
+        val avail = MeasureSpec.getSize(wSpec) - paddingLeft - paddingRight
+        var sp = maxSp
+        while (true) {
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, sp)
+            super.onMeasure(wSpec, hSpec)
+            val word = text.split(' ').maxOfOrNull { paint.measureText(it) } ?: 0f
+            if (avail <= 0 || sp <= 12f || ((layout?.lineCount ?: 1) <= lines && word <= avail)) return
+            sp *= 0.94f
+        }
+    }
+}

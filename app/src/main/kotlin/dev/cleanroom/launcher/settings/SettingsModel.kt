@@ -48,6 +48,8 @@ sealed class SettingItem {
         override val id: String, override val title: CharSequence, override val note: CharSequence?,
         val options: List<CharSequence>, val current: Int, override val enabled: Boolean = true,
         override val keywords: List<String> = emptyList(),
+        /** Task 008 A8: a short description per option, and a small picture beside each (theme previews, accent swatches). */
+        val optionNotes: List<CharSequence> = emptyList(), val optionArt: ((Int) -> android.view.View)? = null,
         /** Called with the chosen index; the screen re-renders afterwards. */
         val onChoose: (Int) -> Unit,
     ) : SettingItem() { val value: CharSequence? get() = options.getOrNull(current) }
@@ -89,8 +91,9 @@ class SectionBuilder {
                keywords: List<String> = emptyList(), onChange: (Boolean) -> Boolean) =
         add(SettingItem.Toggle(id, title, note, checked, enabled, keywords, onChange))
     fun choice(id: String, title: CharSequence, note: CharSequence?, options: List<CharSequence>, current: Int, enabled: Boolean = true,
-               keywords: List<String> = emptyList(), onChoose: (Int) -> Unit) =
-        add(SettingItem.Choice(id, title, note, options, current, enabled, keywords, onChoose))
+               keywords: List<String> = emptyList(), optionNotes: List<CharSequence> = emptyList(), optionArt: ((Int) -> android.view.View)? = null,
+               onChoose: (Int) -> Unit) =
+        add(SettingItem.Choice(id, title, note, options, current, enabled, keywords, optionNotes, optionArt, onChoose))
     fun action(id: String, title: CharSequence, value: CharSequence?, note: CharSequence?, enabled: Boolean = true,
                keywords: List<String> = emptyList(), link: Boolean = false, onClick: () -> Unit) =
         add(SettingItem.Action(id, title, value, note, enabled, keywords, link, onClick))

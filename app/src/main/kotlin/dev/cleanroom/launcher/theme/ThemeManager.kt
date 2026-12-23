@@ -59,6 +59,13 @@ class ThemeManager(private val app: Context, scope: CoroutineScope, settings: St
         _theme.value = t
     }
 
+    /** Task 008 A8: [s] as it would look now with accent [a] (previews in settings); asks for the wallpaper's colours only if [s] uses them. */
+    fun preview(s: ThemeSpec, a: Int?): Theme {
+        val wp = if (!s.usesWallpaper) null else if (wpListening) wallpaper else if (Build.VERSION.SDK_INT < 27) null
+            else try { tones(WallpaperManager.getInstance(app).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)) } catch (_: Exception) { null }
+        return s.resolve(dark, wp, a)
+    }
+
     private val wpListener = WallpaperManager.OnColorsChangedListener { colors, which ->
         if (which and WallpaperManager.FLAG_SYSTEM != 0) { wallpaper = tones(colors); if (spec.usesWallpaper) resolve() }
     }

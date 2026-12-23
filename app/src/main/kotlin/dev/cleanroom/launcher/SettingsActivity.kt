@@ -256,6 +256,7 @@ class SettingsActivity : ComponentActivity() {
 
     /** A choice among several values: every value listed, the current one marked (A2). */
     private fun showChoice(item: SettingItem.Choice) {
+        if (item.optionArt != null) { dev.cleanroom.launcher.settings.PictureChoice.show(this, item) { render() }; return }
         ThemeKit.show(AlertDialog.Builder(this)
             .setTitle(item.title)
             .setSingleChoiceItems(item.options.map { it.toString() }.toTypedArray(), item.current) { d, which ->

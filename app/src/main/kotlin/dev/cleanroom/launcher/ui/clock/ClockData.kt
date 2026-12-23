@@ -115,7 +115,8 @@ internal fun startOfToday(now: Long = System.currentTimeMillis()): Long = Calend
  * Task 008 B3 steps: the device's step counter sensor (steps since the device started), with the activity recognition
  * permission on Android 10+. Today's count = the counter now minus its value at the start of the day, the one value stored
  * (`steps_base` = "day:counter"). Limits (DECISIONS): steps walked after midnight but before the first reading of the day
- * count toward the day before; after a restart the counter starts again from 0 and the steps before it are lost for the day.
+ * are not counted, nor those before the tile was first shown (unless the device was started today); a restart sets the counter
+ * back to 0, so that day's steps before it are lost.
  * Debug builds can stand in a simulated counter (the emulator has no step sensor): DEBUG_WEATHER --el steps_fake N.
  */
 object StepSource {
@@ -166,13 +167,19 @@ object StepSource {
         val day = (startOfToday() / 86_400_000L).toString()
         val stored = p.getString("steps_base", null)?.split(':')
         val base = stored?.getOrNull(1)?.toLongOrNull()
-        val (keep, b) = baseFor(day, stored?.getOrNull(0), base, counter)
+        // The counter runs from the device's start: when that was today, everything it counted is today's.
+        val bootedToday = System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime() >= startOfToday()
+        val (keep, b) = baseFor(day, stored?.getOrNull(0), base, counter, bootedToday && fake < 0)
         if (!keep) p.edit().putString("steps_base", "$day:$b").apply()
         return (counter - b).coerceAtLeast(0)
     }
 
-    /** Pure rule for tests: (whether the stored base stays, the base to use). A new day or a counter below the base (restart) starts again. */
-    fun baseFor(day: String, storedDay: String?, storedBase: Long?, counter: Long): Pair<Boolean, Long> = when {
+    /**
+     * Pure rule for tests: (whether the stored base stays, the base to use). A device started today has base 0; otherwise a new
+     * day starts at the counter's value now, and a counter below the base (a restart) starts again from 0.
+     */
+    fun baseFor(day: String, storedDay: String?, storedBase: Long?, counter: Long, bootedToday: Boolean = false): Pair<Boolean, Long> = when {
+        bootedToday -> (storedDay == day && storedBase == 0L) to 0L
         storedDay != day || storedBase == null -> false to counter
         counter < storedBase -> false to 0L
         else -> true to storedBase

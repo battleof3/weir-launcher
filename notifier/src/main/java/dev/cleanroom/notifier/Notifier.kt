@@ -58,6 +58,8 @@ object Notifier {
             // Task 007 T10: a two-colour test wallpaper (--es color RRGGBB --es color2 RRGGBB; no "#", the device shell reads it as a comment) so the theme's wallpaper colours can change.
             "wallpaper_clear" -> android.app.WallpaperManager.getInstance(c).clear() // back to the system's default wallpaper
             "wallpaper" -> {
+                // Task 008 C: --es kind white|black|red|blue|busy, the themes' test wallpapers.
+                e.getString("kind")?.let { TestWallpapers.set(c, it); return }
                 val top = android.graphics.Color.parseColor("#" + (e.getString("color") ?: "1E5BB8").removePrefix("#"))
                 val bottom = android.graphics.Color.parseColor("#" + (e.getString("color2") ?: "0B1A33").removePrefix("#"))
                 val bmp = android.graphics.Bitmap.createBitmap(540, 1200, android.graphics.Bitmap.Config.ARGB_8888)
@@ -66,6 +68,9 @@ object Notifier {
                 })
                 android.app.WallpaperManager.getInstance(c).setBitmap(bmp)
             }
+            // Task 008 C: a next alarm for the clock's extras: --ei minutes N (from now; default 60), cleared by alarm_clear.
+            "alarm_set" -> AlarmFixture.set(c, e.getInt("minutes", 60))
+            "alarm_clear" -> AlarmFixture.clear(c)
             "scenario" -> scenario(c, e.getString("name") ?: "")
             "channels" -> ensureChannels(c)
             // DND display option: effects=256 hides notifications from the shade (needs `cmd notification allow_dnd`).

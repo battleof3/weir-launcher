@@ -43,8 +43,10 @@ class ThemePreview(context: Context, private val t: Theme, private val label: St
         disc.color = c.dotDisc; ring.color = c.dotRing
         ring.strokeWidth = if (t.look.edge != 0 && t.look.edgeDp >= 1f) t.look.edgeDp * d else d
         dotMark.color = c.homeAccent
-        isImportantForAccessibility = false
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
+
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension((156 * d).toInt(), (100 * d).toInt())
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         // The sample wallpaper: a soft diagonal blend of a sky blue, a warm orange and a deep green.

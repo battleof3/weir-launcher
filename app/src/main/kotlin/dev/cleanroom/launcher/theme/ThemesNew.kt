@@ -137,7 +137,7 @@ object ThemeLooks {
             Shapes(sheetDp = 26f, cardDp = 18f, buttonDp = 12f, fieldDp = 14f, smallDp = 3f, artDp = 12f, hintDp = 16f,
                 mediaDp = 18f, tipDp = 12f, pickerFieldDp = 14f, barDp = 5f, dot = DotShapeKind.CIRCLE),
             Effects(translucent = true, blurDp = 16f, elevationDp = 0f),
-            Look(veilOnDark = 0x4D, veilOnLight = 0xA6, edge = 0x1AFFF4E6, edgeDp = 1f, label = inter(400),
+            Look(veilOnDark = 0x80, veilOnLight = 0xC8, edge = 0x1AFFF4E6, edgeDp = 1f, label = inter(400),
                 previewTime = p.homeAccent, dotMark = DotMark.GLOW),
         )
     }
@@ -209,7 +209,7 @@ object ThemeLooks {
             Shapes(sheetDp = 24f, cardDp = 16f, buttonDp = 11f, fieldDp = 14f, smallDp = 3f, artDp = 11f, hintDp = 14f,
                 mediaDp = 16f, tipDp = 11f, pickerFieldDp = 14f, barDp = 5f, dot = DotShapeKind.CIRCLE),
             Effects(translucent = true, blurDp = 16f, elevationDp = 4f),
-            Look(veilOnDark = 0x4D, veilOnLight = 0xA6, edge = Contrast.withAlpha(text, 0x1A), edgeDp = 1f, label = dmSans(500),
+            Look(veilOnDark = 0x59, veilOnLight = 0xBC, edge = Contrast.withAlpha(text, 0x1A), edgeDp = 1f, label = dmSans(500),
                 previewTime = p.homeAccent, previewTimeBold = true, unreadRing = Contrast.withAlpha(veil, 0xFF), colonAccent = true),
         )
     }

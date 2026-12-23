@@ -16,10 +16,11 @@ class SettingsCategoriesTest {
     private val kotlin = File(root, "src/main/kotlin/dev/cleanroom/launcher")
 
     private val expected = mapOf(
-        "APPEARANCE" to listOf("size"),
+        "APPEARANCE" to listOf("theme", "accent", "size"),
         "HOME" to listOf("top_content", "top_widget", "top_height", "home_search", "swipe_down", "media"),
         "CLOCK_WEATHER_AGENDA" to listOf("weather_show", "weather_where", "weather_place", "weather_unit", "weather_credit",
-            "weather_link_om", "weather_link_met", "weather_link_license", "agenda_range", "agenda_calendars"),
+            "weather_link_om", "weather_link_met", "weather_link_license", "agenda_range", "agenda_calendars",
+            "clock_layout", "clock_alarm", "clock_battery", "clock_steps", "clock_screen_time"),
         "APP_LIST" to listOf("order", "strip", "strip_side", "strip_both", "strip_scrub", "applist_preview", "applist_swipes"),
         "DOT" to listOf("dot_show", "dot_with_strip", "dot_gestures"),
         "NOTIFICATIONS" to listOf("notif", "notif_broken", "notif_hide", "notif_group", "notif_last", "notif_call"),
@@ -40,7 +41,8 @@ class SettingsCategoriesTest {
             out.getOrPut(m.groupValues[1]) { ArrayList() } += ids(pages.substring(m.range.last, end))
         }
         out.getOrPut("CLOCK_WEATHER_AGENDA") { ArrayList() } +=
-            ids(File(kotlin, "weather/WeatherSettings.kt").readText()) + ids(File(kotlin, "agenda/AgendaSettings.kt").readText())
+            ids(File(kotlin, "weather/WeatherSettings.kt").readText()) + ids(File(kotlin, "agenda/AgendaSettings.kt").readText()) +
+                ids(File(kotlin, "settings/ClockSettings.kt").readText())
         return out
     }
 

@@ -7,7 +7,6 @@ import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
-import android.os.Build
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.format.DateFormat
@@ -189,18 +188,23 @@ class BatteryGlyph(private val density: Float) : Drawable() {
     @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
-/** B2: a small symbol and text over the wallpaper (next alarm, battery) on the clock's small line. */
-class Chip(context: Context, iconRes: Int = 0, private val sizeSp: Float = 14f) : LinearLayout(context) {
+/**
+ * B2: a small symbol and text over the wallpaper (next alarm, battery) on the clock's small line; [stacked]: the symbol above the
+ * text, which shrinks to the width it gets (Dashboard's tiles).
+ */
+class Chip(context: Context, iconRes: Int = 0, sizeSp: Float = 14f, stacked: Boolean = false) : LinearLayout(context) {
     val icon = ImageView(context)
-    val text = TextView(context)
+    val text: TextView = if (stacked) dev.cleanroom.launcher.ui.FitTextView(context).apply { maxSp = sizeSp * UiScale.factor; minSp = 9f } else TextView(context)
     val battery: BatteryGlyph? = if (iconRes == 0) BatteryGlyph(context.resources.displayMetrics.density) else null
 
     init {
-        orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        orientation = if (stacked) VERTICAL else HORIZONTAL; gravity = Gravity.CENTER
         if (iconRes != 0) icon.setImageResource(iconRes) else icon.setImageDrawable(battery)
-        val s = (dp(sizeSp + 3f) * UiScale.factor).toInt()
-        addView(icon, LayoutParams(s, s).apply { marginEnd = (dp(4f) * UiScale.factor).toInt() })
-        text.textSize = sizeSp * UiScale.factor; text.maxLines = 1; text.includeFontPadding = false
+        val s = (dp(if (stacked) 20f else sizeSp + 3f) * UiScale.factor).toInt()
+        val gap = (dp(4f) * UiScale.factor).toInt()
+        addView(icon, LayoutParams(s, s).apply { if (stacked) bottomMargin = gap else marginEnd = gap })
+        if (!stacked) text.textSize = sizeSp * UiScale.factor
+        text.maxLines = 1; text.includeFontPadding = false
         text.textDirection = TEXT_DIRECTION_LOCALE
         addView(text, LayoutParams(-2, -2))
     }
@@ -209,25 +213,22 @@ class Chip(context: Context, iconRes: Int = 0, private val sizeSp: Float = 14f) 
         val col = if (onCard) t.colors.textPrimary else t.colors.homeText
         text.setTextColor(col); text.typeface = ThemeKit.typeface(context, t.type.medium)
         if (!onCard) text.setShadowLayer(dp(5f), 0f, dp(1f), t.colors.homeShadowClock) else text.setShadowLayer(0f, 0f, 0f, 0)
-        if (battery != null) { battery.color = col; battery.boltColor = t.colors.homeAccent; icon.invalidate() }
+        if (battery != null) { battery.color = col; battery.boltColor = if (onCard) t.colors.accent else t.colors.homeAccent; icon.invalidate() }
         else ThemeKit.tintIcon(icon, col)
     }
 }
 
-/**
- * B3/B: a Dashboard tile: a symbol (or the weather badge) above a short value, on the theme's card surface. Tiles share the
- * row's width equally.
- */
+/** B3/B: a Dashboard tile: a symbol above a short value (or the weather badge), on the theme's card surface. Tiles share the row's width. */
 class Tile(context: Context, iconRes: Int, content: View? = null) : LinearLayout(context) {
-    val chip: Chip? = if (content == null) Chip(context, iconRes, 15f) else null
-    private val inner: View = content ?: chip!!
+    val chip: Chip? = if (content == null) Chip(context, iconRes, 14f, stacked = true) else null
 
     init {
         orientation = VERTICAL; gravity = Gravity.CENTER
-        val p = (dp(8f) * UiScale.factor).toInt()
-        setPadding(p, p, p, p)
-        addView(inner, LayoutParams(-2, -2))
-        minimumHeight = (dp(52f) * UiScale.factor).toInt()
+        val v = (dp(9f) * UiScale.factor).toInt()
+        val h = dp(4f).toInt() // narrow at the sides at every size step: five tiles must fit the row
+        setPadding(h, v, h, v)
+        addView(content ?: chip!!, LayoutParams(-2, -2))
+        minimumHeight = (dp(58f) * UiScale.factor).toInt()
     }
 
     fun applyTheme(t: Theme) {
@@ -236,58 +237,101 @@ class Tile(context: Context, iconRes: Int, content: View? = null) : LinearLayout
     }
 }
 
+/** A line of small items that goes on to a second line when they do not fit; mirrors in right-to-left. [centered]: lines are centered. */
+class FlowLine(context: Context, private val gapPx: Int, private val rowGapPx: Int) : ViewGroup(context) {
+    var centered = false
+        set(v) { if (field != v) { field = v; requestLayout() } }
+    private class Row(val views: ArrayList<View> = ArrayList(), var w: Int = 0, var h: Int = 0)
+    private val rows = ArrayList<Row>()
+
+    init { clipChildren = false }
+
+    override fun onMeasure(wSpec: Int, hSpec: Int) {
+        val limit = if (MeasureSpec.getMode(wSpec) == MeasureSpec.UNSPECIFIED) Int.MAX_VALUE / 2 else MeasureSpec.getSize(wSpec)
+        rows.clear()
+        for (i in 0 until childCount) {
+            val c = getChildAt(i)
+            if (c.visibility == GONE) continue
+            c.measure(MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            var r = rows.lastOrNull()
+            if (r == null || r.w + gapPx + c.measuredWidth > limit) { r = Row(); rows += r }
+            r.w += c.measuredWidth + (if (r.views.isEmpty()) 0 else gapPx); r.h = maxOf(r.h, c.measuredHeight); r.views += c
+        }
+        val w = if (MeasureSpec.getMode(wSpec) == MeasureSpec.EXACTLY) limit else rows.maxOfOrNull { it.w } ?: 0
+        setMeasuredDimension(w, rows.sumOf { it.h } + rowGapPx * (rows.size - 1).coerceAtLeast(0))
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val w = r - l
+        val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+        var y = 0
+        for (row in rows) {
+            var x = if (centered) (w - row.w) / 2 else 0 // from the start edge
+            for (v in row.views) {
+                val left = if (rtl) w - x - v.measuredWidth else x
+                val top = y + (row.h - v.measuredHeight) / 2
+                v.layout(left, top, left + v.measuredWidth, top + v.measuredHeight)
+                x += v.measuredWidth + gapPx
+            }
+            y += row.h + rowGapPx
+        }
+    }
+}
+
 /**
- * B "One line": lays its children out in one row, in order, and leaves out whole items from the end that do not fit; a
- * small dot is drawn between shown items. Mirrors in right-to-left layouts.
+ * B "One line": lays its children out in one row, in order, with a small dot between them. When they do not all fit, the whole
+ * line is drawn smaller (down to [MIN_SCALE]; past that, items are left out from the end). Mirrors in right-to-left layouts.
  */
 class OneLineRow(context: Context) : ViewGroup(context) {
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val gap get() = dp(14f) * UiScale.factor
     private val shown = ArrayList<View>()
+    private var k = 1f
 
     fun applyTheme(t: Theme) { dotPaint.color = t.colors.homeTextSecondary; dotPaint.setShadowLayer(dp(3f), 0f, dp(1f), t.colors.homeShadowClock); invalidate() }
 
     init { setWillNotDraw(false); clipChildren = false }
 
     override fun onMeasure(wSpec: Int, hSpec: Int) {
-        val w = MeasureSpec.getSize(wSpec)
-        var used = paddingLeft + paddingRight
-        var h = 0
+        val w = MeasureSpec.getSize(wSpec).coerceAtLeast(1)
         shown.clear()
-        var full = false
         for (i in 0 until childCount) {
             val c = getChildAt(i)
             if (c.visibility == GONE) continue
             c.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
-            val need = c.measuredWidth + (if (shown.isEmpty()) 0f else gap).toInt()
-            if (!full && (used + need <= w || shown.isEmpty())) {
-                if (shown.isEmpty() && c.measuredWidth > w - used) c.measure(MeasureSpec.makeMeasureSpec(w - used, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
-                shown += c; used += need; h = maxOf(h, c.measuredHeight)
-            } else full = true
+            shown += c
         }
-        setMeasuredDimension(w, h + paddingTop + paddingBottom)
+        fun need() = shown.sumOf { it.measuredWidth } + gap * (shown.size - 1)
+        while (shown.size > 1 && need() * MIN_SCALE > w) shown.removeAt(shown.size - 1)
+        k = if (shown.isEmpty()) 1f else (w / need()).coerceAtMost(1f)
+        setMeasuredDimension(w, Math.ceil((shown.maxOfOrNull { it.measuredHeight } ?: 0) * k.toDouble()).toInt())
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
-        val h = b - t
-        var x = if (rtl) (r - l - paddingRight).toFloat() else paddingLeft.toFloat()
+        var x = 0f // drawn distance from the start edge
         for (i in 0 until childCount) {
             val c = getChildAt(i)
             if (c !in shown) { c.layout(0, 0, 0, 0); continue }
-            val top = paddingTop + (h - paddingTop - paddingBottom - c.measuredHeight) / 2
-            if (rtl) { c.layout((x - c.measuredWidth).toInt(), top, x.toInt(), top + c.measuredHeight); x -= c.measuredWidth + gap }
-            else { c.layout(x.toInt(), top, x.toInt() + c.measuredWidth, top + c.measuredHeight); x += c.measuredWidth + gap }
+            val vw = c.measuredWidth * k
+            val left = Math.round(if (rtl) (r - l) - x - vw else x)
+            val top = Math.round((b - t - c.measuredHeight * k) / 2f)
+            c.pivotX = 0f; c.pivotY = 0f; c.scaleX = k; c.scaleY = k
+            c.layout(left, top, left + c.measuredWidth, top + c.measuredHeight)
+            x += vw + gap * k
         }
     }
 
     override fun onDraw(c: Canvas) {
-        for (k in 1 until shown.size) {
-            val a = shown[k - 1]; val b = shown[k]
-            val x = if (layoutDirection == LAYOUT_DIRECTION_RTL) (a.left + b.right) / 2f else (a.right + b.left) / 2f
-            c.drawCircle(x, height / 2f, dp(2f) * UiScale.factor, dotPaint)
+        val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+        for (i in 1 until shown.size) {
+            val b = shown[i]
+            val x = if (rtl) b.left + b.measuredWidth * k + gap * k / 2f else b.left - gap * k / 2f
+            c.drawCircle(x, height / 2f, dp(2f) * UiScale.factor * k, dotPaint)
         }
     }
+
+    private companion object { const val MIN_SCALE = 0.45f }
 }
 
 /** Hours (0-23) and minutes now, in the device's time zone (read at every call, never cached). */
@@ -295,7 +339,3 @@ internal fun nowHm(now: Date): Pair<Int, Int> = Calendar.getInstance().run { tim
 
 /** The weekday face for a theme that bolds it (Paper), else null. */
 internal fun weekdayFace(c: Context, t: Theme): Typeface? = if (t.look.dateWeekdayBold) ThemeKit.typeface(c, t.type.bold) else null
-
-internal fun isRtl(v: View) = v.layoutDirection == View.LAYOUT_DIRECTION_RTL
-
-internal val atLeastP = Build.VERSION.SDK_INT >= 28

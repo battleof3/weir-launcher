@@ -137,6 +137,7 @@ class TopArea(context: Context) : FrameLayout(context) {
     private fun applyArrangement() {
         if (body != null) return // task 008: the other layouts keep their own arrangement
         extras?.centre(weather == null)
+        dateBar?.let { b -> (b.layoutParams as LinearLayout.LayoutParams).let { p -> p.gravity = if (weather == null) Gravity.CENTER_HORIZONTAL else Gravity.START; b.layoutParams = p } }
         val centred = weather == null
         val ta = if (centred) View.TEXT_ALIGNMENT_CENTER else View.TEXT_ALIGNMENT_VIEW_START
         timeView?.textAlignment = ta
@@ -374,7 +375,7 @@ class TopArea(context: Context) : FrameLayout(context) {
     /** Task 005 B1: the weather next to the clock (null: none). Returns whether the content's size may have changed. */
     fun setWeather(w: WeatherDisplay?) {
         if (w == weather) return
-        val sizeChange = (w == null) != (weather == null) || w?.text != weather?.text
+        val sizeChange = (w == null) != (weather == null) || w?.text != weather?.text || w?.hiLo != weather?.hiLo
         weather = w
         if (body != null) body?.setWeather(w) else weatherBadge?.bind(w)
         applyArrangement()
