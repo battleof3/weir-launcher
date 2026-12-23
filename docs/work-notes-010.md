@@ -55,7 +55,7 @@ Screenshots are in `docs/screenshots/010/`. "Test packs" are the ones in `:testp
 | T11 | Pass | T11. No blank frame in the recordings of update, disable, enable, uninstall |
 | T12 | Pass, 4 of 4 cold starts | T12 |
 | T13 | Pass | Section 3 |
-| T14 | Pass for icons; one unexplained start, see below | T14: 11 changes, each compared by pixels with the next cold start, 0 px different. Theme and system-mode changes and the day change in a separate run, also 0 px |
+| T14 | Pass for icons; one unexplained start, see below | T14: 10 changes, each compared by pixels with the next cold start, 0 px different (the gray pair from a repeat; its first cold start is the one below, and the picture shows it). The picture's last column, back to System icons from a missing pack, was taken before that row was fixed; the fix was checked by the saved setting and the screen. Theme and system-mode changes and the day change in a separate run, also 0 px |
 | T15 | Pass | List, sizes, state, one mark on the device; hiding by unit test |
 | T16 | Pass | T16 |
 | T17 | Pass | T17: progress, cancel, drop and resume, process killed and resume, decline, install, switch, Undo |
@@ -68,7 +68,7 @@ Screenshots are in `docs/screenshots/010/`. "Test packs" are the ones in `:testp
 | T24 | Pass | T24-*: five sizes, RTL, 3 buttons, font 1.5; animations off; screen-reader nodes (headings, radio rows with "Selected", named buttons) read with `:a11yprobe`, not heard with TalkBack |
 | T25 | Not verifiable here | GitHub is not reachable from the sandbox |
 
-**Open: Home without favorites, seen once.** In the T14 run, one cold start (about 4 s after the start, just after "Apps without a pack icon" was set to gray) showed the clock, strip and dot button but no favorites. No log was kept. It did not come back in 185 further cold starts: 40 plain, 40 changes and starts in the same order, 65 under CPU load, the rest in the T14 re-runs. Cause unknown; it is not known whether it comes from this task or was there before.
+**Open: Home without favorites, seen once.** In the T14 run, one cold start (about 4 s after the start, just after "Apps without a pack icon" was set to gray) showed the clock, strip and dot button but no favorites. No log was kept. It did not come back in 127 further cold starts: 40 plain, 22 straight after changing that same setting, 65 under CPU load. Cause unknown; it is not known whether it comes from this task or was there before.
 
 **Seen before this task too:** the first one or two Home frames of a cold start can show the favorites near the top before they move down (3 of 4 baseline starts).
 
