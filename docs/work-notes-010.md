@@ -12,9 +12,11 @@ For the lead: section 1 is ready to paste into DECISIONS, sections 2 and 3 into 
 
 ### Drawing
 - **Style key:** every cached or saved icon carries a key of pack, pack version, theme dark value, tint, treatment of uncovered apps, system palette and day. A change of any of them makes a new key, so an old icon cannot be served. With System icons the key is empty and file names are as before.
+- **Saved pictures:** written beside their place and moved there when complete; a cut-off file counts as missing and is made again. An icon drawn while the pack is changing is not saved.
+- **Going back to the earlier style** cancels the one still being drawn, so its icons cannot arrive later.
 - **First key at start:** no icon is drawn or saved before the style is known (waits up to 3 s, off the main thread).
 - **Shapes:** adaptive pack icons get the device's icon mask; line icons are drawn as they are, with the theme's shadow.
-- **Monochrome for uncovered apps:** the app's monochrome layer in the theme's icon color, with a 22 % wash of that color filling the icon shape for adaptive packs and no wash for line packs. Without such a layer: gray.
+- **Monochrome for uncovered apps:** the app's monochrome layer in the theme's icon color, with a 22 % wash of that color filling the icon shape for adaptive packs and no wash for line packs. An app without such a layer (and every app below Android 13) keeps its own icon, as B3 asks.
 - **Paused work apps:** the remembered work icon is always the system's; pack icons are drawn anew.
 - **Not styled:** notification icons, contact photos, app shortcuts, device-settings rows, the dot button's gesture previews.
 
@@ -23,6 +25,7 @@ For the lead: section 1 is ready to paste into DECISIONS, sections 2 and 3 into 
 - **Hard-to-see message:** once, the next time settings open after a theme change, not at a process start.
 - **Loss of the pack:** at once if settings are open, else at the next opening.
 - **Marked variant:** exactly one. On a dark theme Arcticons, on a light one Arcticons Black; Day & Night suits both but is not marked.
+- **Cards on the Icons screen** have the theme's edge (a line in Paper, none in Default). A download, or the missing install permission, is scrolled into view when its state changes.
 - **Size steps:** the Icons screen, like every settings screen, does not scale with the launcher's size step; it follows the system font size.
 
 ### Installer (default build)
@@ -38,41 +41,54 @@ For the lead: section 1 is ready to paste into DECISIONS, sections 2 and 3 into 
 
 ## 2. Criteria
 
-Screenshots are in `docs/screenshots/010/`. "Test packs" are the ones in `:testpacks`; the real Arcticons cannot be reached from here.
+Re-check on the merged build (master 089fb6b plus the fixes on this branch), Android 14 emulator, test packs and the local stand-in. "Before the merge" means that the item was checked on this branch earlier and not repeated. Screenshots are in `docs/screenshots/010/`.
 
-| | Result | Evidence |
+| | Merged build | Evidence |
 |---|---|---|
-| T1 | Pass with test packs; the four real variants not verifiable | List by label, gone after uninstall |
-| T2 | Pass | T02: Home, list, search, sheet, picker, reorder, dot button |
-| T3 | Pass | T03. Notifications, contact photo, settings rows and dot previews identical. A Messages shortcut on the dot button is identical too (looked at, no file kept) |
-| T4 | Pass | T04: own, monochrome, gray; malformed row and missing drawable |
-| T5 | Pass | Work badge on pack icons (Mail in T14) |
-| T6 | Pass | T06 |
-| T7 | Pass | T07. The platform itself delays a palette change until the screen goes off and on |
-| T8 | Pass | T08. The Icon color row is absent for the adaptive pack |
-| T9 | Pass | T09. "Switch to", "Match the theme" and "Get" each used once |
-| T10 | Pass | T10: date change, and 30 to 31 across midnight |
-| T11 | Pass | T11. No blank frame in the recordings of update, disable, enable, uninstall |
-| T12 | Pass, 4 of 4 cold starts | T12 |
-| T13 | Pass | Section 3 |
-| T14 | Pass for icons; one unexplained start, see below | T14: 10 changes, each compared by pixels with the next cold start, 0 px different (the gray pair from a repeat; its first cold start is the one below, and the picture shows it). The picture's last column, back to System icons from a missing pack, was taken before that row was fixed; the fix was checked by the saved setting and the screen. Theme and system-mode changes and the day change in a separate run, also 0 px |
-| T15 | Pass | List, sizes, state, one mark on the device; hiding by unit test |
-| T16 | Pass | T16 |
-| T17 | Pass | T17: progress, cancel, drop and resume, process killed and resume, decline, install, switch, Undo |
-| T18 | Pass, 5 of 5 cases | T18 |
-| T19 | Pass | T19; weekly check: metered, unmetered, within and after the interval, none updatable, switch off |
-| T20 | Pass | T20 |
-| T21 | Pass with the stand-in | No Icons screen, no updatable variant, check interval cut to 5 s: 0 packets, twice (stand-in and GitHub address). Icons screen: only 127.0.0.1:8766. With the GitHub address the only traffic was the name lookup for api.github.com, which fails here, so HTTPS to GitHub was not observed |
-| T22 | Pass | No install permission in debug or release, no api.github.com in the code, 0 packets on the Icons screen, the button opens `f-droid.org/packages/com.donnnno.arcticons/`; T22-T23, T22-offer |
-| T23 | Pass | T22-T23: About in both builds; README |
-| T24 | Pass | T24-*: five sizes, RTL, 3 buttons, font 1.5; animations off; screen-reader nodes (headings, radio rows with "Selected", named buttons) read with `:a11yprobe`, not heard with TalkBack |
-| T25 | Not verifiable here | GitHub is not reachable from the sandbox |
+| T1 | Pass with test packs | List by label, gone after uninstall. The four real variants are not verifiable here |
+| T2 | Pass | Home, app list, search, options sheet and dot button in 7 themes (`themes-*`). Action picker and reorder screen: before the merge (T02) |
+| T3 | Before the merge | T03; shortcut icon looked at, no file kept |
+| T4 | Pass | Own, monochrome and gray in 7 themes; malformed row and missing drawable (Ölmühle, Übersicht); apps without a monochrome layer keep their own icon |
+| T5 | Pass | Work badge in all themes |
+| T6 | Pass | `themes-home-as-drawn`: light lines on Default, Night, Pure black, Wallpaper tint, Glass; dark lines on Daylight, Paper. Default in both system modes: before the merge |
+| T7 | Before the merge | T07 |
+| T8 | Pass | The drawn color equals the theme's icon color exactly in all 7 themes. Wallpaper tint follows a red and a blue wallpaper live and after a cold start (live and cold differ by 1 of 255 for red). Row absent for the adaptive pack: before the merge |
+| T9 | Pass | Daylight and Paper: message once, "Switch to" and "Match the theme"; "Get" in Daylight |
+| T10 | Pass | Date change in the T14 run; passing midnight: before the merge |
+| T11 | Pass | Update, disable, enable, uninstall in the T14 run. Recordings without a blank frame: before the merge |
+| T12 | Before the merge | 4 of 4 cold starts |
+| T13 | **Not repeated on the merged build** | Section 3 has the earlier figures |
+| T14 | Pass | 15 changes, icons and dot button compared by pixels with the next cold start: 0 px different |
+| T15 | Pass | The mark moves to the dark-line variant on light themes; hiding by unit test |
+| T16 | Pass | Explanation, system screen, "still off" with Allow, continues after allowing |
+| T17 | Pass | Progress, cancel, killed and resumed from byte 12,000, dropped at 20,000 and continued, declined, installed, Undo |
+| T18 | Pass, 5 of 5 | Digest, missing digest, size, key, package name |
+| T19 | Pass | Row, screen, one message, update to version code 2 (the system asked to confirm). Weekly check: metered 0, unmetered 1, within the interval 0, after it 1, none updatable 0, switch off 0 of 3 and on 3 of 3 |
+| T20 | Pass | "Updated by the store it came from", no update |
+| T21 | Pass with the stand-in | 0 packets without the Icons screen (stand-in and GitHub address); Icons screen: only 127.0.0.1:8766 |
+| T22 | Permissions pass; behavior before the merge | No install permission and no api.github.com in debug and release. `-PnoInstaller -PnoSms -PnoSteps -PnoScreenTime` together: builds, none of their permissions. Both made before the last two changes to the Icons screen's layout |
+| T23 | Before the merge | T22-T23 |
+| T24 | Partly repeated | Icons screen in Default, Daylight, Paper, Glass; force-RTL in Glass. Size steps, 3 buttons, animations off, large font and screen-reader nodes: before the merge, in Default |
+| T25 | Not verifiable here | GitHub is not reachable |
 
-**Open: Home without favorites, seen once.** In the T14 run, one cold start (about 4 s after the start, just after "Apps without a pack icon" was set to gray) showed the clock, strip and dot button but no favorites. No log was kept. It did not come back in 127 further cold starts: 40 plain, 22 straight after changing that same setting, 65 under CPU load. Cause unknown; it is not known whether it comes from this task or was there before.
+`themes-home-match-and-uncovered`: the Default picture of the adaptive row was taken again after the fix below, on a white wallpaper.
 
-**Seen before this task too:** the first one or two Home frames of a cold start can show the favorites near the top before they move down (3 of 4 baseline starts).
+### Found and fixed in the re-check
+- **Half-written icon files:** pictures were written in place, so a reader (or the next start, after the process ended while writing) could get a cut-off picture, and it stayed. Shown by cutting files on the device; with the fix they are made again. One favorite without its icon was seen before the fix; 0 of 72 theme switches after it. That this was the cause is likely, not proven.
+- **Icons of the previous theme after a switch,** seen once (Daylight with Glass's white icons, 1.5 s after the switch). Not reproduced. Two possible causes found by reading are closed. Afterwards 0 of 24 quick switches there and back, 0 of 10 repeats of the same steps. Not proven that one of them was the cause.
+- **Icons screen:** cards had no edge in Paper; a download started from the note ran below the visible part of the screen.
+
+### Not proven
+- **Home without favorites, seen once,** before the merge: clock, strip and dot button, no favorites, just after "Apps without a pack icon" was set to gray. No log. The picture was taken about 3.8 s after Home was pressed. On this emulator Home becomes visible 1.6-2.8 s after the start, because the software GPU compiles its programs then, so a slow first drawing is a possible explanation, but the picture is later than that and it is not proven. Not seen in 127 cold starts before the merge nor in this re-check.
+- **Icons follow the labels** 0.2 to 0.35 s after a theme switch with a pack and an empty icon cache (9 recordings, idle and under load). The old icons stay until then, never a blank.
+- **Gray icons on Daylight:** a light flat icon turned gray (Ölmühle) is faint on the light veil. The label stays readable.
+- HTTPS to GitHub, real Arcticons, listening with TalkBack.
 
 ## 3. Measurements
+
+Release APK 3,579,142 bytes (3,577,942 at the merge), debug 11,634,700 (code stored uncompressed since the merge). Unit tests: 376, 0 failed; lint without errors.
+
+**Before the merge only** (cold start with a pack and PSS were not measured again; T13 on the merged build is open):
 
 | | Base 839e7e1 | System icons | Pack chosen |
 |---|---|---|---|
@@ -80,11 +96,8 @@ Screenshots are in `docs/screenshots/010/`. "Test packs" are the ones in `:testp
 | range | 221-327 | 219-314 | 216-305 |
 | PSS after Home settles | about 133.6 MB | about 135.6 MB | about 140.0 MB |
 
-- Release APK: 3,004,650 to 3,133,722 bytes (without the installer 3,117,734). Debug: 4,498,186 to 4,516,598.
-- PSS is 2 MB (1.5 %) higher with System icons. Reason not isolated; it needs a line in DECISIONS.
-- Cold start and PSS were measured before the last two small fixes (System icons row, message at start) and not repeated.
+- This task added 129 KB (4.3 %) to the release APK. PSS was 2 MB (1.5 %) higher with System icons; the reason is not isolated.
 - Synthetic appfilter of 51,011 rows: 1.9 to 2.0 s, once per pack version, off the main thread. A newly installed app gets its pack icon after about 0.85 s.
-- Default build: 357 unit tests, 0 failed; lint without errors. `-PnoInstaller`: 349 unit tests, 0 failed.
 
 ## 4. Questions
 1. Is Arcticons' `versionName` always the same as the release tag? The update check compares the two; if not, updates are missed or offered again.

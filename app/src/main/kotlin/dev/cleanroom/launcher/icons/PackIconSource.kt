@@ -80,16 +80,19 @@ class PackIconSource(private val context: Context, private val components: () ->
     /** Key of one entry's cached bitmap file: the style's base key, plus the date for apps that have calendar icons. */
     fun entryKey(component: String): String = entryKey(component, style)
 
+    /** Whether the current pack's rows for [component] have been read. */
+    fun known(component: String): Boolean = table.rows.containsKey(component)
+
     private fun entryKey(component: String, s: IconStyle): String {
         if (s.pack == null) return ""
         val r = table.rows[component]
         return if (r != null && r.any { it.first == AppFilter.CALENDAR }) s.baseKey + ";day=" + s.day else s.baseKey
     }
 
-    /** The index rows of [component] (empty: none); unknown components (of every installed app at once) are looked up in one pass. */
-    private fun rowsFor(s: IconStyle, component: String): List<Pair<Byte, String>> {
+    /** The index rows of [component] (empty: none; null: not known now, the pack is changing or unreadable); unknown components (of every installed app at once) are looked up in one pass. */
+    private fun rowsFor(s: IconStyle, component: String): List<Pair<Byte, String>>? {
         val t = table; val pkg = t.pack
-        if (pkg == null || pkg != s.pack || t.stamp != s.version) return emptyList() // the style is changing: this icon is drawn again
+        if (pkg == null || pkg != s.pack || t.stamp != s.version) return null
         t.rows[component]?.let { return it }
         synchronized(t) {
             if (!t.savedRead) { t.savedRead = true; PackIndex.readSelection(context, pkg, t.stamp)?.let { t.rows.putAll(it) } }
@@ -97,7 +100,7 @@ class PackIconSource(private val context: Context, private val components: () ->
             val want = HashSet<String>()
             want.add(component)
             for (c in components()) if (!t.rows.containsKey(c)) want.add(c)
-            val found = PackIndex.scan(context, pkg, want) ?: return emptyList()
+            val found = PackIndex.scan(context, pkg, want) ?: return null
             for (c in want) t.rows[c] = found[c] ?: emptyList()
             PackIndex.writeSelection(context, pkg, t.stamp, HashMap(t.rows))
         }
@@ -126,8 +129,8 @@ class PackIconSource(private val context: Context, private val components: () ->
         return 0
     }
 
-    /** A drawn icon and the key of the style it was drawn in (the style may change while it is being drawn). */
-    class Styled(val bitmap: Bitmap, val key: String)
+    /** A drawn icon and the key of the style it was drawn in (the style may change while it is being drawn); null: not to be saved. */
+    class Styled(val bitmap: Bitmap, val key: String?)
 
     /**
      * The styled icon of [e], badged for the work profile, or null when the system's own icon is to be used (System icons
@@ -135,9 +138,13 @@ class PackIconSource(private val context: Context, private val components: () ->
      * profile does not answer: a pack icon can still be drawn then.
      */
     fun render(e: AppEntry, info: LauncherActivityInfo?, user: UserHandle?, size: Int): Styled? {
-        val s = style; val pkg = s.pack ?: return null
+        var s = style
+        var rows = if (s.pack == null) null else rowsFor(s, e.key.component)
+        while (rows == null && s !== style) { s = style; rows = if (s.pack == null) null else rowsFor(s, e.key.component) } // changed meanwhile
+        val pkg = s.pack ?: return null
+        val known = rows != null
+        val r = rows ?: emptyList()
         var bmp: Bitmap? = null
-        val r = rowsFor(s, e.key.component)
         if (r.isNotEmpty()) {
             val res = res(pkg, s)
             if (res != null) {
@@ -153,7 +160,7 @@ class PackIconSource(private val context: Context, private val components: () ->
             Uncovered.GRAY -> info?.let { gray(it, size) }
         }
         val b = bmp ?: return null
-        return Styled(if (e.isWork && user != null) badge(b, user, size) else b, entryKey(e.key.component, s))
+        return Styled(if (e.isWork && user != null) badge(b, user, size) else b, if (known) entryKey(e.key.component, s) else null)
     }
 
     private fun newBitmap(size: Int) = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)

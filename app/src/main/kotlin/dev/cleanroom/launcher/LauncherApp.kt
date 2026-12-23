@@ -69,6 +69,7 @@ class LauncherApp : Application() {
         iconPacks = dev.cleanroom.launcher.icons.IconPackManager(this, scope)
         repo.iconStyleKey = { c -> icons.awaitFirstKey(); iconPacks.source.entryKey(c) }
         repo.styledIcon = iconPacks.source::render
+        repo.uncoveredKnown = iconPacks.source::known
         iconPacks.onFirstKey = { icons.setFirstKey(it) }
         iconPacks.onStyle = { st ->
             val first = icons.styleKey == null // process start: nothing has been drawn in another style

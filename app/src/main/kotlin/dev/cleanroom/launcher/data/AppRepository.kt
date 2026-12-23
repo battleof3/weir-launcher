@@ -507,6 +507,8 @@ class AppRepository(
      * the styled icon (pack icon or the uncovered-apps treatment; null = the system icon). Set by LauncherApp.
      */
     @Volatile var iconStyleKey: (String) -> String = { "" }
+    /** Whether the chosen pack's rows for a component have been read (a system icon may then be saved as that pack's look of the app). */
+    @Volatile var uncoveredKnown: (String) -> Boolean = { true }
     @Volatile var styledIcon: ((AppEntry, LauncherActivityInfo?, UserHandle?, Int) -> dev.cleanroom.launcher.icons.PackIconSource.Styled?)? = null
 
     /**
@@ -520,30 +522,26 @@ class AppRepository(
         val info = infos[e.key]
         val stamp = stampByKey[e.key]
         val cf = if (info != null && stamp != null) iconFile(e.key, stamp + sk, sizePx) else null
-        if (cf != null && cf.exists()) android.graphics.BitmapFactory.decodeFile(cf.path)?.let { return it }
+        if (cf != null && cf.exists()) IconFiles.read(cf)?.let { return it }
         if (sk.isNotEmpty()) {
             val drawn = try { styledIcon?.invoke(e, info, if (e.isWork) userFor(e.key.serial) else null, sizePx) } catch (ex: Exception) { null }
             if (drawn != null) {
                 // Saved under the style it was really drawn in, which may have changed since [sk] was read.
-                val target = if (stamp != null && info != null) iconFile(e.key, stamp + drawn.key, sizePx) else null
-                if (target != null) try {
-                    target.parentFile?.mkdirs()
-                    java.io.FileOutputStream(target).use { drawn.bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                } catch (ex: Exception) { /* best effort */ }
+                val target = if (stamp != null && info != null && drawn.key != null) iconFile(e.key, stamp + drawn.key, sizePx) else null
+                if (target != null) IconFiles.write(target, drawn.bitmap)
                 return drawn.bitmap
             }
         }
         val d = info?.getBadgedIcon(0)
         if (d == null) { // paused profile: use the icon remembered from an earlier run
-            return file?.takeIf { it.exists() }?.let { android.graphics.BitmapFactory.decodeFile(it.path) }
+            return file?.takeIf { it.exists() }?.let { IconFiles.read(it) }
         }
         val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         d.setBounds(0, 0, sizePx, sizePx)
         d.draw(Canvas(bmp))
-        for (f in listOfNotNull(file, cf)) try {
-            f.parentFile?.mkdirs()
-            java.io.FileOutputStream(f).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        } catch (ex: Exception) { /* best effort */ }
+        // Under a pack's key only while that is still the style and the pack's rows are known (else a covered app could stay uncovered).
+        val save = cf?.takeIf { sk.isEmpty() || (sk == iconStyleKey(e.key.component) && uncoveredKnown(e.key.component)) }
+        for (f in listOfNotNull(file, save)) IconFiles.write(f, bmp)
         return bmp
     }
 }

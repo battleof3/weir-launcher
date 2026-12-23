@@ -103,7 +103,7 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
         for (f in dir.listFiles().orEmpty()) {
             if (!f.name.endsWith(".png")) continue
             val id = try { String(android.util.Base64.decode(f.name.removeSuffix(".png"), android.util.Base64.URL_SAFE)) } catch (e: Exception) { continue }
-            val bmp = android.graphics.BitmapFactory.decodeFile(f.path) ?: continue
+            val bmp = IconFiles.read(f) ?: continue
             pinned[id] = bmp
         }
     }
@@ -140,7 +140,7 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
         val keep = list.map { diskFile(it.key.id).name }.toSet() + STYLE_FILE
         pinned.keys.retainAll(list.mapTo(HashSet()) { it.key.id })
         for (e in list) cache.get(e.key.id)?.let { pinned[e.key.id] = it }
-        scope.launch(Dispatchers.IO) { dir.listFiles().orEmpty().filter { it.name !in keep }.forEach { it.delete() } }
+        scope.launch(Dispatchers.IO) { dir.listFiles().orEmpty().filter { it.name !in keep && !it.name.endsWith(".tmp") }.forEach { it.delete() } }
         for (e in list) {
             val id = e.key.id
             val file = diskFile(id)
@@ -162,9 +162,7 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
     /** Called on the main thread when a verified icon replaced a different cached one: rows should draw again. */
     var onChanged: (() -> Unit)? = null
 
-    private fun writePng(f: java.io.File, b: Bitmap) {
-        try { f.parentFile?.mkdirs(); java.io.FileOutputStream(f).use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } } catch (e: Exception) { }
-    }
+    private fun writePng(f: java.io.File, b: Bitmap) = IconFiles.write(f, b)
 
     fun cached(e: AppEntry): Bitmap? {
         val id = e.key.id
@@ -197,8 +195,8 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
      */
     fun restyle(key: String, done: () -> Unit = {}) {
         if (styleKey == null) { setFirstKey(key); done(); return }
+        val seq = ++restyleSeq // also when going back to the style on screen: the one still being drawn must not arrive later
         if (key == styleKey && pinnedKey == key) { done(); return }
-        val seq = ++restyleSeq
         val now = android.os.SystemClock.uptimeMillis()
         val wanted = LinkedHashMap<String, AppEntry>()
         for (e in favEntries) wanted[e.key.id] = e
