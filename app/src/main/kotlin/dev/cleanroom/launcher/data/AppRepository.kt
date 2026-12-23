@@ -520,30 +520,24 @@ class AppRepository(
         val info = infos[e.key]
         val stamp = stampByKey[e.key]
         val cf = if (info != null && stamp != null) iconFile(e.key, stamp + sk, sizePx) else null
-        if (cf != null && cf.exists()) android.graphics.BitmapFactory.decodeFile(cf.path)?.let { return it }
+        if (cf != null && cf.exists()) IconFiles.read(cf)?.let { return it }
         if (sk.isNotEmpty()) {
             val drawn = try { styledIcon?.invoke(e, info, if (e.isWork) userFor(e.key.serial) else null, sizePx) } catch (ex: Exception) { null }
             if (drawn != null) {
                 // Saved under the style it was really drawn in, which may have changed since [sk] was read.
                 val target = if (stamp != null && info != null) iconFile(e.key, stamp + drawn.key, sizePx) else null
-                if (target != null) try {
-                    target.parentFile?.mkdirs()
-                    java.io.FileOutputStream(target).use { drawn.bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                } catch (ex: Exception) { /* best effort */ }
+                if (target != null) IconFiles.write(target, drawn.bitmap)
                 return drawn.bitmap
             }
         }
         val d = info?.getBadgedIcon(0)
         if (d == null) { // paused profile: use the icon remembered from an earlier run
-            return file?.takeIf { it.exists() }?.let { android.graphics.BitmapFactory.decodeFile(it.path) }
+            return file?.takeIf { it.exists() }?.let { IconFiles.read(it) }
         }
         val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         d.setBounds(0, 0, sizePx, sizePx)
         d.draw(Canvas(bmp))
-        for (f in listOfNotNull(file, cf)) try {
-            f.parentFile?.mkdirs()
-            java.io.FileOutputStream(f).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        } catch (ex: Exception) { /* best effort */ }
+        for (f in listOfNotNull(file, cf)) IconFiles.write(f, bmp)
         return bmp
     }
 }
