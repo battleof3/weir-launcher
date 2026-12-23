@@ -12,6 +12,7 @@ import android.view.animation.LinearInterpolator
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import dev.cleanroom.launcher.theme.HomeKit
 import dev.cleanroom.launcher.theme.Theme
 import dev.cleanroom.launcher.theme.ThemeKit
 import dev.cleanroom.launcher.theme.ThemeManager
@@ -52,9 +53,16 @@ class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = fa
         applyTheme(th)
     }
 
+    /** Task 008 B: the symbol above the number, for Dashboard's tile. */
+    fun stack() {
+        orientation = VERTICAL; gravity = Gravity.CENTER
+        icon.layoutParams = (icon.layoutParams as LayoutParams).apply { marginEnd = 0; bottomMargin = sdpi(4f) }
+    }
+
     /** Task 007 B: the number's colour, shadow and font follow the theme (live); the symbol keeps its own artwork colours. */
     fun applyTheme(t: Theme) {
         th = t
+        icon.colorFilter = HomeKit.symbolFilter(t, shown?.faded == true)
         temp.setTextColor(t.colors.homeText)
         temp.setShadowLayer(sdp(6f), 0f, sdp(1f), t.colors.homeShadowClock)
         temp.typeface = ThemeKit.typeface(context, if (shown?.faded == true) t.type.light else t.type.medium)
@@ -68,7 +76,7 @@ class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = fa
         icon.setImageResource(WeatherSymbols.drawable(d.condition, d.isDay))
         alpha = if (d.faded) FADED_ALPHA else 1f
         // QA r14 part 4: an old value must not look like a fresh one at a glance: grey symbol and a light, thin number.
-        icon.colorFilter = if (d.faded) android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(0f) }) else null
+        icon.colorFilter = HomeKit.symbolFilter(th, d.faded)
         temp.typeface = ThemeKit.typeface(context, if (d.faded) th.type.light else th.type.medium)
         contentDescription = d.description
     }

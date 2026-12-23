@@ -109,7 +109,7 @@ object ThemeLooks {
                 mediaDp = 18f, tipDp = 11f, pickerFieldDp = 14f, barDp = 5f, dot = DotShapeKind.CIRCLE),
             Effects(translucent = true, blurDp = 16f, elevationDp = 12f),
             Look(veilOnDark = 0xCC, veilOnLight = 0x73, edge = 0x241D2330, edgeDp = 0.5f, label = inter(500),
-                clockTracking = -0.03f, dotMark = DotMark.ACCENT_DOT, haloDp = 6f),
+                clockTracking = -0.03f, dotMark = DotMark.ACCENT_DOT, haloDp = 6f, symbols = SymbolTone.SHADED),
         )
     }
 
@@ -238,7 +238,7 @@ object ThemeLooks {
                 mediaDp = 9f, tipDp = 9f, pickerFieldDp = 9f, barDp = 3f, dot = DotShapeKind.CIRCLE),
             Effects(translucent = false, blurDp = 0f, elevationDp = 0f),
             Look(cover = paper, coverDot = Contrast.withAlpha(ink, 0x2E), edge = ink, edgeDp = 2f, label = bold,
-                previewTime = ink, dateWeekdayBold = true, dateBar = true),
+                previewTime = ink, dateWeekdayBold = true, dateBar = true, symbols = SymbolTone.INK),
         )
     }
 
@@ -249,18 +249,20 @@ object ThemeLooks {
         val glassDark = 0xFF14171D.toInt()
         val accent = accentChoice ?: 0xFFFF4F9A.toInt()
         val k = Keys(Themes.GLASS_ID,
-            screen = 0xFF101318.toInt(), sheet = 0xE014171D.toInt(), sheetSolid = glassDark, surface = 0xD92A2F38.toInt(),
-            card = 0xC714171D.toInt(), hintCard = 0xC714171D.toInt(), field = 0xFF262B33.toInt(),
+            screen = 0xFF101318.toInt(), sheet = 0xF014171D.toInt(), sheetSolid = glassDark, surface = 0xF222272F.toInt(),
+            card = 0xDB14171D.toInt(), hintCard = 0xDB14171D.toInt(), field = 0xFF262B33.toInt(),
             text = white, text2 = white90, accent = accent,
             homeText = white, homeText2 = white90, strip = white90,
             homeShadow = 0xB3000000.toInt(), veil = 0xFF000000.toInt(),
-            scrimList = 0x9E0C0E12.toInt(), scrimPanel = 0xB30C0E12.toInt(), scrimSheet = 0x800C0E12.toInt(),
+            scrimList = 0xC00C0E12.toInt(), scrimPanel = 0xC00C0E12.toInt(), scrimSheet = 0x800C0E12.toInt(),
             dotDisc = PLATE_FILL, dotRing = 0x47FFFFFF, dotSymbol = white, onAccent = glassDark,
         )
         val base = assemble(k)
-        // On Home the accent shows mostly in unread marks (A7): the marks keep the pink (3:1 is enough for a mark).
-        val mark = Accents.adjust(accent, listOf(Contrast.over(PLATE_FILL, Contrast.OPAQUE_WHITE)), 3.0)
-        val p = base.copy(homeAccent = Accents.adjust(accent, listOf(Contrast.over(PLATE_FILL, Contrast.OPAQUE_WHITE), Contrast.over(k.scrimList, Contrast.OPAQUE_WHITE)), Contrast.BODY),
+        // Marks on Home keep the pink (3:1 is enough for a mark): on a plate over the list's scrim, and the Big clock's colon on the
+        // veil at its strongest (over white).
+        val mark = Accents.adjust(accent, listOf(Contrast.over(PLATE_FILL, Contrast.over(k.scrimList, Contrast.OPAQUE_WHITE)),
+            Contrast.over(Contrast.withAlpha(k.veil, GLASS_VEIL_MAX), Contrast.OPAQUE_WHITE)), 3.0)
+        val p = base.copy(homeAccent = Accents.adjust(accent, listOf(Contrast.over(k.scrimList, Contrast.OPAQUE_WHITE)), Contrast.BODY),
             dotHalo = mark)
         return Theme(Themes.GLASS_ID, Themes.BASICS.getValue(Themes.GLASS_ID).dark, p,
             Typography(clock = inter(300), medium = inter(500), body = inter(400), bold = inter(600), light = inter(300),
@@ -268,13 +270,16 @@ object ThemeLooks {
             Shapes(sheetDp = 28f, cardDp = 20f, buttonDp = 18f, fieldDp = 18f, smallDp = 4f, artDp = 14f, hintDp = 18f,
                 mediaDp = 20f, tipDp = 16f, pickerFieldDp = 18f, barDp = 6f, dot = DotShapeKind.CIRCLE),
             Effects(translucent = true, blurDp = 24f, elevationDp = 6f),
-            Look(edge = 0x40FFFFFF, edgeDp = 1f, label = inter(500), unreadMark = mark,
+            Look(veilOnDark = 0x40, veilOnLight = GLASS_VEIL_MAX, edge = 0x40FFFFFF, edgeDp = 1f, label = inter(500), homeMark = mark, dotMark = DotMark.ACCENT_DOT,
                 plate = Plate(fill = PLATE_FILL, edge = 0x40FFFFFF, highlight = 0x2EFFFFFF, shadow = 0x59000000, radiusDp = 18f, gapDp = 3f)),
         )
     }
 
     /** Glass plate: dark and see-through, white text stays at 4.5:1 over a white wallpaper (ThemeContrastTest). */
     const val PLATE_FILL = 0x9E101418.toInt()
+
+    /** Glass's veil over a white wallpaper. */
+    private const val GLASS_VEIL_MAX = 0xB4
 
     /** A 1 px edge on the screen, whatever its density. */
     const val HAIRLINE = 0.01f

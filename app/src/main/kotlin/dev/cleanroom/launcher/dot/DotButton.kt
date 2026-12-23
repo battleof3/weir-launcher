@@ -2,6 +2,7 @@ package dev.cleanroom.launcher.dot
 
 import dev.cleanroom.launcher.theme.DotShapeKind
 import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.markAccent
 import dev.cleanroom.launcher.theme.ThemeManager
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
@@ -242,6 +243,11 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
         }
         private val rect = RectF()
 
+        /** Task 008: the mark in the accent (dot, glow or ring), and Glass's plate. */
+        private var mark = dev.cleanroom.launcher.theme.DotMark.NONE
+        private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private var platePainter: dev.cleanroom.launcher.theme.HomeKit.PlatePainter? = null
+
         init {
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(v: View, o: Outline) =
@@ -251,16 +257,11 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
             applyTheme(ThemeManager.current)
         }
 
-        /** Task 008: the mark in the accent (dot, glow or ring), and Glass's plate. */
-        private var mark = dev.cleanroom.launcher.theme.DotMark.NONE
-        private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private var platePainter: dev.cleanroom.launcher.theme.HomeKit.PlatePainter? = null
-
         fun applyTheme(t: Theme) {
             disc.color = t.colors.dotDisc; ring.color = t.colors.dotRing
             ring.strokeWidth = context.dp(if (t.look.edge != 0 && t.look.edgeDp >= 1f) t.look.edgeDp else 1f)
             mark = t.look.dotMark
-            markPaint.color = t.colors.homeAccent
+            markPaint.color = t.markAccent
             markPaint.style = if (mark == dev.cleanroom.launcher.theme.DotMark.ACCENT_RING) Paint.Style.STROKE else Paint.Style.FILL
             markPaint.strokeWidth = context.dp(1.5f)
             markPaint.shader = null

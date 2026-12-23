@@ -34,15 +34,15 @@ class ThemePreview(context: Context, private val t: Theme, private val label: St
         val c = t.colors
         clock.color = c.homeText; clock.typeface = ThemeKit.typeface(context, t.type.clock); clock.textSize = 26f * d
         clock.letterSpacing = t.look.clockTracking
-        colon.color = if (t.look.colonAccent) c.homeAccent else c.homeText; colon.typeface = clock.typeface; colon.textSize = clock.textSize
+        colon.color = if (t.look.colonAccent) t.markAccent else c.homeText; colon.typeface = clock.typeface; colon.textSize = clock.textSize
         labelP.color = c.homeText; labelP.typeface = ThemeKit.typeface(context, t.look.label ?: t.type.body); labelP.textSize = 13f * d
         lineP.color = c.homePreview; lineP.typeface = ThemeKit.typeface(context, t.type.body); lineP.textSize = 10f * d
         for (p in listOf(clock, colon, labelP, lineP)) p.setShadowLayer(if (t.look.haloDp > 0f) 3f * d else 2f * d, 0f, d / 2f, c.homeShadowLabel)
         icon.color = c.homePlaceholder
-        mark.color = t.look.unreadMark ?: c.homeAccent
+        mark.color = t.markAccent
         disc.color = c.dotDisc; ring.color = c.dotRing
         ring.strokeWidth = if (t.look.edge != 0 && t.look.edgeDp >= 1f) t.look.edgeDp * d else d
-        dotMark.color = c.homeAccent
+        dotMark.color = t.markAccent
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 

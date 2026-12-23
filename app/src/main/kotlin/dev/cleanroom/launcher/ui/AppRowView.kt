@@ -26,6 +26,7 @@ import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.data.IconLoader
 import dev.cleanroom.launcher.model.AppEntry
 import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.markAccent
 import dev.cleanroom.launcher.theme.ThemeKit
 import dev.cleanroom.launcher.theme.ThemeManager
 
@@ -190,7 +191,7 @@ class AppRowView(
         textPaint.setShadowLayer(context.dp(3f), 0f, shadow, c.homeShadow)
         timePaint.color = t.look.previewTime ?: c.homeTextSecondary; timePaint.typeface = if (t.look.previewTimeBold) bold else body
         timePaint.setShadowLayer(context.dp(3f), 0f, shadow, c.homeShadow)
-        dotPaint.color = t.look.unreadMark ?: c.homeAccent
+        dotPaint.color = t.markAccent
         unreadRing.color = t.look.unreadRing
         platePainter = t.look.plate?.let { dev.cleanroom.launcher.theme.HomeKit.PlatePainter(context, it) }
         plateGap = t.look.plate?.let { context.dp(it.gapDp) } ?: 0f
@@ -411,8 +412,9 @@ class AppRowView(
         platePainter?.takeIf { plate }?.let { pp ->
             // The plate changes the row's look only: it sits inside the row's own height, half the gap above and below.
             val inset = dp(10f)
-            if (rtl) plateRect.set(endInset + inset, plateGap / 2f, width - inset, h - plateGap / 2f)
-            else plateRect.set(inset, plateGap / 2f, width - endInset - inset, h - plateGap / 2f)
+            val end = endInset + dp(3f) // the preview's time ends at the row's content edge: keep it inside the plate
+            if (rtl) plateRect.set(end, plateGap / 2f, width - inset, h - plateGap / 2f)
+            else plateRect.set(inset, plateGap / 2f, width - end, h - plateGap / 2f)
             pp.draw(c, plateRect, minOf(pp.radius, plateRect.height() / 2f))
         }
         if (markerText != null) c.drawText(markerText!!, mx(padStart + markerW / 2f), h / 2f + markerPaint.textSize * 0.35f, markerPaint)

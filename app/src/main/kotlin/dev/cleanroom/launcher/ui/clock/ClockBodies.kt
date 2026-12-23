@@ -9,6 +9,7 @@ import android.widget.TextView
 import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.data.ClockLayout
 import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.markAccent
 import dev.cleanroom.launcher.theme.ThemeKit
 import dev.cleanroom.launcher.ui.FitTextView
 import dev.cleanroom.launcher.ui.UiScale
@@ -38,6 +39,13 @@ abstract class ClockBody(protected val c: Context, protected val act: ClockActio
     val col = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
     abstract val head: View
     open val dateLine: View? = null
+    /** Whether [dateLine] has something to show now (the top area hides it only for want of height). */
+    open val dateLineWanted: Boolean get() = dateLine != null
+    /** The height of this layout alone, without the agenda below it. */
+    fun clockHeight(): Int {
+        fun part(v: View?): Int = if (v == null) 0 else v.measuredHeight + (v.layoutParams as LinearLayout.LayoutParams).topMargin
+        return col.paddingTop + part(head) + (if (dateLineWanted) part(dateLine) else 0) + col.paddingBottom
+    }
     var weatherBadge: WeatherBadge? = null; protected set
     protected var th: Theme? = null
     protected var wx: WeatherDisplay? = null
@@ -127,12 +135,13 @@ class BigClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(c, 
         maxSp = 150f * UiScale.factor; minSp = 36f; includeFontPadding = false; maxLines = 1; setHorizontallyScrolling(false)
         textDirection = View.TEXT_DIRECTION_LOCALE
     }
-    private val date = text(21f)
+    private val date = fit(21f) // shrinks instead of being cut at the large size steps
     private val bar = View(c)
     private val alarm = alarmChip(); private val battery = batteryChip()
     private val small = smallLine(badge(), alarm, battery)
     override val head = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
     override val dateLine: View = small
+    override val dateLineWanted get() = weatherBadge!!.visibility == View.VISIBLE || alarm.visibility == View.VISIBLE || battery.visibility == View.VISIBLE
 
     init {
         col.setPaddingRelative(s(28f), s(52f), s(28f), s(24f))
@@ -149,7 +158,7 @@ class BigClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(c, 
     private var lastTime = ""; private var lastDate = ""
     override fun refresh(now: Date, loc: Locale, is24: Boolean): Boolean {
         val t = th ?: return false
-        val tx = ClockFormat.time(now, loc, is24, t.colors.homeAccent)
+        val tx = ClockFormat.time(now, loc, is24, t.markAccent)
         val dx = ClockFormat.date(now, loc, "EEEEMMMMd", t.look.dateUpper, weekdayFace(c, t))
         var changed = false
         if (tx.toString() != lastTime) { time.text = tx; lastTime = tx.toString(); changed = true }
@@ -185,14 +194,14 @@ class OneLineClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody
         col.setPaddingRelative(s(28f), s(40f), s(24f), s(14f))
         clickable(time) { act.openClock(it) }
         clickable(date) { act.openCalendar(it) }
-        row.addView(time); row.addView(date); row.addView(badge()); row.addView(alarm); row.addView(battery)
+        row.add(time, 26f); row.add(date, 17f); row.add(badge(), WeatherBadge.SMALL_TEMP_SP); row.add(alarm, 15f); row.add(battery, 15f)
         col.addView(row, LinearLayout.LayoutParams(-1, -2))
     }
 
     private var lastTime = ""; private var lastDate = ""
     override fun refresh(now: Date, loc: Locale, is24: Boolean): Boolean {
         val t = th ?: return false
-        val tx = ClockFormat.time(now, loc, is24, if (t.look.colonAccent) t.colors.homeAccent else null, 0.6f)
+        val tx = ClockFormat.time(now, loc, is24, if (t.look.colonAccent) t.markAccent else null, 0.6f)
         val dx = ClockFormat.date(now, loc, "EEEdMMM", t.look.dateUpper, weekdayFace(c, t))
         var changed = false
         if (tx.toString() != lastTime) { time.text = tx; lastTime = tx.toString(); changed = true }
@@ -285,14 +294,20 @@ class DashboardClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBo
     private val batteryTile = Tile(c, 0).apply { visibility = View.GONE }
     private val stepsTile = Tile(c, R.drawable.ic_clk_steps).apply { visibility = View.GONE }
     private val screenTile = Tile(c, R.drawable.ic_clk_screen).apply { visibility = View.GONE }
+    private val allTiles get() = listOf(wxTile, alarmTile, batteryTile, stepsTile, screenTile)
     private val tiles = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; visibility = View.GONE }
-    private val hiLo = text(15f)
+    private val hiLo = text(15f).apply { // words and degree signs keep their order whatever the layout direction; the line starts at the start edge
+        textDirection = View.TEXT_DIRECTION_FIRST_STRONG; textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+    }
     override val head = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
-    override val dateLine: View = hiLo
+    /** The tiles and the high and low: left out together at a small set height, where the date and time then get the room. */
+    private val below = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
+    override val dateLine: View = below
+    override val dateLineWanted get() = tiles.visibility == View.VISIBLE || wx?.hiLo != null
 
     init {
         col.setPaddingRelative(s(28f), s(52f), s(28f), s(20f))
-        val b = badge()
+        val b = badge().apply { stack() }
         wxTile = Tile(c, 0, b).apply { visibility = View.GONE; clickable(this) { act.weatherTap(b) } }
         clickable(date) { act.openCalendar(it) }
         clickable(time) { act.openClock(it) }
@@ -303,18 +318,18 @@ class DashboardClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBo
         main.addView(date, LinearLayout.LayoutParams(0, -2, 1f))
         main.addView(time, LinearLayout.LayoutParams(-2, -2).apply { marginStart = s(12f) })
         head.addView(main, LinearLayout.LayoutParams(-1, -2))
-        for ((i, t) in listOf(wxTile, alarmTile, batteryTile, stepsTile, screenTile).withIndex())
-            tiles.addView(t, LinearLayout.LayoutParams(0, -2, 1f).apply { if (i > 0) marginStart = c.dp(6f).toInt() })
-        head.addView(tiles, LinearLayout.LayoutParams(-1, -2).apply { topMargin = s(14f) })
+        for (t in allTiles) tiles.addView(t, LinearLayout.LayoutParams(0, -2, if (t === alarmTile) ALARM_WEIGHT else 1f))
+        below.addView(tiles, LinearLayout.LayoutParams(-1, -2).apply { topMargin = s(14f) })
         col.addView(head, LinearLayout.LayoutParams(-1, -2))
-        col.addView(hiLo, LinearLayout.LayoutParams(-1, -2).apply { topMargin = s(10f) })
+        below.addView(hiLo, LinearLayout.LayoutParams(-1, -2).apply { topMargin = s(10f) })
+        col.addView(below, LinearLayout.LayoutParams(-1, -2))
         hiLo.visibility = View.GONE
     }
 
     private var lastTime = ""; private var lastDate = ""
     override fun refresh(now: Date, loc: Locale, is24: Boolean): Boolean {
         val t = th ?: return false
-        val tx = ClockFormat.time(now, loc, is24, if (t.look.colonAccent) t.colors.homeAccent else null, 0.6f)
+        val tx = ClockFormat.time(now, loc, is24, if (t.look.colonAccent) t.markAccent else null, 0.6f)
         val dx = ClockFormat.date(now, loc, "EEEEMMMMd", t.look.dateUpper, weekdayFace(c, t))
         var changed = false
         if (tx.toString() != lastTime) { time.text = tx; lastTime = tx.toString(); changed = true }
@@ -327,7 +342,7 @@ class DashboardClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBo
         homeText(date, t, t.type.medium); date.letterSpacing = t.look.dateTracking
         homeText(time, t, t.type.clock); time.letterSpacing = t.look.clockTracking
         homeText(hiLo, t, t.type.body, secondary = true)
-        for (x in listOf(wxTile, alarmTile, batteryTile, stepsTile, screenTile)) x.applyTheme(t)
+        for (x in allTiles) x.applyTheme(t)
         weatherBadge?.applyTheme(t)
         lastTime = ""; lastDate = ""
     }
@@ -342,8 +357,14 @@ class DashboardClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBo
     }
 
     private fun syncRow(): Boolean {
-        val any = listOf(wxTile, alarmTile, batteryTile, stepsTile, screenTile).any { it.visibility == View.VISIBLE }
-        val v = if (any) View.VISIBLE else View.GONE
+        val on = allTiles.filter { it.visibility == View.VISIBLE }
+        // The tiles share the row; one or two keep the width of a third and start at the start edge.
+        tiles.weightSum = maxOf(3f, on.sumOf { (it.layoutParams as LinearLayout.LayoutParams).weight.toDouble() }.toFloat())
+        for ((i, t) in on.withIndex()) (t.layoutParams as LinearLayout.LayoutParams).let { p ->
+            val m = if (i > 0) c.dp(6f).toInt() else 0
+            if (p.marginStart != m) { p.marginStart = m; t.layoutParams = p }
+        }
+        val v = if (on.isNotEmpty()) View.VISIBLE else View.GONE
         if (tiles.visibility == v) return false
         tiles.visibility = v; return true
     }
@@ -363,6 +384,9 @@ class DashboardClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBo
         tile(screenTile, if (wants.screenTime) sc else null, sc?.let { c.getString(R.string.clock_screen_desc, it) })
         return syncRow() or changed
     }
+
+    /** The alarm tile holds a day and a time: it gets half as much again as the others. */
+    private companion object { const val ALARM_WEIGHT = 1.5f }
 }
 
 /** For TopArea's Standard layout: the extras' small line under the date (B2), built only when an extra is on. */
@@ -379,7 +403,7 @@ class StandardExtras(c: Context, act: ClockActions, wants: ClockWants) : ClockBo
 
 /** Text on at most [lines] lines that shrinks from [maxSp] until every word and the whole text fit (Dashboard's full date). */
 class FitLinesView(c: Context, private val maxSp: Float, private val lines: Int) : TextView(c) {
-    init { maxLines = lines; includeFontPadding = false; textDirection = TEXT_DIRECTION_LOCALE }
+    init { maxLines = lines; includeFontPadding = false; textDirection = TEXT_DIRECTION_LOCALE; breakStrategy = android.graphics.text.LineBreaker.BREAK_STRATEGY_BALANCED }
 
     override fun onMeasure(wSpec: Int, hSpec: Int) {
         val avail = MeasureSpec.getSize(wSpec) - paddingLeft - paddingRight

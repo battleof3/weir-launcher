@@ -23,6 +23,7 @@ import dev.cleanroom.launcher.ui.dpi
 object PictureChoice {
     fun show(a: Activity, item: SettingItem.Choice, onDone: () -> Unit) {
         val t = ThemeManager.current
+        val builder = AlertDialog.Builder(a) // its context carries the dialog's own control colors (Default keeps the platform's marks)
         val list = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(0, a.dpi(8f), 0, a.dpi(8f)) }
         val scroll = ScrollView(a).apply { addView(list) }
         var dialog: AlertDialog? = null
@@ -36,7 +37,7 @@ object PictureChoice {
                 setOnClickListener { dialog?.dismiss(); if (i != item.current) item.onChoose(i); onDone() }
             }
             val on = i == item.current
-            val mark = RadioButton(a).apply { isChecked = on; isClickable = false; isFocusable = false; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO; ThemeKit.tintCompound(this, t) }
+            val mark = RadioButton(builder.context).apply { isChecked = on; isClickable = false; isFocusable = false; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO; ThemeKit.tintCompound(this, t) }
             row.addView(mark, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = a.dpi(10f) })
             val texts = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
             texts.addView(TextView(a).apply { text = name; setTextSize(TypedValue.COMPLEX_UNIT_SP, t.type.rowSp); textAlignment = View.TEXT_ALIGNMENT_VIEW_START })
@@ -55,7 +56,7 @@ object PictureChoice {
             list.addView(row, LinearLayout.LayoutParams(-1, -2))
             noteView?.tag = NOTE
         }
-        dialog = ThemeKit.show(AlertDialog.Builder(a).setTitle(item.title).setView(scroll).setNegativeButton(android.R.string.cancel, null))
+        dialog = ThemeKit.show(builder.setTitle(item.title).setView(scroll).setNegativeButton(android.R.string.cancel, null))
         // The dialog's styling gives every text the primary color: notes are secondary.
         for (i in 0 until list.childCount) (list.getChildAt(i) as LinearLayout).findViewWithTag<TextView>(NOTE)?.setTextColor(t.colors.textSecondary)
         currentRow?.let { r -> scroll.post { scroll.scrollTo(0, (r.top - scroll.height / 3).coerceAtLeast(0)) } }

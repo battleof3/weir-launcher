@@ -24,6 +24,7 @@ import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.theme.Contrast
 import dev.cleanroom.launcher.theme.HomeKit
 import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.markAccent
 import dev.cleanroom.launcher.theme.ThemeKit
 import dev.cleanroom.launcher.ui.UiScale
 import dev.cleanroom.launcher.ui.dp
@@ -119,7 +120,7 @@ class AnalogFace(context: Context) : View(context) {
         face.color = Contrast.withAlpha(c.homeVeil, 0x38)
         mark.color = c.homeText; mark.setShadowLayer(sh, 0f, dp(1f), c.homeShadowClock)
         hand.color = c.homeText; hand.setShadowLayer(sh, 0f, dp(1f), c.homeShadowClock)
-        tip.color = c.homeAccent; dot.color = c.homeAccent
+        tip.color = t.markAccent; dot.color = t.markAccent
         invalidate()
     }
 
@@ -194,7 +195,7 @@ class BatteryGlyph(private val density: Float) : Drawable() {
  */
 class Chip(context: Context, iconRes: Int = 0, sizeSp: Float = 14f, stacked: Boolean = false) : LinearLayout(context) {
     val icon = ImageView(context)
-    val text: TextView = if (stacked) dev.cleanroom.launcher.ui.FitTextView(context).apply { maxSp = sizeSp * UiScale.factor; minSp = 9f } else TextView(context)
+    val text: TextView = dev.cleanroom.launcher.ui.FitTextView(context).apply { maxSp = sizeSp * UiScale.factor; minSp = 9f }
     val battery: BatteryGlyph? = if (iconRes == 0) BatteryGlyph(context.resources.displayMetrics.density) else null
 
     init {
@@ -203,7 +204,6 @@ class Chip(context: Context, iconRes: Int = 0, sizeSp: Float = 14f, stacked: Boo
         val s = (dp(if (stacked) 20f else sizeSp + 3f) * UiScale.factor).toInt()
         val gap = (dp(4f) * UiScale.factor).toInt()
         addView(icon, LayoutParams(s, s).apply { if (stacked) bottomMargin = gap else marginEnd = gap })
-        if (!stacked) text.textSize = sizeSp * UiScale.factor
         text.maxLines = 1; text.includeFontPadding = false
         text.textDirection = TEXT_DIRECTION_LOCALE
         addView(text, LayoutParams(-2, -2))
@@ -213,7 +213,7 @@ class Chip(context: Context, iconRes: Int = 0, sizeSp: Float = 14f, stacked: Boo
         val col = if (onCard) t.colors.textPrimary else t.colors.homeText
         text.setTextColor(col); text.typeface = ThemeKit.typeface(context, t.type.medium)
         if (!onCard) text.setShadowLayer(dp(5f), 0f, dp(1f), t.colors.homeShadowClock) else text.setShadowLayer(0f, 0f, 0f, 0)
-        if (battery != null) { battery.color = col; battery.boltColor = if (onCard) t.colors.accent else t.colors.homeAccent; icon.invalidate() }
+        if (battery != null) { battery.color = col; battery.boltColor = if (onCard) t.colors.accent else t.markAccent; icon.invalidate() }
         else ThemeKit.tintIcon(icon, col)
     }
 }
@@ -279,18 +279,26 @@ class FlowLine(context: Context, private val gapPx: Int, private val rowGapPx: I
 }
 
 /**
- * B "One line": lays its children out in one row, in order, with a small dot between them. When they do not all fit, the whole
- * line is drawn smaller (down to [MIN_SCALE]; past that, items are left out from the end). Mirrors in right-to-left layouts.
+ * B "One line": lays its children out in one row, in order, with a small dot between them. When they do not all fit, the larger
+ * texts give way first: every item is drawn at no more than a common text size, lowered until the line fits, but not below
+ * [MIN_SP]; past that, items are left out from the end. Mirrors in right-to-left layouts.
  */
 class OneLineRow(context: Context) : ViewGroup(context) {
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val gap get() = dp(14f) * UiScale.factor
     private val shown = ArrayList<View>()
-    private var k = 1f
+    private val size = HashMap<View, Float>()
+    private var cap = 0f // the common largest text size now, sp
 
     fun applyTheme(t: Theme) { dotPaint.color = t.colors.homeTextSecondary; dotPaint.setShadowLayer(dp(3f), 0f, dp(1f), t.colors.homeShadowClock); invalidate() }
 
     init { setWillNotDraw(false); clipChildren = false }
+
+    /** Adds [v], whose text is [sp] large at the standard size step. */
+    fun add(v: View, sp: Float) { size[v] = sp * UiScale.factor; addView(v) }
+
+    /** The first item (the time) keeps a quarter more than the rest, so it still leads the line. */
+    private fun k(v: View) = ((if (v === getChildAt(0)) cap * 1.25f else cap) / size.getValue(v)).coerceAtMost(1f)
+    private val gap get() = dp((cap * 0.7f).coerceAtMost(14f * UiScale.factor))
 
     override fun onMeasure(wSpec: Int, hSpec: Int) {
         val w = MeasureSpec.getSize(wSpec).coerceAtLeast(1)
@@ -301,10 +309,14 @@ class OneLineRow(context: Context) : ViewGroup(context) {
             c.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
             shown += c
         }
-        fun need() = shown.sumOf { it.measuredWidth } + gap * (shown.size - 1)
-        while (shown.size > 1 && need() * MIN_SCALE > w) shown.removeAt(shown.size - 1)
-        k = if (shown.isEmpty()) 1f else (w / need()).coerceAtMost(1f)
-        setMeasuredDimension(w, Math.ceil((shown.maxOfOrNull { it.measuredHeight } ?: 0) * k.toDouble()).toInt())
+        fun need() = shown.sumOf { (it.measuredWidth * k(it)).toDouble() } + gap * (shown.size - 1)
+        cap = size.values.maxOrNull() ?: 1f
+        while (shown.isNotEmpty() && need() > w) {
+            if (cap > MIN_SP) cap = maxOf(MIN_SP, cap - 0.25f)
+            else if (shown.size > 1) shown.removeAt(shown.size - 1)
+            else break
+        }
+        setMeasuredDimension(w, Math.ceil(shown.maxOfOrNull { (it.measuredHeight * k(it)).toDouble() } ?: 0.0).toInt())
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
@@ -313,12 +325,13 @@ class OneLineRow(context: Context) : ViewGroup(context) {
         for (i in 0 until childCount) {
             val c = getChildAt(i)
             if (c !in shown) { c.layout(0, 0, 0, 0); continue }
+            val k = k(c)
             val vw = c.measuredWidth * k
             val left = Math.round(if (rtl) (r - l) - x - vw else x)
             val top = Math.round((b - t - c.measuredHeight * k) / 2f)
             c.pivotX = 0f; c.pivotY = 0f; c.scaleX = k; c.scaleY = k
             c.layout(left, top, left + c.measuredWidth, top + c.measuredHeight)
-            x += vw + gap * k
+            x += vw + gap
         }
     }
 
@@ -326,12 +339,12 @@ class OneLineRow(context: Context) : ViewGroup(context) {
         val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
         for (i in 1 until shown.size) {
             val b = shown[i]
-            val x = if (rtl) b.left + b.measuredWidth * k + gap * k / 2f else b.left - gap * k / 2f
-            c.drawCircle(x, height / 2f, dp(2f) * UiScale.factor * k, dotPaint)
+            val x = if (rtl) b.left + b.measuredWidth * k(b) + gap / 2f else b.left - gap / 2f
+            c.drawCircle(x, height / 2f, (gap / 7f).coerceAtLeast(dp(1.2f)), dotPaint)
         }
     }
 
-    private companion object { const val MIN_SCALE = 0.45f }
+    private companion object { const val MIN_SP = 10f }
 }
 
 /** Hours (0-23) and minutes now, in the device's time zone (read at every call, never cached). */

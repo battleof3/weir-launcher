@@ -3,6 +3,8 @@ package dev.cleanroom.launcher.theme
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.ColorFilter
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.RectF
@@ -45,6 +47,21 @@ object HomeKit {
 
     /** Background of a full-screen layer over Home (app list, search, reorder): the cover, or the given scrim colour. */
     fun layer(c: Context, t: Theme, scrim: Int): Drawable = cover(c, t) ?: ColorDrawable(scrim)
+
+    /**
+     * The weather symbols are light artwork for dark grounds. A light theme draws them darker ([SymbolTone.SHADED], Daylight) or as
+     * ink, light parts darkest ([SymbolTone.INK], Paper); [faded] (an old value) takes the color out in every theme.
+     */
+    fun symbolFilter(t: Theme, faded: Boolean): ColorFilter? {
+        val m = ColorMatrix()
+        if (faded || t.look.symbols == SymbolTone.INK) m.setSaturation(0f)
+        when (t.look.symbols) {
+            SymbolTone.ARTWORK -> if (!faded) return null
+            SymbolTone.SHADED -> m.postConcat(ColorMatrix().apply { setScale(0.52f, 0.56f, 0.66f, 1f) })
+            SymbolTone.INK -> m.postConcat(ColorMatrix(floatArrayOf(-1f, 0f, 0f, 0f, 262f, 0f, -1f, 0f, 0f, 262f, 0f, 0f, -1f, 0f, 262f, 0f, 0f, 0f, 1f, 0f)))
+        }
+        return ColorMatrixColorFilter(m)
+    }
 
     /** Width in px of the theme's surface edge (at least one pixel when the theme has one). */
     fun edgePx(c: Context, t: Theme): Int = if (t.look.edge == 0) 0 else maxOf(1, Math.round(ThemeKit.dp(c, t.look.edgeDp)))

@@ -96,10 +96,8 @@ object ThemeKit {
     /** Check boxes and radio buttons: the accent when the theme gives control colours. */
     fun tintCompound(b: CompoundButton, t: Theme) {
         b.setTextColor(t.colors.textPrimary)
-        checkMark(b.context, t, multi = b !is android.widget.RadioButton)?.let { b.buttonDrawable = it; return }
-        b.buttonTintList = t.colors.switchThumbOn?.let { on ->
-            ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(on, t.colors.switchThumbOff ?: on))
-        }
+        // Without control colours (Default) the platform's mark stays as it is: even a null tint list would strip its own colour.
+        checkMark(b.context, t, multi = b !is android.widget.RadioButton)?.let { b.buttonDrawable = it }
     }
 
     /**
@@ -116,7 +114,7 @@ object ThemeKit {
             setSize(size, size); setColor(fill); setStroke(stroke, line)
         }
         val checked: Drawable = if (multi) box(on, on) else android.graphics.drawable.LayerDrawable(arrayOf(box(0, on), oval(on).apply { setSize(size, size) }))
-            .also { it.setLayerInset(1, size / 4, size / 4, size / 4, size / 4) }
+            .also { it.setLayerSize(1, size / 2, size / 2); it.setLayerGravity(1, android.view.Gravity.CENTER) } // the ring keeps its size
         return android.graphics.drawable.StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_checked), checked)
             addState(intArrayOf(), box(0, off))
@@ -182,7 +180,9 @@ object ThemeKit {
         if (blur && Build.VERSION.SDK_INT >= 31) {
             w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
             w.attributes = w.attributes.apply { blurBehindRadius = dp(c, t.effects.blurDp).toInt() }
-        }
+        } else if (w.attributes.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND != 0) w.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND) // the theme changed while it was open
+        // Themes without shadows (Night, Pure black, Paper) take the platform dialog's own shadow away too.
+        if (t.effects.elevationDp == 0f) w.setElevation(0f)
         w.setDimAmount(((t.colors.scrimSheet ushr 24) and 0xFF) / 255f)
         recolour(w.decorView, t)
         for (which in intArrayOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL)) {

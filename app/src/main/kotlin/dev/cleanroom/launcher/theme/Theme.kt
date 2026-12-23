@@ -279,8 +279,11 @@ data class Look(
     val previewTime: Int? = null,
     /** The preview's time in [Typography.bold] (Wallpaper tint). */
     val previewTimeBold: Boolean = false,
-    /** Colour of unread marks (the dot beside a row's label); null = [Palette.homeAccent]. */
-    val unreadMark: Int? = null,
+    /**
+     * The accent of marks over the wallpaper, where 3:1 is enough: unread marks, the strip's highlight and bubble, the dot button's
+     * mark, the clock's colon and hands; null = [Palette.homeAccent] (which also colors text and so may be adjusted further).
+     */
+    val homeMark: Int? = null,
     /** Unread marks get a ring in this colour (Wallpaper tint), 0 = none. */
     val unreadRing: Int = 0,
     /** Letter spacing of the time (em) and of the date; [dateUpper]: the date in capitals (Pure black). */
@@ -299,7 +302,11 @@ data class Look(
     val dotMark: DotMark = DotMark.NONE,
     /** A light halo under dark text over the wallpaper (light themes): radius in dp of the label shadow; 0 = the usual shadow. */
     val haloDp: Float = 0f,
+    /** How the weather symbols' light artwork is drawn: as it is, shaded (Daylight) or in ink (Paper). */
+    val symbols: SymbolTone = SymbolTone.ARTWORK,
 )
+
+enum class SymbolTone { ARTWORK, SHADED, INK }
 
 enum class DotMark { NONE, ACCENT_DOT, GLOW, ACCENT_RING }
 
@@ -315,3 +322,6 @@ data class Plate(
     val radiusDp: Float,
     val gapDp: Float,
 )
+
+/** The accent of marks on Home ([Look.homeMark], else [Palette.homeAccent]). */
+val Theme.markAccent: Int get() = look.homeMark ?: colors.homeAccent

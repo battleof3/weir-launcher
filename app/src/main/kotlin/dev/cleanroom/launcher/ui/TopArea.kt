@@ -34,6 +34,7 @@ import dev.cleanroom.launcher.data.TopContent
 import dev.cleanroom.launcher.agenda.AgendaEvent
 import dev.cleanroom.launcher.agenda.AgendaTopList
 import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.markAccent
 import dev.cleanroom.launcher.theme.ThemeKit
 import dev.cleanroom.launcher.theme.ThemeManager
 import dev.cleanroom.launcher.weather.WeatherBadge
@@ -331,7 +332,7 @@ class TopArea(context: Context) : FrameLayout(context) {
 
     /** Text of the time: pattern by locale and the system's 12/24-hour choice; the day period is a smaller span. */
     private fun timeText(now: Date, loc: Locale, is24: Boolean): CharSequence =
-        dev.cleanroom.launcher.ui.clock.ClockFormat.time(now, loc, is24, if (styled.look.colonAccent) styled.colors.homeAccent else null, DAY_PERIOD_SCALE)
+        dev.cleanroom.launcher.ui.clock.ClockFormat.time(now, loc, is24, if (styled.look.colonAccent) styled.markAccent else null, DAY_PERIOD_SCALE)
 
     /** Sets time and date from the system clock now (12/24-hour setting, locale, time zone are read here, never cached). */
     fun refreshClock() {
@@ -357,6 +358,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         if (t.text.toString() != tx.toString()) { t.text = tx; changed = true }
         if (d.text.toString() != dx.toString()) { d.text = dx; changed = true }
         if (changed) { clock?.requestLayout(); post { onContentChanged() } }
+        if (wants.alarm) onData() // the alarm's 12/24-hour form
         tickHandler.removeCallbacks(tick)
         if (listening && content.hasClock) tickHandler.postDelayed(tick, 60_000L - now.time % 60_000L + 50)
     }
@@ -405,7 +407,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         var nat = naturalClockHeight
         if (al != null && al.visibility == View.VISIBLE && al.childCount > 0) {
             // The clock part alone: padding + head row; the agenda gets what is left, in whole rows.
-            val clockPart = col.paddingTop + (head?.measuredHeight ?: 0) + (dateLine?.measuredHeight ?: 0) + col.paddingBottom
+            val clockPart = body?.clockHeight() ?: (col.paddingTop + (head?.measuredHeight ?: 0) + (dateLine?.measuredHeight ?: 0) + col.paddingBottom)
             var room = h - clockPart - al.paddingTop
             var changedRows = false
             for (i in 0 until al.childCount) {
@@ -438,7 +440,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         }
         var k = scaleFor(nat)
         // Where the date would be smaller than [DATE_MIN_SCALE] of its size, the time is shown alone (larger).
-        val dl = dateLine
+        val dl = dateLine?.takeIf { body?.dateLineWanted != false } // a layout's line with nothing to show stays gone
         val dateH = if (dl != null && dl.measuredHeight > 0) dl.measuredHeight.also { dateHeight = it } else dateHeight
         val timeOnly = k < DATE_MIN_SCALE && dl != null && dateH > 0
         if (timeOnly) { nat -= dateH; k = scaleFor(nat) }
@@ -581,6 +583,7 @@ class TopArea(context: Context) : FrameLayout(context) {
     private fun updateData() {
         val on = content.hasClock
         clockData.update(on && wants.alarm, on && wants.battery, on && wants.steps, on && wants.screenTime, listening)
+        if (body != null || extras != null) onData() // what registering read at once (the next alarm, the sticky battery state)
     }
 
     private fun onData() {
