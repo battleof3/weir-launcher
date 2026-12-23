@@ -183,6 +183,7 @@ object ThemeKit {
         } else if (w.attributes.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND != 0) w.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND) // the theme changed while it was open
         // Themes without shadows (Night, Pure black, Paper) take the platform dialog's own shadow away too.
         if (t.effects.elevationDp == 0f) w.setElevation(0f)
+        SurfaceKit.bars(w, t)
         w.setDimAmount(((t.colors.scrimSheet ushr 24) and 0xFF) / 255f)
         recolour(w.decorView, t)
         for (which in intArrayOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL)) {

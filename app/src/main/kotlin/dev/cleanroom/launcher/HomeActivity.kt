@@ -394,6 +394,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // Task 008 A4/A6: Pure black and Paper cover the wallpaper (the root draws the cover behind every layer, so no
         // transition shows the wallpaper); the list layer gets the cover too, other themes keep the list's scrim.
         root.background = dev.cleanroom.launcher.theme.HomeKit.cover(this, t)
+        root.clipChildren = t.look.veilOnDark < 0 && t.look.cover == null // the six themes' wide dot shadow goes past the button's own bounds; Default as before
         listLayer.background = dev.cleanroom.launcher.theme.HomeKit.layer(this, t, t.colors.scrimList)
         updateVeil()
         updateBarAppearance()
@@ -815,8 +816,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun updateBarAppearance() {
         // Home's labels are white, so the veil behind them darkens the top and the status-bar icons stay light on every wallpaper.
         // Task 008: a light theme (Daylight, Paper) has dark text and a light veil or cover: the icons are dark there.
-        val light = !ThemeManager.current.dark
-        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = light
+        dev.cleanroom.launcher.theme.SurfaceKit.bars(window, ThemeManager.current)
         // White icons need a soft darkening behind them unless the wallpaper is known to be dark at the top (DECISIONS r2 #1).
         if (::topScrim.isInitialized) topScrim.visibility = if (mode == Mode.HOME && !listShown && !reorderShown) View.VISIBLE else View.GONE
     }
@@ -1047,7 +1047,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val limit = root.height - bars.bottom
         val content = if (n == 0) padCur + dpi(96f)
             else (favs.layoutManager as LinearLayoutManager).findViewByPosition(n - 1)?.let { favs.top + favs.translationY.toInt() + it.bottom + dpi(8f) } ?: limit // last row not on screen: the list fills it
-        homeScrim.contentBottom = content.coerceAtMost(limit)
+        // Task 008: the six themes' veil goes on under the navigation bar, so its icons (dark in a light theme) stay visible there.
+        homeScrim.contentBottom = if (ThemeManager.current.look.veilOnDark < 0) content.coerceAtMost(limit) else root.height
     }
 
     private var topCur = -1 // top area height now on screen (px); -1 before the first layout

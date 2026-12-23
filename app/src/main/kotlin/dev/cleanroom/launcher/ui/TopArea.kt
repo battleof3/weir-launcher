@@ -541,7 +541,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         TopContent.CLOCK, TopContent.CLOCK_AGENDA -> clock?.let {
             // All agenda rows count (fit() may have hidden some at a smaller set height).
             agendaList?.let { al -> for (i in 0 until al.childCount) al.getChildAt(i).visibility = View.VISIBLE }
-            dateLine?.visibility = View.VISIBLE // fit() may have left the time alone at a small set height
+            if (body?.dateLineWanted != false) dateLine?.visibility = View.VISIBLE // fit() may have left the time alone at a small set height
             it.measure(MeasureSpec.makeMeasureSpec(widthPx.coerceAtLeast(1), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
             naturalClockHeight = it.measuredHeight
             it.measuredHeight

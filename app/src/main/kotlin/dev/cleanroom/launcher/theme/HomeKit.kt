@@ -104,6 +104,7 @@ object HomeKit {
         private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = d; color = p.edge }
         private val high = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.5f * d; color = p.highlight }
         private val r = RectF()
+        private var shadeTop = Float.NaN; private var shadeRad = 0f
 
         /** Draws the plate in [rect]: soft shadow below, see-through fill, thin light edge, a light line along the top inside. */
         fun draw(c: Canvas, rect: RectF, rad: Float = radius) {
@@ -114,6 +115,11 @@ object HomeKit {
             val save = c.save()
             c.clipRect(rect.left, rect.top, rect.right, rect.top + rad)
             r.set(rect.left + 1.5f * d, rect.top + 1.5f * d, rect.right - 1.5f * d, rect.bottom - 1.5f * d)
+            // The light fades out down the sides instead of ending in a cut.
+            if (shadeTop != rect.top || shadeRad != rad) {
+                shadeTop = rect.top; shadeRad = rad
+                high.shader = android.graphics.LinearGradient(0f, rect.top, 0f, rect.top + rad, high.color, Contrast.withAlpha(high.color, 0), android.graphics.Shader.TileMode.CLAMP)
+            }
             c.drawRoundRect(r, rad - d, rad - d, high)
             c.restoreToCount(save)
         }

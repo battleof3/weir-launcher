@@ -10,6 +10,11 @@ object SurfaceKit {
     /** Dim behind a sheet window from the theme's sheet scrim (0..1). */
     fun dim(t: Theme): Float = ((t.colors.scrimSheet ushr 24) and 0xFF) / 255f
 
+    /** The system bars' icons over [w]: dark on a light theme's surfaces (also where such a window dims what is behind it), else light. */
+    fun bars(w: Window, t: Theme) = androidx.core.view.WindowCompat.getInsetsController(w, w.decorView).run {
+        isAppearanceLightStatusBars = !t.dark; isAppearanceLightNavigationBars = !t.dark
+    }
+
     /** Blur behind a dialog-like window where the theme asks for it and the device can draw it (Android 12+, cross-window blur on). */
     fun blurBehind(w: Window, c: Context, t: Theme) {
         val on = t.effects.blurDp > 0f && Build.VERSION.SDK_INT >= 31 &&

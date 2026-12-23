@@ -169,20 +169,27 @@ class BatteryGlyph(private val density: Float) : Drawable() {
         val b = bounds
         val w = b.width().toFloat(); val h = b.height().toFloat()
         val sw = 1.6f * density
+        val layer = if (charging && boltColor == color) c.saveLayer(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(), null) else -1
         line.strokeWidth = sw; line.color = color; fill.color = color; bolt.color = boltColor
         val bodyL = b.left + w * 0.14f; val bodyR = b.right - w * 0.14f
         val bodyT = b.top + h * 0.2f; val bodyB = b.bottom - h * 0.08f
         c.drawRect(bodyL, bodyT, bodyR, bodyB, line)
         c.drawRect(b.left + w * 0.38f, b.top + h * 0.06f, b.right - w * 0.38f, bodyT, fill)
         val inner = (bodyB - bodyT - 2.5f * sw) * charge.coerceIn(0, 100) / 100f
-        c.drawRect(bodyL + 1.25f * sw, bodyB - 1.25f * sw - inner, bodyR - 1.25f * sw, bodyB - 1.25f * sw, fill)
+        val level = bodyB - 1.25f * sw - inner
+        c.drawRect(bodyL + 1.25f * sw, level, bodyR - 1.25f * sw, bodyB - 1.25f * sw, fill)
         if (charging) {
             val p = android.graphics.Path()
             val mx = (bodyL + bodyR) / 2f; val my = (bodyT + bodyB) / 2f; val k = (bodyB - bodyT) / 2.4f
             p.moveTo(mx + k * 0.25f, my - k); p.lineTo(mx - k * 0.45f, my + k * 0.15f); p.lineTo(mx, my + k * 0.15f)
             p.lineTo(mx - k * 0.25f, my + k); p.lineTo(mx + k * 0.45f, my - k * 0.15f); p.lineTo(mx, my - k * 0.15f); p.close()
-            c.drawPath(p, bolt)
+            if (boltColor != color) c.drawPath(p, bolt)
+            else { // one ink for both (Paper): the bolt shows light where the charge is filled in and dark where it is not
+                c.save(); c.clipPath(p); c.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR); c.restore()
+                c.save(); c.clipRect(bodyL, bodyT, bodyR, level); c.drawPath(p, bolt); c.restore()
+            }
         }
+        if (layer != -1) c.restoreToCount(layer)
     }
     override fun setAlpha(alpha: Int) {}
     override fun setColorFilter(cf: ColorFilter?) {}
