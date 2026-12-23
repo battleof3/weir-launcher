@@ -38,6 +38,10 @@ class LauncherApp : Application() {
     lateinit var usage: UsageStore
     lateinit var repo: AppRepository
     lateinit var icons: IconLoader
+    /** Task 010: icon packs (the chosen pack, its style, the Icons screen's state). */
+    lateinit var iconPacks: dev.cleanroom.launcher.icons.IconPackManager
+    /** Task 010 D: the Arcticons installer; null in the build without it (-PnoInstaller). Made on first use, never on the way to Home's first frame. */
+    val packInstaller: dev.cleanroom.launcher.icons.PackInstaller? by lazy { dev.cleanroom.launcher.icons.InstallerFactory.create(this) }
     lateinit var normalizer: LabelNormalizer
     lateinit var search: SearchEngine
     lateinit var dot: DotAssignmentsStore
@@ -62,6 +66,16 @@ class LauncherApp : Application() {
         repo.prime()
         icons = IconLoader(repo, scope, (resources.displayMetrics.density * 48).toInt())
         repo.iconSizePx = icons.sizePx
+        iconPacks = dev.cleanroom.launcher.icons.IconPackManager(this, scope)
+        repo.iconStyleKey = { c -> icons.awaitFirstKey(); iconPacks.source.entryKey(c) }
+        repo.styledIcon = iconPacks.source::render
+        iconPacks.onFirstKey = { icons.setFirstKey(it) }
+        iconPacks.onStyle = { st ->
+            val first = icons.styleKey == null // process start: nothing has been drawn in another style
+            icons.restyle(st.fullKey) { iconPacks.styleApplied(); if (!first) { dotResolver.invalidate("*"); onDotPackageTouched?.invoke("*") } }
+        }
+        iconPacks.start()
+        dev.cleanroom.launcher.icons.IconDebug.init(this)
         scope.launch(io) { icons.preloadPersisted(java.io.File(filesDir, "fav-icons")); Perf.once("iconsPreloaded") } // before the favourites resolve
         dot = DotAssignmentsStore(DotDb(this), scope, io)
         dotShortcuts = DotShortcuts(this)

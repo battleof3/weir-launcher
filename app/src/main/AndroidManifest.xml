@@ -146,6 +146,14 @@
         <intent><action android:name="android.settings.action.MANAGE_OVERLAY_PERMISSION" /></intent>
         <intent><action android:name="android.settings.action.MANAGE_WRITE_SETTINGS" /></intent>
         <intent><action android:name="com.android.settings.TTS_SETTINGS" /></intent>
+        <!-- Task 010 A1: icon packs announce themselves with these actions. -->
+        <intent><action android:name="org.adw.launcher.THEMES" /></intent>
+        <intent><action android:name="com.novalauncher.THEME" /></intent>
+        <!-- Task 010 D7: F-Droid pages of the Arcticons variants (the F-Droid app, else a browser). -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" android:host="f-droid.org" />
+        </intent>
     </queries>
 
     <application
@@ -201,6 +209,13 @@
             android:name=".SettingsActivity"
             android:exported="false"
             android:label="@string/settings_title"
+            android:screenOrientation="portrait" />
+
+        <!-- Task 010: the Icons screen (Appearance › Icons): pack choice and Get Arcticons. -->
+        <activity
+            android:name=".icons.IconsActivity"
+            android:exported="false"
+            android:label="@string/icons_title"
             android:screenOrientation="portrait" />
     </application>
 </manifest>

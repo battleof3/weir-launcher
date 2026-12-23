@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The pack's icon for one app: the line glyph as it is (the adaptive flavor replaces this with an adaptive icon). -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/line_taxi" android:inset="0dp" />

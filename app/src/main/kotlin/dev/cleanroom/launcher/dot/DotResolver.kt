@@ -25,8 +25,11 @@ import java.util.concurrent.ConcurrentHashMap
  * How an action looks: [name] for the menu and picker, [spoken] for the screen reader, [button] for the button face
  * (a white-on-transparent symbol when [mono], drawn in the button's own icon colour) and [list] for rows.
  */
-class DotResolved(val name: String, val spoken: String, val button: Bitmap, val mono: Boolean, val list: Bitmap, val listMono: Boolean) {
+class DotResolved(val name: String, val spoken: String, val button: Bitmap, val mono: Boolean, val list: Bitmap, val listMono: Boolean,
+                  /** Task 010 C1: the app's icon in the chosen pack's style, for the button's normal face (previews keep [button]). */
+                  val styled: Bitmap? = null) {
     val buttonIcon: DotIcon by lazy { DotIcon(button, mono) }
+    val normalIcon: DotIcon by lazy { styled?.let { DotIcon(it, false) } ?: buttonIcon }
 }
 
 /** Resolves actions to names and icons off the main thread (spec 05 §8: monochrome layer, else role symbol, else colour icon). */
@@ -52,8 +55,9 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
         for (k in cache.keys.toList()) if (k.contains("/$pkg/")) fresh.remove(k) // ids: app:serial/pkg/Class, shortcut:serial/pkg/id
     }
 
+    // Task 010 E3: the saved face belongs to one icon style too (the pack's look of the tap app).
     private fun faceFile(id: String) = java.io.File(faceDir, java.security.MessageDigest.getInstance("SHA-1")
-        .digest((id + "|" + context.resources.configuration.locales.toLanguageTags()).toByteArray()).joinToString("") { "%02x".format(it) })
+        .digest((id + "|" + context.resources.configuration.locales.toLanguageTags() + (app.icons.styleKey ?: app.icons.persistedKey ?: "")).toByteArray()).joinToString("") { "%02x".format(it) })
 
     private fun png(b: Bitmap): ByteArray = java.io.ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
 
@@ -64,6 +68,8 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
                 o.writeUTF(r.name); o.writeUTF(r.spoken); o.writeBoolean(r.mono); o.writeBoolean(r.listMono)
                 val b = png(r.button); o.writeInt(b.size); o.write(b)
                 val l = if (r.list === r.button) ByteArray(0) else png(r.list); o.writeInt(l.size); o.write(l)
+                val st = r.styled?.let { if (it === r.list) ByteArray(0) else png(it) }
+                o.writeInt(if (st == null) -1 else st.size); if (st != null) o.write(st)
             }
         } catch (e: Exception) { /* best effort */ }
     }
@@ -75,7 +81,9 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
             fun bmp(): Bitmap? { val n = i.readInt(); if (n == 0) return null; val d = ByteArray(n); i.readFully(d); return android.graphics.BitmapFactory.decodeByteArray(d, 0, n) }
             val b = bmp()
             val l = bmp()
-            if (b == null) null else DotResolved(name, spoken, b, mono, l ?: b, listMono)
+            val sn = i.readInt() // a face saved before task 010 ends here: read fails, the face is resolved again
+            val st = if (sn < 0) null else if (sn == 0) (l ?: b) else ByteArray(sn).let { d -> i.readFully(d); android.graphics.BitmapFactory.decodeByteArray(d, 0, sn) }
+            if (b == null) null else DotResolved(name, spoken, b, mono, l ?: b, listMono, st)
         }
     } catch (e: Exception) { null }
 
@@ -148,7 +156,12 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
     private fun workLabel(label: String, isWork: Boolean) = workLabel(context, label, isWork)
 
     private fun forEntry(e: AppEntry, name: String, spoken: String): DotResolved {
-        val colour = app.repo.loadIcon(e, size) ?: vector(R.drawable.ic_dot_unset)
+        // Task 010 C1: rows and the button's normal face use the pack's style; the gesture previews keep 05 §8's rule with the
+        // app's own icon (C1: previews are not replaced).
+        val styledPack = app.iconPacks.activePack != null
+        val list = app.repo.loadIcon(e, size)
+        val colour = (if (styledPack) app.repo.loadIcon(e, size, styled = false) else list) ?: vector(R.drawable.ic_dot_unset)
+        val styled = if (styledPack && list != null && !list.sameAs(colour)) list else null
         val info = app.repo.infoFor(e.key)
         var mono: Bitmap? = null
         if (Build.VERSION.SDK_INT >= 33 && info != null) {
@@ -157,7 +170,8 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
         }
         if (mono == null) role(e.packageName)?.let { mono = vector(it) }
         val m = mono
-        return if (m != null) DotResolved(name, spoken, m, true, colour, false) else DotResolved(name, spoken, colour, false, colour, false)
+        val rows = styled ?: colour
+        return if (m != null) DotResolved(name, spoken, m, true, rows, false, styled) else DotResolved(name, spoken, colour, false, rows, false, styled)
     }
 
     /** The adaptive icon's visible window is the middle 72/108 of the layer: draw the layer 1.5 times the box, centred. */

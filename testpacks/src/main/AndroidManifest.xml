@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Test icon pack (task 010 F1). No code: one activity that answers the two icon-pack actions, so launchers find it. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="@string/pack_label" android:icon="@drawable/ic_gear" android:hasCode="false">
+        <activity android:name="android.app.Activity" android:exported="true" android:label="@string/pack_label">
+            <intent-filter>
+                <action android:name="org.adw.launcher.THEMES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.novalauncher.THEME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

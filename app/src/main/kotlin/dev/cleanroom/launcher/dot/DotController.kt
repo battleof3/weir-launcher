@@ -253,7 +253,9 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
 
     override fun isAssigned(g: Gesture) = assignments.containsKey(g)
     override fun iconFor(g: Gesture): DotIcon? = assignments[g]?.action?.let { app.dotResolver.cached(it)?.buttonIcon }
-    override fun normalIcon(): DotIcon = iconChoice?.let { symbolIcon(it) } ?: iconFor(Gesture.TAP) ?: unsetIcon
+    // Task 010 C1: following the tap action, the face is the app's icon in the pack's style (previews keep [iconFor]).
+    override fun normalIcon(): DotIcon = iconChoice?.let { symbolIcon(it) }
+        ?: assignments[Gesture.TAP]?.action?.let { app.dotResolver.cached(it)?.normalIcon } ?: unsetIcon
 
     private fun symbolIcon(id: String): DotIcon? = symbolIcons[id] ?: DotSymbols.find(id)?.let { sym ->
         val px = ctx.dpi(48f)

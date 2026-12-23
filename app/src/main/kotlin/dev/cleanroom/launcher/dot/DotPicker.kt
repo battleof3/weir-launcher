@@ -218,6 +218,12 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         applyTheme(ThemeManager.current)
     }
 
+    // Task 010 B1: a new icon style reaches the open picker too.
+    @android.annotation.SuppressLint("NotifyDataSetChanged")
+    private val onIconStyle: () -> Unit = { if (isOpen) list.adapter?.notifyDataSetChanged() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); app.icons.restyleListeners.add(onIconStyle) }
+    override fun onDetachedFromWindow() { app.icons.restyleListeners.remove(onIconStyle); super.onDetachedFromWindow() }
+
     /** Task 007 B: the screen, its bar, field and strip follow the theme at once; the rows re-read it when re-bound. */
     @android.annotation.SuppressLint("NotifyDataSetChanged")
     fun applyTheme(t: Theme) {

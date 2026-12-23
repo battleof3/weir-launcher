@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Optional permissions, chosen at build time: message search (nosms) and the Arcticons installer (noinstaller).
+     -PnoSms leaves out READ_SMS (07 §4); -PnoInstaller leaves out the install permission (010 D7). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+</manifest>

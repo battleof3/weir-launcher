@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Message search (07 §4). Leave this overlay out with -PnoSms for stores that restrict READ_SMS. -->
+<!-- Optional permissions, chosen at build time: message search (sms) and the Arcticons installer (noinstaller).
+     -PnoSms leaves out READ_SMS (07 §4); -PnoInstaller leaves out the install permission (010 D7). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-permission android:name="android.permission.READ_SMS" />

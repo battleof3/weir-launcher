@@ -71,6 +71,7 @@ object SettingsPages {
             choice("size", ctx.str(R.string.setting_size), ctx.str(R.string.setting_size_note), sizeLabels.map { ctx.str(it) }, s.sizeStep,
                 keywords = listOf("text", "icons", "large", "small")) { i -> ctx.store.update { it.copy(sizeStep = i) } }
         }
+        dev.cleanroom.launcher.icons.IconSettingsRows.appearance(this, ctx) // task 010: Icons, Icon color, uncovered apps, updates
     }) { ctx ->
         val s = ctx.settings
         ctx.str(R.string.sum_appearance, ctx.str(Themes.byId(s.themeId, BuildConfig.DEBUG).nameRes), ctx.str(sizeLabel(s.sizeStep)))
@@ -287,6 +288,7 @@ object SettingsPages {
                 }
             }
         }
+        dev.cleanroom.launcher.icons.IconSettingsRows.about(this, ctx) // task 010 D6: network uses and the Arcticons credit
         section("credits", ctx.str(R.string.sec_about_credits)) {
             info("about_credits", ctx.str(R.string.about_credits_title), ctx.str(R.string.about_credits_text), keywords = listOf("licenses", "libraries"))
         }

@@ -1,0 +1,57 @@
+package dev.cleanroom.launcher.icons
+
+import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/** B3: how apps the pack does not cover are drawn. */
+enum class Uncovered(val id: String) { OWN("own"), MONO("mono"), GRAY("gray");
+    companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s } ?: OWN } }
+
+/**
+ * The settings of task 010 (11 §A6 rows: Icons, Icon color, Apps without a pack icon, Check for icon pack updates). Kept in
+ * their own small file next to the main settings so the icon code can read them first thing at start.
+ */
+data class IconSettings(
+    /** The chosen pack's package; empty = System icons. Kept while the pack is unavailable (DECISIONS: icons return to it). */
+    val pack: String = "",
+    /** B2: "match the theme". */
+    val matchTheme: Boolean = false,
+    val uncovered: Uncovered = Uncovered.OWN,
+    /** D5 */
+    val checkUpdates: Boolean = true,
+)
+
+class IconSettingsStore(context: Context) {
+    private val prefs: SharedPreferences = context.getSharedPreferences("icons", Context.MODE_PRIVATE)
+    private val _state = MutableStateFlow(read())
+    val state: StateFlow<IconSettings> = _state
+    val current get() = _state.value
+
+    private fun read() = try {
+        IconSettings(prefs.getString(K_PACK, "") ?: "", prefs.getBoolean(K_MATCH, false), Uncovered.fromId(prefs.getString(K_UNCOVERED, null)),
+            prefs.getBoolean(K_CHECK, true))
+    } catch (e: ClassCastException) { IconSettings() }
+
+    fun update(f: (IconSettings) -> IconSettings) {
+        val n = f(_state.value)
+        if (n == _state.value) return
+        _state.value = n
+        prefs.edit().putString(K_PACK, n.pack).putBoolean(K_MATCH, n.matchTheme).putString(K_UNCOVERED, n.uncovered.id)
+            .putBoolean(K_CHECK, n.checkUpdates).apply()
+    }
+
+    /** Small persistent values of the icon code (profiles, notices, check times). */
+    fun str(k: String): String? = try { prefs.getString(k, null) } catch (e: ClassCastException) { null }
+    fun putStr(k: String, v: String?) { prefs.edit().apply { if (v == null) remove(k) else putString(k, v) }.apply() }
+    fun long(k: String): Long = try { prefs.getLong(k, 0L) } catch (e: ClassCastException) { 0L }
+    fun putLong(k: String, v: Long) { prefs.edit().putLong(k, v).apply() }
+
+    private companion object {
+        const val K_PACK = "pack"
+        const val K_MATCH = "match_theme"
+        const val K_UNCOVERED = "uncovered"
+        const val K_CHECK = "check_updates"
+    }
+}

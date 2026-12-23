@@ -48,6 +48,10 @@ android {
     productFlavors {
         for (n in 1..3) create("bulk$n") { dimension = "app"; applicationIdSuffix = ".bulk$n"; resValue("string", "app_label", "Bulk $n"); resValue("color", "icon_bg", "#5C6BC0") }
     }
+    // Task 010 B3: "Monogram" has an adaptive icon with a monochrome layer and no test-pack row.
+    productFlavors {
+        create("mono") { dimension = "app"; applicationIdSuffix = ".mono"; resValue("string", "app_label", "Monogram"); resValue("color", "icon_bg", "#00897B") }
+    }
     signingConfigs {
         // One throwaway development key for every build of every module, so each APK installs over the previous one.
         create("shared") {

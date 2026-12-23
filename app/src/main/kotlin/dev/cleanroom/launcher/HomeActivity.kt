@@ -341,6 +341,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         lifecycleScope.launch { app.dot.state.filterNotNull().collect { dot.onAssignments(it) } }
         lifecycleScope.launch { app.dot.icon.collect { dot.onIcon(it) } }
         app.onDotPackageTouched = { dot.onPackageTouched(it) }
+        app.icons.onFirstKey = { if (!revealed) updateScrubberVisibility(); if (entriesLoaded) app.icons.keepOnDisk(visibleFavs) } // task 010 E2: the icon style is known now
         if (intent.getBooleanExtra(Intents.EXTRA_OPEN_DOT_MENU, false)) openDotMenuFromIntent(intent)
         firstRunSession = !app.settings.homePromptShown
         lifecycleScope.launch { app.notifications.previews.collect { previewMap = it; applyPreviews() } }
@@ -915,7 +916,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // Rows that were showing a placeholder (or a just-evicted icon) draw again and reload it; warm the rest.
         for (rv in listOf(favs, listRv, searchPanel.results)) for (i in 0 until rv.childCount) rv.getChildAt(i).invalidate()
         app.icons.onChanged = { for (i in 0 until favs.childCount) favs.getChildAt(i).invalidate() }
-        app.icons.onRetry = { for (rv in listOf(favs, listRv, searchPanel.results)) for (i in 0 until rv.childCount) rv.getChildAt(i).invalidate() }
+        app.icons.onRetry = { for (rv in listOf(favs, listRv, searchPanel.results, reorderPanel.list)) for (i in 0 until rv.childCount) rv.getChildAt(i).invalidate() }
         app.icons.prefetch(visibleFavs)
         app.icons.prefetch(model.rows.mapNotNull { (it as? AppRow)?.entry })
     }
@@ -1945,6 +1946,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
         applyModalA11y() // Home behind the panel is hidden from screen readers at once, not on the next layout pass
     }
 
+    /** Task 010 D5: Home is in front: the weekly check for icon pack updates (its conditions are in the installer). */
+    private val packCheck = Runnable { if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) app.packInstaller?.onHomeResumed() }
+
     override fun onResume() {
         super.onResume()
         topArea.refreshClock() // 12/24-hour or locale may have changed while away
@@ -1954,6 +1958,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         root.removeCallbacks(enableAnim); root.postDelayed(enableAnim, 400)
         updateHint()
         if (mode == Mode.SEARCH) searchCtl.onResume() // permission or settings may have changed meanwhile
+        root.removeCallbacks(packCheck); root.postDelayed(packCheck, 2500) // well after Home's first frames
     }
 
     // ------------------------------------------------------------------ default home prompt

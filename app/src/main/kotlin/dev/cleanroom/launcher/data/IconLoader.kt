@@ -22,6 +22,19 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
     private val pending = HashMap<String, MutableList<() -> Unit>>() // main thread only
     private val failed = HashSet<String>() // main thread only
     @Volatile private var generation = 0
+
+    // ---- task 010 E3: the icon style ("" = System icons). Every bitmap held here was drawn in [styleKey]; a new style
+    // replaces them all at once (see [restyle]). Until the first key is known the persisted favourites are not served.
+    @Volatile var styleKey: String? = null
+        private set
+    /** Style of the bitmaps in [pinned] (the favourites, persisted on disk with their style). */
+    @Volatile private var pinnedKey: String? = null
+    /** Icons of the previous style, shown only until each one's new icon is ready (never a blank frame). Main thread only. */
+    private val stale = HashMap<String, Bitmap>()
+    /** Entries drawn recently (the rows on screen): drawn first in a new style. Main thread only. */
+    private val recent = LinkedHashMap<String, Pair<AppEntry, Long>>()
+    private var favEntries: List<AppEntry> = emptyList()
+    private var restyleSeq = 0
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
     // Work queue: rows ask for their own icon (newest request first: that is what is on screen now), the prefetch fills in behind.
@@ -72,7 +85,7 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
             val r = results.poll() ?: break
             val callbacks = pending.remove(r.id)
             if (r.gen != generation) { callbacks?.forEach { it() }; continue } // invalidated while loading: the result may be stale, ask again
-            if (r.bmp != null) cache.put(r.id, r.bmp) else if (callbacks != null) { failed.add(r.id); scheduleRetry() }
+            if (r.bmp != null) { cache.put(r.id, r.bmp); stale.remove(r.id) } else if (callbacks != null) { failed.add(r.id); scheduleRetry() }
             callbacks?.forEach { it() }
         }
     }
@@ -85,13 +98,33 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
     /** Reads the persisted favourite icons into the cache. IO thread, once, right at process start. */
     fun preloadPersisted(dir: java.io.File) {
         diskDir = dir
+        // Task 010: the style the files were drawn in (none written before task 010: System icons).
+        pinnedKey = try { java.io.File(dir, STYLE_FILE).takeIf { it.exists() }?.readText() ?: "" } catch (e: Exception) { "" }
         for (f in dir.listFiles().orEmpty()) {
+            if (!f.name.endsWith(".png")) continue
             val id = try { String(android.util.Base64.decode(f.name.removeSuffix(".png"), android.util.Base64.URL_SAFE)) } catch (e: Exception) { continue }
             val bmp = android.graphics.BitmapFactory.decodeFile(f.path) ?: continue
-            if (cache.get(id) == null) cache.put(id, bmp)
             pinned[id] = bmp
         }
     }
+
+    /** The style of the persisted favourites (the dot button's saved faces use it until the current style is known). */
+    val persistedKey: String? get() = pinnedKey
+
+    /** Task 010: the first style key of this process (any thread). Persisted favourites drawn in another style are not used. */
+    fun setFirstKey(key: String) {
+        if (styleKey != null) return
+        styleKey = key
+        firstKey.countDown()
+        mainHandler.post { onFirstKey?.invoke() }
+    }
+
+    private val firstKey = java.util.concurrent.CountDownLatch(1)
+    /** Off the main thread: waits (at process start only) until the style is known, so no icon is drawn, saved or swept in the wrong one. */
+    fun awaitFirstKey() { if (styleKey == null) try { firstKey.await(3, java.util.concurrent.TimeUnit.SECONDS) } catch (e: InterruptedException) { } }
+
+    /** Called on the main thread once the style is known: the persisted favourites can be served, so Home looks again. */
+    var onFirstKey: (() -> Unit)? = null
 
     /**
      * Keeps exactly the icons of [list] on disk (main thread; files are written on the IO dispatcher). The first call per
@@ -101,14 +134,17 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
     private var verified = HashSet<String>()
     fun keepOnDisk(list: List<AppEntry>) {
         val dir = diskDir ?: return
-        val keep = list.map { diskFile(it.key.id).name }.toSet()
+        val key = styleKey ?: return
+        favEntries = list
+        if (pinnedKey != key) { pinned.clear(); pinnedKey = key; val d = dir; scope.launch(Dispatchers.IO) { writeStyle(d, key) } }
+        val keep = list.map { diskFile(it.key.id).name }.toSet() + STYLE_FILE
         pinned.keys.retainAll(list.mapTo(HashSet()) { it.key.id })
         for (e in list) cache.get(e.key.id)?.let { pinned[e.key.id] = it }
         scope.launch(Dispatchers.IO) { dir.listFiles().orEmpty().filter { it.name !in keep }.forEach { it.delete() } }
         for (e in list) {
             val id = e.key.id
             val file = diskFile(id)
-            val cached = cache.get(id)
+            val cached = (if (pinnedKey == key) pinned[id] else null) ?: cache.get(id)
             if (cached == null) { load(e) { cache.get(id)?.let { b -> pinned[id] = b; scope.launch(Dispatchers.IO) { writePng(file, b) } } }; continue }
             if (verified.add(id)) {
                 val gen = generation
@@ -130,7 +166,80 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
         try { f.parentFile?.mkdirs(); java.io.FileOutputStream(f).use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } } catch (e: Exception) { }
     }
 
-    fun cached(e: AppEntry): Bitmap? = e.key.id.let { pinned[it] ?: cache.get(it) }
+    fun cached(e: AppEntry): Bitmap? {
+        val id = e.key.id
+        val key = styleKey
+        val p = if (key != null && pinnedKey == key) pinned[id] else null
+        val b = p ?: cache.get(id)
+        if (android.os.Looper.myLooper() === android.os.Looper.getMainLooper()) {
+            recent[id] = e to android.os.SystemClock.uptimeMillis()
+            if (recent.size > 200) recent.remove(recent.keys.first())
+            if (b == null) stale[id]?.let { old -> load(e) { replacedStale() }; return old }
+        }
+        return b
+    }
+
+    private var staleRefreshPosted = false
+    /** A row's icon in the new style arrived: rows draw again (once per frame however many arrived). */
+    private fun replacedStale() {
+        if (staleRefreshPosted) return
+        staleRefreshPosted = true
+        mainHandler.post { staleRefreshPosted = false; onRetry?.invoke(); restyleListeners.forEach { it() } }
+    }
+
+    /** Surfaces outside Home's lists (options sheet, picker, reorder) register here to draw again after a new style. */
+    val restyleListeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
+
+    /**
+     * Task 010 B1/E3: a new icon style. The icons on screen now (the favourites and the rows drawn in the last moments) are
+     * drawn in the new style off the main thread first; then every surface switches at once. Icons not drawn yet keep their
+     * old look until their new one is ready, so no frame is blank. [done] runs on the main thread after the switch.
+     */
+    fun restyle(key: String, done: () -> Unit = {}) {
+        if (styleKey == null) { setFirstKey(key); done(); return }
+        if (key == styleKey && pinnedKey == key) { done(); return }
+        val seq = ++restyleSeq
+        val now = android.os.SystemClock.uptimeMillis()
+        val wanted = LinkedHashMap<String, AppEntry>()
+        for (e in favEntries) wanted[e.key.id] = e
+        for ((id, v) in recent) if (now - v.second < RECENT_MS) wanted[id] = v.first
+        val list = wanted.values.toList()
+        Thread({
+            val fresh = HashMap<String, Bitmap>()
+            for (e in list) { if (seq != restyleSeq) return@Thread; try { repo.loadIcon(e, sizePx) } catch (ex: Exception) { null }?.let { fresh[e.key.id] = it } }
+            mainHandler.post {
+                if (seq != restyleSeq) return@post
+                generation++
+                stale.clear()
+                for ((k, v) in cache.snapshot()) stale[k] = v
+                if (pinnedKey == styleKey) for ((k, v) in pinned) stale[k] = v
+                cache.evictAll()
+                failed.clear(); verified.clear()
+                styleKey = key
+                for ((k, v) in fresh) cache.put(k, v)
+                pinned.clear()
+                pinnedKey = key
+                for (e in favEntries) fresh[e.key.id]?.let { pinned[e.key.id] = it }
+                diskDir?.let { dir ->
+                    val favs = favEntries.mapNotNull { e -> fresh[e.key.id]?.let { e.key.id to it } }
+                    scope.launch(Dispatchers.IO) {
+                        dir.listFiles().orEmpty().forEach { it.delete() }
+                        writeStyle(dir, key) // first: a crash before the icons are written leaves fewer files, never wrong ones
+                        for ((id, b) in favs) writePng(diskFile(id), b)
+                    }
+                }
+                onRetry?.invoke(); onChanged?.invoke()
+                restyleListeners.forEach { it() }
+                done()
+                // Old icons nobody asked for are let go after a while; a row drawn later asks for its icon as usual.
+                mainHandler.postDelayed({ if (seq == restyleSeq) stale.clear() }, STALE_MS)
+            }
+        }, "launcher-restyle").apply { priority = Thread.NORM_PRIORITY }.start()
+    }
+
+    private fun writeStyle(dir: java.io.File, key: String) {
+        try { dir.mkdirs(); java.io.File(dir, STYLE_FILE).writeText(key) } catch (e: Exception) { }
+    }
 
     /** Loads the icon; [done] runs on the main thread after the attempt (successful or not). */
     fun load(e: AppEntry, done: () -> Unit = {}) {
@@ -178,5 +287,8 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
     private companion object {
         const val CACHE_BYTES = 40 * 1024 * 1024
         const val WORKERS = 3
+        const val STYLE_FILE = "style.txt"
+        const val RECENT_MS = 1500L
+        const val STALE_MS = 15_000L
     }
 }
