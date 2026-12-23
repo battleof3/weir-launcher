@@ -142,6 +142,9 @@ class SettingsActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { (application as LauncherApp).themes.theme.drop(1).collect { render() } }
                 launch { store.state.filterNotNull().drop(1).collect { render() } }
+                // Task 010 B1/B4/D5: icon messages show at once while settings are open (else the next time they are opened).
+                launch { (application as LauncherApp).iconPacks.notices.collect { if (it.isNotEmpty()) showIconNotices() } }
+                launch { (application as LauncherApp).iconPacks.style.drop(1).collect { render() } }
             }
         }
     }
@@ -263,9 +266,17 @@ class SettingsActivity : ComponentActivity() {
             })
     }
 
+    private fun showIconNotices() {
+        val packs = (application as LauncherApp).iconPacks
+        if (!packs.ready) return
+        val n = packs.takeNotices()
+        if (n.isNotEmpty()) showMessage(n.joinToString("\n") { dev.cleanroom.launcher.icons.IconNoticeText.of(this, it) })
+    }
+
     private var hideMessage: Runnable? = null
-    private fun showMessage(res: Int) {
-        messageBar.text = getString(res)
+    private fun showMessage(res: Int) = showMessage(getString(res))
+    private fun showMessage(text: CharSequence) {
+        messageBar.text = text
         messageBar.visibility = View.VISIBLE
         hideMessage?.let { messageBar.removeCallbacks(it) }
         hideMessage = Runnable { messageBar.visibility = View.GONE }.also { messageBar.postDelayed(it, 3500) }

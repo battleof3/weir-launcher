@@ -496,19 +496,44 @@ class AppRepository(
     private fun sweepIcons(sizePx: Int, stamps: Map<EntryKey, String>) {
         val files = iconDir.listFiles() ?: return
         val keep = HashSet<String>()
-        for ((k, st) in stamps) keep.add(iconFile(k, st, sizePx).name)
+        for ((k, st) in stamps) keep.add(iconFile(k, st + iconStyleKey(k.component), sizePx).name)
         for (f in files) if (f.name !in keep) f.delete()
     }
 
     var iconSizePx = 0
 
-    /** Badged icon (work badge for work entries) drawn into a bitmap. Call off the main thread. */
-    fun loadIcon(e: AppEntry, sizePx: Int): Bitmap? {
-        val file = if (e.isWork) java.io.File(java.io.File(context.cacheDir, "work-icons"), e.key.id.replace('/', '_') + ".png") else null
+    /**
+     * Task 010: the key of the icon style for one component ("" with System icons, so the cache files keep their names) and
+     * the styled icon (pack icon or the uncovered-apps treatment; null = the system icon). Set by LauncherApp.
+     */
+    @Volatile var iconStyleKey: (String) -> String = { "" }
+    @Volatile var styledIcon: ((AppEntry, LauncherActivityInfo?, Int) -> Bitmap?)? = null
+
+    /**
+     * Badged icon (work badge for work entries) drawn into a bitmap, in the current icon style unless [styled] is false (the
+     * system's own icon, for the dot button's gesture previews). Call off the main thread.
+     */
+    fun loadIcon(e: AppEntry, sizePx: Int, styled: Boolean = true): Bitmap? {
+        val sk = if (styled) iconStyleKey(e.key.component) else ""
+        val workName = e.key.id.replace('/', '_') + (if (sk.isEmpty()) "" else "-" + Integer.toHexString(sk.hashCode()))
+        val file = if (e.isWork) java.io.File(java.io.File(context.cacheDir, "work-icons"), "$workName.png") else null
         val info = infos[e.key]
         val stamp = stampByKey[e.key]
-        val cf = if (info != null && stamp != null) iconFile(e.key, stamp, sizePx) else null
+        val cf = if (info != null && stamp != null) iconFile(e.key, stamp + sk, sizePx) else null
         if (cf != null && cf.exists()) android.graphics.BitmapFactory.decodeFile(cf.path)?.let { return it }
+        if (sk.isNotEmpty() && info != null) {
+            val styledBmp = try { styledIcon?.invoke(e, info, sizePx) } catch (ex: Exception) { null }
+            if (styledBmp != null) {
+                // The key after drawing: it names the day for an app whose calendar row was just looked up.
+                val after = iconStyleKey(e.key.component)
+                val target = if (stamp != null) iconFile(e.key, stamp + after, sizePx) else null
+                for (f in listOfNotNull(file, target)) try {
+                    f.parentFile?.mkdirs()
+                    java.io.FileOutputStream(f).use { styledBmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                } catch (ex: Exception) { /* best effort */ }
+                return styledBmp
+            }
+        }
         val d = info?.getBadgedIcon(0)
         if (d == null) { // paused profile: use the icon remembered from an earlier run
             return file?.takeIf { it.exists() }?.let { android.graphics.BitmapFactory.decodeFile(it.path) }

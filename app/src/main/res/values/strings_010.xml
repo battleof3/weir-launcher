@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Task 010: icon packs. US English only (owner's decision 2026-11-17); other languages fall back to these. -->
+<resources>
+    <!-- Appearance rows -->
+    <string name="sec_icons">Icons</string>
+    <string name="setting_icons">Icons</string>
+    <string name="setting_icons_system">System icons</string>
+    <string name="setting_icons_note">Use an installed icon pack for app icons</string>
+    <string name="setting_icons_update">%1$s · Update available</string>
+    <string name="setting_icons_unavailable">%1$s is not available · using system icons</string>
+    <string name="setting_icon_color">Icon color</string>
+    <string name="setting_icon_color_pack">As the pack draws it</string>
+    <string name="setting_icon_color_theme">Match the theme</string>
+    <string name="setting_icon_color_note">Match the theme draws every pack icon in the theme\'s icon color</string>
+    <string name="setting_uncovered">Apps without a pack icon</string>
+    <string name="setting_uncovered_own">The app\'s own icon</string>
+    <string name="setting_uncovered_mono">The app\'s monochrome icon</string>
+    <string name="setting_uncovered_gray">A gray version of the app\'s icon</string>
+    <string name="setting_uncovered_mono_note">Apps without a monochrome icon keep their own icon</string>
+    <string name="setting_uncovered_mono_old">Needs Android 13: apps keep their own icon</string>
+    <string name="setting_check_updates">Check for icon pack updates</string>
+    <string name="setting_check_updates_note">Once a week, on Wi-Fi or another unmetered network, for Arcticons installed here</string>
+
+    <!-- The Icons screen -->
+    <string name="icons_title">Icons</string>
+    <string name="icons_sec_choose">Icon pack</string>
+    <string name="icons_none_installed">No icon pack is installed. Icon packs are apps; once one is installed it is listed here.</string>
+    <string name="icons_preparing">Preparing %1$s…</string>
+    <string name="icons_preparing_note">Your current icons stay until it is ready</string>
+    <string name="icons_selected">Selected</string>
+    <string name="icons_failed_read">%1$s could not be read. It may not be an icon pack in the usual format.</string>
+    <string name="icons_unavailable_note">%1$s is not available. Icons are the system\'s until it is back.</string>
+    <string name="icons_hard_title">These icons will be hard to see</string>
+    <string name="icons_hard_light">%1$s draws light lines, and the theme is light.</string>
+    <string name="icons_hard_dark">%1$s draws dark lines, and the theme is dark.</string>
+    <string name="icons_hard_switch">Switch to %1$s</string>
+    <string name="icons_hard_get">Get %1$s</string>
+    <string name="icons_hard_match">Match the theme</string>
+
+    <!-- Get Arcticons -->
+    <string name="icons_sec_get">Get Arcticons</string>
+    <string name="icons_get_intro">Arcticons is a free, open-source line-icon pack. The launcher can download a variant from the project\'s releases on GitHub and install it.</string>
+    <string name="icons_get_intro_fdroid">Arcticons is a free, open-source line-icon pack. Each variant opens its page on F-Droid; once installed it is listed above.</string>
+    <string name="icons_get_test">Debug build: the variants below come from the local stand-in and install the test packs.</string>
+    <string name="icons_var_normal">Arcticons</string>
+    <string name="icons_var_black">Arcticons Black</string>
+    <string name="icons_var_you">Arcticons Material You</string>
+    <string name="icons_var_daynight">Arcticons Day &amp; Night</string>
+    <string name="icons_test_light">Test Lines Light</string>
+    <string name="icons_test_dark">Test Lines Dark</string>
+    <string name="icons_test_you">Test Adaptive Palette</string>
+    <string name="icons_test_daynight">Test Lines Day Night</string>
+    <string name="icons_var_normal_desc">White line icons on a clear background, for dark themes</string>
+    <string name="icons_var_black_desc">Black line icons on a clear background, for light themes</string>
+    <string name="icons_var_you_desc">Two-tone shaped icons in your wallpaper\'s colors</string>
+    <string name="icons_var_daynight_desc">Line icons that turn black or white with the theme</string>
+    <string name="icons_suits">Suits this theme</string>
+    <string name="icons_installed">Installed</string>
+    <string name="icons_installed_version">Installed · version %1$s</string>
+    <string name="icons_not_installed">Not installed</string>
+    <string name="icons_size">%1$s</string>
+    <string name="icons_store_updates">Updated by the store it came from</string>
+    <string name="icons_update_available">Update available: %1$s</string>
+    <string name="icons_use">Use</string>
+    <string name="icons_in_use">In use</string>
+    <string name="icons_download">Download and install</string>
+    <string name="icons_update">Update</string>
+    <string name="icons_open_fdroid">Open on F-Droid</string>
+    <string name="icons_listing_loading">Checking the latest release…</string>
+    <string name="icons_listing_failed">Not available right now</string>
+    <string name="icons_try_again">Try again</string>
+    <string name="icons_cancel">Cancel</string>
+    <string name="icons_downloading">Downloading %1$s · %2$s of %3$s</string>
+    <string name="icons_download_paused">Download stopped at %1$s of %2$s</string>
+    <string name="icons_continue">Continue</string>
+    <string name="icons_verifying">Checking %1$s…</string>
+    <string name="icons_installing">Installing %1$s…</string>
+    <string name="icons_safety_failed">The file failed a safety check and was deleted. Nothing was installed.</string>
+    <string name="icons_install_failed">The install did not finish. Nothing was changed.</string>
+    <string name="icons_install_declined">The install was canceled.</string>
+    <string name="icons_canceled">Download canceled. The partial file was deleted.</string>
+    <string name="icons_busy">Another download is running</string>
+    <string name="icons_confirm_title">Download %1$s?</string>
+    <string name="icons_confirm_text">Download size: %1$s. The system then asks you to confirm the install.</string>
+    <string name="icons_confirm_metered">You are on a metered connection; this may count against your data plan.</string>
+    <string name="icons_confirm_ok">Download</string>
+    <string name="icons_no_space">Not enough free storage: about %1$s is needed.</string>
+    <string name="icons_permission_title">Allow installing apps</string>
+    <string name="icons_permission_text">To install the icon pack, the launcher needs your permission to install apps. Only Arcticons from its official releases is ever installed.</string>
+    <string name="icons_permission_open">Open settings</string>
+    <string name="icons_permission_off">Installing apps is still off for the launcher.</string>
+    <string name="icons_permission_allow">Allow</string>
+    <string name="icons_switched">Icons: %1$s</string>
+    <string name="icons_undo">Undo</string>
+    <string name="icons_updated">%1$s was updated</string>
+    <string name="icons_fdroid_none">No app can open the F-Droid page.</string>
+    <string name="icons_offer_use">%1$s is installed</string>
+
+    <!-- Messages shown once in settings -->
+    <string name="icons_notice_lost">%1$s is no longer available, so the launcher shows the system icons.</string>
+    <string name="icons_notice_hard">With this theme, the icons of %1$s are hard to see. Appearance › Icons has ways to fix it.</string>
+    <string name="icons_notice_update">An update for %1$s is available in Appearance › Icons.</string>
+
+    <!-- About -->
+    <string name="about_network">Network use</string>
+    <string name="about_network_installer">Weather, only while it is on: api.open-meteo.com, geocoding-api.open-meteo.com, api.met.no.\nIcon packs, only when you open Appearance › Icons, start a download or update, and once a week while an Arcticons variant it can update is installed: api.github.com, github.com, release-assets.githubusercontent.com (and other githubusercontent.com file hosts).</string>
+    <string name="about_network_plain">Weather only, while it is on: api.open-meteo.com, geocoding-api.open-meteo.com, api.met.no. Nothing else is contacted.</string>
+    <string name="about_arcticons">Arcticons</string>
+    <string name="about_arcticons_installer">The launcher can download Arcticons (app GPL-3.0, icons CC BY-SA 4.0) from its GitHub releases. It contains none of its artwork.</string>
+    <string name="about_arcticons_plain">Get Arcticons opens Arcticons (app GPL-3.0, icons CC BY-SA 4.0) on F-Droid. The launcher contains none of its artwork.</string>
+    <string name="about_arcticons_link">github.com/Arcticons-Team/Arcticons</string>
+</resources>

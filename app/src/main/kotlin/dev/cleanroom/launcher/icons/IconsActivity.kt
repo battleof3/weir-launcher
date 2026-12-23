@@ -1,0 +1,494 @@
+package dev.cleanroom.launcher.icons
+
+import android.app.AlertDialog
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.text.format.Formatter
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.RadioButton
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.core.view.AccessibilityDelegateCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import dev.cleanroom.launcher.BuildConfig
+import dev.cleanroom.launcher.LauncherApp
+import dev.cleanroom.launcher.R
+import dev.cleanroom.launcher.settings.SettingsViews
+import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.ThemeKit
+import dev.cleanroom.launcher.theme.ThemeManager
+import dev.cleanroom.launcher.ui.syncLayoutDirection
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
+
+/**
+ * Task 010 B1, B4 and D: the Icons screen, opened from Appearance › Icons. Lists System icons and every installed pack (the
+ * current one marked), says while a pack is being prepared, shows the hard-to-see note with its ways out, and holds Get
+ * Arcticons: the four variants with their size, installed state and the download, install and update flow (or, in the build
+ * without the installer, links to their F-Droid pages).
+ */
+class IconsActivity : ComponentActivity() {
+    private val app get() = application as LauncherApp
+    private val packs get() = app.iconPacks
+    private val installer: PackInstaller? get() = app.packInstaller
+    private lateinit var root: FrameLayout
+    private lateinit var content: LinearLayout
+    private lateinit var scroll: ScrollView
+    private lateinit var views: SettingsViews
+    private lateinit var bar: LinearLayout
+    private lateinit var barText: TextView
+    private lateinit var barAction: Button
+    private var t: Theme = ThemeManager.current
+
+    /** The variant whose download waits for the install permission (D4: continue when the user comes back). */
+    private var awaitingPermission: Variant? = null
+    private var permissionOff: Variant? = null
+    /** Views updated in place while a download runs (no rebuild per progress step). */
+    private var progressBar: ProgressBar? = null
+    private var progressText: TextView? = null
+    private var renderedJob: String? = null
+    private var getSection: View? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        scroll = ScrollView(this).apply { addView(content) }
+        root = FrameLayout(this).apply { addView(scroll, FrameLayout.LayoutParams(-1, -1)) }
+        setContentView(root)
+        syncLayoutDirection(resources.configuration)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            v.setPadding(b.left, b.top, b.right, b.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+        applyTheme(ThemeManager.current)
+        packs.refreshPacks()
+        // D2/D5: opening the Icons screen reads the release listing (builds with the installer only); an interrupted download
+        // continues from where it stopped (D4).
+        installer?.readListing()
+        installer?.resume()
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { app.themes.theme.drop(1).collect { applyTheme(it) } }
+                launch { packs.packs.collect { render() } }
+                launch { packs.preparing.drop(1).collect { render() } }
+                launch { packs.style.drop(1).collect { render() } }
+                launch { packs.failed.drop(1).collect { render() } }
+                launch { packs.unavailable.drop(1).collect { render() } }
+                launch { packs.packagesTick.drop(1).collect { render() } }
+                launch { packs.notices.collect { if (it.isNotEmpty()) showNotices() } }
+                installer?.let { ins ->
+                    launch { ins.listing.drop(1).collect { render() } }
+                    launch { ins.job.collect { onJob(it) } }
+                    launch { ins.events.collect { onEvent(it) } }
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        awaitingPermission?.let { v ->
+            awaitingPermission = null
+            if (installer?.canInstall() == true) { permissionOff = null; installer?.start(v) } else permissionOff = v
+        }
+        render()
+    }
+
+    private fun applyTheme(theme: Theme) {
+        t = theme
+        views = SettingsViews(this, theme)
+        ThemeKit.applyWindow(this, theme)
+        if (this::bar.isInitialized) root.removeView(bar)
+        buildBar()
+        render()
+    }
+
+    // ------------------------------------------------------------------ rendering
+
+    private fun dp(v: Float) = (v * resources.displayMetrics.density).toInt()
+
+    private fun text(sp: Float, color: Int, s: CharSequence? = null) = TextView(this).apply {
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, sp); setTextColor(color)
+        typeface = ThemeKit.typeface(this@IconsActivity, t.type.body)
+        textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+        if (s != null) text = s
+    }
+
+    private fun button(label: CharSequence, onClick: () -> Unit) = Button(this).apply {
+        text = label; isAllCaps = false
+        ThemeKit.styleButton(this, t)
+        setOnClickListener { onClick() }
+    }
+
+    private fun render() {
+        if (!packs.ready) return
+        val y = scroll.scrollY
+        content.removeAllViews()
+        progressBar = null; progressText = null
+        content.addView(views.titleBar(getString(R.string.icons_title)) { finish() })
+        renderChoices()
+        renderGet()
+        renderedJob = jobSignature(installer?.job?.value)
+        scroll.post { scroll.scrollTo(0, y) }
+    }
+
+    private fun renderChoices() {
+        content.addView(views.sectionHeader(getString(R.string.icons_sec_choose)))
+        val chosen = packs.chosen
+        packs.preparing.value?.let { p ->
+            content.addView(statusRow(getString(R.string.icons_preparing, IconPacks.label(this, p)), getString(R.string.icons_preparing_note), progress = true))
+        }
+        packs.failed.value?.let { p -> content.addView(note(getString(R.string.icons_failed_read, IconPacks.label(this, p)))) }
+        if (packs.unavailable.value && chosen.isNotEmpty()) content.addView(note(getString(R.string.icons_unavailable_note, IconPacks.label(this, chosen))))
+        val installed = packs.packs.value
+        val current = if (packs.unavailable.value) "" else chosen
+        content.addView(choiceRow(getString(R.string.setting_icons_system), null, current.isEmpty()) { packs.choose(null) })
+        for (p in installed) {
+            val v = Families.variant(p.pkg)
+            val upd = v?.let { installer?.updateFor(it) }
+            val sub = if (upd != null) getString(R.string.icons_update_available, listingVersion()) else null
+            content.addView(choiceRow(p.label, sub, current == p.pkg) { if (packs.preparing.value == null) packs.choose(p.pkg) })
+        }
+        if (installed.isEmpty()) content.addView(note(getString(R.string.icons_none_installed)))
+        if (packs.hardToSee()) content.addView(hardNote(chosen, installed.map { it.pkg }.toSet()))
+    }
+
+    private fun listingVersion(): String = (installer?.listing?.value as? ListingState.Ready)?.listing?.version ?: ""
+
+    /** B4: the note with its ways out, each one tap. */
+    private fun hardNote(pkg: String, installed: Set<String>): View {
+        val box = card()
+        box.addView(text(t.type.rowSp, t.colors.textPrimary, getString(R.string.icons_hard_title)).apply { ViewCompat.setAccessibilityHeading(this, true) })
+        val label = IconPacks.label(this, pkg)
+        val tone = packs.profile?.tone
+        box.addView(text(t.type.secondarySp, t.colors.textSecondary,
+            getString(if (tone == Tone.LIGHT) R.string.icons_hard_light else R.string.icons_hard_dark, label)), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8f) })
+        val dark = ThemeManager.current.dark
+        for (v in Families.switchTargets(pkg, dark, installed)) {
+            box.addView(button(getString(R.string.icons_hard_switch, getString(v.nameRes))) { packs.choose(v.pkg) }, wrap())
+        }
+        val fam = Families.familyOf(pkg)
+        val ins = installer
+        if (fam != null && ins != null) {
+            val best = Families.marked(fam, dark)
+            if (best != null && best.pkg !in installed && ins.variants().any { it.pkg == best.pkg }) {
+                box.addView(button(getString(R.string.icons_hard_get, getString(best.nameRes))) { startFlow(best) }, wrap())
+            }
+        }
+        box.addView(button(getString(R.string.icons_hard_match)) { packs.setMatchTheme(true) }, wrap())
+        return box
+    }
+
+    private fun renderGet() {
+        val ins = installer
+        val sec = views.sectionHeader(getString(R.string.icons_sec_get))
+        getSection = sec
+        content.addView(sec)
+        content.addView(text(t.type.secondarySp, t.colors.textSecondary, getString(if (ins != null) R.string.icons_get_intro else R.string.icons_get_intro_fdroid)).apply {
+            setPaddingRelative(dp(24f), dp(4f), dp(24f), dp(8f))
+        })
+        val variants = ins?.variants() ?: Families.ARCTICONS
+        if (ins != null && variants.firstOrNull()?.pkg?.startsWith("dev.cleanroom.") == true) {
+            content.addView(text(t.type.captionSp, t.colors.textSecondary, getString(R.string.icons_get_test)).apply { setPaddingRelative(dp(24f), 0, dp(24f), dp(8f)) })
+        }
+        var listing: Listing? = null
+        if (ins != null) when (val l = ins.listing.value) {
+            is ListingState.Loading, is ListingState.Idle -> content.addView(statusRow(getString(R.string.icons_listing_loading), null, progress = true))
+            is ListingState.Failed -> {
+                val box = card()
+                box.addView(text(t.type.rowSp, t.colors.textPrimary, getString(R.string.icons_listing_failed)))
+                box.addView(button(getString(R.string.icons_try_again)) { ins.readListing() }, wrap())
+                content.addView(box)
+            }
+            is ListingState.Ready -> listing = l.listing
+        }
+        permissionOff?.let { v ->
+            val box = card()
+            box.addView(text(t.type.secondarySp, t.colors.textPrimary, getString(R.string.icons_permission_off)))
+            box.addView(button(getString(R.string.icons_permission_allow)) { openInstallPermission(v) }, wrap())
+            content.addView(box)
+        }
+        val dark = ThemeManager.current.dark
+        val offered = Families.offered(variants)
+        val marked = Families.marked(variants, dark)
+        val installed = packs.packs.value.map { it.pkg }.toSet()
+        for (v in offered) content.addView(variantCard(v, v == marked, v.pkg in installed || isInstalled(v.pkg), listing))
+    }
+
+    private fun isInstalled(pkg: String) = PackIndex.version(this, pkg) != null
+
+    private fun variantCard(v: Variant, suits: Boolean, installed: Boolean, listing: Listing?): View {
+        val ins = installer
+        val box = card()
+        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        head.addView(text(t.type.rowSp, t.colors.textPrimary, getString(v.nameRes)).apply { ViewCompat.setAccessibilityHeading(this, true) },
+            LinearLayout.LayoutParams(0, -2, 1f))
+        if (suits) head.addView(text(t.type.captionSp, t.colors.onAccent, getString(R.string.icons_suits)).apply {
+            background = ThemeKit.rounded(t.colors.accent, ThemeKit.dp(this@IconsActivity, t.shapes.cardDp))
+            setPaddingRelative(dp(8f), dp(2f), dp(8f), dp(2f))
+        })
+        box.addView(head)
+        box.addView(text(t.type.secondarySp, t.colors.textSecondary, getString(v.descRes)))
+        val asset = listing?.assets?.get(v.key)
+        val parts = ArrayList<String>()
+        if (asset != null) parts += Formatter.formatShortFileSize(this, asset.size)
+        val storeSigned = installed && ins?.storeSigned(v.pkg) == true
+        val update = if (installed && ins != null && !storeSigned) ins.updateFor(v) else null
+        parts += when {
+            !installed -> getString(R.string.icons_not_installed)
+            storeSigned -> getString(R.string.icons_installed) + " · " + getString(R.string.icons_store_updates)
+            update != null -> getString(R.string.icons_update_available, listing?.version ?: "")
+            else -> versionName(v.pkg)?.let { getString(R.string.icons_installed_version, it) } ?: getString(R.string.icons_installed)
+        }
+        box.addView(text(t.type.captionSp, if (update != null) t.colors.accent else t.colors.textSecondary, parts.joinToString(" · ")),
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6f) })
+        val job = ins?.job?.value
+        if (job != null && job.key == v.key && ins.variants().any { it.key == job.key }) { jobViews(box, job, v); return box }
+        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        if (installed) {
+            if (packs.chosen == v.pkg && !packs.unavailable.value) buttons.addView(text(t.type.secondarySp, t.colors.accent, getString(R.string.icons_in_use)).apply {
+                setPaddingRelative(0, dp(12f), dp(16f), dp(12f))
+            })
+            else buttons.addView(button(getString(R.string.icons_use)) { packs.choose(v.pkg) })
+            if (update != null) buttons.addView(button(getString(R.string.icons_update)) { startFlow(v) }, wrap().apply { marginStart = dp(8f) })
+        } else if (ins != null) {
+            buttons.addView(button(getString(R.string.icons_download)) { startFlow(v) }.apply { isEnabled = asset != null && job == null })
+        } else {
+            buttons.addView(button(getString(R.string.icons_open_fdroid)) { openFdroid(v.pkg) })
+        }
+        box.addView(buttons)
+        return box
+    }
+
+    private fun versionName(pkg: String): String? = try { packageManager.getPackageInfo(pkg, 0).versionName } catch (e: Exception) { null }
+
+    private fun jobViews(box: LinearLayout, job: InstallJob, v: Variant) {
+        val name = getString(v.nameRes)
+        val (label, done, total) = when (job) {
+            is InstallJob.Downloading -> Triple(getString(R.string.icons_downloading, name, size(job.done), size(job.total)), job.done, job.total)
+            is InstallJob.Paused -> Triple(getString(R.string.icons_download_paused, size(job.done), size(job.total)), job.done, job.total)
+            is InstallJob.Verifying -> Triple(getString(R.string.icons_verifying, name), -1L, -1L)
+            is InstallJob.Installing -> Triple(getString(R.string.icons_installing, name), -1L, -1L)
+        }
+        val tv = text(t.type.secondarySp, t.colors.textPrimary, label).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        box.addView(tv)
+        val pb = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            isIndeterminate = total <= 0
+            max = 1000
+            if (total > 0) progress = (done * 1000 / total).toInt()
+            progressTintList = android.content.res.ColorStateList.valueOf(t.colors.accent)
+            indeterminateTintList = android.content.res.ColorStateList.valueOf(t.colors.accent)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        box.addView(pb, LinearLayout.LayoutParams(-1, dp(16f)))
+        progressBar = pb; progressText = tv
+        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        if (job is InstallJob.Paused) buttons.addView(button(getString(R.string.icons_continue)) { installer?.resume() }, wrap().apply { marginEnd = dp(8f) })
+        if (job is InstallJob.Downloading || job is InstallJob.Paused) buttons.addView(button(getString(R.string.icons_cancel)) { installer?.cancel() })
+        box.addView(buttons)
+    }
+
+    private fun size(b: Long) = Formatter.formatShortFileSize(this, b)
+
+    private fun jobSignature(j: InstallJob?) = j?.let { it.javaClass.simpleName + ":" + it.key }
+
+    private fun onJob(j: InstallJob?) {
+        val sig = jobSignature(j)
+        if (sig == renderedJob && j is InstallJob.Downloading) {
+            val v = installer?.variants()?.firstOrNull { it.key == j.key } ?: return
+            progressText?.text = getString(R.string.icons_downloading, getString(v.nameRes), size(j.done), size(j.total))
+            progressBar?.let { if (j.total > 0) { it.isIndeterminate = false; it.progress = (j.done * 1000 / j.total).toInt() } }
+            return
+        }
+        render()
+    }
+
+    private fun onEvent(e: InstallEvent) {
+        when (e) {
+            InstallEvent.SafetyFailed -> showBar(getString(R.string.icons_safety_failed), getString(R.string.icons_try_again)) { installer?.readListing() }
+            InstallEvent.Failed -> showBar(getString(R.string.icons_install_failed), getString(R.string.icons_try_again)) { installer?.readListing() }
+            InstallEvent.Declined -> showBar(getString(R.string.icons_install_declined))
+            InstallEvent.Canceled -> showBar(getString(R.string.icons_canceled))
+            InstallEvent.NoSpace -> showBar(getString(R.string.icons_no_space, ""))
+            is InstallEvent.Installed -> {
+                val label = IconPacks.label(this, e.pkg)
+                if (e.first) showBar(getString(R.string.icons_switched, label), getString(R.string.icons_undo)) { packs.choose(e.previous.ifEmpty { null }) }
+                else showBar(getString(R.string.icons_updated, label))
+            }
+        }
+        render()
+    }
+
+    // ------------------------------------------------------------------ download flow (D4)
+
+    /** Confirm (size, metered, storage), then the install permission if needed, then the download. */
+    private fun startFlow(v: Variant) {
+        val ins = installer ?: return
+        if (ins.job.value != null && ins.job.value !is InstallJob.Paused) { showBar(getString(R.string.icons_busy)); return }
+        val asset = (ins.listing.value as? ListingState.Ready)?.listing?.assets?.get(v.key) ?: run { ins.readListing(); return }
+        if (!ins.hasSpace(asset)) { showBar(getString(R.string.icons_no_space, size(ins.spaceNeeded(asset)))); return }
+        val msg = getString(R.string.icons_confirm_text, size(asset.size)) + if (ins.isMetered()) "\n\n" + getString(R.string.icons_confirm_metered) else ""
+        ThemeKit.show(AlertDialog.Builder(this)
+            .setTitle(getString(R.string.icons_confirm_title, getString(v.nameRes)))
+            .setMessage(msg)
+            .setPositiveButton(R.string.icons_confirm_ok) { _, _ ->
+                if (ins.canInstall()) { permissionOff = null; ins.start(v) } else explainPermission(v)
+            }
+            .setNegativeButton(android.R.string.cancel, null))
+    }
+
+    private fun explainPermission(v: Variant) {
+        ThemeKit.show(AlertDialog.Builder(this)
+            .setTitle(R.string.icons_permission_title)
+            .setMessage(R.string.icons_permission_text)
+            .setPositiveButton(R.string.icons_permission_open) { _, _ -> openInstallPermission(v) }
+            .setNegativeButton(android.R.string.cancel) { _, _ -> permissionOff = v; render() })
+    }
+
+    private fun openInstallPermission(v: Variant) {
+        awaitingPermission = v
+        try {
+            startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+        } catch (e: ActivityNotFoundException) { awaitingPermission = null; permissionOff = v; render() }
+    }
+
+    /** D7: the variant's F-Droid page, in the F-Droid app when one handles it, else in the browser. */
+    private fun openFdroid(pkg: String) {
+        val uri = Uri.parse("https://f-droid.org/packages/$pkg/")
+        val i = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
+        // An app whose filter names the f-droid.org host is an F-Droid client; browsers handle every host without naming it.
+        val fdroid = packageManager.queryIntentActivities(i, android.content.pm.PackageManager.GET_RESOLVED_FILTER).firstOrNull { ri ->
+            val f = ri.filter ?: return@firstOrNull false
+            (0 until f.countDataAuthorities()).any { f.getDataAuthority(it).host == "f-droid.org" }
+        }?.activityInfo
+        try { startActivity(if (fdroid != null) Intent(i).setClassName(fdroid.packageName, fdroid.name) else i) }
+        catch (e: ActivityNotFoundException) { showBar(getString(R.string.icons_fdroid_none)) }
+    }
+
+    // ------------------------------------------------------------------ small views
+
+    private fun wrap() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+
+    private fun card() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = ThemeKit.rounded(t.colors.surface, ThemeKit.dp(this@IconsActivity, t.shapes.cardDp))
+        setPaddingRelative(dp(16f), dp(12f), dp(16f), dp(8f))
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(16f), dp(6f), dp(16f), dp(6f)) }
+    }
+
+    private fun note(s: CharSequence) = text(t.type.secondarySp, t.colors.textSecondary, s).apply { setPaddingRelative(dp(24f), dp(8f), dp(24f), dp(8f)) }
+
+    private fun statusRow(title: CharSequence, sub: CharSequence?, progress: Boolean): View {
+        val r = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPaddingRelative(dp(24f), dp(12f), dp(24f), dp(12f)); minimumHeight = dp(56f)
+            isFocusable = true
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        if (progress) r.addView(ProgressBar(this).apply {
+            indeterminateTintList = android.content.res.ColorStateList.valueOf(t.colors.accent)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LinearLayout.LayoutParams(dp(24f), dp(24f)).apply { marginEnd = dp(16f) })
+        val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        texts.addView(text(t.type.rowSp, t.colors.textPrimary, title))
+        if (sub != null) texts.addView(text(t.type.captionSp, t.colors.textSecondary, sub))
+        r.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
+        return r
+    }
+
+    /** One value of the Icons setting: a radio row, the current one checked (A2: every value shown, the current one marked). */
+    private fun choiceRow(title: CharSequence, sub: CharSequence?, checked: Boolean, onClick: () -> Unit): View {
+        val r = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPaddingRelative(dp(16f), dp(8f), dp(24f), dp(8f)); minimumHeight = dp(56f)
+            background = ThemeKit.ripple(t.colors.ripple); isClickable = true
+            setOnClickListener { if (!checked) onClick() }
+        }
+        val rb = RadioButton(this).apply {
+            isChecked = checked; isClickable = false; isFocusable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            ThemeKit.tintCompound(this, t)
+        }
+        r.addView(rb, LinearLayout.LayoutParams(dp(48f), dp(48f)))
+        val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        texts.addView(text(t.type.rowSp, t.colors.textPrimary, title))
+        if (sub != null) texts.addView(text(t.type.captionSp, t.colors.accent, sub))
+        r.addView(texts, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(8f) })
+        ViewCompat.setAccessibilityDelegate(r, object : AccessibilityDelegateCompat() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = "android.widget.RadioButton"
+                info.isCheckable = true; info.isChecked = checked
+                if (checked) info.stateDescription = getString(R.string.icons_selected)
+            }
+        })
+        return r
+    }
+
+    private fun buildBar() {
+        bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            background = ThemeKit.rounded(t.colors.surface, ThemeKit.dp(this@IconsActivity, t.shapes.cardDp))
+            elevation = ThemeKit.dp(this@IconsActivity, t.effects.elevationDp)
+            setPaddingRelative(dp(16f), dp(6f), dp(8f), dp(6f))
+            minimumHeight = dp(48f)
+            visibility = View.GONE
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        barText = text(t.type.secondarySp, t.colors.textPrimary)
+        bar.addView(barText, LinearLayout.LayoutParams(0, -2, 1f).apply { topMargin = dp(6f); bottomMargin = dp(6f) })
+        barAction = Button(this, null, android.R.attr.borderlessButtonStyle).apply { isAllCaps = false; setTextColor(t.colors.accent) }
+        bar.addView(barAction, wrap())
+        root.addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(16f), 0, dp(16f), dp(16f)) })
+    }
+
+    private var hideBar: Runnable? = null
+    private fun showBar(msg: CharSequence, action: CharSequence? = null, onAction: (() -> Unit)? = null) {
+        barText.text = msg
+        if (action != null && onAction != null) {
+            barAction.visibility = View.VISIBLE; barAction.text = action
+            barAction.setOnClickListener { bar.visibility = View.GONE; onAction() }
+        } else barAction.visibility = View.GONE
+        bar.visibility = View.VISIBLE
+        hideBar?.let { bar.removeCallbacks(it) }
+        // A message with an action stays longer, so it can be reached (also with a screen reader).
+        hideBar = Runnable { bar.visibility = View.GONE }.also { bar.postDelayed(it, if (action != null) 10_000 else 4_000) }
+    }
+
+    private fun showNotices() {
+        val n = packs.takeNotices()
+        if (n.isNotEmpty()) showBar(n.joinToString("\n") { IconNoticeText.of(this, it) })
+    }
+
+    companion object {
+        fun open(c: Context) = c.startActivity(Intent(c, IconsActivity::class.java))
+    }
+}
+
+/** The text of a notice of task 010 (B1, B4, D5), shown once in settings. */
+object IconNoticeText {
+    fun of(c: Context, n: IconNotice): String = when (n.kind) {
+        IconNotice.Kind.PACK_LOST -> c.getString(R.string.icons_notice_lost, n.label)
+        IconNotice.Kind.HARD_TO_SEE -> c.getString(R.string.icons_notice_hard, n.label)
+        IconNotice.Kind.UPDATE -> c.getString(R.string.icons_notice_update, n.label)
+    }
+}

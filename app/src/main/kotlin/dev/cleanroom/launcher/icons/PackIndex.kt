@@ -1,0 +1,181 @@
+package dev.cleanroom.launcher.icons
+
+import android.content.Context
+import android.content.res.Configuration
+import android.content.res.Resources
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.os.SystemClock
+import android.util.Log
+import android.util.Xml
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.File
+
+/** What the launcher judged about a pack when it read it (B2, B4, C3, C5). */
+data class PackProfile(val tone: Tone, val adaptive: Boolean, val hasCalendar: Boolean, val rows: Int) {
+    val singleColor get() = tone != Tone.MULTI
+    fun encode() = "${tone.name};$adaptive;$hasCalendar;$rows"
+    companion object {
+        fun decode(s: String?): PackProfile? = try {
+            val p = s!!.split(';')
+            PackProfile(Tone.valueOf(p[0]), p[1].toBoolean(), p[2].toBoolean(), p[3].toInt())
+        } catch (e: Exception) { null }
+    }
+}
+
+/** A pack's version as the platform reports it; the index is read again whenever it changes (E1). */
+data class PackVersion(val code: Long, val updated: Long) {
+    val stamp get() = "$code.$updated"
+}
+
+/**
+ * Task 010 E1: the compact result of reading a pack's appfilter once. Every usable row goes into one binary file per pack
+ * (component, kind, name), so later starts and later app installs never parse the appfilter again; only the rows of the
+ * apps actually installed are kept in memory ([PackIconSource] asks for them in batches with [scan]).
+ */
+object PackIndex {
+    private const val MAGIC = 0x57495058 // theme-ok: file magic number ("WIPX"), not a color
+    private const val FORMAT = 1
+    const val TAG = "WeirIcons"
+
+    fun dir(c: Context) = File(c.filesDir, "iconpacks")
+    private fun file(c: Context, pkg: String) = File(dir(c), "$pkg.idx")
+
+    fun version(c: Context, pkg: String): PackVersion? = try {
+        @Suppress("DEPRECATION") val pi = c.packageManager.getPackageInfo(pkg, 0)
+        val code = if (android.os.Build.VERSION.SDK_INT >= 28) pi.longVersionCode else @Suppress("DEPRECATION") pi.versionCode.toLong()
+        PackVersion(code, pi.lastUpdateTime)
+    } catch (e: Exception) { null }
+
+    /** The stored profile when the index on disk was made from [v]; null when the pack must be read (again). */
+    fun storedProfile(c: Context, pkg: String, v: PackVersion): PackProfile? = try {
+        DataInputStream(BufferedInputStream(file(c, pkg).inputStream(), 256)).use { i ->
+            if (i.readInt() != MAGIC || i.readInt() != FORMAT) return null
+            if (i.readUTF() != v.stamp) return null
+            PackProfile.decode(i.readUTF())
+        }
+    } catch (e: Exception) { null }
+
+    /** Resources of [pkg] in a configuration whose night flag is [night] (C2: the theme's dark value, not the system's mode). */
+    fun resources(c: Context, pkg: String, night: Boolean): Resources {
+        val pc = c.createPackageContext(pkg, 0)
+        val cfg = Configuration(pc.resources.configuration)
+        cfg.uiMode = (cfg.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+            (if (night) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO)
+        return pc.createConfigurationContext(cfg).resources
+    }
+
+    /**
+     * Reads the appfilter of [pkg] and writes the index (off the main thread). Returns the profile, or null when the pack has
+     * no readable appfilter. Logs the time it took (STATUS: "reading the appfilter").
+     */
+    fun read(c: Context, pkg: String, v: PackVersion): PackProfile? {
+        val t0 = SystemClock.elapsedRealtime()
+        val res = resources(c, pkg, night = false)
+        val dir = dir(c); dir.mkdirs()
+        val tmp = File(dir, "$pkg.idx.tmp")
+        var calendar = false
+        val sample = ArrayList<String>()
+        var rows = 0
+        val bodyFile = File(dir, "$pkg.rows.tmp")
+        try {
+            DataOutputStream(BufferedOutputStream(bodyFile.outputStream(), 1 shl 16)).use { o ->
+                val sink: (String, Byte, String) -> Unit = { comp, kind, name ->
+                    o.writeUTF(comp); o.writeByte(kind.toInt()); o.writeUTF(name)
+                    if (kind == AppFilter.CALENDAR) calendar = true
+                    else if (sample.size < 400 && (rows < 24 || rows % 97 == 0)) sample.add(name)
+                    rows++
+                }
+                val id = res.getIdentifier("appfilter", "xml", pkg)
+                if (id != 0) res.getXml(id).use { AppFilter.parse(it, sink) }
+                else res.assets.open("appfilter.xml").use { s ->
+                    val p = Xml.newPullParser(); p.setInput(s, null); AppFilter.parse(p, sink)
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "no readable appfilter in $pkg: $e")
+            bodyFile.delete(); return null
+        }
+        val tRead = SystemClock.elapsedRealtime() - t0
+        val known = Families.variant(pkg)
+        val judged = judge(c, pkg, res, sample)
+        val profile = PackProfile(known?.tone ?: judged.first, judged.second, calendar, rows)
+        DataOutputStream(BufferedOutputStream(tmp.outputStream(), 1 shl 16)).use { o ->
+            o.writeInt(MAGIC); o.writeInt(FORMAT); o.writeUTF(v.stamp); o.writeUTF(profile.encode()); o.writeInt(rows)
+            bodyFile.inputStream().use { it.copyTo(o) }
+        }
+        bodyFile.delete()
+        tmp.renameTo(file(c, pkg))
+        Log.i(TAG, "read appfilter of $pkg: $rows rows, parse ${tRead} ms, total ${SystemClock.elapsedRealtime() - t0} ms, profile $profile")
+        return profile
+    }
+
+    /** Rows of the given components (component -> rows in appfilter order), read from the index in one pass. */
+    fun scan(c: Context, pkg: String, want: Set<String>): Map<String, List<Pair<Byte, String>>> {
+        val out = HashMap<String, MutableList<Pair<Byte, String>>>()
+        if (want.isEmpty()) return out
+        val t0 = SystemClock.elapsedRealtime()
+        try {
+            DataInputStream(BufferedInputStream(file(c, pkg).inputStream(), 1 shl 16)).use { i ->
+                if (i.readInt() != MAGIC || i.readInt() != FORMAT) return out
+                i.readUTF(); i.readUTF()
+                val n = i.readInt()
+                repeat(n) {
+                    val comp = i.readUTF(); val kind = i.readByte(); val name = i.readUTF()
+                    if (comp in want) out.getOrPut(comp) { ArrayList(2) }.add(kind to name)
+                }
+            }
+        } catch (e: Exception) { Log.w(TAG, "index scan failed: $e") }
+        Log.i(TAG, "scan of $pkg index for ${want.size} components: ${out.size} found, ${SystemClock.elapsedRealtime() - t0} ms")
+        return out
+    }
+
+    fun delete(c: Context, pkg: String) { file(c, pkg).delete() }
+
+    /**
+     * B2/B4: judges a pack the family table does not know from a sample of its drawables, drawn small in a light and in a night
+     * configuration: adaptive icons mean several colors; otherwise the pack is single-color when nearly all solid pixels of
+     * every sampled icon share one color, light or dark by that color's lightness (and "follows the night flag" when the two
+     * configurations differ).
+     */
+    private fun judge(c: Context, pkg: String, day: Resources, names: List<String>): Pair<Tone, Boolean> {
+        val night = try { resources(c, pkg, night = true) } catch (e: Exception) { day }
+        val picked = names.distinct().take(24)
+        var adaptive = false
+        fun tone(res: Resources): Tone? {
+            var sum = 0.0; var count = 0; var off = 0
+            val px = 24
+            val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            val colors = ArrayList<Int>()
+            for (n in picked) {
+                val id = res.getIdentifier(n, "drawable", pkg); if (id == 0) continue
+                val d = try { res.getDrawable(id, null) } catch (e: Exception) { null } ?: continue
+                if (d is AdaptiveIconDrawable) { adaptive = true; return Tone.MULTI }
+                bmp.eraseColor(0); d.setBounds(0, 0, px, px); d.draw(canvas)
+                for (y in 0 until px) for (x in 0 until px) { val p = bmp.getPixel(x, y); if ((p ushr 24) >= 160) colors.add(p) }
+            }
+            bmp.recycle()
+            if (colors.isEmpty()) return null
+            val mr = colors.sumOf { (it shr 16) and 255 } / colors.size
+            val mg = colors.sumOf { (it shr 8) and 255 } / colors.size
+            val mb = colors.sumOf { it and 255 } / colors.size
+            for (p in colors) {
+                val d = maxOf(kotlin.math.abs(((p shr 16) and 255) - mr), kotlin.math.abs(((p shr 8) and 255) - mg), kotlin.math.abs((p and 255) - mb))
+                if (d > 48) off++
+                sum += d; count++
+            }
+            if (off > count * 0.03) return Tone.MULTI
+            val lum = (0.2126 * mr + 0.7152 * mg + 0.0722 * mb) / 255.0
+            return if (lum >= 0.5) Tone.LIGHT else Tone.DARK
+        }
+        val d = tone(day) ?: return Tone.MULTI to adaptive
+        if (d == Tone.MULTI) return Tone.MULTI to adaptive
+        val n = tone(night) ?: d
+        return (if (n == Tone.MULTI) Tone.MULTI else if (n != d) Tone.FOLLOWS_NIGHT else d) to adaptive
+    }
+}

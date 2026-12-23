@@ -20,6 +20,9 @@ android {
         // Message search (READ_SMS) can be left out: ./gradlew assembleDebug -PnoSms. The setting is then hidden.
         val sms = !project.hasProperty("noSms")
         buildConfigField("boolean", "SMS_SEARCH", sms.toString())
+        // Task 010 D7: the Arcticons installer can be left out: ./gradlew assembleDebug -PnoInstaller (no install permission, no
+        // download code, no requests to GitHub; Get Arcticons then opens F-Droid). The default build includes it.
+        buildConfigField("boolean", "INSTALLER", (!project.hasProperty("noInstaller")).toString())
         // Task 005 B3: the project's address in the weather requests' User-Agent (the services' identification rule).
         val projectUrl = (project.findProperty("projectUrl") as String?) ?: "https://example.org/weir" // placeholder until the owner names the project page (docs/QUESTIONS.md)
         buildConfigField("String", "PROJECT_URL", "\"$projectUrl\"")
@@ -42,12 +45,18 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     sourceSets {
-        // READ_SMS lives in its own manifest overlay so a build can leave it out (-PnoSms).
-        val smsManifest = if (project.hasProperty("noSms")) "src/nosms/AndroidManifest.xml" else "src/sms/AndroidManifest.xml"
-        getByName("debug").manifest.srcFile(smsManifest)
-        getByName("release").manifest.srcFile(smsManifest)
+        // READ_SMS and the install permission live in a manifest overlay so a build can leave them out (-PnoSms, -PnoInstaller).
+        val installer = !project.hasProperty("noInstaller")
+        val overlay = "src/overlay/" + (if (project.hasProperty("noSms")) "nosms" else "sms") + "-" + (if (installer) "installer" else "noinstaller") + "/AndroidManifest.xml"
+        getByName("debug").manifest.srcFile(overlay)
+        getByName("release").manifest.srcFile(overlay)
         getByName("main").java.srcDir("src/main/kotlin")
+        // Task 010 D7: the installer's code exists only in builds with it.
+        getByName("main").java.srcDir(if (installer) "src/installer/kotlin" else "src/noinstaller/kotlin")
+        getByName("debug").java.srcDir("src/debug/kotlin")
+        getByName("release").java.srcDir("src/release/kotlin")
         getByName("test").java.srcDir("src/test/kotlin")
+        if (installer) getByName("test").java.srcDir("src/testInstaller/kotlin")
     }
     lint { abortOnError = true; disable += "MissingTranslation" } // en-rGB overrides only the few strings that differ
     testOptions { unitTests.isReturnDefaultValues = true }

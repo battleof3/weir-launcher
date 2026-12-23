@@ -1940,6 +1940,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         root.removeCallbacks(enableAnim); root.postDelayed(enableAnim, 400)
         updateHint()
         if (mode == Mode.SEARCH) searchCtl.onResume() // permission or settings may have changed meanwhile
+        app.packInstaller?.onHomeResumed() // task 010 D5: the weekly check for icon pack updates (conditions in the installer)
     }
 
     // ------------------------------------------------------------------ default home prompt
