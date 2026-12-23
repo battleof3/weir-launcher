@@ -125,7 +125,8 @@ class ArcticonsInstaller(private val app: LauncherApp) : PackInstaller {
 
     /** D5: one message per newer version, the next time settings are opened. */
     private fun noticeUpdates(l: Listing) {
-        val v = variants().firstOrNull { it.key in l.assets && updateFor(it, l.version) } ?: return
+        val v = variants().firstOrNull { it.key in l.assets && updateFor(it, l.version) }
+        if (v == null) { main.post { if (app.iconPacks.ready) app.iconPacks.clearNotice(IconNotice.Kind.UPDATE) }; return } // updated or gone meanwhile
         val stamp = l.version + "|" + v.pkg
         if (prefs.getString(K_NOTIFIED, null) == stamp) return
         prefs.edit().putString(K_NOTIFIED, stamp).apply()
@@ -461,7 +462,8 @@ class ArcticonsInstaller(private val app: LauncherApp) : PackInstaller {
 
     override fun confirmInstall() {
         val c = confirm ?: return
-        try { app.startActivity(Intent(c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { cancel() }
+        // CLEAR_TASK: a confirmation the user left earlier (for another session) must not come back instead of this one.
+        try { app.startActivity(Intent(c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) } catch (e: Exception) { cancel() }
     }
 
     private fun onInstallStatus(i: Intent) {
@@ -479,7 +481,7 @@ class ArcticonsInstaller(private val app: LauncherApp) : PackInstaller {
                 Log.i(TAG, "installed ${r.pkg} ${r.version}")
                 if (!r.update) {
                     // D4: a first install switches the Icons setting to the new pack, with a message that offers to undo.
-                    val previous = app.iconPacks.chosen
+                    val previous = app.iconPacks.chosen.takeIf { it != r.pkg && !app.iconPacks.unavailable.value } ?: "" // what was shown until now
                     finishInstall(null)
                     app.iconPacks.choose(r.pkg) { ok -> if (ok) _event.value = InstallEvent.Installed(r.pkg, true, previous) }
                 } else finishInstall(InstallEvent.Installed(r.pkg, false, ""))

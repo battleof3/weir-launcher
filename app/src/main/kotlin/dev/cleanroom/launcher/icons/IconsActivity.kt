@@ -63,6 +63,7 @@ class IconsActivity : ComponentActivity() {
     /** Views updated in place while a download runs (no rebuild per progress step). */
     private var progressBar: ProgressBar? = null
     private var progressText: TextView? = null
+    private var progressTextAt = 0L
     private var renderedJob: String? = null
     /** A download to begin once the listing is there: confirmed already ([pendingConfirmed]) or still to be asked for. */
     private var pending: Variant? = null
@@ -88,10 +89,6 @@ class IconsActivity : ComponentActivity() {
         }
         applyTheme(ThemeManager.current)
         packs.refreshPacks()
-        // D2/D5: opening the Icons screen reads the release listing (builds with the installer only); an interrupted download
-        // continues from where it stopped (D4).
-        installer?.readListing()
-        installer?.resume()
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { app.themes.theme.drop(1).collect { applyTheme(it) } }
@@ -110,6 +107,16 @@ class IconsActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /**
+     * D2/D5: opening the Icons screen, or coming back to it, reads the release listing (builds with the installer only), and an
+     * interrupted download continues from where it stopped (D4). Coming back from the permission screen reads nothing new.
+     */
+    override fun onStart() {
+        super.onStart()
+        if (awaitingPermission == null || installer?.listing?.value !is ListingState.Ready) installer?.readListing()
+        installer?.resume()
     }
 
     override fun onResume() {
@@ -277,20 +284,28 @@ class IconsActivity : ComponentActivity() {
         val asset = listing?.assets?.get(v.key)
         val parts = ArrayList<String>()
         if (asset != null) parts += Formatter.formatShortFileSize(this, asset.size)
+        val off = installed && !IconPacks.isEnabled(this, v.pkg)
         val storeSigned = installed && ins?.storeSigned(v.pkg) == true
         val update = if (installed && ins != null && !storeSigned) ins.updateFor(v) else null
         parts += when {
             !installed -> getString(R.string.icons_not_installed)
+            off -> getString(R.string.icons_turned_off)
             storeSigned -> getString(R.string.icons_installed) + " · " + getString(R.string.icons_store_updates)
             update != null -> getString(R.string.icons_update_available, listing?.version ?: "")
             else -> versionName(v.pkg)?.let { getString(R.string.icons_installed_version, it) } ?: getString(R.string.icons_installed)
         }
         box.addView(text(t.type.captionSp, if (update != null) t.colors.accent else t.colors.textSecondary, parts.joinToString(" · ")),
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6f) })
+        if (ins != null && listing != null && asset == null && !installed) // D3 item 2: never offered without a digest to check
+            box.addView(text(t.type.secondarySp, t.colors.textPrimary, getString(R.string.icons_not_offered)))
         val job = ins?.job?.value
         if (job != null && job.key == v.key && ins.variants().any { it.key == job.key }) { jobViews(box, job, v); return box }
         val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        if (installed) {
+        if (off) {
+            buttons.addView(button(getString(R.string.icons_app_info)) {
+                try { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${v.pkg}"))) } catch (e: ActivityNotFoundException) { }
+            })
+        } else if (installed) {
             if (packs.chosen == v.pkg && !packs.unavailable.value) buttons.addView(text(t.type.secondarySp, t.colors.accent, getString(R.string.icons_in_use)).apply {
                 setPaddingRelative(0, dp(12f), dp(16f), dp(12f))
             })
@@ -315,7 +330,10 @@ class IconsActivity : ComponentActivity() {
             is InstallJob.Verifying -> Triple(getString(R.string.icons_verifying, name), -1L, -1L)
             is InstallJob.Installing -> Triple(getString(if (job.waiting) R.string.icons_waiting else R.string.icons_installing, name), -1L, -1L)
         }
-        val tv = text(t.type.secondarySp, t.colors.textPrimary, label).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        val tv = text(t.type.secondarySp, t.colors.textPrimary, label).apply {
+            // Each new state is announced; the running byte count is not (it would never stop talking).
+            accessibilityLiveRegion = if (job is InstallJob.Downloading) View.ACCESSIBILITY_LIVE_REGION_NONE else View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
         box.addView(tv)
         val pb = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = total <= 0
@@ -342,7 +360,11 @@ class IconsActivity : ComponentActivity() {
         val sig = jobSignature(j)
         if (sig == renderedJob && j is InstallJob.Downloading) {
             val v = installer?.variants()?.firstOrNull { it.key == j.key } ?: return
-            progressText?.text = getString(R.string.icons_downloading, getString(v.nameRes), size(j.done), size(j.total))
+            val now = android.os.SystemClock.uptimeMillis()
+            if (now - progressTextAt >= 1000) {
+                progressTextAt = now
+                progressText?.text = getString(R.string.icons_downloading, getString(v.nameRes), size(j.done), size(j.total))
+            }
             progressBar?.let { if (j.total > 0) { it.isIndeterminate = false; it.progress = (j.done * 1000 / j.total).toInt() } }
             return
         }
@@ -404,9 +426,10 @@ class IconsActivity : ComponentActivity() {
             return
         }
         if (!ins.hasSpace(asset)) { showBar(getString(R.string.icons_no_space, size(ins.spaceNeeded(asset)))); return }
-        val msg = getString(R.string.icons_confirm_text, size(asset.size)) + if (ins.isMetered()) "\n\n" + getString(R.string.icons_confirm_metered) else ""
+        val update = isInstalled(v.pkg)
+        val msg = getString(if (update) R.string.icons_confirm_update_text else R.string.icons_confirm_text, size(asset.size)) + if (ins.isMetered()) "\n\n" + getString(R.string.icons_confirm_metered) else ""
         ThemeKit.show(AlertDialog.Builder(this)
-            .setTitle(getString(R.string.icons_confirm_title, getString(v.nameRes)))
+            .setTitle(getString(if (update) R.string.icons_confirm_update_title else R.string.icons_confirm_title, getString(v.nameRes)))
             .setMessage(msg)
             .setPositiveButton(R.string.icons_confirm_ok) { _, _ ->
                 if (ins.canInstall()) { permissionOff = null; begin(v) } else explainPermission(v)
@@ -508,6 +531,7 @@ class IconsActivity : ComponentActivity() {
         bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             background = ThemeKit.rounded(t.colors.surface, ThemeKit.dp(this@IconsActivity, t.shapes.cardDp))
+                .apply { setStroke(dp(1f), t.colors.accent) } // set off from the cards it may lie over
             elevation = ThemeKit.dp(this@IconsActivity, t.effects.elevationDp)
             setPaddingRelative(dp(16f), dp(6f), dp(8f), dp(6f))
             minimumHeight = dp(48f)

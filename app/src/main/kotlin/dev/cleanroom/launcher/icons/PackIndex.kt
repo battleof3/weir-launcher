@@ -114,14 +114,14 @@ object PackIndex {
         return profile
     }
 
-    /** Rows of the given components (component -> rows in appfilter order), read from the index in one pass. */
-    fun scan(c: Context, pkg: String, want: Set<String>): Map<String, List<Pair<Byte, String>>> {
+    /** Rows of the given components (component -> rows in appfilter order), read from the index in one pass; null when it cannot be read. */
+    fun scan(c: Context, pkg: String, want: Set<String>): Map<String, List<Pair<Byte, String>>>? {
         val out = HashMap<String, MutableList<Pair<Byte, String>>>()
         if (want.isEmpty()) return out
         val t0 = SystemClock.elapsedRealtime()
         try {
             DataInputStream(BufferedInputStream(file(c, pkg).inputStream(), 1 shl 16)).use { i ->
-                if (i.readInt() != MAGIC || i.readInt() != FORMAT) return out
+                if (i.readInt() != MAGIC || i.readInt() != FORMAT) return null
                 i.readUTF(); i.readUTF()
                 val n = i.readInt()
                 repeat(n) {
@@ -129,12 +129,38 @@ object PackIndex {
                     if (comp in want) out.getOrPut(comp) { ArrayList(2) }.add(kind to name)
                 }
             }
-        } catch (e: Exception) { Log.w(TAG, "index scan failed: $e") }
+        } catch (e: Exception) { Log.w(TAG, "index scan failed: $e"); return null }
         Log.i(TAG, "scan of $pkg index for ${want.size} components: ${out.size} found, ${SystemClock.elapsedRealtime() - t0} ms")
         return out
     }
 
-    fun delete(c: Context, pkg: String) { file(c, pkg).delete() }
+    private fun selectionFile(c: Context, pkg: String) = File(dir(c), "$pkg.sel")
+
+    /**
+     * The rows of the installed apps as last looked up (an empty list: not in the pack), so a start does not go through the whole
+     * index again. Null when there is none for this version of the pack.
+     */
+    fun readSelection(c: Context, pkg: String, stamp: String): Map<String, List<Pair<Byte, String>>>? = try {
+        DataInputStream(BufferedInputStream(selectionFile(c, pkg).inputStream(), 1 shl 14)).use { i ->
+            if (i.readInt() != MAGIC || i.readInt() != FORMAT || i.readUTF() != stamp) return null
+            val out = HashMap<String, List<Pair<Byte, String>>>()
+            repeat(i.readInt()) { val comp = i.readUTF(); out[comp] = List(i.readByte().toInt()) { i.readByte() to i.readUTF() } }
+            out
+        }
+    } catch (e: Exception) { null }
+
+    fun writeSelection(c: Context, pkg: String, stamp: String, rows: Map<String, List<Pair<Byte, String>>>) {
+        try {
+            val tmp = File(dir(c), "$pkg.sel.tmp")
+            DataOutputStream(BufferedOutputStream(tmp.outputStream(), 1 shl 14)).use { o ->
+                o.writeInt(MAGIC); o.writeInt(FORMAT); o.writeUTF(stamp); o.writeInt(rows.size)
+                for ((comp, r) in rows) { o.writeUTF(comp); o.writeByte(r.size.coerceAtMost(100)); for ((k, n) in r.take(100)) { o.writeByte(k.toInt()); o.writeUTF(n) } }
+            }
+            tmp.renameTo(selectionFile(c, pkg))
+        } catch (e: Exception) { Log.w(TAG, "selection not saved: $e") }
+    }
+
+    fun delete(c: Context, pkg: String) { file(c, pkg).delete(); selectionFile(c, pkg).delete() }
 
     /**
      * B2/B4: judges a pack the family table does not know from a sample of its drawables, drawn small in a light and in a night

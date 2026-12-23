@@ -192,7 +192,7 @@ class IconPackManager(private val app: LauncherApp, private val scope: Coroutine
         _failed.value = null
         scope.launch(worker) {
             val v = PackIndex.version(app, pkg)
-            val prof = v?.let { PackIndex.storedProfile(app, pkg, it) ?: run { _preparing.value = pkg; PackIndex.read(app, pkg, it) } }
+            val prof = v?.takeIf { IconPacks.isAvailable(app, pkg) }?.let { PackIndex.storedProfile(app, pkg, it) ?: run { _preparing.value = pkg; PackIndex.read(app, pkg, it) } }
             withContext(kotlinx.coroutines.Dispatchers.Main) {
                 if (seq != chooseSeq) { done?.invoke(false); return@withContext }
                 if (v == null || prof == null) { _preparing.value = null; _failed.value = pkg; done?.invoke(false); return@withContext }

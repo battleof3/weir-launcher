@@ -57,6 +57,8 @@
     <string name="icons_suits">Suits this theme</string>
     <string name="icons_installed">Installed</string>
     <string name="icons_installed_version">Installed · version %1$s</string>
+    <string name="icons_turned_off">Installed, but turned off in the system settings</string>
+    <string name="icons_app_info">App info</string>
     <string name="icons_not_installed">Not installed</string>
     <string name="icons_store_updates">Updated by the store it came from</string>
     <string name="icons_update_available">Update available: %1$s</string>
@@ -75,7 +77,7 @@
     <string name="icons_verifying">Checking %1$s…</string>
     <string name="icons_installing">Installing %1$s…</string>
     <string name="icons_waiting">%1$s is waiting for you to confirm the install.</string>
-    <string name="icons_not_offered">The latest release has no file for this variant that can be checked.</string>
+    <string name="icons_not_offered">Not offered: this release has no file for it that can pass the safety check.</string>
     <string name="icons_safety_failed">The file failed a safety check and was deleted. Nothing was installed.</string>
     <string name="icons_install_failed">The install did not finish. Nothing was changed.</string>
     <string name="icons_install_declined">The install was canceled.</string>
@@ -83,11 +85,13 @@
     <string name="icons_busy">Another download is running</string>
     <string name="icons_confirm_title">Download %1$s?</string>
     <string name="icons_confirm_text">Download size: %1$s. The system then asks you to confirm the install.</string>
+    <string name="icons_confirm_update_title">Update %1$s?</string>
+    <string name="icons_confirm_update_text">Download size: %1$s. The system may ask you to confirm the update.</string>
     <string name="icons_confirm_metered">You are on a metered connection; this may count against your data plan.</string>
     <string name="icons_confirm_ok">Download</string>
     <string name="icons_no_space">Not enough free storage: about %1$s is needed.</string>
     <string name="icons_permission_title">Allow installing apps</string>
-    <string name="icons_permission_text">To install the icon pack, the launcher needs your permission to install apps. Only Arcticons from its official releases is ever installed.</string>
+    <string name="icons_permission_text">To install Arcticons for you, the launcher needs your permission to install apps.</string>
     <string name="icons_permission_open">Open settings</string>
     <string name="icons_permission_off">Installing apps is still off for the launcher.</string>
     <string name="icons_permission_allow">Allow</string>

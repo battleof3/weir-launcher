@@ -66,39 +66,42 @@ data class IconStyle(
 class PackIconSource(private val context: Context, private val components: () -> Collection<String>) {
     @Volatile var style: IconStyle = IconStyle.SYSTEM
         set(v) {
-            if (field.pack != v.pack || field.version != v.version) { rows.clear(); absent.clear() }
+            if (field.pack != v.pack || field.version != v.version) table = Table(v.pack, v.version)
             field = v
         }
 
-    private val rows = ConcurrentHashMap<String, List<Pair<Byte, String>>>()
-    private val absent = ConcurrentHashMap.newKeySet<String>()
-    private val scanLock = Object()
+    /** The rows looked up so far in one version of one pack (an empty list: the pack has none); a new pack starts a new table. */
+    private class Table(val pack: String?, val stamp: String) {
+        val rows = ConcurrentHashMap<String, List<Pair<Byte, String>>>()
+        var savedRead = false // under the table's lock
+    }
+    @Volatile private var table = Table(null, "")
 
     /** Key of one entry's cached bitmap file: the style's base key, plus the date for apps that have calendar icons. */
     fun entryKey(component: String): String = entryKey(component, style)
 
     private fun entryKey(component: String, s: IconStyle): String {
         if (s.pack == null) return ""
-        val r = rows[component]
+        val r = table.rows[component]
         return if (r != null && r.any { it.first == AppFilter.CALENDAR }) s.baseKey + ";day=" + s.day else s.baseKey
     }
 
-    /** The index rows of [component]; unknown components (of every installed app at once) are looked up in one pass. */
-    private fun rowsFor(pkg: String, component: String): List<Pair<Byte, String>>? {
-        rows[component]?.let { return it }
-        if (component in absent) return null
-        synchronized(scanLock) {
-            rows[component]?.let { return it }
-            if (component in absent) return null
+    /** The index rows of [component] (empty: none); unknown components (of every installed app at once) are looked up in one pass. */
+    private fun rowsFor(s: IconStyle, component: String): List<Pair<Byte, String>> {
+        val t = table; val pkg = t.pack
+        if (pkg == null || pkg != s.pack || t.stamp != s.version) return emptyList() // the style is changing: this icon is drawn again
+        t.rows[component]?.let { return it }
+        synchronized(t) {
+            if (!t.savedRead) { t.savedRead = true; PackIndex.readSelection(context, pkg, t.stamp)?.let { t.rows.putAll(it) } }
+            t.rows[component]?.let { return it }
             val want = HashSet<String>()
             want.add(component)
-            for (c in components()) if (!rows.containsKey(c) && c !in absent) want.add(c)
-            val found = PackIndex.scan(context, pkg, want)
-            if (style.pack != pkg) return null
-            rows.putAll(found)
-            for (c in want) if (!found.containsKey(c)) absent.add(c)
+            for (c in components()) if (!t.rows.containsKey(c)) want.add(c)
+            val found = PackIndex.scan(context, pkg, want) ?: return emptyList()
+            for (c in want) t.rows[c] = found[c] ?: emptyList()
+            PackIndex.writeSelection(context, pkg, t.stamp, HashMap(t.rows))
         }
-        return rows[component]
+        return t.rows[component] ?: emptyList()
     }
 
     // ---- the pack's resources, kept while icons are being drawn (E1)
@@ -134,8 +137,8 @@ class PackIconSource(private val context: Context, private val components: () ->
     fun render(e: AppEntry, info: LauncherActivityInfo?, user: UserHandle?, size: Int): Styled? {
         val s = style; val pkg = s.pack ?: return null
         var bmp: Bitmap? = null
-        val r = rowsFor(pkg, e.key.component)
-        if (r != null) {
+        val r = rowsFor(s, e.key.component)
+        if (r.isNotEmpty()) {
             val res = res(pkg, s)
             if (res != null) {
                 val id = resolve(res, pkg, r, s.day)
