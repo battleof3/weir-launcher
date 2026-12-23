@@ -194,12 +194,12 @@ class IconsActivity : ComponentActivity() {
         if (packs.unavailable.value && chosen.isNotEmpty()) content.addView(note(getString(R.string.icons_unavailable_note, packs.label(chosen))))
         val installed = packs.packs.value
         val current = if (packs.unavailable.value) "" else chosen
-        content.addView(choiceRow(getString(R.string.setting_icons_system), null, current.isEmpty()) { packs.choose(null) })
+        content.addView(choiceRow(getString(R.string.setting_icons_system), null, current.isEmpty()) { if (chosen.isNotEmpty()) packs.choose(null) }) // also lets go of a pack that is gone
         for (p in installed) {
             val v = Families.variant(p.pkg)
             val upd = v?.let { installer?.updateFor(it) }
             val sub = if (upd != null) getString(R.string.icons_update_available, listingVersion()) else null
-            content.addView(choiceRow(p.label, sub, current == p.pkg) { if (packs.preparing.value == null) packs.choose(p.pkg) })
+            content.addView(choiceRow(p.label, sub, current == p.pkg) { if (packs.preparing.value == null && current != p.pkg) packs.choose(p.pkg) })
         }
         if (installed.isEmpty()) content.addView(note(getString(R.string.icons_none_installed)))
         if (packs.hardToSee()) packs.clearNotice(IconNotice.Kind.HARD_TO_SEE) // seen here: no message later
@@ -502,7 +502,7 @@ class IconsActivity : ComponentActivity() {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPaddingRelative(dp(16f), dp(8f), dp(24f), dp(8f)); minimumHeight = dp(56f)
             background = ThemeKit.ripple(t.colors.ripple); isClickable = true
-            setOnClickListener { if (!checked) onClick() }
+            setOnClickListener { onClick() }
         }
         val rb = RadioButton(this).apply {
             isChecked = checked; isClickable = false; isFocusable = false

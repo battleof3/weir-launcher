@@ -257,7 +257,8 @@ class IconPackManager(private val app: LauncherApp, private val scope: Coroutine
         }
         // B4: the theme changed into the hard-to-see state: one message, the next time settings are opened.
         val hard = hardToSee()
-        if (hard && !lastHard && !fromChoice) addNotice(IconNotice(IconNotice.Kind.HARD_TO_SEE, label(s.pack)))
+        val firstStyle = _style.value == null // process start: the state is the one of the last run, not a change
+        if (hard && !lastHard && !fromChoice && !firstStyle) addNotice(IconNotice(IconNotice.Kind.HARD_TO_SEE, label(s.pack)))
         if (!hard && lastHard) clearNotice(IconNotice.Kind.HARD_TO_SEE) // the theme changed back before anyone saw it
         lastHard = hard
         val prev = _style.value
