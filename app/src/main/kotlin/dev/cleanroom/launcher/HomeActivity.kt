@@ -453,6 +453,20 @@ class HomeActivity : ComponentActivity(), SearchHost {
             itemAnimator = PreviewItemAnimator(slide = true)
             favItemAnimator = itemAnimator
             itemAnimator = null // the first fill must not fade its rows in a second time; restored once Home is revealed
+            // Task 008 A7: Glass's plates cost more to blend than Default's rows. While the favorites scroll, each row is
+            // painted once into a layer and only moved; the look is the same. Other themes draw their rows as before.
+            fun layerWhileScrolling(v: View) {
+                val on = scrollState != RecyclerView.SCROLL_STATE_IDLE && ThemeManager.current.look.plate != null
+                val type = if (on) View.LAYER_TYPE_HARDWARE else View.LAYER_TYPE_NONE
+                if (v.layerType != type) v.setLayerType(type, null)
+            }
+            addOnScrollListener(object : RecyclerView.OnScrollListener() {
+                override fun onScrollStateChanged(rv: RecyclerView, state: Int) { for (i in 0 until rv.childCount) layerWhileScrolling(rv.getChildAt(i)) }
+            })
+            addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
+                override fun onChildViewAttachedToWindow(v: View) = layerWhileScrolling(v)
+                override fun onChildViewDetachedFromWindow(v: View) {}
+            })
         }
         hint = TextView(this).apply {
             setText(R.string.favourites_hint)
