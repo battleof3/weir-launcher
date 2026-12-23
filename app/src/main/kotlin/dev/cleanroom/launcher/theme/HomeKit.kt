@@ -111,7 +111,8 @@ object HomeKit {
 
         private class Tile(val plate: Plate, val d: Float, val rad: Int, val pad: Int, val bitmap: android.graphics.Bitmap)
 
-        fun draw(c: Canvas, rect: RectF, rad: Float = radius) {
+        fun draw(c: Canvas, rect: RectF, rad: Float = radius, alpha: Int = 255) {
+            paint.alpha = alpha
             val rr = Math.round(rad).coerceAtLeast(1)
             val t = tile?.takeIf { it.rad == rr } ?: tileFor(rr).also { tile = it }
             val corner = t.pad + rr

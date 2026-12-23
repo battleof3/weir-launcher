@@ -376,11 +376,7 @@ class ScrubberView(context: Context) : View(context) {
             val x1 = edgeX(left) + (if (left) 1f else -1f) * (restOffset + half)
             plateRect.set(minOf(x0, x1), bandTop(left) - dp(6f), maxOf(x0, x1), bandBottom(left) + dp(6f))
             val a = (vis * (1f - ta) * 255).toInt()
-            if (a > 2) {
-                val save = c.saveLayerAlpha(plateRect.left - dp(8f), plateRect.top - dp(8f), plateRect.right + dp(8f), plateRect.bottom + dp(8f), a)
-                pp.draw(c, plateRect, minOf(pp.radius, plateRect.width() / 2f))
-                c.restoreToCount(save)
-            }
+            if (a > 2) pp.draw(c, plateRect, minOf(pp.radius, plateRect.width() / 2f), a)
         }
         if (items.size > 2) dev.cleanroom.launcher.Perf.once("stripDrawn")
         if (ta > 0f) dev.cleanroom.launcher.Perf.once("bulgeDrawn")
