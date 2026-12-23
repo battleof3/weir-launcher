@@ -67,6 +67,11 @@ themes of task 008 take both from `Themes.BASICS`, agreed before the two tasks w
 | Glass | dark | `#FFFFFF` |
 | Test theme (debug) | follows the system mode | dark `#FFB86B`, light `#FFC27A` (clearly unlike Default's) |
 
+The icon color is used as it is for every solid pixel of a tinted icon (transparency is kept), with the theme's `homeShadow`
+under it, because the icons sit over the wallpaper. Behind an uncovered app's monochrome icon it is also the faint wash (22 %)
+that fills the icon shape when the pack draws adaptive icons. The dark value decides the night flag a pack's resources are
+loaded with, so a theme that changes it (a variant for the system's mode) gets its icons drawn again.
+
 ## Variants and wallpaper colors
 
 A `ThemeSpec.resolve(dark, wallpaper)` gives the `Theme` for the system's light or dark mode and the wallpaper colors the

@@ -64,5 +64,21 @@ class ReleaseRulesTest {
         assertFalse(ReleaseRules.weeklyCheckDue(true, true, metered = false, connected = false, now = 10 * w, last = 0, intervalMs = w))
     }
 
+    @Test fun contentRanges() {
+        assertEquals(100L to 200L, ReleaseRules.contentRange("bytes 100-199/200"))
+        assertEquals(0L to -1L, ReleaseRules.contentRange("bytes 0-9/*"))
+        assertNull(ReleaseRules.contentRange(null)); assertNull(ReleaseRules.contentRange("bytes */200")); assertNull(ReleaseRules.contentRange("items 1-2/3"))
+    }
+
+    @Test fun theStandInIsOnTheLocalHostOnly() {
+        assertFalse(ReleaseRules.allowed("http://example.org:8766/x", "http://example.org:8766"))
+        assertTrue(ReleaseRules.allowed("http://localhost:8766/x", "http://localhost:8766"))
+    }
+
+    @Test fun versionsThatAreNotPlainNamesAreRefused() {
+        for (v in listOf("../x", "a/b", "", " ", "1 2", ".hidden", "x".repeat(41)))
+            assertNull(v, ReleaseRules.parse("""{"tag_name":"$v","assets":[]}""", listOf("normal"), null))
+    }
+
     @Test fun storageMargin() { assertEquals(3 * 20L * 1024 * 1024 + ReleaseRules.MARGIN_BYTES, ReleaseRules.spaceNeeded(20L * 1024 * 1024)) }
 }
