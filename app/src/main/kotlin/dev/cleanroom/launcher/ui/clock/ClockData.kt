@@ -99,7 +99,8 @@ class ClockData(private val context: Context, private val onChange: () -> Unit) 
         val level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1); val scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
         val status = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
         val pct = if (level < 0 || scale <= 0) -1 else Math.round(level * 100f / scale)
-        val ch = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
+        // Power is connected and the battery takes it (or is full); some devices keep reporting "charging" for a moment after unplugging.
+        val ch = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0 && (status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL)
         val changed = pct != batteryLevel || ch != charging
         batteryLevel = pct; charging = ch
         return changed

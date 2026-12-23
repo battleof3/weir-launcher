@@ -191,10 +191,12 @@ class OneLineClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody
     override val head: View = row
 
     init {
-        col.setPaddingRelative(s(28f), s(40f), s(24f), s(14f))
+        // Part of the room above and below belongs to the items, so the thin line is easier to hit.
+        col.setPaddingRelative(s(28f), s(28f), s(24f), s(2f))
         clickable(time) { act.openClock(it) }
         clickable(date) { act.openCalendar(it) }
         row.add(time, 26f); row.add(date, 17f); row.add(badge(), WeatherBadge.SMALL_TEMP_SP); row.add(alarm, 15f); row.add(battery, 15f)
+        for (i in 0 until row.childCount) row.getChildAt(i).setPadding(0, s(12f), 0, s(12f))
         col.addView(row, LinearLayout.LayoutParams(-1, -2))
     }
 
@@ -307,7 +309,8 @@ class DashboardClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBo
 
     init {
         col.setPaddingRelative(s(28f), s(52f), s(28f), s(20f))
-        val b = badge().apply { stack() }
+        // One stop per tile for screen readers and touch: the tile speaks and takes the tap, not the view in it.
+        val b = badge().apply { stack(); isClickable = false; isLongClickable = false; isFocusable = false }
         wxTile = Tile(c, 0, b).apply { visibility = View.GONE; clickable(this) { act.weatherTap(b) } }
         clickable(date) { act.openCalendar(it) }
         clickable(time) { act.openClock(it) }
@@ -318,6 +321,7 @@ class DashboardClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBo
         main.addView(date, LinearLayout.LayoutParams(0, -2, 1f))
         main.addView(time, LinearLayout.LayoutParams(-2, -2).apply { marginStart = s(12f) })
         head.addView(main, LinearLayout.LayoutParams(-1, -2))
+        for (t in allTiles) t.getChildAt(0).importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         for (t in allTiles) tiles.addView(t, LinearLayout.LayoutParams(0, -2, if (t === alarmTile) ALARM_WEIGHT else 1f))
         below.addView(tiles, LinearLayout.LayoutParams(-1, -2).apply { topMargin = s(14f) })
         col.addView(head, LinearLayout.LayoutParams(-1, -2))
@@ -350,6 +354,7 @@ class DashboardClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBo
     override fun setWeather(w: WeatherDisplay?) {
         super.setWeather(w)
         wxTile.visibility = if (w != null) View.VISIBLE else View.GONE
+        wxTile.contentDescription = w?.description
         val hl = w?.hiLo
         hiLo.visibility = if (hl != null) View.VISIBLE else View.GONE
         if (hl != null) hiLo.text = hl
@@ -372,6 +377,7 @@ class DashboardClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBo
     override fun setData(d: ClockData, loc: Locale, is24: Boolean): Boolean {
         var changed = bindChips(alarmTile.chip, batteryTile.chip, d, loc, is24)
         alarmTile.visibility = alarmTile.chip!!.visibility; batteryTile.visibility = batteryTile.chip!!.visibility
+        alarmTile.contentDescription = alarmTile.chip.contentDescription; batteryTile.contentDescription = batteryTile.chip.contentDescription
         fun tile(t: Tile, v: String?, desc: String?) {
             val vis = if (v != null) View.VISIBLE else View.GONE
             if (t.visibility != vis) { t.visibility = vis; changed = true }
