@@ -69,6 +69,9 @@ android {
 
 // Task 008 B3: the permissions of steps and screen time live in their own manifest overlays, added unless left out.
 androidComponents {
+    // Debug builds run straight from the APK (nothing is compiled ahead), so compressed code is unpacked at every process start and
+    // cold start grew with the code. Stored uncompressed it is mapped instead. Release builds are compiled at install and stay small.
+    onVariants(selector().withBuildType("debug")) { v -> v.packaging.dex.useLegacyPackaging.set(false) }
     onVariants { v ->
         if (!project.hasProperty("noSteps")) v.sources.manifests.addStaticManifestFile("src/steps/AndroidManifest.xml")
         if (!project.hasProperty("noScreenTime")) v.sources.manifests.addStaticManifestFile("src/screentime/AndroidManifest.xml")

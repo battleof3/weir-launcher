@@ -25,6 +25,7 @@ Requirements: JDK 21, the Android SDK with platform `android-36` and build-tools
 2. Build: `./gradlew assembleDebug` (or `gradle assembleDebug` with a local Gradle 8.14.3) (the APK is `app/build/outputs/apk/debug/app-debug.apk`).
    After one online run the build also works offline: `./gradlew --offline assembleDebug`.
 3. Unit tests: `./gradlew test`. Lint: `./gradlew lint`.
+   Debug builds store their code uncompressed (about 11 MB): they run straight from the APK, and unpacking it at every start would slow cold start. Release builds are unaffected.
 4. Release build: `./gradlew assembleRelease`. Release builds always talk to the real weather services;
    only debug builds can be pointed at the local stand-in (see "Test helpers" below).
 
