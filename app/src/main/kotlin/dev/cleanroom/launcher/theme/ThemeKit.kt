@@ -33,6 +33,9 @@ object ThemeKit {
     /** The typeface of [f] (cached). Platform families only for now; bundled fonts (B5) load through [Context]. */
     fun typeface(c: Context?, f: FontSpec): Typeface = synchronized(faces) {
         faces.getOrPut(f) {
+            // Task 008 A1: a bundled variable font, drawn at the spec's weight through its weight axis. Loaded only when a theme
+            // that uses it is shown (Default never reaches this). Missing characters fall back to the platform font.
+            if (f.asset != null && c != null) bundled(c, f)?.let { return@getOrPut it }
             val base = if (f.bundledRes != 0 && c != null) (try { c.resources.getFont(f.bundledRes) } catch (_: Exception) { null }) else null
             val fam = base ?: Typeface.create(f.family, Typeface.NORMAL)
             when {
@@ -47,6 +50,13 @@ object ThemeKit {
             }
         }
     }
+
+    private fun bundled(c: Context, f: FontSpec): Typeface? = try {
+        Typeface.Builder(c.applicationContext.assets, f.asset!!)
+            .setFontVariationSettings("'wght' ${f.weight}")
+            .setWeight(f.weight).setItalic(f.italic)
+            .build()
+    } catch (_: Exception) { null }
 
     fun dp(c: Context, v: Float) = v * c.resources.displayMetrics.density
 
@@ -168,7 +178,7 @@ object ThemeKit {
         val blur = t.effects.blurDp > 0f && Build.VERSION.SDK_INT >= 31 &&
             (c.getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled == true)
         val bg = if (t.effects.translucent && blur) t.colors.sheet else t.colors.sheetSolid
-        w.setBackgroundDrawable(android.graphics.drawable.InsetDrawable(rounded(bg, dp(c, t.shapes.sheetDp)), dp(c, 16f).toInt()))
+        w.setBackgroundDrawable(android.graphics.drawable.InsetDrawable(HomeKit.surface(c, t, bg, dp(c, t.shapes.sheetDp)), dp(c, 16f).toInt()))
         if (blur && Build.VERSION.SDK_INT >= 31) {
             w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
             w.attributes = w.attributes.apply { blurBehindRadius = dp(c, t.effects.blurDp).toInt() }
@@ -236,5 +246,5 @@ val theme: Theme get() = ThemeManager.current
 fun Theme.sheetBackground(c: Context, topOnly: Boolean = true): Drawable {
     val r = ThemeKit.dp(c, shapes.sheetDp)
     val col = ThemeKit.sheetColor(this)
-    return if (topOnly) ThemeKit.topRounded(col, r) else ThemeKit.rounded(col, r)
+    return HomeKit.surface(c, this, col, r, topOnly) // task 008: with the theme's edge (none in Default)
 }

@@ -225,7 +225,7 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
 
     /** The themed message bar at the bottom of the screen (replaces system toasts). */
     fun messageBar(): TextView = text(t.type.secondarySp, t.colors.textPrimary).apply {
-        background = ThemeKit.rounded(t.colors.surface, ThemeKit.dp(a, t.shapes.cardDp))
+        background = dev.cleanroom.launcher.theme.HomeKit.surface(a, t, t.colors.surface, ThemeKit.dp(a, t.shapes.cardDp))
         elevation = ThemeKit.dp(a, t.effects.elevationDp)
         setPaddingRelative(dp(16f), dp(12f), dp(16f), dp(12f))
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE

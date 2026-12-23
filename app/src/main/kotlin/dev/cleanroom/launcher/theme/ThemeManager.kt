@@ -34,7 +34,7 @@ class ThemeManager(private val app: Context, scope: CoroutineScope, settings: St
     private val main = Handler(Looper.getMainLooper())
 
     init {
-        scope.launch { settings.filterNotNull().collect { s -> setSpec(Themes.byId(s.themeId, BuildConfig.DEBUG)) } }
+        scope.launch { settings.filterNotNull().collect { s -> setSpec(Themes.byId(s.themeId, BuildConfig.DEBUG), Accents.byId(s.accentId)?.color) } }
         app.registerComponentCallbacks(object : ComponentCallbacks {
             override fun onConfigurationChanged(c: Configuration) {
                 val d = isDark(c)
@@ -44,15 +44,17 @@ class ThemeManager(private val app: Context, scope: CoroutineScope, settings: St
         })
     }
 
-    private fun setSpec(s: ThemeSpec) {
-        if (s === spec && _theme.value.id == s.id) return
-        spec = s
+    private var accent: Int? = null
+
+    private fun setSpec(s: ThemeSpec, a: Int?) {
+        if (s === spec && a == accent && _theme.value.id == s.id) return
+        spec = s; accent = a
         updateWallpaperListening()
         resolve()
     }
 
     private fun resolve() {
-        val t = spec.resolve(dark, if (spec.usesWallpaper) wallpaper else null)
+        val t = spec.resolve(dark, if (spec.usesWallpaper) wallpaper else null, accent)
         current = t
         _theme.value = t
     }

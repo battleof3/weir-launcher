@@ -114,7 +114,7 @@ class MediaCard(context: Context) : LinearLayout(context) {
     /** Task 007 B: the card, its texts, artwork corners and buttons follow the theme (live). */
     fun applyTheme(t: Theme) {
         radiusDp = t.shapes.artDp
-        background = ThemeKit.rounded(t.colors.card, context.dp(t.shapes.mediaDp) * (cardH / context.dp(70f)).coerceAtMost(1.3f))
+        background = dev.cleanroom.launcher.theme.HomeKit.surface(context, t, t.colors.card, context.dp(t.shapes.mediaDp) * (cardH / context.dp(70f)).coerceAtMost(1.3f))
         elevation = t.effects.elevationDp / 2f
         foreground = ThemeKit.ripple(t.colors.ripple, dp(t.shapes.mediaDp))
         title.setTextColor(t.colors.textPrimary); title.typeface = ThemeKit.typeface(context, t.type.bold)

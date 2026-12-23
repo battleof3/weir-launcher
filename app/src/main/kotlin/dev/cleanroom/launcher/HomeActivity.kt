@@ -364,7 +364,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     }
 
     private fun styleNotifHint(t: dev.cleanroom.launcher.theme.Theme) {
-        notifHint.background = ThemeKit.rounded(t.colors.hintCard, dp(t.shapes.hintDp))
+        notifHint.background = dev.cleanroom.launcher.theme.HomeKit.surface(this, t, t.colors.hintCard, dp(t.shapes.hintDp))
         notifHintText.setTextColor(t.colors.textPrimary); notifHintText.typeface = ThemeKit.typeface(this, t.type.body)
         notifHintOn.setTextColor(t.colors.accent); notifHintOn.typeface = ThemeKit.typeface(this, t.type.medium)
         notifHintOff.setTextColor(t.colors.textPrimary); notifHintOff.typeface = ThemeKit.typeface(this, t.type.medium)
@@ -380,7 +380,12 @@ class HomeActivity : ComponentActivity(), SearchHost {
         styleNotifHint(t)
         topScrim.background = topFade(t)
         homeScrim.applyTheme(t)
-        listLayer.setBackgroundColor(t.colors.scrimList)
+        // Task 008 A4/A6: Pure black and Paper cover the wallpaper (the root draws the cover behind every layer, so no
+        // transition shows the wallpaper); the list layer gets the cover too, other themes keep the list's scrim.
+        root.background = dev.cleanroom.launcher.theme.HomeKit.cover(this, t)
+        listLayer.background = dev.cleanroom.launcher.theme.HomeKit.layer(this, t, t.colors.scrimList)
+        updateVeil()
+        updateBarAppearance()
         listSkeleton.applyTheme(t)
         scrubber.applyTheme(t)
         topArea.applyTheme(t)
@@ -798,10 +803,26 @@ class HomeActivity : ComponentActivity(), SearchHost {
     /** Dark status-bar icons when the wallpaper asks for dark text and Home itself is showing. */
     private fun updateBarAppearance() {
         // Home's labels are white, so the veil behind them darkens the top and the status-bar icons stay light on every wallpaper.
-        val light = false
+        // Task 008: a light theme (Daylight, Paper) has dark text and a light veil or cover: the icons are dark there.
+        val light = !ThemeManager.current.dark
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = light
         // White icons need a soft darkening behind them unless the wallpaper is known to be dark at the top (DECISIONS r2 #1).
         if (::topScrim.isInitialized) topScrim.visibility = if (mode == Mode.HOME && !listShown && !reorderShown) View.VISIBLE else View.GONE
+    }
+
+    private var wpDarkText = false
+    private var wpColors: List<Int>? = null
+
+    /** The veil's strength from the wallpaper's colours and the theme (task 008 A1: light themes lay a light veil; covered Homes none). */
+    private fun updateVeil() {
+        if (!::homeScrim.isInitialized) return
+        val cols = wpColors
+        val t = ThemeManager.current
+        // Default's rule, unchanged: no colours reported keeps the veil at its lightest.
+        if (cols == null && t.look.veilOnDark < 0 && t.look.cover == null) { homeScrim.strength = WallpaperTone.SCRIM_MIN; return }
+        homeScrim.strength = dev.cleanroom.launcher.theme.HomeKit.veilAlpha(t, wpDarkText, cols) {
+            WallpaperTone.scrimAlpha(wpDarkText, cols?.getOrNull(0), cols?.getOrNull(1), cols?.getOrNull(2))
+        }
     }
 
     private fun initWallpaperHint() {
@@ -810,7 +831,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
         fun read(c: android.app.WallpaperColors?) {
             val darkText = c != null && Build.VERSION.SDK_INT >= 31 && c.colorHints and android.app.WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0
             wallpaperLight = c != null && WallpaperTone.isLight(darkText, c.primaryColor.toArgb(), c.secondaryColor?.toArgb(), c.tertiaryColor?.toArgb())
-            if (c != null) homeScrim.strength = WallpaperTone.scrimAlpha(darkText, c.primaryColor.toArgb(), c.secondaryColor?.toArgb(), c.tertiaryColor?.toArgb())
+            wpDarkText = darkText
+            wpColors = c?.let { listOfNotNull(it.primaryColor.toArgb(), it.secondaryColor?.toArgb(), it.tertiaryColor?.toArgb()) }
+            updateVeil()
             updateBarAppearance()
         }
         try {

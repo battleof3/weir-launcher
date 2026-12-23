@@ -22,6 +22,8 @@ data class Theme(
     val type: Typography,
     val shapes: Shapes,
     val effects: Effects,
+    /** Task 008: the extra values the six themes use (covering the wallpaper, plates, edges, clock details). Default: none. */
+    val look: Look = Look(),
 )
 
 /** Colours. Names say where a colour is used; docs/THEMES.md lists each one with the surfaces that read it. */
@@ -148,6 +150,8 @@ data class FontSpec(
     val italic: Boolean = false,
     /** A font bundled with the app (res/font), 0 = none. Task 007 B5: none are bundled yet; fonts are never downloaded. */
     val bundledRes: Int = 0,
+    /** Task 008 A1: a font bundled with the app as an asset (path under assets/), drawn at [weight] through its weight axis. */
+    val asset: String? = null,
 )
 
 /** Fonts and text sizes (sp at size factor 1; surfaces multiply by the size step where they did before). */
@@ -232,4 +236,82 @@ class ThemeSpec(
     val followsDarkMode: Boolean,
     val usesWallpaper: Boolean,
     val resolve: (dark: Boolean, wallpaper: WallpaperTones?) -> Theme,
+    /** Task 008 A8: how the theme treats the accent colour setting. */
+    val accentRule: AccentRule = AccentRule.NOT_OFFERED,
+    /** Task 008 A8: resolves with a chosen accent colour (themes with [AccentRule.FOLLOWS]); null = [resolve]. */
+    val resolveAccent: ((dark: Boolean, wallpaper: WallpaperTones?, accent: Int?) -> Theme)? = null,
+) {
+    /** The theme with [accent] (a colour of the accent setting's palette, or null for the theme's own). */
+    fun resolve(dark: Boolean, wallpaper: WallpaperTones?, accent: Int?): Theme =
+        if (accent != null && accentRule == AccentRule.FOLLOWS && resolveAccent != null) resolveAccent.invoke(dark, wallpaper, accent) else resolve(dark, wallpaper)
+}
+
+/**
+ * Task 008 A8: FOLLOWS the accent setting (Daylight, Night, Pure black, Glass); IGNORES it and says so in the setting (Paper:
+ * the ink; Wallpaper tint: from the wallpaper); NOT_OFFERED: Default (and the debug test theme) keep their accent in this task.
+ */
+enum class AccentRule { FOLLOWS, IGNORES, NOT_OFFERED }
+
+/**
+ * Task 008: what the six themes add to the engine. Every field's default is the look Default had before, so Default and the
+ * test theme are unchanged. docs/THEMES.md lists each field with the surfaces that read it.
+ */
+data class Look(
+    /** Covers the wallpaper on Home, in the app list and in search with this opaque colour (Pure black, Paper); null = the wallpaper shows. */
+    val cover: Int? = null,
+    /** Small dots drawn on [cover] (Paper's ink dots), 0 = none, every [coverDotStepDp] dp, [coverDotDp] in diameter. */
+    val coverDot: Int = 0,
+    val coverDotStepDp: Float = 18f,
+    val coverDotDp: Float = 1.6f,
+    /**
+     * Strength (alpha 0-255) of the veil ([Palette.homeVeil]) behind Home's top area and favourites, as the wallpaper's brightest
+     * main colour goes from dark to light. Default: 0x40 to 0x8C (WallpaperTone.scrimAlpha). A light theme (dark text) gives a
+     * stronger veil on dark wallpapers ([veilOnDark] = alpha on the darkest wallpaper, [veilOnLight] on the lightest).
+     */
+    val veilOnDark: Int = -1,
+    val veilOnLight: Int = -1,
+    /** Edge of sheets, cards, the panel's cards and the dot button: colour (0 = none) and width in dp. */
+    val edge: Int = 0,
+    val edgeDp: Float = 0f,
+    /** Font of row labels (favourites, app list, search results); null = [Typography.body]. */
+    val label: FontSpec? = null,
+    /** Colour of the time in a favourite's preview; null = [Palette.homeTextSecondary]. */
+    val previewTime: Int? = null,
+    /** The preview's time in [Typography.bold] (Wallpaper tint). */
+    val previewTimeBold: Boolean = false,
+    /** Colour of unread marks (the dot beside a row's label); null = [Palette.homeAccent]. */
+    val unreadMark: Int? = null,
+    /** Unread marks get a ring in this colour (Wallpaper tint), 0 = none. */
+    val unreadRing: Int = 0,
+    /** Letter spacing of the time (em) and of the date; [dateUpper]: the date in capitals (Pure black). */
+    val clockTracking: Float = 0f,
+    val dateTracking: Float = 0f,
+    val dateUpper: Boolean = false,
+    /** The weekday in the date is drawn in [Typography.bold] (Paper). */
+    val dateWeekdayBold: Boolean = false,
+    /** The time's separator (colon) in the accent (Pure black, Wallpaper tint; the Big layout always does). */
+    val colonAccent: Boolean = false,
+    /** A short bar in [Palette.homeText] under the date in the Standard and Big layouts (Paper). */
+    val dateBar: Boolean = false,
+    /** Glass: a translucent plate behind each favourite row, the strip and the dot button; null = none. */
+    val plate: Plate? = null,
+    /** The dot button's mark: an accent ring inside the disc's edge (Pure black), a small accent dot (Daylight), a soft glow (Night). */
+    val dotMark: DotMark = DotMark.NONE,
+    /** A light halo under dark text over the wallpaper (light themes): radius in dp of the label shadow; 0 = the usual shadow. */
+    val haloDp: Float = 0f,
+)
+
+enum class DotMark { NONE, ACCENT_DOT, GLOW, ACCENT_RING }
+
+/**
+ * Task 008 A7: Glass plates. An app cannot blur the wallpaper behind part of its window, so plates are always the solid,
+ * see-through fallback of 11 §B1: [fill] keeps white text at 4.5:1 over any wallpaper (checked by ThemeContrastTest).
+ */
+data class Plate(
+    val fill: Int,
+    val edge: Int,
+    val highlight: Int,
+    val shadow: Int,
+    val radiusDp: Float,
+    val gapDp: Float,
 )

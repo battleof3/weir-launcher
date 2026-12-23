@@ -128,7 +128,8 @@ class ScrubberView(context: Context) : View(context) {
     fun applyTheme(t: Theme) {
         th = t
         regular = ThemeKit.typeface(context, t.type.body); bold = ThemeKit.typeface(context, t.type.bold)
-        paint.setShadowLayer(context.dp(3f), 0f, context.dp(1f), t.colors.homeShadow)
+        paint.setShadowLayer(context.dp(if (t.look.haloDp > 0f) t.look.haloDp else 3f), 0f, context.dp(1f), t.colors.homeShadow)
+        platePainter = t.look.plate?.let { dev.cleanroom.launcher.theme.HomeKit.PlatePainter(context, it) }
         bubblePaint.color = t.colors.homeAccent; bubblePaint.setShadowLayer(context.dp(6f), 0f, context.dp(2f), t.colors.bubbleShadow)
         bubbleText.color = t.colors.bubbleText; bubbleText.typeface = bold
         invalidate()
@@ -362,8 +363,24 @@ class ScrubberView(context: Context) : View(context) {
     }
 
     /** Draws the strip on one edge. [ta]: how far the magnification has grown; [vis]: opacity of the glyphs. */
+    /** Task 008 A7: Glass's plate behind the strip at rest (it fades with the letters). */
+    private var platePainter: dev.cleanroom.launcher.theme.HomeKit.PlatePainter? = null
+    private val plateRect = android.graphics.RectF()
+
     private fun drawStrip(c: Canvas, left: Boolean, ta: Float, fingerY: Float, vis: Float) {
         if (vis <= 0.01f) return
+        platePainter?.let { pp ->
+            val half = restSizePx * 1.25f
+            val x0 = edgeX(left) + (if (left) 1f else -1f) * (restOffset - half)
+            val x1 = edgeX(left) + (if (left) 1f else -1f) * (restOffset + half)
+            plateRect.set(minOf(x0, x1), bandTop(left) - dp(6f), maxOf(x0, x1), bandBottom(left) + dp(6f))
+            val a = (vis * (1f - ta) * 255).toInt()
+            if (a > 2) {
+                val save = c.saveLayerAlpha(plateRect.left - dp(8f), plateRect.top - dp(8f), plateRect.right + dp(8f), plateRect.bottom + dp(8f), a)
+                pp.draw(c, plateRect, minOf(pp.radius, plateRect.width() / 2f))
+                c.restoreToCount(save)
+            }
+        }
         if (items.size > 2) dev.cleanroom.launcher.Perf.once("stripDrawn")
         if (ta > 0f) dev.cleanroom.launcher.Perf.once("bulgeDrawn")
         val n = items.size

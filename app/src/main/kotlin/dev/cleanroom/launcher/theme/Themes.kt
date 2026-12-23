@@ -90,7 +90,7 @@ object Themes {
     private val defaultTheme = Theme(DEFAULT_ID, true, defaultPalette, defaultType, defaultShapes,
         Effects(translucent = false, blurDp = 0f, elevationDp = 8f))
 
-    val DEFAULT = ThemeSpec(DEFAULT_ID, R.string.theme_default, debugOnly = false, followsDarkMode = false, usesWallpaper = false) { _, _ -> defaultTheme }
+    val DEFAULT = ThemeSpec(DEFAULT_ID, R.string.theme_default, debugOnly = false, followsDarkMode = false, usesWallpaper = false, resolve = { _, _ -> defaultTheme })
 
     // ------------------------------------------------------------------ Test theme (debug builds): different in every value
 
@@ -286,27 +286,24 @@ object Themes {
     /** Wallpaper tint's text (and icon color): a very light tint of [hue] (degrees). Task 008 may refine the tone. */
     fun wallpaperTintText(hue: Float): Int = Contrast.hsl(hue, 0.45f, 0.92f)
 
-    /**
-     * Placeholder for one of the six until task 008 draws it: Default's look with the agreed dark value and icon color, so
-     * task 010 can test light and dark themes. Debug builds only. Task 008 replaces each with its real theme function.
-     */
-    private fun placeholder(id: String, nameRes: Int, usesWallpaper: Boolean = false): ThemeSpec {
-        val b = BASICS.getValue(id)
-        val t = defaultTheme.copy(id = id, dark = b.dark, colors = defaultPalette.copy(iconColor = b.iconColor))
-        return ThemeSpec(id, nameRes, debugOnly = true, followsDarkMode = false, usesWallpaper = usesWallpaper) { _, _ -> t }
-    }
-
-    val DAYLIGHT = placeholder(DAYLIGHT_ID, R.string.theme_daylight)
-    val NIGHT = placeholder(NIGHT_ID, R.string.theme_night)
-    val PURE_BLACK = placeholder(PURE_BLACK_ID, R.string.theme_pure_black)
-    val WALLPAPER_TINT = placeholder(WALLPAPER_TINT_ID, R.string.theme_wallpaper_tint, usesWallpaper = true)
-    val PAPER = placeholder(PAPER_ID, R.string.theme_paper)
-    val GLASS = placeholder(GLASS_ID, R.string.theme_glass)
+    // Task 008: the six themes (ThemesNew.kt). None follows the system's dark mode; Wallpaper tint follows the wallpaper.
+    val DAYLIGHT = ThemeSpec(DAYLIGHT_ID, R.string.theme_daylight, debugOnly = false, followsDarkMode = false, usesWallpaper = false,
+        { _, _ -> ThemeLooks.daylight(null) }, AccentRule.FOLLOWS) { _, _, a -> ThemeLooks.daylight(a) }
+    val NIGHT = ThemeSpec(NIGHT_ID, R.string.theme_night, debugOnly = false, followsDarkMode = false, usesWallpaper = false,
+        { _, _ -> ThemeLooks.night(null) }, AccentRule.FOLLOWS) { _, _, a -> ThemeLooks.night(a) }
+    val PURE_BLACK = ThemeSpec(PURE_BLACK_ID, R.string.theme_pure_black, debugOnly = false, followsDarkMode = false, usesWallpaper = false,
+        { _, _ -> ThemeLooks.pureBlack(null) }, AccentRule.FOLLOWS) { _, _, a -> ThemeLooks.pureBlack(a) }
+    val WALLPAPER_TINT = ThemeSpec(WALLPAPER_TINT_ID, R.string.theme_wallpaper_tint, debugOnly = false, followsDarkMode = false, usesWallpaper = true,
+        { _, wp -> ThemeLooks.wallpaperTint(wp) }, AccentRule.IGNORES)
+    val PAPER = ThemeSpec(PAPER_ID, R.string.theme_paper, debugOnly = false, followsDarkMode = false, usesWallpaper = false,
+        { _, _ -> ThemeLooks.paper() }, AccentRule.IGNORES)
+    val GLASS = ThemeSpec(GLASS_ID, R.string.theme_glass, debugOnly = false, followsDarkMode = false, usesWallpaper = false,
+        { _, _ -> ThemeLooks.glass(null) }, AccentRule.FOLLOWS) { _, _, a -> ThemeLooks.glass(a) }
 
     /** Every built-in theme (also the debug-only ones; [offered] filters by build type). */
     val ALL = listOf(DEFAULT, DAYLIGHT, NIGHT, PURE_BLACK, WALLPAPER_TINT, PAPER, GLASS, TEST)
 
-    /** The themes settings offers in this build (release: Default only, 007 B3). */
+    /** The themes settings offers in this build (release: Default and the six of task 008; debug adds the test theme). */
     fun offered(debug: Boolean) = ALL.filter { debug || !it.debugOnly }
 
     /** The spec for a stored id; unknown ids and debug-only themes in a release build fall back to Default. */

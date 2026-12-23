@@ -119,7 +119,7 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
 
     /** Task 007 B: scrim, field, clear control and menu icon follow the theme (live); the result rows re-read it when re-bound. */
     fun applyTheme(t: Theme) {
-        setBackgroundColor(t.colors.scrimPanel)
+        background = dev.cleanroom.launcher.theme.HomeKit.layer(context, t, t.colors.scrimPanel) // task 008: covered in Pure black and Paper
         field.setHintTextColor(t.colors.textSecondary)
         field.setTextColor(t.colors.textPrimary)
         field.typeface = ThemeKit.typeface(context, t.type.body)

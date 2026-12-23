@@ -29,13 +29,15 @@ fun roundForPrivacy(v: Double): Double = Math.round(v * 10.0) / 10.0
 /** Open-Meteo: forecast (primary source) and geocoding (place search). Only the parameters each request needs. */
 class OpenMeteo(private val ep: () -> WeatherEndpoints) {
 
-    fun forecastUrl(lat: Double, lon: Double) =
-        "${ep().openMeteo}/v1/forecast?latitude=${coord(lat, 4)}&longitude=${coord(lon, 4)}&current=temperature_2m,weather_code,is_day"
+    /** [daily]: also today's high and low (task 008 B, only while the Dashboard clock layout is chosen). */
+    fun forecastUrl(lat: Double, lon: Double, daily: Boolean = false) =
+        "${ep().openMeteo}/v1/forecast?latitude=${coord(lat, 4)}&longitude=${coord(lon, 4)}&current=temperature_2m,weather_code,is_day" +
+            (if (daily) "&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto" else "")
 
     @Throws(IOException::class)
-    fun forecast(lat: Double, lon: Double, now: Long, manual: Boolean = false): WeatherObs? {
-        val r = if (manual) Http.get(Http.Purpose.FORECAST, forecastUrl(lat, lon), connectMs = Http.MANUAL_TIMEOUT_MS / 3, readMs = Http.MANUAL_TIMEOUT_MS * 2 / 3)
-            else Http.get(Http.Purpose.FORECAST, forecastUrl(lat, lon))
+    fun forecast(lat: Double, lon: Double, now: Long, manual: Boolean = false, daily: Boolean = false): WeatherObs? {
+        val r = if (manual) Http.get(Http.Purpose.FORECAST, forecastUrl(lat, lon, daily), connectMs = Http.MANUAL_TIMEOUT_MS / 3, readMs = Http.MANUAL_TIMEOUT_MS * 2 / 3)
+            else Http.get(Http.Purpose.FORECAST, forecastUrl(lat, lon, daily))
         if (r.code != 200) throw IOException("open-meteo ${r.code}")
         return parseForecast(r.body, now)
     }
@@ -57,13 +59,19 @@ class OpenMeteo(private val ep: () -> WeatherEndpoints) {
         fun parseForecast(body: String, now: Long): WeatherObs? = try {
             val c = JSONObject(body).optJSONObject("current")
             if (c == null || !c.has("temperature_2m") || c.isNull("temperature_2m")) null
-            else WeatherObs(
-                tempC = c.getDouble("temperature_2m"),
-                condition = WeatherCondition.fromWmo(c.optInt("weather_code", -1)),
-                isDay = c.optInt("is_day", 1) == 1,
-                fetchedAt = now,
-                source = WeatherSource.OPEN_METEO,
-            )
+            else {
+                // Task 008 B: {"daily":{"temperature_2m_max":[14.1],"temperature_2m_min":[5.2]}} when asked for.
+                val d = JSONObject(body).optJSONObject("daily")
+                fun first(k: String) = d?.optJSONArray(k)?.takeIf { it.length() > 0 && !it.isNull(0) }?.optDouble(0)?.takeIf { !it.isNaN() }
+                WeatherObs(
+                    tempC = c.getDouble("temperature_2m"),
+                    condition = WeatherCondition.fromWmo(c.optInt("weather_code", -1)),
+                    isDay = c.optInt("is_day", 1) == 1,
+                    fetchedAt = now,
+                    source = WeatherSource.OPEN_METEO,
+                    hiC = first("temperature_2m_max"), loC = first("temperature_2m_min"),
+                )
+            }
         } catch (e: Exception) { null }
 
         /** `{"results":[{"name":..,"latitude":..,"longitude":..,"admin1":..,"country":..}]}`; no "results" = no match. */

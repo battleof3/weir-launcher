@@ -312,7 +312,8 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
 
     /** Runs on Dispatchers.IO: the primary, then at most one request to the fallback. Never throws. */
     private fun fetch(lat: Double, lon: Double, now: Long, cache: MetNo.Cache?, primaryOnly: Boolean = false): Outcome? {
-        try { openMeteo.forecast(lat, lon, now, primaryOnly)?.let { return Outcome(it, null) } }
+        val daily = s?.clockLayout == dev.cleanroom.launcher.data.ClockLayout.DASHBOARD && s?.topContent?.hasClock == true
+        try { openMeteo.forecast(lat, lon, now, primaryOnly, daily)?.let { return Outcome(it, null) } }
         catch (e: Exception) { dbg("open-meteo failed: ${e.message}") }
         if (primaryOnly) { dbg("manual: no fallback for a manual refresh"); return null }
         if (!Identity.fallbackAllowed(BuildConfig.PROJECT_URL, BuildConfig.DEBUG, DebugKnobs.endpoints().metNo != WeatherEndpoints.REAL.metNo)) {
@@ -340,7 +341,10 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
         var desc = app.getString(if (f) R.string.wx_desc_f else R.string.wx_desc_c, WeatherFormat.number(o.tempC, f, locale), cond)
         val faded = shown == WeatherSchedule.Shown.FADED
         if (faded) desc += ", " + app.getString(R.string.wx_stale)
-        _display.value = WeatherDisplay(text, o.condition, o.isDay, faded, desc)
+        // Task 008 B: today's high and low for the Dashboard layout, where the source gave them for today.
+        val hiLo = if (o.hiC != null && o.loC != null && sameDay(o.fetchedAt, System.currentTimeMillis()))
+            app.getString(R.string.clock_hi_lo, WeatherFormat.text(o.hiC, f, locale), WeatherFormat.text(o.loC, f, locale)) else null
+        _display.value = WeatherDisplay(text, o.condition, o.isDay, faded, desc, hiLo)
     }
 
     private fun platformUnit(): String? = try { androidx.core.text.util.LocalePreferences.getTemperatureUnit() } catch (e: Throwable) { null }
@@ -398,10 +402,17 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
         const val LOCATION_REUSE_MS = 5 * 60_000L
 
         private fun obsTo(o: WeatherObs) = JSONObject().put("t", o.tempC).put("c", o.condition.name).put("d", o.isDay).put("at", o.fetchedAt).put("src", o.source.name)
+            .apply { o.hiC?.let { put("hi", it) }; o.loC?.let { put("lo", it) } }
         private fun obsFrom(j: JSONObject) = WeatherObs(
             j.getDouble("t"), runCatching { WeatherCondition.valueOf(j.getString("c")) }.getOrDefault(WeatherCondition.UNKNOWN),
             j.optBoolean("d", true), j.getLong("at"), runCatching { WeatherSource.valueOf(j.getString("src")) }.getOrDefault(WeatherSource.OPEN_METEO),
+            if (j.has("hi")) j.optDouble("hi") else null, if (j.has("lo")) j.optDouble("lo") else null,
         )
+
+        private fun sameDay(a: Long, b: Long): Boolean {
+            val ca = java.util.Calendar.getInstance().apply { timeInMillis = a }; val cb = java.util.Calendar.getInstance().apply { timeInMillis = b }
+            return ca.get(java.util.Calendar.YEAR) == cb.get(java.util.Calendar.YEAR) && ca.get(java.util.Calendar.DAY_OF_YEAR) == cb.get(java.util.Calendar.DAY_OF_YEAR)
+        }
 
         private fun toJson(d: Stored): JSONObject {
             val j = JSONObject().put("last", d.lastAttempt).put("manual", d.lastManual).put("key", d.key)

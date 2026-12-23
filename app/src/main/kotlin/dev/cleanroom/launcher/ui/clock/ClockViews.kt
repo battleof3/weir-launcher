@@ -1,0 +1,301 @@
+package dev.cleanroom.launcher.ui.clock
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.graphics.drawable.Drawable
+import android.os.Build
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.format.DateFormat
+import android.text.style.ForegroundColorSpan
+import android.text.style.MetricAffectingSpan
+import android.text.style.RelativeSizeSpan
+import android.text.TextPaint
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import dev.cleanroom.launcher.R
+import dev.cleanroom.launcher.theme.Contrast
+import dev.cleanroom.launcher.theme.HomeKit
+import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.ThemeKit
+import dev.cleanroom.launcher.ui.UiScale
+import dev.cleanroom.launcher.ui.dp
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
+
+/** Task 008 B: texts of the clock layouts, by the system's language, region and 12/24-hour setting. */
+object ClockFormat {
+    /** The time; the day period ("AM") a smaller span; with [colon] the separator between hours and minutes in that colour. */
+    fun time(now: Date, loc: Locale, is24: Boolean, colon: Int?, dayPeriodScale: Float = 0.4f): CharSequence {
+        val pattern = DateFormat.getBestDateTimePattern(loc, if (is24) "Hm" else "hm")
+        val full = SimpleDateFormat(pattern, loc).format(now)
+        val sb = SpannableStringBuilder(full)
+        if (!is24) {
+            val ap = SimpleDateFormat("a", loc).format(now)
+            val i = if (ap.isEmpty()) -1 else full.indexOf(ap)
+            if (i >= 0) sb.setSpan(RelativeSizeSpan(dayPeriodScale), i, i + ap.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        if (colon != null) separator(full)?.let { (a, b) -> sb.setSpan(ForegroundColorSpan(colon), a, b, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+        return sb
+    }
+
+    /** Start and end of the separator between the first two runs of digits ("12:30" -> the colon), or null. */
+    fun separator(s: String): Pair<Int, Int>? {
+        var i = 0
+        while (i < s.length && !Character.isDigit(s[i])) i++
+        while (i < s.length && Character.isDigit(s[i])) i++
+        val a = i
+        while (i < s.length && !Character.isDigit(s[i]) && !Character.isLetter(s[i]) && !Character.isWhitespace(s[i])) i++
+        return if (i > a && i < s.length && Character.isDigit(s[i])) a to i else null
+    }
+
+    /** A date by the locale's best pattern for [skeleton]; [upper] in capitals; the weekday name in [weekdayFace] when given. */
+    fun date(now: Date, loc: Locale, skeleton: String, upper: Boolean = false, weekdayFace: Typeface? = null): CharSequence {
+        val text0 = SimpleDateFormat(DateFormat.getBestDateTimePattern(loc, skeleton), loc).format(now)
+        val text = if (upper) text0.uppercase(loc) else text0
+        if (weekdayFace == null) return text
+        val sb = SpannableStringBuilder(text)
+        for (k in listOf("EEEE", "EEE")) {
+            val w0 = SimpleDateFormat(k, loc).format(now)
+            val w = if (upper) w0.uppercase(loc) else w0
+            val i = text.indexOf(w)
+            if (i >= 0) { sb.setSpan(FaceSpan(weekdayFace), i, i + w.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); break }
+        }
+        return sb
+    }
+
+    /** B2: the next alarm's day and time ("Tue 6:30"). */
+    fun alarm(at: Long, loc: Locale, is24: Boolean): String =
+        SimpleDateFormat(DateFormat.getBestDateTimePattern(loc, if (is24) "EEEHmm" else "EEEhmm"), loc).format(Date(at))
+
+    /** B3: "1h 12m" (the strings follow the language). */
+    fun duration(c: Context, ms: Long): String {
+        val m = ms / 60_000L
+        return if (m < 60) c.getString(R.string.clock_minutes, m) else c.getString(R.string.clock_hours_minutes, m / 60, m % 60)
+    }
+
+    fun count(n: Long, loc: Locale): String = java.text.NumberFormat.getIntegerInstance(loc).format(n)
+}
+
+/** A span that draws its text in another typeface (the weekday in Paper's bold). */
+class FaceSpan(private val face: Typeface) : MetricAffectingSpan() {
+    override fun updateDrawState(tp: TextPaint) { tp.typeface = face }
+    override fun updateMeasureState(tp: TextPaint) { tp.typeface = face }
+}
+
+/**
+ * B: the analog face. Hour marks, hour and minute hands, the minute hand's tip and the center dot in the accent. It is
+ * never mirrored. [set] is called once a minute; the face redraws only when the minute changed (no second hand, no work
+ * in between, 12 §5).
+ */
+class AnalogFace(context: Context) : View(context) {
+    private var hour = -1
+    private var minute = -1
+    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val face = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val mark = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
+    private val hand = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
+    private val tip = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
+    private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    init { layoutDirection = LAYOUT_DIRECTION_LTR }
+
+    fun applyTheme(t: Theme) {
+        val c = t.colors
+        val sh = dp(3f)
+        ring.color = c.homeText; ring.strokeWidth = dp(2f); ring.setShadowLayer(sh, 0f, dp(1f), c.homeShadowClock)
+        face.color = Contrast.withAlpha(c.homeVeil, 0x38)
+        mark.color = c.homeText; mark.setShadowLayer(sh, 0f, dp(1f), c.homeShadowClock)
+        hand.color = c.homeText; hand.setShadowLayer(sh, 0f, dp(1f), c.homeShadowClock)
+        tip.color = c.homeAccent; dot.color = c.homeAccent
+        invalidate()
+    }
+
+    /** Returns whether the hands moved. */
+    fun set(h: Int, m: Int): Boolean {
+        if (h == hour && m == minute) return false
+        hour = h; minute = m
+        invalidate()
+        return true
+    }
+
+    override fun onDraw(c: Canvas) {
+        val r = min(width, height) / 2f - dp(3f)
+        if (r <= 0f || hour < 0) return
+        val cx = width / 2f; val cy = height / 2f
+        c.drawCircle(cx, cy, r, face)
+        c.drawCircle(cx, cy, r, ring)
+        for (i in 0 until 12) {
+            val a = Math.toRadians(i * 30.0)
+            val major = i % 3 == 0
+            mark.strokeWidth = dp(if (major) 3f else 1.6f)
+            val r0 = r * (if (major) 0.78f else 0.84f); val r1 = r * 0.92f
+            c.drawLine(cx + (r0 * sin(a)).toFloat(), cy - (r0 * cos(a)).toFloat(), cx + (r1 * sin(a)).toFloat(), cy - (r1 * cos(a)).toFloat(), mark)
+        }
+        val ha = Math.toRadians(((hour % 12) + minute / 60.0) * 30.0)
+        val ma = Math.toRadians(minute * 6.0)
+        hand.strokeWidth = dp(4f)
+        c.drawLine(cx, cy, cx + (r * 0.5f * sin(ha)).toFloat(), cy - (r * 0.5f * cos(ha)).toFloat(), hand)
+        hand.strokeWidth = dp(2.6f)
+        val mx = cx + (r * 0.74f * sin(ma)).toFloat(); val my = cy - (r * 0.74f * cos(ma)).toFloat()
+        c.drawLine(cx, cy, mx, my, hand)
+        tip.strokeWidth = dp(2.6f)
+        c.drawLine(cx + (r * 0.56f * sin(ma)).toFloat(), cy - (r * 0.56f * cos(ma)).toFloat(), mx, my, tip)
+        c.drawCircle(cx, cy, dp(4.5f), dot)
+    }
+}
+
+/** B2: the battery symbol: an outline with the charge filled in, a bolt while charging. Square corners (no radius). */
+class BatteryGlyph(private val density: Float) : Drawable() {
+    var charge = 0; var charging = false
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val bolt = Paint(Paint.ANTI_ALIAS_FLAG)
+    var color = 0; var boltColor = 0
+    override fun draw(c: Canvas) {
+        val b = bounds
+        val w = b.width().toFloat(); val h = b.height().toFloat()
+        val sw = 1.6f * density
+        line.strokeWidth = sw; line.color = color; fill.color = color; bolt.color = boltColor
+        val bodyL = b.left + w * 0.14f; val bodyR = b.right - w * 0.14f
+        val bodyT = b.top + h * 0.2f; val bodyB = b.bottom - h * 0.08f
+        c.drawRect(bodyL, bodyT, bodyR, bodyB, line)
+        c.drawRect(b.left + w * 0.38f, b.top + h * 0.06f, b.right - w * 0.38f, bodyT, fill)
+        val inner = (bodyB - bodyT - 2.5f * sw) * charge.coerceIn(0, 100) / 100f
+        c.drawRect(bodyL + 1.25f * sw, bodyB - 1.25f * sw - inner, bodyR - 1.25f * sw, bodyB - 1.25f * sw, fill)
+        if (charging) {
+            val p = android.graphics.Path()
+            val mx = (bodyL + bodyR) / 2f; val my = (bodyT + bodyB) / 2f; val k = (bodyB - bodyT) / 2.4f
+            p.moveTo(mx + k * 0.25f, my - k); p.lineTo(mx - k * 0.45f, my + k * 0.15f); p.lineTo(mx, my + k * 0.15f)
+            p.lineTo(mx - k * 0.25f, my + k); p.lineTo(mx + k * 0.45f, my - k * 0.15f); p.lineTo(mx, my - k * 0.15f); p.close()
+            c.drawPath(p, bolt)
+        }
+    }
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(cf: ColorFilter?) {}
+    @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
+/** B2: a small symbol and text over the wallpaper (next alarm, battery) on the clock's small line. */
+class Chip(context: Context, iconRes: Int = 0, private val sizeSp: Float = 14f) : LinearLayout(context) {
+    val icon = ImageView(context)
+    val text = TextView(context)
+    val battery: BatteryGlyph? = if (iconRes == 0) BatteryGlyph(context.resources.displayMetrics.density) else null
+
+    init {
+        orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        if (iconRes != 0) icon.setImageResource(iconRes) else icon.setImageDrawable(battery)
+        val s = (dp(sizeSp + 3f) * UiScale.factor).toInt()
+        addView(icon, LayoutParams(s, s).apply { marginEnd = (dp(4f) * UiScale.factor).toInt() })
+        text.textSize = sizeSp * UiScale.factor; text.maxLines = 1; text.includeFontPadding = false
+        text.textDirection = TEXT_DIRECTION_LOCALE
+        addView(text, LayoutParams(-2, -2))
+    }
+
+    fun applyTheme(t: Theme, onCard: Boolean = false) {
+        val col = if (onCard) t.colors.textPrimary else t.colors.homeText
+        text.setTextColor(col); text.typeface = ThemeKit.typeface(context, t.type.medium)
+        if (!onCard) text.setShadowLayer(dp(5f), 0f, dp(1f), t.colors.homeShadowClock) else text.setShadowLayer(0f, 0f, 0f, 0)
+        if (battery != null) { battery.color = col; battery.boltColor = t.colors.homeAccent; icon.invalidate() }
+        else ThemeKit.tintIcon(icon, col)
+    }
+}
+
+/**
+ * B3/B: a Dashboard tile: a symbol (or the weather badge) above a short value, on the theme's card surface. Tiles share the
+ * row's width equally.
+ */
+class Tile(context: Context, iconRes: Int, content: View? = null) : LinearLayout(context) {
+    val chip: Chip? = if (content == null) Chip(context, iconRes, 15f) else null
+    private val inner: View = content ?: chip!!
+
+    init {
+        orientation = VERTICAL; gravity = Gravity.CENTER
+        val p = (dp(8f) * UiScale.factor).toInt()
+        setPadding(p, p, p, p)
+        addView(inner, LayoutParams(-2, -2))
+        minimumHeight = (dp(52f) * UiScale.factor).toInt()
+    }
+
+    fun applyTheme(t: Theme) {
+        background = HomeKit.surface(context, t, t.colors.card, dp(t.shapes.cardDp) * 0.7f)
+        chip?.applyTheme(t, onCard = true)
+    }
+}
+
+/**
+ * B "One line": lays its children out in one row, in order, and leaves out whole items from the end that do not fit; a
+ * small dot is drawn between shown items. Mirrors in right-to-left layouts.
+ */
+class OneLineRow(context: Context) : ViewGroup(context) {
+    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val gap get() = dp(14f) * UiScale.factor
+    private val shown = ArrayList<View>()
+
+    fun applyTheme(t: Theme) { dotPaint.color = t.colors.homeTextSecondary; dotPaint.setShadowLayer(dp(3f), 0f, dp(1f), t.colors.homeShadowClock); invalidate() }
+
+    init { setWillNotDraw(false); clipChildren = false }
+
+    override fun onMeasure(wSpec: Int, hSpec: Int) {
+        val w = MeasureSpec.getSize(wSpec)
+        var used = paddingLeft + paddingRight
+        var h = 0
+        shown.clear()
+        var full = false
+        for (i in 0 until childCount) {
+            val c = getChildAt(i)
+            if (c.visibility == GONE) continue
+            c.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            val need = c.measuredWidth + (if (shown.isEmpty()) 0f else gap).toInt()
+            if (!full && (used + need <= w || shown.isEmpty())) {
+                if (shown.isEmpty() && c.measuredWidth > w - used) c.measure(MeasureSpec.makeMeasureSpec(w - used, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+                shown += c; used += need; h = maxOf(h, c.measuredHeight)
+            } else full = true
+        }
+        setMeasuredDimension(w, h + paddingTop + paddingBottom)
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+        val h = b - t
+        var x = if (rtl) (r - l - paddingRight).toFloat() else paddingLeft.toFloat()
+        for (i in 0 until childCount) {
+            val c = getChildAt(i)
+            if (c !in shown) { c.layout(0, 0, 0, 0); continue }
+            val top = paddingTop + (h - paddingTop - paddingBottom - c.measuredHeight) / 2
+            if (rtl) { c.layout((x - c.measuredWidth).toInt(), top, x.toInt(), top + c.measuredHeight); x -= c.measuredWidth + gap }
+            else { c.layout(x.toInt(), top, x.toInt() + c.measuredWidth, top + c.measuredHeight); x += c.measuredWidth + gap }
+        }
+    }
+
+    override fun onDraw(c: Canvas) {
+        for (k in 1 until shown.size) {
+            val a = shown[k - 1]; val b = shown[k]
+            val x = if (layoutDirection == LAYOUT_DIRECTION_RTL) (a.left + b.right) / 2f else (a.right + b.left) / 2f
+            c.drawCircle(x, height / 2f, dp(2f) * UiScale.factor, dotPaint)
+        }
+    }
+}
+
+/** Hours (0-23) and minutes now, in the device's time zone (read at every call, never cached). */
+internal fun nowHm(now: Date): Pair<Int, Int> = Calendar.getInstance().run { time = now; get(Calendar.HOUR_OF_DAY) to get(Calendar.MINUTE) }
+
+/** The weekday face for a theme that bolds it (Paper), else null. */
+internal fun weekdayFace(c: Context, t: Theme): Typeface? = if (t.look.dateWeekdayBold) ThemeKit.typeface(c, t.type.bold) else null
+
+internal fun isRtl(v: View) = v.layoutDirection == View.LAYOUT_DIRECTION_RTL
+
+internal val atLeastP = Build.VERSION.SDK_INT >= 28

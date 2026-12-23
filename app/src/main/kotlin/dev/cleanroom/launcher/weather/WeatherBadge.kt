@@ -26,10 +26,10 @@ import dev.cleanroom.launcher.ui.dpi
  * (transform, alpha, canvas overlay inside its box), so the badge's measured size never changes, they consume no touches, and
  * the badge's own alpha (the faded look of an old value) is untouched.
  */
-class WeatherBadge(context: Context, large: Boolean = false) : LinearLayout(context) {
+class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = false) : LinearLayout(context) {
     private val icon = SymbolView(context)
     private val temp = TextView(context).apply {
-        textSize = if (large) LARGE_TEMP_SP else 22f * dev.cleanroom.launcher.ui.UiScale.factor
+        textSize = if (large) LARGE_TEMP_SP else (if (small) SMALL_TEMP_SP else 22f) * dev.cleanroom.launcher.ui.UiScale.factor
         includeFontPadding = false; maxLines = 1
         textDirection = View.TEXT_DIRECTION_LOCALE
     }
@@ -44,8 +44,8 @@ class WeatherBadge(context: Context, large: Boolean = false) : LinearLayout(cont
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         clipChildren = false; clipToPadding = false
-        val s = if (large) dpi(LARGE_ICON_DP) else sdpi(28f)
-        addView(icon, LayoutParams(s, s).apply { marginEnd = if (large) dpi(8f) else sdpi(6f) })
+        val s = if (large) dpi(LARGE_ICON_DP) else sdpi(if (small) SMALL_ICON_DP else 28f)
+        addView(icon, LayoutParams(s, s).apply { marginEnd = if (large) dpi(8f) else sdpi(if (small) 4f else 6f) })
         addView(temp, LayoutParams(-2, -2))
         visibility = GONE
         isClickable = true; isFocusable = true
@@ -186,6 +186,9 @@ class WeatherBadge(context: Context, large: Boolean = false) : LinearLayout(cont
 
     companion object {
         const val FADED_ALPHA = 0.5f
+        /** Task 008 B: the weather on the small lines of the Big, One line and Analog clock layouts and in Dashboard's tile. */
+        const val SMALL_TEMP_SP = 15f
+        const val SMALL_ICON_DP = 20f
         /** Answer 009 §1: the weather level with the larger time (not scaled by the size step, like the time). */
         const val LARGE_ICON_DP = 40f
         const val LARGE_TEMP_SP = 30f

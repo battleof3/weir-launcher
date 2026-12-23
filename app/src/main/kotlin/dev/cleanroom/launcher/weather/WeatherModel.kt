@@ -45,6 +45,9 @@ data class WeatherObs(
     /** When the launcher received it (wall clock millis). Drives the faded and hidden states. */
     val fetchedAt: Long,
     val source: WeatherSource,
+    /** Task 008 B: today's high and low in °C (Open-Meteo's daily values, asked only for the Dashboard layout); null = not given. */
+    val hiC: Double? = null,
+    val loC: Double? = null,
 )
 
 /** What the top area shows: already formatted for the current unit and locale. */
@@ -56,6 +59,8 @@ data class WeatherDisplay(
     val faded: Boolean,
     /** Spoken description for screen readers ("12 degrees, rain"). */
     val description: String,
+    /** Task 008 B: today's high and low ("High 12° · Low 4°") where the source gives them (Dashboard asks for them); else null. */
+    val hiLo: String? = null,
 )
 
 /** A geocoding match for the place search (task 005 B2). */

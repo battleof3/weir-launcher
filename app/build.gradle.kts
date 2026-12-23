@@ -20,6 +20,9 @@ android {
         // Message search (READ_SMS) can be left out: ./gradlew assembleDebug -PnoSms. The setting is then hidden.
         val sms = !project.hasProperty("noSms")
         buildConfigField("boolean", "SMS_SEARCH", sms.toString())
+        // Task 008 B3: steps and screen time can be left out the same way: -PnoSteps, -PnoScreenTime (their settings then say so).
+        buildConfigField("boolean", "STEPS", (!project.hasProperty("noSteps")).toString())
+        buildConfigField("boolean", "SCREEN_TIME", (!project.hasProperty("noScreenTime")).toString())
         // Task 005 B3: the project's address in the weather requests' User-Agent (the services' identification rule).
         val projectUrl = (project.findProperty("projectUrl") as String?) ?: "https://example.org/weir" // placeholder until the owner names the project page (docs/QUESTIONS.md)
         buildConfigField("String", "PROJECT_URL", "\"$projectUrl\"")
@@ -49,8 +52,18 @@ android {
         getByName("main").java.srcDir("src/main/kotlin")
         getByName("test").java.srcDir("src/test/kotlin")
     }
+    // Task 008: the bundled font is read in place (memory-mapped), not unpacked.
+    androidResources { noCompress += "ttf" }
     lint { abortOnError = true; disable += "MissingTranslation" } // en-rGB overrides only the few strings that differ
     testOptions { unitTests.isReturnDefaultValues = true }
+}
+
+// Task 008 B3: the permissions of steps and screen time live in their own manifest overlays, added unless left out.
+androidComponents {
+    onVariants { v ->
+        if (!project.hasProperty("noSteps")) v.sources.manifests.addStaticManifestFile("src/steps/AndroidManifest.xml")
+        if (!project.hasProperty("noScreenTime")) v.sources.manifests.addStaticManifestFile("src/screentime/AndroidManifest.xml")
+    }
 }
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
