@@ -92,7 +92,9 @@ class MediaCard(context: Context) : LinearLayout(context) {
         content.orientation = HORIZONTAL
         content.gravity = Gravity.CENTER_VERTICAL
         content.addView(art, LayoutParams(artSize, artSize).apply { marginEnd = pad })
-        texts.addView(title, LayoutParams(-1, -2)); texts.addView(artist, LayoutParams(-1, -2))
+        texts.addView(title, LayoutParams(-1, -2))
+        // QA r20 p1 O1: in the two-row card the artist sits on the controls row, so the title has two lines beside the artwork.
+        if (!twoRow) texts.addView(artist, LayoutParams(-1, -2))
         content.addView(texts, LayoutParams(0, -2, 1f))
         // Transport: fixed left-to-right order, as on every media control.
         val group = LinearLayout(context).apply { orientation = HORIZONTAL; layoutDirection = LAYOUT_DIRECTION_LTR; gravity = Gravity.CENTER_VERTICAL }
@@ -102,7 +104,10 @@ class MediaCard(context: Context) : LinearLayout(context) {
             orientation = VERTICAL
             gravity = Gravity.NO_GRAVITY
             addView(content, LayoutParams(-1, artSize))
-            addView(group, LayoutParams(-2, b).apply { gravity = Gravity.END })
+            val lower = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            lower.addView(artist, LayoutParams(0, -2, 1f))
+            lower.addView(group, LayoutParams(-2, b))
+            addView(lower, LayoutParams(-1, b))
         } else {
             addView(content, LayoutParams(0, -2, 1f))
             addView(group, LayoutParams(-2, -1))
@@ -145,7 +150,7 @@ class MediaCard(context: Context) : LinearLayout(context) {
         val text = title.text ?: ""
         if (w <= 0 || text.isEmpty()) { if (title.maxLines != 1) { title.maxLines = 1; super.onMeasure(widthMeasureSpec, heightMeasureSpec) }; return }
         val one = title.paint.measureText(text, 0, text.length) <= w
-        val artistH = if (artist.visibility == VISIBLE) artist.measuredHeight else 0
+        val artistH = if (artist.visibility == VISIBLE && !twoRow) artist.measuredHeight else 0
         val fits2 = 2 * title.lineHeight + artistH <= (if (twoRow) artSize else cardH - context.sdpi(8f))
         val want = if (!one && fits2) 2 else 1
         if (title.maxLines != want) { title.maxLines = want; super.onMeasure(widthMeasureSpec, heightMeasureSpec) }
@@ -167,6 +172,27 @@ class MediaCard(context: Context) : LinearLayout(context) {
         val key = i.title + "\u0000" + (i.artist ?: "")
         val changed = lastKey != null && (lastKey != key || lastArt !== i.art)
         lastKey = key
+        pending = i
+        if (changed && fade) {
+            // QA r20 p1 O4: the old track fades out before the new one fades in, so the card is never empty for a frame.
+            content.animate().cancel(); artist.animate().cancel()
+            val out = dev.cleanroom.launcher.ui.Motion.FAST / 2
+            artist.animate().alpha(0f).setDuration(out).start()
+            content.animate().alpha(0f).setDuration(out).withEndAction {
+                pending?.let { applyTrack(it) }
+                content.animate().alpha(1f).setDuration(dev.cleanroom.launcher.ui.Motion.FAST).start()
+                artist.animate().alpha(1f).setDuration(dev.cleanroom.launcher.ui.Motion.FAST).start()
+            }.start()
+            applyControls(i)
+            return
+        }
+        if (content.alpha < 1f && !fade) { content.animate().cancel(); content.alpha = 1f; artist.alpha = 1f }
+        applyTrack(i); applyControls(i)
+    }
+
+    private var pending: MediaInfo? = null
+
+    private fun applyTrack(i: MediaInfo) {
         title.text = i.title
         artist.text = i.artist ?: ""
         artist.visibility = if (i.artist.isNullOrEmpty()) GONE else VISIBLE
@@ -174,6 +200,9 @@ class MediaCard(context: Context) : LinearLayout(context) {
         lastArt = i.art
         art.visibility = if (i.art != null) VISIBLE else GONE // no artwork: no image slot, the text starts at the edge
         content.setPaddingRelative(0, 0, 0, 0)
+    }
+
+    private fun applyControls(i: MediaInfo) {
         prev.visibility = if (i.canPrev) VISIBLE else GONE
         next.visibility = if (i.canNext) VISIBLE else GONE
         play.setImageResource(if (i.playing) R.drawable.ic_media_pause else R.drawable.ic_media_play)
@@ -183,7 +212,6 @@ class MediaCard(context: Context) : LinearLayout(context) {
             i.artist.isNullOrEmpty() -> context.getString(if (i.playing) R.string.media_description_no_artist else R.string.media_description_paused_no_artist, t, i.appLabel)
             else -> context.getString(if (i.playing) R.string.media_description else R.string.media_description_paused, t, i.artist, i.appLabel)
         }
-        if (changed && fade) { content.animate().cancel(); content.alpha = 0f; content.animate().alpha(1f).setDuration(dev.cleanroom.launcher.ui.Motion.FAST).start() }
     }
 
     /** Drops everything of the track (texts, artwork, description) so nothing stale stays for accessibility services. */

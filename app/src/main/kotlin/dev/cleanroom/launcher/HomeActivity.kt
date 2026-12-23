@@ -197,9 +197,20 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     /** Called where Home becomes visible again: changes made meanwhile are played with the same motion as D1/D2 use. */
     private fun homeUncovered() {
+        if (favHintPending) { root.removeCallbacks(showFavHint); root.postDelayed(showFavHint, HOME_BACK_DELAY_MS + 150) }
         if (!pendingHome) return
         holdUntil = android.os.SystemClock.uptimeMillis() + HOME_BACK_DELAY_MS
         root.removeCallbacks(flushPending); root.postDelayed(flushPending, HOME_BACK_DELAY_MS + 10)
+    }
+    /**
+     * QA r20 p2: the tenth-favorite hint shown in the open app list lay over the list's lowest rows. Added from the list (or
+     * search), it now waits until Home shows again and appears in the dot button's band there, clear of every row.
+     */
+    private var favHintPending = false
+    private val showFavHint = Runnable {
+        if (!favHintPending || homeCovered()) return@Runnable
+        favHintPending = false
+        toast(R.string.too_many_favourites)
     }
     private val flushPending = Runnable {
         if (!pendingHome || homeCovered()) return@Runnable
@@ -1493,7 +1504,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val before = visibleFavs.size
         app.favourites.add(e)
         // One gentle hint each time the count crosses the suggested limit (spec 03 §7).
-        if (before <= SUGGESTED_FAVOURITES && before + 1 > SUGGESTED_FAVOURITES) toast(R.string.too_many_favourites)
+        if (before <= SUGGESTED_FAVOURITES && before + 1 > SUGGESTED_FAVOURITES) {
+            if (homeCovered()) favHintPending = true else toast(R.string.too_many_favourites)
+        }
     }
 
     private fun openReorder(highlight: EntryKey) {
@@ -1686,6 +1699,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         topArea.stop()
         topArea.cancelWeatherAnim()
         media.onStop()
+        favHintPending = false // the hint belongs to the moment of adding; not shown after the user left
         app.weather.onHomeStopped()
         agendaSheet.close(animate = false)
         settle()
