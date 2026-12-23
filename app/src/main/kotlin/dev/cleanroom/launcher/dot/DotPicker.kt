@@ -226,7 +226,8 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         ThemeKit.tintIcon(back, t.colors.textPrimary)
         field.setHintTextColor(t.colors.textSecondary); field.setTextColor(t.colors.textPrimary)
         field.typeface = ThemeKit.typeface(context, t.type.body)
-        field.background = ThemeKit.rounded(t.colors.tileSelected, context.dp(t.shapes.pickerFieldDp))
+        field.background = if (t.look.edge == 0) ThemeKit.rounded(t.colors.tileSelected, context.dp(t.shapes.pickerFieldDp))
+            else dev.cleanroom.launcher.theme.HomeKit.surface(context, t, t.colors.field, context.dp(t.shapes.pickerFieldDp)) // task 008: as the other search fields
         scrubber.applyTheme(t)
         list.adapter?.notifyDataSetChanged()
     }

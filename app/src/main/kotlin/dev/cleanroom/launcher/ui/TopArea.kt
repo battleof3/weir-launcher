@@ -621,7 +621,7 @@ class TopArea(context: Context) : FrameLayout(context) {
             val density = c.resources.displayMetrics.density
             val px = when (s.topContent) {
                 TopContent.NOTHING -> 0
-                TopContent.CLOCK, TopContent.CLOCK_AGENDA -> TopArea(c).also { it.setContent(s); it.setWeather(weather); it.setAgenda(agenda) }
+                TopContent.CLOCK, TopContent.CLOCK_AGENDA -> TopArea(c).also { it.setContent(s); if (it.body != null || it.extras != null) it.clockData.readOnce(); it.setWeather(weather); it.setAgenda(agenda) }
                     .autoHeight(if (widthPx > 0) widthPx else c.resources.displayMetrics.widthPixels)
                 TopContent.WIDGET -> TopWidgets.info(c, s.topWidgetId)?.let { it.minHeight.coerceAtLeast(it.minResizeHeight) } ?: 0
             }

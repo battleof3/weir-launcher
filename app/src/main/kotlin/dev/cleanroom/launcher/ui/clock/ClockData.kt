@@ -89,6 +89,15 @@ class ClockData(private val context: Context, private val onChange: () -> Unit) 
         if (wantSteps) StepSource.read(context) { v -> if (steps != v) { steps = v; onChange() } }
     }
 
+    /** One reading of what is wanted, without listening: for measuring a layout that is not on the screen (the height's snap point). */
+    fun readOnce() {
+        if (wantAlarm) readAlarm()
+        if (wantBattery) context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let { readBattery(it) }
+        if (wantScreen) screenMs = ScreenTime.todayMs(context)
+        if (wantSteps && StepSource.state(context) == StepSource.State.OK) steps = 0 // the tile's height does not depend on the count
+        onChange()
+    }
+
     fun stop() = update(wantAlarm, wantBattery, wantSteps, wantScreen, false)
 
     private fun readAlarm() {
