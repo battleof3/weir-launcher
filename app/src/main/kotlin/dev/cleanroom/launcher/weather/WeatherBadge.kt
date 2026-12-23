@@ -12,6 +12,7 @@ import android.view.animation.LinearInterpolator
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import dev.cleanroom.launcher.theme.HomeKit
 import dev.cleanroom.launcher.theme.Theme
 import dev.cleanroom.launcher.theme.ThemeKit
 import dev.cleanroom.launcher.theme.ThemeManager
@@ -26,10 +27,10 @@ import dev.cleanroom.launcher.ui.dpi
  * (transform, alpha, canvas overlay inside its box), so the badge's measured size never changes, they consume no touches, and
  * the badge's own alpha (the faded look of an old value) is untouched.
  */
-class WeatherBadge(context: Context, large: Boolean = false) : LinearLayout(context) {
+class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = false) : LinearLayout(context) {
     private val icon = SymbolView(context)
     private val temp = TextView(context).apply {
-        textSize = if (large) LARGE_TEMP_SP else 22f * dev.cleanroom.launcher.ui.UiScale.factor
+        textSize = if (large) LARGE_TEMP_SP else (if (small) SMALL_TEMP_SP else 22f) * dev.cleanroom.launcher.ui.UiScale.factor
         includeFontPadding = false; maxLines = 1
         textDirection = View.TEXT_DIRECTION_LOCALE
     }
@@ -44,17 +45,24 @@ class WeatherBadge(context: Context, large: Boolean = false) : LinearLayout(cont
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         clipChildren = false; clipToPadding = false
-        val s = if (large) dpi(LARGE_ICON_DP) else sdpi(28f)
-        addView(icon, LayoutParams(s, s).apply { marginEnd = if (large) dpi(8f) else sdpi(6f) })
+        val s = if (large) dpi(LARGE_ICON_DP) else sdpi(if (small) SMALL_ICON_DP else 28f)
+        addView(icon, LayoutParams(s, s).apply { marginEnd = if (large) dpi(8f) else sdpi(if (small) 4f else 6f) })
         addView(temp, LayoutParams(-2, -2))
         visibility = GONE
         isClickable = true; isFocusable = true
         applyTheme(th)
     }
 
+    /** Task 008 B: the symbol above the number, for Dashboard's tile. */
+    fun stack() {
+        orientation = VERTICAL; gravity = Gravity.CENTER
+        icon.layoutParams = (icon.layoutParams as LayoutParams).apply { marginEnd = 0; bottomMargin = sdpi(4f) }
+    }
+
     /** Task 007 B: the number's colour, shadow and font follow the theme (live); the symbol keeps its own artwork colours. */
     fun applyTheme(t: Theme) {
         th = t
+        icon.colorFilter = if (shown == null) null else HomeKit.symbolFilter(t, shown?.faded == true)
         temp.setTextColor(t.colors.homeText)
         temp.setShadowLayer(sdp(6f), 0f, sdp(1f), t.colors.homeShadowClock)
         temp.typeface = ThemeKit.typeface(context, if (shown?.faded == true) t.type.light else t.type.medium)
@@ -68,7 +76,7 @@ class WeatherBadge(context: Context, large: Boolean = false) : LinearLayout(cont
         icon.setImageResource(WeatherSymbols.drawable(d.condition, d.isDay))
         alpha = if (d.faded) FADED_ALPHA else 1f
         // QA r14 part 4: an old value must not look like a fresh one at a glance: grey symbol and a light, thin number.
-        icon.colorFilter = if (d.faded) android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(0f) }) else null
+        icon.colorFilter = HomeKit.symbolFilter(th, d.faded)
         temp.typeface = ThemeKit.typeface(context, if (d.faded) th.type.light else th.type.medium)
         contentDescription = d.description
     }
@@ -186,6 +194,9 @@ class WeatherBadge(context: Context, large: Boolean = false) : LinearLayout(cont
 
     companion object {
         const val FADED_ALPHA = 0.5f
+        /** Task 008 B: the weather on the small lines of the Big, One line and Analog clock layouts and in Dashboard's tile. */
+        const val SMALL_TEMP_SP = 15f
+        const val SMALL_ICON_DP = 20f
         /** Answer 009 §1: the weather level with the larger time (not scaled by the size step, like the time). */
         const val LARGE_ICON_DP = 40f
         const val LARGE_TEMP_SP = 30f

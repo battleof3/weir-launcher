@@ -127,7 +127,7 @@ class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayo
 
     /** Task 007 B: the screen's scrim, title, button and the visible rows follow the theme (live). */
     fun applyTheme(t: Theme) {
-        setBackgroundColor(t.colors.scrimPanel)
+        background = dev.cleanroom.launcher.theme.HomeKit.layer(context, t, t.colors.scrimPanel)
         title.setTextColor(t.colors.homeText); title.typeface = ThemeKit.typeface(context, t.type.body)
         ThemeKit.styleButton(done, t)
         for (i in 0 until list.childCount) (list.getChildAt(i) as? AppRowView)?.applyTheme(t)

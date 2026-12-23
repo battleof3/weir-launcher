@@ -232,7 +232,8 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         ThemeKit.tintIcon(back, t.colors.textPrimary)
         field.setHintTextColor(t.colors.textSecondary); field.setTextColor(t.colors.textPrimary)
         field.typeface = ThemeKit.typeface(context, t.type.body)
-        field.background = ThemeKit.rounded(t.colors.tileSelected, context.dp(t.shapes.pickerFieldDp))
+        field.background = if (t.look.edge == 0) ThemeKit.rounded(t.colors.tileSelected, context.dp(t.shapes.pickerFieldDp))
+            else dev.cleanroom.launcher.theme.HomeKit.surface(context, t, t.colors.field, context.dp(t.shapes.pickerFieldDp)) // task 008: as the other search fields
         scrubber.applyTheme(t)
         list.adapter?.notifyDataSetChanged()
     }
@@ -571,7 +572,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
                 is Item.Note -> (h.itemView as TextView).apply { setText(it.text); setTextColor(th.colors.textSecondary); typeface = body }
                 is Item.Tip -> (h.itemView as TextView).apply {
                     setTextColor(th.colors.textPrimary); typeface = body
-                    background = ThemeKit.rounded(th.colors.divider, context.dp(th.shapes.tipDp))
+                    background = if (th.look.edge == 0) ThemeKit.rounded(th.colors.divider, context.dp(th.shapes.tipDp)) else dev.cleanroom.launcher.theme.HomeKit.surface(context, th, th.colors.field, context.dp(th.shapes.tipDp))
                 }
                 is Item.Clear -> (h.itemView as Row).bind(
                     null, R.drawable.ic_dot_unset, context.getString(R.string.dot_picker_clear), false, 0, false,

@@ -33,6 +33,9 @@ object ThemeKit {
     /** The typeface of [f] (cached). Platform families only for now; bundled fonts (B5) load through [Context]. */
     fun typeface(c: Context?, f: FontSpec): Typeface = synchronized(faces) {
         faces.getOrPut(f) {
+            // Task 008 A1: a bundled variable font, drawn at the spec's weight through its weight axis. Loaded only when a theme
+            // that uses it is shown (Default never reaches this). Missing characters fall back to the platform font.
+            if (f.asset != null && c != null) bundled(c, f)?.let { return@getOrPut it }
             val base = if (f.bundledRes != 0 && c != null) (try { c.resources.getFont(f.bundledRes) } catch (_: Exception) { null }) else null
             val fam = base ?: Typeface.create(f.family, Typeface.NORMAL)
             when {
@@ -47,6 +50,13 @@ object ThemeKit {
             }
         }
     }
+
+    private fun bundled(c: Context, f: FontSpec): Typeface? = try {
+        Typeface.Builder(c.applicationContext.assets, f.asset!!)
+            .setFontVariationSettings("'wght' ${f.weight}")
+            .setWeight(f.weight).setItalic(f.italic)
+            .build()
+    } catch (_: Exception) { null }
 
     fun dp(c: Context, v: Float) = v * c.resources.displayMetrics.density
 
@@ -86,10 +96,8 @@ object ThemeKit {
     /** Check boxes and radio buttons: the accent when the theme gives control colours. */
     fun tintCompound(b: CompoundButton, t: Theme) {
         b.setTextColor(t.colors.textPrimary)
-        checkMark(b.context, t, multi = b !is android.widget.RadioButton)?.let { b.buttonDrawable = it; return }
-        b.buttonTintList = t.colors.switchThumbOn?.let { on ->
-            ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(on, t.colors.switchThumbOff ?: on))
-        }
+        // Without control colours (Default) the platform's mark stays as it is: even a null tint list would strip its own colour.
+        checkMark(b.context, t, multi = b !is android.widget.RadioButton)?.let { b.buttonDrawable = it }
     }
 
     /**
@@ -106,7 +114,7 @@ object ThemeKit {
             setSize(size, size); setColor(fill); setStroke(stroke, line)
         }
         val checked: Drawable = if (multi) box(on, on) else android.graphics.drawable.LayerDrawable(arrayOf(box(0, on), oval(on).apply { setSize(size, size) }))
-            .also { it.setLayerInset(1, size / 4, size / 4, size / 4, size / 4) }
+            .also { it.setLayerSize(1, size / 2, size / 2); it.setLayerGravity(1, android.view.Gravity.CENTER) } // the ring keeps its size
         return android.graphics.drawable.StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_checked), checked)
             addState(intArrayOf(), box(0, off))
@@ -168,11 +176,14 @@ object ThemeKit {
         val blur = t.effects.blurDp > 0f && Build.VERSION.SDK_INT >= 31 &&
             (c.getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled == true)
         val bg = if (t.effects.translucent && blur) t.colors.sheet else t.colors.sheetSolid
-        w.setBackgroundDrawable(android.graphics.drawable.InsetDrawable(rounded(bg, dp(c, t.shapes.sheetDp)), dp(c, 16f).toInt()))
+        w.setBackgroundDrawable(android.graphics.drawable.InsetDrawable(HomeKit.surface(c, t, bg, dp(c, t.shapes.sheetDp)), dp(c, 16f).toInt()))
         if (blur && Build.VERSION.SDK_INT >= 31) {
             w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
             w.attributes = w.attributes.apply { blurBehindRadius = dp(c, t.effects.blurDp).toInt() }
-        }
+        } else if (w.attributes.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND != 0) w.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND) // the theme changed while it was open
+        // Themes without shadows (Night, Pure black, Paper) take the platform dialog's own shadow away too.
+        if (t.effects.elevationDp == 0f) w.setElevation(0f)
+        SurfaceKit.bars(w, t)
         w.setDimAmount(((t.colors.scrimSheet ushr 24) and 0xFF) / 255f)
         recolour(w.decorView, t)
         for (which in intArrayOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL)) {
@@ -236,5 +247,5 @@ val theme: Theme get() = ThemeManager.current
 fun Theme.sheetBackground(c: Context, topOnly: Boolean = true): Drawable {
     val r = ThemeKit.dp(c, shapes.sheetDp)
     val col = ThemeKit.sheetColor(this)
-    return if (topOnly) ThemeKit.topRounded(col, r) else ThemeKit.rounded(col, r)
+    return HomeKit.surface(c, this, col, r, topOnly) // task 008: with the theme's edge (none in Default)
 }

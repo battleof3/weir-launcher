@@ -119,7 +119,7 @@ class MediaCard(context: Context) : LinearLayout(context) {
     /** Task 007 B: the card, its texts, artwork corners and buttons follow the theme (live). */
     fun applyTheme(t: Theme) {
         radiusDp = t.shapes.artDp
-        background = ThemeKit.rounded(t.colors.card, context.dp(t.shapes.mediaDp) * (cardH / context.dp(70f)).coerceAtMost(1.3f))
+        background = dev.cleanroom.launcher.theme.HomeKit.surface(context, t, t.colors.card, context.dp(t.shapes.mediaDp) * (cardH / context.dp(70f)).coerceAtMost(1.3f))
         elevation = t.effects.elevationDp / 2f
         foreground = ThemeKit.ripple(t.colors.ripple, dp(t.shapes.mediaDp))
         title.setTextColor(t.colors.textPrimary); title.typeface = ThemeKit.typeface(context, t.type.bold)
@@ -179,10 +179,8 @@ class MediaCard(context: Context) : LinearLayout(context) {
     fun bind(i: MediaInfo, fade: Boolean) {
         val key = i.title + "\u0000" + (i.artist ?: "")
         val sameTrack = lastKey == key
-        // Players report a track more than once, each time with a new copy of the same artwork: that is not a change.
-        val old = lastArt; val art = i.art
-        val sameArt = old === art || (old != null && art != null && try { old.sameAs(art) } catch (e: Exception) { false })
-        val changed = lastKey != null && !(sameTrack && sameArt)
+        // Players report a track more than once, each time with a new copy of the same artwork: it is swapped in place. Artwork that appears or goes away does fade.
+        val changed = lastKey != null && !(sameTrack && (lastArt == null) == (i.art == null))
         lastKey = key
         if (sameTrack && fadeAnim != null && fade) { applyTrack(i); applyControls(i); return } // the running fade goes on (artwork that came late joins it)
         val before = if (changed && fade) snapshot() else null

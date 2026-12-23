@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Task 008: themes, accent color, clock layouts and the clock's extras. US English (owner's decision 2026-11-17). -->
+<resources>
+    <!-- A8: theme previews and descriptions -->
+    <string name="theme_desc_default">The launcher\'s own dark look</string>
+    <string name="theme_desc_daylight">Light and calm, for bright wallpapers</string>
+    <string name="theme_desc_night">Warm and dark, for the evening</string>
+    <string name="theme_desc_pure_black">All black, for screens that turn black pixels off</string>
+    <string name="theme_desc_wallpaper_tint">Its colors come from your wallpaper</string>
+    <string name="theme_desc_paper">Ink on paper: the strongest text, for sunlight</string>
+    <string name="theme_desc_glass">Bright and translucent, for colorful wallpapers</string>
+    <string name="theme_desc_test" translatable="false">Debug builds: differs in every value</string>
+    <string name="theme_preview_label">Messages</string>
+    <string name="theme_preview_line">See you at noon</string>
+
+    <!-- A8: accent color -->
+    <string name="setting_accent">Accent color</string>
+    <string name="setting_accent_note">Colors the strip\'s highlight, the dot button\'s mark, unread marks and switches</string>
+    <string name="setting_accent_default_note">The Default theme keeps its own accent; the setting applies to Daylight, Night, Pure black and Glass</string>
+    <string name="setting_accent_paper_note">No effect while Paper is chosen: its accent is always the ink</string>
+    <string name="setting_accent_tint_note">No effect while Wallpaper tint is chosen: its accent comes from the wallpaper</string>
+    <string name="accent_own">The theme\'s own</string>
+    <string name="accent_blue">Blue</string>
+    <string name="accent_teal">Teal</string>
+    <string name="accent_green">Green</string>
+    <string name="accent_amber">Amber</string>
+    <string name="accent_orange">Orange</string>
+    <string name="accent_red">Red</string>
+    <string name="accent_pink">Pink</string>
+    <string name="accent_purple">Purple</string>
+    <string name="accent_adjusted">Adjusted to stay readable</string>
+
+    <!-- B: clock layouts -->
+    <string name="sec_clock">Clock</string>
+    <string name="setting_clock_layout">Clock layout</string>
+    <string name="setting_clock_layout_note">Used when the top area shows the clock</string>
+    <string name="setting_clock_layout_note_off">Used when the top area shows the clock (Home › Top area)</string>
+    <string name="clock_layout_standard">Standard</string>
+    <string name="clock_layout_big">Big</string>
+    <string name="clock_layout_one_line">One line</string>
+    <string name="clock_layout_analog">Analog</string>
+    <string name="clock_layout_dashboard">Dashboard</string>
+
+    <!-- B2: extras -->
+    <string name="setting_show_alarm">Show next alarm</string>
+    <string name="setting_show_alarm_note">Day and time of the next alarm, when one is set</string>
+    <string name="setting_show_battery">Show battery</string>
+    <string name="setting_show_battery_note">Charge in percent, and whether it is charging</string>
+    <string name="clock_alarm_desc">Next alarm %1$s</string>
+    <string name="clock_battery_desc">Battery %1$s</string>
+    <string name="clock_battery_charging_desc">Battery %1$s, charging</string>
+    <string name="clock_minutes">%1$dm</string>
+    <string name="clock_hours_minutes">%1$dh %2$dm</string>
+    <string name="clock_hi_lo">High %1$s · Low %2$s</string>
+
+    <!-- B3: steps and screen time (Dashboard) -->
+    <string name="setting_show_steps">Show steps</string>
+    <string name="setting_show_steps_note">Today\'s step count, in the Dashboard layout</string>
+    <string name="setting_show_screen_time">Show screen time</string>
+    <string name="setting_show_screen_time_note">Today\'s screen time, in the Dashboard layout</string>
+    <string name="setting_dashboard_only">Shown only in the Dashboard clock layout</string>
+    <string name="setting_access_missing">Access is missing. Turn on to allow it again.</string>
+    <string name="setting_steps_no_sensor">Not available: this device has no step counter</string>
+    <string name="setting_left_out">Not available in this build</string>
+    <string name="setting_screen_time_old">Not available: needs Android 9 or later</string>
+    <string name="clock_steps_desc">%1$s steps today</string>
+    <string name="clock_screen_desc">Screen time today %1$s</string>
+    <string name="steps_explain_title">Show today\'s steps?</string>
+    <string name="steps_explain">The launcher reads today\'s step count from your device\'s step counter and shows it in the Dashboard clock. For this it needs the physical activity permission, which Android asks for next.\n\nOnly today\'s total is shown. Nothing leaves your device and nothing is logged; the only value kept is the counter\'s reading at the start of the day.</string>
+    <string name="screen_time_explain_title">Show today\'s screen time?</string>
+    <string name="screen_time_explain">To show how long the screen has been on and unlocked today, the launcher needs usage access, which you turn on in system settings next.\n\nUsage access lets an app see how apps on this device are used in general. The launcher uses only today\'s total screen time. Nothing leaves your device, and nothing is stored or logged.</string>
+    <string name="explain_continue">Continue</string>
+    <string name="explain_open_settings">Open settings</string>
+    <string name="steps_denied">Steps stay off: the activity permission was not given</string>
+</resources>

@@ -1,0 +1,175 @@
+package dev.cleanroom.launcher.theme
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.RectF
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+
+/**
+ * Task 008: drawing helpers for the six themes' extra values ([Look]): the cover over the wallpaper, surface edges, the veil's
+ * strength, Glass plates. With Default's values each helper gives exactly what the surfaces drew before.
+ */
+object HomeKit {
+    /** Paper's dots / Pure black's plain black over the whole surface (Home, app list, search). */
+    class CoverDrawable(private val color: Int, private val dot: Int, private val stepPx: Float, private val dotPx: Float) : Drawable() {
+        private val fill = Paint().apply { this.color = this@CoverDrawable.color }
+        private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = dot }
+        override fun draw(c: Canvas) {
+            val b = bounds
+            c.drawRect(b, fill)
+            if (dot == 0 || stepPx <= 0f) return
+            // A regular grid, every other row shifted by half a step (reads as a quiet paper texture, not a grid of lines).
+            var row = 0
+            var y = b.top + stepPx / 2f
+            while (y < b.bottom) {
+                var x = b.left + (if (row % 2 == 0) stepPx / 2f else stepPx)
+                while (x < b.right) { c.drawCircle(x, y, dotPx / 2f, ink); x += stepPx }
+                y += stepPx; row++
+            }
+        }
+        override fun setAlpha(alpha: Int) {}
+        override fun setColorFilter(cf: ColorFilter?) {}
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.OPAQUE
+    }
+
+    /** The cover of [t] (null when the wallpaper shows). */
+    fun cover(c: Context, t: Theme): Drawable? {
+        val col = t.look.cover ?: return null
+        return CoverDrawable(col, t.look.coverDot, ThemeKit.dp(c, t.look.coverDotStepDp), ThemeKit.dp(c, t.look.coverDotDp))
+    }
+
+    /** Background of a full-screen layer over Home (app list, search, reorder): the cover, or the given scrim colour. */
+    fun layer(c: Context, t: Theme, scrim: Int): Drawable = cover(c, t) ?: ColorDrawable(scrim)
+
+    /**
+     * The weather symbols are light artwork for dark grounds. A light theme draws them darker ([SymbolTone.SHADED], Daylight) or as
+     * ink, light parts darkest ([SymbolTone.INK], Paper); [faded] (an old value) takes the color out in every theme.
+     */
+    fun symbolFilter(t: Theme, faded: Boolean): ColorFilter? {
+        val m = ColorMatrix()
+        if (faded || t.look.symbols == SymbolTone.INK) m.setSaturation(0f)
+        when (t.look.symbols) {
+            SymbolTone.ARTWORK -> if (!faded) return null
+            SymbolTone.SHADED -> m.postConcat(ColorMatrix().apply { setScale(0.52f, 0.56f, 0.66f, 1f) })
+            SymbolTone.INK -> m.postConcat(ColorMatrix(floatArrayOf(-1f, 0f, 0f, 0f, 262f, 0f, -1f, 0f, 0f, 262f, 0f, 0f, -1f, 0f, 262f, 0f, 0f, 0f, 1f, 0f)))
+        }
+        return ColorMatrixColorFilter(m)
+    }
+
+    /** Width in px of the theme's surface edge (at least one pixel when the theme has one). */
+    fun edgePx(c: Context, t: Theme): Int = if (t.look.edge == 0) 0 else maxOf(1, Math.round(ThemeKit.dp(c, t.look.edgeDp)))
+
+    /** A card or sheet surface: filled, rounded, with the theme's edge (none in Default). */
+    fun surface(c: Context, t: Theme, color: Int, radiusPx: Float, topOnly: Boolean = false): GradientDrawable {
+        val d = if (topOnly) ThemeKit.topRounded(color, radiusPx) else ThemeKit.rounded(color, radiusPx)
+        val e = edgePx(c, t)
+        if (e > 0) d.setStroke(e, t.look.edge)
+        return d
+    }
+
+    /**
+     * Alpha (0-255) of the veil behind Home's top area and favourites for wallpaper colours [colors] (primary, secondary,
+     * tertiary; null when the platform reports none). Default's rule (WallpaperTone.scrimAlpha) unless the theme gives its own
+     * range: a dark veil grows with the brightest colour, a light veil with the darkest one. Covered Homes need none.
+     */
+    fun veilAlpha(t: Theme, supportsDarkText: Boolean, colors: List<Int>?, defaultRule: () -> Int): Int {
+        val l = t.look
+        if (l.cover != null) return 0
+        if (l.veilOnDark < 0 || l.veilOnLight < 0) return defaultRule()
+        val lightVeil = Contrast.luminance(t.colors.homeVeil) > 0.5
+        val lums = colors?.map { Contrast.luminance(it) }
+        val lum = when {
+            lums.isNullOrEmpty() -> if (lightVeil) 0.0 else 1.0 // nothing known: the strongest veil
+            lightVeil -> lums.min()
+            supportsDarkText -> 1.0
+            else -> lums.max()
+        }
+        val k = ((lum - 0.1) / 0.5).coerceIn(0.0, 1.0).toFloat()
+        return (l.veilOnDark + (l.veilOnLight - l.veilOnDark) * k).toInt().coerceIn(0, 255)
+    }
+
+    /**
+     * Draws Glass plates: a soft shadow below, a see-through fill, a thin light edge and a light line along the top inside. The
+     * look is painted once into a small picture (per radius) and stretched from its middle like a nine-patch, because a blurred
+     * shadow drawn for every row in every frame made scrolling slower than in Default.
+     */
+    class PlatePainter(c: Context, private val p: Plate) {
+        private val d = ThemeKit.dp(c, 1f)
+        val radius = p.radiusDp * d
+        private val paint = Paint()
+        private val flat = Paint()
+        private val src = android.graphics.Rect()
+        private val dst = android.graphics.Rect()
+        private val xs = IntArray(4); private val ys = IntArray(4); private val cut = IntArray(4)
+        private var tile: Tile? = null
+
+        private class Tile(val plate: Plate, val d: Float, val rad: Int, val pad: Int, val bitmap: android.graphics.Bitmap) {
+            val middle = bitmap.getPixel(bitmap.width / 2, bitmap.height / 2)
+        }
+
+        fun draw(c: Canvas, rect: RectF, rad: Float = radius, alpha: Int = 255) {
+            paint.alpha = alpha
+            val rr = Math.round(rad).coerceAtLeast(1)
+            val t = tile?.takeIf { it.rad == rr } ?: tileFor(rr).also { tile = it }
+            val corner = t.pad + rr
+            cut[0] = 0; cut[1] = corner; cut[2] = corner + MID; cut[3] = t.bitmap.width
+            val l = Math.round(rect.left); val tp = Math.round(rect.top)
+            val r = maxOf(Math.round(rect.right), l + 2 * rr); val b = maxOf(Math.round(rect.bottom), tp + 2 * rr)
+            xs[0] = l - t.pad; xs[1] = l + rr; xs[2] = r - rr; xs[3] = r + t.pad
+            ys[0] = tp - t.pad; ys[1] = tp + rr; ys[2] = b - rr; ys[3] = b + t.pad
+            for (y in 0 until 3) for (x in 0 until 3) {
+                if (x == 1 && y == 1) { // the middle is one flat color: a plain rectangle costs less than a stretched picture
+                    flat.color = Contrast.withAlpha(t.middle, (t.middle ushr 24) * alpha / 255)
+                    c.drawRect(xs[1].toFloat(), ys[1].toFloat(), xs[2].toFloat(), ys[2].toFloat(), flat)
+                    continue
+                }
+                src.set(cut[x], cut[y], cut[x + 1], cut[y + 1]); dst.set(xs[x], ys[y], xs[x + 1], ys[y + 1])
+                if (!dst.isEmpty) c.drawBitmap(t.bitmap, src, dst, paint)
+            }
+        }
+
+        private fun tileFor(rad: Int): Tile {
+            synchronized(tiles) {
+                tiles.firstOrNull { it.rad == rad && it.plate == p && it.d == d }?.let { return it }
+                val t = paintTile(rad)
+                if (tiles.size >= KEPT) tiles.removeAt(0)
+                tiles += t
+                return t
+            }
+        }
+
+        private fun paintTile(rad: Int): Tile {
+            val pad = Math.ceil(9.0 * d).toInt()
+            val n = 2 * (pad + rad) + MID
+            val bmp = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888)
+            val c = Canvas(bmp)
+            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.fill; setShadowLayer(6f * d, 0f, 2f * d, p.shadow) }
+            val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = d; color = p.edge }
+            val lo = pad.toFloat(); val hi = (n - pad).toFloat(); val r = rad.toFloat()
+            // The highlight: along the top edge only, fading out down the sides.
+            val high = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE; strokeWidth = 1.5f * d; color = p.highlight
+                shader = android.graphics.LinearGradient(0f, lo, 0f, lo + r, p.highlight, Contrast.withAlpha(p.highlight, 0), android.graphics.Shader.TileMode.CLAMP)
+            }
+            c.drawRoundRect(lo, lo, hi, hi, r, r, fill)
+            c.drawRoundRect(lo + d / 2f, lo + d / 2f, hi - d / 2f, hi - d / 2f, r, r, edge)
+            c.drawRoundRect(lo + 1.5f * d, lo + 1.5f * d, hi - 1.5f * d, hi - 1.5f * d, r - d, r - d, high)
+            return Tile(p, d, rad, pad, bmp)
+        }
+
+        private companion object {
+            /** Width of the stretched middle, px. */
+            const val MID = 2
+            /** Pictures kept: rows, strip, dot button and the theme previews. */
+            const val KEPT = 6
+            val tiles = ArrayList<Tile>()
+        }
+    }
+}

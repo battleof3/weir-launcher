@@ -18,6 +18,7 @@ import dev.cleanroom.launcher.data.WebTarget
 import dev.cleanroom.launcher.dot.DotSymbols
 import dev.cleanroom.launcher.notif.NotificationAccess
 import dev.cleanroom.launcher.search.GoogleApp
+import dev.cleanroom.launcher.theme.Accents
 import dev.cleanroom.launcher.theme.Themes
 import dev.cleanroom.launcher.ui.TopWidgets
 import dev.cleanroom.launcher.weather.WeatherSettings
@@ -63,9 +64,15 @@ object SettingsPages {
         val s = ctx.settings
         section("theme", ctx.str(R.string.sec_theme)) {
             val offered = Themes.offered(BuildConfig.DEBUG)
-            choice("theme", ctx.str(R.string.setting_theme), ctx.str(R.string.setting_theme_note),
+            choice("theme", ctx.str(R.string.setting_theme), ctx.str(ThemeSettings.note(s)),
                 offered.map { ctx.str(it.nameRes) }, offered.indexOfFirst { it.id == Themes.byId(s.themeId, BuildConfig.DEBUG).id }.coerceAtLeast(0),
-                keywords = listOf("colors", "dark", "light", "look")) { i -> ctx.store.update { it.copy(themeId = offered[i].id) } }
+                keywords = listOf("colors", "dark", "light", "look"), optionNotes = offered.map { ctx.str(ThemeSettings.description(it.id)) },
+                optionArt = { i -> ThemeSettings.preview(ctx, offered[i]) }) { i -> ctx.store.update { it.copy(themeId = offered[i].id) } }
+            val colors = Accents.PALETTE
+            choice("accent", ctx.str(R.string.setting_accent), ctx.str(ThemeSettings.accentNote(s)),
+                listOf(ctx.str(R.string.accent_own)) + colors.map { ctx.str(ThemeSettings.accentName(it.id)) }, colors.indexOfFirst { it.id == s.accentId } + 1,
+                keywords = listOf("colors", "highlight"), optionNotes = ThemeSettings.accentNotes(ctx),
+                optionArt = { i -> ThemeSettings.swatch(ctx, colors.getOrNull(i - 1)) }) { i -> ctx.store.update { it.copy(accentId = colors.getOrNull(i - 1)?.id ?: "") } }
         }
         section("size", ctx.str(R.string.sec_size)) {
             choice("size", ctx.str(R.string.setting_size), ctx.str(R.string.setting_size_note), sizeLabels.map { ctx.str(it) }, s.sizeStep,
@@ -121,6 +128,7 @@ object SettingsPages {
 
     // == CATEGORY CLOCK_WEATHER_AGENDA ==
     private fun clock() = Page(SettingsCategory.CLOCK_WEATHER_AGENDA, { ctx ->
+        section("clock", ctx.str(R.string.sec_clock)) { ClockSettings.build(this, ctx) }
         section("weather", ctx.str(R.string.sec_weather)) { WeatherSettings.build(this, ctx) }
         section("agenda", ctx.str(R.string.sec_agenda)) { AgendaSettings.build(this, ctx) }
     }) { ctx ->

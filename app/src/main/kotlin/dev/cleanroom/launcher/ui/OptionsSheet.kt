@@ -161,7 +161,7 @@ object OptionsSheet {
             for (v in titles) { v.setTextColor(t.colors.textPrimary); v.typeface = ThemeKit.typeface(context, t.type.body) }
             for (v in dims) { v.setTextColor(t.colors.textSecondary); v.typeface = ThemeKit.typeface(context, t.type.body) }
             for (v in rows) v.background = ThemeKit.ripple(t.colors.rippleSubtle)
-            dialog.window?.let { w -> if (frame == null) w.setDimAmount(SurfaceKit.dim(t)); SurfaceKit.blurBehind(w, context, t) }
+            dialog.window?.let { w -> if (frame == null) w.setDimAmount(SurfaceKit.dim(t)); SurfaceKit.blurBehind(w, context, t); SurfaceKit.bars(w, t) }
             Unit
         }
         restyle(th)

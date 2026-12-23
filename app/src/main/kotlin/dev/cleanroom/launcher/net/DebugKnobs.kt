@@ -19,6 +19,7 @@ import dev.cleanroom.launcher.weather.WeatherEndpoints
  *   adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --ez manual true   # a manual refresh (task 006), as the card's control
  *   adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es base real     # back to the real services
  *   adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es theme test       # task 007: switch the theme setting (debug aid)
+ *   adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --el steps_fake 4200  # task 008: a step counter reading (-1: the sensor)
  *   adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --ez reset true    # everything back to normal
  * A value of 0 (or a missing extra) leaves that knob unchanged; `reset` clears all of them.
  */
@@ -58,11 +59,14 @@ object DebugKnobs {
         val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         base = p.getString("base", "") ?: ""
         refreshMs = p.getLong("refresh_ms", 0); freshMs = p.getLong("fresh_ms", 0); hideMs = p.getLong("hide_ms", 0); manualMs = p.getLong("manual_ms", 0); mediaGraceMs = p.getLong("media_grace_ms", 0)
+        dev.cleanroom.launcher.ui.clock.StepSource.fake = p.getLong("steps_fake", -1L)
         Http.onRequest = { purpose, url -> Log.i("WeirNet", "request $purpose $url") }
         val r = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, i: Intent) {
                 // Task 007 test aid: `--es theme default|test` changes the theme setting as the settings screen does (live switching checks).
                 i.getStringExtra("theme")?.let { id -> (c.applicationContext as dev.cleanroom.launcher.LauncherApp).settings.update { it.copy(themeId = id) } }
+                // Task 008 test aid: `--el steps_fake N` stands in a step counter reading (the emulator image has no step sensor); -1 = the sensor.
+                if (i.hasExtra("steps_fake")) { val v = i.getLongExtra("steps_fake", -1L); dev.cleanroom.launcher.ui.clock.StepSource.fake = v; p.edit().putLong("steps_fake", v).commit() }
                 val e = p.edit()
                 if (i.getBooleanExtra("reset", false)) e.clear()
                 i.getStringExtra("base")?.let { e.putString("base", if (it == "real") "" else it.trimEnd('/')) }

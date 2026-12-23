@@ -37,7 +37,7 @@ class DotSnack(context: Context) : LinearLayout(context) {
     fun applyTheme(t: Theme) {
         text.setTextColor(t.colors.textPrimary); text.typeface = ThemeKit.typeface(context, t.type.body)
         action.setTextColor(t.colors.accent); action.typeface = ThemeKit.typeface(context, t.type.medium)
-        background = ThemeKit.rounded(t.colors.card, dp(t.shapes.hintDp))
+        background = dev.cleanroom.launcher.theme.HomeKit.surface(context, t, t.colors.card, dp(t.shapes.hintDp))
         elevation = dp(t.effects.elevationDp)
     }
 

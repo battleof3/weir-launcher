@@ -15,6 +15,7 @@ import android.view.View
 import android.view.animation.DecelerateInterpolator
 import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.markAccent
 import dev.cleanroom.launcher.theme.ThemeKit
 import dev.cleanroom.launcher.theme.ThemeManager
 import dev.cleanroom.launcher.list.StripItem
@@ -124,12 +125,17 @@ class ScrubberView(context: Context) : View(context) {
     private val bubblePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val bubbleText = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = context.dp(32f) }
 
+    /** Task 008 A7: Glass's plate behind the strip at rest (it fades with the letters). */
+    private var platePainter: dev.cleanroom.launcher.theme.HomeKit.PlatePainter? = null
+    private val plateRect = android.graphics.RectF()
+
     /** Task 007 B: letters, shadow, bubble and fonts from [t] (live). */
     fun applyTheme(t: Theme) {
         th = t
         regular = ThemeKit.typeface(context, t.type.body); bold = ThemeKit.typeface(context, t.type.bold)
-        paint.setShadowLayer(context.dp(3f), 0f, context.dp(1f), t.colors.homeShadow)
-        bubblePaint.color = t.colors.homeAccent; bubblePaint.setShadowLayer(context.dp(6f), 0f, context.dp(2f), t.colors.bubbleShadow)
+        paint.setShadowLayer(context.dp(if (t.look.haloDp > 0f) t.look.haloDp else 3f), 0f, context.dp(1f), t.colors.homeShadow)
+        platePainter = t.look.plate?.let { dev.cleanroom.launcher.theme.HomeKit.PlatePainter(context, it) }
+        bubblePaint.color = t.markAccent; bubblePaint.setShadowLayer(context.dp(6f), 0f, context.dp(2f), t.colors.bubbleShadow)
         bubbleText.color = t.colors.bubbleText; bubbleText.typeface = bold
         invalidate()
     }
@@ -364,6 +370,14 @@ class ScrubberView(context: Context) : View(context) {
     /** Draws the strip on one edge. [ta]: how far the magnification has grown; [vis]: opacity of the glyphs. */
     private fun drawStrip(c: Canvas, left: Boolean, ta: Float, fingerY: Float, vis: Float) {
         if (vis <= 0.01f) return
+        platePainter?.let { pp ->
+            val half = restSizePx * 1.25f
+            val x0 = edgeX(left) + (if (left) 1f else -1f) * (restOffset - half)
+            val x1 = edgeX(left) + (if (left) 1f else -1f) * (restOffset + half)
+            plateRect.set(minOf(x0, x1), bandTop(left) - dp(6f), maxOf(x0, x1), bandBottom(left) + dp(6f))
+            val a = (vis * (1f - ta) * 255).toInt()
+            if (a > 2) pp.draw(c, plateRect, minOf(pp.radius, plateRect.width() / 2f), a)
+        }
         if (items.size > 2) dev.cleanroom.launcher.Perf.once("stripDrawn")
         if (ta > 0f) dev.cleanroom.launcher.Perf.once("bulgeDrawn")
         val n = items.size
@@ -385,7 +399,7 @@ class ScrubberView(context: Context) : View(context) {
             paint.typeface = if (isSel || isHigh) bold else regular
             val base = when {
                 isSel -> th.colors.stripTextActive
-                isHigh -> th.colors.homeAccent
+                isHigh -> th.markAccent
                 else -> th.colors.stripText
             }
             val a = (Color.alpha(base) * vis).toInt()

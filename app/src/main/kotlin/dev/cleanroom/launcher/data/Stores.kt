@@ -134,6 +134,10 @@ enum class TopContent(val id: String) { NOTHING("nothing"), CLOCK("clock"), CLOC
     val hasClock get() = this == CLOCK || this == CLOCK_AGENDA
     companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s } ?: NOTHING } }
 
+/** Task 008 B: the clock's layout in the top area (content "clock and date" or "clock, date and agenda"). */
+enum class ClockLayout(val id: String) { STANDARD("standard"), BIG("big"), ONE_LINE("one_line"), ANALOG("analog"), DASHBOARD("dashboard");
+    companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s } ?: STANDARD } }
+
 /** Task 005 B2: where the weather is for. */
 enum class WeatherWhere(val id: String) { PLACE("place"), DEVICE("device");
     companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s } ?: PLACE } }
@@ -248,6 +252,17 @@ data class Settings(
     // Task 007
     /** B3: the chosen theme ([dev.cleanroom.launcher.theme.Themes]); unknown or debug-only ids in a release build mean Default. */
     val themeId: String = dev.cleanroom.launcher.theme.Themes.DEFAULT_ID,
+    // Task 008
+    /** A8: the accent colour ([dev.cleanroom.launcher.theme.Accents] id); "" = the theme's own. */
+    val accentId: String = "",
+    /** B: the clock's layout in the top area. */
+    val clockLayout: ClockLayout = ClockLayout.STANDARD,
+    /** B2: next alarm and battery in the clock. */
+    val showAlarm: Boolean = false,
+    val showBattery: Boolean = false,
+    /** B3: Dashboard tiles (need access the launcher asks for when they are turned on). */
+    val showSteps: Boolean = false,
+    val showScreenTime: Boolean = false,
 ) {
     companion object { const val TOP_HEIGHT_AUTO = -1 }
 }
@@ -309,6 +324,12 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         calendars = CalendarChoices.decode(str(K_CALENDARS, null)),
         mediaOnHome = bool(K_MEDIA, true),
         themeId = str(K_THEME, null) ?: dev.cleanroom.launcher.theme.Themes.DEFAULT_ID,
+        accentId = str(K_ACCENT, "") ?: "",
+        clockLayout = ClockLayout.fromId(str(K_CLOCK_LAYOUT, null)),
+        showAlarm = bool(K_SHOW_ALARM, false),
+        showBattery = bool(K_SHOW_BATTERY, false),
+        showSteps = bool(K_SHOW_STEPS, false),
+        showScreenTime = bool(K_SHOW_SCREEN_TIME, false),
     )
 
     /** The size step, read straight from the prefs file: Home needs it to build its rows before the settings flow has delivered. */
@@ -359,6 +380,12 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
             .putString(K_CALENDARS, n.calendars.encode())
             .putBoolean(K_MEDIA, n.mediaOnHome)
             .putString(K_THEME, n.themeId)
+            .putString(K_ACCENT, n.accentId)
+            .putString(K_CLOCK_LAYOUT, n.clockLayout.id)
+            .putBoolean(K_SHOW_ALARM, n.showAlarm)
+            .putBoolean(K_SHOW_BATTERY, n.showBattery)
+            .putBoolean(K_SHOW_STEPS, n.showSteps)
+            .putBoolean(K_SHOW_SCREEN_TIME, n.showScreenTime)
             .apply()
     }
 
@@ -417,5 +444,11 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         const val K_CALENDARS = "calendars_shown"
         const val K_MEDIA = "media_on_home"
         const val K_THEME = "theme"
+        const val K_ACCENT = "accent"
+        const val K_CLOCK_LAYOUT = "clock_layout"
+        const val K_SHOW_ALARM = "clock_show_alarm"
+        const val K_SHOW_BATTERY = "clock_show_battery"
+        const val K_SHOW_STEPS = "clock_show_steps"
+        const val K_SHOW_SCREEN_TIME = "clock_show_screen_time"
     }
 }

@@ -26,6 +26,7 @@ import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.data.IconLoader
 import dev.cleanroom.launcher.model.AppEntry
 import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.markAccent
 import dev.cleanroom.launcher.theme.ThemeKit
 import dev.cleanroom.launcher.theme.ThemeManager
 
@@ -157,6 +158,13 @@ class AppRowView(
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val chevron = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = context.dp(2.2f); strokeCap = Paint.Cap.ROUND }
     private val pressPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    /** Task 008 A5: the ring around unread marks (Wallpaper tint), A7: Glass's plate behind a favourite row. */
+    private val unreadRing = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = context.dp(2f) }
+    private var platePainter: dev.cleanroom.launcher.theme.HomeKit.PlatePainter? = null
+    private var plateGap = 0f
+    private val plateRect = RectF()
+    /** Set by the favourites' adapter: this row is drawn on the theme's plate where it has one (Glass). App-list rows are not. */
+    var plate = false
     /** The theme these paints were last set from (task 007 B: a row re-reads the theme when it is bound after a change). */
     private var th: Theme = ThemeManager.current
 
@@ -166,10 +174,11 @@ class AppRowView(
         val c = t.colors
         val body = ThemeKit.typeface(context, t.type.body)
         val bold = ThemeKit.typeface(context, t.type.bold)
+        val label = t.look.label?.let { ThemeKit.typeface(context, it) } ?: body // task 008: the theme's label weight
         val shadow = context.dp(1f)
-        labelPaint.color = c.homeText; labelPaint.typeface = body
-        labelPaint.setShadowLayer(context.dp(5f), 0f, shadow, c.homeShadowLabel)
-        haloPaint.color = c.homeText; haloPaint.typeface = body
+        labelPaint.color = c.homeText; labelPaint.typeface = label
+        labelPaint.setShadowLayer(context.dp(if (t.look.haloDp > 0f) t.look.haloDp else 5f), 0f, shadow, c.homeShadowLabel)
+        haloPaint.color = c.homeText; haloPaint.typeface = label
         haloPaint.setShadowLayer(context.dp(10f), 0f, shadow, c.homeShadow)
         subPaint.color = c.homeAccent; subPaint.typeface = body
         subPaint.setShadowLayer(context.dp(3f), 0f, shadow, c.homeShadow)
@@ -180,9 +189,12 @@ class AppRowView(
         titlePaint.setShadowLayer(context.dp(3f), 0f, shadow, c.homeShadow)
         textPaint.color = c.homePreview; textPaint.typeface = body
         textPaint.setShadowLayer(context.dp(3f), 0f, shadow, c.homeShadow)
-        timePaint.color = c.homeTextSecondary; timePaint.typeface = body
+        timePaint.color = t.look.previewTime ?: c.homeTextSecondary; timePaint.typeface = if (t.look.previewTimeBold) bold else body
         timePaint.setShadowLayer(context.dp(3f), 0f, shadow, c.homeShadow)
-        dotPaint.color = c.homeAccent
+        dotPaint.color = t.markAccent
+        unreadRing.color = t.look.unreadRing
+        platePainter = t.look.plate?.let { dev.cleanroom.launcher.theme.HomeKit.PlatePainter(context, it) }
+        plateGap = t.look.plate?.let { context.dp(it.gapDp) } ?: 0f
         chevron.color = c.homeText
         chevron.setShadowLayer(context.dp(3f), 0f, shadow, c.homeShadow)
         pressPaint.color = c.ripple
@@ -397,6 +409,14 @@ class AppRowView(
     override fun onDraw(c: Canvas) {
         val h = height.toFloat()
         applyAlign()
+        platePainter?.takeIf { plate }?.let { pp ->
+            // The plate changes the row's look only: it sits inside the row's own height, half the gap above and below.
+            val inset = dp(10f)
+            val end = endInset + dp(3f) // the preview's time ends at the row's content edge: keep it inside the plate
+            if (rtl) plateRect.set(end, plateGap / 2f, width - inset, h - plateGap / 2f)
+            else plateRect.set(inset, plateGap / 2f, width - end, h - plateGap / 2f)
+            pp.draw(c, plateRect, minOf(pp.radius, plateRect.height() / 2f))
+        }
         if (markerText != null) c.drawText(markerText!!, mx(padStart + markerW / 2f), h / 2f + markerPaint.textSize * 0.35f, markerPaint)
         val ix = if (rtl) (width - padStart - markerW - iconSize).toFloat() else (padStart + markerW).toFloat()
         val iy = (h - iconSize) / 2f
@@ -527,6 +547,7 @@ class AppRowView(
         if (p.indicator) {
             drawLabel(c, tx, h / 2f + labelPaint.textSize * 0.35f)
             val lx = mx(tx + labelPaint.measureText(shownLabel, 0, shownLabel.length) + dp(10f))
+            if (unreadRing.color != 0) c.drawCircle(lx, h / 2f - dp(1f), dp(5f), unreadRing)
             c.drawCircle(lx, h / 2f - dp(1f), dp(4f), dotPaint)
             return
         }

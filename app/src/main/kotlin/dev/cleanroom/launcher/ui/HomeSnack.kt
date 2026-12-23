@@ -28,7 +28,7 @@ class HomeSnack(context: Context) : TextView(context) {
     fun applyTheme(t: Theme) {
         setTextColor(t.colors.textPrimary)
         typeface = ThemeKit.typeface(context, t.type.body)
-        background = ThemeKit.rounded(t.colors.card, dp(t.shapes.buttonDp))
+        background = dev.cleanroom.launcher.theme.HomeKit.surface(context, t, t.colors.card, dp(t.shapes.buttonDp))
         elevation = dp(t.effects.elevationDp)
     }
 
