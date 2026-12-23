@@ -150,10 +150,18 @@ class MediaCard(context: Context) : LinearLayout(context) {
         val text = title.text ?: ""
         if (w <= 0 || text.isEmpty()) { if (title.maxLines != 1) { title.maxLines = 1; super.onMeasure(widthMeasureSpec, heightMeasureSpec) }; return }
         val one = title.paint.measureText(text, 0, text.length) <= w
-        val artistH = if (artist.visibility == VISIBLE && !twoRow) artist.measuredHeight else 0
+        // QA r20 p1 O2: from the font, not from the measured height. After a two-line title the artist had been measured in the
+        // little room left, so the same track got one or two lines depending on the track before it.
+        val fm = artist.paint.fontMetricsInt
+        val artistH = if (artist.visibility == VISIBLE && !twoRow) fm.descent - fm.ascent else 0
         val fits2 = 2 * title.lineHeight + artistH <= (if (twoRow) artSize else cardH - context.sdpi(8f))
         val want = if (!one && fits2) 2 else 1
-        if (title.maxLines != want) { title.maxLines = want; super.onMeasure(widthMeasureSpec, heightMeasureSpec) }
+        // Under a two-line title the artist gives up its font padding, so both fit; the one-line look is unchanged.
+        val padded = want == 1 || twoRow
+        if (title.maxLines != want || artist.includeFontPadding != padded) {
+            title.maxLines = want; artist.includeFontPadding = padded
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
     }
 
     private fun btnSize() = dpi(48f) // the touch minimum; larger steps keep the room for the title
