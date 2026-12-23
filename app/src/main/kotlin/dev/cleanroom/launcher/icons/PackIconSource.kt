@@ -108,7 +108,7 @@ class PackIconSource(private val context: Context, private val components: () ->
     }
 
     // ---- the pack's resources, kept while icons are being drawn (E1)
-    private class Loaded(val pkg: String, val dark: Boolean, val palette: String, val res: Resources)
+    private class Loaded(val pkg: String, val version: String, val dark: Boolean, val palette: String, val res: Resources)
     @Volatile private var loaded: Loaded? = null
     private val main = Handler(Looper.getMainLooper())
     private val release = Runnable { loaded = null }
@@ -116,8 +116,8 @@ class PackIconSource(private val context: Context, private val components: () ->
     private fun res(pkg: String, s: IconStyle): Resources? {
         main.removeCallbacks(release)
         main.postDelayed(release, KEEP_MS)
-        loaded?.let { if (it.pkg == pkg && it.dark == s.dark && it.palette == s.palette) return it.res }
-        return try { PackIndex.resources(context, pkg, s.dark).also { loaded = Loaded(pkg, s.dark, s.palette, it) } } catch (e: Exception) { null }
+        loaded?.let { if (it.pkg == pkg && it.version == s.version && it.dark == s.dark && it.palette == s.palette) return it.res }
+        return try { PackIndex.resources(context, pkg, s.dark).also { loaded = Loaded(pkg, s.version, s.dark, s.palette, it) } } catch (e: Exception) { null }
     }
 
     private fun resolve(res: Resources, pkg: String, r: List<Pair<Byte, String>>, day: Int): Int {
