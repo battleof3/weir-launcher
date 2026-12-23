@@ -60,13 +60,22 @@ object PackIndex {
         }
     } catch (e: Exception) { null }
 
-    /** Resources of [pkg] in a configuration whose night flag is [night] (C2: the theme's dark value, not the system's mode). */
+    /**
+     * Resources of the installed version of [pkg] in a configuration whose night flag is [night] (C2: the theme's dark value,
+     * not the system's mode). Not through createPackageContext alone: a process that has used the pack before keeps the
+     * platform's object for it, which goes on reading the APK from before an update.
+     */
     fun resources(c: Context, pkg: String, night: Boolean): Resources {
+        val ai = c.packageManager.getApplicationInfo(pkg, 0)
+        fun config(from: Configuration) = Configuration(from).apply {
+            uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                (if (night) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO)
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 31) return c.packageManager.getResourcesForApplication(ai, config(c.resources.configuration))
         val pc = c.createPackageContext(pkg, 0)
-        val cfg = Configuration(pc.resources.configuration)
-        cfg.uiMode = (cfg.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
-            (if (night) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO)
-        return pc.createConfigurationContext(cfg).resources
+        if (pc.packageResourcePath == ai.sourceDir) return pc.createConfigurationContext(config(pc.resources.configuration)).resources
+        val fresh = c.packageManager.getResourcesForApplication(ai)
+        @Suppress("DEPRECATION") return Resources(fresh.assets, fresh.displayMetrics, config(fresh.configuration))
     }
 
     /**
