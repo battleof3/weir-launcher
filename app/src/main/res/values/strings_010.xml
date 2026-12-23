@@ -58,7 +58,6 @@
     <string name="icons_installed">Installed</string>
     <string name="icons_installed_version">Installed · version %1$s</string>
     <string name="icons_not_installed">Not installed</string>
-    <string name="icons_size">%1$s</string>
     <string name="icons_store_updates">Updated by the store it came from</string>
     <string name="icons_update_available">Update available: %1$s</string>
     <string name="icons_use">Use</string>
@@ -75,6 +74,8 @@
     <string name="icons_continue">Continue</string>
     <string name="icons_verifying">Checking %1$s…</string>
     <string name="icons_installing">Installing %1$s…</string>
+    <string name="icons_waiting">%1$s is waiting for you to confirm the install.</string>
+    <string name="icons_not_offered">The latest release has no file for this variant that can be checked.</string>
     <string name="icons_safety_failed">The file failed a safety check and was deleted. Nothing was installed.</string>
     <string name="icons_install_failed">The install did not finish. Nothing was changed.</string>
     <string name="icons_install_declined">The install was canceled.</string>

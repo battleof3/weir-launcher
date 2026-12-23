@@ -115,7 +115,16 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
     fun setFirstKey(key: String) {
         if (styleKey != null) return
         styleKey = key
+        firstKey.countDown()
+        mainHandler.post { onFirstKey?.invoke() }
     }
+
+    private val firstKey = java.util.concurrent.CountDownLatch(1)
+    /** Off the main thread: waits (at process start only) until the style is known, so no icon is drawn, saved or swept in the wrong one. */
+    fun awaitFirstKey() { if (styleKey == null) try { firstKey.await(3, java.util.concurrent.TimeUnit.SECONDS) } catch (e: InterruptedException) { } }
+
+    /** Called on the main thread once the style is known: the persisted favourites can be served, so Home looks again. */
+    var onFirstKey: (() -> Unit)? = null
 
     /**
      * Keeps exactly the icons of [list] on disk (main thread; files are written on the IO dispatcher). The first call per
@@ -187,7 +196,7 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
      * old look until their new one is ready, so no frame is blank. [done] runs on the main thread after the switch.
      */
     fun restyle(key: String, done: () -> Unit = {}) {
-        if (styleKey == null) { styleKey = key; done(); return }
+        if (styleKey == null) { setFirstKey(key); done(); return }
         if (key == styleKey && pinnedKey == key) { done(); return }
         val seq = ++restyleSeq
         val now = android.os.SystemClock.uptimeMillis()

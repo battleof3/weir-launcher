@@ -20,6 +20,7 @@ object ReleaseRules {
         if (u.userInfo != null) return false
         if (standIn != null) {
             val s = try { URL(standIn) } catch (e: Exception) { return false }
+            if (s.host != "127.0.0.1" && s.host != "localhost" && s.host != "10.0.2.2") return false // F2: the local host only
             return (u.protocol == "http" || u.protocol == "https") && u.host == s.host && port(u) == port(s)
         }
         if (u.protocol != "https" || (u.port != -1 && u.port != 443)) return false
@@ -32,6 +33,7 @@ object ReleaseRules {
     /** `Arcticons-<version>-<key>-release.apk` for the four keys of A2; any other name is ignored. */
     fun assetName(version: String, key: String) = "Arcticons-$version-$key-release.apk"
 
+    private val VERSION = Regex("^[0-9A-Za-z][0-9A-Za-z._+-]{0,39}$")
     private val HEX64 = Regex("^[0-9a-f]{64}$")
 
     /**
@@ -41,7 +43,7 @@ object ReleaseRules {
     fun parse(json: String, keys: List<String>, standIn: String?): Listing? {
         val o = try { JSONObject(json) } catch (e: Exception) { return null }
         val version = o.optString("tag_name", "").trim()
-        if (version.isEmpty() || version.contains('/') || version.length > 40) return null
+        if (!VERSION.matches(version)) return null // it becomes part of a file name
         val arr = o.optJSONArray("assets") ?: return Listing(version, emptyMap())
         val out = LinkedHashMap<String, ReleaseAsset>()
         for (i in 0 until arr.length()) {
@@ -57,6 +59,12 @@ object ReleaseRules {
             if (key !in out) out[key] = ReleaseAsset(key, name, size, url, hex)
         }
         return Listing(version, out)
+    }
+
+    /** `bytes 100-199/200` -> first byte and total (-1 when the server does not say); null when malformed. */
+    fun contentRange(h: String?): Pair<Long, Long>? {
+        val m = Regex("^bytes (\\d+)-(\\d+)/(\\d+|\\*)$").find(h?.trim() ?: return null) ?: return null
+        return (m.groupValues[1].toLongOrNull() ?: return null) to (if (m.groupValues[3] == "*") -1L else m.groupValues[3].toLongOrNull() ?: return null)
     }
 
     /** Dotted version comparison ("15.4.10" > "15.4.7"); non-numeric parts compare as text. */

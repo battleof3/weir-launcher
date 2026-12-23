@@ -37,6 +37,8 @@ object IconPacks {
     /** Installed, enabled and still answering one of the actions. */
     fun isAvailable(c: Context, pkg: String): Boolean = installed(c).any { it.pkg == pkg }
 
+    fun isEnabled(c: Context, pkg: String): Boolean = try { c.packageManager.getApplicationInfo(pkg, 0).enabled } catch (e: Exception) { false }
+
     fun label(c: Context, pkg: String): String = try {
         val pm = c.packageManager
         pm.getApplicationInfo(pkg, 0).loadLabel(pm).toString()

@@ -74,6 +74,7 @@ class IconPackManager(private val app: LauncherApp, private val scope: Coroutine
     var onFirstKey: ((String) -> Unit)? = null
 
     private var lastHard = false
+    private var chooseSeq = 0
 
     /** Process start: reads the icon settings and the chosen pack's stored profile on the worker, never on the main thread. */
     fun start() {
@@ -82,40 +83,51 @@ class IconPackManager(private val app: LauncherApp, private val scope: Coroutine
             _notices.value = readNotices()
             val pkg = settings.current.pack
             if (pkg.isEmpty()) { publishFirst(IconStyle.SYSTEM) } else loadPackState(pkg, start = true)
-            withContext(kotlinx.coroutines.Dispatchers.Main) { listen(); recompute() }
-            _packs.value = IconPacks.installed(app)
+            listen()
+            withContext(kotlinx.coroutines.Dispatchers.Main) { recompute() }
         }
     }
 
     val ready get() = store != null
 
     private fun publishFirst(s: IconStyle) {
-        if (_style.value != null) return
         source.style = s
+        _style.value = s
         onFirstKey?.invoke(s.fullKey)
     }
 
     /** Reads (or re-reads after a version change) the chosen pack. Worker thread. */
     private fun loadPackState(pkg: String, start: Boolean = false) {
         val v = PackIndex.version(app, pkg)
-        if (v == null || !IconPacks.isAvailable(app, pkg)) {
+        // At a process start only "installed and enabled" is asked (one call): Home's first frame waits for the answer.
+        val available = v != null && (if (start) IconPacks.isEnabled(app, pkg) else IconPacks.isAvailable(app, pkg))
+        if (v == null || !available) {
             val had = packState != null || start
+            if (v == null) PackIndex.delete(app, pkg)
             packState = null
             if (had && !_unavailable.value) {
                 _unavailable.value = true
-                if (!start || settings.str(K_LOST_FOR) != pkg) addNotice(IconNotice(IconNotice.Kind.PACK_LOST, IconPacks.label(app, pkg)))
+                if (!start || settings.str(K_LOST_FOR) != pkg) addNotice(IconNotice(IconNotice.Kind.PACK_LOST, label(pkg)))
                 settings.putStr(K_LOST_FOR, pkg)
             }
             if (start) publishFirst(IconStyle.SYSTEM)
             return
         }
         _unavailable.value = false
-        settings.putStr(K_LOST_FOR, null)
+        if (settings.str(K_LOST_FOR) != null) { settings.putStr(K_LOST_FOR, null); clearNotice(IconNotice.Kind.PACK_LOST) }
         val stored = PackIndex.storedProfile(app, pkg, v)
         val prof = stored ?: run { _preparing.value = pkg; PackIndex.read(app, pkg, v) }
-        if (prof == null) { packState = null; _preparing.value = null; return }
+        if (prof == null) { packState = null; _preparing.value = null; _failed.value = pkg; if (start) publishFirst(IconStyle.SYSTEM); return }
         packState = PackState(pkg, v, prof)
     }
+
+    /** The pack's own label; for a pack that is gone, the label it had when it was chosen. */
+    fun label(pkg: String): String {
+        val l = IconPacks.label(app, pkg)
+        return if (l != pkg || !ready) l else settings.str(K_LABEL + pkg) ?: pkg
+    }
+
+    /** Broadcast receivers and flows; called on the worker (registering is a call to the system), callbacks run on the main thread. */
 
     private fun listen() {
         // B1/E1: packs installed, updated, removed, disabled or enabled.
@@ -125,6 +137,8 @@ class IconPackManager(private val app: LauncherApp, private val scope: Coroutine
         }
         ContextCompat.registerReceiver(app, object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
+                // An update sends "removed" with this flag before "added" and "replaced": the pack is not gone.
+                if (i.getBooleanExtra(Intent.EXTRA_REPLACING, false) && i.action == Intent.ACTION_PACKAGE_REMOVED) return
                 val pkg = i.data?.schemeSpecificPart ?: return
                 onPackageEvent(pkg)
             }
@@ -144,43 +158,52 @@ class IconPackManager(private val app: LauncherApp, private val scope: Coroutine
     }
 
     private fun onPackageEvent(pkg: String) {
-        val chosen = if (ready) settings.current.pack else ""
-        val relevant = pkg == chosen || Families.variant(pkg) != null || _packs.value.any { it.pkg == pkg } || IconPacks.isAvailable(app, pkg)
-        if (!relevant) return
+        if (!ready) return
         scope.launch(worker) {
-            _packs.value = IconPacks.installed(app)
+            val installed = IconPacks.installed(app)
+            val relevant = pkg == settings.current.pack || Families.variant(pkg) != null || _packs.value.any { it.pkg == pkg } || installed.any { it.pkg == pkg }
+            if (!relevant) return@launch
+            listed = true; _packs.value = installed
             if (pkg == settings.current.pack) {
                 val before = packState
                 loadPackState(pkg)
                 val after = packState
                 if (before?.version != after?.version || (before == null) != (after == null)) Log.i(PackIndex.TAG, "pack $pkg changed: ${before?.version} -> ${after?.version}")
                 withContext(kotlinx.coroutines.Dispatchers.Main) { recompute() }
-                _preparing.value = null
-            }
+                if (after == null) _preparing.value = null // else cleared once the new icons are on every surface (styleApplied)
+            } else if (PackIndex.version(app, pkg) == null) PackIndex.delete(app, pkg)
             packagesTick.value++
         }
     }
 
     /** Re-reads the list of installed packs (the Icons screen, on open). */
-    fun refreshPacks() { scope.launch(worker) { _packs.value = IconPacks.installed(app); packagesTick.value++ } }
+    fun refreshPacks() { scope.launch(worker) { val l = IconPacks.installed(app); listed = true; _packs.value = l; packagesTick.value++ } }
+    /** Whether [packs] has been read in this process. */
+    @Volatile var listed = false
+        private set
 
     // ------------------------------------------------------------------ choices (Icons screen, Appearance rows)
 
     /** B1: System icons (null) or a pack. A pack read for the first time is prepared first; the current icons stay meanwhile. */
     fun choose(pkg: String?, done: ((Boolean) -> Unit)? = null) {
         if (!ready) return
-        if (pkg == null) { settings.update { it.copy(pack = "") }; packState = null; _unavailable.value = false; recompute(); done?.invoke(true); return }
+        val seq = ++chooseSeq // a later choice wins over a pack still being read
+        if (pkg == null) { _preparing.value = null; _failed.value = null; clearNotice(IconNotice.Kind.PACK_LOST); clearNotice(IconNotice.Kind.HARD_TO_SEE); settings.update { it.copy(pack = "") }; packState = null; _unavailable.value = false; recompute(); done?.invoke(true); return }
         _failed.value = null
         scope.launch(worker) {
             val v = PackIndex.version(app, pkg)
             val prof = v?.let { PackIndex.storedProfile(app, pkg, it) ?: run { _preparing.value = pkg; PackIndex.read(app, pkg, it) } }
             withContext(kotlinx.coroutines.Dispatchers.Main) {
+                if (seq != chooseSeq) { done?.invoke(false); return@withContext }
                 if (v == null || prof == null) { _preparing.value = null; _failed.value = pkg; done?.invoke(false); return@withContext }
                 packState = PackState(pkg, v, prof)
                 _unavailable.value = false
                 settings.update { it.copy(pack = pkg) }
+                settings.putStr(K_LABEL + pkg, IconPacks.label(app, pkg)); settings.putStr(K_LOST_FOR, null)
+                clearNotice(IconNotice.Kind.PACK_LOST); clearNotice(IconNotice.Kind.HARD_TO_SEE)
                 lastHard = hardToSee() // choosing a pack shows the note on the Icons screen, not as a message
                 recompute(fromChoice = true)
+                if (_style.value?.pack == pkg && app.icons.styleKey == _style.value?.fullKey) _preparing.value = null // nothing changed
                 done?.invoke(true)
             }
         }
@@ -234,7 +257,8 @@ class IconPackManager(private val app: LauncherApp, private val scope: Coroutine
         }
         // B4: the theme changed into the hard-to-see state: one message, the next time settings are opened.
         val hard = hardToSee()
-        if (hard && !lastHard && !fromChoice) addNotice(IconNotice(IconNotice.Kind.HARD_TO_SEE, IconPacks.label(app, s.pack)))
+        if (hard && !lastHard && !fromChoice) addNotice(IconNotice(IconNotice.Kind.HARD_TO_SEE, label(s.pack)))
+        if (!hard && lastHard) clearNotice(IconNotice.Kind.HARD_TO_SEE) // the theme changed back before anyone saw it
         lastHard = hard
         val prev = _style.value
         if (prev != null && prev.fullKey == style.fullKey && prev.tint == style.tint) return
@@ -250,22 +274,25 @@ class IconPackManager(private val app: LauncherApp, private val scope: Coroutine
 
     private fun readNotices(): List<IconNotice> = settings.str(K_NOTICES).orEmpty().split('\n').filter { it.isNotEmpty() }.mapNotNull { IconNotice.decode(it) }
 
-    fun addNotice(n: IconNotice) {
+    @Synchronized fun addNotice(n: IconNotice) {
         val cur = _notices.value.filter { it.kind != n.kind } + n
         _notices.value = cur
         settings.putStr(K_NOTICES, cur.joinToString("\n") { it.encode() })
     }
 
-    /** The settings screen shows these once and clears them. */
-    fun takeNotices(): List<IconNotice> {
-        val cur = _notices.value
-        if (cur.isEmpty()) return cur
-        _notices.value = emptyList()
-        settings.putStr(K_NOTICES, null)
-        return cur
+    /**
+     * The settings screen shows these once and clears them: every kind when it is opened ([opening]), and only the loss of the
+     * chosen pack while it is open (B1: "at once if settings are open"; B4 and D5: "the next time settings are opened").
+     */
+    @Synchronized fun takeNotices(opening: Boolean): List<IconNotice> {
+        val (take, keep) = _notices.value.partition { opening || it.kind == IconNotice.Kind.PACK_LOST }
+        if (take.isEmpty()) return take
+        _notices.value = keep
+        settings.putStr(K_NOTICES, keep.joinToString("\n") { it.encode() }.ifEmpty { null })
+        return take
     }
 
-    fun clearNotice(kind: IconNotice.Kind) {
+    @Synchronized fun clearNotice(kind: IconNotice.Kind) {
         val cur = _notices.value.filter { it.kind != kind }
         if (cur.size == _notices.value.size) return
         _notices.value = cur
@@ -275,5 +302,6 @@ class IconPackManager(private val app: LauncherApp, private val scope: Coroutine
     private companion object {
         const val K_NOTICES = "notices"
         const val K_LOST_FOR = "lost_for"
+        const val K_LABEL = "label:"
     }
 }

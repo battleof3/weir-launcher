@@ -64,7 +64,9 @@ class IconsActivity : ComponentActivity() {
     private var progressBar: ProgressBar? = null
     private var progressText: TextView? = null
     private var renderedJob: String? = null
-    private var getSection: View? = null
+    /** A download to begin once the listing is there: confirmed already ([pendingConfirmed]) or still to be asked for. */
+    private var pending: Variant? = null
+    private var pendingConfirmed = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,6 +80,11 @@ class IconsActivity : ComponentActivity() {
             val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             v.setPadding(b.left, b.top, b.right, b.bottom)
             WindowInsetsCompat.CONSUMED
+        }
+        // Allowing installs may end the launcher's process: what the user was doing survives it (D4).
+        savedInstanceState?.let { st ->
+            fun variant(k: String) = Families.variant(st.getString(k))
+            awaitingPermission = variant(S_AWAITING); permissionOff = variant(S_OFF); offered = st.getString(S_KNOWN)?.split(',')?.toSet()
         }
         applyTheme(ThemeManager.current)
         packs.refreshPacks()
@@ -95,10 +102,11 @@ class IconsActivity : ComponentActivity() {
                 launch { packs.unavailable.drop(1).collect { render() } }
                 launch { packs.packagesTick.drop(1).collect { render() } }
                 launch { packs.notices.collect { if (it.isNotEmpty()) showNotices() } }
+                launch { packs.packagesTick.collect { offerNewPack(packs.packs.value) } }
                 installer?.let { ins ->
-                    launch { ins.listing.drop(1).collect { render() } }
+                    launch { ins.listing.collect { render(); if (it !is ListingState.Loading) continuePending() } }
                     launch { ins.job.collect { onJob(it) } }
-                    launch { ins.events.collect { onEvent(it) } }
+                    launch { ins.event.collect { if (it != null) ins.takeEvent()?.let { e -> onEvent(e) } } }
                 }
             }
         }
@@ -108,9 +116,27 @@ class IconsActivity : ComponentActivity() {
         super.onResume()
         awaitingPermission?.let { v ->
             awaitingPermission = null
-            if (installer?.canInstall() == true) { permissionOff = null; installer?.start(v) } else permissionOff = v
-        }
+            if (installer?.canInstall() == true) { permissionOff = null; begin(v) } else permissionOff = v
+        } ?: permissionOff?.let { v -> if (installer?.canInstall() == true) permissionOff = null } // allowed from elsewhere meanwhile
         render()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(S_AWAITING, awaitingPermission?.pkg); outState.putString(S_OFF, permissionOff?.pkg)
+        outState.putString(S_KNOWN, offered?.joinToString(","))
+    }
+
+    /** B1/D7: a pack installed while this screen is open (from F-Droid, say) is offered once. */
+    private var offered: Set<String>? = null
+    private fun offerNewPack(list: List<PackInfo>) {
+        if (!packs.listed) return
+        val now = list.map { it.pkg }.toSet()
+        val new = offered?.let { known -> list.firstOrNull { it.pkg !in known } }
+        offered = now
+        // The launcher's own install switches by itself (D4).
+        if (new == null || new.pkg == packs.chosen || installer?.job?.value != null || installer?.ownInstall(new.pkg) == true) return
+        showBar(getString(R.string.icons_offer_use, new.label), getString(R.string.icons_use)) { packs.choose(new.pkg) }
     }
 
     private fun applyTheme(theme: Theme) {
@@ -158,7 +184,7 @@ class IconsActivity : ComponentActivity() {
             content.addView(statusRow(getString(R.string.icons_preparing, IconPacks.label(this, p)), getString(R.string.icons_preparing_note), progress = true))
         }
         packs.failed.value?.let { p -> content.addView(note(getString(R.string.icons_failed_read, IconPacks.label(this, p)))) }
-        if (packs.unavailable.value && chosen.isNotEmpty()) content.addView(note(getString(R.string.icons_unavailable_note, IconPacks.label(this, chosen))))
+        if (packs.unavailable.value && chosen.isNotEmpty()) content.addView(note(getString(R.string.icons_unavailable_note, packs.label(chosen))))
         val installed = packs.packs.value
         val current = if (packs.unavailable.value) "" else chosen
         content.addView(choiceRow(getString(R.string.setting_icons_system), null, current.isEmpty()) { packs.choose(null) })
@@ -169,6 +195,7 @@ class IconsActivity : ComponentActivity() {
             content.addView(choiceRow(p.label, sub, current == p.pkg) { if (packs.preparing.value == null) packs.choose(p.pkg) })
         }
         if (installed.isEmpty()) content.addView(note(getString(R.string.icons_none_installed)))
+        if (packs.hardToSee()) packs.clearNotice(IconNotice.Kind.HARD_TO_SEE) // seen here: no message later
         if (packs.hardToSee()) content.addView(hardNote(chosen, installed.map { it.pkg }.toSet()))
     }
 
@@ -201,7 +228,6 @@ class IconsActivity : ComponentActivity() {
     private fun renderGet() {
         val ins = installer
         val sec = views.sectionHeader(getString(R.string.icons_sec_get))
-        getSection = sec
         content.addView(sec)
         content.addView(text(t.type.secondarySp, t.colors.textSecondary, getString(if (ins != null) R.string.icons_get_intro else R.string.icons_get_intro_fdroid)).apply {
             setPaddingRelative(dp(24f), dp(4f), dp(24f), dp(8f))
@@ -287,7 +313,7 @@ class IconsActivity : ComponentActivity() {
             is InstallJob.Downloading -> Triple(getString(R.string.icons_downloading, name, size(job.done), size(job.total)), job.done, job.total)
             is InstallJob.Paused -> Triple(getString(R.string.icons_download_paused, size(job.done), size(job.total)), job.done, job.total)
             is InstallJob.Verifying -> Triple(getString(R.string.icons_verifying, name), -1L, -1L)
-            is InstallJob.Installing -> Triple(getString(R.string.icons_installing, name), -1L, -1L)
+            is InstallJob.Installing -> Triple(getString(if (job.waiting) R.string.icons_waiting else R.string.icons_installing, name), -1L, -1L)
         }
         val tv = text(t.type.secondarySp, t.colors.textPrimary, label).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         box.addView(tv)
@@ -303,13 +329,14 @@ class IconsActivity : ComponentActivity() {
         progressBar = pb; progressText = tv
         val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         if (job is InstallJob.Paused) buttons.addView(button(getString(R.string.icons_continue)) { installer?.resume() }, wrap().apply { marginEnd = dp(8f) })
-        if (job is InstallJob.Downloading || job is InstallJob.Paused) buttons.addView(button(getString(R.string.icons_cancel)) { installer?.cancel() })
+        if (job is InstallJob.Installing && job.waiting) buttons.addView(button(getString(R.string.icons_continue)) { installer?.confirmInstall() }, wrap().apply { marginEnd = dp(8f) })
+        if (job !is InstallJob.Verifying && (job as? InstallJob.Installing)?.waiting != false) buttons.addView(button(getString(R.string.icons_cancel)) { installer?.cancel() })
         box.addView(buttons)
     }
 
     private fun size(b: Long) = Formatter.formatShortFileSize(this, b)
 
-    private fun jobSignature(j: InstallJob?) = j?.let { it.javaClass.simpleName + ":" + it.key }
+    private fun jobSignature(j: InstallJob?) = j?.let { it.javaClass.simpleName + ":" + it.key + ((it as? InstallJob.Installing)?.waiting ?: "") }
 
     private fun onJob(j: InstallJob?) {
         val sig = jobSignature(j)
@@ -324,11 +351,10 @@ class IconsActivity : ComponentActivity() {
 
     private fun onEvent(e: InstallEvent) {
         when (e) {
-            InstallEvent.SafetyFailed -> showBar(getString(R.string.icons_safety_failed), getString(R.string.icons_try_again)) { installer?.readListing() }
-            InstallEvent.Failed -> showBar(getString(R.string.icons_install_failed), getString(R.string.icons_try_again)) { installer?.readListing() }
+            is InstallEvent.SafetyFailed -> showBar(getString(R.string.icons_safety_failed), getString(R.string.icons_try_again)) { retry(e.key) }
+            is InstallEvent.Failed -> showBar(getString(R.string.icons_install_failed), getString(R.string.icons_try_again)) { retry(e.key) }
             InstallEvent.Declined -> showBar(getString(R.string.icons_install_declined))
             InstallEvent.Canceled -> showBar(getString(R.string.icons_canceled))
-            InstallEvent.NoSpace -> showBar(getString(R.string.icons_no_space, ""))
             is InstallEvent.Installed -> {
                 val label = IconPacks.label(this, e.pkg)
                 if (e.first) showBar(getString(R.string.icons_switched, label), getString(R.string.icons_undo)) { packs.choose(e.previous.ifEmpty { null }) }
@@ -340,18 +366,50 @@ class IconsActivity : ComponentActivity() {
 
     // ------------------------------------------------------------------ download flow (D4)
 
+    /** Try again after a failure: a fresh listing first (the release may have changed), then the same steps as before. */
+    private fun retry(key: String) {
+        val ins = installer ?: return
+        pending = ins.variants().firstOrNull { it.key == key }; pendingConfirmed = false
+        ins.readListing()
+    }
+
+    /** Starts [v], confirmed by the user; waits for the listing when it is not there yet (a new process). */
+    private fun begin(v: Variant) {
+        val ins = installer ?: return
+        when (ins.listing.value) {
+            is ListingState.Ready -> ins.start(v)
+            is ListingState.Failed -> Unit // the screen says so, with "Try again"
+            else -> { pending = v; pendingConfirmed = true }
+        }
+    }
+
+    private fun continuePending() {
+        val v = pending ?: return
+        val ins = installer ?: return
+        when (ins.listing.value) {
+            is ListingState.Ready -> { pending = null; if (pendingConfirmed) ins.start(v) else startFlow(v) }
+            is ListingState.Failed -> pending = null
+            else -> Unit
+        }
+    }
+
     /** Confirm (size, metered, storage), then the install permission if needed, then the download. */
     private fun startFlow(v: Variant) {
         val ins = installer ?: return
         if (ins.job.value != null && ins.job.value !is InstallJob.Paused) { showBar(getString(R.string.icons_busy)); return }
-        val asset = (ins.listing.value as? ListingState.Ready)?.listing?.assets?.get(v.key) ?: run { ins.readListing(); return }
+        val asset = (ins.listing.value as? ListingState.Ready)?.listing?.assets?.get(v.key)
+        if (asset == null) {
+            if (ins.listing.value is ListingState.Ready) showBar(getString(R.string.icons_not_offered)) // no safe file for it in this release
+            else { pending = v; pendingConfirmed = false; ins.readListing() }
+            return
+        }
         if (!ins.hasSpace(asset)) { showBar(getString(R.string.icons_no_space, size(ins.spaceNeeded(asset)))); return }
         val msg = getString(R.string.icons_confirm_text, size(asset.size)) + if (ins.isMetered()) "\n\n" + getString(R.string.icons_confirm_metered) else ""
         ThemeKit.show(AlertDialog.Builder(this)
             .setTitle(getString(R.string.icons_confirm_title, getString(v.nameRes)))
             .setMessage(msg)
             .setPositiveButton(R.string.icons_confirm_ok) { _, _ ->
-                if (ins.canInstall()) { permissionOff = null; ins.start(v) } else explainPermission(v)
+                if (ins.canInstall()) { permissionOff = null; begin(v) } else explainPermission(v)
             }
             .setNegativeButton(android.R.string.cancel, null))
     }
@@ -427,6 +485,8 @@ class IconsActivity : ComponentActivity() {
             isChecked = checked; isClickable = false; isFocusable = false
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             ThemeKit.tintCompound(this, t)
+            if (t.colors.switchThumbOn == null) buttonTintList = android.content.res.ColorStateList( // the platform's mark, readable on this screen
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(t.colors.accent, t.colors.textSecondary))
         }
         r.addView(rb, LinearLayout.LayoutParams(dp(48f), dp(48f)))
         val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -475,11 +535,14 @@ class IconsActivity : ComponentActivity() {
     }
 
     private fun showNotices() {
-        val n = packs.takeNotices()
+        val n = packs.takeNotices(opening = false)
         if (n.isNotEmpty()) showBar(n.joinToString("\n") { IconNoticeText.of(this, it) })
     }
 
     companion object {
+        private const val S_AWAITING = "awaiting_permission"
+        private const val S_OFF = "permission_off"
+        private const val S_KNOWN = "known_packs"
         fun open(c: Context) = c.startActivity(Intent(c, IconsActivity::class.java))
     }
 }

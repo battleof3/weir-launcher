@@ -6,4 +6,8 @@
     <uses-permission android:name="android.permission.READ_SMS" />
     <!-- Task 010 D4: installing the Arcticons variants through the platform package installer (asked on the first download). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- D5: from Android 12 the platform lets an installer update an app it installed itself without asking again; only updates use it. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- D4/D5: whether the connection is metered (the note before a download; the weekly check runs on unmetered ones only). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 </manifest>

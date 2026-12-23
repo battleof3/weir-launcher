@@ -41,9 +41,8 @@ object IconSettingsRows {
         val app = ctx.activity.application as LauncherApp
         val packs = app.iconPacks
         val chosen = packs.chosen
-        if (chosen.isEmpty()) return ctx.str(R.string.setting_icons_system)
-        val label = IconPacks.label(ctx.activity, chosen)
-        if (packs.unavailable.value) return ctx.str(R.string.setting_icons_unavailable, label)
+        val label = if (chosen.isEmpty()) ctx.str(R.string.setting_icons_system) else packs.label(chosen)
+        if (chosen.isNotEmpty() && packs.unavailable.value) return ctx.str(R.string.setting_icons_unavailable, label)
         return if (app.packInstaller?.anyUpdateKnown() == true) ctx.str(R.string.setting_icons_update, label) else label
     }
 

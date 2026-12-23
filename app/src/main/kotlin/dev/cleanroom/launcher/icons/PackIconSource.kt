@@ -18,6 +18,7 @@ import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.UserHandle
 import dev.cleanroom.launcher.model.AppEntry
 import java.util.concurrent.ConcurrentHashMap
 
@@ -74,8 +75,9 @@ class PackIconSource(private val context: Context, private val components: () ->
     private val scanLock = Object()
 
     /** Key of one entry's cached bitmap file: the style's base key, plus the date for apps that have calendar icons. */
-    fun entryKey(component: String): String {
-        val s = style
+    fun entryKey(component: String): String = entryKey(component, style)
+
+    private fun entryKey(component: String, s: IconStyle): String {
         if (s.pack == null) return ""
         val r = rows[component]
         return if (r != null && r.any { it.first == AppFilter.CALENDAR }) s.baseKey + ";day=" + s.day else s.baseKey
@@ -99,14 +101,6 @@ class PackIconSource(private val context: Context, private val components: () ->
         return rows[component]
     }
 
-    /** Whether the pack has a row for [component] that names a drawable it has (B3: otherwise it is not covered). */
-    fun covers(e: AppEntry): Boolean {
-        val s = style; val pkg = s.pack ?: return false
-        val r = rowsFor(pkg, e.key.component) ?: return false
-        val res = res(pkg, s) ?: return false
-        return resolve(res, pkg, r, s.day) != 0
-    }
-
     // ---- the pack's resources, kept while icons are being drawn (E1)
     private class Loaded(val pkg: String, val dark: Boolean, val palette: String, val res: Resources)
     @Volatile private var loaded: Loaded? = null
@@ -121,7 +115,7 @@ class PackIconSource(private val context: Context, private val components: () ->
     }
 
     private fun resolve(res: Resources, pkg: String, r: List<Pair<Byte, String>>, day: Int): Int {
-        for ((kind, name) in r) {
+        for ((kind, name) in r.sortedByDescending { it.first }) { // C5: a calendar entry comes before a plain row for the same app
             val n = if (kind == AppFilter.CALENDAR) name + (day % 100) else name
             val id = try { res.getIdentifier(n, "drawable", pkg) } catch (e: Exception) { 0 }
             if (id != 0) return id
@@ -129,11 +123,15 @@ class PackIconSource(private val context: Context, private val components: () ->
         return 0
     }
 
+    /** A drawn icon and the key of the style it was drawn in (the style may change while it is being drawn). */
+    class Styled(val bitmap: Bitmap, val key: String)
+
     /**
      * The styled icon of [e], badged for the work profile, or null when the system's own icon is to be used (System icons
-     * chosen, or an uncovered app with B3 value 1, or value 2 without a monochrome layer).
+     * chosen, or an uncovered app with B3 value 1, or value 2 without a monochrome layer). [info] is null while a paused
+     * profile does not answer: a pack icon can still be drawn then.
      */
-    fun render(e: AppEntry, info: LauncherActivityInfo?, size: Int): Bitmap? {
+    fun render(e: AppEntry, info: LauncherActivityInfo?, user: UserHandle?, size: Int): Styled? {
         val s = style; val pkg = s.pack ?: return null
         var bmp: Bitmap? = null
         val r = rowsFor(pkg, e.key.component)
@@ -152,7 +150,7 @@ class PackIconSource(private val context: Context, private val components: () ->
             Uncovered.GRAY -> info?.let { gray(it, size) }
         }
         val b = bmp ?: return null
-        return if (e.isWork && info != null) badge(b, info, size) else b
+        return Styled(if (e.isWork && user != null) badge(b, user, size) else b, entryKey(e.key.component, s))
     }
 
     private fun newBitmap(size: Int) = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -202,7 +200,8 @@ class PackIconSource(private val context: Context, private val components: () ->
         val c = Canvas(out)
         if (s.profile?.adaptive == true) {
             val path = android.graphics.Path(icon.iconMask)
-            path.transform(Matrix().apply { setScale(size / 100f, size / 100f) })
+            val b = android.graphics.RectF().also { path.computeBounds(it, true) }
+            path.transform(Matrix().apply { setRectToRect(b, android.graphics.RectF(0f, 0f, size.toFloat(), size.toFloat()), Matrix.ScaleToFit.CENTER) })
             c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = dev.cleanroom.launcher.theme.Contrast.withAlpha(s.iconColor, 0x38) })
         }
         c.drawBitmap(layer, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = PorterDuffColorFilter(s.iconColor, PorterDuff.Mode.SRC_IN) })
@@ -222,8 +221,8 @@ class PackIconSource(private val context: Context, private val components: () ->
     }
 
     /** C5: the system's work badge on top, as on system icons. */
-    private fun badge(b: Bitmap, info: LauncherActivityInfo, size: Int): Bitmap {
-        val d = try { context.packageManager.getUserBadgedIcon(BitmapDrawable(context.resources, b), info.user) } catch (e: Exception) { return b }
+    private fun badge(b: Bitmap, user: UserHandle, size: Int): Bitmap {
+        val d = try { context.packageManager.getUserBadgedIcon(BitmapDrawable(context.resources, b), user) } catch (e: Exception) { return b }
         val out = newBitmap(size)
         d.setBounds(0, 0, size, size); d.draw(Canvas(out))
         return out

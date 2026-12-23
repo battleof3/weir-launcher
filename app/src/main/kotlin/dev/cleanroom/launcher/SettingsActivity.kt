@@ -142,8 +142,9 @@ class SettingsActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { (application as LauncherApp).themes.theme.drop(1).collect { render() } }
                 launch { store.state.filterNotNull().drop(1).collect { render() } }
-                // Task 010 B1/B4/D5: icon messages show at once while settings are open (else the next time they are opened).
-                launch { (application as LauncherApp).iconPacks.notices.collect { if (it.isNotEmpty()) showIconNotices() } }
+                // Task 010 B1/B4/D5: icon messages show when settings are opened; the loss of the pack also at once while they are open.
+                launch { showIconNotices(opening = true); (application as LauncherApp).iconPacks.notices.collect { if (it.isNotEmpty()) showIconNotices(opening = false) } }
+                launch { (application as LauncherApp).iconPacks.packagesTick.drop(1).collect { render() } }
                 launch { (application as LauncherApp).iconPacks.style.drop(1).collect { render() } }
             }
         }
@@ -266,10 +267,10 @@ class SettingsActivity : ComponentActivity() {
             })
     }
 
-    private fun showIconNotices() {
+    private fun showIconNotices(opening: Boolean) {
         val packs = (application as LauncherApp).iconPacks
         if (!packs.ready) return
-        val n = packs.takeNotices()
+        val n = packs.takeNotices(opening)
         if (n.isNotEmpty()) showMessage(n.joinToString("\n") { dev.cleanroom.launcher.icons.IconNoticeText.of(this, it) })
     }
 

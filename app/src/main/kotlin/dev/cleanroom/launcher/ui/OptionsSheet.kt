@@ -71,9 +71,17 @@ object OptionsSheet {
             setPadding(dpi(24f), dpi(12f), dpi(24f), dpi(12f))
         }
         val icon = ImageView(context).apply { layoutParams = LinearLayout.LayoutParams(sdpi(44f), sdpi(44f)) }
-        app.icons.cached(entry)?.let { icon.setImageBitmap(it) } ?: app.icons.load(entry) {
-            app.icons.cached(entry)?.let { b -> icon.setImageBitmap(b) }
+        val showIcon: () -> Unit = {
+            app.icons.cached(entry)?.let { icon.setImageBitmap(it) } ?: app.icons.load(entry) {
+                app.icons.cached(entry)?.let { b -> icon.setImageBitmap(b) }
+            }
         }
+        showIcon()
+        // Task 010 B1: a new icon style reaches the open sheet too.
+        icon.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) { app.icons.restyleListeners.add(showIcon) }
+            override fun onViewDetachedFromWindow(v: View) { app.icons.restyleListeners.remove(showIcon) }
+        })
         icon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         val title = TextView(context).apply {
             text = entry.label; textSize = 20f * UiScale.factor; maxLines = 1

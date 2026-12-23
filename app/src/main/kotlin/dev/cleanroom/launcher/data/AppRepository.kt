@@ -507,7 +507,7 @@ class AppRepository(
      * the styled icon (pack icon or the uncovered-apps treatment; null = the system icon). Set by LauncherApp.
      */
     @Volatile var iconStyleKey: (String) -> String = { "" }
-    @Volatile var styledIcon: ((AppEntry, LauncherActivityInfo?, Int) -> Bitmap?)? = null
+    @Volatile var styledIcon: ((AppEntry, LauncherActivityInfo?, UserHandle?, Int) -> dev.cleanroom.launcher.icons.PackIconSource.Styled?)? = null
 
     /**
      * Badged icon (work badge for work entries) drawn into a bitmap, in the current icon style unless [styled] is false (the
@@ -515,23 +515,22 @@ class AppRepository(
      */
     fun loadIcon(e: AppEntry, sizePx: Int, styled: Boolean = true): Bitmap? {
         val sk = if (styled) iconStyleKey(e.key.component) else ""
-        val workName = e.key.id.replace('/', '_') + (if (sk.isEmpty()) "" else "-" + Integer.toHexString(sk.hashCode()))
-        val file = if (e.isWork) java.io.File(java.io.File(context.cacheDir, "work-icons"), "$workName.png") else null
+        // The system's icon of a work app, remembered for a paused profile (in every icon style: pack icons are drawn anew).
+        val file = if (e.isWork) java.io.File(java.io.File(context.cacheDir, "work-icons"), e.key.id.replace('/', '_') + ".png") else null
         val info = infos[e.key]
         val stamp = stampByKey[e.key]
         val cf = if (info != null && stamp != null) iconFile(e.key, stamp + sk, sizePx) else null
         if (cf != null && cf.exists()) android.graphics.BitmapFactory.decodeFile(cf.path)?.let { return it }
-        if (sk.isNotEmpty() && info != null) {
-            val styledBmp = try { styledIcon?.invoke(e, info, sizePx) } catch (ex: Exception) { null }
-            if (styledBmp != null) {
-                // The key after drawing: it names the day for an app whose calendar row was just looked up.
-                val after = iconStyleKey(e.key.component)
-                val target = if (stamp != null) iconFile(e.key, stamp + after, sizePx) else null
-                for (f in listOfNotNull(file, target)) try {
-                    f.parentFile?.mkdirs()
-                    java.io.FileOutputStream(f).use { styledBmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        if (sk.isNotEmpty()) {
+            val drawn = try { styledIcon?.invoke(e, info, if (e.isWork) userFor(e.key.serial) else null, sizePx) } catch (ex: Exception) { null }
+            if (drawn != null) {
+                // Saved under the style it was really drawn in, which may have changed since [sk] was read.
+                val target = if (stamp != null && info != null) iconFile(e.key, stamp + drawn.key, sizePx) else null
+                if (target != null) try {
+                    target.parentFile?.mkdirs()
+                    java.io.FileOutputStream(target).use { drawn.bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 } catch (ex: Exception) { /* best effort */ }
-                return styledBmp
+                return drawn.bitmap
             }
         }
         val d = info?.getBadgedIcon(0)
