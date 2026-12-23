@@ -178,27 +178,76 @@ class MediaCard(context: Context) : LinearLayout(context) {
     /** [animate]: a track change cross-fades the content (never when animations are off; [fade] is that decision). */
     fun bind(i: MediaInfo, fade: Boolean) {
         val key = i.title + "\u0000" + (i.artist ?: "")
-        val changed = lastKey != null && (lastKey != key || lastArt !== i.art)
+        val sameTrack = lastKey == key
+        // Players report a track more than once, each time with a new copy of the same artwork: that is not a change.
+        val old = lastArt; val art = i.art
+        val sameArt = old === art || (old != null && art != null && try { old.sameAs(art) } catch (e: Exception) { false })
+        val changed = lastKey != null && !(sameTrack && sameArt)
         lastKey = key
-        pending = i
-        if (changed && fade) {
-            // QA r20 p1 O4: the old track fades out before the new one fades in, so the card is never empty for a frame.
-            content.animate().cancel(); artist.animate().cancel()
-            val out = dev.cleanroom.launcher.ui.Motion.FAST / 2
-            artist.animate().alpha(0f).setDuration(out).start()
-            content.animate().alpha(0f).setDuration(out).withEndAction {
-                pending?.let { applyTrack(it) }
-                content.animate().alpha(1f).setDuration(dev.cleanroom.launcher.ui.Motion.FAST).start()
-                artist.animate().alpha(1f).setDuration(dev.cleanroom.launcher.ui.Motion.FAST).start()
-            }.start()
-            applyControls(i)
-            return
-        }
-        if (content.alpha < 1f && !fade) { content.animate().cancel(); content.alpha = 1f; artist.alpha = 1f }
+        if (sameTrack && fadeAnim != null && fade) { applyTrack(i); applyControls(i); return } // the running fade goes on (artwork that came late joins it)
+        val before = if (changed && fade) snapshot() else null
+        endFade()
         applyTrack(i); applyControls(i)
+        if (before != null) startFade(before)
     }
 
-    private var pending: MediaInfo? = null
+    // QA r20 p1 O4: a track change is a true cross-fade. A picture of the old track fades out over the new one fading in, so
+    // the card is never empty in between. The picture lives only for the fade.
+    private var leaving: Bitmap? = null
+    private var newAlpha = 1f
+    private var fadeAnim: android.animation.ValueAnimator? = null
+    private val leavingPaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+
+    private fun startFade(old: Bitmap) {
+        leaving = old
+        setNewAlpha(0f)
+        fadeAnim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = dev.cleanroom.launcher.ui.Motion.FAST
+            addUpdateListener { setNewAlpha(it.animatedValue as Float) }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) { if (fadeAnim === animation) endFade() }
+            })
+            start()
+        }
+    }
+
+    private fun setNewAlpha(a: Float) {
+        newAlpha = a; content.alpha = a
+        if (twoRow) artist.alpha = a // in one row the artist is part of [content]
+        invalidate()
+    }
+
+    private fun endFade() {
+        val a = fadeAnim; fadeAnim = null; a?.cancel()
+        leaving = null
+        if (newAlpha < 1f) setNewAlpha(1f)
+    }
+
+    /** The track's texts and artwork as shown now (without the card and its controls); null when it cannot be drawn. */
+    private fun snapshot(): Bitmap? {
+        if (width <= 0 || height <= 0 || !isShown) return null
+        return try {
+            Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { b ->
+                val c = android.graphics.Canvas(b)
+                for (v in listOf(art, title, artist)) {
+                    if (v.visibility != VISIBLE || v.width <= 0) continue
+                    val r = android.graphics.Rect(0, 0, v.width, v.height)
+                    offsetDescendantRectToMyCoords(v, r)
+                    c.save(); c.translate(r.left.toFloat(), r.top.toFloat())
+                    if (v === art) c.clipPath(android.graphics.Path().apply { // a software canvas ignores the view's rounded outline
+                        val rad = context.sdp(radiusDp)
+                        addRoundRect(0f, 0f, v.width.toFloat(), v.height.toFloat(), rad, rad, android.graphics.Path.Direction.CW) // theme-ok: radius is the theme's artDp
+                    })
+                    v.draw(c); c.restore()
+                }
+            }
+        } catch (e: Exception) { null } // for example artwork a software canvas cannot draw: the new track shows at once
+    }
+
+    override fun dispatchDraw(canvas: android.graphics.Canvas) {
+        super.dispatchDraw(canvas)
+        leaving?.let { leavingPaint.alpha = ((1f - newAlpha) * 255).toInt(); canvas.drawBitmap(it, 0f, 0f, leavingPaint) }
+    }
 
     private fun applyTrack(i: MediaInfo) {
         title.text = i.title
@@ -224,7 +273,7 @@ class MediaCard(context: Context) : LinearLayout(context) {
 
     /** Drops everything of the track (texts, artwork, description) so nothing stale stays for accessibility services. */
     fun clearContent() {
-        resetTrackMemory(); title.text = ""; artist.text = ""; contentDescription = null
+        endFade(); resetTrackMemory(); title.text = ""; artist.text = ""; contentDescription = null
         play.contentDescription = null
     }
 
