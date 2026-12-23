@@ -63,6 +63,9 @@ class IconsActivity : ComponentActivity() {
     private var permissionOff: Variant? = null
     /** Views updated in place while a download runs (no rebuild per progress step). */
     private var progressBar: ProgressBar? = null
+    /** The card that shows the running download or the missing permission. */
+    private var stateCard: View? = null
+    private var shownOff: Variant? = null
     private var progressText: TextView? = null
     private var progressTextAt = 0L
     private var renderedJob: String? = null
@@ -177,12 +180,15 @@ class IconsActivity : ComponentActivity() {
         if (!packs.ready) return
         val y = scroll.scrollY
         content.removeAllViews()
-        progressBar = null; progressText = null
+        progressBar = null; progressText = null; stateCard = null
         content.addView(views.titleBar(getString(R.string.icons_title)) { finish() })
         renderChoices()
         renderGet()
-        renderedJob = jobSignature(installer?.job?.value)
-        scroll.post { scroll.scrollTo(0, y) }
+        val sig = jobSignature(installer?.job?.value)
+        // A download can be started from the note at the top while its card is below the screen's edge: a new state is brought into view.
+        val show = (if (sig != renderedJob || permissionOff != shownOff) stateCard else null)
+        renderedJob = sig; shownOff = permissionOff
+        scroll.post { scroll.scrollTo(0, y); show?.let { c -> scroll.post { c.requestRectangleOnScreen(android.graphics.Rect(0, 0, c.width, c.height)) } } }
     }
 
     private fun renderChoices() {
@@ -260,6 +266,7 @@ class IconsActivity : ComponentActivity() {
             box.addView(text(t.type.secondarySp, t.colors.textPrimary, getString(R.string.icons_permission_off)))
             box.addView(button(getString(R.string.icons_permission_allow)) { openInstallPermission(v) }, wrap())
             content.addView(box)
+            stateCard = box
         }
         val dark = ThemeManager.current.dark
         val offered = Families.offered(variants)
@@ -300,7 +307,7 @@ class IconsActivity : ComponentActivity() {
         if (ins != null && listing != null && asset == null && !installed) // D3 item 2: never offered without a digest to check
             box.addView(text(t.type.secondarySp, t.colors.textPrimary, getString(R.string.icons_not_offered)))
         val job = ins?.job?.value
-        if (job != null && job.key == v.key && ins.variants().any { it.key == job.key }) { jobViews(box, job, v); return box }
+        if (job != null && job.key == v.key && ins.variants().any { it.key == job.key }) { jobViews(box, job, v); stateCard = box; return box }
         val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         if (off) {
             buttons.addView(button(getString(R.string.icons_app_info)) {
