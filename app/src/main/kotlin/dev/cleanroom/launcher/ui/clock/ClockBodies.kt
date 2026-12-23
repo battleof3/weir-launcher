@@ -71,8 +71,8 @@ abstract class ClockBody(protected val c: Context, protected val act: ClockActio
 
     protected fun clickable(v: View, tap: (View) -> Unit) { v.setOnClickListener { tap(it) }; v.setOnLongClickListener { act.longPress(); true } }
 
-    protected fun homeText(v: TextView, t: Theme, font: dev.cleanroom.launcher.theme.FontSpec, secondary: Boolean = false, shadowDp: Float = 6f) {
-        v.setTextColor(if (secondary) t.colors.homeTextSecondary else t.colors.homeText)
+    protected fun homeText(v: TextView, t: Theme, font: dev.cleanroom.launcher.theme.FontSpec, shadowDp: Float = 6f) {
+        v.setTextColor(t.colors.homeText)
         v.typeface = ThemeKit.typeface(c, font)
         v.setShadowLayer(c.dp(shadowDp), 0f, c.dp(1f), t.colors.homeShadowClock)
     }
@@ -345,7 +345,7 @@ class DashboardClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBo
         th = t
         homeText(date, t, t.type.medium); date.letterSpacing = t.look.dateTracking
         homeText(time, t, t.type.clock); time.letterSpacing = t.look.clockTracking
-        homeText(hiLo, t, t.type.body, secondary = true)
+        homeText(hiLo, t, t.type.body) // over the wallpaper: as readable as the date line (T3)
         for (x in allTiles) x.applyTheme(t)
         weatherBadge?.applyTheme(t)
         lastTime = ""; lastDate = ""
