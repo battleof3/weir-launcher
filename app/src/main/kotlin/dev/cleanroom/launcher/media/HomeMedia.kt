@@ -67,16 +67,36 @@ class HomeMedia(
     }
     private val register = Runnable { registerNow() }
 
+    /**
+     * QA r20 p1 O3: access revoked and granted again while the launcher runs (and Home stays in front) never registered the
+     * sessions again. The list of allowed notification listeners is watched while Home is started, so both directions
+     * take effect without a resume.
+     */
+    private val accessObserver = object : android.database.ContentObserver(handler) {
+        override fun onChange(selfChange: Boolean) { recheck() }
+    }
+    private var observing = false
+    private fun observeAccess(on: Boolean) {
+        if (on == observing) return
+        observing = on
+        try {
+            if (on) context.contentResolver.registerContentObserver(android.provider.Settings.Secure.getUriFor(ENABLED_LISTENERS), false, accessObserver)
+            else context.contentResolver.unregisterContentObserver(accessObserver)
+        } catch (_: Exception) { }
+    }
+
     /** Home started/stopped (between onStart and onStop). */
     fun onStart(on: Boolean) {
         started = true; enabled = on
         // Not on the start-up path: after the first frames (a later start, e.g. after unlocking, is quick).
         handler.removeCallbacks(register); handler.postDelayed(register, if (everStarted) 30L else 450L)
         everStarted = true
+        handler.postDelayed({ if (started) observeAccess(true) }, 500L) // not on the start-up path
     }
 
     fun onStop() {
         started = false
+        observeAccess(false)
         handler.removeCallbacks(register); handler.removeCallbacks(reevaluate)
         unregister()
         hideNow()
@@ -93,7 +113,9 @@ class HomeMedia(
     /** Called from onResume: access may have been granted or revoked meanwhile. */
     fun recheck() {
         if (!started) return
-        if (registered && !(enabled && NotificationAccess.isGranted(context))) { unregister(); evaluate() } // access revoked
+        val allowed = enabled && NotificationAccess.isGranted(context)
+        if (registered && !allowed) { unregister(); evaluate() } // access revoked
+        else if (!registered && allowed) { handler.removeCallbacks(register); handler.postDelayed(register, 250) } // granted again
     }
 
     private fun registerNow() {
@@ -272,5 +294,6 @@ class HomeMedia(
     companion object {
         /** How long the element stays, with play shown, after the session pauses (DECISIONS). */
         const val GRACE_MS = 10 * 60 * 1000L
+        private const val ENABLED_LISTENERS = "enabled_notification_listeners" // Settings.Secure key (hidden constant)
     }
 }
