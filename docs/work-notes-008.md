@@ -34,6 +34,17 @@ Screenshots: `docs/screenshots/008/`.
 
 ## 2. Criteria
 
+**State on the merged build:** the re-check on master 089fb6b is not finished. The table is still the result from before the
+merge (a224483). Checked on the merged build so far:
+- **Glass while scrolling (final-debug.apk):** a frame held in mid-drag and the same position at rest differ by at most 4 of 255
+  levels; edges and shadows do not jump (`t6-glass-drag-and-rest`: drag, rest, enlarged, difference times 6).
+- **Big layout's colon, Default, busy wallpaper:** the raw pixels are the accent, `#5CD6C0`, with the digits' shadow. The gray
+  in `t10-layouts-weather-extras` comes from that file's reduced palette.
+- **Dashboard's high/low line** was too faint (secondary text, 70 % white in Default). Fixed in 7643a0f: main Home text color,
+  as the date line (`t3-big-colon-dashboard-high-low`). `t10-*` and `t12-heights-agenda` still show the old color.
+
+Still to run: T1 to T16, force-RTL per theme, cold start and memory per theme.
+
 | | Result | Evidence |
 |---|---|---|
 | T1 | pass, with gaps | Release build, themes chosen through the setting: Home, list, search, panel, options sheet, dot menu, media, Appearance in all seven; same process, 0 crashes (`t1-release-*`). Weather card, other settings pages, agenda sheet, picker and reorder seen in debug builds only (`t1-more-surfaces`). One recording of seven switches: no blank frame in 24 frames. The release tour predates the last code commits. |
@@ -54,9 +65,12 @@ Screenshots: `docs/screenshots/008/`.
 | T14 | pass | Zone change and hand-set time (`t14-*`). 1 frame drawn in 50 s within a minute, 2 after the minute changed. |
 | T15 | pass, with gaps | 3-button navigation and animations off: Home, search and sheet in all themes; five layouts in Paper and Glass; 0 crashes. Dot menu, weather card and list only in Daylight, Paper and Glass (`t15-*`). |
 | T16 | **partly** | Inter shows with the network off after a fresh install, and CREDITS lists it. Wallpaper tint and Paper do not have their own fonts. |
-| T17 | **not met in debug; no difference measured in release** | See below. |
+| T17 | pass on the merged build (lead's runs) | Debug 382 against 403 ms, release 227.5 against 230. The six themes: before the merge only, see below. |
 
 ## 3. Measurements (this emulator, software rendering)
+
+Taken before the merge. The lead measured the merged build: debug 382 ms against 403 before, release 227.5 against 230
+("Displayed" line, a different method from the table below).
 
 Cold start, medians in ms, interleaved:
 
@@ -75,9 +89,7 @@ Themes, debug, n=6 each, first draw in ms: Default 284, Daylight 298, Night 306,
 
 - **Memory, Default:** debug 107 MB before and after; release 118 before, 117 after.
 - **Release APK:** 3,004,722 to 3,446,138 bytes (+441 KB, mostly Inter).
-- **Glass, scrolling Home** (10 interleaved pairs, 25 favorites), Default against Glass: janky frames 25.9 / 36.1 %, p50 34 / 44 ms, p90 48 / 53 ms, p95 53 / 53 ms. **Not as smooth as Default here,** even with no blur and cached plates. The list and scrubbing were about equal in an earlier, noisier run. Not measured on a device with a GPU.
+- **Glass, scrolling Home** (10 interleaved pairs, 25 favorites), Default against Glass: janky frames 25.9 / 36.1 %, p50 34 / 44 ms, p90 48 / 53 ms, p95 53 / 53 ms. That was before the merge; since 1e25056 rows are painted once into a layer while Home scrolls, and the lead measured jank equal to Default in four paired runs. Not measured on a device with a GPU.
 
 ## 4. Questions
 1. Can the owner supply DM Sans and Atkinson Hyperlegible (OFL files) through the handoff? Without them T16 stays partly met.
-2. Is the slower Glass scrolling on the emulator acceptable, or should the row plates be simplified further (no shadow, or no plates while scrolling)?
-3. Is a cold start 6 to 10 ms slower in debug, with no measurable change in release, acceptable for T17?

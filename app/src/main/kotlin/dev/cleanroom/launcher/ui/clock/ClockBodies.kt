@@ -71,8 +71,8 @@ abstract class ClockBody(protected val c: Context, protected val act: ClockActio
 
     protected fun clickable(v: View, tap: (View) -> Unit) { v.setOnClickListener { tap(it) }; v.setOnLongClickListener { act.longPress(); true } }
 
-    protected fun homeText(v: TextView, t: Theme, font: dev.cleanroom.launcher.theme.FontSpec, secondary: Boolean = false, shadowDp: Float = 6f) {
-        v.setTextColor(if (secondary) t.colors.homeTextSecondary else t.colors.homeText)
+    protected fun homeText(v: TextView, t: Theme, font: dev.cleanroom.launcher.theme.FontSpec, shadowDp: Float = 6f) {
+        v.setTextColor(t.colors.homeText)
         v.typeface = ThemeKit.typeface(c, font)
         v.setShadowLayer(c.dp(shadowDp), 0f, c.dp(1f), t.colors.homeShadowClock)
     }
@@ -134,6 +134,7 @@ class BigClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(c, 
     private val time = FitTextView(c).apply {
         maxSp = 150f * UiScale.factor; minSp = 36f; includeFontPadding = false; maxLines = 1; setHorizontallyScrolling(false)
         textDirection = View.TEXT_DIRECTION_LOCALE
+        setLayerType(View.LAYER_TYPE_SOFTWARE, null) // as in [AnalogFace]: digits this large with a shadow need GPU programs of their own
     }
     private val date = fit(21f) // shrinks instead of being cut at the large size steps
     private val bar = View(c)
@@ -345,7 +346,7 @@ class DashboardClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBo
         th = t
         homeText(date, t, t.type.medium); date.letterSpacing = t.look.dateTracking
         homeText(time, t, t.type.clock); time.letterSpacing = t.look.clockTracking
-        homeText(hiLo, t, t.type.body, secondary = true)
+        homeText(hiLo, t, t.type.body) // over the wallpaper: as readable as the date line (T3)
         for (x in allTiles) x.applyTheme(t)
         weatherBadge?.applyTheme(t)
         lastTime = ""; lastDate = ""
