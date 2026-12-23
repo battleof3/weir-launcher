@@ -174,12 +174,12 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **One definition:** `theme/Theme.kt` (fields: `Palette`, `Typography`, `Shapes`, `Effects`), `theme/Themes.kt` (Default = the look of the baseline 6dfef8b; debug-only test theme), `ThemeManager` (current theme, system dark mode, wallpaper colours, listeners), `ThemeKit` (applies a theme to platform views: switches, check marks, fields, buttons, dialogs). Full field list and how to add a theme: docs/THEMES.md.
 - **Reading it:** the theme is resolved from the settings already read at start (no extra disk read); surfaces read it when built and re-apply on change (`ThemeManager` listeners), so a switch needs no restart or recreate (pid unchanged, no blank frame in a recording; one frame may show the sheet still in the old theme while Home behind it is already in the new one).
 - **Default** keeps platform looks where the baseline had them (button look, check marks, field underline): a theme field that is null means "the platform's look". A field with its own filled shape takes no control tint (round 18: the settings search field turned orange in the test theme).
-- **Test theme (debug builds only):** serif fonts, square-ish corners, translucent and blurred sheets, a cream light variant and a deep purple dark variant following the system, accent and Home veil from the wallpaper colours. Release builds offer only Default (`releaseBuildsOfferOnlyDefault` test).
+- **Test theme (debug builds only):** serif fonts, square-ish corners, translucent and blurred sheets, a cream light variant and a deep purple dark variant following the system, accent and Home veil from the wallpaper colours. Release builds offer Default and the six themes of task 008, never this one.
 - **Wallpaper colours:** only `WallpaperManager.getWallpaperColors` (primary, secondary, tertiary), listened to while the launcher runs; no image is read.
 - **Hard-coded look check (B2/T9):** `NoHardcodedLookTest` scans Kotlin outside `theme/` and every XML resource (except `values/colors.xml` and `values/themes.xml`, the window styles drawn before code runs, holding Default's values) for colour literals, `Color.*` constants, font families and typefaces, corner radii and round-rect calls. It runs in the unit tests and, as `lookCheck`, before every `assembleDebug`/`assembleRelease`, so the build itself fails. Shown failing once each for a colour, a font family and a corner radius in code, and for a colour, a font family and `<corners>` in XML (round 18).
 - **Exceptions (`// theme-ok: <reason>` on the line):** artwork colours of the weather symbols (rain, snow, the sun's glow); the generated per-name avatar colour and its letter (search contacts); the calendar's fallback event colour; bit masks and a widget host id that look like colours; radii computed from theme values (dot shape, artDp, barDp). Other apps' icons are drawn as they are.
 - **Contrast (B7/T11):** `ThemeContrastTest` checks every built-in theme in both variants and with sample wallpaper colours for 4.5:1 (body and secondary text, accent, links against every surface, translucent ones over black and over white); it includes a deliberately weak pair that must fail, and a weakened test-theme colour made it fail (round 18, then reverted).
-- **Fonts:** platform families only; none bundled; never downloaded.
+- **Fonts:** platform families, and Inter bundled for the task 008 themes that use it; never downloaded.
 
 ## Size, look and motion
 - **Size steps (task 004 B6):** factors 0.90, 1.00, **1.15 (default)**, 1.30, 1.50 (`UiScale.STEPS`) scale row height, icon size and row text (`sdp`/`sdpi`); the system font scale applies on top, so at the largest font and step text can exceed the row (accepted). A change recreates Home.
@@ -204,6 +204,9 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Round 17 size and start-up:** the release APK grows by 33.8 KB (+1.2 %, 2,869,742 to 2,903,582 bytes) for the media controls, the refresh animations, their symbols and texts; accepted, as task 006 asks for these features. With weather off and nothing playing nothing of them runs at start: the media controller registers 450 ms after Home starts and only with notification access and the setting on; the card is built only when something plays. Cold start ("Displayed", 20 interleaved runs each): 325 ms before, 331.5 ms after; the second block of 10 + 10 alone gave 330 / 328.5 ms, so the difference is within the run-to-run spread (Perf markers: first draw +9 ms, favourites in final look equal).
 
 - **Round 18 size, memory and start-up (task 007):** the release APK grows by 91.7 KB (2,903,582 to 2,995,274 bytes, +3.2 %) for the settings categories and search, the theme engine with the debug test theme's code (its values are a few hundred bytes; the code paths are shared), the category icons and the new strings; accepted, as task 007 asks for these. Memory after Home settles: 115.5 / 120.5 MB against 114.5 / 115.9 MB for the baseline (two samples each, interleaved, first sample after install left out): within the run-to-run spread, at most a few MB for the theme objects and listeners. Cold start with Default is not slower (see STATUS).
+- **Round 22 size:** the release APK grows from 3,004,722 to about 3,579,000 bytes (+19 %): the Inter font (345 KB), the rest themes, clock layouts, icon packs and the Arcticons installer. Accepted, as tasks 008 and 010 ask for them; Default reads neither font nor themes nor pack code at start.
+- **Debug builds store their code uncompressed:** it was unpacked at every start, which made debug cold start grow with the code (393 to 417 ms; 382 against 403 ms after the change). The debug APK is therefore about 11 MB. Release is not changed.
+- **First full frame:** on the emulator the frame that shows Home takes 0.7 to 1.0 s, because the software GPU builds its drawing programs then. This was so before round 22 and does not appear in the "Displayed" time. Screenshots taken less than about 3 s after a cold start can show only the wallpaper.
 
 ## Testing tools
 - `:samples` builds tiny labelled test APKs; `:notifier` (debug) posts notification scenarios, runs media sessions, the test calendar and (round 18) test wallpapers (`wallpaper --es color RRGGBB --es color2 RRGGBB`, `wallpaper_clear`); `:a11yprobe` reads accessibility nodes (with `heading=` since round 18); all signed with the debug keystore. Debug knob `--es theme default|test` on `DEBUG_WEATHER` switches the theme setting.
@@ -310,6 +313,18 @@ Kept, with the reason:
 - **Test theme row title and "now" in cream (QA r18):** titles use the primary text color; the wallpaper accent is for sublines, strip and the dot button (007 T10).
 - **First Home frame on a cold start (007 U8):** favorites, strip and dot button are drawn in the same frame, the first one with content; frames before it show only the wallpaper (the window's first frames).
 
+### QA r20 parts 1 and 2 (round 22), against edition 2
+- **Weather symbol and number change in one frame at a manual refresh (O5):** kept. The specified motion (08 §5.4) is the symbol's animation, which follows the change; fading the value as well would add a second motion.
+- **Date left out and small time at 20 to 40 dp (O6, V1):** kept. The user chose that height; the time stays readable the longest (08 §2 "Below the full height").
+- **Clock padding grows with the size step (O13):** kept, as in round 21 (10 §1).
+- **Nine favorites scroll with the media card at steps 3 and 4 (V2):** kept. The card counts as content (09 §2), and rows never shrink.
+- **Strip stays on the right in right-to-left layout:** kept. Its side is a setting that names a screen edge.
+- **Contacts and web rows move down when the store row arrives:** kept. The order of groups is fixed (07 §1.3).
+- **Gray background on the first favorite:** kept. It is the keyboard focus mark, shown after a key press only; without it keyboard users can't see where they are.
+- **Track change:** a true cross-fade, the old content fading out as a picture. The same track reported again does not restart it.
+- **Media title:** whether it takes one or two lines depends on the text and size only, not on the track before.
+- **Tenth-favorite message:** waits until Home is in front.
+
 ## Task 006: manual weather refresh, media controls on Home
 
 ### A. Manual refresh
@@ -331,3 +346,73 @@ Kept, with the reason:
 - **Setting:** "Media controls on Home" (default on) in Home › Media (task 007); without notification access its summary says access is needed and a tap offers the grant flow (its own explanation, which does not switch notification previews on).
 - **Test helper:** `notifier` `MediaService`, shell-controlled sessions "A" and "B" (play, pause, stop, track with title/artist/art or none, previous/next support), every received control logged under `NotifierMedia`.
 
+## Task 008: themes and clock layouts
+
+### Themes
+- **Where they live:** Default is in `Themes`; the six are in `theme/ThemesNew.kt`, loaded only when one is chosen or the theme setting opens. A theme's extra values (veil, edge, plate, weights, marks) are its `Look`; Default has none and takes the old drawing paths.
+- **Changed from the owner's values:** Night's strip letters are `#b3a595` instead of `#9d9083`, for contrast. All default accents keep the owner's value as the starting point and are moved in lightness only where a surface needs it (4.5:1 for text, 3:1 for marks and controls), so the same accent can look lighter or darker from one surface to the next.
+- **Veil** (alpha over the darkest / the lightest wallpaper, in between by the wallpaper's brightness): Daylight 80 / 45 % (light), Night 50 / 78 %, Wallpaper tint 35 / 74 %, Glass 25 / 71 %. Pure black and Paper cover the wallpaper instead. For the six, the veil runs to the bottom edge under the navigation bar.
+- **Glass on Home has no blur.** Android can blur behind a window, not the wallpaper behind part of the app's own window, so the row, strip and dot plates are see-through dark plates always: `#101418` at 62 %, 4.5:1 for the text over white; radius 18 dp, gap 3 dp, 25 % white edge. Each plate is painted once and drawn as a stretched picture. Nine favorites still fit.
+- **Blur is used for dialog and options-sheet windows only,** where the device allows it: 16 dp (Daylight, Night, Wallpaper tint), 24 dp (Glass).
+- **Paper:** dots every 18 dp, 1.6 dp wide, ink at 18 %; edges 2 dp; the time in previews is ink; the charging bolt is cut out of the battery symbol because there is no second color.
+- **System bars:** dark status and navigation icons in Daylight and Paper, on Home, sheets, dialogs and settings.
+- **Accent palette:** blue `#3D7BD9`, teal `#139C93`, green `#4CA64C`, amber `#E8A33A`, orange `#EF6C33`, red `#E5484D`, pink `#E8559A`, purple `#9B6AE8`. The setting shows the adjusted color. Default, Paper and Wallpaper tint ignore it and the setting says so.
+
+### Fonts
+- **Inter** 3.18 variable, cut to the needed characters (`tools/fonts/make-inter.sh`), OFL 1.1, `assets/fonts/inter_var.ttf`, 344,708 bytes; read only when a theme that uses it is chosen. Missing characters fall back to the platform font.
+- **DM Sans and Atkinson Hyperlegible are not bundled:** no permitted source had them. Wallpaper tint and Paper use the platform family at the same weights until the files are supplied.
+
+### Clock
+- **Standard stays in `TopArea`;** the other four are `ClockBody` classes in `ui/clock/`, created only when chosen.
+- **Too little room:** One line lowers a common text size to 10 sp, then drops items from the end. Big shrinks its date to fit. Dashboard drops its tiles together with the high/low line when a set height is too small for them.
+- **Extras in Standard** sit on a line under the date, so the weather keeps its place.
+- **Battery:** a tap does nothing. Charging is shown only with power connected.
+- **High/low:** appears after the next allowed weather refresh once Dashboard is chosen (no extra request); MET Norway, the fallback source, gives none, and then the line is left out.
+- **Screen readers:** one stop per Dashboard tile.
+
+### Steps, screen time, manifest
+- **Steps:** the step counter sensor with ACTIVITY_RECOGNITION. One stored value, the day's starting reading (`steps_base`). Limits: steps before the first reading of a day are missed, unless the phone was started that day; a restart loses that day's earlier steps.
+- **Screen time:** usage events of today, screen on and unlocked, Android 9 and newer; nothing stored.
+- **New manifest entries:** `ACTIVITY_RECOGNITION` and the step counter feature (not required) from `src/steps`; `PACKAGE_USAGE_STATS` from `src/screentime`. `-PnoSteps` and `-PnoScreenTime` leave them out. The notifier test helper gets `USE_EXACT_ALARM` for the alarm fixture.
+- **Glass while scrolling:** each row is painted once into a layer while the favorites scroll, so scrolling is as smooth as in Default on the emulator (39.2 % against 39.7 % slow frames, four paired runs).
+- **Big's digits and the analog face are painted into a bitmap** once a minute (software layer): their shadows need extra GPU programs, which made Home's first full frame 0.6 s longer on the emulator.
+- **A top area set to 40 dp** still shows the chosen layout, so Analog becomes too small to read there; the automatic height is right for every layout.
+
+## Task 010: icon packs
+
+### Reading a pack
+- **Index:** a pack's appfilter is read once per pack version into `files/iconpacks/<package>.idx`, and the rows of the installed apps into a small `.sel` file beside it, so later starts do not scan the index. Files of packs that are gone are deleted. Malformed rows and rows that name a missing drawable count as "not covered". Calendar rows win over item rows.
+- **Pack state at process start:** only "installed and enabled" is asked, because Home's first frame waits for the answer.
+- **Single color or not:** up to 24 of the pack's drawables are drawn at 24 px with day and with night resources. More than 3 % of pixels off the main color by more than 48 (of 255) means many colors; an adaptive icon also means many colors. Only single-color packs get the Icon color row and the hard-to-see note.
+- **Light or dark:** mean luminance of the same samples, light from 0.5; "follows the theme" when day and night samples differ in this. Hard to see = dark lines on a dark theme or light lines on a light one, with Icon color "As the pack draws it".
+
+### Drawing
+- **Style key:** every cached or saved icon carries a key of pack, pack version, theme dark value, tint, treatment of uncovered apps, system palette and day. A change of any of them makes a new key, so an old icon cannot be served. With System icons the key is empty and file names are as before.
+- **Saved pictures:** written beside their place and moved there when complete; a cut-off file counts as missing and is made again. An icon drawn while the pack is changing is not saved.
+- **Going back to the earlier style** cancels the one still being drawn, so its icons cannot arrive later.
+- **First key at start:** no icon is drawn or saved before the style is known (waits up to 3 s, off the main thread).
+- **Shapes:** adaptive pack icons get the device's icon mask; line icons are drawn as they are, with the theme's shadow.
+- **Monochrome for uncovered apps:** the app's monochrome layer in the theme's icon color, with a 22 % wash of that color filling the icon shape for adaptive packs and no wash for line packs. An app without such a layer (and every app below Android 13) keeps its own icon, as B3 asks.
+- **Paused work apps:** the remembered work icon is always the system's; pack icons are drawn anew.
+- **Not styled:** notification icons, contact photos, app shortcuts, device-settings rows, the dot button's gesture previews.
+
+### Choice and messages
+- **Returning to a pack:** an uninstalled or disabled pack stays the saved choice and its icons return with it. "System icons" is marked meanwhile; tapping it lets the pack go for good.
+- **Hard-to-see message:** once, the next time settings open after a theme change, not at a process start.
+- **Loss of the pack:** at once if settings are open, else at the next opening.
+- **Marked variant:** exactly one. On a dark theme Arcticons, on a light one Arcticons Black; Day & Night suits both but is not marked.
+- **Cards on the Icons screen** have the theme's edge (a line in Paper, none in Default). A download, or the missing install permission, is scrolled into view when its state changes.
+- **Size steps:** the Icons screen, like every settings screen, does not scale with the launcher's size step; it follows the system font size.
+
+### Installer (default build)
+- **Transfer:** one thread owns a job from the request to the install session. Progress is shown at most once a second. A part file is continued with a range request; size, `Content-Length` and `Content-Range` are checked; a wrong size is a safety failure, not a dropped connection.
+- **Checks before install:** size, SHA-256 from the release listing, package name, pinned signing certificate. Any failure deletes the file. A release file without a digest is not offered.
+- **Storage margin:** three times the file size plus 50 MB must be free.
+- **Updatable:** a variant signed with the pinned certificate, whoever installed it. Any other signature reads "Updated by the store it came from".
+- **Weekly check:** 2.5 s after Home comes to the front, on an unmetered connection, only with an updatable variant installed.
+- **Undo** after an install returns to what was shown before it (System icons if the previous pack was unavailable).
+- **Stand-in:** debug builds only, and only 127.0.0.1, localhost or 10.0.2.2.
+- **Manifest:** `REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION` (update without a second confirmation) and `ACCESS_NETWORK_STATE` (metered or not) are only in the `*-installer` overlays under `app/src/overlay/`. The main manifest gets the queries for the two icon-pack actions and for f-droid.org, and `IconsActivity`.
+- **APK size:** the release grows by 129 KB (4.3 %): 84 KB code, 45 KB resource table. No library was added.
+- **Saved icon pictures** are written beside their place and moved there when complete; one that is cut off is made again.
+- **Memory:** with System icons the launcher used about 2 MB more than before in the first measurement; see STATUS for the merged build.
