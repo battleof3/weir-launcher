@@ -507,6 +507,8 @@ class AppRepository(
      * the styled icon (pack icon or the uncovered-apps treatment; null = the system icon). Set by LauncherApp.
      */
     @Volatile var iconStyleKey: (String) -> String = { "" }
+    /** Whether the chosen pack's rows for a component have been read (a system icon may then be saved as that pack's look of the app). */
+    @Volatile var uncoveredKnown: (String) -> Boolean = { true }
     @Volatile var styledIcon: ((AppEntry, LauncherActivityInfo?, UserHandle?, Int) -> dev.cleanroom.launcher.icons.PackIconSource.Styled?)? = null
 
     /**
@@ -525,7 +527,7 @@ class AppRepository(
             val drawn = try { styledIcon?.invoke(e, info, if (e.isWork) userFor(e.key.serial) else null, sizePx) } catch (ex: Exception) { null }
             if (drawn != null) {
                 // Saved under the style it was really drawn in, which may have changed since [sk] was read.
-                val target = if (stamp != null && info != null) iconFile(e.key, stamp + drawn.key, sizePx) else null
+                val target = if (stamp != null && info != null && drawn.key != null) iconFile(e.key, stamp + drawn.key, sizePx) else null
                 if (target != null) IconFiles.write(target, drawn.bitmap)
                 return drawn.bitmap
             }
@@ -537,7 +539,9 @@ class AppRepository(
         val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         d.setBounds(0, 0, sizePx, sizePx)
         d.draw(Canvas(bmp))
-        for (f in listOfNotNull(file, cf)) IconFiles.write(f, bmp)
+        // Under a pack's key only while that is still the style and the pack's rows are known (else a covered app could stay uncovered).
+        val save = cf?.takeIf { sk.isEmpty() || (sk == iconStyleKey(e.key.component) && uncoveredKnown(e.key.component)) }
+        for (f in listOfNotNull(file, save)) IconFiles.write(f, bmp)
         return bmp
     }
 }

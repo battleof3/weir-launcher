@@ -195,8 +195,8 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
      */
     fun restyle(key: String, done: () -> Unit = {}) {
         if (styleKey == null) { setFirstKey(key); done(); return }
+        val seq = ++restyleSeq // also when going back to the style on screen: the one still being drawn must not arrive later
         if (key == styleKey && pinnedKey == key) { done(); return }
-        val seq = ++restyleSeq
         val now = android.os.SystemClock.uptimeMillis()
         val wanted = LinkedHashMap<String, AppEntry>()
         for (e in favEntries) wanted[e.key.id] = e

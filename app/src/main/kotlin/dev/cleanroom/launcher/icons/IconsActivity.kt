@@ -27,6 +27,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import dev.cleanroom.launcher.theme.HomeKit
 import dev.cleanroom.launcher.BuildConfig
 import dev.cleanroom.launcher.LauncherApp
 import dev.cleanroom.launcher.R
@@ -471,7 +472,7 @@ class IconsActivity : ComponentActivity() {
 
     private fun card() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = ThemeKit.rounded(t.colors.surface, ThemeKit.dp(this@IconsActivity, t.shapes.cardDp))
+        background = HomeKit.surface(this@IconsActivity, t, t.colors.surface, ThemeKit.dp(this@IconsActivity, t.shapes.cardDp), false) // with the theme's edge (none in Default)
         setPaddingRelative(dp(16f), dp(12f), dp(16f), dp(8f))
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(16f), dp(6f), dp(16f), dp(6f)) }
     }
