@@ -6,7 +6,11 @@ Code: `app/src/main/kotlin/dev/cleanroom/launcher/theme/`.
 | File | What it holds |
 |---|---|
 | `Theme.kt` | The value types: `Theme` = `Palette` (colors) + `Typography` (fonts, text sizes) + `Shapes` (corner radii, the dot button's shape) + `Effects` (translucency, blur, elevation); `ThemeSpec` (a theme that resolves for light/dark mode and wallpaper colors). |
-| `Themes.kt` | The built-in themes: **Default** (the look of build 6dfef8b, the baseline) and the debug-only **test theme**. |
+| `Themes.kt` | The list of themes, **Default** (the look of build 6dfef8b, the baseline) and the debug-only **test theme**. |
+| `ThemesNew.kt` | The six themes of task 008 (`ThemeLooks`) and the accent palette with its contrast adjustment (`Accents`). |
+| `HomeKit.kt` | Task 008 drawing helpers: the cover, surfaces with an edge, the veil's strength, Glass plates, weather symbol tones. |
+| `SurfaceKit.kt` | Windows of their own: dim, blur behind, system bar icons. |
+| `ThemePreview.kt` | The small preview in the theme setting, drawn with the theme's own values. |
 | `ThemeManager.kt` | Holds the current theme (`ThemeManager.current`, `app.themes.theme` as a flow) and re-resolves it when the setting, the system's light/dark mode or (for themes that use them) the wallpaper colors change. |
 | `ThemeKit.kt` | Helpers surfaces use: typefaces, rounded/sheet backgrounds, ripples, control tints, styling the launcher's dialogs, window colors of opaque screens. |
 | `Contrast.kt` | Contrast ratios (WCAG 2 luminance) and color helpers used by themes and the contrast test. |
@@ -49,6 +53,38 @@ Default's value is the look the field replaced (build 6dfef8b); both test-theme 
 `ThemeKit.LINK_TAG` marks a text view as a link: dialogs restyled by `ThemeKit.style` give it `Palette.link`.
 Surfaces expose `applyTheme(t)`; `HomeActivity` calls them all when the theme flow emits (rows re-read the theme when bound).
 
+## Look: what the six themes add (task 008)
+
+`Theme.look` holds values Default leaves at "none", so Default is unchanged. Each field has a KDoc comment in `Theme.kt`.
+
+| Field | Read by |
+|---|---|
+| `cover`, `coverDot`, `coverDotStepDp`, `coverDotDp` | Home, app list and search ground of a theme that covers the wallpaper (Pure black, Paper with its ink dots) |
+| `veilOnDark`, `veilOnLight` | the veil's alpha on the darkest and the lightest wallpaper; -1 = Default's rule. With a value, the veil also runs on under the navigation bar |
+| `edge`, `edgeDp` | the edge of sheets, cards, dialogs, search fields and tiles |
+| `label` | font of row labels |
+| `previewTime`, `previewTimeBold` | the time in a favorite's preview |
+| `homeMark` (`Theme.markAccent`) | marks over the wallpaper (3:1): unread marks, strip highlight and bubble, dot mark, colon, analog hands, battery bolt; null = `Palette.homeAccent` |
+| `unreadRing` | ring around unread marks (Wallpaper tint) |
+| `clockTracking`, `dateTracking`, `dateUpper`, `dateWeekdayBold`, `colonAccent`, `dateBar` | clock and date in every layout |
+| `plate` | Glass: the plate behind favorite rows, the strip and the dot button |
+| `dotMark` | the dot button's mark: none, accent dot, glow or accent ring |
+| `haloDp` | light halo under dark text over the wallpaper |
+| `symbols` | weather artwork as drawn, shaded (Daylight) or in ink (Paper) |
+
+| Theme | Wallpaper | Accent setting | Font |
+|---|---|---|---|
+| Daylight | light veil | follows | Inter |
+| Night | dark veil | follows | Inter |
+| Pure black | covered | follows | Inter |
+| Wallpaper tint | dark veil in the wallpaper's hue | ignores (from the wallpaper) | platform family, standing in for DM Sans |
+| Paper | covered | ignores (the ink) | platform family, standing in for Atkinson Hyperlegible |
+| Glass | dark veil, plates | follows | Inter |
+
+A chosen accent goes through `Accents.adjust`, which moves only its lightness until it reads (4.5:1 for text, 3:1 for marks).
+An app cannot blur the wallpaper behind a part of its own window, so Home's plates are see-through without blur. Dialogs and
+the options sheet are windows and do blur what is behind them (Android 12+, where the device allows it).
+
 ## Dark value and icon color (tasks 008 and 010)
 
 Every theme has a **dark value** (`Theme.dark`, task 010 B: the variant now shown has light text on dark surfaces) and an
@@ -86,13 +122,14 @@ on every surface). No image of the wallpaper is read; only the platform's color 
 - **Readable:** `ThemeContrastTest` checks every built-in theme, in both variants and with sample wallpaper colors, for
   4.5:1 between body text, secondary text, the accent and links and every surface they sit on (translucent surfaces
   composited over black and over white). Text over the wallpaper keeps the theme's shadow and veil.
-- **Fonts** are platform families or fonts bundled under `res/font` with an open license (recorded in CREDITS.md). Fonts are
-  never downloaded. None are bundled yet.
+- **Fonts** are platform families or fonts bundled under `src/main/assets/fonts` with an open license (recorded in
+  CREDITS.md), and are never downloaded. Bundled: Inter (one variable file, weights 200 to 700), loaded only when a theme
+  that uses it, or its preview, is shown. Characters it lacks come from the platform font.
 
 ## How to add a theme
 
-1. In `Themes.kt`, write a function `(dark: Boolean, wallpaper: WallpaperTones?) -> Theme` that fills every field of
-   `Palette`, `Typography`, `Shapes` and `Effects` (the compiler makes sure none is forgotten), and register it:
+1. In `Themes.kt` (or `ThemesNew.kt`), write a function `(dark: Boolean, wallpaper: WallpaperTones?) -> Theme` that fills every field of
+   `Palette`, `Typography`, `Shapes` and `Effects`, and what it needs of `Look` (the compiler makes sure none is forgotten), and register it:
    `val MINE = ThemeSpec("mine", R.string.theme_mine, debugOnly = false, followsDarkMode = ..., usesWallpaper = ..., ::mine)`.
 2. Add it to `Themes.ALL` and its name to `strings_007.xml`.
 3. Run `gradle testDebugUnitTest`: the contrast test checks it in both variants and with the sample wallpapers.

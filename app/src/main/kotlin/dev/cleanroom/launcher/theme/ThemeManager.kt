@@ -34,7 +34,7 @@ class ThemeManager(private val app: Context, scope: CoroutineScope, settings: St
     private val main = Handler(Looper.getMainLooper())
 
     init {
-        scope.launch { settings.filterNotNull().collect { s -> setSpec(Themes.byId(s.themeId, BuildConfig.DEBUG), Accents.byId(s.accentId)?.color) } }
+        scope.launch { settings.filterNotNull().collect { s -> setSpec(Themes.byId(s.themeId, BuildConfig.DEBUG), if (s.accentId.isEmpty()) null else Accents.byId(s.accentId)?.color) } }
         app.registerComponentCallbacks(object : ComponentCallbacks {
             override fun onConfigurationChanged(c: Configuration) {
                 val d = isDark(c)

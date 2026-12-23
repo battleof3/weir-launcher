@@ -818,11 +818,13 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun updateBarAppearance() {
         // Home's labels are white, so the veil behind them darkens the top and the status-bar icons stay light on every wallpaper.
         // Task 008: a light theme (Daylight, Paper) has dark text and a light veil or cover: the icons are dark there.
-        dev.cleanroom.launcher.theme.SurfaceKit.bars(window, ThemeManager.current)
+        val light = !ThemeManager.current.dark
+        if (light != barsLight) { barsLight = light; dev.cleanroom.launcher.theme.SurfaceKit.bars(window, ThemeManager.current) }
         // White icons need a soft darkening behind them unless the wallpaper is known to be dark at the top (DECISIONS r2 #1).
         if (::topScrim.isInitialized) topScrim.visibility = if (mode == Mode.HOME && !listShown && !reorderShown) View.VISIBLE else View.GONE
     }
 
+    private var barsLight = false // as onCreate sets them
     private var wpDarkText = false
     private var wpColors: List<Int>? = null
 
@@ -832,7 +834,10 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val cols = wpColors
         val t = ThemeManager.current
         // Default's rule, unchanged: no colours reported keeps the veil at its lightest.
-        if (cols == null && t.look.veilOnDark < 0 && t.look.cover == null) { homeScrim.strength = WallpaperTone.SCRIM_MIN; return }
+        if (t.look.veilOnDark < 0 && t.look.cover == null) {
+            homeScrim.strength = if (cols == null) WallpaperTone.SCRIM_MIN else WallpaperTone.scrimAlpha(wpDarkText, cols.getOrNull(0), cols.getOrNull(1), cols.getOrNull(2))
+            return
+        }
         homeScrim.strength = dev.cleanroom.launcher.theme.HomeKit.veilAlpha(t, wpDarkText, cols) {
             WallpaperTone.scrimAlpha(wpDarkText, cols?.getOrNull(0), cols?.getOrNull(1), cols?.getOrNull(2))
         }

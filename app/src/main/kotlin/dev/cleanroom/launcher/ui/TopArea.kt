@@ -117,8 +117,9 @@ class TopArea(context: Context) : FrameLayout(context) {
     private var body: dev.cleanroom.launcher.ui.clock.ClockBody? = null
     private var extras: dev.cleanroom.launcher.ui.clock.StandardExtras? = null
     private var dateBar: View? = null
-    private val clockData = dev.cleanroom.launcher.ui.clock.ClockData(context) { onData() }
-    private val actions = dev.cleanroom.launcher.ui.clock.ClockActions(
+    /** Made when an extra or a tile is first wanted: Standard without extras (the default) loads nothing of it. */
+    private var clockData: dev.cleanroom.launcher.ui.clock.ClockData? = null
+    private val actions get() = dev.cleanroom.launcher.ui.clock.ClockActions(
         openClock = { v -> open(Intent(AlarmClock.ACTION_SHOW_ALARMS), v) },
         openCalendar = { v -> open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), v) },
         weatherTap = { v -> onWeatherTap(v) },
@@ -206,7 +207,7 @@ class TopArea(context: Context) : FrameLayout(context) {
     // ------------------------------------------------------------------ clock and date
 
     private fun buildClock() {
-        dev.cleanroom.launcher.ui.clock.ClockBody.create(layout, context, actions, wants)?.let { buildBody(it); return }
+        if (layout != dev.cleanroom.launcher.data.ClockLayout.STANDARD) dev.cleanroom.launcher.ui.clock.ClockBody.create(layout, context, actions, wants)?.let { buildBody(it); return }
         val col = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             // Task 005 A, answer 009 §1: room on all sides (much more above), scaled with the size step.
@@ -582,14 +583,17 @@ class TopArea(context: Context) : FrameLayout(context) {
     // ---- task 008 B2/B3: next alarm, battery, steps and screen time (read only while Home shows and the setting is on)
     private fun updateData() {
         val on = content.hasClock
-        clockData.update(on && wants.alarm, on && wants.battery, on && wants.steps, on && wants.screenTime, listening)
+        val any = on && (wants.alarm || wants.battery || wants.steps || wants.screenTime)
+        val data = clockData ?: if (any) dev.cleanroom.launcher.ui.clock.ClockData(context) { onData() }.also { clockData = it } else return
+        data.update(on && wants.alarm, on && wants.battery, on && wants.steps, on && wants.screenTime, listening)
         if (body != null || extras != null) onData() // what registering read at once (the next alarm, the sticky battery state)
     }
 
     private fun onData() {
         val loc = context.resources.configuration.locales[0] ?: Locale.getDefault()
         val is24 = DateFormat.is24HourFormat(context)
-        val changed = (body?.setData(clockData, loc, is24) ?: false) or (extras?.setData(clockData, loc, is24) ?: false)
+        val data = clockData ?: return
+        val changed = (body?.setData(data, loc, is24) ?: false) or (extras?.setData(data, loc, is24) ?: false)
         if (changed && clock != null) { clock?.requestLayout(); post { onContentChanged() } }
     }
 
@@ -621,7 +625,7 @@ class TopArea(context: Context) : FrameLayout(context) {
             val density = c.resources.displayMetrics.density
             val px = when (s.topContent) {
                 TopContent.NOTHING -> 0
-                TopContent.CLOCK, TopContent.CLOCK_AGENDA -> TopArea(c).also { it.setContent(s); if (it.body != null || it.extras != null) it.clockData.readOnce(); it.setWeather(weather); it.setAgenda(agenda) }
+                TopContent.CLOCK, TopContent.CLOCK_AGENDA -> TopArea(c).also { it.setContent(s); it.clockData?.readOnce(); it.setWeather(weather); it.setAgenda(agenda) }
                     .autoHeight(if (widthPx > 0) widthPx else c.resources.displayMetrics.widthPixels)
                 TopContent.WIDGET -> TopWidgets.info(c, s.topWidgetId)?.let { it.minHeight.coerceAtLeast(it.minResizeHeight) } ?: 0
             }

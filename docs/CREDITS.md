@@ -65,7 +65,7 @@ artwork was added.
 * App icon and the settings-row glyph (`res/drawable/ic_launcher_foreground.xml`, `ic_settings.xml`):
   original vector drawings made for this project, GPL-3.0.
 * The strip's favourites (★) and more (…) markers are ordinary text glyphs from the system font.
-* No third-party fonts, images or icon sets are used.
+* No third-party images or icon sets are used. The one bundled font is listed under "Fonts".
 
 ## Licence text
 
@@ -114,3 +114,18 @@ No new third-party code, dependency, library or artwork. New original work made 
 (`ic_media_play`, `ic_media_pause`, `ic_media_prev`, `ic_media_next`, `ic_media_note`), the weather refresh animations
 (`WeatherAnim`, drawn with the platform's Canvas and animators), the media card and controller, and the test helper's
 `MediaService` (its artwork is generated in code).
+
+## Fonts (task 008)
+
+| Font | Version | License | Files |
+|---|---|---|---|
+| Inter, by The Inter Project Authors (https://github.com/rsms/inter) | 3.18 | SIL Open Font License 1.1 | `app/src/main/assets/fonts/inter_var.ttf`, license text `inter_LICENSE.txt` beside it |
+
+Used by Daylight, Night, Pure black and Glass. The file was taken from the Maven Central artifact
+`org.webjars.npm:typeface-inter:3.18.1`, cut to weights 200 to 700 and to Latin, Greek, Cyrillic and common symbols with
+`tools/fonts/make-inter.sh`. The OFL allows bundling with GPL-3.0 software. DM Sans and Atkinson Hyperlegible, which the task
+names for Wallpaper tint and Paper, are not bundled: the platform's own font stands in for them.
+
+## Task 008
+Everything else is original work for this project (GPL-3.0): the six looks, the theme previews, the clock layouts, the alarm,
+steps, screen-time and battery symbols, and the test helper's wallpapers.

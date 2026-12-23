@@ -62,7 +62,7 @@ class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = fa
     /** Task 007 B: the number's colour, shadow and font follow the theme (live); the symbol keeps its own artwork colours. */
     fun applyTheme(t: Theme) {
         th = t
-        icon.colorFilter = HomeKit.symbolFilter(t, shown?.faded == true)
+        icon.colorFilter = if (shown == null) null else HomeKit.symbolFilter(t, shown?.faded == true)
         temp.setTextColor(t.colors.homeText)
         temp.setShadowLayer(sdp(6f), 0f, sdp(1f), t.colors.homeShadowClock)
         temp.typeface = ThemeKit.typeface(context, if (shown?.faded == true) t.type.light else t.type.medium)

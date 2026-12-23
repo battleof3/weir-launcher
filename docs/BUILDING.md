@@ -77,6 +77,25 @@ Colors go without `#` (the device shell would read it as a comment). The setting
 it can be opened directly: `adb shell am start -n dev.cleanroom.launcher/.SettingsActivity -a android.intent.action.MAIN -c android.intent.category.HOME`.
 The build runs `lookCheck` (the hard-coded look check) before every assemble.
 
+### Themes, clock layouts and extras (task 008)
+
+Leave steps or screen time out of a build (permission and feature are then not in the manifest, and the setting says
+"Not available in this build"): `gradle assembleRelease -PnoSteps -PnoScreenTime`.
+
+```
+N="adb shell am broadcast -a dev.cleanroom.notifier.CMD -n dev.cleanroom.notifier/.CmdReceiver"
+$N --es cmd wallpaper --es kind white         # white, black, red, blue, busy
+$N --es cmd alarm_set --ei minutes 90         # a next alarm in 90 minutes; alarm_clear removes it
+L="adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER"      # debug builds
+$L --es theme glass                           # daylight, night, pure_black, wallpaper_tint, paper, glass, default, test
+$L --el steps_fake 4200                       # stands in for the step counter's reading (the emulator has none); -1 = the sensor
+adb shell dumpsys battery set level 37        # also: unplug, set ac 1, set status 2; "dumpsys battery reset" when done
+adb shell appops set dev.cleanroom.launcher GET_USAGE_STATS allow       # usage access; ignore = taken away
+```
+
+`adb install -g` also grants the steps and usage permissions; install without `-g` to check the first-use questions.
+The weather stand-in returns a high and low when the request asks for daily values (Dashboard only).
+
 ### Weather stand-in (task 005 B4, debug builds only)
 
 The weather feature talks to Open-Meteo (forecast, geocoding) and MET Norway. Debug builds can be pointed at a local
