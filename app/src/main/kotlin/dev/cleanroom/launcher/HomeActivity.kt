@@ -328,6 +328,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         })
 
         lifecycleScope.launch { app.settings.state.filterNotNull().collect { settingsLoaded = true; applySettings(it) } }
+        // Task 008: the settings may have been read before this Home was built: what only [applyTheme] sets (a covering theme's ground, the veil) comes now.
+        if (appliedTheme !== dev.cleanroom.launcher.theme.Themes.defaultResolved) applyTheme(appliedTheme)
         // Task 007 B: a theme change (the setting, the system's light/dark mode, the wallpaper colours) applies at once, without recreating Home.
         lifecycleScope.launch { app.themes.theme.collect { if (it !== appliedTheme) applyTheme(it) } }
         lifecycleScope.launch { app.favourites.state.filterNotNull().collect { storedFavs = it; favsLoaded = true; refreshFavourites(); checkReady() } }

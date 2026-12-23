@@ -95,33 +95,72 @@ object HomeKit {
         return (l.veilOnDark + (l.veilOnLight - l.veilOnDark) * k).toInt().coerceIn(0, 255)
     }
 
-    /** Paints for a Glass plate, set once per theme. */
-    class PlatePainter(c: Context, p: Plate) {
+    /**
+     * Draws Glass plates: a soft shadow below, a see-through fill, a thin light edge and a light line along the top inside. The
+     * look is painted once into a small picture (per radius) and stretched from its middle like a nine-patch, because a blurred
+     * shadow drawn for every row in every frame made scrolling slower than in Default.
+     */
+    class PlatePainter(c: Context, private val p: Plate) {
         private val d = ThemeKit.dp(c, 1f)
         val radius = p.radiusDp * d
-        // The soft shadow below is the fill's own shadow (drawn on Android 9+, where shapes get shadows on the GPU).
-        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.fill; setShadowLayer(6f * d, 0f, 2f * d, p.shadow) }
-        private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = d; color = p.edge }
-        private val high = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.5f * d; color = p.highlight }
-        private val r = RectF()
-        private var shadeTop = Float.NaN; private var shadeRad = 0f
+        private val paint = Paint()
+        private val src = android.graphics.Rect()
+        private val dst = android.graphics.Rect()
+        private val xs = IntArray(4); private val ys = IntArray(4); private val cut = IntArray(4)
+        private var tile: Tile? = null
 
-        /** Draws the plate in [rect]: soft shadow below, see-through fill, thin light edge, a light line along the top inside. */
+        private class Tile(val plate: Plate, val d: Float, val rad: Int, val pad: Int, val bitmap: android.graphics.Bitmap)
+
         fun draw(c: Canvas, rect: RectF, rad: Float = radius) {
-            c.drawRoundRect(rect, rad, rad, fill)
-            r.set(rect.left + d / 2f, rect.top + d / 2f, rect.right - d / 2f, rect.bottom - d / 2f)
-            c.drawRoundRect(r, rad, rad, edge)
-            // The inner highlight: the top edge only, clipped to the plate's upper part.
-            val save = c.save()
-            c.clipRect(rect.left, rect.top, rect.right, rect.top + rad)
-            r.set(rect.left + 1.5f * d, rect.top + 1.5f * d, rect.right - 1.5f * d, rect.bottom - 1.5f * d)
-            // The light fades out down the sides instead of ending in a cut.
-            if (shadeTop != rect.top || shadeRad != rad) {
-                shadeTop = rect.top; shadeRad = rad
-                high.shader = android.graphics.LinearGradient(0f, rect.top, 0f, rect.top + rad, high.color, Contrast.withAlpha(high.color, 0), android.graphics.Shader.TileMode.CLAMP)
+            val rr = Math.round(rad).coerceAtLeast(1)
+            val t = tile?.takeIf { it.rad == rr } ?: tileFor(rr).also { tile = it }
+            val corner = t.pad + rr
+            cut[0] = 0; cut[1] = corner; cut[2] = corner + MID; cut[3] = t.bitmap.width
+            val l = Math.round(rect.left); val tp = Math.round(rect.top)
+            val r = maxOf(Math.round(rect.right), l + 2 * rr); val b = maxOf(Math.round(rect.bottom), tp + 2 * rr)
+            xs[0] = l - t.pad; xs[1] = l + rr; xs[2] = r - rr; xs[3] = r + t.pad
+            ys[0] = tp - t.pad; ys[1] = tp + rr; ys[2] = b - rr; ys[3] = b + t.pad
+            for (y in 0 until 3) for (x in 0 until 3) {
+                src.set(cut[x], cut[y], cut[x + 1], cut[y + 1]); dst.set(xs[x], ys[y], xs[x + 1], ys[y + 1])
+                if (!dst.isEmpty) c.drawBitmap(t.bitmap, src, dst, paint)
             }
-            c.drawRoundRect(r, rad - d, rad - d, high)
-            c.restoreToCount(save)
+        }
+
+        private fun tileFor(rad: Int): Tile {
+            synchronized(tiles) {
+                tiles.firstOrNull { it.rad == rad && it.plate == p && it.d == d }?.let { return it }
+                val t = paintTile(rad)
+                if (tiles.size >= KEPT) tiles.removeAt(0)
+                tiles += t
+                return t
+            }
+        }
+
+        private fun paintTile(rad: Int): Tile {
+            val pad = Math.ceil(9.0 * d).toInt()
+            val n = 2 * (pad + rad) + MID
+            val bmp = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888)
+            val c = Canvas(bmp)
+            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.fill; setShadowLayer(6f * d, 0f, 2f * d, p.shadow) }
+            val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = d; color = p.edge }
+            val lo = pad.toFloat(); val hi = (n - pad).toFloat(); val r = rad.toFloat()
+            // The highlight: along the top edge only, fading out down the sides.
+            val high = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE; strokeWidth = 1.5f * d; color = p.highlight
+                shader = android.graphics.LinearGradient(0f, lo, 0f, lo + r, p.highlight, Contrast.withAlpha(p.highlight, 0), android.graphics.Shader.TileMode.CLAMP)
+            }
+            c.drawRoundRect(lo, lo, hi, hi, r, r, fill)
+            c.drawRoundRect(lo + d / 2f, lo + d / 2f, hi - d / 2f, hi - d / 2f, r, r, edge)
+            c.drawRoundRect(lo + 1.5f * d, lo + 1.5f * d, hi - 1.5f * d, hi - 1.5f * d, r - d, r - d, high)
+            return Tile(p, d, rad, pad, bmp)
+        }
+
+        private companion object {
+            /** Width of the stretched middle, px. */
+            const val MID = 2
+            /** Pictures kept: rows, strip, dot button and the theme previews. */
+            const val KEPT = 6
+            val tiles = ArrayList<Tile>()
         }
     }
 }
