@@ -79,12 +79,14 @@ object Panels {
             })
         }
         val cb = CheckBox(a).apply {
-            setText(R.string.setting_top_height_dialog_auto); isChecked = auto; minHeight = a.dpi(48f)
+            setText(R.string.setting_top_height_dialog_auto); isChecked = auto
             typeface = ThemeKit.typeface(a, p.theme.type.body)
             textAlignment = View.TEXT_ALIGNMENT_VIEW_START // beside its box also when the text runs the other way (QA r23 visual 2)
             ThemeKit.tintCompound(this, p.theme)
             if (p.theme.colors.switchThumbOn == null) buttonTintList = ColorStateList(
                 arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(p.theme.colors.accent, p.theme.colors.textSecondary))
+            minHeight = a.dpi(48f) // after the button: setting one replaces the minimum by its own height
+            if (p.theme.colors.switchThumbOn != null) setPaddingRelative(a.dpi(10f), 0, 0, 0) // the theme's mark brings no space of its own
             setOnCheckedChangeListener { _, on ->
                 auto = on; bar.isEnabled = !on
                 if (on) { value = autoDp; bar.progress = value }
