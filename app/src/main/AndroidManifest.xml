@@ -15,6 +15,9 @@
     <!-- Task 005 C: the built-in agenda; asked when the agenda action is assigned or the agenda is chosen for the top area. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
 
+    <!-- Task 012 A: setting a matching wallpaper, only on the user's confirmation. -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
@@ -83,6 +86,11 @@
         </intent>
         <!-- Search sources (07): settings actions (curated pages and index entries), the default browser, the settings app. -->
         <package android:name="com.android.settings" />
+        <!-- Task 012 F: a day heading asks a calendar app to show that time. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="time/epoch" />
+        </intent>
         <!-- Task 005 C1: opening an event or the calendar app. -->
         <intent>
             <action android:name="android.intent.action.VIEW" />
@@ -221,6 +229,14 @@
             android:exported="false"
             android:taskAffinity="${applicationId}.settings"
             android:label="@string/icons_title"
+            android:screenOrientation="portrait" />
+
+        <!-- Task 012 A: the matching wallpapers of the chosen theme (Appearance › Matching wallpaper). -->
+        <activity
+            android:name=".wallpaper.WallpaperActivity"
+            android:exported="false"
+            android:taskAffinity="${applicationId}.settings"
+            android:label="@string/wallpaper_title"
             android:screenOrientation="portrait" />
     </application>
 </manifest>

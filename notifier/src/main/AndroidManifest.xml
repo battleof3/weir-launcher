@@ -51,6 +51,19 @@
                 <data android:scheme="content" android:host="com.android.calendar" android:mimeType="vnd.android.cursor.item/event" />
             </intent-filter>
         </activity>
+        <!-- Task 012 F: view the calendar at a given time (with and without the calendar provider's type for such a URI). -->
+        <activity android:name=".ViewTimeActivity" android:exported="true" android:label="Test calendar: day">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:host="com.android.calendar" android:mimeType="time/epoch" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:host="com.android.calendar" android:pathPrefix="/time" />
+            </intent-filter>
+        </activity>
         <activity android:name=".CalendarAppActivity" android:exported="true" android:label="Test calendar">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

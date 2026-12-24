@@ -16,6 +16,16 @@ object AgendaActions {
 
     fun calendarIntent(): Intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)
 
+    /** Task 012 F: the platform's standard request to view a calendar at a given time; the day's noon, so that no zone shifts the date. */
+    fun dayIntent(day: Long): Intent = Intent(Intent.ACTION_VIEW,
+        ContentUris.appendId(CalendarContract.CONTENT_URI.buildUpon().appendPath("time"), day + 12 * 3_600_000L).build())
+
+    /** A day heading: the calendar at that day, else the calendar app's start screen with a message, else the message alone. */
+    fun openDay(host: AgendaHost, day: Long, from: View?) {
+        if (host.startFromHome(dayIntent(day), from)) return
+        if (host.startFromHome(calendarIntent(), from)) host.messageOverApps(R.string.agenda_day_failed) else host.message(R.string.agenda_day_failed)
+    }
+
     fun openEvent(host: AgendaHost, e: AgendaEvent, from: View?) {
         if (!host.startFromHome(eventIntent(e), from)) host.message(R.string.agenda_no_app)
     }

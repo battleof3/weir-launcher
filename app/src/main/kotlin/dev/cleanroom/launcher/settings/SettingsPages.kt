@@ -69,6 +69,7 @@ object SettingsPages {
                 offered.map { ctx.str(it.nameRes) }, offered.indexOfFirst { it.id == Themes.byId(s.themeId, BuildConfig.DEBUG).id }.coerceAtLeast(0),
                 keywords = listOf("colors", "dark", "light", "look"), optionNotes = offered.map { ctx.str(ThemeSettings.description(it.id)) },
                 optionArt = { i -> ThemeSettings.preview(ctx, offered[i]) }) { i -> ctx.store.update { it.copy(themeId = offered[i].id) } }
+            ThemeSettings.wallpaperRow(this, ctx) // task 012 A: directly under the theme
             val colors = Accents.ALL
             val pick = { i: Int -> ctx.store.update { it.copy(accentId = colors.getOrNull(i - 1)?.id ?: "") } }
             choice("accent", ctx.str(R.string.setting_accent), ctx.str(ThemeSettings.accentNote(s)),

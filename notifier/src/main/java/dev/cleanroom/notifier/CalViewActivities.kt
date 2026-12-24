@@ -37,3 +37,15 @@ class CalendarAppActivity : Activity() {
         setContentView(TextView(this).apply { text = "Test helper: calendar app"; textSize = 22f; gravity = Gravity.CENTER })
     }
 }
+
+/** Stands in for a calendar app (task 012 F): VIEW of content://com.android.calendar/time/<millis>; shows the date asked for. */
+class ViewTimeActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val millis = intent.data?.let { runCatching { ContentUris.parseId(it) }.getOrNull() } ?: -1L
+        val date = DateFormat.format("EEEE, yyyy-MM-dd HH:mm", millis)
+        val text = "Test helper: calendar at $date"
+        android.util.Log.i("NotifierCal", "$text ($millis) uri=${intent.data}")
+        setContentView(TextView(this).apply { this.text = text; textSize = 22f; gravity = Gravity.CENTER; setPadding(48, 48, 48, 48) })
+    }
+}
