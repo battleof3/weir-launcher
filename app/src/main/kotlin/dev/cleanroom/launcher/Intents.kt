@@ -15,6 +15,12 @@ object Intents {
     const val EXTRA_NOTIF_FLOW = "dev.cleanroom.launcher.NOTIF_FLOW"
 
     /**
+     * Shows Home. Without the component's name: only then does the platform start a Home that is not running as the home task;
+     * started by name it became a task of its own, which stayed in the recent apps (QA r24 p1, 012 T12).
+     */
+    fun home(c: Context): Intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(c.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    /**
      * The intent that opens the settings screen. Settings are a task of their own (task 012 D: own affinity, single task), listed
      * in the recent apps: a second start brings the task to the front at the requested place ([SettingsActivity.onNewIntent]).
      */

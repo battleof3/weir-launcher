@@ -19,6 +19,7 @@
     <string name="wallpaper_confirm_lock">Set %1$s on the lock screen?</string>
     <string name="wallpaper_confirm_both">Set %1$s on both screens?</string>
     <string name="wallpaper_confirm_note">Your current wallpaper will be replaced. The launcher can\'t bring it back.</string>
+    <string name="wallpaper_confirm_lock_follows">The lock screen has no wallpaper of its own, so Android may show this one there too.</string>
     <string name="wallpaper_set">Set wallpaper</string>
     <string name="wallpaper_setting">Setting the wallpaper…</string>
     <string name="wallpaper_done">Wallpaper set</string>

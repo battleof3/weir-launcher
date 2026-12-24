@@ -18,6 +18,52 @@ class StripGeometryTest {
 
     private fun p(d: Float) = g.peakOffset(d, p0, cap)
 
+    // ---- answer 015
+    private val capRest = g.CAP_HEIGHT * rest
+
+    private fun spread(slot: Float) = StripGeometry.Spread().apply { set(slot, capRest, 1.5f, 14f) }
+
+    @Test fun lettersNeverTouchAndStayInOrder() {
+        for (slot in listOf(10f, 11f, 12f, 13.3f, 15f, 20f, 40f)) {
+            val m = spread(slot)
+            assertEquals("slot $slot", 2f, m.peak, 0.1f)
+            for (step in 0..200) for (grown in listOf(0.3f, 0.7f, 1f)) {
+                val phase = step / 200f
+                for (i in -14..13) {
+                    fun mid(t: Float) = t * slot + m.at(t) * grown
+                    fun size(t: Float) = capRest * (1f + (g.scale(t, m.peak) - 1f) * grown)
+                    val a = i + phase; val b = a + 1f
+                    val gap = mid(b) - mid(a) - (size(a) + size(b)) / 2f
+                    assertTrue("slot $slot, between $a and $b grown $grown: $gap", gap >= 1f)
+                }
+            }
+        }
+    }
+
+    @Test fun theMoveIsZeroAtTheFingerOutwardAndContinuous() {
+        val m = spread(13.3f)
+        assertEquals(0f, m.at(0f), 0f)
+        var last = m.at(-20f); var t = -20f
+        assertEquals(0f, last, 0f)
+        while (t < 20f) {
+            t += 0.01f
+            val now = m.at(t)
+            assertTrue("$t", abs(now - last) < 0.12f)
+            assertTrue(if (t > 0f) now >= 0f else now <= 0.01f)
+            assertEquals(-now, m.at(-t), 0.001f)
+            last = now
+        }
+        assertEquals(0f, m.at(20f), 0f)
+    }
+
+    @Test fun fewLettersNeedNoRoom() { for (t in -5..5) assertEquals(0f, spread(30f).at(t.toFloat()), 0f) }
+
+    @Test fun veryShortScreensGetTheLargestSizeThatFits() {
+        val m = spread(8f)
+        assertTrue(m.peak < 2f && m.peak > 1.4f)
+        for (t in -100..100) assertTrue(abs(m.at(t / 10f)) <= 14f)
+    }
+
     @Test fun distanceIsZeroOnTheLineAndTowardTheEdge() {
         assertEquals(0f, g.distance(line, line), 0f)
         assertEquals(0f, g.distance(2f, line), 0f)

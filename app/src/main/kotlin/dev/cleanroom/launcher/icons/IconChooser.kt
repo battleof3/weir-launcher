@@ -232,7 +232,7 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
         job?.cancel()
         val g = ++gen
         // Only a wait that lasts is shown.
-        main.postDelayed({ if (g == gen && job?.isActive == true) wait.visibility = View.VISIBLE }, 300)
+        main.postDelayed({ if (g == gen && job?.isActive == true && !(pack != null && packRead)) wait.visibility = View.VISIBLE }, 300)
         job = app.scope.launch { work(); if (g == gen) wait.visibility = View.GONE }
     }
 
@@ -286,6 +286,7 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
 
     private fun button(res: Int, run: () -> Unit) = Button(context).apply {
         setText(res); isAllCaps = false; ThemeKit.styleButton(this, t); setOnClickListener { run() }
+        textSize = 14f * UiScale.factor; minHeight = sdpi(48f); minimumHeight = minHeight // 013 A2: with the size setting, as the rest of the screen
     }
 
     private fun appPage(e: AppEntry, current: IconFace?, inEffect: IconPick?, list: List<Suggestion>, installed: List<PackInfo>): View {

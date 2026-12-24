@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import dev.cleanroom.launcher.BuildConfig
-import dev.cleanroom.launcher.HomeActivity
 import dev.cleanroom.launcher.Intents
 import dev.cleanroom.launcher.LauncherApp
 import dev.cleanroom.launcher.R
@@ -204,7 +203,7 @@ object SettingsPages {
         section("gestures", ctx.str(R.string.sec_dot_gestures)) {
             action("dot_gestures", ctx.str(R.string.setting_dot_gestures), null,
                 ctx.str(if (s.dotShown) R.string.setting_dot_gestures_note else R.string.setting_dot_gestures_off), enabled = s.dotShown) {
-                ctx.activity.startActivity(Intent(ctx.activity, HomeActivity::class.java).putExtra(Intents.EXTRA_OPEN_DOT_MENU, true))
+                ctx.activity.startActivity(Intents.home(ctx.activity).putExtra(Intents.EXTRA_OPEN_DOT_MENU, true))
                 ctx.activity.finishAndRemoveTask()
             }
         }

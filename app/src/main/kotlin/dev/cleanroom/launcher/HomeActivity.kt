@@ -326,6 +326,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             // Task 012 H: the bars' room is the same whether the status bar is hidden or shown, so nothing moves with it.
             bars = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            navButtons = bars.bottom > 0 && insets.getInsets(WindowInsetsCompat.Type.tappableElement()).bottom >= bars.bottom
             imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
             applyInsets()
             WindowInsetsCompat.CONSUMED
@@ -871,11 +872,11 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     /**
      * Task 012 H: the status bar is hidden while Home is at rest with its favorites at their top; the list, search, panels and sheets
-     * bring it back (a dialog's own window shows it by itself). Checked before every draw; the system is only told about changes.
+     * bring it back, the options sheet and cards in windows of their own too. Checked before every draw and when the window's focus changes; the system is only told about changes.
      */
     private fun updateStatusBar() {
         val rest = mode == Mode.HOME && !listShown && !reorderShown && !scrubbing && !notifPanel.isOpen && !agendaSheet.isOpen && !dot.overlayOpen && !choosingIcon &&
-            !favs.canScrollVertically(-1)
+            sheet?.isShowing != true && !HomeDialogs.anyShowing && !favs.canScrollVertically(-1)
         if (rest == statusHidden) return
         statusHidden = rest
         val ctl = WindowCompat.getInsetsController(window, window.decorView)
@@ -1110,9 +1111,12 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val content = if (n == 0) padCur + dpi(96f)
             else (favs.layoutManager as LinearLayoutManager).findViewByPosition(n - 1)?.let { favs.top + favs.translationY.toInt() + it.bottom + dpi(8f) } ?: limit // last row not on screen: the list fills it
         // Task 008: the six themes' veil goes on under the navigation bar, so its icons (dark in a light theme) stay visible there.
+        homeScrim.navHeight = if (navButtons && ThemeManager.current.look.veilOnDark < 0 && ThemeManager.current.look.cover == null) bars.bottom else 0
         homeScrim.contentBottom = if (ThemeManager.current.look.veilOnDark < 0) content.coerceAtMost(limit) else root.height
     }
 
+    /** The navigation bar has buttons (3-button navigation). */
+    private var navButtons = false
     private var topCur = -1 // top area height now on screen (px); -1 before the first layout
     private var padCur = -1
     private var favTopCur = -1 // where the first favourite row started at the last layout (px), for the slide when the placement changes
@@ -1742,6 +1746,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(Intents.EXTRA_OPEN_DOT_MENU, false)) { openDotMenuFromIntent(intent); return }
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
+            if (dot.menuPending) { settle(); return } // the system's own HOME intent as settings end, not a press
             // Back from the launcher's own settings: the system resumes Home with a HOME intent. Not a Home press: whatever
             // was open before settings (search with its query) stays (QA r10 part 4 obs. 1).
             if (android.os.SystemClock.uptimeMillis() - app.settingsFinishedAt < SETTINGS_RETURN_MS) { settle(); return }
@@ -1826,6 +1831,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        if (::homeLayer.isInitialized) updateStatusBar() // a sheet or card in a window of its own came or went (QA r24 p2, 012 T16)
         if (hasFocus) {
             settle(); applyPreviews()
             // Asked again with the focus: a request made while the window was still coming up was once seen without effect.

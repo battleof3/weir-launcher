@@ -24,15 +24,24 @@ class Swatch(c: Context, private val color: Int, private val page: Int, private 
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = c.dp(2.5f) }
     private val check = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = c.dp(3f); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
     private val path = Path()
+    private val ringInner = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = c.dp(1.5f) }
+    private val checkEdge = Paint(check).apply { strokeWidth = c.dp(6f) }
+    private var twoTone = false
 
     init {
         val (r, k) = marks(color, page)
         ring.color = r; check.color = k
+        // Of middle lightness on a light or dark page: each mark in two tones, one that stands out from the swatch and one from the page.
+        ringInner.color = Contrast.ensure(color, color, 3.0); checkEdge.color = Contrast.ensure(page, page, 3.0); twoTone = r != k
         // A swatch close to the page's own color gets a thin edge so it can be seen at all.
         edge.color = if (Contrast.ratio(color, page) < 1.6) Contrast.withAlpha(Contrast.ensure(page, page, 3.0), 0xFF) else 0
     }
 
     override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(dpi(48f), dpi(48f))
+
+    /** Keyboard focus: a square outline, at least 4.5:1 on the page, unlike the chosen swatch's round ring (QA r24 p1 usability 4). */
+    private val focus = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = c.dp(2f); this.color = Contrast.ensure(page, page, 4.5) }
+    override fun drawableStateChanged() { super.drawableStateChanged(); invalidate() }
 
     override fun onDraw(c: Canvas) {
         val x = width / 2f; val y = height / 2f
@@ -40,9 +49,12 @@ class Swatch(c: Context, private val color: Int, private val page: Int, private 
         c.drawCircle(x, y, r, fill)
         if (edge.color != 0) c.drawCircle(x, y, r - edge.strokeWidth / 2, edge)
         if (fromWallpaper) picture(c)
+        if (isFocused) c.drawRoundRect(focus.strokeWidth, focus.strokeWidth, width - focus.strokeWidth, height - focus.strokeWidth, dp(10f), dp(10f), focus) // theme-ok: the keyboard's focus mark
         if (!chosen) return
         c.drawCircle(x, y, dp(22f), ring)
+        if (twoTone) c.drawCircle(x, y, dp(18f) - ringInner.strokeWidth / 2, ringInner)
         path.rewind(); path.moveTo(x - dp(6.5f), y + dp(0.5f)); path.lineTo(x - dp(1.8f), y + dp(5f)); path.lineTo(x + dp(7f), y - dp(5f))
+        if (twoTone) c.drawPath(path, checkEdge)
         c.drawPath(path, check)
     }
 

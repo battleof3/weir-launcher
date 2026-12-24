@@ -20,6 +20,14 @@ class HomeScrim(context: Context) : View(context) {
     /** Y (px) where the content ends; the veil is solid above it. */
     var contentBottom = 0
         set(v) { if (field != v) { field = v; rebuild(); invalidate() } }
+    /**
+     * Height (px) of a navigation bar with buttons, or 0. Default's veil ends with the favorites; over a light wallpaper the bar's
+     * white buttons then get a veil of their own, about 3:1 on white (QA r24 p1 visual 2). None over a dark wallpaper.
+     */
+    var navHeight = 0
+        set(v) { if (field != v) { field = v; rebuild(); invalidate() } }
+    private val navPaint = Paint()
+    private var navTop = 0f
     private val paint = Paint()
     private var veil = ThemeManager.current.colors.homeVeil and 0xFFFFFF
 
@@ -35,13 +43,18 @@ class HomeScrim(context: Context) : View(context) {
         val solidTo = (contentBottom.toFloat() / end).coerceIn(0f, 1f)
         val c = (strength shl 24) or veil
         paint.shader = LinearGradient(0f, 0f, 0f, end, intArrayOf(c, c, veil), floatArrayOf(0f, solidTo, 1f), Shader.TileMode.CLAMP)
+        val k = (strength - WallpaperTone.SCRIM_MIN).toFloat() / (WallpaperTone.SCRIM_MAX - WallpaperTone.SCRIM_MIN)
+        val a = (NAV_ALPHA * k.coerceIn(0f, 1f)).toInt()
+        navTop = if (navHeight == 0 || a == 0) height.toFloat() else (height - 1.5f * navHeight)
+        if (navTop < height) navPaint.shader = LinearGradient(0f, navTop, 0f, (height - navHeight).toFloat(), veil, (a shl 24) or veil, Shader.TileMode.CLAMP)
     }
 
     override fun onDraw(canvas: Canvas) {
         if (height == 0) return
         val end = (contentBottom + fade).coerceIn(1f, height.toFloat())
         canvas.drawRect(0f, 0f, width.toFloat(), end, paint)
+        if (navTop < height) canvas.drawRect(0f, navTop, width.toFloat(), height.toFloat(), navPaint)
     }
 
-    private companion object { const val FADE_DP = 56f }
+    private companion object { const val FADE_DP = 56f; const val NAV_ALPHA = 0x78 }
 }

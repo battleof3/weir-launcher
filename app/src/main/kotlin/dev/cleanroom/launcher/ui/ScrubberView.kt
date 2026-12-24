@@ -106,11 +106,13 @@ class ScrubberView(context: Context) : View(context) {
     // Quiet at rest (spec 02 §1): small and low-contrast, but still readable (feedback 001 asked to tell which letters exist).
     private val restSizePx = context.dp(11f)
     private val restOffset = context.dp(18f)
-    private val gap = context.dp(4f)
     private val p0 = StripGeometry.P0_REST_SIZES * restSizePx
     /** Task 013 B2: no lean with system animations off (read at each touch). */
     private var leaning = true
     private val spot = StripGeometry.Spot()
+    /** Answer 015: how far the letters near the finger move apart. */
+    private val spread = StripGeometry.Spread()
+    private fun spreadFor(left: Boolean) = spread.apply { set(slot(left), StripGeometry.CAP_HEIGHT * restSizePx, dp(1.5f), dp(14f)) }
     private var regular: Typeface = ThemeKit.typeface(context, ThemeManager.current.type.body)
     private var bold: Typeface = ThemeKit.typeface(context, ThemeManager.current.type.bold)
 
@@ -403,6 +405,7 @@ class ScrubberView(context: Context) : View(context) {
         val cap = StripGeometry.cap(width.toFloat(), restOffset, p0)
         val p = StripGeometry.peakOffset(StripGeometry.distance(fingerU, restOffset), p0, cap)
         val reach = StripGeometry.reach(p, p0, cap)
+        if (ta > 0f) spreadFor(left)
         platePainter?.let { pp ->
             val half = plateHalf
             val a = (vis * (if (plateFollows) 1f - ta else 1f) * 255).toInt()
@@ -414,8 +417,9 @@ class ScrubberView(context: Context) : View(context) {
             }
             if (ta > 0f && plateFollows) {
                 // Along the outline, one point every few dp: the plate under the letters, bent with them (QA r21 p1).
-                val from = bandTop(left) - dp(6f) + half
-                val to = bandBottom(left) + dp(6f) - half
+                // The first and last letters may have moved outward (answer 015): the plate reaches as much farther.
+                val from = bandTop(left) - dp(6f) + half + minOf(0f, spread.at((top + 0.5f * s - fingerY) / s)) * ta
+                val to = bandBottom(left) + dp(6f) - half + maxOf(0f, spread.at((top + (n - 0.5f) * s - fingerY) / s)) * ta
                 val step = dp(4f)
                 var y = from
                 ribbon.rewind()
@@ -430,14 +434,14 @@ class ScrubberView(context: Context) : View(context) {
         }
         if (items.size > 2) dev.cleanroom.launcher.Perf.once("stripDrawn")
         if (ta > 0f) dev.cleanroom.launcher.Perf.once("bulgeDrawn")
-        // Largest magnification at which neighbouring glyphs keep a gap (cap height about 0.72 em).
-        val peak = ((s - gap) / (0.72f * restSizePx)).coerceIn(1.25f, 2.0f)
         for (i in 0 until n) {
-            val cy = top + (i + 0.5f) * s
+            val rest = top + (i + 0.5f) * s
+            val restSlots = (rest - fingerY) / s
+            // Answer 015: the letters near the finger make room; offset and lean are those of the height a letter is drawn at.
+            val cy = if (ta > 0f) rest + spread.at(restSlots) * ta else rest
             val slots = (cy - fingerY) / s
             // The magnification keeps 02 §3's reach; only the sideways bulge grows and widens with the finger's distance.
-            val w = if (ta > 0f) StripGeometry.fall(slots, StripGeometry.REACH_MIN) * ta else 0f
-            val scale = 1f + (peak - 1f) * w
+            val scale = if (ta > 0f) 1f + (StripGeometry.scale(restSlots, spread.peak) - 1f) * ta else 1f
             val bulge = if (ta > 0f) StripGeometry.offset(slots, p, reach) * ta else 0f
             val x = ex + towardCentre * (restOffset + bulge)
             val isSel = touching && ta > 0f && i == selected
@@ -492,6 +496,7 @@ class ScrubberView(context: Context) : View(context) {
         placeIndicator(at, fromEdge(fingerX, drawLeft), fingerY, restOffset + p, p, reach * slot())
         return "touching=$touching left=$drawLeft grown=$touchAnim lean=$leaning d=${dist / d} P=${p / d} P0=${p0 / d} cap=${cap / d} " +
             "reach=$reach slot=${slot() / d} line=${restOffset / d} width=${width / d} selected=${items.getOrNull(selected)?.let { glyph(it) }} " +
+            "peak=${spreadFor(drawLeft).peak} moved=${(0 until items.size).maxOf { abs(spread.at((bandTop() + (it + 0.5f) * slot() - fingerY) / slot())) } / d} " +
             "indicator=${at.u / d},${at.y / d} finger=${fromEdge(fingerX, drawLeft) / d},${fingerY / d}"
     }
 

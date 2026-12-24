@@ -47,6 +47,9 @@ object WallpaperSetter {
         WallpaperManager.getInstance(c).let { it.isWallpaperSupported && it.isSetWallpaperAllowed }
     } catch (e: Exception) { false }
 
+    /** The lock screen has no wallpaper of its own, so the platform may show Home's there. */
+    fun lockFollowsHome(c: Context): Boolean = try { WallpaperManager.getInstance(c).getWallpaperId(WallpaperManager.FLAG_LOCK) < 0 } catch (e: Exception) { false }
+
     /** The screen's real size in its natural orientation (portrait on phones). */
     fun screenSize(c: Context): Point {
         val display = c.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)

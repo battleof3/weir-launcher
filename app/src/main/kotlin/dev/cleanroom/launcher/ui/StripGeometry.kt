@@ -2,6 +2,7 @@ package dev.cleanroom.launcher.ui
 
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.acos
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -41,6 +42,59 @@ object StripGeometry {
     fun fall(slots: Float, reach: Float): Float {
         val u = abs(slots) / reach
         return if (u >= 1f) 0f else 0.5f * (1f + cos(PI.toFloat() * u))
+    }
+
+    /** The selected letter's size with the finger at its center, in rest sizes (answer 015; allowed 1.9 to 2.1). */
+    const val PEAK = 2f
+    /** Cap height in text sizes, with the overshoot of round letters. */
+    const val CAP_HEIGHT = 0.74f
+    /** The displacement fades out over at least this many slots. */
+    private const val FADE_SLOTS = 4f
+
+    /** A letter's size [slots] away from the finger, counted from its rest place (02 §3's fall-off and reach). */
+    fun scale(slots: Float, peak: Float): Float = 1f + (peak - 1f) * fall(slots, REACH_MIN)
+
+    /**
+     * Answer 015 §2: how the letters move apart. The space between two letters is their heights' mean plus a gap wherever that is
+     * more than a slot; the displacement is that extra space added up from the finger outward, and beyond the last tight place it
+     * fades out, never closer than the letters allow. It depends only on a letter's rest place and the finger, and is zero at
+     * the finger. Kept by the view and refilled per edge, so drawing allocates nothing.
+     */
+    class Spread {
+        var peak = PEAK; private set
+        private var short = 0f   // rest height + gap - slot, never above 0
+        private var grow = 0f    // the peak letter's extra height
+        private var tight = 0f   // slots from the finger where the letters have room again
+        private var most = 0f    // the displacement there
+        private var fade = FADE_SLOTS
+
+        /** [slot], [restCap] (a letter's height at rest), [gap] and [room] (the free space beyond the band's ends) in one unit of length. */
+        fun set(slot: Float, restCap: Float, gap: Float, room: Float) {
+            short = min(0f, restCap + gap - slot)
+            peak = PEAK; fit(restCap)
+            // So short a screen that the letters would leave the band's surroundings: the largest size that fits.
+            while (most > room && peak > 1.05f) { peak -= 0.05f; fit(restCap) }
+        }
+
+        private fun fit(restCap: Float) {
+            grow = restCap * (peak - 1f)
+            tight = if (grow <= -short) 0f else REACH_MIN / PI.toFloat() * acos((-2f * short / grow - 1f).coerceIn(-1f, 1f))
+            most = sum(tight)
+            fade = if (short < 0f) max(FADE_SLOTS, PI.toFloat() / 2f * most / (0.6f * -short)) else Float.MAX_VALUE
+        }
+
+        private fun sum(t: Float) = short * t + grow * 0.5f * (t + REACH_MIN / PI.toFloat() * sin(PI.toFloat() * t / REACH_MIN))
+
+        /** How far the letter [slots] below the finger (negative: above) moves, in the same direction. */
+        fun at(slots: Float): Float {
+            val t = abs(slots)
+            val d = when {
+                t <= tight -> sum(t)
+                t >= tight + fade -> 0f
+                else -> most * 0.5f * (1f + cos(PI.toFloat() * (t - tight) / fade))
+            }
+            return if (slots < 0f) -d else d
+        }
     }
 
     /** The bulge's sideways offset [slots] away from the finger. */

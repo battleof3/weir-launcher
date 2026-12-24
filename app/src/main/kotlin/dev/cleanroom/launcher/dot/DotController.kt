@@ -344,11 +344,22 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
     }
 
     /** Settings entry (spec 05 §9): show Home, then open the menu after about 400 ms. */
+    /** Settings asked for the menu and it is about to open. */
+    var menuPending = false; private set
+
     fun openMenuFromSettings(enabled: Boolean) {
         if (!enabled) return
         dismissAll()
         home.resetToHome()
-        returnToMenu = Runnable { returnToMenu = null; if (home.homeShowing()) openMenu() }
+        // A Home that had to be made anew (the launcher was ended meanwhile) may need longer than one that was there.
+        var tries = 6
+        returnToMenu = object : Runnable {
+            override fun run() {
+                if (!home.homeShowing() && --tries > 0) { handler.postDelayed(this, 250); return }
+                returnToMenu = null; menuPending = false; if (home.homeShowing()) openMenu()
+            }
+        }
+        menuPending = true
         handler.postDelayed(returnToMenu!!, 400)
     }
 
@@ -403,7 +414,7 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
         home.requestCalendarPermission { closePicker(wantMenu = true) }
     }
 
-    private fun cancelPending() { returnToMenu?.let { handler.removeCallbacks(it) }; returnToMenu = null }
+    private fun cancelPending() { returnToMenu?.let { handler.removeCallbacks(it) }; returnToMenu = null; menuPending = false }
 
     /** Home button, reset: plain Home, without the menu (spec 05 §9). */
     fun dismissAll() {

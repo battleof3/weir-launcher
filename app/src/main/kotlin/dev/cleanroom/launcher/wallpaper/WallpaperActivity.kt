@@ -269,7 +269,9 @@ class WallpaperActivity : ComponentActivity() {
         val confirm = views.panelButton(getString(R.string.wallpaper_set)) { WallpaperSetter.set(app, w, goal); refreshQuestion() }
         confirm.tag = FIRST
         val title = when (goal) { WallpaperTarget.HOME -> R.string.wallpaper_confirm_home; WallpaperTarget.LOCK -> R.string.wallpaper_confirm_lock; WallpaperTarget.BOTH -> R.string.wallpaper_confirm_both }
-        return views.question(getString(title, getString(w.nameRes)), getString(R.string.wallpaper_confirm_note), confirm, cancel)
+        return views.question(getString(title, getString(w.nameRes)), getString(R.string.wallpaper_confirm_note) +
+            // Android shows Home's picture on the lock screen as long as that one has none of its own (QA r24 p1 usability 1).
+            (if (goal == WallpaperTarget.HOME && WallpaperSetter.lockFollowsHome(this)) " " + getString(R.string.wallpaper_confirm_lock_follows) else ""), confirm, cancel)
     }
 
     /** Shown only if setting takes longer than half a second. */

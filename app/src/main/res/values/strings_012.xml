@@ -34,7 +34,7 @@
     <string name="settings_task_label">Weir settings</string>
 
     <string name="setting_show_arcticons">Show Arcticons in the app list</string>
-    <string name="setting_show_arcticons_note">Off: the Arcticons icon packs are left out of the app list, but search finds them.</string>
+    <string name="setting_show_arcticons_note">When off, the Arcticons icon packs are left out of the app list. Search finds them either way.</string>
     <string name="search_hidden_entry">Hidden from the app list</string>
     <string name="icons_more">More for %1$s</string>
 </resources>
