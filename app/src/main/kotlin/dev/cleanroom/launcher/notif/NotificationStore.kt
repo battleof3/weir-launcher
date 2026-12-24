@@ -101,8 +101,7 @@ class NotificationStore(private val app: Application) {
     private val disconnectClear = Runnable { if (listener == null) clearAll() }
 
     fun onPosted(l: NotificationListenerService, sbn: StatusBarNotification, ranking: NotificationListenerService.RankingMap?) {
-        cutOffUntil = 0L
-        if (!enabled) return
+        if (!enabled) return // a post says nothing about being cut off: it may have been on its way since before (QA r23 p1)
         val r = NotificationListenerService.Ranking()
         val has = ranking?.getRanking(sbn.key, r) == true
         store(sbn, if (has) r else null)?.let { engine.post(it) }
@@ -140,6 +139,9 @@ class NotificationStore(private val app: Application) {
         for (ms in RECOVERY_MS) handler.postDelayed({ listener?.let { if (enabled) resync(it) } }, ms)
     }
 
+    private val emptyGuard = EmptyGuard()
+    private val lookAgain = Runnable { listener?.let { if (enabled) resync(it) } }
+
     private var resyncScheduled = false
 
     /** Ranking changes (importance, badge, Do Not Disturb, ...) re-apply the rules to everything (§9.3), coalesced. */
@@ -152,9 +154,13 @@ class NotificationStore(private val app: Application) {
     private fun resync(l: NotificationListenerService, immediate: Boolean = false) {
         try {
             val list = l.activeNotifications ?: emptyArray()
-            // Cut off, the system answers with nothing: that is no reason to clear the rows for a second.
+            // Cut off, the system answers with nothing: that is no reason to clear the rows for a second. The launcher may not know
+            // of the removed profile yet, so an empty answer is believed only when it stays empty (QA r23 p1).
             if (list.isNotEmpty()) cutOffUntil = 0L
-            else if (engine.size > 0 && SystemClock.uptimeMillis() < cutOffUntil) return
+            when (val wait = emptyGuard.check(list.isEmpty() && engine.size > 0, SystemClock.uptimeMillis(), cutOffUntil)) {
+                0L -> Unit
+                else -> { handler.removeCallbacks(lookAgain); handler.postDelayed(lookAgain, wait); return }
+            }
             val ranking = l.currentRanking
             val r = NotificationListenerService.Ranking()
             val data = ArrayList<NotifData>(list.size)
