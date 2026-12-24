@@ -143,12 +143,18 @@ failed); the primary source is unaffected. Debug builds pointed at the stand-in 
 
 | Flavor | Package (`dev.cleanroom.testpack.` +) | What it covers |
 |---|---|---|
-| `light` | `light`, version 1 | light lines; the calendar set; a malformed row and a row with a missing drawable |
-| `lightNew` | `light`, version 2 | the same with another Mail icon, to test updates |
+| `light` | `light`, version 1 | light lines; the calendar set; a malformed row and a row with a missing drawable; a catalog (`res/xml/drawable.xml`) |
+| `lightNew` | `light`, version 2 | the same with another Mail icon, to test updates, and without the Camera icon (no drawable, appfilter row or catalog row) |
 | `lightOtherKey` | `light`, version 3 | signed with the second key: refused by the install checks, shown as updated by its store |
-| `dark`, `daynight` | `dark`, `daynight` | dark lines; lines whose color follows the night flag |
+| `dark`, `daynight` | `dark`, `daynight` | dark lines, no catalog; lines whose color follows the night flag, the catalog only as `assets/drawable.xml` |
 | `adaptive` | `you` | adaptive two-color icons in the system palette's colors (Android 12 and later) |
 | `big` | `big` | a synthetic appfilter of about 51,000 rows, for measuring the read time |
+| `huge` | `huge` | "Test Huge Catalog": 17,000 catalog rows under 13 headings, 16,000 drawables (generated resource aliases of the line glyphs); maps Alarm, Camera and Mail |
+
+The catalogs (`light`, `lightNew`, `lightOtherKey`, `daynight`) have the headings New, Apps, Shapes and Calendar with 83 icons;
+Mail and Clock are under two headings, and `ic_not_in_this_pack` names no drawable. Samples with a declared category, left out by
+`light`: Contacts (social), Radio (audio), Video (video), Sudoku (game), Notes Plus (productivity), Maps Lite (maps), Photos
+(image), Translate (accessibility), News (news); the other samples declare none.
 
 They cover the samples Alarm, Calendar, Camera, Clock, Gallery, Mail, Notes and Taxi; Ölmühle has the malformed row, Übersicht the missing drawable,
 and `:samples:assembleMonoDebug` ("Monogram") is an uncovered app with a monochrome layer. `light`, `dark`, `you` and `daynight` form one family in debug

@@ -33,6 +33,50 @@ abstract class BigAppfilter : DefaultTask() {
     }
 }
 
+abstract class HugeCatalog : DefaultTask() {
+    @get:OutputDirectory abstract val outDir: DirectoryProperty
+    @TaskAction fun run() {
+        // Task 013 C: 16,000 drawables under 13 headings, 17,000 catalog rows. Each drawable is only a name (a resource
+        // alias of one of the line glyphs), so the pack builds quickly and stays small.
+        val first = ("amber azure basic bold brass bright calm cedar clay coral crisp dusk ember faint fern flint frost glad gold green " +
+            "hazel indigo iron ivory jade keen lemon lilac mint moss navy ochre olive pearl plum quiet rose rust sage teal").split(" ")
+        val second = ("anchor arch badge bell boat book bridge brush cabin candle cart chair cloud comb compass cup desk door drum fan " +
+            "flag fork gate globe hammer harp hat horn key kite lamp leaf lens map mask oar pen ring rope tent").split(" ")
+        val glyphs = listOf("alarm", "browser", "camera", "clock", "gallery", "gear", "mail", "notes", "phone", "taxi")
+        val names = (0 until 16_000).map { i -> "${first[i % 40]}_${second[i / 40 % 40]}_${i / 1600}" }
+        val values = outDir.get().asFile.resolve("values").apply { mkdirs() }
+        val xml = outDir.get().asFile.resolve("xml").apply { mkdirs() }
+        values.resolve("aliases.xml").writeText(buildString {
+            append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n")
+            names.forEachIndexed { i, n -> append("    <drawable name=\"$n\">@drawable/line_${glyphs[i % glyphs.size]}</drawable>\n") }
+            append("</resources>\n")
+        })
+        val headings = listOf("New", "Accessories", "Books", "Communication", "Design", "Education", "Finance", "Games",
+            "Health", "Media", "Productivity", "Tools", "Travel")
+        xml.resolve("drawable.xml").writeText(buildString {
+            append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <version>1</version>\n")
+            headings.forEachIndexed { h, title ->
+                append("    <category title=\"$title\" />\n")
+                // "New" repeats every 16th icon (1,000 rows); the other twelve headings share all 16,000.
+                val rows = if (h == 0) (0 until 1000).map { it * 16 } else ((h - 1) * 16_000 / 12 until h * 16_000 / 12).toList()
+                rows.forEach { append("    <item drawable=\"${names[it]}\" />\n") }
+            }
+            append("</resources>\n")
+        })
+        xml.resolve("appfilter.xml").writeText(buildString {
+            append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n")
+            listOf("s00" to names[0], "s04" to names[1602], "s17" to names[3206]).forEach { (s, d) ->
+                append("    <item component=\"ComponentInfo{dev.cleanroom.sample.$s/android.app.Activity}\" drawable=\"$d\" />\n")
+            }
+            append("</resources>\n")
+        })
+    }
+}
+
+val hugeCatalog = tasks.register<HugeCatalog>("hugeCatalog") {
+    outDir.set(layout.buildDirectory.dir("generated/hugeCatalog"))
+}
+
 val bigAppfilter = tasks.register<BigAppfilter>("bigAppfilter") {
     outDir.set(layout.buildDirectory.dir("generated/bigAppfilter"))
     rows.set(51_000)
@@ -64,6 +108,14 @@ android {
         create("daynight") { dimension = "pack"; applicationId = "$testId.daynight"; minSdk = 29; resValue("string", "pack_label", "Test Lines Day Night") }
         create("adaptive") { dimension = "pack"; applicationId = "$testId.you"; resValue("string", "pack_label", "Test Adaptive Palette") }
         create("big") { dimension = "pack"; applicationId = "$testId.big"; resValue("string", "pack_label", "Test Big Appfilter") }
+        create("huge") { dimension = "pack"; applicationId = "$testId.huge"; resValue("string", "pack_label", "Test Huge Catalog") }
+    }
+    // Task 013 C. Camera's drawable is in every pack that maps it except lightNew, the update that drops it. The shapes and
+    // the catalog belong to the three light builds; daynight carries its catalog only as assets/drawable.xml.
+    sourceSets {
+        for (f in listOf("light", "lightOtherKey", "dark", "daynight", "big")) getByName(f).res.srcDir("src/camera/res")
+        for (f in listOf("light", "lightNew", "lightOtherKey", "daynight")) getByName(f).res.srcDir("src/shapes/res")
+        for (f in listOf("light", "lightOtherKey")) getByName(f).res.srcDir("src/catalog/res")
     }
     buildTypes {
         debug { signingConfig = null }
@@ -80,5 +132,8 @@ android.productFlavors.configureEach { if (signingConfig == null) signingConfig 
 androidComponents {
     onVariants(selector().withFlavor("pack" to "big")) { v ->
         v.sources.res?.addGeneratedSourceDirectory(bigAppfilter, BigAppfilter::outDir)
+    }
+    onVariants(selector().withFlavor("pack" to "huge")) { v ->
+        v.sources.res?.addGeneratedSourceDirectory(hugeCatalog, HugeCatalog::outDir)
     }
 }
