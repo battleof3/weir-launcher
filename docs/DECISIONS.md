@@ -12,11 +12,11 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Message search is a build switch:** `-PnoSms` removes `READ_SMS` (separate manifest overlay) and hides the setting.
 - **Persistence:** SQLite (favourites, launch history, search history, dot assignments) written by one IO thread right after each change; settings in SharedPreferences, read live without restart. Home shows nothing (wallpaper only) until settings and favourites are read.
 - **Single Home activity:** `singleInstance`, portrait only, handles its own configuration changes. A density, font-scale or size-step change calls `recreate()` and restores an open list (section) or search (query).
-- **Settings screen** is a separate activity started through `Intents.settings()` (explicit ACTION_MAIN + CATEGORY_HOME) so its task has Home's activity type; otherwise a per-app language change throws while settings sits in the background. It is not listed in Recents.
+- **Settings are a task of their own** (012 D): `SettingsActivity` is `singleTask` with the affinity `<package>.settings`, started by `Intents.settings()`; the Icons and wallpaper screens share the affinity. It is a standard task, listed in the recent apps as "Weir settings". Until round 24 it was a task of Home's type, because a per-app language change threw an exception while settings sat in the background; with the separate affinity that did not happen in more than 15 changes in different states. Back on the first screen ends the task with `finishAndRemoveTask()`.
 - **Spelling:** British English in the base strings only where `values-en-rGB` overrides (10 strings); base `values/` is US English. Search keywords hold both spellings; `SpellingTest` guards the rest.
 
 ## App list and sorting
-- **Row geometry:** fixed-height rows (44 dp base, 30 dp icons, 16 sp labels at the 1.00 size step; 34 dp letter column, 16 dp start padding) so the strip can centre sections exactly. Section letters sit beside the first row of each section, not in header rows.
+- **Row geometry:** fixed-height rows so the strip can center sections exactly (`CompactRows`, 012 H; base values at the 1.00 size step): app list 39.6 dp rows, 27 dp icons, 15.1 sp labels; search results 54 dp (messages 57.6 dp); action picker 50.4 dp with 32.4 dp icons. That is 10 % less than before, and labels about 1 sp less. At the default step an app-list row is about 45.5 dp high, just under 48 dp, as the task asks for. Favorites (44 dp base), the panel and the reorder screen are unchanged. 34 dp letter column, 16 dp start padding. Section letters sit beside the first row of each section, not in header rows.
 - **Normalisation (spec 01 §2):** ICU `Any-Latin` (API 29+), lower-case with `Locale.ROOT`, NFD accent stripping plus a small table (ß, ø, æ, œ, đ, ð, ł, þ, ı). Accent folding applies even without transliteration. On API 26-28 non-Latin labels go under `#` and match on their own characters.
 - **Cyrillic and Han (answers 001, 003):** the platform transliteration is accepted as is: "Яндекс" files under `A`; Han characters use the pinyin reading whatever the device language ("東京" under D); no Japanese dictionary or hand-made table. Hebrew labels are transliterated (a label that transliterates to a non-letter goes to `#`; the Camera app with a Hebrew label sits under M).
 - **Extra section (spec 01 §3/§6):** first row is the launcher-settings entry (sliders icon, marked "..."), then up to 10 newly installed apps (first seen in the last 3 days, newest first, personal before work on ties).
@@ -32,7 +32,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Work profile:** a locked profile is treated like an unavailable one; a paused profile's entries are drawn dimmed. Tapping a dimmed row launches through `LauncherApps.startMainActivity` (the system's own unpause prompt); not recorded in usage. Dimmed launches never call `requestQuietModeEnabled`.
 - **Caching:** labels and normalised forms cached on disk per component (APK stamp); icons of all entries likewise (40 MB memory cache, demand-first queue, failed loads retry after 1, 2, 3 s; availability callbacks do not evict icons). The entry list itself is never cached (live query every start).
 - **Pull-down at the top of the list** (more than 1/8 of the list's height) returns to Home; so does a quick flick down there (released within 300 ms after at least 1/16 of the height, `PULL_FLICK_MS`), however few move events the drag delivers (QA r19 part 1, 001 #29).
-- **Options sheet:** bottom dialog; Uninstall for system apps shown disabled with an explanation; uninstall uses `ACTION_DELETE` with `EXTRA_USER` for work apps.
+- **Options sheet:** bottom dialog; Uninstall for system apps shown disabled with an explanation; uninstall uses `ACTION_DELETE` with `EXTRA_USER` for work apps. "Change icon" (013) comes last.
 - **Loading:** a strip touch before the entries are loaded shows a skeleton list (`ListSkeleton`, "Loading apps" for screen readers) that cross-fades (140 ms) to the rows at the touched section (matched by letter; letter gone: next section, or the end).
 - **Package replaced while scrubbing:** the new model is held (`heldModel`) and applied after release.
 
@@ -70,7 +70,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Swipe down (task 004, spec 04):** setting search (default) or notification shade. Search triggers on a drag of more than 1/8 of the screen height or a fling above the platform minimum (after 2x touch slop), anywhere except the strip, and on the favourites only when the list is at its top. Shade uses reflection on the status-bar service (`EXPAND_STATUS_BAR`, toast on failure); in shade mode swipe up on Home opens search (when favourites cannot scroll further). Setting "Home opens search by typing" (`homeOpensSearch`, on); the hardware search key and hardware-keyboard typing also open search.
 - **Display size / look:** see "Size, look and motion".
 - **Home press closes every dialog (QA r10 part 4 FAIL):** dialogs Home shows (number picker, contact menu, panel chooser, dot explanations, weather card) are registered in `HomeDialogs`; a Home press dismisses them all, and a number lookup that finishes after the press shows nothing.
-- **Return from the launcher's settings (QA r10 part 4 obs. 1):** the settings task has Home's activity type, so finishing it resumes Home with a HOME intent. One arriving within 1.5 s of settings finishing itself is not taken as a Home press: search opened before settings stays open with its query. A real Home press from settings still gives plain Home.
+- **Return from the launcher's settings (QA r10 part 4 obs. 1):** where the system resumes Home with a HOME intent when settings end, one arriving within 1.5 s of settings finishing itself is not taken as a Home press: search opened before settings stays open with its query. A real Home press from settings still gives plain Home.
 
 ## Dot button
 - **Look:** 52 dp drawn / 56 dp touch, 12 dp from edge and insets, dark disc (#EB262B33) with a 1 dp light ring, white symbols; icon 28 dp (mono) / 36 dp (colour); not scaled by the size step. Halo: soft 2x / 80 % / 520 ms, bright 3x / 85 % / 680 ms, the ring keeps 55 % opacity to 70 % of its width. Shake 3 swings, 380 ms; fade 150 ms; icon cross-fade 140 ms; flash 450 ms; hold after release 350 ms.
@@ -125,16 +125,16 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Web row with a browser that lacks the web-search action** (e.g. Chrome as default): the row uses the unrestricted web-search path (system chooser); viewing a search URL instead is ruled out by 003 C07.2.
 
 ## Settings (task 007 A)
-- **Structure:** a first screen with a search field and eight categories (Appearance, Home, Clock weather and agenda, App list and letter strip, Dot button, Notifications, Search, About), each with an icon (own vector masks, tinted from the theme) and a one-line summary of its main values, computed from the current settings and refreshed on every change. A category is its own screen with sections (headers are accessibility headings). Code: `settings/SettingsPages.kt` (pages, summaries), `settings/SettingsViews.kt` (views from the theme), `SettingsActivity.kt` (navigation, dialogs, flows), `settings/SettingsModel.kt` (items, search matcher). `SettingsCategoriesTest` checks the table below against the sources (every setting of e5f9212 in exactly one page).
+- **Structure:** a first screen with a search field and eight categories (Appearance, Home, Clock weather and agenda, App list and letter strip, Dot button, Notifications, Search, About), each with an icon (own vector masks, tinted from the theme) and a one-line summary of its main values, computed from the current settings and refreshed on every change. A category is its own screen with sections (headers are accessibility headings). Code: `settings/SettingsPages.kt` (pages, summaries), `settings/SettingsViews.kt` (views from the theme), `SettingsActivity.kt` (navigation, sections, flows), `settings/SettingsModel.kt` (items, search matcher). `SettingsCategoriesTest` checks the table below against the sources (every setting of e5f9212 in exactly one page).
 - **Setting-to-category table:**
 
 | Category | Section (id) | Row (id) | Setting |
 |---|---|---|---|
-| Appearance | Theme (theme) | theme | theme (new, task 007 B3) |
+| Appearance | Theme (theme) | theme, wallpaper, accent | theme (007 B3), matching wallpaper (012 A; not with Default), accent color |
 | Appearance | Size (size) | size | size step |
 | Home | Top area (top) | top_content | top area content |
 | Home | Top area | top_widget | widget (only with content "widget") |
-| Home | Top area | top_height | top area height (slider dialog with the snap) |
+| Home | Top area | top_height | top area height (slider with the snap, in the page) |
 | Home | Gestures (gestures) | home_search | the Home button on Home opens search |
 | Home | Gestures | swipe_down | swipe down on Home |
 | Home | Media (media) | media | media controls on Home (task 006 B; explains and offers the access flow without notification access) |
@@ -143,7 +143,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 | Clock, weather and agenda | Agenda (agenda) | agenda_range, agenda_calendars | the agenda settings |
 | App list and letter strip | App list (list) | order, applist_preview, applist_swipes | order inside a letter, preview style, the favorites' swipes |
 | App list and letter strip | Letter strip (strip) | strip, strip_side, strip_both, strip_scrub | strip on Home, side, both edges, only the selected section while scrubbing |
-| Dot button | Button (button) | dot_show, dot_with_strip | show, move with the strip |
+| Dot button | Button (button) | dot_show, dot_position | show; right, left or following the strip (012 G) |
 | Dot button | Icon (icon) | dot_icon | the button's icon (new row; also still in the button's own menu) |
 | Dot button | Gestures (gestures) | dot_gestures | gestures (disabled with the reason while the button is hidden) |
 | Notifications | Notifications (access) | notif, notif_broken | the toggle and the "not reaching the launcher" row (spec 06 §1 item 7, shown only then) |
@@ -155,7 +155,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 | About | The app (app) | about_version, about_license, about_license_link, about_source | name and version, GPL-3.0 with a link to the license text, source address (only when `projectUrl` is not the placeholder) |
 | About | Credits (credits) | about_credits | third-party components (short text in strings; the full list stays in docs/CREDITS.md) |
 
-- **Rows:** on/off is a switch row (the row is the switch for screen readers: name, "switch", state); a setting with several values opens a dialog listing every value with the current one marked; free values (height slider, place search, calendars) keep their own controls. Notes stay one line where possible (round 18 cut the long ones); the weather credit note stays as the source's required wording. Disabled rows say why (dot gestures while the button is hidden); media without notification access keeps the 006 B3 explanation and grant flow.
+- **Rows:** on/off is a switch row (the row is the switch for screen readers: name, "switch", state); a setting with several values, a free value (height, place) or a small group (calendars) expands below its row ("Task 012", C). Notes stay one line where possible (round 18 cut the long ones); the weather credit note stays as the source's required wording. Disabled rows say why (dot gestures while the button is hidden); media without notification access keeps the 006 B3 explanation and grant flow.
 - **Summaries:** Appearance "Theme: X · Size: Y"; Home top-area content and swipe down; Clock weather and agenda on/off and range; App list strip side (also while hidden: "Strip hidden (right side)") and order; Dot button on/off; Notifications on/off and hidden text; Search the sources that are on; About the version.
 - **Settings added later** go into the category whose row in task 007 A1 names their feature, in the section about the same surface (a new section when none fits). Without a fitting feature: things shown on Home go to Home, look and size to Appearance. A setting that matters in a second category gets a link row there (`SettingsContext.open`), never a second copy. Every row has a stable id; ids and stored keys never change.
 - **Search (A3):** matches the words of a row's own name, note, values and keywords (not its section's or category's name); each query word must start a word of that text; rows whose name matches come first. Results show the row with "Category › Section". Tapping one opens the category scrolled to the row and marks it for 1.5 s (accent at 33 %, fading over the last 0.9 s; held still with animations off).
@@ -168,7 +168,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 | Weather card "Weather settings" | Clock, weather and agenda at the Weather section |
 | Long press on the top area | Home at the Top area section |
 | Message after hiding the dot button (names "Dot button", action "Open settings") | Dot button |
-| Home hint "Turn on" (notifications flow) | Notifications, with the explanation dialog |
+| Home hint "Turn on" (notifications flow) | Notifications, with the explanation open in the page |
 | Dot menu from settings ("Dot button gestures") | Home with the dot menu (as before) |
 
   Intent extras `Intents.EXTRA_CATEGORY` (category key) and `Intents.EXTRA_TARGET` (row or section id), built by `Intents.settings(context, category, target)`. Back: category → first screen (search text kept) → a search is cleared → leaves settings (back to where it was opened from). Home from any settings screen returns to plain Home (task 004).
@@ -227,7 +227,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Width:** with the clock the top area has equal side margins (the smaller of the two side reserves; the strip's band starts below the top area's content), so the content spreads across the screen.
 - **Arrangement:** with weather, the time (date in a smaller line under it) sits at the start side and the weather level with the time at the far side (`WeatherBadge(large = true)`: 40 dp symbol, 30 sp number, not scaled by the size step, 16 dp × factor gap). When time and weather don't fit side by side at full size (large steps with the 12-hour format), the time shrinks (`FitTextView`); nothing overlaps. Without weather, time, date and agenda lines are centred across the width; no room is kept for the weather. Right-to-left mirrors it (the time and date take the layout direction, `TEXT_DIRECTION_LOCALE`, so digits no longer stay at the left, QA r15 part 1). At a set height below the content the clock scales from its start edge (centred content: from the centre).
 - Order: time, date, then the next events (answer 009: "clock, date and agenda" uses the same layout with the agenda below).
-- The weather counts in the automatic height (005 B1 choice), also in the height dialog's snap point: settings measures it at the width Home gave the top area (`LauncherApp.topAreaWidthPx`), so both agree (QA r12 T14); at a set height that is too small it scales with the clock (answer 007 §2 rule).
+- The weather counts in the automatic height (005 B1 choice), also in the height slider's snap point: settings measures it at the width Home gave the top area (`LauncherApp.topAreaWidthPx`), so both agree (QA r12 T14); at a set height that is too small it scales with the clock (answer 007 §2 rule).
 - At a set height below the content, `TopArea.fit` drops agenda rows from the end (whole rows only), keeping clock and date. Below the clock's natural height the whole clock (padding included) scales down to 60 %; below that the padding gives way first (the time and date keep 60 % until only a 2 dp margin is left, then shrink with the height), the date is left out where it would be under 45 % of its size, and only where the time alone would be under 15 % (about 11 sp) is nothing drawn. The scale is continuous in the height. At the default step this shows the time at 20 dp and 40 dp and time and date from about 60 dp (QA r19 part 4 V2/O5: nothing was drawn below about 62 dp). A fixed height in dp gives a smaller clock at larger steps, since the padding scales with the step (O13, kept).
 
 ### B. Weather
@@ -236,7 +236,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Display durations:** normal for 60 min after a fetch, faded (alpha 0.45, spoken "not up to date") until 6 h, then hidden. No error dialog anywhere.
 - **Refresh:** at most one attempt per 30 min (`WeatherSchedule.interval`, a floor unit-tested; debug builds may shorten it), only while Home is started (launcher in the foreground) and the screen is interactive, a requirement from MET Norway's terms ("must not retrieve new data as long as the application is not in use", answer 008 §2; W4 verified) (Handler timer + SCREEN_ON receiver while Home is started; no service, alarm or job). Plus one attempt when weather is turned on and one when the place changes. The last attempt time is stored, so a process restart adds no attempt. Each attempt: one Open-Meteo request, plus at most one MET Norway request (its `Expires` cache may answer without one).
 - **Storage:** `files/weather.json` (last observation, MET Norway cache headers, last attempt, last rounded device reading). Turning weather off deletes it at once. The named place is kept in settings, so turning weather on again doesn't ask again.
-- **Location:** default "a place you name" (search dialog, debounced 400 ms, from 2 letters; results "name, region, country"; stored as fixed coordinates). "Device location" asks ACCESS_COARSE_LOCATION when chosen (refused: stays on the place), reads only in Home's onStart (providers tried in turn: fused, network, passive), reuses a reading for 5 min, rounds to one decimal before storing or sending. No background location permission is requested.
+- **Location:** default "a place you name" (search in the settings page, debounced 400 ms, from 2 letters; results "name, region, country"; stored as fixed coordinates). "Device location" asks ACCESS_COARSE_LOCATION when chosen (refused: stays on the place), reads only in Home's onStart (providers tried in turn: fused, network, passive), reuses a reading for 5 min, rounds to one decimal before storing or sending. No background location permission is requested.
 - **Units:** automatic = `LocalePreferences.getTemperatureUnit()` (Android 14 regional preference, else the locale's usual unit); override Celsius / Fahrenheit. Shown as "12°" without a unit letter, isolated (LRI/PDI) so the minus sign stays with the number in right-to-left text. Locale and setting changes apply without restart.
 - **Tap:** opens a small card (place or "Near you", time of the last update, with "Not up to date." when Home shows the value faded, the source's credit line as a link to the source's site, "Weather settings"); no request. Settings list links to Open-Meteo, MET Norway and the CC BY 4.0 licence text; links go to the user's browser (`WeatherLinks`), the launcher makes no request itself (answer 008 W3). Names: neither "Yr" in a name or logo. A Home press closes it (it is a tracked Home dialog, 005 C4).
 - **Terms (Open-Meteo, MET Norway):** see CREDITS.md. From general knowledge only: the terms pages could not be read in this environment (no web access); the owner checks them (QUESTIONS).
@@ -245,7 +245,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 ### C. Agenda
 - **Data:** `AgendaRepository` reads `CalendarContract.Instances` on a background dispatcher, keeps the result in memory and publishes it. It is active only with the permission granted and the agenda in use (an agenda dot assignment or top content "clock, date and agenda"). The first read is 500 ms after process start (not on the start-up path). Then it re-reads on provider change notifications (debounced 300 ms), date/time/zone changes, settings changes, and a non-waking alarm at the next midnight or at the end of the earliest shown event. It never polls.
 - **Range:** day-aligned: from now to local midnight after today + N−1 days (choices Today, 3, 7 (default), 14, 30 days). Events in progress are shown; ended events are not. Order within a day: all-day first, then by start, then by title.
-- **Calendars shown:** an explicit per-calendar choice overrides the system's visible flag; calendars without a choice follow it (so the default is "the visible calendars" and new ones appear). Multi-choice dialog with name and account.
+- **Calendars shown:** an explicit per-calendar choice overrides the system's visible flag; calendars without a choice follow it (so the default is "the visible calendars" and new ones appear). A list of check boxes in the page, with name and account.
 - **Sheet:** a view over Home or the app list (not an Activity), bottom sheet on a dim scrim, up to 85 % of the screen, clear of the navigation bar. It lies over the dot button's band (the button is under the sheet anyway); QA r15 part 3 saw that band as about 235 px of empty sheet above the 3-button bar. It has a header ("Agenda", the range, "Open calendar") and is grouped by day ("Today", "Tomorrow", then e.g. "Thu, Nov 19"). Times follow 12/24 h; all-day events say "All day"; an event that began on an earlier day shows "Until …"; location on a second line. Closed by Back, a tap on the scrim, a swipe down with the list at its top, or Home (then plain Home; a further Home opens search, 005 T16). Motion per Motion (instant with animations off).
 - **No frame without events (T11):** the sheet is filled before it is shown. If the data were not read yet, opening waits for them up to 400 ms and only then shows a quiet "Loading events…".
 - **Permission:** asked when the agenda action is assigned (after the assignment, the picker waits for the answer) or when "clock, date and agenda" is chosen. Refused: the sheet explains and offers "Allow". After a permanent refusal it offers "Open app settings". The top area then shows clock and date only.
@@ -259,7 +259,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 
 ## Fixes from QA (rounds 16 to 18)
 - **Scrub placement edges (QA r16, answer 009 L4):** the first letter (strip index 1) leaves the list at its top (its first entry sits below the line there because the favorites rows come first). The last two letters, and any letter whose rest of the alphabetical part fits below the line, scroll the list to its end so the settings entry and the recent apps show; every other letter is placed at the one-third line. (`SectionPlacement.firstEntryTop`: `stayTop`, `alphaEnd`.) The action picker keeps its plain line (L6 passed).
-- **Dialogs under force-RTL (QA r16):** `ThemeKit.style` gives a dialog window the direction of the activity's window, applied after the window's first pass (the window root resets it to the configuration's direction first). This covers the settings choice dialogs, the weather card and every other launcher dialog.
+- **Dialogs under force-RTL (QA r16):** `ThemeKit.style` gives a dialog window the direction of the activity's window, applied after the window's first pass (the window root resets it to the configuration's direction first). This covers the weather card and every other dialog on Home; settings have none.
 - **Options sheet and the 3-button bar (QA r16):** the floating sheet window is moved down by the bar's height and its bottom padding grows by the same amount, so the surface reaches the screen's bottom edge behind the bar (animated and no-animation branches).
 - **Test theme Home accent (QA r16):** with wallpaper colors the Home accent is the wallpaper's primary color lightened 35 percent and moved until it reads on the veil and on black.
 - **Centered clock without weather (QA r16):** the end padding equals the start padding while centered, so the time, date and agenda are centered on the screen, not on the padded width.
@@ -323,7 +323,7 @@ Kept, with the reason:
 
 ### QA r22 parts 1 to 3 (round 24)
 Kept as they are:
-- **Accent dialog with Paper and Wallpaper tint, light status icons over the dimmed sheet, faint strip letters over a busy wallpaper in Default, One line at the start side, 40 dp clocks, high and low after choosing Glance, steps from 0, contacts question:** as in "QA r21" below.
+- **Light status icons over the dimmed sheet, faint strip letters over a busy wallpaper in Default, One line at the start side, 40 dp clocks, high and low after choosing Glance, steps from 0, contacts question:** as in "QA r21" below.
 - **One line looks the same at all size steps with everything on:** it then fills the width at every step, and task 008 asks for one line. With fewer items it grows.
 - **Light-line pack on Daylight or Paper, "Match the theme" orange on cream:** the user's choice of pack; 010 B4 answers it with the hard-to-see note and its ways out. The test theme exists in debug builds only.
 Changed:
@@ -337,7 +337,6 @@ Changed:
 
 ### QA r21 parts 1 to 4 (round 23), kept as they are
 - **Strip letters faint over a busy wallpaper in Default, and its veil ending partway down with no favorites:** 02 §1 asks for a quiet strip, 11 §B7 for the shadow as it is, and 008 T2 for an unchanged Default. The other themes were made denser.
-- **Accent dialog offers colors with Paper and Wallpaper tint:** 008 A8 asks for the note on the setting row; the choice is kept for the themes that follow it.
 - **Light status icons over the dimmed options sheet in Daylight and Paper:** the system draws them while a window dims the screen; the launcher asks for dark ones.
 - **One line at the start side with only time and date:** items come and go at its end, so its start stays put as in the other layouts. Centering is Standard's rule (answer 009 §1).
 - **Analog, Big and One line at 40 dp:** see "A top area set to 40 dp" in task 008.
@@ -429,7 +428,7 @@ Changed:
 - **Light or dark:** mean luminance of the same samples, light from 0.5; "follows the theme" when day and night samples differ in this. Hard to see = dark lines on a dark theme or light lines on a light one, with Icon color "As the pack draws it".
 
 ### Drawing
-- **Style key:** every cached or saved icon carries a key of pack, pack version, theme dark value, tint, treatment of uncovered apps, system palette and day. A change of any of them makes a new key, so an old icon cannot be served. With System icons the key is empty and file names are as before.
+- **Style key:** every cached or saved icon carries a key of pack, pack version, theme dark value, tint, treatment of uncovered apps, system palette and day. A change of any of them makes a new key, so an old icon cannot be served. With System icons the key is empty and file names are as before. Icons chosen for single apps add their own part (013).
 - **Saved pictures:** written beside their place and moved there when complete; a cut-off file counts as missing and is made again. An icon drawn while the pack is changing is not saved.
 - **Going back to the earlier style** cancels the one still being drawn, so its icons cannot arrive later.
 - **First key at start:** no icon is drawn or saved before the style is known (waits up to 3 s, off the main thread).
@@ -461,3 +460,41 @@ Changed:
 - **APK size:** the release grows by 129 KB (4.3 %): 84 KB code, 45 KB resource table. No library was added.
 - **Saved icon pictures** are written beside their place and moved there when complete; one that is cut off is made again.
 - **Memory:** settled memory is about 1 MB (1 %) higher than before the round with Default and System icons. Accepted: code and strings of the two tasks; no theme, font or pack is loaded.
+
+## Task 012: wallpapers, accent grid, settings in place, agenda, small layout changes
+
+@@WALL@@
+
+### B, C, D. Settings
+- **Sections in the page (C):** `ExpandBox` animates the height over 200 ms; the page scrolls with it so the section stays in view, and one taller than the screen starts at its row. One open at a time; Back closes it, then the category or search, then settings. Explanations and questions (notification access, screen time, downloads, resets) are sections too, on the Icons screen inside the variant's card. No dialog is left in settings.
+- **Recent apps (D):** the state saved is category, search text, open section and scroll position, on the Icons screen too; an answer the user had not yet given (an open question) is open again. Opening settings from the launcher goes to the requested place in the same task; screens opened above the settings page are closed then.
+- **Accent grid (B):** eight swatches in a row at the default step, 40 dp in 48 dp targets; the check mark and ring of the chosen one share a gray with 3:1 against both the swatch and the page. A few swatches of middle lightness on a light page leave no such gray: the check mark then goes by the swatch and the ring, which does not touch it, by the page. With Paper and Wallpaper tint the note is the section's first line.
+
+### E. Arcticons in the app list
+- Hidden by package name (`Families`), whoever signed them; debug builds hide the test packs. In search they follow all visible apps, with "Hidden from the app list" under the name. Their options sheet does not offer adding to the favorites; one that already is a favorite stays there.
+- App info and Uninstall: an arrow beside each installed variant in the pack list, and two buttons on its card in Get Arcticons.
+
+@@AGENDA@@
+
+### G. Dot button
+- Key `dot_position`; without it the old `dot_with_strip` decides (on: follows the strip, off: right). Right and left are the screen's edges, not mirrored.
+
+### H. Layout
+- **Status bar:** hidden while Home is at rest and its favorites are at their top (`HomeActivity.updateStatusBar`, checked before each draw). Insets are read "ignoring visibility", so nothing moves. The dot button's menu and picker, the panel, sheets, the list, search and the icon chooser show the bar.
+- **Below the clock:** 8 dp more between any clock layout and the first favorite, at automatic and set heights.
+
+## Task 013: icons for single apps, the reaching strip
+
+### A. Chosen icons
+- **The chooser is a layer in Home's window,** not an activity: leaving it shows the list, search or Home exactly as it was. Home closes it.
+- **Kept** in `files/chosen-icons.tsv` by entry (component and profile): pack and drawable, "own icon", or a calendar row's prefix. Choosing a suggestion that is a pack's calendar icon goes on following the date; choosing a day's picture in the grid keeps that day.
+- **Keys:** a chosen icon adds pack, pack version, drawable, theme dark value, tint and palette to the entry's cache key; "own icon" is the system's file. All choices together add a hash to the key of the favorites kept for the first frame. A choice therefore goes through the same redraw as a change of pack (010 E3).
+- **Gone and back:** pack not installed or disabled, or drawable missing: drawn as if nothing were chosen, the choice stays, and the chooser's "Use the launcher's icon setting" is not offered while nothing is in effect. Choices go with the app by the rules for favorites, but without their time limit for apps that are only out of reach. An update that renames the app's only activity takes the choice along.
+- **Catalog:** resource names are listed once by id (`PackCatalog.resolve`), because looking up 16,000 names one by one takes the platform far longer. The catalog is read each time a pack is opened and let go with the screen. Without a catalog the drawables of the appfilter's item rows are listed; calendar prefixes are not drawables and are left out. A long press shows an icon's name.
+- **Names** are shown with a capital first letter.
+- **Icons screen:** the count and the reset are one row; settings search finds it as "Reset chosen icons".
+
+### Icons by category
+- Ten line icons drawn for this project (48 grid, stroke 2), in the theme's icon color with the line packs' shadow; on the device's icon shape with the 22 % wash when the pack is adaptive, as for the monochrome value. The category comes with the app's other data and is kept for paused work apps.
+
+@@STRIP@@

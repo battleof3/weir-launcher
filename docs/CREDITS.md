@@ -145,3 +145,8 @@ and keeps the same characters as for Inter.
 ## Task 008
 Everything else is original work for this project (GPL-3.0): the six looks, the theme previews, the clock layouts, the alarm,
 steps, screen-time and battery symbols, and the test helper's wallpapers.
+
+## Icons by app category (task 013 A5)
+
+`ic_appcat_*.xml` (game, audio, video, image, social, news, maps, productivity, accessibility, general) are original line art
+drawn for this project, GPL-3.0 like the rest. They are not taken from any icon pack.
