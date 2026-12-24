@@ -9,71 +9,79 @@ import java.io.File
 class InstallTimesTest {
     private fun tmp() = File.createTempFile("seen", ".tsv").also { it.delete() }
 
-    @Test fun platformTimeIsTheBaseForEveryProfileWhenNothingAppeared() {
+    @Test fun thePersonalProfileAlwaysUsesThePlatformTime() {
         val s = InstallTimes(tmp())
-        assertEquals(1000L, s.timeFor("11|a/b", 1000, null, false))
-        assertEquals(1000L, s.timeFor("11|a/b", 1000, 777, false)) // a callback alone changes nothing
-        assertEquals(1000L, s.timeFor("0|a/b", 1000, null, false))
+        assertEquals(1000L, s.timeFor("0|a/b", 1000, false, null, false, true, 9_000_000))
+        // Enabled again, unsuspended, storage mounted again: in the list again, not new (answer 011 §1).
+        assertEquals(1000L, s.timeFor("0|a/b", 1000, false, null, true, true, 9_000_000))
+        // Uninstalled and installed again: the platform reports the new install.
+        assertEquals(9_000_000L, s.timeFor("0|a/b", 9_000_000, false, 9_000_500, true, true, 9_001_000))
     }
 
-    @Test fun lateInstallIntoProfileUsesTheCallbackTimeAndIsRemembered() {
+    @Test fun aDecisionStoredByAnOlderVersionNoLongerMakesAReturningPersonalAppNew() {
+        val f = tmp(); f.writeText("0|a/b\t8000000\n")
+        assertEquals(1000L, InstallTimes(f).timeFor("0|a/b", 1000, false, null, false, true, 9_000_000))
+    }
+
+    @Test fun aWorkAppThatComesBackIsNotNew() {
+        val s = InstallTimes(tmp())
+        assertEquals(1000L, s.timeFor("11|a/b", 1000, true, null, false, true, 5_000))
+        assertEquals(1000L, s.timeFor("11|a/b", 1000, true, null, true, true, 9_000_000))
+        assertEquals(1000L, s.timeFor("11|a/b", 1000, true, 22_000, true, true, 9_000_000)) // a callback of long ago changes nothing
+    }
+
+    @Test fun lateInstallIntoTheWorkProfileUsesTheCallbackTimeAndIsRemembered() {
         val f = tmp()
         val s = InstallTimes(f)
         val now = 600_000L
-        assertEquals(590_000L, s.timeFor("11|a/b", 1000, 590_000, true, true, now))
+        assertEquals(590_000L, s.timeFor("11|a/b", 1000, true, 590_000, true, true, now))
         s.save()
-        assertEquals(590_000L, InstallTimes(f).timeFor("11|a/b", 1000, null, false)) // later run
-        assertEquals(1000L, s.timeFor("11|c/d", 1000, 590_000, false, true, now)) // already in the list: an update, not an install
+        assertEquals(590_000L, InstallTimes(f).timeFor("11|a/b", 1000, true, null, false)) // later run
+        assertEquals(590_000L, s.timeFor("11|a/b", 1000, true, 590_000, true, true, 9_000_000)) // comes back much later
+    }
+
+    @Test fun reinstallIntoTheWorkProfileIsNewAlsoWhenTheListNeverShowedItGone() {
+        val s = InstallTimes(tmp())
+        s.timeFor("11|a/b", 0, true, 100_000, true, true, 100_100)
+        assertEquals(500_000L, s.timeFor("11|a/b", 0, true, 500_000, false, true, 500_200))
     }
 
     @Test fun installsIntoBothProfilesAtOnceTieAtThePlatformTime() {
         val s = InstallTimes(tmp())
         val now = 1_000_000L
-        val p = s.timeFor("0|e/f", 995_000, 996_000, true, true, now)
-        val w = s.timeFor("11|e/f", 995_000, 997_000, true, true, now)
+        val p = s.timeFor("0|e/f", 995_000, false, 996_000, true, true, now)
+        val w = s.timeFor("11|e/f", 995_000, true, 997_000, true, true, now)
         assertEquals(995_000L, p); assertEquals(p, w)
     }
 
-    @Test fun becomingAvailableAgainCountsTheSameInBothProfilesAndIgnoresAStaleCallback() {
-        val s = InstallTimes(tmp())
-        // Earlier: the work copy was installed long ago (callback at 22_000), the personal one much earlier (platform time 1000).
-        s.timeFor("11|a/b", 1000, 22_000, true, true, 22_500)
-        s.timeFor("0|a/b", 1000, null, false)
-        // Disabled and enabled again at 9_000_000: both copies appear in the list again.
-        val now = 9_000_000L
-        val w = s.timeFor("11|a/b", 1000, 22_000, true, true, now)
-        val p = s.timeFor("0|a/b", 1000, null, true, true, now)
-        assertEquals(now, w); assertEquals(now, p)
-    }
-
-    @Test fun workOnlyAppsHaveNoPlatformTimeAndAreNewWhenTheyAppearLater() {
+    @Test fun workOnlyAppsHaveNoPlatformTimeAndAreNewWhenTheyAppearForTheFirstTimeLater() {
         val f = tmp()
         val s = InstallTimes(f)
-        assertEquals(0L, s.timeFor("11|w/a", 0, null, false, true, 5000)) // met on the first live read: old
+        assertEquals(0L, s.timeFor("11|w/a", 0, true, null, false, true, 5000)) // met on the first live read: old
         s.save()
         val s2 = InstallTimes(f)
-        assertEquals(0L, s2.timeFor("11|w/a", 0, null, false, true, 9000)) // stays old
-        assertEquals(9000L, s2.timeFor("11|w/b", 0, null, true, true, 9000)) // appeared later: seen now
-        assertEquals(8000L, s2.timeFor("11|w/c", 0, 8000, true, true, 9500)) // install callback wins when fresh
-        assertEquals(9000L, s2.timeFor("11|w/b", 0, null, false, true, 99999)) // stable
-        assertEquals(0L, s2.timeFor("11|w/q", 0, null, false, false, 9000)) // quick path decides nothing
+        assertEquals(0L, s2.timeFor("11|w/a", 0, true, null, true, true, 9000)) // comes back: stays old
+        assertEquals(9000L, s2.timeFor("11|w/b", 0, true, null, true, true, 9000)) // first seen later
+        assertEquals(8000L, s2.timeFor("11|w/c", 0, true, 8000, true, true, 9500)) // the install callback's time
+        assertEquals(9000L, s2.timeFor("11|w/b", 0, true, null, true, true, 99_999_999)) // stable
+        assertEquals(0L, s2.timeFor("11|w/q", 0, true, null, false, false, 9000)) // quick path decides nothing
     }
 
     @Test fun decisionIsForgottenOnlyWhenThePackageIsGone() {
         val f = tmp()
         val s = InstallTimes(f)
-        s.timeFor("11|x/y", 1, 900_000, true, true, 905_000)
+        s.timeFor("11|x/y", 1, true, 900_000, true, true, 905_000)
         s.forgetGone(11, emptySet()) { false } // disabled, still installed
-        assertEquals(900_000L, s.timeFor("11|x/y", 1, null, false))
+        assertEquals(900_000L, s.timeFor("11|x/y", 1, true, null, false))
         s.forgetGone(11, emptySet()) { it == "x" } // uninstalled
-        assertEquals(1L, s.timeFor("11|x/y", 1, 900_000, false))
+        assertEquals(1L, s.timeFor("11|x/y", 1, true, null, false))
     }
 
     @Test fun otherProfilesAreUntouched() {
         val s = InstallTimes(tmp())
-        s.timeFor("12|x/y", 1, 900_000, true, true, 905_000)
+        s.timeFor("12|x/y", 1, true, 900_000, true, true, 905_000)
         s.forgetGone(11, emptySet()) { true }
-        assertEquals(900_000L, s.timeFor("12|x/y", 1, null, false))
+        assertEquals(900_000L, s.timeFor("12|x/y", 1, true, null, false))
     }
 }
 
@@ -90,21 +98,5 @@ class NewlyInstalledOrderTest {
         val extra = m.rows.drop(m.extraRow + 1).map { (it as dev.cleanroom.launcher.list.NewAppRow).entry }
         assertEquals(listOf("Newer", "Alpha", "Alpha", "Beta", "Beta"), extra.map { it.label })
         assertEquals(listOf(true, false, true, false, true), extra.map { it.isWork })
-    }
-}
-
-class InstallTimesArrivalOrderTest {
-    @Test fun packagesEnabledMomentsApartKeepTheirOrderInTheExtraSection() {
-        val f = File.createTempFile("seen", ".tsv").also { it.delete() }
-        val s = InstallTimes(f)
-        val now = 5_000_000L
-        // "App 10" came back at +0 ms, "Maps" 800 ms later; both appear in the same read (same pass time).
-        val app10 = s.timeFor("0|app10/.A", 1000, now - 800, true, true, now)
-        val maps = s.timeFor("0|maps/.M", 1000, now - 0, true, true, now)
-        assertTrue(maps > app10)
-        val list = dev.cleanroom.launcher.list.AppListBuilder.build(
-            listOf(entry("App 10", installed = app10), entry("Maps", installed = maps)), false, emptyMap(), now)
-        val extra = list.rows.drop(list.extraRow + 1).map { (it as dev.cleanroom.launcher.list.NewAppRow).entry.label }
-        assertEquals(listOf("Maps", "App 10"), extra)
     }
 }

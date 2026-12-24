@@ -56,8 +56,8 @@ class AppRepository(
     private val loader = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "launcher-load") }.asCoroutineDispatcher()
     private val pool = java.util.concurrent.Executors.newFixedThreadPool(4) { Thread(it, "launcher-load-w") }
     /** Install callbacks seen while the process runs ("serial|package" -> time), see [InstallTimes]. */
+    /** When a package was installed into a profile ("serial|package") while the launcher ran: this callback comes for real installs only, not for updates or for packages that come back. */
     private val addedAt = ConcurrentHashMap<String, Long>()
-    private val removedAt = ConcurrentHashMap<String, Long>()
     /** Queries started at process start, consumed by the first favourites resolution and the first full load. */
     private class Primed(val at: Long, val future: java.util.concurrent.Future<List<LauncherActivityInfo>>)
     private val primed = ConcurrentHashMap<Long, Primed>()
@@ -110,18 +110,17 @@ class AppRepository(
                     val gone = try { launcherApps.getActivityList(packageName, user).isEmpty() } catch (e: Exception) { false }
                     if (gone) favourites.removePackage(packageName, serial)
                 }
-                removedAt[userManager.getSerialNumberForUser(user).toString() + "|" + packageName] = System.currentTimeMillis()
                 touched(packageName)
             }
             override fun onPackageAdded(packageName: String, user: UserHandle) {
                 addedAt[userManager.getSerialNumberForUser(user).toString() + "|" + packageName] = System.currentTimeMillis()
                 touched(packageName)
             }
-            override fun onPackageChanged(packageName: String, user: UserHandle) { noteArrival(arrayOf(packageName), user); touched(packageName) }
-            override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) = if (replacing) touchedAll(packageNames) else { noteArrival(packageNames, user); availabilityChanged(packageNames) }
+            override fun onPackageChanged(packageName: String, user: UserHandle) = touched(packageName)
+            override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) = if (replacing) touchedAll(packageNames) else availabilityChanged(packageNames)
             override fun onPackagesUnavailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) = if (replacing) touchedAll(packageNames) else availabilityChanged(packageNames)
             override fun onPackagesSuspended(packageNames: Array<out String>, user: UserHandle) = availabilityChanged(packageNames)
-            override fun onPackagesUnsuspended(packageNames: Array<out String>, user: UserHandle) { noteArrival(packageNames, user); availabilityChanged(packageNames) }
+            override fun onPackagesUnsuspended(packageNames: Array<out String>, user: UserHandle) = availabilityChanged(packageNames)
         }, Handler(Looper.getMainLooper()))
 
         val filter = IntentFilter().apply {
@@ -153,17 +152,6 @@ class AppRepository(
     private fun touchedAll(pkgs: Array<out String>) { synchronized(touchedPkgs) { touchedPkgs.addAll(pkgs) }; pkgs.forEach(labelCache::dropPackage); reload() }
     private fun availabilityChanged(pkgs: Array<out String>) { synchronized(touchedPkgs) { availPkgs.addAll(pkgs) }; pkgs.forEach(labelCache::dropPackage); reload() }
     private val availPkgs = HashSet<String>()
-    private val arrivals = ConcurrentHashMap<String, Long>()
-    /** Each package that comes back (enabled again, unsuspended) gets its own arrival time, so the extra section orders them by it (ties would fall back to the alphabet). */
-    private fun noteArrival(pkgs: Array<out String>, user: UserHandle) {
-        val serial = userManager.getSerialNumberForUser(user); val now = System.currentTimeMillis()
-        for (p in pkgs) {
-            // The same package arriving in the other profile within 2 s keeps the same time, so the personal and work copies stay a pair.
-            val t = arrivals[p]?.takeIf { now - it in 0..2_000L } ?: now
-            arrivals[p] = t
-            addedAt["$serial|$p"] = t
-        }
-    }
 
     /** Debounced full reload (cheap: one launcher-apps query per profile). */
     fun reload(immediate: Boolean = false) {
@@ -295,7 +283,7 @@ class AppRepository(
     /** Entries of one profile's query result. Labels come from the cache when the app's resources are unchanged. */
     private fun toEntries(list: List<LauncherActivityInfo>, serial: Long, isWork: Boolean, dimmed: Boolean, before: List<AppEntry>?): List<AppEntry> {
         val stamps = HashMap<String, String>()
-        // Packages that were not in this profile's previous list: installed, enabled again, unsuspended ... (01 §6 "became available").
+        // Packages that were not in this profile's previous list (installed, enabled again, unsuspended ...): [InstallTimes] decides which are new.
         // Only against a real previous list, and not for a bulk change such as a profile coming back with all its apps.
         val appeared: Set<String>? = before?.takeIf { it.isNotEmpty() }?.let { b ->
             val known = b.mapTo(HashSet()) { it.packageName }
@@ -416,8 +404,7 @@ class AppRepository(
         val norm = cached?.norm ?: normMemo.getOrPut(label) { normalizer.normalize(label) }
         if (cached?.norm == null) labelCache.put(flat, stamp, label, norm)
         val pkgKey = serial.toString() + "|" + cn.packageName
-        val added = addedAt[pkgKey]?.takeIf { removedAt[pkgKey].let { r -> r == null || r < it - 60_000L } }
-        val time = installTimes.timeFor(InstallTimes.id(serial, flat), info.firstInstallTime, added, appeared != null && cn.packageName in appeared, remember, now)
+        val time = installTimes.timeFor(InstallTimes.id(serial, flat), info.firstInstallTime, isWork, addedAt[pkgKey], appeared != null && cn.packageName in appeared, remember, now)
         return AppEntry(key, cn.packageName, label, isWork, time, dimmed, canUninstall = app.flags and ApplicationInfo.FLAG_SYSTEM == 0, norm = norm)
     }
 
@@ -458,7 +445,7 @@ class AppRepository(
         val key = EntryKey(cn.flattenToString(), serial)
         infos.putIfAbsent(key, info)
         val label = info.label?.toString().orEmpty().ifBlank { cn.packageName }
-        return AppEntry(key, cn.packageName, label, isWork, installTimes.timeFor(InstallTimes.id(serial, cn.flattenToString()), info.firstInstallTime, null, false, false), dimmed,
+        return AppEntry(key, cn.packageName, label, isWork, installTimes.timeFor(InstallTimes.id(serial, cn.flattenToString()), info.firstInstallTime, isWork, null, false, false), dimmed,
             canUninstall = app.flags and ApplicationInfo.FLAG_SYSTEM == 0, norm = normalizer.normalize(label))
     }
 
