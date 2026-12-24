@@ -235,7 +235,7 @@ class ThemeManager(private val app: Application, scope: CoroutineScope, private 
     }
 
     private fun read(): WallpaperTones? {
-        if (!colorsSupported) return null
+        if (Build.VERSION.SDK_INT < 27 || !colorsSupported) return null
         standIn?.let { l -> return if (l.isEmpty()) null else WallpaperTones(l[0], l.getOrNull(1), l.getOrNull(2), false) }
         return try { tones(WallpaperManager.getInstance(app).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)) } catch (_: Exception) { null }
     }
