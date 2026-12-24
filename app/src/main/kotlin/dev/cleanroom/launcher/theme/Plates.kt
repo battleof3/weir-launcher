@@ -156,6 +156,11 @@ object Plates {
     }
     /** 016 C1, C4: how far below the plate's middle the line art sits, as a share of its width: the ears need the room above. */
     fun lineDrop(p: IconPlate) = if (p.kind != PlateKind.EARED) 0f else if (p.shape == PlateShape.EARED) 5f / 40f else EARED_BODY_Y - 0.5f
+    /**
+     * Room a plate's picture needs below its square for a shadow, as a share of its width (016 C1: the beveled tile's, 2 down with
+     * blur 1.5). A picture taller than wide says so: [dev.cleanroom.launcher.ui.FacePainter] puts its square where the icon belongs.
+     */
+    fun below(p: IconPlate): Float = if (p.kind == PlateKind.TILE) 4f / 36f else 0f
     /** 016 C4: on a chosen shape the eared tile's body is this share of the plate, its middle at [EARED_BODY_Y]. */
     const val EARED_BODY = 0.8f
     const val EARED_BODY_Y = 0.59f
