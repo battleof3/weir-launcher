@@ -139,9 +139,14 @@ No new third-party code, dependency, library or artwork. New original work made 
 |---|---|---|---|
 | Inter, by The Inter Project Authors (https://github.com/rsms/inter) | 3.18 | SIL Open Font License 1.1 | `app/src/main/assets/fonts/inter_var.ttf`, license text `inter_LICENSE.txt` beside it |
 | DM Sans, by The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts) | Google Fonts repository, commit ba5b6e57 | SIL Open Font License 1.1 | `app/src/main/assets/fonts/dm_sans_var.ttf`, license text `dm_sans_OFL.txt` beside it |
+| Quicksand, by The Quicksand Project Authors (https://github.com/andrew-paglinawan/QuicksandFamily) | Google Fonts repository, commit ba5b6e57 | SIL Open Font License 1.1 | `app/src/main/assets/fonts/Quicksand[wght].ttf`, license text `quicksand_OFL.txt` beside it |
+| Nunito, by The Nunito Project Authors (https://github.com/googlefonts/nunito) | Google Fonts repository, commit ba5b6e57 | SIL Open Font License 1.1 | `app/src/main/assets/fonts/Nunito[wght].ttf`, license text `nunito_OFL.txt` beside it |
 | Atkinson Hyperlegible, by the Braille Institute of America | Google Fonts repository, commit ba5b6e57 | SIL Open Font License 1.1 | `app/src/main/assets/fonts/atkinson_regular.ttf`, `atkinson_bold.ttf`, license text `atkinson_OFL.txt` beside them |
 
-Inter is used by Daylight, Night, Pure black and Glass. The file was taken from the Maven Central artifact
+Quicksand and Nunito (Cat café) are shipped as the spec team supplied them, unmodified; their SHA-256 sums are those of the manifests
+(`39c9b642…77e1cc` and `bb55a5ca…e85207`).
+
+Inter is used by Daylight, Night, Pure black, Frosted glass, Glass, Aero, Skeuomorphic and Hive. The file was taken from the Maven Central artifact
 `org.webjars.npm:typeface-inter:3.18.1`, cut to weights 200 to 700 and to Latin, Greek, Cyrillic and common symbols with
 `tools/fonts/make-inter.sh`. The OFL allows bundling with GPL-3.0 software.
 

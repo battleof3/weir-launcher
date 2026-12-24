@@ -37,7 +37,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Package replaced while scrubbing:** the new model is held (`heldModel`) and applied after release.
 
 ## Letter strip and scrubbing
-- **Glyphs:** favorites marker star, more marker "...". Hysteresis 15 % of a slot; haptic tick (`CLOCK_TICK`) at most every 30 ms. How far the letters reach and where the indicator sits: task 013 C below. Magnification keeps its own fall-off (3.5 slots, 2.25x, 100 ms in, 225 ms out).
+- **Glyphs:** favorites marker star, more marker "...". Hysteresis 15 % of a slot; haptic tick (`CLOCK_TICK`) at most every 30 ms. How far the letters reach and where the indicator sits: task 013 C below. Magnification keeps its own fall-off (3.5 slots, 100 ms in, 225 ms out); its size is under "The selected letter" in task 013 C.
 - **Geometry:** touch area 72 dp from the edge; band height is 75 % of the original band (top moves down a quarter), ending above the navigation area, the dot button's band (only on the edge the button shares) and 24 dp. Rest letters 11 dp. Gesture exclusion: one rect per edge, 200 dp at most each (API 29+).
 - **Both edges (task 004 B1):** setting "Letter strip from both edges" (on). Second edge has 24 dp room (own edge 40 dp); a touch on the button's edge never starts inside the button's area. The rest strip fades out/in during the 225 ms relax while used from the other edge.
 - **Release:** ACTION_UP's own y decides the selected item. Opening from Home jumps; with the spotlight setting off, a target within one screen scrolls smoothly (90-140 ms), further jumps. Home/list change is a 150 ms fade.
@@ -388,9 +388,9 @@ Changed:
 ### Themes
 - **Where they live:** Default is in `Themes`; the six are in `theme/ThemesNew.kt`, loaded only when one is chosen or the theme setting opens. A theme's extra values (veil, edge, plate, weights, marks) are its `Look`; Default has none and takes the old drawing paths.
 - **Changed from the owner's values:** Night's strip letters are `#b3a595` instead of `#9d9083`, for contrast. The own accents of today's variants are fixed colors, drawn exactly as before task 014 (014 E2); a chosen accent goes through the legibility rule, so it can look lighter or darker from one surface to the next.
-- **Veil** (alpha over the darkest / the lightest wallpaper, in between by the wallpaper's brightness): Daylight 80 / 45 % (light), Night 50 / 78 %, Wallpaper tint 35 / 74 %, Glass 25 / 71 %. Pure black and Paper cover the wallpaper instead. For the six, the veil runs to the bottom edge under the navigation bar.
-- **Glass on Home has no blur.** Android can blur behind a window, not the wallpaper behind part of the app's own window, so the row, strip and dot plates are see-through dark plates always: `#101418` at 62 %, 4.5:1 for the text over white; radius 18 dp, gap 3 dp, 25 % white edge. Each plate is painted once and drawn as a stretched picture. While the strip is used its plate becomes a curved ribbon under the letters (013 C). Press and focus marks on a row have the plate's shape. Nine favorites still fit.
-- **Blur is used for dialog and options-sheet windows only,** where the device allows it: 16 dp (Daylight, Night, Wallpaper tint), 24 dp (Glass).
+- **Veil** (alpha over the darkest / the lightest wallpaper, in between by the wallpaper's brightness): Daylight 80 / 45 % (light), Night 50 / 78 %, Wallpaper tint 35 / 74 %, Frosted glass 25 / 71 %. Pure black and Paper cover the wallpaper instead. For the six, the veil runs to the bottom edge under the navigation bar.
+- **Frosted glass on Home has no blur.** Android can blur behind a window, not the wallpaper behind part of the app's own window, so the row, strip and dot plates are see-through dark plates always: `#101418` at 62 %, 4.5:1 for the text over white; radius 18 dp, gap 3 dp, 25 % white edge. Each plate is painted once and drawn as a stretched picture. While the strip is used its plate becomes a curved ribbon under the letters (013 C). Press and focus marks on a row have the plate's shape. Nine favorites still fit.
+- **Blur is used for dialog and options-sheet windows only,** where the device allows it: 16 dp (Daylight, Night, Wallpaper tint), 24 dp (Frosted glass).
 - **Strip letters** in Night, Wallpaper tint and Daylight have a denser shadow (halo in Daylight) for busy wallpapers. Default is unchanged (T2).
 - **Switches:** Paper has one color, so its switch is drawn by the launcher (`ThemeKit.inkSwitch`): on = filled track with a paper knob, off = outline with an ink knob. In every theme a switch that can't be used is fainter than one that is off.
 - **Paper:** dots every 18 dp, 1.6 dp wide, ink at 18 %; edges 2 dp; the time in previews is ink; the charging bolt is cut out of the battery symbol because there is no second color.
@@ -417,7 +417,7 @@ Changed:
 - **Steps:** the step counter sensor with ACTIVITY_RECOGNITION. One stored value, the day's starting reading (`steps_base`). Limits: steps before the first reading of a day are missed, unless the phone was started that day; a restart loses that day's earlier steps.
 - **Screen time:** usage events of today, screen on and unlocked, Android 9 and newer; nothing stored.
 - **New manifest entries:** `ACTIVITY_RECOGNITION` and the step counter feature (not required) from `src/steps`; `PACKAGE_USAGE_STATS` from `src/screentime`. `-PnoSteps` and `-PnoScreenTime` leave them out. The notifier test helper gets `USE_EXACT_ALARM` for the alarm fixture.
-- **Glass while scrolling:** each row is painted once into a layer while the favorites scroll, so scrolling is as smooth as in Default on the emulator (39.2 % against 39.7 % slow frames, four paired runs).
+- **Frosted glass while scrolling:** each row is painted once into a layer while the favorites scroll, so scrolling is as smooth as in Default on the emulator (39.2 % against 39.7 % slow frames, four paired runs).
 - **Big's digits and the analog face are painted into a bitmap** once a minute (software layer): their shadows need extra GPU programs, which made Home's first full frame 0.6 s longer on the emulator.
 - **A top area set to 40 dp** still shows the chosen layout, so Analog becomes too small to read there; the automatic height is right for every layout.
 
@@ -473,7 +473,7 @@ Changed:
 ### B, C, D. Settings
 - **Sections in the page (C):** `ExpandBox` animates the height over 200 ms; the page scrolls with it so the section stays in view, and one taller than the screen starts at its row. One open at a time; Back closes it, then the category or search, then settings. Explanations and questions (notification access, screen time, downloads, resets) are sections too, on the Icons screen inside the variant's card. No dialog is left in settings.
 - **Recent apps (D):** the state saved is category, search text, open section and scroll position, on the Icons screen too; an answer the user had not yet given (an open question) is open again. Opening settings from the launcher goes to the requested place in the same task; screens opened above the settings page are closed then.
-- **Accent grid (B):** eight swatches in a row at the default step, 40 dp in 48 dp targets; the check mark and ring of the chosen one share a gray with 3:1 against both the swatch and the page. A few swatches of middle lightness on a light page leave no such gray: the check mark then goes by the swatch and the ring, which does not touch it, by the page. With Paper and Wallpaper tint the note is the section's first line.
+- **Accent grid (B):** eight swatches in a row at the default step, 40 dp in 48 dp targets; the check mark and ring of the chosen one share a gray with 3:1 against both the swatch and the page. Swatches of middle lightness leave no such gray: ring and check mark then have two tones each, one with 3:1 against the swatch and one with 3:1 against the page (QA r24 p1). The keyboard's focus mark is a square outline with 4.5:1 on the page. With Paper and Wallpaper tint the note is the section's first line.
 
 ### E. Arcticons in the app list
 - Hidden by package name (`Families`), whoever signed them; debug builds hide the test packs. In search they follow all visible apps, with "Hidden from the app list" under the name. Their options sheet does not offer adding to the favorites; one that already is a favorite stays there.
@@ -509,7 +509,9 @@ Changed:
 - **Values:** the selected letter stands P from the edge: 2.4 letter sizes (26.4 dp) at the least, growing by 1.15 times the finger's distance d, until its center is a quarter of the screen's width from the opposite edge (306 dp on the emulator, reached at d = 243 dp). The bulge takes in 3 to 7 letters on each side, in proportion to P. Letters lean along the curve by up to 12 degrees at the largest bulge and about 2 at the smallest.
 - **Indicator:** apart from the letters, beside the selected one toward the screen's center on either edge; past the cap beyond the finger; above the letter, or below it near the top, where there is no room beside it.
 - **Animations off:** no lean, no growing or relaxing; the bulge still follows the finger's distance.
-- **Glass:** the plate becomes a curved ribbon under the letters, without its outline.
+- **Frosted glass:** the plate becomes a curved ribbon under the letters, without its outline.
+- **The selected letter (answer 015)** is 2 times its rest size. The letters near the finger move apart: the space between two letters is the mean of their heights plus 1.5 dp wherever that is more than a slot, added up from the finger outward (1.7 dp at most on the emulator), and fades out over the next 4 slots or more. It depends only on a letter's rest place and the finger. Offset and lean are taken at the height a letter is drawn at, and a panel that follows the bulge reaches as much farther as its end letters.
+- **Very short screens:** the letters may leave the band by 14 dp at each end. Where 2 times would need more (all 29 entries on slots under about 9.5 dp, a screen about 650 dp high or less), the size is the largest that fits, in steps of 0.05.
 - `StripGeometry` holds the numbers and is tested without a screen.
 
 ## Task 014: light and dark, the legibility rule, wallpaper accents
@@ -517,7 +519,7 @@ Changed:
 ### Variants
 - **Where they are:** each theme's second variant is a function beside its first in `ThemesNew.kt`; `Variants` says which one shows, from the settings, the system's dark mode and the time alone, so the first frame, previews, the tile and the tests agree. Daylight and Night share one stored value (`daylight_night`).
 - **Today's variants don't change:** `TodayLookTest` compares every value with a table written by the build before. In Wallpaper tint the rule moves a few texts: for the red test wallpaper the strip letters `#d3b1b1` to `#d8b5b5`, the accent on Home (dot ring, preview time) `#85b3f5` to `#97bfff`; for blue the strip letters `#b1bbd3` to `#b5bfd7`; for white and black the accent on Home `#f2af5f` to `#fcb867`. The dot button's disc is mixed from that accent and follows it. Its veil is as before.
-- **Veils of the light variants** (alpha over a black / a white wallpaper): Default and Wallpaper tint 80 / 50 %, Glass 74 / 25 %. Their strength follows the wallpaper, so D3's third reason applies to them.
+- **Veils of the light variants** (alpha over a black / a white wallpaper): Default and Wallpaper tint 80 / 50 %, Frosted glass 74 / 25 %. Their strength follows the wallpaper, so D3's third reason applies to them.
 - **Default light:** strip letters `#505358`; the accent is Default's own, moved by the rule.
 - **Daylight's own strip letters** are 3.3 to 4.5:1 on Home. They are a fixed color of 008 and stay (014 E2).
 - **The device's last place** (rounded, as the weather feature read it) is mirrored to the settings for sunrise and sunset, and forgotten when weather is turned off.
@@ -558,6 +560,26 @@ Changed:
 - **Category icons are the default** for apps a pack leaves out (answer 013). Once, at the update, a stored "own icon" or no choice becomes the category icon; mono and gray stay, and so does every choice made later.
 - **"Mixed notes"** (Patterned or Random) stands under the note colors; Shuffle shows with Random only.
 - **Test packs:** the sibling lacks an icon only when it has no drawable of that name; its appfilter doesn't matter (C1).
+
+## Task 016: five new themes
+
+### Shared
+- **Identifiers:** Frosted glass keeps the stored id `glass`, so every stored choice stays with it; the new Glass is `clear_glass`.
+- **Structure:** a theme's materials are values (`Materials.kt`, `ThemesFive.kt`); `CoolPainters.kt` draws Glass and Aero, `WarmPainters.kt` the other three. Nothing of it is loaded while another theme is shown. Default's drawing paths are unchanged.
+- **Veils** (alpha over the darkest / the lightest wallpaper), found by the test over every gray, no stronger than needed. Dark variants: Glass 25 / 66 %, Aero 25 / 71 %, Skeuomorphic 25 / 67 %, Hive 30 / 73 %, Cat café 45 / 79 %. Light variants: Glass 72 / 25 %, Aero 78 / 25 %, Skeuomorphic 71 / 25 %, Hive 78 / 28 %, Cat café 82 / 28 %.
+- **Sheets** of Glass and Aero are 94 % opaque: room for the 4.5:1 of the secondary text over any wallpaper.
+- **Aero's tint** is raised to 80 % on the rows and 90 % on the strip. The task estimates about 87 % for the strip; the first letters need 90 % for 4.5:1 over white.
+- **Cat café, light:** text in the accent is `#8f432d` everywhere, also on sheets, so one accent serves all text; marks and controls are `#a8553d`.
+- **Saturation 140 % behind Aero's sheets is left out.** Android's blur behind a window has no saturation; the blur of 10 is there where the device can.
+- **Frosted icon plate borrowed by Skeuomorphic, dark:** one step of black (of 255) under it, as 015 C2 allows.
+
+## QA round 24
+- **Home from settings** is started without the component's name. Only then does the platform treat a Home that isn't running as the home task; by name it became a task of its own and stayed in the recent apps (012 T12). A Home that has to be made anew gets up to 1.9 s before the dot button's menu is given up.
+- **3-button navigation in Default:** over a light wallpaper the bar has a short dark veil of its own (up to 47 %), about 3:1 for the white buttons on white. Over a dark wallpaper and with gestures nothing is drawn. This is the one change to Default's look in this round (T3), made for QA r24 p1 visual 2.
+- **Setting only Home's wallpaper** can change the lock screen too while that one has none of its own; the platform decides this, so the question says so then. Setting a lock wallpaper nobody asked for would be worse.
+- **White, Silver and Gray on Daylight** look alike: 012 B asks to show the adjusted color. Kept.
+- **White or black pack icons under System icons** can vanish on some themes: they are drawn as the pack draws them (013). Kept.
+- **Agenda sheet:** Home's faint shapes behind it stay; the sheets of four themes are see-through by their texts (008 A) and the event text keeps its contrast.
 
 ## QA round 23
 

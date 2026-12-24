@@ -9,7 +9,11 @@ Code: `app/src/main/kotlin/dev/cleanroom/launcher/theme/`.
 | `Themes.kt` | The list of themes, **Default** (its dark variant is the look of build 6dfef8b, the baseline) and the debug-only **test theme**. |
 | `ThemesNew.kt` | The six themes of task 008 (`ThemeLooks`) and the accent palette with its contrast adjustment (`Accents`: Bright, Earth, Mono). |
 | `Wallpapers.kt`, `WallpaperRenderer.kt`, `WallpaperPreviewView.kt` | The matching wallpapers of each theme (task 012 A): what they are made of, how they are drawn, and their previews. |
-| `HomeKit.kt` | Task 008 drawing helpers: the cover, surfaces with an edge, the veil's strength, Glass plates, weather symbol tones. |
+| `Materials.kt`, `ThemesFive.kt` | Task 016: what panels, buttons, edges and the flip clock of the five newest themes are made of, and those themes' values (`FiveLooks`). |
+| `PanelPainters.kt`, `CoolPainters.kt`, `WarmPainters.kt` | Task 016: draw those materials: Glass and Aero; Skeuomorphic, Hive and Cat café. |
+| `PlateTones.kt` | Task 016 C2: the colors of orbs and tiles by category, and the numbers their gradients and gloss are drawn and tested with. |
+| `WallpapersCool.kt`, `WallpapersWarm.kt` | Task 016 D: the matching wallpapers of the five. |
+| `HomeKit.kt` | Task 008 drawing helpers: the cover, surfaces with an edge, the veil's strength, Frosted glass plates, weather symbol tones. |
 | `SurfaceKit.kt` | Windows of their own: dim, blur behind, system bar icons. |
 | `ThemePreview.kt` | The small preview in the theme setting, drawn with the theme's own values. |
 | `ThemeManager.kt` | Holds the current theme (`ThemeManager.current`, `app.themes.theme` as a flow) and re-resolves it when the setting, the system's light/dark mode or (for themes that use them) the wallpaper colors change. |
@@ -73,10 +77,12 @@ Surfaces expose `applyTheme(t)`; `HomeActivity` calls them all when the theme fl
 | `homeMark` (`Theme.markAccent`) | marks over the wallpaper (3:1): unread marks, strip highlight and bubble, dot mark, colon, analog hands, battery bolt; null = `Palette.homeAccent` |
 | `unreadRing` | ring around unread marks (Wallpaper tint) |
 | `clockTracking`, `dateTracking`, `dateUpper`, `dateWeekdayBold`, `colonAccent`, `dateBar` | clock and date in every layout |
-| `plate` | Glass: the plate behind favorite rows (and the shape of their press and focus marks), the strip, also in use, and the dot button |
+| `plate` | Frosted glass: the plate behind favorite rows (and the shape of their press and focus marks), the strip, also in use, and the dot button |
 | `dotMark` | the dot button's mark: none, accent dot, glow or accent ring |
 | `haloDp` | light halo under dark text over the wallpaper |
 | `symbols` | weather artwork as drawn, shaded (Daylight) or in ink (Paper) |
+| `materials` | task 016: panels of rows and strip, the leather, the dot button's shape, the trim of sheets, the flip clock |
+| `star`, `colon`, `stripAtRest` | task 016 A2: marks with a color of their own while the accent is the theme's own |
 
 | Theme | Wallpaper | Accent setting | Font |
 |---|---|---|---|
@@ -85,13 +91,33 @@ Surfaces expose `applyTheme(t)`; `HomeActivity` calls them all when the theme fl
 | Pure black | covered | follows | Inter |
 | Wallpaper tint | dark veil in the wallpaper's hue | ignores (from the wallpaper) | DM Sans |
 | Paper | covered | ignores (the ink) | Atkinson Hyperlegible |
-| Glass | dark veil, plates | follows | Inter |
+| Frosted glass | dark veil, plates | follows | Inter |
+| Glass | veil, a clear pane per row | follows | Inter |
+| Aero | veil, a glossy panel per row | follows | Inter |
+| Skeuomorphic | veil, one leather panel for all favorites | follows | Inter |
+| Hive | veil | follows | Inter |
+| Cat café | veil | follows | Quicksand; clock digits in Nunito |
 
 A chosen accent goes through `Legibility.fit`, which moves only its tone until it reads (4.5:1 for text, 3:1 for marks).
 An app cannot blur the wallpaper behind a part of its own window, so Home's plates are see-through without blur. Dialogs and
 the options sheet are windows and do blur what is behind them (Android 12+, where the device allows it).
 
 `Palette.switchKnobOn` (Paper only) makes `ThemeKit` draw the whole switch: a filled track with this knob when on, an outline when off.
+
+## The five themes of task 016
+
+Each has a dark and a light variant; "Light or dark" starts at Dark, for Cat café at Light.
+
+| Theme | In a few words | Dot button | Own accent, dark / light |
+|---|---|---|---|
+| Glass | clear panes, 4 dp corners, a thin edge, a cyan and a pink fringe | a pane turned by 45 degrees | `#8FE3FF` / `#00627F` |
+| Aero | blue or white glass with a gloss on its top half | a gloss orb | `#7FE08A` / `#0F56A8` |
+| Skeuomorphic | stitched leather, a groove for the strip, a flip clock in Big | polished metal | `#E8C659` / `#5C230B` |
+| Hive | no panels; plum and honey | a gold hexagon | `#D9A84E` / `#6E4A0C` |
+| Cat café | no panels; rounded type | a disc in the accent | `#E39A7D` / `#A8553D` |
+
+A chosen accent changes marks and controls, the strip's star, Hive's button and Cat café's; panels, category colors, metal, Aero's orb and
+the flip clock stay as drawn.
 
 ## Dark value and icon color (tasks 008 and 010)
 
@@ -107,7 +133,12 @@ themes of task 008 take both from `Themes.BASICS`, agreed before the two tasks w
 | Pure black | `#DEDEDE` (today's look) | `#000000` |
 | Wallpaper tint | a very light tint of the wallpaper's hue (today's look), teal fallback | a very dark shade of it |
 | Paper | `#F3F0E7` | `#141414`, the ink (today's look) |
-| Glass | `#FFFFFF` (today's look) | `#1A1430` |
+| Frosted glass | `#FFFFFF` (today's look) | `#1A1430` |
+| Glass | `#FFFFFF` | `#14161B` |
+| Aero | `#FFFFFF` | `#06264F` |
+| Skeuomorphic | `#F6ECD9` | `#2A1B10` |
+| Hive | `#F3ECE6` | `#33231F` |
+| Cat café | `#F3E6D5` | `#3A2A22` |
 | Test theme (debug) | `#FFB86B` | `#FFC27A` (clearly unlike Default's) |
 
 The icon color is used for every solid pixel of a tinted icon (transparency is kept). Without a filled plate the theme's `homeShadow`
@@ -121,7 +152,9 @@ loaded with, so a theme that changes it (a variant for the system's mode) gets i
 colors: `own` (the theme's own kind), `discFill`, `discEdge`, `discLine` (null = the icon color), `outline`, `frostA`, `frostB`,
 `frostEdge`, `discUnder` and `frostUnder` (a layer of black under a see-through plate, found ahead of time), `paperNotes`.
 `Plates.of` turns them and the settings into the plate in use, with its lines checked. Own plates: Default none, Daylight and Night a
-disc, Pure black an outline, Wallpaper tint a disc, Paper a sticky note, Glass a frosted plate.
+disc, Pure black an outline, Wallpaper tint a disc, Paper a sticky note, Frosted glass a frosted plate, Glass a lens ring, Aero a gloss orb, Skeuomorphic
+a beveled tile, Hive a hexagon cell, Cat café an eared tile. In their own themes orbs and tiles are colored by the app's category
+(`PlateTones`); borrowed, those five take the accent, the sheet color and the icon color (016 C3).
 
 A new kind of plate: an entry in `PlateKind`, its values in `PlateColors`, a branch in `Plates.of` and in `PlatePainter`, and its name in
 the setting.
@@ -147,7 +180,8 @@ is read; only the platform's color summary.
   composited over black and over white). Text over the wallpaper keeps the theme's shadow and veil.
 - **Fonts** are platform families or fonts bundled under `src/main/assets/fonts` with an open license (recorded in
   CREDITS.md), and are never downloaded. Bundled: Inter (one variable file, weights 200 to 700), DM Sans (variable, 300 to 700) and
-  Atkinson Hyperlegible (two files, Regular and Bold: its `FontSpec`s have `variable = false`). Each is loaded only when a theme
+  Atkinson Hyperlegible (two files, Regular and Bold: its `FontSpec`s have `variable = false`), Quicksand (300 to 700) and Nunito (200 to
+1000), both unmodified; their defaults are the thinnest weights, so every use names its weight. Each is loaded only when a theme
   that uses it, or its preview, is shown. Characters a font lacks come from the platform font.
 
 ## How to add a theme

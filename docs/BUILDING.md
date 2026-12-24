@@ -120,7 +120,7 @@ N="adb shell am broadcast -a dev.cleanroom.notifier.CMD -n dev.cleanroom.notifie
 $N --es cmd wallpaper --es kind white         # white, black, red, blue, busy
 $N --es cmd alarm_set --ei minutes 90         # a next alarm in 90 minutes; alarm_clear removes it
 L="adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER"      # debug builds
-$L --es theme glass                           # daylight, night, pure_black, wallpaper_tint, paper, glass, default, test
+$L --es theme glass                           # daylight, night, pure_black, wallpaper_tint, paper, glass (Frosted glass), clear_glass (Glass), aero, skeuomorphic, hive, cat_cafe, default, test
 $L --el steps_fake 4200                       # stands in for the step counter's reading (the emulator has none); -1 = the sensor
 adb shell dumpsys battery set level 37        # also: unplug, set ac 1, set status 2; "dumpsys battery reset" when done
 adb shell appops set dev.cleanroom.launcher GET_USAGE_STATS allow       # usage access; ignore = taken away
