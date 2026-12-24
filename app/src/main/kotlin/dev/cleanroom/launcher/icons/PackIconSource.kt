@@ -344,8 +344,12 @@ class PackIconSource(private val context: Context, private val components: () ->
         // Without a filled plate the lines may lie over the wallpaper: tinted ones keep the theme's shadow (11 §B7).
         val lines = if (color == null) art else tinted(art, color, if (k == PlateKind.NONE || k == PlateKind.OUTLINE) s.shadow else 0, size)
         if (k == PlateKind.NONE || k == PlateKind.NOTE) return lines
-        val out = newBitmap(size)
+        // 016 C1: fringes and shadows reach beyond the plate's square: such a bitmap is wider by [pad] on every side, and one row
+        // taller than wide, by which FacePainter knows it (the persisted pictures keep that).
+        val pad = Math.round(size * PlatePainter.margin(s.plate))
+        val out = if (pad == 0) newBitmap(size) else Bitmap.createBitmap(size + 2 * pad, size + 2 * pad + 1, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
+        c.translate(pad.toFloat(), pad.toFloat())
         PlatePainter.draw(c, s.plate, size.toFloat())
         c.drawBitmap(lines, 0f, size * Plates.lineDrop(s.plate), null)
         lines.recycle()

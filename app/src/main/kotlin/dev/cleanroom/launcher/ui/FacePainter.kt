@@ -25,6 +25,7 @@ import kotlin.math.min
  */
 object FacePainter {
     private val rect = RectF()
+    private val source = android.graphics.Rect()
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private const val TAKE = 1.6f // the box around a note that its shadows and tilt stay within
 
@@ -49,7 +50,16 @@ object FacePainter {
         val w = side(f.plate, icon, max)
         rect.set(cx - w / 2f, cy - w / 2f, cx + w / 2f, cy + w / 2f)
         val look = f.plate.note
-        if (look == null) { paint.alpha = alpha; c.drawBitmap(f.bmp, null, rect, paint); return }
+        if (look == null) {
+            paint.alpha = alpha
+            if (f.bmp.height == f.bmp.width) { c.drawBitmap(f.bmp, null, rect, paint); return }
+            // 016 C1: a plate with room around it for what reaches beyond its square (PackIconSource.compose).
+            val more = w * PlatePainter.margin(f.plate)
+            rect.inset(-more, -more)
+            source.set(0, 0, f.bmp.width, f.bmp.width)
+            c.drawBitmap(f.bmp, source, rect, paint)
+            return
+        }
         paint.alpha = 255
         val n = note(look, look.color(place, id), f.plate.shape, w.toInt().coerceAtLeast(1))
         val r = w * TAKE / 2f

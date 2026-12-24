@@ -45,6 +45,9 @@ object PlatePainter {
         return p
     }
 
+    /** How far a plate draws beyond its square, as a share of its side. */
+    fun margin(p: IconPlate): Float = CoolPainters.margin(p)
+
     /** Every plate but the note, filling a square of [size] pixels. */
     fun draw(c: Canvas, p: IconPlate, size: Float) {
         when (p.kind) { // task 016 C
