@@ -28,7 +28,6 @@
     <string name="accent_red">Red</string>
     <string name="accent_pink">Pink</string>
     <string name="accent_purple">Purple</string>
-    <string name="accent_adjusted">Adjusted to stay readable</string>
 
     <!-- B: clock layouts -->
     <string name="sec_clock">Clock</string>

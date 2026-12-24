@@ -1,17 +1,18 @@
 package dev.cleanroom.launcher.agenda
 
 import android.Manifest
-import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings as SysSettings
+import android.view.View
+import android.widget.LinearLayout
 import dev.cleanroom.launcher.LauncherApp
 import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.data.AgendaRange
+import dev.cleanroom.launcher.settings.PanelScope
 import dev.cleanroom.launcher.settings.SectionBuilder
 import dev.cleanroom.launcher.settings.SettingsContext
-import dev.cleanroom.launcher.theme.ThemeKit
 
 /** Task 005 C3 settings rows: agenda range, calendars shown. Task 007: described as items of the Clock, weather and agenda category. */
 object AgendaSettings {
@@ -29,16 +30,20 @@ object AgendaSettings {
         b.choice("agenda_range", ctx.str(R.string.setting_agenda_range), ctx.str(R.string.setting_agenda_range_note),
             ch.map { rangeLabel(ctx, it) }, ch.indexOf(s.agendaRangeDays)) { i -> ctx.store.update { it.copy(agendaRangeDays = ch[i]) } }
         val ok = granted(ctx)
-        b.action("agenda_calendars", ctx.str(R.string.setting_calendars), null,
-            ctx.str(if (ok) R.string.setting_calendars_note else R.string.setting_calendars_needs_access), keywords = listOf("calendar")) {
-            if (granted(ctx)) chooseCalendars(ctx)
+        b.panel("agenda_calendars", ctx.str(R.string.setting_calendars), null,
+            ctx.str(if (ok) R.string.setting_calendars_note else R.string.setting_calendars_needs_access), keywords = listOf("calendar"), ready = {
+            if (granted(ctx)) true
             else if (repo(ctx).blockedForever(ctx.activity)) {
                 try { ctx.activity.startActivity(Intent(SysSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.activity.packageName, null))) } catch (e: Exception) { }
-            } else ctx.requestPermission(Manifest.permission.READ_CALENDAR) { ok2 ->
-                repo(ctx).permissionChanged()
-                if (ok2) chooseCalendars(ctx)
+                false
+            } else {
+                ctx.requestPermission(Manifest.permission.READ_CALENDAR) { ok2 ->
+                    repo(ctx).permissionChanged()
+                    if (ok2) ctx.expand("agenda_calendars")
+                }
+                false
             }
-        }
+        }) { calendars(ctx, it) }
     }
 
     /** The agenda was chosen for the top area: ask for the calendar permission if not granted (C1). */
@@ -47,23 +52,25 @@ object AgendaSettings {
         ctx.requestPermission(Manifest.permission.READ_CALENDAR) { repo(ctx).permissionChanged() }
     }
 
-    /** One checkbox per device calendar (name and account); every change is stored at once and the agenda follows without a restart. */
-    private fun chooseCalendars(ctx: SettingsContext) {
+    /** One check box per device calendar (name and account); every change is stored at once and the agenda follows without a restart. */
+    private fun calendars(ctx: SettingsContext, p: PanelScope): View {
         val act = ctx.activity
         val app = act.application as LauncherApp
+        val box = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
+        fun text(res: Int) = box.addView(p.views.panelBox().apply { addView(p.views.panelText(ctx.str(res))) }, LinearLayout.LayoutParams(-1, -2))
+        if (!granted(ctx)) { text(R.string.setting_calendars_needs_access); return box }
         Thread {
             val list = app.agenda.calendars()
             act.runOnUiThread {
                 if (act.isFinishing || act.isDestroyed) return@runOnUiThread
-                if (list.isEmpty()) { ctx.message(R.string.setting_calendars_none); return@runOnUiThread }
+                if (list.isEmpty()) { text(R.string.setting_calendars_none); return@runOnUiThread }
                 val choices = ctx.store.current().calendars
-                val checked = BooleanArray(list.size) { choices.shown(list[it].id, list[it].systemVisible) }
-                val labels = Array(list.size) { i -> list[i].name + if (list[i].account.isNotEmpty() && list[i].account != list[i].name) "\n" + list[i].account else "" }
-                ThemeKit.show(AlertDialog.Builder(act)
-                    .setTitle(R.string.setting_calendars)
-                    .setMultiChoiceItems(labels, checked) { _, which, on -> ctx.store.update { it.copy(calendars = it.calendars.with(list[which].id, on)) } }
-                    .setPositiveButton(R.string.setting_calendars_done, null))
+                for (c in list) box.addView(p.views.optionRow(c.name, c.account.takeIf { it.isNotEmpty() && it != c.name }, null, choices.shown(c.id, c.systemVisible), multi = true) { mark ->
+                    mark.isChecked = !mark.isChecked
+                    ctx.store.update { it.copy(calendars = it.calendars.with(c.id, mark.isChecked)) }
+                }, LinearLayout.LayoutParams(-1, -2))
             }
         }.start()
+        return box
     }
 }

@@ -8,6 +8,9 @@ import dev.cleanroom.launcher.settings.SettingsContext
 
 /** Task 005 B settings rows: show weather, weather location (place search / device location), units, credit. Task 007: described as items of the Clock, weather and agenda category. */
 object WeatherSettings {
+    /** The place search was opened by the weather switch: choosing a place turns the weather on. */
+    private var turnOn = false
+
     fun build(b: SectionBuilder, ctx: SettingsContext) {
         val s = ctx.settings
         b.toggle("weather_show", ctx.str(R.string.weather_show), ctx.str(R.string.weather_show_note), s.weatherOn,
@@ -24,8 +27,9 @@ object WeatherSettings {
         }
         if (s.weatherWhere == WeatherWhere.PLACE) {
             val name = s.weatherPlace?.name
-            b.action("weather_place", ctx.str(R.string.weather_place), name ?: ctx.str(R.string.weather_place_none), null) {
-                PlaceSearch.show(ctx.activity) { p -> ctx.store.update { it.copy(weatherPlace = p) }; ctx.render() }
+            b.panel("weather_place", ctx.str(R.string.weather_place), name ?: ctx.str(R.string.weather_place_none), null, keywords = listOf("city", "town"),
+                ready = { turnOn = false; true }) { scope ->
+                PlaceSearch.panel(scope) { p -> val on = turnOn; turnOn = false; ctx.store.update { it.copy(weatherPlace = p, weatherOn = it.weatherOn || on) }; ctx.render() }
             }
         }
         b.choice("weather_unit", ctx.str(R.string.weather_unit), if (s.tempUnit == TempUnit.AUTO) ctx.str(R.string.weather_unit_note) else null,
@@ -51,7 +55,8 @@ object WeatherSettings {
         }
         if (s.weatherPlace != null) { ctx.store.update { it.copy(weatherOn = true) }; return true }
         // No place yet: ask for one first; weather turns on only after it is chosen.
-        PlaceSearch.show(ctx.activity) { p -> ctx.store.update { it.copy(weatherPlace = p, weatherOn = true) }; ctx.render() }
+        turnOn = true
+        ctx.expand("weather_place")
         return false
     }
 }

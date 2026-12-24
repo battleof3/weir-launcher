@@ -1,13 +1,11 @@
 package dev.cleanroom.launcher.settings
 
-import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.data.ClockLayout
 import dev.cleanroom.launcher.notif.NotificationAccess
-import dev.cleanroom.launcher.theme.ThemeKit
 import dev.cleanroom.launcher.ui.clock.ScreenTime
 import dev.cleanroom.launcher.ui.clock.StepSource
 
@@ -39,7 +37,7 @@ object ClockSettings {
             StepSource.State.NO_ACCESS -> if (s.showSteps) R.string.setting_access_missing else R.string.setting_show_steps_note
             StepSource.State.OK -> if (glance) R.string.setting_show_steps_note else R.string.setting_glance_only
         }), s.showSteps && steps == StepSource.State.OK, enabled = steps == StepSource.State.OK || steps == StepSource.State.NO_ACCESS,
-            keywords = listOf("walk", "health")) { on -> turnSteps(ctx, on) }
+            keywords = listOf("walk", "health"), panel = { stepsPanel(ctx, it) }) { on -> turnSteps(ctx, on) }
         val screen = ScreenTime.state(ctx.activity)
         b.toggle("clock_screen_time", ctx.str(R.string.setting_show_screen_time), ctx.str(when (screen) {
             ScreenTime.State.LEFT_OUT -> R.string.setting_left_out
@@ -47,41 +45,43 @@ object ClockSettings {
             ScreenTime.State.NO_ACCESS -> if (s.showScreenTime) R.string.setting_access_missing else R.string.setting_show_screen_time_note
             ScreenTime.State.OK -> if (glance) R.string.setting_show_screen_time_note else R.string.setting_glance_only
         }), s.showScreenTime && screen == ScreenTime.State.OK, enabled = screen == ScreenTime.State.OK || screen == ScreenTime.State.NO_ACCESS,
-            keywords = listOf("usage")) { on -> turnScreenTime(ctx, on) }
+            keywords = listOf("usage"), panel = { screenTimePanel(ctx, it) }) { on -> turnScreenTime(ctx, on) }
     }
 
-    /** B3: explain, then the activity permission. The wish is stored first, so a refusal shows as "access is missing" with a way back. */
     private fun turnSteps(ctx: SettingsContext, on: Boolean): Boolean {
         if (!on) { ctx.store.update { it.copy(showSteps = false) }; return true }
         if (StepSource.hasAccess(ctx.activity)) { ctx.store.update { it.copy(showSteps = true) }; return true }
-        explain(ctx, R.string.steps_explain_title, R.string.steps_explain, R.string.explain_continue) {
-            ctx.store.update { it.copy(showSteps = true) }
-            val before = ctx.activity.shouldShowRequestPermissionRationale(StepSource.PERMISSION)
-            ctx.requestPermission(StepSource.PERMISSION) { ok ->
-                if (ok) return@requestPermission
-                // Refused for good earlier: Android shows no dialog any more, so the app's own page is the way to grant it.
-                if (!before && !ctx.activity.shouldShowRequestPermissionRationale(StepSource.PERMISSION)) NotificationAccess.openAppDetails(ctx.activity)
-                else ctx.message(R.string.steps_denied)
-            }
+        ctx.expand("clock_steps")
+        return false
+    }
+
+    /** B3: explain, then the activity permission. The wish is stored first, so a refusal shows as "access is missing" with a way back. */
+    private fun stepsPanel(ctx: SettingsContext, p: PanelScope) = explain(ctx, p, R.string.steps_explain_title, R.string.steps_explain, R.string.explain_continue) {
+        ctx.store.update { it.copy(showSteps = true) }
+        val before = ctx.activity.shouldShowRequestPermissionRationale(StepSource.PERMISSION)
+        ctx.requestPermission(StepSource.PERMISSION) { ok ->
+            if (ok) return@requestPermission
+            // Refused for good earlier: Android shows no dialog any more, so the app's own page is the way to grant it.
+            if (!before && !ctx.activity.shouldShowRequestPermissionRationale(StepSource.PERMISSION)) NotificationAccess.openAppDetails(ctx.activity)
+            else ctx.message(R.string.steps_denied)
         }
+    }
+
+    private fun turnScreenTime(ctx: SettingsContext, on: Boolean): Boolean {
+        if (!on) { ctx.store.update { it.copy(showScreenTime = false) }; return true }
+        if (ScreenTime.hasAccess(ctx.activity)) { ctx.store.update { it.copy(showScreenTime = true) }; return true }
+        ctx.expand("clock_screen_time")
         return false
     }
 
     /** B3: explain what usage access is, then the system's own screen for it. */
-    private fun turnScreenTime(ctx: SettingsContext, on: Boolean): Boolean {
-        if (!on) { ctx.store.update { it.copy(showScreenTime = false) }; return true }
-        if (ScreenTime.hasAccess(ctx.activity)) { ctx.store.update { it.copy(showScreenTime = true) }; return true }
-        explain(ctx, R.string.screen_time_explain_title, R.string.screen_time_explain, R.string.explain_open_settings) {
-            ctx.store.update { it.copy(showScreenTime = true) }
-            val a = ctx.activity
-            for (i in listOf(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.fromParts("package", a.packageName, null)), Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)))
-                try { a.startActivity(i); break } catch (_: Exception) { }
-        }
-        return false
+    private fun screenTimePanel(ctx: SettingsContext, p: PanelScope) = explain(ctx, p, R.string.screen_time_explain_title, R.string.screen_time_explain, R.string.explain_open_settings) {
+        ctx.store.update { it.copy(showScreenTime = true) }
+        val a = ctx.activity
+        for (i in listOf(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.fromParts("package", a.packageName, null)), Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)))
+            try { a.startActivity(i); break } catch (_: Exception) { }
     }
 
-    private fun explain(ctx: SettingsContext, title: Int, text: Int, go: Int, onGo: () -> Unit) {
-        ThemeKit.show(AlertDialog.Builder(ctx.activity).setTitle(title).setMessage(text)
-            .setPositiveButton(go) { _, _ -> onGo() }.setNegativeButton(android.R.string.cancel, null))
-    }
+    private fun explain(ctx: SettingsContext, p: PanelScope, title: Int, text: Int, go: Int, onGo: () -> Unit) = p.views.question(ctx.str(title), ctx.str(text),
+        p.views.panelButton(ctx.str(go)) { p.close(); onGo() }, p.views.panelButton(ctx.str(android.R.string.cancel)) { p.close() })
 }

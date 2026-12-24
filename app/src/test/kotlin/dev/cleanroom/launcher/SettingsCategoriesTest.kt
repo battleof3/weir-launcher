@@ -22,12 +22,12 @@ class SettingsCategoriesTest {
             "weather_link_om", "weather_link_met", "weather_link_license", "agenda_range", "agenda_calendars",
             "clock_layout", "clock_alarm", "clock_battery", "clock_steps", "clock_screen_time"),
         "APP_LIST" to listOf("order", "strip", "strip_side", "strip_both", "strip_scrub", "applist_preview", "applist_swipes"),
-        "DOT" to listOf("dot_show", "dot_with_strip", "dot_gestures"),
+        "DOT" to listOf("dot_show", "dot_position", "dot_gestures"),
         "NOTIFICATIONS" to listOf("notif", "notif_broken", "notif_hide", "notif_group", "notif_last", "notif_call"),
         "SEARCH" to listOf("contacts", "device_settings", "messages", "web", "web_target", "store", "density"),
     )
 
-    private val idRe = Regex("""\b(?:toggle|choice|action|info|permissionToggle)\(\s*(?:ctx,\s*)?"([a-z_]+)"""")
+    private val idRe = Regex("""\b(?:toggle|choice|panel|action|info|permissionToggle)\(\s*(?:ctx,\s*)?"([a-z_]+)"""")
 
     private fun ids(text: String) = idRe.findAll(text).map { it.groupValues[1] }.toList()
 

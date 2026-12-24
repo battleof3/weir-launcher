@@ -269,8 +269,12 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private var builtScale = 1f
     private val rowH get() = sdpi(44f)
     private val stripReserve get() = dpi(40f)
-    /** 003 A05.2: the button follows a left strip only when the setting is on; otherwise it stays bottom right. */
-    private val dotLeft get() = settings.dotWithStrip && settings.stripLeft
+    /** Task 012 G: the button's corner; the screen's own edges, or the side set for the strip. */
+    private val dotLeft get() = when (settings.dotPosition) {
+        dev.cleanroom.launcher.data.DotPosition.RIGHT -> false
+        dev.cleanroom.launcher.data.DotPosition.LEFT -> true
+        dev.cleanroom.launcher.data.DotPosition.STRIP -> settings.stripLeft
+    }
     /** Button and strip on the same edge: the strip's band ends above the button and the exclusion allowance is shared. */
     private val dotWithStripEdge get() = settings.dotShown && dotLeft == settings.stripLeft
     /** Width kept free on a side for the strip and, on the button's side, for the button (favourites never sit under it). */

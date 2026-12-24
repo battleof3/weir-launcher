@@ -1,6 +1,5 @@
 package dev.cleanroom.launcher
 
-import android.app.AlertDialog
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Intent
@@ -9,7 +8,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -24,12 +22,16 @@ import dev.cleanroom.launcher.data.Settings
 import dev.cleanroom.launcher.data.SettingsStore
 import dev.cleanroom.launcher.data.TopContent
 import dev.cleanroom.launcher.notif.NotificationAccess
+import dev.cleanroom.launcher.settings.ExpandBox
+import dev.cleanroom.launcher.settings.PanelScope
 import dev.cleanroom.launcher.settings.SettingsCategory
 import dev.cleanroom.launcher.settings.SettingsContext
 import dev.cleanroom.launcher.settings.SettingsPages
+import dev.cleanroom.launcher.settings.SettingsScroll
 import dev.cleanroom.launcher.settings.SettingsSearchMatcher
 import dev.cleanroom.launcher.settings.SettingsViews
 import dev.cleanroom.launcher.settings.SettingItem
+import dev.cleanroom.launcher.settings.expands
 import dev.cleanroom.launcher.theme.Theme
 import dev.cleanroom.launcher.theme.ThemeKit
 import dev.cleanroom.launcher.theme.ThemeManager
@@ -43,14 +45,18 @@ import kotlinx.coroutines.launch
 /**
  * The launcher's settings (task 007 A): a first screen of categories with live summaries and a search of the settings, and one
  * screen per category with sections. What each category holds is described in `settings/SettingsPages`; this activity shows
- * it, follows the theme live and owns the dialogs, permission requests and system flows the rows start. Changes are applied
- * by the home screen as soon as it sees them.
+ * it, follows the theme live and owns the permission requests and system flows the rows start. Changes are applied by the home
+ * screen as soon as it sees them.
+ *
+ * Task 012 C: values, free values and explanations open in place below their row ([expand]), one at a time, never as a dialog. The
+ * rows are updated one by one ([syncCategory]), so an open section keeps its state (typed text, a slider under the finger) while
+ * settings change. Task 012 D: settings are a task of their own in the recent apps, which removes itself on Back.
  */
 class SettingsActivity : ComponentActivity() {
     private lateinit var store: SettingsStore
     private lateinit var root: FrameLayout
     private lateinit var content: LinearLayout
-    private lateinit var scroll: ScrollView
+    private lateinit var scroll: SettingsScroll
     private lateinit var messageBar: TextView
     private lateinit var views: SettingsViews
     private var renderedTheme: Theme? = null
@@ -63,8 +69,24 @@ class SettingsActivity : ComponentActivity() {
     private var listBox: LinearLayout? = null
     private var searchField: android.widget.EditText? = null
     private var pendingTarget: String? = null
-    private val rowViews = HashMap<String, View>()
-    private val sectionViews = HashMap<String, View>()
+    private var pendingExpand = false
+    private val sectionViews = HashMap<String, TextView>()
+
+    /** One setting on the open category's screen: its row and the section below it. */
+    private inner class Slot(var item: SettingItem) {
+        val box = ExpandBox(this@SettingsActivity)
+        val view = LinearLayout(this@SettingsActivity).apply { orientation = LinearLayout.VERTICAL }
+        lateinit var row: View
+        var sig = ""
+        var bodySig = ""
+        init { view.addView(box, LinearLayout.LayoutParams(-1, -2)) }
+    }
+    private val slots = LinkedHashMap<String, Slot>()
+    private var shownCategory: SettingsCategory? = null
+
+    /** The row whose section is open (task 012 C); at most one. */
+    private var openId: String? = null
+    private val closing = HashSet<String>()
 
     /** Set while the user is in the system's notification-access screen after turning the feature on (06 §1). */
     private var awaitingAccess = false
@@ -91,10 +113,14 @@ class SettingsActivity : ComponentActivity() {
         }
         override fun open(category: SettingsCategory, target: String?) = openCategory(category, target)
         override fun message(res: Int) = showMessage(res)
-        override fun explainNotificationAccess(forMedia: Boolean) = this@SettingsActivity.explainNotificationAccess(forMedia)
+        override fun expand(id: String?) = this@SettingsActivity.expand(if (id != null && id == openId && slots[id]?.item is SettingItem.Toggle) null else id)
+        override fun expanded(id: String) = id == openId || id in closing
         override fun chooseTopContent(c: TopContent) = this@SettingsActivity.chooseTopContent(c)
-        override fun pickWidget() = this@SettingsActivity.pickWidget()
-        override fun chooseTopHeight(currentDp: Int) = this@SettingsActivity.chooseTopHeight(currentDp)
+        override fun widgetList(p: PanelScope) = this@SettingsActivity.widgetList(p)
+        override fun openNotificationAccess(turnOn: Boolean) {
+            awaitingAccess = turnOn // the media row needs access only; it does not turn the notifications switch on
+            NotificationAccess.openAccessScreen(this@SettingsActivity, checkListener = true)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -106,7 +132,7 @@ class SettingsActivity : ComponentActivity() {
         views = SettingsViews(this, t)
         ThemeKit.applyWindow(this, t)
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        scroll = ScrollView(this).apply {
+        scroll = SettingsScroll(this).apply {
             addView(content)
             defaultFocusHighlightEnabled = false // after a key press the list itself may hold the focus: the mark would gray the whole screen (QA r22 p1)
         }
@@ -124,20 +150,15 @@ class SettingsActivity : ComponentActivity() {
         }
         onBackPressedDispatcher.addCallback(this, backCallback)
 
-        if (savedInstanceState != null) {
+        if (savedInstanceState != null) { // the same screen, position and open section, also after the process was ended (task 012 D)
             category = SettingsCategory.byKey(savedInstanceState.getString(STATE_CATEGORY))
             query = savedInstanceState.getString(STATE_QUERY).orEmpty()
-        } else {
-            val cat = SettingsCategory.byKey(intent.getStringExtra(Intents.EXTRA_CATEGORY))
-            category = cat
-            pendingTarget = intent.getStringExtra(Intents.EXTRA_TARGET)
-            intent.removeExtra(Intents.EXTRA_CATEGORY); intent.removeExtra(Intents.EXTRA_TARGET)
-            if (intent.getBooleanExtra(Intents.EXTRA_NOTIF_FLOW, false)) {
-                intent.removeExtra(Intents.EXTRA_NOTIF_FLOW)
-                category = SettingsCategory.NOTIFICATIONS
-                if (NotificationAccess.isGranted(this)) store.update { it.copy(notificationsOn = true) } else explainNotificationAccess()
-            }
-        }
+            openId = savedInstanceState.getString(STATE_OPEN)
+            firstScrollY = savedInstanceState.getInt(STATE_FIRST_Y)
+            awaitingAccess = savedInstanceState.getBoolean(STATE_AWAITING)
+            val y = savedInstanceState.getInt(STATE_Y)
+            scroll.post { scroll.scrollTo(0, y) }
+        } else takeIntent(intent)
         render()
 
         // B2: the open screen re-renders at once when the theme changes; A1: summaries and rows follow the settings.
@@ -157,6 +178,30 @@ class SettingsActivity : ComponentActivity() {
         super.onSaveInstanceState(outState)
         outState.putString(STATE_CATEGORY, category?.key)
         outState.putString(STATE_QUERY, query)
+        outState.putString(STATE_OPEN, openId)
+        outState.putInt(STATE_Y, scroll.scrollY)
+        outState.putInt(STATE_FIRST_Y, firstScrollY)
+        outState.putBoolean(STATE_AWAITING, awaitingAccess)
+    }
+
+    /** Settings were opened again while their task exists: it came to the front, now to the requested place (task 012 D). */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openId = null; closing.clear(); shownCategory = null; pendingTarget = null; query = ""; listBox = null; firstScrollY = 0
+        takeIntent(intent)
+        render()
+        scroll.scrollTo(0, 0)
+    }
+
+    private fun takeIntent(intent: Intent) {
+        category = SettingsCategory.byKey(intent.getStringExtra(Intents.EXTRA_CATEGORY))
+        pendingTarget = intent.getStringExtra(Intents.EXTRA_TARGET)
+        if (intent.getBooleanExtra(Intents.EXTRA_NOTIF_FLOW, false)) {
+            category = SettingsCategory.NOTIFICATIONS
+            if (NotificationAccess.isGranted(this)) store.update { it.copy(notificationsOn = true) } else openId = "notif" // the explanation, below its switch
+        }
+        intent.removeExtra(Intents.EXTRA_CATEGORY); intent.removeExtra(Intents.EXTRA_TARGET); intent.removeExtra(Intents.EXTRA_NOTIF_FLOW)
     }
 
     override fun onPause() {
@@ -177,19 +222,29 @@ class SettingsActivity : ComponentActivity() {
 
     // ------------------------------------------------------------------ navigation
 
-    /** Back: a category returns to the first screen; there a search is cleared first; then settings is left. */
+    /** Back: an open section closes first; a category returns to the first screen; there a search is cleared; then settings is left. */
     private fun goBack() {
         when {
-            category != null -> { category = null; pendingTarget = null; render(); scroll.post { scroll.scrollTo(0, firstScrollY) } }
+            openId != null -> expand(null)
+            category != null -> leaveCategory()
             query.isNotEmpty() -> searchField?.setText("")
-            else -> finish()
+            else -> finishAndRemoveTask() // the platform would keep the entry in the recent apps (task 012 D)
         }
     }
 
-    private fun openCategory(c: SettingsCategory, target: String?) {
+    private fun leaveCategory() {
+        category = null; pendingTarget = null; openId = null; closing.clear()
+        render(); scroll.post { scroll.scrollTo(0, firstScrollY) }
+    }
+
+    /** The arrow at the top leaves the screen at once, whatever is open. */
+    private fun goUp() { if (category != null) leaveCategory() else { query = ""; goBack() } }
+
+    private fun openCategory(c: SettingsCategory, target: String?, expand: Boolean = false) {
         if (category == null) firstScrollY = scroll.scrollY
         category = c
-        pendingTarget = target
+        openId = null; closing.clear(); shownCategory = null
+        pendingTarget = target; pendingExpand = expand
         scroll.scrollTo(0, 0)
         render()
     }
@@ -204,18 +259,19 @@ class SettingsActivity : ComponentActivity() {
             ThemeKit.applyWindow(this, t)
             root.removeView(messageBar)
             messageBar = views.messageBar().also { root.addView(it, views.messageParams()) }
-            listBox = null // the first screen is built again in the new look
+            listBox = null; shownCategory = null // built again in the new look
         }
-        backCallback.isEnabled = category != null || query.isNotEmpty()
         val c = category
-        if (c == null) renderFirst() else renderCategory(c)
+        backCallback.isEnabled = c != null || query.isNotEmpty()
+        if (c == null) renderFirst() else syncCategory(c)
     }
 
     private fun renderFirst() {
         if (listBox == null || content.getChildAt(0) == null || searchField == null || searchField?.parent !== content) {
             val hadFocus = searchField?.hasFocus() == true
             content.removeAllViews()
-            content.addView(views.titleBar(getString(R.string.settings_title)) { goBack() })
+            shownCategory = null; slots.clear(); sectionViews.clear()
+            content.addView(views.titleBar(getString(R.string.settings_title)) { goUp() })
             searchField = views.searchField(query) { q -> query = q; backCallback.isEnabled = true; fillFirstList() }
             content.addView(searchField, views.searchFieldParams())
             listBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -237,38 +293,164 @@ class SettingsActivity : ComponentActivity() {
         }
         val hits = SettingsSearchMatcher.search(query, pages.map { it.build(ctx) }) { getString(it.titleRes) }
         if (hits.isEmpty()) box.addView(views.message(getString(R.string.settings_search_none)))
-        for (h in hits) box.addView(views.hitRow(h) { openCategory(h.category, h.item.id) })
+        for (h in hits) box.addView(views.hitRow(h) {
+            val i = h.item
+            if (h.searchOnly && i is SettingItem.Action) i.onClick() else openCategory(h.category, i.id, expand = true)
+        })
     }
 
-    private fun renderCategory(c: SettingsCategory) {
-        listBox = null; searchField = null
-        content.removeAllViews()
-        rowViews.clear(); sectionViews.clear()
-        content.addView(views.titleBar(getString(c.titleRes)) { goBack() })
-        val page = SettingsPages.of(c).build(ctx)
-        for (s in page.sections) {
-            sectionViews[s.id] = views.sectionHeader(s.title).also { content.addView(it) }
-            for (i in s.items) rowViews[i.id] = views.itemRow(i) { showChoice(it) }.also { content.addView(it, ViewGroup.LayoutParams(-1, -2)) }
+    /** Everything a row shows (its clicks read the latest item, see [Slot.item]). A switch's position is set in place. */
+    private fun sig(i: SettingItem): String = buildString {
+        append(i.javaClass.simpleName).append('|').append(i.title).append('|').append(i.note).append('|').append(i.enabled).append('|')
+        when (i) {
+            is SettingItem.Choice -> append(i.value)
+            is SettingItem.Panel -> append(i.value)
+            is SettingItem.Action -> append(i.value).append(i.link)
+            is SettingItem.Info -> append(i.text)
+            is SettingItem.Toggle -> Unit
+        }
+    }
+
+    private fun bodySig(i: SettingItem) = if (i is SettingItem.Choice) i.options.joinToString("|") + "#" + i.optionNotes.joinToString("|") + "#" + i.current else ""
+
+    /**
+     * Shows [c] as it is now: rows that did not change stay the same views, so an open section, the focus and the scroll position
+     * survive every change of a setting. Built from scratch when another category opens or the theme changed; a section that was
+     * opening or closing then goes on from where it was.
+     */
+    private fun syncCategory(c: SettingsCategory) {
+        val fresh = shownCategory != c
+        val moving = HashMap<String, Float>()
+        if (fresh) {
+            for ((id, s) in slots) if (s.box.body != null) moving[id] = s.box.progress
+            scroll.follow = null
+            listBox = null; searchField = null; shownCategory = c
+            content.removeAllViews(); slots.clear(); sectionViews.clear()
+            content.addView(views.titleBar(getString(c.titleRes)) { goUp() })
+        }
+        val want = ArrayList<View>()
+        val ids = HashSet<String>()
+        for (s in SettingsPages.of(c).build(ctx).sections) {
+            want += sectionViews.getOrPut(s.id) { views.sectionHeader(s.title) }
+            for (i in s.items) {
+                ids += i.id
+                val slot = slots.getOrPut(i.id) { Slot(i) }
+                update(slot, i)
+                want += slot.view
+            }
+        }
+        slots.keys.retainAll(ids)
+        for (n in content.childCount - 1 downTo 1) if (content.getChildAt(n) !in want) content.removeViewAt(n)
+        for ((n, v) in want.withIndex()) if (content.getChildAt(n + 1) !== v) content.addView(v, n + 1, ViewGroup.LayoutParams(-1, -2))
+        if (fresh) {
+            val open = openId
+            for (id in closing.toList()) {
+                val slot = slots[id]; val p = moving[id]
+                if (slot == null || p == null) { closing.remove(id); continue }
+                fill(slot); slot.box.jumpTo(p); close(slot, id)
+            }
+            if (open != null) {
+                val slot = slots[open]
+                if (slot == null) openId = null
+                else { fill(slot); slot.box.jumpTo(moving[open] ?: 1f); views.turnArrow(slot.row, true); if ((moving[open] ?: 1f) < 1f) slot.box.open(true) }
+            }
         }
         pendingTarget?.let { target ->
             pendingTarget = null
+            val expand = pendingExpand; pendingExpand = false
             scroll.post {
-                val row = rowViews[target]
-                val v = row ?: sectionViews[target] ?: return@post
-                scroll.scrollTo(0, (v.top - (if (row != null) scroll.height / 3 else dpi(8f))).coerceAtLeast(0))
-                if (row != null) views.highlight(row)
+                val slot = slots[target]
+                val v = slot?.view ?: sectionViews[target] ?: return@post
+                scroll.scrollTo(0, (v.top - (if (slot != null) scroll.height / 3 else dpi(8f))).coerceAtLeast(0))
+                if (slot == null) return@post
+                val i = slot.item
+                if (expand && i.expands && ((i as? SettingItem.Panel)?.ready?.invoke() != false)) expand(target, animate = false)
+                views.highlight(slot.row)
             }
         }
     }
 
-    /** A choice among several values: every value listed, the current one marked (A2). */
-    private fun showChoice(item: SettingItem.Choice) {
-        if (item.optionArt != null) { dev.cleanroom.launcher.settings.PictureChoice.show(this, item) { render() }; return }
-        ThemeKit.show(AlertDialog.Builder(this)
-            .setTitle(item.title)
-            .setSingleChoiceItems(item.options.map { it.toString() }.toTypedArray(), item.current) { d, which ->
-                item.onChoose(which); d.dismiss(); render()
-            })
+    private fun update(slot: Slot, i: SettingItem) {
+        slot.item = i
+        val now = sig(i)
+        if (slot.sig != now) {
+            val focused = slot.sig.isNotEmpty() && slot.row.isFocused
+            if (slot.sig.isNotEmpty()) slot.view.removeView(slot.row)
+            slot.sig = now
+            slot.row = views.itemRow(i, { slot.item }, { openId == slot.item.id }) { tapped(slot) }
+            slot.view.addView(slot.row, 0, LinearLayout.LayoutParams(-1, -2))
+            if (focused) slot.row.requestFocus()
+        }
+        if (i is SettingItem.Toggle) views.setToggle(slot.row, i.checked)
+        if (slot.box.body != null && !slot.box.closing && slot.bodySig != bodySig(i)) fill(slot)
+    }
+
+    // ------------------------------------------------------------------ sections that open in place (task 012 C)
+
+    private fun tapped(slot: Slot) {
+        val i = slot.item
+        if (i.id == openId) { expand(null); return }
+        if (i is SettingItem.Panel && !i.ready()) return
+        expand(i.id)
+    }
+
+    /** Opens the section below row [id] and closes the open one; null only closes. */
+    private fun expand(id: String?, animate: Boolean = true) {
+        val old = openId
+        if (id == old) return
+        val hadFocus = old?.let { slots[it]?.box?.hasFocus() } == true
+        openId = id
+        if (old != null) slots[old]?.let { closing.add(old); close(it, old) }
+        if (old != null && hadFocus) getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.hideSoftInputFromWindow(root.windowToken, 0)
+        category?.let { syncCategory(it) } // rows that exist only while they are used
+        val slot = id?.let { slots[it] }
+        if (slot == null) { openId = null; if (old != null) focus { slots[old]?.row }; return }
+        fill(slot)
+        views.turnArrow(slot.row, true)
+        val follow = { scroll.keepVisible(slot.row, slot.box) }
+        scroll.follow = follow
+        slot.box.open(animate) {
+            scroll.postDelayed({ if (scroll.follow === follow) scroll.follow = null }, 50) // after the last layout pass
+            focus { if (openId != id) null else slots[id]?.box?.let { b -> b.findViewWithTag<View>(SettingsViews.CURRENT) ?: firstFocusable(b) } }
+        }
+    }
+
+    private fun close(slot: Slot, id: String) {
+        views.turnArrow(slot.row, false)
+        slot.box.close(true) { if (closing.remove(id) && !isDestroyed) scroll.post { if (category != null) render() } }
+    }
+
+    private fun fill(slot: Slot) {
+        val i = slot.item
+        val p = PanelScope(this, ThemeManager.current, views) { if (openId == i.id) expand(null) }
+        slot.bodySig = bodySig(i)
+        slot.box.setBody(when (i) {
+            is SettingItem.Choice -> {
+                val pick = { n: Int -> expand(null); (slot.item as? SettingItem.Choice)?.onChoose?.invoke(n); render() }
+                i.body?.invoke(p, pick) ?: views.optionList(i, pick)
+            }
+            is SettingItem.Panel -> i.body(p)
+            is SettingItem.Toggle -> i.panel?.invoke(p) ?: View(this)
+            else -> View(this)
+        })
+    }
+
+    private fun firstFocusable(v: View): View? {
+        if (v.isFocusable && v.visibility == View.VISIBLE) return v
+        if (v is ViewGroup) for (n in 0 until v.childCount) firstFocusable(v.getChildAt(n))?.let { return it }
+        return null
+    }
+
+    /** Moves the keyboard's or the screen reader's focus (nothing for touch): into a section that opened, back to its row when it closed. */
+    private fun focus(target: () -> View?) {
+        val am = getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+        val reader = am?.isTouchExplorationEnabled == true
+        if (!reader && root.isInTouchMode) return
+        scroll.post {
+            val v = target() ?: return@post
+            if (!root.isInTouchMode) v.requestFocus()
+            if (reader) v.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+        }
     }
 
     private fun showIconNotices(opening: Boolean) {
@@ -290,7 +472,7 @@ class SettingsActivity : ComponentActivity() {
     /** Hook for the widget picker (home worker): content "widget" starts the bind flow; the other two just store the choice. */
     private fun chooseTopContent(c: TopContent) {
         // "Widget": an already chosen widget that can still be shown is kept; otherwise the user picks one now.
-        if (c == TopContent.WIDGET && TopWidgets.info(this, store.current().topWidgetId) == null) { pickWidget(); return }
+        if (c == TopContent.WIDGET && TopWidgets.info(this, store.current().topWidgetId) == null) { expand("top_widget"); return }
         store.update { it.copy(topContent = c) }
         // Task 005 C1: the calendar permission is asked when the agenda is chosen for the top area.
         if (c == TopContent.CLOCK_AGENDA) dev.cleanroom.launcher.agenda.AgendaSettings.onAgendaChosen(ctx)
@@ -302,18 +484,16 @@ class SettingsActivity : ComponentActivity() {
     private var pendingWidget: PendingWidget? = null
 
     /** Lists the installed widgets; the chosen one is bound (permission screen if the platform asks) and configured if it needs to be. */
-    fun pickWidget() {
+    private fun widgetList(p: PanelScope): View {
         val infos = try { AppWidgetManager.getInstance(this).installedProviders } catch (e: Exception) { emptyList() }
-        if (infos.isEmpty()) { showMessage(R.string.widget_none_available); return }
         val pm = packageManager
-        val sorted = infos.sortedBy { it.loadLabel(pm).toString().lowercase() }
-        val labels = sorted.map { i ->
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        if (infos.isEmpty()) box.addView(views.panelBox().apply { addView(views.panelText(getString(R.string.widget_none_available))) })
+        for (i in infos.sortedBy { it.loadLabel(pm).toString().lowercase() }) {
             val app = try { pm.getApplicationLabel(pm.getApplicationInfo(i.provider.packageName, 0)).toString() } catch (e: Exception) { i.provider.packageName }
-            "${i.loadLabel(pm).toString().trim()} ($app)"
-        }.toTypedArray()
-        ThemeKit.show(AlertDialog.Builder(this).setTitle(R.string.widget_pick_title)
-            .setItems(labels) { _, which -> startWidgetBind(sorted[which]) }
-            .setNegativeButton(android.R.string.cancel, null))
+            box.addView(views.plainRow(i.loadLabel(pm).toString().trim(), app) { p.close(); startWidgetBind(i) }, LinearLayout.LayoutParams(-1, -2))
+        }
+        return box
     }
 
     private fun startWidgetBind(info: AppWidgetProviderInfo) {
@@ -361,81 +541,14 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
-    /** Top area height: automatic, or a slider from none to most of the screen (task 004 B4) with the snap of answer 007 §2. */
-    fun chooseTopHeight(currentDp: Int) {
-        val dm = resources.displayMetrics
-        val maxDp = ((dm.heightPixels / dm.density) * 0.8f).toInt()
-        val s0 = store.state.value ?: Settings()
-        // The snap point: the height the content needs in full (the clock's; the widget's own default); none for "nothing".
-        val app = application as LauncherApp
-        val ag = app.agenda.state.value
-        val point = dev.cleanroom.launcher.ui.TopArea.snapPointDp(this, s0, app.weather.display.value,
-            if (ag.status == dev.cleanroom.launcher.agenda.AgendaState.Status.READY) ag.events else emptyList(), app.topAreaWidthPx)?.takeIf { it in 1..maxDp }
-        val autoDp = point ?: 0
-        var auto = currentDp == Settings.TOP_HEIGHT_AUTO
-        // While on automatic the control shows the height the content has by itself (DECISIONS r14); unticking keeps that height.
-        var value = if (auto) autoDp else currentDp.coerceIn(0, maxDp)
-        var touching = false
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(24f), dpi(8f), dpi(24f), 0) }
-        val snapName = getString(when (s0.topContent) {
-            TopContent.CLOCK -> R.string.setting_top_height_snap_clock
-            TopContent.CLOCK_AGENDA -> R.string.setting_top_height_snap_agenda
-            else -> R.string.setting_top_height_snap_widget
-        })
-        val label = TextView(this).apply { textSize = 16f }
-        fun showLabel() {
-            label.text = getString(R.string.setting_top_height_value, value) + if (point != null && value == point && !auto) " · $snapName" else ""
-        }
-        showLabel()
-        val bar = dev.cleanroom.launcher.ui.TickSeekBar(this).apply {
-            max = maxDp; progress = value; isEnabled = !auto; tickAt = point ?: -1
-            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
-                private var busy = false
-                override fun onProgressChanged(sb: android.widget.SeekBar, p: Int, fromUser: Boolean) {
-                    if (busy || !fromUser) return
-                    val prev = value
-                    val v = dev.cleanroom.launcher.ui.HeightSnap.step(prev, p, point, touching)
-                    if (v != p) { busy = true; sb.progress = v; busy = false }
-                    value = v; showLabel()
-                    if (point != null && v == point && prev != point) sb.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
-                    store.update { it.copy(topHeightDp = value) } // live: Home behind follows once it is resumed
-                }
-                override fun onStartTrackingTouch(sb: android.widget.SeekBar) { touching = true }
-                override fun onStopTrackingTouch(sb: android.widget.SeekBar) { touching = false }
-            })
-        }
-        val cb = android.widget.CheckBox(this).apply {
-            setText(R.string.setting_top_height_dialog_auto); isChecked = auto
-            setOnCheckedChangeListener { _, on ->
-                auto = on; bar.isEnabled = !on
-                if (on) { value = autoDp; bar.progress = value }
-                showLabel()
-                store.update { it.copy(topHeightDp = if (on) Settings.TOP_HEIGHT_AUTO else value) }
-            }
-        }
-        box.addView(cb); box.addView(label); box.addView(bar)
-        ThemeKit.show(AlertDialog.Builder(this).setTitle(R.string.setting_top_height).setView(box)
-            .setPositiveButton(R.string.setting_top_height_ok, null).setOnDismissListener { render() })
-    }
-
-    /** 06 §1.3: explain first, then open the system's notification-access screen. */
-    private fun explainNotificationAccess(forMedia: Boolean = false) {
-        ThemeKit.show(AlertDialog.Builder(this)
-            .setTitle(if (forMedia) R.string.media_explain_title else R.string.notif_explain_title)
-            .setMessage(if (forMedia) R.string.media_explain_message else R.string.notif_explain_message)
-            .setPositiveButton(R.string.notif_explain_continue) { _, _ ->
-                awaitingAccess = !forMedia // the media row needs access only; it does not turn the notifications switch on
-                NotificationAccess.openAccessScreen(this, checkListener = true)
-            }
-            .setNeutralButton(R.string.notif_explain_details) { _, _ -> NotificationAccess.openAppDetails(this) }
-            .setNegativeButton(android.R.string.cancel, null)
-            .setOnDismissListener { render() })
-    }
-
     private companion object {
         const val REQ_WIDGET_BIND = 7100
         const val REQ_WIDGET_CONFIG = 7101
         const val STATE_CATEGORY = "category"
         const val STATE_QUERY = "query"
+        const val STATE_OPEN = "open_section"
+        const val STATE_Y = "scroll"
+        const val STATE_FIRST_Y = "first_scroll"
+        const val STATE_AWAITING = "awaiting_access"
     }
 }

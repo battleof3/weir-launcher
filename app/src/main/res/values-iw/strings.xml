@@ -99,8 +99,6 @@
     <string name="setting_density_fewest">מעט (2 אנשי קשר, 3 הגדרות, 2 הודעות)</string>
     <string name="setting_density_standard">רגיל (3 אנשי קשר, 5 הגדרות, 4 הודעות)</string>
     <string name="setting_density_most">הרבה (5 אנשי קשר, 8 הגדרות, 6 הודעות)</string>
-    <string name="setting_dot_with_strip">הזזת לחצן הנקודה יחד עם פס האותיות</string>
-    <string name="setting_dot_with_strip_note">כבוי: הלחצן נשאר בפינה הימנית התחתונה. מופעל: הוא יושב בפינה שבצד של פס האותיות.</string>
     <string name="setting_applist_swipes">שימוש בהחלקות של המועדפים ברשימת האפליקציות</string>
     <string name="setting_applist_swipes_note">החלקה ימינה על שורה עם התראה פותחת את הלוח שלה, החלקה שמאלה סוגרת אותה. כבוי: פקד הרחבה פותח את הלוח וכל החלקה סוגרת.</string>
     <string name="setting_applist_preview">סגנון התצוגה המקדימה ברשימה</string>

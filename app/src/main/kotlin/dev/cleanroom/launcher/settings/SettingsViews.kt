@@ -145,35 +145,154 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
     private fun value(i: SettingItem): CharSequence? = when (i) {
         is SettingItem.Choice -> i.value
         is SettingItem.Action -> i.value
+        is SettingItem.Panel -> i.value
         is SettingItem.Toggle -> a.getString(if (i.checked) R.string.setting_on else R.string.setting_off)
         is SettingItem.Info -> null
     }
 
-    /** One setting's row (A2): name, current value or summary, a short note; a switch for on/off. */
-    fun itemRow(item: SettingItem, onChoice: (SettingItem.Choice) -> Unit): View = when (item) {
-        is SettingItem.Toggle -> toggleRow(item)
-        is SettingItem.Choice -> textRow(item, item.value, false) { if (item.enabled) onChoice(item) }
-        is SettingItem.Action -> textRow(item, item.value, item.link) { item.onClick() }
-        is SettingItem.Info -> infoRow(item)
+    /**
+     * One setting's row (A2): name, current value or summary, a short note; a switch for on/off, an arrow for a row that expands.
+     * [open]: whether its section is open now. The clicks go to [item] (the row may outlive one description of its setting).
+     */
+    fun itemRow(shown: SettingItem, item: () -> SettingItem, open: () -> Boolean, onExpand: () -> Unit): View = when (shown) {
+        is SettingItem.Toggle -> toggleRow(shown) { item() as SettingItem.Toggle }
+        is SettingItem.Choice -> textRow(shown, shown.value, false, open, onExpand)
+        is SettingItem.Panel -> textRow(shown, shown.value, false, open, onExpand)
+        is SettingItem.Action -> textRow(shown, shown.value, shown.link, null) { (item() as SettingItem.Action).onClick() }
+        is SettingItem.Info -> infoRow(shown)
     }
 
-    private fun textRow(item: SettingItem, value: CharSequence?, link: Boolean, onClick: () -> Unit): View {
+    private fun textRow(item: SettingItem, value: CharSequence?, link: Boolean, open: (() -> Boolean)?, onClick: () -> Unit): View {
         val on = item.enabled
         val r = LinearLayout(a).apply {
-            orientation = LinearLayout.VERTICAL
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPaddingRelative(dp(24f), dp(14f), dp(24f), dp(14f))
             minimumHeight = dp(64f)
             pressable()
             if (on) setOnClickListener { onClick() } else { isEnabled = false; isClickable = false }
         }
-        r.addView(text(t.type.rowSp, if (on) t.colors.textPrimary else t.colors.textDisabled).apply { text = item.title }, lp(-1, -2))
-        if (value != null) r.addView(text(t.type.secondarySp, if (!on) t.colors.textDisabled else if (link) t.colors.link else t.colors.accent).apply {
+        val texts = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+        texts.addView(text(t.type.rowSp, if (on) t.colors.textPrimary else t.colors.textDisabled).apply { text = item.title }, lp(-1, -2))
+        if (value != null) texts.addView(text(t.type.secondarySp, if (!on) t.colors.textDisabled else if (link) t.colors.link else t.colors.accent).apply {
             text = value
             if (link) paintFlags = paintFlags or Paint.UNDERLINE_TEXT_FLAG
         }, lp(-1, -2))
-        item.note?.let { n -> r.addView(text(t.type.captionSp, if (on) t.colors.textSecondary else t.colors.textDisabled).apply { text = n }, lp(-1, -2)) }
-        if (link && value == null) (r.getChildAt(0) as TextView).apply { setTextColor(if (on) t.colors.link else t.colors.textDisabled) }
+        item.note?.let { n -> texts.addView(text(t.type.captionSp, if (on) t.colors.textSecondary else t.colors.textDisabled).apply { text = n }, lp(-1, -2)) }
+        if (link && value == null) (texts.getChildAt(0) as TextView).apply { setTextColor(if (on) t.colors.link else t.colors.textDisabled) }
+        r.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
+        if (open != null && on) { r.addView(arrow(open())); expandable(r, open, onClick) }
         return r
+    }
+
+    /** The mark of a row that expands: points down, up while the section is open ([turnArrow]). */
+    private fun arrow(open: Boolean) = ImageView(a).apply {
+        setImageResource(R.drawable.ic_expand_more); ThemeKit.tintIcon(this, t.colors.textSecondary)
+        tag = ARROW; rotation = if (open) 180f else 0f
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        layoutParams = lp(dp(24f), dp(24f)).apply { marginStart = dp(12f) }
+    }
+
+    fun turnArrow(row: View, open: Boolean) {
+        val v = row.findViewWithTag<View>(ARROW) ?: return
+        v.animate().cancel()
+        if (dev.cleanroom.launcher.ui.Motion.enabled(a)) v.animate().rotation(if (open) 180f else 0f).setDuration(dev.cleanroom.launcher.ui.Motion.ROW).start() else v.rotation = if (open) 180f else 0f
+    }
+
+    /** Task 012 C: [row] says whether its section is open and offers to expand or collapse it. */
+    fun expandable(row: View, open: () -> Boolean, toggle: () -> Unit) {
+        ViewCompat.setAccessibilityDelegate(row, object : AccessibilityDelegateCompat() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = "android.widget.Button"
+                val now = open()
+                info.stateDescription = a.getString(if (now) R.string.section_expanded else R.string.section_collapsed)
+                info.addAction(if (now) AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_COLLAPSE else AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_EXPAND)
+            }
+            override fun performAccessibilityAction(host: View, action: Int, args: android.os.Bundle?): Boolean {
+                if (action == AccessibilityNodeInfoCompat.ACTION_EXPAND && !open() || action == AccessibilityNodeInfoCompat.ACTION_COLLAPSE && open()) { toggle(); return true }
+                return super.performAccessibilityAction(host, action, args)
+            }
+        })
+    }
+
+    // ------------------------------------------------------------------ contents of expanded sections (task 012 C)
+
+    /** A section's content: a column set in from the row above it, with room below. */
+    fun panelBox(): LinearLayout = LinearLayout(a).apply {
+        orientation = LinearLayout.VERTICAL
+        setPaddingRelative(dp(24f), 0, dp(24f), dp(12f))
+    }
+
+    fun panelText(s: CharSequence, secondary: Boolean = true): TextView =
+        text(t.type.secondarySp, if (secondary) t.colors.textSecondary else t.colors.textPrimary).apply { text = s; setPadding(0, dp(4f), 0, dp(4f)) }
+
+    /** A text button in the accent (the confirmations and explanations that were dialogs). */
+    fun panelButton(label: CharSequence, onClick: () -> Unit): View = android.widget.Button(a, null, android.R.attr.borderlessButtonStyle).apply {
+        text = label; isAllCaps = false; setTextColor(t.colors.accent); typeface = ThemeKit.typeface(a, t.type.medium)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, t.type.secondarySp + 1f)
+        background = ThemeKit.ripple(t.colors.ripple, ThemeKit.dp(a, t.shapes.buttonDp))
+        minWidth = dp(48f); minimumWidth = dp(48f); minHeight = dp(48f); minimumHeight = dp(48f)
+        setPaddingRelative(dp(12f), 0, dp(12f), 0)
+        setOnClickListener { onClick() }
+    }
+
+    /** Buttons beside each other, the main one first; they wrap when the texts are long. */
+    fun panelButtons(vararg buttons: View): View = WrapRow(a, dp(4f)).apply { for (b in buttons) addView(b) }
+
+    /** A question or explanation: title, text, then the buttons. */
+    fun question(title: CharSequence?, message: CharSequence, vararg buttons: View): View = panelBox().apply {
+        if (title != null) addView(text(t.type.rowSp, t.colors.textPrimary).apply { text = title; setPadding(0, dp(4f), 0, dp(4f)); ViewCompat.setAccessibilityHeading(this, true) }, lp(-1, -2))
+        addView(panelText(message).apply { isFocusable = false }, lp(-1, -2))
+        addView(panelButtons(*buttons), lp(-1, -2))
+    }
+
+    /** One value of a setting: the mark, its name, a note and a picture. [multi]: a check box (several may be on), else a radio button. */
+    fun optionRow(name: CharSequence, note: CharSequence?, art: View?, checked: Boolean, multi: Boolean = false, onClick: (android.widget.CompoundButton) -> Unit): View {
+        val r = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPaddingRelative(dp(24f), dp(4f), dp(24f), dp(4f)); minimumHeight = dp(48f)
+            pressable()
+        }
+        val mark = (if (multi) android.widget.CheckBox(a) else android.widget.RadioButton(a)).apply {
+            isChecked = checked; isClickable = false; isFocusable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            ThemeKit.tintCompound(this, t)
+            if (t.colors.switchThumbOn == null) buttonTintList = android.content.res.ColorStateList( // the platform's mark, readable on this screen
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(t.colors.accent, t.colors.textSecondary))
+        }
+        r.addView(mark, lp(-2, -2).apply { marginEnd = dp(10f) })
+        val texts = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+        texts.addView(text(t.type.rowSp, t.colors.textPrimary).apply { text = name }, lp(-1, -2))
+        if (!note.isNullOrEmpty()) texts.addView(text(t.type.captionSp, t.colors.textSecondary).apply { text = note }, lp(-1, -2))
+        r.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
+        if (art != null) r.addView(art, lp(-2, -2).apply { marginStart = dp(12f) })
+        ViewCompat.setAccessibilityDelegate(r, object : AccessibilityDelegateCompat() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = if (multi) "android.widget.CheckBox" else "android.widget.RadioButton"
+                info.isCheckable = true; info.isChecked = mark.isChecked
+            }
+        })
+        r.setOnClickListener { onClick(mark) }
+        if (checked && !multi) r.tag = CURRENT
+        return r
+    }
+
+    /** A row of a list to pick from, without a mark (the widgets, the places found). */
+    fun plainRow(name: CharSequence, note: CharSequence?, onClick: () -> Unit): View = LinearLayout(a).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
+        setPaddingRelative(dp(24f), dp(6f), dp(24f), dp(6f)); minimumHeight = dp(48f)
+        pressable()
+        addView(text(t.type.rowSp, t.colors.textPrimary).apply { text = name }, lp(-1, -2))
+        if (!note.isNullOrEmpty()) addView(text(t.type.captionSp, t.colors.textSecondary).apply { text = note }, lp(-1, -2))
+        setOnClickListener { onClick() }
+    }
+
+    /** Every value of [item], the current one marked. */
+    fun optionList(item: SettingItem.Choice, pick: (Int) -> Unit): View = LinearLayout(a).apply {
+        orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(8f))
+        for ((i, name) in item.options.withIndex())
+            addView(optionRow(name, item.optionNotes.getOrNull(i), item.optionArt?.invoke(i), i == item.current) { pick(i) }, lp(-1, -2))
     }
 
     private fun infoRow(item: SettingItem.Info): View {
@@ -188,7 +307,7 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
         return r
     }
 
-    private fun toggleRow(item: SettingItem.Toggle): View {
+    private fun toggleRow(item: SettingItem.Toggle, latest: () -> SettingItem.Toggle): View {
         val on = item.enabled
         val r = LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
@@ -205,6 +324,7 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
             isClickable = false // the whole row is the target
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             isEnabled = on
+            tag = SWITCH
             ThemeKit.tintSwitch(this, t)
         }
         r.addView(sw)
@@ -221,11 +341,14 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
         if (on) r.setOnClickListener {
             val now = !sw.isChecked
             sw.isChecked = now
-            if (!item.onChange(now)) sw.isChecked = !now
+            if (!latest().onChange(now)) sw.isChecked = !now
             r.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_CLICKED)
         } else { r.isEnabled = false; r.isClickable = false }
         return r
     }
+
+    /** Puts the switch of a [toggleRow] where the setting is. */
+    fun setToggle(row: View, on: Boolean) { row.findViewWithTag<Switch>(SWITCH)?.let { if (it.isChecked != on) it.isChecked = on } }
 
     /** The themed message bar at the bottom of the screen (replaces system toasts). */
     fun messageBar(): TextView = text(t.type.secondarySp, t.colors.textPrimary).apply {
@@ -255,7 +378,34 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
     }
 
     companion object {
+        private const val ARROW = "expand-arrow"
+        private const val SWITCH = "row-switch"
+        /** The current value's row in an expanded section: keyboard and screen-reader focus go there first. */
+        const val CURRENT = "current-value"
         const val HIGHLIGHT_MS = 1500L
         const val FADE_MS = 900L
+    }
+}
+
+/** Lays its children out in lines from the start edge, a new line when the width is used up (mirrored with the layout direction). */
+class WrapRow(c: android.content.Context, private val gap: Int = 0) : ViewGroup(c) {
+    private fun place(width: Int, put: ((View, Int, Int) -> Unit)?): Int {
+        var x = 0; var y = 0; var lineH = 0
+        for (i in 0 until childCount) {
+            val v = getChildAt(i); if (v.visibility == GONE) continue
+            if (x > 0 && x + v.measuredWidth > width) { x = 0; y += lineH; lineH = 0 }
+            put?.invoke(v, x, y)
+            x += v.measuredWidth + gap; lineH = maxOf(lineH, v.measuredHeight)
+        }
+        return y + lineH
+    }
+    override fun onMeasure(w: Int, h: Int) {
+        val width = MeasureSpec.getSize(w)
+        for (i in 0 until childCount) measureChild(getChildAt(i), MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+        setMeasuredDimension(width, place(width, null))
+    }
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val width = r - l
+        place(width) { v, x, y -> val left = if (layoutDirection == LAYOUT_DIRECTION_RTL) width - x - v.measuredWidth else x; v.layout(left, y, left + v.measuredWidth, y + v.measuredHeight) }
     }
 }

@@ -41,6 +41,19 @@ object ThemeSettings {
         "orange" -> R.string.accent_orange
         "red" -> R.string.accent_red
         "pink" -> R.string.accent_pink
+        "terracotta" -> R.string.accent_terracotta
+        "rust" -> R.string.accent_rust
+        "ochre" -> R.string.accent_ochre
+        "wheat" -> R.string.accent_wheat
+        "olive" -> R.string.accent_olive
+        "moss" -> R.string.accent_moss
+        "clay" -> R.string.accent_clay
+        "umber" -> R.string.accent_umber
+        "white" -> R.string.accent_white
+        "silver" -> R.string.accent_silver
+        "gray" -> R.string.accent_gray
+        "graphite" -> R.string.accent_graphite
+        "black" -> R.string.accent_black
         else -> R.string.accent_purple
     }
 
@@ -62,8 +75,13 @@ object ThemeSettings {
         return themes(ctx).preview(t, c?.color).colors.accent
     }
 
-    /** Says beside each color when the theme chosen now needs it lighter or darker. */
-    fun accentNotes(ctx: SettingsContext): List<CharSequence> = listOf("") + Accents.PALETTE.map { if (shown(ctx, it) != it.color) ctx.str(R.string.accent_adjusted) else "" }
-
-    fun swatch(ctx: SettingsContext, c: Accents.Choice?): View = Swatch(ctx.activity, shown(ctx, c))
+    /** Task 012 B: the section below the Accent color row. [choose] takes the index of the setting's value list (0: the theme's own). */
+    fun accentGrid(ctx: SettingsContext, p: PanelScope, choose: (Int) -> Unit): View {
+        val cur = ctx.settings.accentId
+        var n = 1
+        val groups = listOf(R.string.accent_group_bright to Accents.PALETTE, R.string.accent_group_earth to Accents.EARTH, R.string.accent_group_mono to Accents.MONO)
+            .map { (title, list) -> ctx.str(title) to list.map { AccentSwatch(n++, ctx.str(accentName(it.id)), shown(ctx, it), it.id == cur) } }
+        val note = if (spec(ctx.settings).accentRule == AccentRule.IGNORES) ctx.str(R.string.accent_other_themes) else null
+        return accentGridView(p, note, shown(ctx, null), ctx.str(R.string.accent_own), Accents.byId(cur) == null, groups, choose)
+    }
 }

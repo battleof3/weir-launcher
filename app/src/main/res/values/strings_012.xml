@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Task 012: settings that expand in place, the accent grid, the dot button's position, Arcticons in the list. -->
+    <string name="section_expanded">Expanded</string>
+    <string name="section_collapsed">Collapsed</string>
+
+    <string name="accent_group_bright">Bright</string>
+    <string name="accent_group_earth">Earth</string>
+    <string name="accent_group_mono">Mono</string>
+    <string name="accent_terracotta">Terracotta</string>
+    <string name="accent_rust">Rust</string>
+    <string name="accent_ochre">Ochre</string>
+    <string name="accent_wheat">Wheat</string>
+    <string name="accent_olive">Olive</string>
+    <string name="accent_moss">Moss</string>
+    <string name="accent_clay">Clay</string>
+    <string name="accent_umber">Umber</string>
+    <string name="accent_white">White</string>
+    <string name="accent_silver">Silver</string>
+    <string name="accent_gray">Gray</string>
+    <string name="accent_graphite">Graphite</string>
+    <string name="accent_black">Black</string>
+    <string name="accent_selected">%1$s, selected</string>
+    <string name="accent_other_themes">This choice applies to the other themes.</string>
+
+    <string name="setting_dot_position">Dot button position</string>
+    <string name="setting_dot_position_right">Right corner</string>
+    <string name="setting_dot_position_left">Left corner</string>
+    <string name="setting_dot_position_strip">Follows the letter strip</string>
+    <string name="setting_dot_position_strip_note">The button sits on the side set for the letter strip.</string>
+    <string name="sum_dot_left">On \u00b7 left corner</string>
+</resources>

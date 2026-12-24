@@ -40,21 +40,37 @@ sealed class SettingItem {
     class Toggle(
         override val id: String, override val title: CharSequence, override val note: CharSequence?,
         val checked: Boolean, override val enabled: Boolean = true, override val keywords: List<String> = emptyList(),
+        /** Task 012 C: an explanation or question shown below the row (opened with [SettingsContext.expand]), never a dialog. */
+        val panel: ((PanelScope) -> android.view.View)? = null,
         val onChange: (Boolean) -> Boolean,
     ) : SettingItem()
 
-    /** Several values: the row shows the current one; a tap opens a choice with every value and the current one marked. */
+    /** Several values: the row shows the current one; a tap expands every value below the row, the current one marked (task 012 C). */
     class Choice(
         override val id: String, override val title: CharSequence, override val note: CharSequence?,
         val options: List<CharSequence>, val current: Int, override val enabled: Boolean = true,
         override val keywords: List<String> = emptyList(),
         /** Task 008 A8: a short description per option, and a small picture beside each (theme previews, accent swatches). */
         val optionNotes: List<CharSequence> = emptyList(), val optionArt: ((Int) -> android.view.View)? = null,
+        /** Task 012 B: the section's own content instead of the list of values (the accent grid); it calls the second argument with the choice. */
+        val body: ((PanelScope, (Int) -> Unit) -> android.view.View)? = null,
         /** Called with the chosen index; the screen re-renders afterwards. */
         val onChoose: (Int) -> Unit,
     ) : SettingItem() { val value: CharSequence? get() = options.getOrNull(current) }
 
-    /** A row with its own control or flow (a slider dialog, a place search, a system screen, a link). */
+    /**
+     * Task 012 C: a free value or a small group (a slider, a place search, the calendars): a tap expands [body] below the row.
+     * [ready] is asked first; false means that something has to happen before (a permission question), which then calls
+     * [SettingsContext.expand] itself. The body stays as it is while other rows change.
+     */
+    class Panel(
+        override val id: String, override val title: CharSequence, val value: CharSequence?, override val note: CharSequence?,
+        override val enabled: Boolean = true, override val keywords: List<String> = emptyList(),
+        val ready: () -> Boolean = { true },
+        val body: (PanelScope) -> android.view.View,
+    ) : SettingItem()
+
+    /** A row that opens something else (another screen, a system screen, a link). */
     class Action(
         override val id: String, override val title: CharSequence, val value: CharSequence?, override val note: CharSequence?,
         override val enabled: Boolean = true, override val keywords: List<String> = emptyList(),
@@ -70,7 +86,16 @@ sealed class SettingItem {
     ) : SettingItem() { override val note: CharSequence? get() = null; override val enabled get() = true }
 }
 
-class SettingsSection(val id: String, val title: CharSequence, val items: List<SettingItem>)
+/** Whether a tap on the row expands a section below it. */
+val SettingItem.expands: Boolean get() = enabled && (this is SettingItem.Choice || this is SettingItem.Panel)
+
+/** What the content of an expanded section gets (task 012 C). */
+class PanelScope(val activity: android.app.Activity, val theme: dev.cleanroom.launcher.theme.Theme, val views: SettingsViews,
+    /** Collapses the section. */
+    val close: () -> Unit)
+
+/** [searchOnly]: settings that live on a screen of their own (the Icons screen); the settings search finds them here and opens that screen. */
+class SettingsSection(val id: String, val title: CharSequence, val items: List<SettingItem>, val searchOnly: List<SettingItem.Action> = emptyList())
 
 class SettingsPage(val category: SettingsCategory, val sections: List<SettingsSection>)
 
@@ -79,21 +104,29 @@ class PageBuilder(private val category: SettingsCategory) {
     private val sections = ArrayList<SettingsSection>()
     fun section(id: String, title: CharSequence, block: SectionBuilder.() -> Unit) {
         val b = SectionBuilder().apply(block)
-        if (b.items.isNotEmpty()) sections += SettingsSection(id, title, b.items)
+        if (b.items.isNotEmpty()) sections += SettingsSection(id, title, b.items, b.searchOnly)
     }
     fun build() = SettingsPage(category, sections)
 }
 
 class SectionBuilder {
     val items = ArrayList<SettingItem>()
+    val searchOnly = ArrayList<SettingItem.Action>()
     fun add(i: SettingItem) { items += i }
     fun toggle(id: String, title: CharSequence, note: CharSequence?, checked: Boolean, enabled: Boolean = true,
-               keywords: List<String> = emptyList(), onChange: (Boolean) -> Boolean) =
-        add(SettingItem.Toggle(id, title, note, checked, enabled, keywords, onChange))
+               keywords: List<String> = emptyList(), panel: ((PanelScope) -> android.view.View)? = null, onChange: (Boolean) -> Boolean) =
+        add(SettingItem.Toggle(id, title, note, checked, enabled, keywords, panel, onChange))
     fun choice(id: String, title: CharSequence, note: CharSequence?, options: List<CharSequence>, current: Int, enabled: Boolean = true,
                keywords: List<String> = emptyList(), optionNotes: List<CharSequence> = emptyList(), optionArt: ((Int) -> android.view.View)? = null,
-               onChoose: (Int) -> Unit) =
-        add(SettingItem.Choice(id, title, note, options, current, enabled, keywords, optionNotes, optionArt, onChoose))
+               body: ((PanelScope, (Int) -> Unit) -> android.view.View)? = null, onChoose: (Int) -> Unit) =
+        add(SettingItem.Choice(id, title, note, options, current, enabled, keywords, optionNotes, optionArt, body, onChoose))
+    fun panel(id: String, title: CharSequence, value: CharSequence?, note: CharSequence?, enabled: Boolean = true,
+              keywords: List<String> = emptyList(), ready: () -> Boolean = { true }, body: (PanelScope) -> android.view.View) =
+        add(SettingItem.Panel(id, title, value, note, enabled, keywords, ready, body))
+    /** Found by the settings search only; [onClick] opens the screen that holds the setting. */
+    fun searchOnly(id: String, title: CharSequence, value: CharSequence?, keywords: List<String> = emptyList(), onClick: () -> Unit) {
+        searchOnly += SettingItem.Action(id, title, value, null, true, keywords, false, onClick)
+    }
     fun action(id: String, title: CharSequence, value: CharSequence?, note: CharSequence?, enabled: Boolean = true,
                keywords: List<String> = emptyList(), link: Boolean = false, onClick: () -> Unit) =
         add(SettingItem.Action(id, title, value, note, enabled, keywords, link, onClick))
@@ -125,15 +158,22 @@ interface SettingsContext {
     fun open(category: SettingsCategory, target: String? = null)
     /** A short themed message at the bottom of the screen (replaces system toasts). */
     fun message(res: Int)
-    /** Flows that live in the activity: dialogs and system screens. */
-    fun explainNotificationAccess(forMedia: Boolean = false)
+    /** Task 012 C: opens the section of row [id] (null: closes the open one). */
+    fun expand(id: String?)
+    /** Whether the section of row [id] is open or still closing; rows that exist only while they are used look at it. */
+    fun expanded(id: String): Boolean
+    /** Flows that live in the activity. */
     fun chooseTopContent(c: dev.cleanroom.launcher.data.TopContent)
-    fun pickWidget()
-    fun chooseTopHeight(currentDp: Int)
+    /** The installed widgets as the content of an expanded section. */
+    fun widgetList(p: PanelScope): android.view.View
+    /** Opens the system's notification-access screen; [turnOn]: the notifications switch turns on when access was given (06 §1.3). */
+    fun openNotificationAccess(turnOn: Boolean)
 }
 
 /** A search hit: the item and where it lives. */
-class SettingsHit(val category: SettingsCategory, val sectionId: String, val sectionTitle: CharSequence, val item: SettingItem)
+class SettingsHit(val category: SettingsCategory, val sectionId: String, val sectionTitle: CharSequence, val item: SettingItem,
+    /** The row is on a screen of its own: a tap runs the item instead of opening the category at it. */
+    val searchOnly: Boolean = false)
 
 /**
  * A3: matches the words of a setting's name, its values (all options of a choice), its note and its keywords, in the
@@ -151,6 +191,7 @@ object SettingsSearchMatcher {
         when (i) {
             is SettingItem.Choice -> addAll(i.options)
             is SettingItem.Action -> i.value?.let { add(it) }
+            is SettingItem.Panel -> i.value?.let { add(it) }
             is SettingItem.Info -> i.text?.let { add(it) }
             is SettingItem.Toggle -> Unit
         }
@@ -167,8 +208,8 @@ object SettingsSearchMatcher {
     @Suppress("UNUSED_PARAMETER")
     fun search(query: String, pages: List<SettingsPage>, categoryTitle: (SettingsCategory) -> CharSequence = { it.key }): List<SettingsHit> {
         val out = ArrayList<SettingsHit>()
-        for (p in pages) for (s in p.sections) for (i in s.items) {
-            if (matches(query, i)) out += SettingsHit(p.category, s.id, s.title, i)
+        for (p in pages) for (s in p.sections) for (i in s.items + s.searchOnly) {
+            if (matches(query, i)) out += SettingsHit(p.category, s.id, s.title, i, i in s.searchOnly)
         }
         // Rows whose own name matches come first.
         return out.sortedBy { if (matches(query, SettingItem.Info("", it.item.title, null))) 0 else 1 }

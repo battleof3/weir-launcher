@@ -307,6 +307,7 @@ object ThemeLooks {
 /**
  * Task 008 A8: the accent colour setting. "The theme's own" (id "") or one of [PALETTE]. A chosen colour is moved in lightness
  * until it reaches the contrast it needs on the theme's surfaces ([adjust]); the setting shows the adjusted colour.
+ * Task 012 B adds the groups [EARTH] and [MONO].
  */
 object Accents {
     class Choice(val id: String, val color: Int)
@@ -322,7 +323,28 @@ object Accents {
         Choice("purple", 0xFF9B6AE8.toInt()),
     )
 
-    fun byId(id: String?): Choice? = PALETTE.firstOrNull { it.id == id }
+    val EARTH = listOf(
+        Choice("terracotta", 0xFFC4663F.toInt()),
+        Choice("rust", 0xFFA8452A.toInt()),
+        Choice("ochre", 0xFFC9962E.toInt()),
+        Choice("wheat", 0xFFC8B48A.toInt()),
+        Choice("olive", 0xFF7D7D3A.toInt()),
+        Choice("moss", 0xFF5F7A45.toInt()),
+        Choice("clay", 0xFFA5735A.toInt()),
+        Choice("umber", 0xFF6E4B34.toInt()),
+    )
+
+    val MONO = listOf(
+        Choice("white", 0xFFF2F2F2.toInt()),
+        Choice("silver", 0xFFBDBDBD.toInt()),
+        Choice("gray", 0xFF8A8A8A.toInt()),
+        Choice("graphite", 0xFF4A4A4A.toInt()),
+        Choice("black", 0xFF141414.toInt()),
+    )
+
+    val ALL = PALETTE + EARTH + MONO
+
+    fun byId(id: String?): Choice? = ALL.firstOrNull { it.id == id }
 
     /**
      * [c] with its HSL lightness moved, in small steps, toward whichever end (lighter or darker) reaches [target] on every

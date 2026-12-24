@@ -97,7 +97,7 @@ class ThemeContrastTest {
 
     @Test fun everyAccentReadsInEveryThemeThatFollowsIt() {
         val bad = ArrayList<String>()
-        for (spec in six.filter { it.accentRule == AccentRule.FOLLOWS }) for (a in Accents.PALETTE) {
+        for (spec in six.filter { it.accentRule == AccentRule.FOLLOWS }) for (a in Accents.ALL) {
             val t = spec.resolve(true, null, a.color); val c = t.colors
             bad += check(t).map { "${a.id}: $it" }
             // Marks and controls: 3:1 on the surfaces they sit on.

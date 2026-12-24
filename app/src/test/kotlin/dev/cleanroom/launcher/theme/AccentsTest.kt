@@ -9,7 +9,7 @@ import org.junit.Test
 class AccentsTest {
     @Test fun atLeastSixColorsWithDistinctIds() {
         assertTrue(Accents.PALETTE.size >= 6)
-        assertEquals(Accents.PALETTE.size, Accents.PALETTE.map { it.id }.toSet().size)
+        assertEquals(Accents.ALL.size, Accents.ALL.map { it.id }.toSet().size)
         assertEquals(null, Accents.byId(""))
     }
 

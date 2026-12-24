@@ -118,6 +118,13 @@ enum class AppListPreview(val id: String) { FULL("full"), INDICATOR("indicator")
 enum class GroupPreview(val id: String) { SUMMARY("summary"), NEWEST("newest"), OLDEST("oldest");
     companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s } ?: SUMMARY } }
 
+/** Task 012 G: the dot button's bottom corner; right and left are the screen's own edges. */
+enum class DotPosition(val id: String) { RIGHT("right"), LEFT("left"), STRIP("strip");
+    companion object {
+        /** [old]: the value of the setting this one replaces ("move the dot button with the letter strip"), used until a position is stored. */
+        fun fromId(s: String?, old: Boolean) = entries.firstOrNull { it.id == s } ?: if (old) STRIP else RIGHT
+    } }
+
 /** Task 003 C07.2: where web searches go. GOOGLE is only honoured while the Google app is usable. */
 enum class WebTarget(val id: String) { BROWSER("browser"), GOOGLE("google");
     companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s } ?: BROWSER } }
@@ -196,8 +203,8 @@ data class Settings(
     val stripLeft: Boolean = false,
     // 05
     val dotShown: Boolean = true,
-    /** A05.2: the button follows the strip to the left edge. Off: always bottom right. */
-    val dotWithStrip: Boolean = false,
+    /** Task 012 G: the button's bottom corner. */
+    val dotPosition: DotPosition = DotPosition.RIGHT,
     // 06
     val notificationsOn: Boolean = false,
     val hideNotificationText: Boolean = false,
@@ -297,7 +304,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         if (str(K_SWIPE, "search") == "shade") SwipeDown.SHADE else SwipeDown.SEARCH,
         bool(K_LEFT, false),
         bool(K_DOT, true),
-        bool(K_DOT_WITH_STRIP, false),
+        DotPosition.fromId(str(K_DOT_POSITION, null), bool(K_DOT_WITH_STRIP, false)),
         bool(K_NOTIF, false),
         bool(K_NOTIF_HIDE, false),
         bool(K_APPLIST_SWIPES, false),
@@ -352,7 +359,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
             .putString(K_SWIPE, if (n.swipeDown == SwipeDown.SHADE) "shade" else "search")
             .putBoolean(K_LEFT, n.stripLeft)
             .putBoolean(K_DOT, n.dotShown)
-            .putBoolean(K_DOT_WITH_STRIP, n.dotWithStrip)
+            .putString(K_DOT_POSITION, n.dotPosition.id)
             .putBoolean(K_APPLIST_SWIPES, n.appListSwipes)
             .putString(K_APPLIST_PREVIEW, n.appListPreview.id)
             .putString(K_GROUP_PREVIEW, n.groupPreview.id)
@@ -421,7 +428,8 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         // New key: the default changed to on (task 003 C07.4), so earlier stored "off" values (which were only defaults) are not carried over.
         const val K_CONTACTS = "search_contacts_v2"
         const val K_CONTACTS_ASKED = "contacts_permission_asked"
-        const val K_DOT_WITH_STRIP = "dot_with_strip"
+        const val K_DOT_WITH_STRIP = "dot_with_strip" // read only: replaced by K_DOT_POSITION (task 012 G)
+        const val K_DOT_POSITION = "dot_position"
         const val K_APPLIST_SWIPES = "applist_swipes"
         const val K_APPLIST_PREVIEW = "applist_preview"
         const val K_GROUP_PREVIEW = "group_preview"

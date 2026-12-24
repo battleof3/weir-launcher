@@ -98,8 +98,6 @@
     <string name="setting_density_fewest">Fewest (2 contacts, 3 settings, 2 messages)</string>
     <string name="setting_density_standard">Standard (3 contacts, 5 settings, 4 messages)</string>
     <string name="setting_density_most">Most (5 contacts, 8 settings, 6 messages)</string>
-    <string name="setting_dot_with_strip">Move the dot button with the letter strip</string>
-    <string name="setting_dot_with_strip_note">On: the button sits on the letter strip\'s side.</string>
     <string name="setting_applist_swipes">Use the favorites\' swipes in the app list</string>
     <string name="setting_applist_swipes_note">Swipe right opens a row\'s notifications, left dismisses them.</string>
     <string name="setting_applist_preview">App-list preview style</string>

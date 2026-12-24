@@ -11,6 +11,7 @@ import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.agenda.AgendaSettings
 import dev.cleanroom.launcher.data.AppListPreview
 import dev.cleanroom.launcher.data.Density
+import dev.cleanroom.launcher.data.DotPosition
 import dev.cleanroom.launcher.data.GroupPreview
 import dev.cleanroom.launcher.data.SwipeDown
 import dev.cleanroom.launcher.data.TopContent
@@ -68,11 +69,11 @@ object SettingsPages {
                 offered.map { ctx.str(it.nameRes) }, offered.indexOfFirst { it.id == Themes.byId(s.themeId, BuildConfig.DEBUG).id }.coerceAtLeast(0),
                 keywords = listOf("colors", "dark", "light", "look"), optionNotes = offered.map { ctx.str(ThemeSettings.description(it.id)) },
                 optionArt = { i -> ThemeSettings.preview(ctx, offered[i]) }) { i -> ctx.store.update { it.copy(themeId = offered[i].id) } }
-            val colors = Accents.PALETTE
+            val colors = Accents.ALL
+            val pick = { i: Int -> ctx.store.update { it.copy(accentId = colors.getOrNull(i - 1)?.id ?: "") } }
             choice("accent", ctx.str(R.string.setting_accent), ctx.str(ThemeSettings.accentNote(s)),
                 listOf(ctx.str(R.string.accent_own)) + colors.map { ctx.str(ThemeSettings.accentName(it.id)) }, colors.indexOfFirst { it.id == s.accentId } + 1,
-                keywords = listOf("colors", "highlight"), optionNotes = ThemeSettings.accentNotes(ctx),
-                optionArt = { i -> ThemeSettings.swatch(ctx, colors.getOrNull(i - 1)) }) { i -> ctx.store.update { it.copy(accentId = colors.getOrNull(i - 1)?.id ?: "") } }
+                keywords = listOf("colors", "highlight", "swatch", "earth", "mono"), body = { p, choose -> ThemeSettings.accentGrid(ctx, p, choose) }, onChoose = pick)
         }
         section("size", ctx.str(R.string.sec_size)) {
             choice("size", ctx.str(R.string.setting_size), ctx.str(R.string.setting_size_note), sizeLabels.map { ctx.str(it) }, s.sizeStep,
@@ -93,16 +94,16 @@ object SettingsPages {
             choice("top_content", ctx.str(R.string.setting_top), null,
                 listOf(TopContent.NOTHING, TopContent.CLOCK, TopContent.CLOCK_AGENDA, TopContent.WIDGET).map { ctx.str(topLabel(it)) },
                 s.topContent.ordinal) { i -> ctx.chooseTopContent(TopContent.entries[i]) }
-            if (s.topContent == TopContent.WIDGET) {
-                val info = TopWidgets.info(ctx.activity, s.topWidgetId)
-                action("top_widget", ctx.str(R.string.setting_top_widget_pick),
+            if (s.topContent == TopContent.WIDGET || ctx.expanded("top_widget")) {
+                val info = if (s.topContent == TopContent.WIDGET) TopWidgets.info(ctx.activity, s.topWidgetId) else null
+                panel("top_widget", ctx.str(R.string.setting_top_widget_pick),
                     info?.let { ctx.str(R.string.setting_top_widget_change, it.loadLabel(ctx.activity.packageManager)) },
-                    if (info == null) ctx.str(R.string.setting_top_widget_unavailable) else null) { ctx.pickWidget() }
+                    if (info == null && s.topContent == TopContent.WIDGET) ctx.str(R.string.setting_top_widget_unavailable) else null) { ctx.widgetList(it) }
             }
-            action("top_height", ctx.str(R.string.setting_top_height),
+            panel("top_height", ctx.str(R.string.setting_top_height),
                 if (s.topHeightDp == dev.cleanroom.launcher.data.Settings.TOP_HEIGHT_AUTO) ctx.str(R.string.setting_top_height_auto) else ctx.str(R.string.setting_top_height_value, s.topHeightDp),
                 ctx.str(if (s.topContent == TopContent.NOTHING) R.string.setting_top_height_note else R.string.setting_top_height_note_long),
-                keywords = listOf("size")) { ctx.chooseTopHeight(ctx.store.current().topHeightDp) }
+                keywords = listOf("size")) { Panels.topHeight(ctx, it) }
         }
         section("gestures", ctx.str(R.string.sec_gestures)) {
             toggle("home_search", ctx.str(R.string.setting_home_search), ctx.str(R.string.setting_home_search_note), s.homeOpensSearch) { on ->
@@ -116,10 +117,10 @@ object SettingsPages {
         section("media", ctx.str(R.string.sec_media)) {
             val access = NotificationAccess.isGranted(ctx.activity)
             toggle("media", ctx.str(R.string.setting_media), ctx.str(if (access) R.string.setting_media_note else R.string.setting_media_needs_access),
-                s.mediaOnHome && access, keywords = listOf("music", "player", "playing")) { on ->
+                s.mediaOnHome && access, keywords = listOf("music", "player", "playing"), panel = { Panels.notificationAccess(ctx, it, forMedia = true) }) { on ->
                 if (!on) { ctx.store.update { it.copy(mediaOnHome = false) }; true }
                 else if (NotificationAccess.isGranted(ctx.activity)) { ctx.store.update { it.copy(mediaOnHome = true) }; ctx.render(); true }
-                else { ctx.store.update { it.copy(mediaOnHome = true) }; ctx.explainNotificationAccess(forMedia = true); false } // on once access is granted
+                else { ctx.store.update { it.copy(mediaOnHome = true) }; ctx.expand("media"); false } // on once access is granted
             }
         }
     }) { ctx ->
@@ -171,6 +172,12 @@ object SettingsPages {
             ctx.str(if (s.mostUsedFirst) R.string.setting_order_used else R.string.setting_order_alpha))
     }
 
+    private fun dotPositionLabel(p: DotPosition) = when (p) {
+        DotPosition.RIGHT -> R.string.setting_dot_position_right
+        DotPosition.LEFT -> R.string.setting_dot_position_left
+        DotPosition.STRIP -> R.string.setting_dot_position_strip
+    }
+
     // == CATEGORY DOT ==
     private fun dot() = Page(SettingsCategory.DOT, { ctx ->
         val s = ctx.settings
@@ -178,8 +185,10 @@ object SettingsPages {
             toggle("dot_show", ctx.str(R.string.setting_dot_show), ctx.str(R.string.setting_dot_show_note), s.dotShown) { on ->
                 ctx.store.update { it.copy(dotShown = on) }; true
             }
-            toggle("dot_with_strip", ctx.str(R.string.setting_dot_with_strip), ctx.str(R.string.setting_dot_with_strip_note), s.dotWithStrip,
-                keywords = listOf("strip")) { on -> ctx.store.update { it.copy(dotWithStrip = on) }; true }
+            choice("dot_position", ctx.str(R.string.setting_dot_position), if (s.dotPosition == DotPosition.STRIP) ctx.str(R.string.setting_dot_position_strip_note) else null,
+                DotPosition.entries.map { ctx.str(dotPositionLabel(it)) }, s.dotPosition.ordinal, keywords = listOf("corner", "side", "strip")) { i ->
+                ctx.store.update { it.copy(dotPosition = DotPosition.entries[i]) }
+            }
         }
         section("icon", ctx.str(R.string.sec_dot_icon)) {
             val app = ctx.activity.application as LauncherApp
@@ -193,22 +202,24 @@ object SettingsPages {
             action("dot_gestures", ctx.str(R.string.setting_dot_gestures), null,
                 ctx.str(if (s.dotShown) R.string.setting_dot_gestures_note else R.string.setting_dot_gestures_off), enabled = s.dotShown) {
                 ctx.activity.startActivity(Intent(ctx.activity, HomeActivity::class.java).putExtra(Intents.EXTRA_OPEN_DOT_MENU, true))
-                ctx.activity.finish()
+                ctx.activity.finishAndRemoveTask()
             }
         }
     }) { ctx ->
         val s = ctx.settings
-        ctx.str(if (!s.dotShown) R.string.sum_dot_off else if (s.dotWithStrip) R.string.sum_dot_with_strip else R.string.sum_dot_on)
+        ctx.str(if (!s.dotShown) R.string.sum_dot_off else when (s.dotPosition) {
+            DotPosition.RIGHT -> R.string.sum_dot_on; DotPosition.LEFT -> R.string.sum_dot_left; DotPosition.STRIP -> R.string.sum_dot_with_strip
+        })
     }
 
     // == CATEGORY NOTIFICATIONS ==
     private fun notifications() = Page(SettingsCategory.NOTIFICATIONS, { ctx ->
         val s = ctx.settings
         section("access", ctx.str(R.string.sec_notif_access)) {
-            toggle("notif", ctx.str(R.string.setting_notif), ctx.str(R.string.setting_notif_note), s.notificationsOn) { on ->
+            toggle("notif", ctx.str(R.string.setting_notif), ctx.str(R.string.setting_notif_note), s.notificationsOn, panel = { Panels.notificationAccess(ctx, it, forMedia = false) }) { on ->
                 if (!on) { ctx.store.update { it.copy(notificationsOn = false) }; true }
                 else if (NotificationAccess.isGranted(ctx.activity)) { ctx.store.update { it.copy(notificationsOn = true) }; true } // checked now, no dialog
-                else { ctx.explainNotificationAccess(); false } // the switch stays off until access is really granted (06 §1.3)
+                else { ctx.expand("notif"); false } // the switch stays off until access is really granted (06 §1.3)
             }
             if (s.notificationsOn && (ctx.activity.application as LauncherApp).notifications.broken.value) {
                 action("notif_broken", ctx.str(R.string.setting_notif_broken), null, null) { NotificationAccess.openAccessScreen(ctx.activity, checkListener = true) }
