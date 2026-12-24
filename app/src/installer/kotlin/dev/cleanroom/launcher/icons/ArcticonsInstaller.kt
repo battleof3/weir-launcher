@@ -203,8 +203,11 @@ class ArcticonsInstaller(private val app: LauncherApp) : PackInstaller {
     override fun storeSigned(pkg: String): Boolean { val c = certs(info(pkg, certFlags)); return c.isNotEmpty() && c.none { it in Pins.accepted } }
 
     private fun updateFor(v: Variant, version: String): Boolean {
+        // The listing speaks only for the variants it is asked about: a test pack in a debug build that reads the real release has no
+        // update there (QA r21 p3), nor has Arcticons in the stand-in's listing.
+        if (variants().none { it.pkg == v.pkg }) return false
         val pi = info(v.pkg) ?: return false
-        return updatable(v.pkg) && ReleaseRules.compareVersions(version, pi.versionName ?: "0") > 0
+        return ReleaseRules.isNewer(version, pi.versionName) && updatable(v.pkg)
     }
 
     override fun updateFor(v: Variant): ReleaseAsset? {

@@ -21,6 +21,8 @@
     <string name="setting_check_updates">Check for icon pack updates</string>
     <string name="setting_check_updates_note">Once a week, on Wi-Fi or another unmetered network, for Arcticons installed here</string>
 
+    <string name="sum_appearance_pack">%1$s · Icons: %2$s</string>
+
     <!-- The Icons screen -->
     <string name="icons_title">Icons</string>
     <string name="icons_sec_choose">Icon pack</string>
@@ -57,6 +59,7 @@
     <string name="icons_suits">Suits this theme</string>
     <string name="icons_installed">Installed</string>
     <string name="icons_installed_version">Installed · version %1$s</string>
+    <string name="icons_version">Version %1$s</string>
     <string name="icons_turned_off">Installed, but turned off in the system settings</string>
     <string name="icons_app_info">App info</string>
     <string name="icons_not_installed">Not installed</string>
@@ -79,6 +82,8 @@
     <string name="icons_waiting">%1$s is waiting for you to confirm the install.</string>
     <string name="icons_not_offered">Not offered: this release has no file for it that can pass the safety check.</string>
     <string name="icons_safety_failed">The file failed a safety check and was deleted. Nothing was installed.</string>
+    <string name="icons_last_safety">The last download failed a safety check and was deleted.</string>
+    <string name="icons_last_failed">The last install did not finish.</string>
     <string name="icons_install_failed">The install did not finish. Nothing was changed.</string>
     <string name="icons_install_declined">The install was canceled.</string>
     <string name="icons_canceled">Download canceled. The partial file was deleted.</string>

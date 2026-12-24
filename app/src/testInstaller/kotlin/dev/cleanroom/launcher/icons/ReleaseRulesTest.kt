@@ -48,10 +48,20 @@ class ReleaseRulesTest {
     }
 
     @Test fun versions() {
-        assertTrue(ReleaseRules.compareVersions("15.4.10", "15.4.7") > 0)
-        assertTrue(ReleaseRules.compareVersions("15.0.1", "15.0.0") > 0)
-        assertEquals(0, ReleaseRules.compareVersions("15.0", "15.0.0"))
-        assertTrue(ReleaseRules.compareVersions("15.0.0", "15.0.1") < 0)
+        assertTrue(ReleaseRules.isNewer("15.4.10", "15.4.7"))
+        assertTrue(ReleaseRules.isNewer("15.0.1", "15.0.0"))
+        assertTrue(ReleaseRules.isNewer("16", "15.9.9"))
+        assertTrue(ReleaseRules.isNewer("15.0.0.1", "15"))
+        // The same version, also when it is written with fewer parts or leading zeros, and an older one: no offer.
+        assertFalse(ReleaseRules.isNewer("16.0.0", "16.0.0"))
+        assertFalse(ReleaseRules.isNewer("15.0", "15.0.0"))
+        assertFalse(ReleaseRules.isNewer("15.0.0", "15"))
+        assertFalse(ReleaseRules.isNewer("15.04", "15.4"))
+        assertFalse(ReleaseRules.isNewer("15.0.0", "15.0.1"))
+        // Anything but numbers and dots, on either side: no offer (answer 011 §7).
+        for ((r, i) in listOf("v16.0.0" to "15.0.0", "16.0.0" to "15.0.0-beta", "16.0.0" to "", "16.0.0-rc1" to "15", "16..0" to "15", "16." to "15"))
+            assertFalse("$r over $i", ReleaseRules.isNewer(r, i))
+        assertFalse(ReleaseRules.isNewer("16.0.0", null))
     }
 
     @Test fun weeklyCheck() {

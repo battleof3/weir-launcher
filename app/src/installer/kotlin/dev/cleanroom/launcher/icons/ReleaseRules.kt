@@ -67,16 +67,20 @@ object ReleaseRules {
         return (m.groupValues[1].toLongOrNull() ?: return null) to (if (m.groupValues[3] == "*") -1L else m.groupValues[3].toLongOrNull() ?: return null)
     }
 
-    /** Dotted version comparison ("15.4.10" > "15.4.7"); non-numeric parts compare as text. */
-    fun compareVersions(a: String, b: String): Int {
-        val pa = a.trim().removePrefix("v").split('.', '-', '_'); val pb = b.trim().removePrefix("v").split('.', '-', '_')
-        for (i in 0 until maxOf(pa.size, pb.size)) {
-            val x = pa.getOrNull(i) ?: "0"; val y = pb.getOrNull(i) ?: "0"
-            val xi = x.toLongOrNull(); val yi = y.toLongOrNull()
-            val c = if (xi != null && yi != null) xi.compareTo(yi) else x.compareTo(y)
-            if (c != 0) return c
+    private val NUMBERS = Regex("^[0-9]+(\\.[0-9]+)*$")
+
+    /**
+     * Answer 011 §7: whether [release] is strictly newer than the [installed] versionName. Both are split on dots and compared as
+     * numbers, left to right, a missing part counting as 0. If either is not made only of numbers and dots, there is no update.
+     */
+    fun isNewer(release: String, installed: String?): Boolean {
+        if (installed == null || !NUMBERS.matches(release) || !NUMBERS.matches(installed)) return false
+        val a = release.split('.').map { java.math.BigInteger(it) }; val b = installed.split('.').map { java.math.BigInteger(it) }
+        for (i in 0 until maxOf(a.size, b.size)) {
+            val c = (a.getOrNull(i) ?: java.math.BigInteger.ZERO).compareTo(b.getOrNull(i) ?: java.math.BigInteger.ZERO)
+            if (c != 0) return c > 0
         }
-        return 0
+        return false
     }
 
     /** D4: free storage needed for a download of [size] bytes: the file, the installer's copy and the installed app, plus a margin. */

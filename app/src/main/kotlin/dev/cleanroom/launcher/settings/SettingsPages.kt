@@ -81,7 +81,9 @@ object SettingsPages {
         dev.cleanroom.launcher.icons.IconSettingsRows.appearance(this, ctx) // task 010: Icons, Icon color, uncovered apps, updates
     }) { ctx ->
         val s = ctx.settings
-        ctx.str(R.string.sum_appearance, ctx.str(Themes.byId(s.themeId, BuildConfig.DEBUG).nameRes), ctx.str(sizeLabel(s.sizeStep)))
+        val base = ctx.str(R.string.sum_appearance, ctx.str(Themes.byId(s.themeId, BuildConfig.DEBUG).nameRes), ctx.str(sizeLabel(s.sizeStep)))
+        // Answer 011 §8: the chosen icon pack after the theme and size; nothing with System icons.
+        dev.cleanroom.launcher.icons.IconSettingsRows.packInUse(ctx)?.let { ctx.str(R.string.sum_appearance_pack, base, it) } ?: base
     }
 
     // == CATEGORY HOME ==

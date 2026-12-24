@@ -46,6 +46,12 @@ object IconSettingsRows {
         return if (app.packInstaller?.anyUpdateKnown() == true) ctx.str(R.string.setting_icons_update, label) else label
     }
 
+    /** The label of the pack whose icons are shown; null with System icons, also while the chosen pack is not available. */
+    fun packInUse(ctx: SettingsContext): String? {
+        val packs = (ctx.activity.application as LauncherApp).iconPacks
+        return packs.chosen.takeIf { it.isNotEmpty() && !packs.unavailable.value }?.let { packs.label(it) }
+    }
+
     /** D6/T23: About lists the network uses with their hosts, and credits Arcticons with a link. */
     fun about(b: PageBuilder, ctx: SettingsContext) {
         val installer = BuildConfig.INSTALLER

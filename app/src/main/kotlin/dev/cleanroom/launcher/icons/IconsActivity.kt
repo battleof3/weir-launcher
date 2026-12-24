@@ -292,6 +292,7 @@ class IconsActivity : ComponentActivity() {
         val asset = listing?.assets?.get(v.key)
         val parts = ArrayList<String>()
         if (asset != null) parts += Formatter.formatShortFileSize(this, asset.size)
+        if (asset != null && !installed) parts += getString(R.string.icons_version, listing.version) // which one a download would bring (QA r21 p4)
         val off = installed && !IconPacks.isEnabled(this, v.pkg)
         val storeSigned = installed && ins?.storeSigned(v.pkg) == true
         val update = if (installed && ins != null && !storeSigned) ins.updateFor(v) else null
@@ -304,6 +305,7 @@ class IconsActivity : ComponentActivity() {
         }
         box.addView(text(t.type.captionSp, if (update != null) t.colors.accent else t.colors.textSecondary, parts.joinToString(" · ")),
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6f) })
+        lastFailure?.takeIf { it.first == v.key }?.let { f -> box.addView(text(t.type.secondarySp, t.colors.textPrimary, getString(f.second))) }
         if (ins != null && listing != null && asset == null && !installed) // D3 item 2: never offered without a digest to check
             box.addView(text(t.type.secondarySp, t.colors.textPrimary, getString(R.string.icons_not_offered)))
         val job = ins?.job?.value
@@ -379,7 +381,15 @@ class IconsActivity : ComponentActivity() {
         render()
     }
 
+    /** QA r21 p4: the message goes after 10 s; until the next attempt the variant's card says that its last one failed (key, text). */
+    private var lastFailure: Pair<String, Int>? = null
+
     private fun onEvent(e: InstallEvent) {
+        lastFailure = when (e) {
+            is InstallEvent.SafetyFailed -> e.key to R.string.icons_last_safety
+            is InstallEvent.Failed -> e.key to R.string.icons_last_failed
+            else -> null
+        }
         when (e) {
             is InstallEvent.SafetyFailed -> showBar(getString(R.string.icons_safety_failed), getString(R.string.icons_try_again)) { retry(e.key) }
             is InstallEvent.Failed -> showBar(getString(R.string.icons_install_failed), getString(R.string.icons_try_again)) { retry(e.key) }
@@ -407,7 +417,7 @@ class IconsActivity : ComponentActivity() {
     private fun begin(v: Variant) {
         val ins = installer ?: return
         when (ins.listing.value) {
-            is ListingState.Ready -> ins.start(v)
+            is ListingState.Ready -> { lastFailure = null; ins.start(v) }
             is ListingState.Failed -> Unit // the screen says so, with "Try again"
             else -> { pending = v; pendingConfirmed = true }
         }
@@ -417,7 +427,7 @@ class IconsActivity : ComponentActivity() {
         val v = pending ?: return
         val ins = installer ?: return
         when (ins.listing.value) {
-            is ListingState.Ready -> { pending = null; if (pendingConfirmed) ins.start(v) else startFlow(v) }
+            is ListingState.Ready -> { pending = null; if (pendingConfirmed) { lastFailure = null; ins.start(v) } else startFlow(v) }
             is ListingState.Failed -> pending = null
             else -> Unit
         }
