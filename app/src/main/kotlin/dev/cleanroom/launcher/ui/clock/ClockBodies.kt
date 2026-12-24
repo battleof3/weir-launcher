@@ -182,7 +182,7 @@ class BigClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(c, 
             flip = it
             clickable(it) { v -> act.openClock(v) }
             head.addView(it, 0, LinearLayout.LayoutParams(-1, -2))
-            head.clipChildren = false; col.clipChildren = false // the cards' shadows reach beside them
+            head.clipChildren = false; col.clipChildren = false; col.clipToPadding = false // the cards' shadows reach beside them
             time.visibility = View.GONE
         }
         f.applyTheme(t)
