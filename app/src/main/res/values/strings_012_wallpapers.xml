@@ -9,7 +9,6 @@
     <string name="wallpaper_count_blocked">Your device does not allow changing the wallpaper</string>
     <string name="wallpaper_intro">Choose a wallpaper to see where it can go. Nothing changes until you confirm.</string>
     <string name="wallpaper_not_allowed">Your device does not allow changing the wallpaper. These are previews only.</string>
-    <string name="wallpaper_preview">%1$s wallpaper</string>
     <string name="wallpaper_selected">Selected</string>
     <string name="wallpaper_where">Where should %1$s go?</string>
     <string name="wallpaper_where_note">You are asked to confirm next.</string>

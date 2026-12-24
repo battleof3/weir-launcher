@@ -121,20 +121,25 @@ class WallpaperActivity : ComponentActivity() {
 
     private fun dp(v: Float) = (v * resources.displayMetrics.density).toInt()
 
-    /** The theme chosen now, as its Home would look over [w] (Wallpaper tint takes its colors from that wallpaper). */
+    /**
+     * The theme chosen now, as its Home would look over [w], in the variant [w] is meant for (014 C1; of the pair Daylight and
+     * Night the one of that variant). Wallpaper tint takes its colors from that wallpaper.
+     */
     private fun themeFor(w: Wallpaper): Theme {
         val s = app.settings.current()
-        val spec = Themes.byId(s.themeId, BuildConfig.DEBUG)
+        val chosen = Themes.byId(s.themeId, BuildConfig.DEBUG)
+        val spec = if (chosen.only == null) chosen else if (w.dark) Themes.NIGHT else Themes.DAYLIGHT
         val tone = w.tone
-        if (!spec.usesWallpaper || tone == null) return app.themes.preview(spec, s.accentId)
+        if (!spec.usesWallpaper || tone == null) return app.themes.variant(spec, w.dark, s.accentId)
         val primary = android.graphics.Color.rgb(tone.r.toInt(), tone.g.toInt(), tone.b.toInt()) // theme-ok: the wallpaper's own color, not a choice made here
-        return spec.resolve(true, WallpaperTones(primary, null, null, false))
+        return spec.resolve(w.dark, WallpaperTones(primary, null, null, false))
     }
 
     private fun rebuild() {
         val s = app.settings.current()
         themeId = s.themeId
-        val list = Wallpapers.of(Themes.byId(s.themeId, BuildConfig.DEBUG).id)
+        val darkShown = app.themes.shown(s).dark
+        val list = Wallpapers.shownFirst(Themes.byId(s.themeId, BuildConfig.DEBUG).id, darkShown)
         if (list.isEmpty()) { finish(); return } // Default has none (A3)
         val y = if (restoreY > 0) restoreY else scroll.scrollY
         restoreY = 0
@@ -161,11 +166,16 @@ class WallpaperActivity : ComponentActivity() {
         val locale = resources.configuration.locales[0]
         val date = SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "EEEMMMd"), locale).format(Date())
         val dotLeft = when (s.dotPosition) { DotPosition.LEFT -> true; DotPosition.RIGHT -> false; DotPosition.STRIP -> null }
+        var group: Boolean? = null
         for (w in list) {
+            if (group != w.dark) {
+                group = w.dark
+                content.addView(views.sectionHeader(getString(if (w.dark) R.string.wallpaper_group_dark else R.string.wallpaper_group_light)))
+            }
             val name = getString(w.nameRes)
             val view = WallpaperPreviewView(this, themeFor(w), w, ratio, getString(R.string.theme_preview_label), getString(R.string.theme_preview_line),
                 date, dotLeft, s.stripLeft, getString(R.string.wallpaper_selected))
-            view.contentDescription = getString(R.string.wallpaper_preview, name)
+            view.contentDescription = getString(if (w.dark) R.string.wallpaper_preview_dark else R.string.wallpaper_preview_light, name)
             view.isSelected = w.id == picked
             view.setOnClickListener { pick(w) }
             previews[w.id] = view

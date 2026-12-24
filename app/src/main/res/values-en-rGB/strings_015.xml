@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setting_note_color">Note colour</string>
+    <string name="note_random_note">Each app has a colour of its own</string>
+</resources>

@@ -12,7 +12,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 /**
  * Task 012 A1: one wallpaper's preview at the screen's shape ([ratio] = height / width) with the theme's Home drawn small on
  * top: time, date, four favorite rows, the strip and the dot button. The wallpaper is never mirrored; the small Home follows
- * the layout direction as Home does ([dotLeft] is a screen edge and does not).
+ * the layout direction as Home does (the strip's and the dot button's sides are screen edges and do not).
  */
 class WallpaperPreviewView(
     context: Context, private val t: Theme, wallpaper: Wallpaper, private val ratio: Float, private val label: String, private val line: String,
@@ -127,14 +127,14 @@ class WallpaperPreviewView(
             y += 62f
         }
         // The strip on its side of the screen.
-        val side = if (stripLeft != rtl) 16f else FRAME_W - 16f
+        val side = if (stripLeft) 16f else FRAME_W - 16f // screen edges, as on Home
         paint.textAlign = Paint.Align.CENTER
         paint.typeface = ThemeKit.typeface(context, t.type.medium); paint.textSize = 12f * u
         paint.color = col.stripText; paint.setShadowLayer(3f * u, 0f, u, col.homeShadowLabel)
         for ((n, letter) in ('A'..'Z').withIndex()) if (n % 2 == 0) c.drawText(letter.toString(), side * u, (tall - 520f + n * 17f) * u, paint)
         paint.clearShadowLayer(); paint.textAlign = Paint.Align.LEFT
         // The dot button in its bottom corner (null: it follows the strip).
-        val left = dotLeft ?: (stripLeft != rtl)
+        val left = dotLeft ?: stripLeft
         val dx = (if (left) 56f else FRAME_W - 56f) * u
         val dy = (tall - 74f) * u
         val dr = 28f * u

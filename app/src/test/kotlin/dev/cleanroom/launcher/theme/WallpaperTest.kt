@@ -15,14 +15,58 @@ class WallpaperTest {
 
     @Test fun listPerThemeInTheGivenOrder() {
         fun ids(t: String) = Wallpapers.of(t).map { it.id }
-        assertEquals(listOf("sand", "mist", "sage"), ids(Themes.DAYLIGHT_ID))
-        assertEquals(listOf("ember", "dusk", "pine"), ids(Themes.NIGHT_ID))
-        assertEquals(listOf("black"), ids(Themes.PURE_BLACK_ID))
-        assertEquals(listOf("teal", "indigo", "rose"), ids(Themes.WALLPAPER_TINT_ID))
-        assertEquals(listOf("paper"), ids(Themes.PAPER_ID))
-        assertEquals(listOf("glass"), ids(Themes.GLASS_ID))
+        val pair = listOf("sand", "mist", "sage", "ember", "dusk", "pine")
+        assertEquals(pair, ids(Themes.DAYLIGHT_ID))
+        assertEquals(pair, ids(Themes.NIGHT_ID))
+        assertEquals(listOf("white", "black"), ids(Themes.PURE_BLACK_ID))
+        assertEquals(listOf("teal-light", "indigo-light", "rose-light", "teal", "indigo", "rose"), ids(Themes.WALLPAPER_TINT_ID))
+        assertEquals(listOf("paper", "paper-dark"), ids(Themes.PAPER_ID))
+        assertEquals(listOf("glass-light", "glass"), ids(Themes.GLASS_ID))
         assertTrue(ids(Themes.DEFAULT_ID).isEmpty())
         assertTrue(ids(Themes.TEST_ID).isEmpty())
+    }
+
+    /** Task 014 C1: half light, half dark, the light ones first; the screen puts those of the variant shown first. */
+    @Test fun lightAndDarkVersionsAndTheShownOnesFirst() {
+        for (t in Themes.ALL.map { it.id }) {
+            val all = Wallpapers.of(t)
+            if (all.isEmpty()) continue
+            val half = all.size / 2
+            assertEquals(List(half) { false } + List(half) { true }, all.map { it.dark })
+            assertEquals(all, Wallpapers.shownFirst(t, false))
+            assertEquals(all.drop(half) + all.take(half), Wallpapers.shownFirst(t, true))
+        }
+    }
+
+    /** Task 014 C2: the light landscapes have the dark ones' shapes; Glass, light, has the same too. */
+    @Test fun lightVersionsKeepTheShapes() {
+        fun shapes(w: Wallpaper) = w.layers.map {
+            when (it) {
+                is Layer.Shape -> it.oval.toString()
+                is Layer.Ring -> "${it.cx},${it.cy},${it.outer}"
+                is Layer.RadialDisc -> it.circle.toString()
+                is Layer.LinearDisc -> it.circle.toString()
+                else -> it.javaClass.simpleName
+            }
+        }
+        for (t in listOf(Themes.WALLPAPER_TINT_ID, Themes.GLASS_ID, Themes.PAPER_ID)) {
+            val (light, dark) = Wallpapers.of(t).partition { !it.dark }
+            for ((l, d) in light.zip(dark)) assertEquals(l.id, shapes(d), shapes(l))
+        }
+    }
+
+    @Test fun newWallpapersColorsAreTheGivenOnes() {
+        fun of(t: String, id: String) = Wallpapers.of(t).first { it.id == id }
+        assertColor(0xffffff, (of(Themes.PURE_BLACK_ID, "white").layers.single() as Layer.Fill).color)
+        val indigo = of(Themes.WALLPAPER_TINT_ID, "indigo-light")
+        val sky = indigo.layers.first() as Layer.FrameGradient
+        assertEquals(listOf(Rgba.hsl(235f, 0.52f, 0.84f), Rgba.hsl(235f, 0.50f, 0.89f), Rgba.hsl(235f, 0.44f, 0.93f)), sky.stops.map { it.color })
+        assertEquals(Rgba.hsl((235f + 215f) % 360f, 0.48f, 0.78f), (indigo.layers.last() as Layer.Shape).color)
+        val dots = of(Themes.PAPER_ID, "paper-dark").layers[1] as Layer.Dots
+        assertEquals(Rgba.hex(0xf3f0e7, 0.13f), dots.color)
+        val glass = of(Themes.GLASS_ID, "glass-light")
+        assertEquals(0.5f, (glass.layers[1] as Layer.RadialDisc).stops.first().color.a, 1e-6f)
+        assertEquals(0.8f, (glass.layers.last() as Layer.Shape).color.a, 1e-6f)
     }
 
     @Test fun coverTakesTheLargerFactorAndCenters() {
@@ -78,7 +122,7 @@ class WallpaperTest {
     }
 
     @Test fun tintUsesTheOppositeHueForTheSun() {
-        val teal = Wallpapers.of(Themes.WALLPAPER_TINT_ID)[0]
+        val teal = Wallpapers.of(Themes.WALLPAPER_TINT_ID).first { it.id == "teal" }
         val last = teal.layers.last() as Layer.Shape
         assertEquals(Rgba.hsl((178f + 215f) % 360f, 0.36f, 0.21f), last.color)
     }
@@ -91,10 +135,11 @@ class WallpaperTest {
             }
             return all
         }
-        assertTrue(pixels(Wallpapers.of(Themes.PURE_BLACK_ID)[0], 39, 84).all { it == 0xFF000000.toInt() })
+        assertTrue(pixels(Wallpapers.of(Themes.PURE_BLACK_ID)[0], 39, 84).all { it == 0xFFFFFFFF.toInt() })
+        assertTrue(pixels(Wallpapers.of(Themes.PURE_BLACK_ID)[1], 39, 84).all { it == 0xFF000000.toInt() })
         val paper = pixels(Wallpapers.of(Themes.PAPER_ID)[0], 390, 844)
         assertEquals(0xFFF3F0E7.toInt(), paper[0])
-        val glass = pixels(Wallpapers.of(Themes.GLASS_ID)[0], 390, 844)
+        val glass = pixels(Wallpapers.of(Themes.GLASS_ID)[1], 390, 844)
         assertTrue(glass.all { it ushr 24 == 0xFF })
     }
 

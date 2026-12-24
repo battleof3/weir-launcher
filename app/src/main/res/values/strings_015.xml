@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Task 014 C: light and dark matching wallpapers. -->
+    <string name="wallpaper_group_light">Light</string>
+    <string name="wallpaper_group_dark">Dark</string>
+    <string name="wallpaper_white">White</string>
+    <string name="wallpaper_preview_light">%1$s wallpaper, light</string>
+    <string name="wallpaper_preview_dark">%1$s wallpaper, dark</string>
+
+    <!-- Task 015 B and D2: the plate settings. -->
+    <string name="setting_plate">Icon plate</string>
+    <string name="setting_plate_note">Plates are drawn behind line icons, sticky notes behind every icon.</string>
+    <string name="setting_plate_shape">Icon plate shape</string>
+    <string name="setting_plate_shape_off">Unavailable: no plate is in use.</string>
+    <string name="setting_note_color">Note color</string>
+    <string name="plate_own">The theme\'s own</string>
+    <string name="plate_own_named">The theme\'s own (%1$s)</string>
+    <string name="plate_none">None</string>
+    <string name="plate_disc">Disc</string>
+    <string name="plate_outline">Outline</string>
+    <string name="plate_frosted">Frosted</string>
+    <string name="plate_note">Sticky note</string>
+    <string name="shape_circle">Circle</string>
+    <string name="shape_squircle">Squircle</string>
+    <string name="shape_square">Square</string>
+    <string name="shape_hexagon">Hexagon</string>
+    <string name="note_paper">Paper</string>
+    <string name="note_yellow">Yellow</string>
+    <string name="note_mixed">Mixed</string>
+    <string name="note_patterned">Patterned</string>
+    <string name="note_random">Random</string>
+    <string name="note_shuffle">Shuffle</string>
+    <string name="note_patterned_note">Yellow, pink, blue and green in turn</string>
+    <string name="note_random_note">Each app has a color of its own</string>
+    <string name="note_mixed_patterned">Mixed, patterned</string>
+    <string name="note_mixed_random">Mixed, random</string>
+    <string name="note_mixed_group">Mixed notes</string>
+</resources>
