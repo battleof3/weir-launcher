@@ -97,7 +97,8 @@ class SettingsActivity : ComponentActivity() {
         render()
     }
 
-    private val backCallback = object : OnBackPressedCallback(false) {
+    /** Always on: also on the first screen, where Back must remove the task from the recent apps (task 012 D). */
+    private val backCallback = object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() { goBack() }
     }
 
@@ -262,7 +263,6 @@ class SettingsActivity : ComponentActivity() {
             listBox = null; shownCategory = null // built again in the new look
         }
         val c = category
-        backCallback.isEnabled = c != null || query.isNotEmpty()
         if (c == null) renderFirst() else syncCategory(c)
     }
 
@@ -272,7 +272,7 @@ class SettingsActivity : ComponentActivity() {
             content.removeAllViews()
             shownCategory = null; slots.clear(); sectionViews.clear()
             content.addView(views.titleBar(getString(R.string.settings_title)) { goUp() })
-            searchField = views.searchField(query) { q -> query = q; backCallback.isEnabled = true; fillFirstList() }
+            searchField = views.searchField(query) { q -> query = q; fillFirstList() }
             content.addView(searchField, views.searchFieldParams())
             listBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             content.addView(listBox, LinearLayout.LayoutParams(-1, -2))
@@ -284,7 +284,6 @@ class SettingsActivity : ComponentActivity() {
     /** The categories with their summaries, or the search results while the field has text. */
     private fun fillFirstList() {
         val box = listBox ?: return
-        backCallback.isEnabled = category != null || query.isNotEmpty()
         box.removeAllViews()
         val pages = SettingsPages.all
         if (query.isBlank()) {
