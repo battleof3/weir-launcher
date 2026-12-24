@@ -134,14 +134,23 @@ internal object CoolPainters {
     private const val SHADOW_SCALE = 0.25f
     private val shadows = object : LruCache<String, Bitmap>(8) {}
 
-    /** The blurred coverage of a rounded rectangle [w] by [h] px, with [pad] px around it, at [SHADOW_SCALE]. */
-    private fun shadowPicture(w: Int, h: Int, rad: Float, pad: Float, sigma: Float): Bitmap {
-        val key = "$w,$h,$rad,$sigma"
+    /**
+     * The blurred coverage of a rounded rectangle [w] by [h] px that lies [down] px below its panel, with [pad] px around it,
+     * at [SHADOW_SCALE].
+     */
+    private fun shadowPicture(w: Int, h: Int, rad: Float, pad: Float, sigma: Float, down: Float): Bitmap {
+        val key = "$w,$h,$rad,$sigma,$down"
         return shadows.get(key) ?: run {
             val k = SHADOW_SCALE
             val bmp = Bitmap.createBitmap(ceil((w + 2 * pad) * k).toInt(), ceil((h + 2 * pad) * k).toInt(), Bitmap.Config.ALPHA_8)
             val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Contrast.OPAQUE_BLACK; maskFilter = BlurMaskFilter(blurRadius(sigma * k), BlurMaskFilter.Blur.NORMAL) }
-            Canvas(bmp).drawRoundRect(pad * k, pad * k, (pad + w) * k, (pad + h) * k, rad * k, rad * k, p)
+            val canvas = Canvas(bmp)
+            canvas.drawRoundRect(pad * k, pad * k, (pad + w) * k, (pad + h) * k, rad * k, rad * k, p)
+            // The shadow is outside the panel only (the glass would show it): the panel, where it stands above its shadow, is
+            // taken out of the picture.
+            p.maskFilter = null
+            p.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
+            canvas.drawRoundRect(pad * k, (pad - down) * k, (pad + w) * k, (pad - down + h) * k, rad * k, rad * k, p)
             shadows.put(key, bmp)
             bmp
         }
@@ -182,7 +191,7 @@ internal object CoolPainters {
             roundPath(highlight, d, d, w - d, h - d, r - d)
             val below = Path(); roundPath(below, d, 2f * d, w - d, h, r - d)
             highlight.op(below, Path.Op.DIFFERENCE)
-            shadow = shadowPicture(w.roundToInt().coerceAtLeast(1), h.roundToInt().coerceAtLeast(1), r, pad, SHADOW_BLUR * d)
+            shadow = shadowPicture(w.roundToInt().coerceAtLeast(1), h.roundToInt().coerceAtLeast(1), r, pad, SHADOW_BLUR * d, SHADOW_DOWN * d)
         }
 
         private fun paints(alpha: Int) {
@@ -197,14 +206,9 @@ internal object CoolPainters {
             paints(alpha)
             c.save()
             c.translate(rect.left, rect.top)
-            // The shadow is outside the panel only: the glass would otherwise show it.
-            c.save()
-            c.clipOutRect(0f, r, w, h - r)
-            c.clipOutRect(r, 0f, w - r, h)
             shade.tone(look.shadow, alpha)
             dst.set(-pad, -pad + SHADOW_DOWN * d, w + pad, h + pad + SHADOW_DOWN * d)
             c.drawBitmap(shadow!!, null, dst, shade)
-            c.restore()
             c.drawRoundRect(-d / 2f, -d / 2f, w + d / 2f, h + d / 2f, r + d / 2f, r + d / 2f, outer)
             c.drawRoundRect(0f, 0f, w, h, r, r, tint)
             c.drawPath(half, gloss)
@@ -434,7 +438,8 @@ internal object CoolPainters {
         private var unit = 0f
         private val body = fill()
         private val shine = fill()
-        private val shadow = fill()
+        /** Not dithered: dithering left specks along the rim of the fully faded circle. */
+        private val shadow = Paint(Paint.ANTI_ALIAS_FLAG)
         private val rim = line(1f)
         private val r get() = l.aroundDp * unit
 
@@ -448,11 +453,12 @@ internal object CoolPainters {
             shine.shader = LinearGradient(0f, -r, 0f, -r / 2f, l.shine, l.shine and CLEAR, Shader.TileMode.CLAMP)
             // A disc's shadow with a blur of 6, as a radial fall: half the strength at the disc's edge.
             val sigma = 6f * d
-            val end = r + 2f * sigma
+            // Faded out two deviations past the edge, well inside the gradient's own end and the circle drawn.
+            val end = r + 2.5f * sigma
             val a = l.shadow ushr 24
             fun at(share: Float) = Contrast.withAlpha(l.shadow, (a * share).roundToInt())
-            shadow.shader = RadialGradient(0f, 5f * d, end, intArrayOf(at(0.98f), at(0.84f), at(0.5f), at(0.16f), at(0f)),
-                floatArrayOf(0f, (r - sigma) / end, r / end, (r + sigma) / end, 1f), Shader.TileMode.CLAMP)
+            shadow.shader = RadialGradient(0f, 5f * d, end, intArrayOf(at(0.98f), at(0.84f), at(0.5f), at(0.16f), at(0f), at(0f)),
+                floatArrayOf(0f, (r - sigma) / end, r / end, (r + sigma) / end, (r + 2f * sigma) / end, 1f), Shader.TileMode.CLAMP)
             rim.strokeWidth = d
         }
 
@@ -461,7 +467,7 @@ internal object CoolPainters {
             val r = r
             c.save()
             c.translate(cx, cy)
-            c.drawCircle(0f, 5f * d, r + 12f * d, shadow)
+            c.drawCircle(0f, 5f * d, r + 14f * d, shadow)
             rim.color = l.outer; c.drawCircle(0f, 0f, r + d / 2f, rim)
             c.drawCircle(0f, 0f, r, body)
             c.drawCircle(0f, 0f, r, shine)
