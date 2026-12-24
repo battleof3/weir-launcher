@@ -1867,6 +1867,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // QA r15 part 3: the sheet lies over the dot button (which is under it anyway), so its list uses the button's band too
         // instead of leaving that band as empty sheet above the navigation bar.
         override fun bottomInset(): Int = bars.bottom
+        override fun topInset(): Int = bars.top
+        override fun messageOverApps(res: Int) = android.widget.Toast.makeText(applicationContext, res, android.widget.Toast.LENGTH_LONG).show()
         override fun onSheetClosed() = applyModalA11y()
     }
 

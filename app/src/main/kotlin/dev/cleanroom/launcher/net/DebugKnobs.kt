@@ -65,6 +65,8 @@ object DebugKnobs {
             override fun onReceive(ctx: Context, i: Intent) {
                 // Task 007 test aid: `--es theme default|test` changes the theme setting as the settings screen does (live switching checks).
                 i.getStringExtra("theme")?.let { id -> (c.applicationContext as dev.cleanroom.launcher.LauncherApp).settings.update { it.copy(themeId = id) } }
+                // Task 012 test aid: `--es wallpapers 390x844` renders the matching wallpapers into files/wallpapers.
+                i.getStringExtra("wallpapers")?.let { dev.cleanroom.launcher.theme.WallpaperDump.run(c, it) }
                 // Task 008 test aid: `--el steps_fake N` stands in a step counter reading (the emulator image has no step sensor); -1 = the sensor.
                 if (i.hasExtra("steps_fake")) { val v = i.getLongExtra("steps_fake", -1L); dev.cleanroom.launcher.ui.clock.StepSource.fake = v; p.edit().putLong("steps_fake", v).commit() }
                 val e = p.edit()

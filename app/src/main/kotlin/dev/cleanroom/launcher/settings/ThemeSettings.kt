@@ -1,5 +1,6 @@
 package dev.cleanroom.launcher.settings
 
+import android.content.Intent
 import android.view.View
 import dev.cleanroom.launcher.BuildConfig
 import dev.cleanroom.launcher.LauncherApp
@@ -10,6 +11,9 @@ import dev.cleanroom.launcher.theme.Accents
 import dev.cleanroom.launcher.theme.ThemePreview
 import dev.cleanroom.launcher.theme.ThemeSpec
 import dev.cleanroom.launcher.theme.Themes
+import dev.cleanroom.launcher.theme.Wallpapers
+import dev.cleanroom.launcher.wallpaper.WallpaperActivity
+import dev.cleanroom.launcher.wallpaper.WallpaperSetter
 
 /** Task 008 A8: texts, previews and swatches of the Theme and Accent color rows (Appearance). */
 object ThemeSettings {
@@ -29,6 +33,17 @@ object ThemeSettings {
 
     /** The Theme row's note: the usual one, or for Wallpaper tint where its colors come from (A5). */
     fun note(s: Settings): Int = if (spec(s).id == Themes.WALLPAPER_TINT_ID) R.string.theme_desc_wallpaper_tint else R.string.setting_theme_note
+
+    /** Task 012 A1: "Matching wallpaper", for themes that have some (not Default). Opens its own screen. */
+    fun wallpaperRow(b: SectionBuilder, ctx: SettingsContext) {
+        val count = Wallpapers.of(spec(ctx.settings).id).size
+        if (count == 0) return
+        val summary = if (WallpaperSetter.supported(ctx.activity)) ctx.activity.resources.getQuantityString(R.plurals.wallpaper_count, count, count)
+            else ctx.str(R.string.wallpaper_count_blocked)
+        b.action("wallpaper", ctx.str(R.string.wallpaper_title), summary, null, keywords = listOf("background", "picture", "lock screen")) {
+            ctx.activity.startActivity(Intent(ctx.activity, WallpaperActivity::class.java))
+        }
+    }
 
     fun preview(ctx: SettingsContext, spec: ThemeSpec): View = ThemePreview(ctx.activity,
         themes(ctx).preview(spec, Accents.byId(ctx.settings.accentId)?.color), ctx.str(R.string.theme_preview_label), ctx.str(R.string.theme_preview_line))

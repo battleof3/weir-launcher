@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Task 012 A: matching wallpapers. -->
+    <string name="wallpaper_title">Matching wallpaper</string>
+    <plurals name="wallpaper_count">
+        <item quantity="one">%d to choose from</item>
+        <item quantity="other">%d to choose from</item>
+    </plurals>
+    <string name="wallpaper_count_blocked">Your device does not allow changing the wallpaper</string>
+    <string name="wallpaper_intro">Choose a wallpaper to see where it can go. Nothing changes until you confirm.</string>
+    <string name="wallpaper_not_allowed">Your device does not allow changing the wallpaper. These are previews only.</string>
+    <string name="wallpaper_preview">%1$s wallpaper</string>
+    <string name="wallpaper_selected">Selected</string>
+    <string name="wallpaper_where">Where should %1$s go?</string>
+    <string name="wallpaper_where_note">You are asked to confirm next.</string>
+    <string name="wallpaper_home">Home screen</string>
+    <string name="wallpaper_lock">Lock screen</string>
+    <string name="wallpaper_both">Both</string>
+    <string name="wallpaper_confirm_home">Set %1$s behind Home?</string>
+    <string name="wallpaper_confirm_lock">Set %1$s on the lock screen?</string>
+    <string name="wallpaper_confirm_both">Set %1$s on both screens?</string>
+    <string name="wallpaper_confirm_note">Your current wallpaper will be replaced. The launcher can\'t bring it back.</string>
+    <string name="wallpaper_set">Set wallpaper</string>
+    <string name="wallpaper_setting">Setting the wallpaper…</string>
+    <string name="wallpaper_done">Wallpaper set</string>
+    <string name="wallpaper_failed">The wallpaper couldn\'t be set</string>
+    <string name="wallpaper_sand">Sand</string>
+    <string name="wallpaper_mist">Mist</string>
+    <string name="wallpaper_sage">Sage</string>
+    <string name="wallpaper_ember">Ember</string>
+    <string name="wallpaper_dusk">Dusk</string>
+    <string name="wallpaper_pine">Pine</string>
+    <string name="wallpaper_black">Black</string>
+    <string name="wallpaper_teal">Teal</string>
+    <string name="wallpaper_indigo">Indigo</string>
+    <string name="wallpaper_rose">Rose</string>
+    <string name="wallpaper_paper">Paper</string>
+    <string name="wallpaper_glass">Glass</string>
+    <!-- Task 012 F: the agenda sheet. -->
+    <string name="agenda_handle">Drag handle</string>
+    <string name="agenda_open_day">Open the calendar at this day</string>
+    <string name="agenda_day_failed">That day couldn\'t be opened</string>
+</resources>

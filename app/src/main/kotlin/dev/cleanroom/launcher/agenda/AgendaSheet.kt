@@ -24,7 +24,7 @@ import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.theme.Theme
 import dev.cleanroom.launcher.theme.ThemeKit
 import dev.cleanroom.launcher.theme.ThemeManager
-import dev.cleanroom.launcher.theme.sheetBackground
+import dev.cleanroom.launcher.theme.agendaBackground
 import dev.cleanroom.launcher.ui.Motion
 import dev.cleanroom.launcher.ui.UiScale
 import dev.cleanroom.launcher.ui.dp
@@ -56,7 +56,10 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
 
     private var th: Theme = ThemeManager.current
     private val scrim = View(context).apply { setOnClickListener { close() } }
-    private val handle = View(context)
+    /** The pill at the top, in a taller area that is also the sheet's keyboard and screen-reader control. */
+    private val handle = FrameLayout(context)
+    private val pill = View(context)
+    private lateinit var titles: LinearLayout
     private val card = Card(context)
     private val title = TextView(context)
     private val range = TextView(context)
@@ -95,25 +98,33 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
     init {
         visibility = View.GONE
         isClickable = true; defaultFocusHighlightEnabled = false
+        isFocusable = false; scrim.isFocusable = false // clickable to take touches, not stops for the keyboard
         androidx.core.view.ViewCompat.setAccessibilityPaneTitle(this, context.getString(R.string.agenda_title))
         addView(scrim, LayoutParams(-1, -1))
 
         card.orientation = LinearLayout.VERTICAL
-        card.isClickable = true; card.defaultFocusHighlightEnabled = false // touches on the card never reach the scrim
-        // Drag handle.
-        card.addView(handle, LinearLayout.LayoutParams(dpi(36f), dpi(4f)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dpi(10f); bottomMargin = dpi(2f) })
+        card.isClickable = true; card.isFocusable = false; card.defaultFocusHighlightEnabled = false // touches on the card never reach the scrim
+        // Drag handle. A tap or Enter on it switches between the two heights, when the list is longer than the lower one.
+        handle.addView(pill, LayoutParams(dpi(36f), dpi(4f), Gravity.CENTER_HORIZONTAL).apply { topMargin = dpi(10f) })
+        handle.contentDescription = context.getString(R.string.agenda_handle)
+        handle.defaultFocusHighlightEnabled = false
+        handle.isFocusable = true
+        handle.setOnClickListener { if (card.expandable) card.settle(!card.expanded) }
+        card.addView(handle, LinearLayout.LayoutParams(-1, dpi(24f)))
 
         val header = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPaddingRelative(dpi(24f), dpi(8f), dpi(12f), dpi(8f))
+            setPaddingRelative(dpi(24f), 0, dpi(12f), 0)
+            minimumHeight = dpi(48f)
         }
-        val titles = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        title.apply { setText(R.string.agenda_title); textSize = 20f * UiScale.factor; maxLines = 1; textAlignment = View.TEXT_ALIGNMENT_VIEW_START }
-        range.apply { textSize = 13f * UiScale.factor; maxLines = 1; textAlignment = View.TEXT_ALIGNMENT_VIEW_START }
+        titles = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; isFocusable = true }
+        title.apply { setText(R.string.agenda_title); textSize = 18f * UiScale.factor; maxLines = 1; textAlignment = View.TEXT_ALIGNMENT_VIEW_START }
+        range.apply { textSize = 12f * UiScale.factor; maxLines = 1; textAlignment = View.TEXT_ALIGNMENT_VIEW_START }
         titles.addView(title, LinearLayout.LayoutParams(-1, -2)); titles.addView(range, LinearLayout.LayoutParams(-1, -2))
+        sizeActions(handle); sizeActions(titles)
         openCal.apply {
             setText(R.string.agenda_open_calendar); textSize = 14f * UiScale.factor
-            gravity = Gravity.CENTER; minHeight = sdpi(44f); setPaddingRelative(dpi(12f), 0, dpi(12f), 0)
+            gravity = Gravity.CENTER; minHeight = dpi(48f); setPaddingRelative(dpi(12f), 0, dpi(12f), 0)
             maxLines = 2
             isClickable = true
             setOnClickListener { host?.let { h -> AgendaActions.openCalendar(h, it) } }
@@ -133,12 +144,38 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
         applyTheme(th)
     }
 
+    /** Task 012 F: the sheet's two heights and closing, for those who don't drag. */
+    private fun sizeActions(v: View) {
+        androidx.core.view.ViewCompat.setAccessibilityDelegate(v, object : androidx.core.view.AccessibilityDelegateCompat() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: androidx.core.view.accessibility.AccessibilityNodeInfoCompat) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                if (card.expandable) {
+                    info.addAction(if (card.expanded) androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_COLLAPSE
+                        else androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_EXPAND)
+                    info.stateDescription = context.getString(if (card.expanded) R.string.section_expanded else R.string.section_collapsed)
+                }
+                info.addAction(androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_DISMISS)
+            }
+            override fun performAccessibilityAction(host: View, action: Int, args: android.os.Bundle?): Boolean {
+                when (action) {
+                    android.view.accessibility.AccessibilityNodeInfo.ACTION_EXPAND -> if (card.expandable) card.settle(true)
+                    android.view.accessibility.AccessibilityNodeInfo.ACTION_COLLAPSE -> card.settle(false)
+                    android.view.accessibility.AccessibilityNodeInfo.ACTION_DISMISS -> close()
+                    else -> return super.performAccessibilityAction(host, action, args)
+                }
+                return true
+            }
+        })
+    }
+
     /** Task 007 B: scrim, sheet, handle, header and (when open) the event rows follow the theme (live). */
     fun applyTheme(t: Theme) {
         th = t
         scrim.setBackgroundColor(t.colors.scrimAgenda)
-        card.background = t.sheetBackground(context)
-        handle.background = ThemeKit.rounded(t.colors.handle, dp(t.shapes.smallDp))
+        card.background = t.agendaBackground(context)
+        pill.background = ThemeKit.rounded(t.colors.handle, dp(t.shapes.smallDp))
+        handle.foreground = null
+        handle.background = ripple()
         title.setTextColor(t.colors.textPrimary); title.typeface = ThemeKit.typeface(context, t.type.body)
         range.setTextColor(t.colors.textSecondary); range.typeface = ThemeKit.typeface(context, t.type.body)
         openCal.setTextColor(t.colors.accent); openCal.typeface = ThemeKit.typeface(context, t.type.body); openCal.background = ripple()
@@ -179,9 +216,12 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
 
     private fun present(st: AgendaState) {
         render(st)
+        card.reset()
         applyInsets()
+        scroll.scrollTo(0, 0)
         card.translationY = 0f
         visibility = View.VISIBLE
+        holdFocus(true)
         host?.onSheetClosed() // Home re-applies which of its views are hidden from accessibility services
         if (!Motion.enabled(context)) { scrim.alpha = 1f; card.alpha = 1f; return }
         scrim.alpha = 0f; card.alpha = 0f
@@ -200,10 +240,30 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
         if (pending) { pending = false; removeCallbacks(loadingShow) }
         if (!isOpen) return
         scrim.animate().cancel(); card.animate().cancel()
+        holdFocus(false)
         if (!animate || !Motion.enabled(context)) { hide(); return }
         scrim.animate().alpha(0f).setDuration(Motion.EXIT).start()
         Motion.slideFadeOut(card, card.height * 0.5f) { hide() }
         host?.onSheetClosed()
+    }
+
+    /** The sheet is modal for the keyboard too: nothing behind it takes the focus while it is open; it starts on the handle. */
+    private val blocked = HashMap<View, Pair<Int, Int>>()
+    private fun holdFocus(hold: Boolean) {
+        val root = parent as? ViewGroup ?: return
+        if (!hold) {
+            for ((v, was) in blocked) { v.focusable = was.first; if (v is ViewGroup) v.descendantFocusability = was.second }
+            blocked.clear()
+            return
+        }
+        for (i in 0 until root.childCount) {
+            val v = root.getChildAt(i)
+            if (v === this || v in blocked) continue
+            blocked[v] = v.focusable to ((v as? ViewGroup)?.descendantFocusability ?: 0)
+            v.isFocusable = false // the dot button is a direct child
+            if (v is ViewGroup) v.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        }
+        if (!isInTouchMode) post { if (isOpen) handle.requestFocus() }
     }
 
     private fun hide() {
@@ -219,7 +279,8 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
         val h = host
         card.setPaddingRelative(0, 0, 0, (h?.bottomInset() ?: 0) + dpi(8f))
         val total = height.takeIf { it > 0 } ?: (parent as? View)?.height?.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
-        card.maxHeightPx = (total * 0.85f).toInt()
+        // Task 012 F: it opens at three fifths of the screen; dragged up it reaches to below the status bar.
+        card.setHeights(total * 3 / 5, total - (h?.topInset() ?: 0))
     }
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { super.onSizeChanged(w, h, ow, oh); if (isOpen) applyInsets() }
@@ -243,6 +304,26 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
         }
     }
 
+    private fun dayHeading(day: Long, now: Long) = TextView(context).apply {
+        tag = DAY_HEADER
+        text = AgendaFormat.dayLabel(context, day, now); textSize = 13f * UiScale.factor
+        setTextColor(th.colors.accent); typeface = ThemeKit.typeface(context, th.type.bold)
+        gravity = Gravity.BOTTOM or Gravity.START; textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+        minHeight = dpi(48f) // the touch target; the words sit low, close to their day's events
+        setPaddingRelative(dpi(24f), dpi(4f), dpi(24f), dpi(6f))
+        background = ripple(); isClickable = true; defaultFocusHighlightEnabled = false; isFocusable = true
+        setOnClickListener { v -> host?.let { h -> AgendaActions.openDay(h, day, v) } }
+        androidx.core.view.ViewCompat.setAccessibilityDelegate(this, object : androidx.core.view.AccessibilityDelegateCompat() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: androidx.core.view.accessibility.AccessibilityNodeInfoCompat) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = "android.widget.Button"
+                info.isHeading = true
+                info.addAction(androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                    android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, context.getString(R.string.agenda_open_day)))
+            }
+        })
+    }
+
     private fun note(text: String) = TextView(context).apply {
         this.text = text; textSize = 16f * UiScale.factor; setTextColor(th.colors.textSecondary); typeface = ThemeKit.typeface(context, th.type.body)
         setPaddingRelative(dpi(24f), dpi(16f), dpi(24f), dpi(24f)); textAlignment = View.TEXT_ALIGNMENT_VIEW_START
@@ -254,7 +335,7 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
         body.addView(TextView(context).apply {
             setText(if (blocked) R.string.agenda_open_app_info else R.string.agenda_allow)
             textSize = 16f * UiScale.factor; setTextColor(th.colors.accent); typeface = ThemeKit.typeface(context, th.type.body); gravity = Gravity.CENTER
-            minHeight = sdpi(48f); setPaddingRelative(dpi(24f), 0, dpi(24f), 0)
+            minHeight = maxOf(dpi(48f), sdpi(48f)); setPaddingRelative(dpi(24f), 0, dpi(24f), 0)
             background = ripple(); isClickable = true
             setOnClickListener {
                 val h = host ?: return@setOnClickListener
@@ -268,77 +349,140 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
 
     private fun renderEvents(events: List<AgendaEvent>) {
         val now = System.currentTimeMillis()
+        // One column as wide as the longest time, so that the titles line up.
+        val measure = TextView(context).apply { textSize = 13f * UiScale.factor; typeface = ThemeKit.typeface(context, th.type.body) }
+        val timeWidth = events.maxOf { kotlin.math.ceil(measure.paint.measureText(AgendaFormat.rowTime(context, it, now))).toInt() }
         var day = Long.MIN_VALUE
         for (e in events) {
             val d = AgendaFormat.listDay(e, now)
-            if (d != day) {
-                day = d
-                body.addView(TextView(context).apply {
-                    tag = DAY_HEADER
-                    text = AgendaFormat.dayLabel(context, d, now); textSize = 13f * UiScale.factor
-                    setTextColor(th.colors.accent); typeface = ThemeKit.typeface(context, th.type.bold)
-                    setPaddingRelative(dpi(24f), dpi(14f), dpi(24f), dpi(4f)); textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-                    androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
-                })
-            }
-            body.addView(eventRow(e, now))
+            if (d != day) { day = d; body.addView(dayHeading(d, now), LinearLayout.LayoutParams(-1, -2)) }
+            body.addView(eventRow(e, now, timeWidth))
         }
     }
 
-    private fun eventRow(e: AgendaEvent, now: Long): View {
+    /**
+     * Task 012 F: one line, the time (or the all-day mark) and the title. The row is exactly the 48 dp touch target (more only
+     * when large text needs it): rows never overlap, and the space around the line is what keeps the targets apart.
+     */
+    private fun eventRow(e: AgendaEvent, now: Long, timeWidth: Int): View {
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = sdpi(52f)
-            setPaddingRelative(dpi(24f), sdpi(8f), dpi(24f), sdpi(8f))
-            background = ripple(); isClickable = true
+            minimumHeight = dpi(48f)
+            setPaddingRelative(dpi(24f), dpi(2f), dpi(24f), dpi(2f))
+            background = ripple(); isClickable = true; isFocusable = true; defaultFocusHighlightEnabled = false
             setOnClickListener { v -> host?.let { h -> AgendaActions.openEvent(h, e, v) } }
         }
         row.addView(View(context).apply {
             background = ThemeKit.rounded(e.color, context.dp(th.shapes.smallDp)) // the calendar's own colour
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, LinearLayout.LayoutParams(dpi(4f), -1).apply { marginEnd = dpi(14f) })
-        val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        fun line(text: String, size: Float, color: Int, bold: Boolean = false, lines: Int = 1) = TextView(context).apply {
-            this.text = text; textSize = size * UiScale.factor; setTextColor(color); maxLines = lines
+        }, LinearLayout.LayoutParams(dpi(4f), sdpi(20f)).apply { marginEnd = dpi(10f) })
+        fun line(text: String, size: Float, color: Int) = TextView(context).apply {
+            this.text = text; textSize = size * UiScale.factor; setTextColor(color); maxLines = 1
             ellipsize = TextUtils.TruncateAt.END; textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-            typeface = ThemeKit.typeface(context, if (bold) th.type.bold else th.type.body)
+            typeface = ThemeKit.typeface(context, th.type.body)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        val dim = th.colors.textSecondary
-        col.addView(line(AgendaFormat.sheetTime(context, e, now), 13f, dim), LinearLayout.LayoutParams(-1, -2))
-        col.addView(line(e.title.ifBlank { context.getString(R.string.agenda_untitled) }, 16f, th.colors.textPrimary, lines = 2), LinearLayout.LayoutParams(-1, -2))
-        if (e.location.isNotEmpty()) col.addView(line(e.location, 13f, dim), LinearLayout.LayoutParams(-1, -2))
-        row.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+        val name = e.title.ifBlank { context.getString(R.string.agenda_untitled) }
+        row.addView(line(AgendaFormat.rowTime(context, e, now), 13f, th.colors.textSecondary),
+            LinearLayout.LayoutParams(timeWidth, -2).apply { marginEnd = dpi(12f) })
+        row.addView(line(name, 16f, th.colors.textPrimary), LinearLayout.LayoutParams(0, -2, 1f))
+        // Read out in full: the whole time span and the place, which the line leaves to the calendar app.
+        row.contentDescription = listOf(AgendaFormat.sheetTime(context, e, now), name, e.location).filter { it.isNotEmpty() }.joinToString(", ")
         return row
     }
 
     private fun ripple() = ThemeKit.ripple(th.colors.rippleSubtle)
 
-    // ------------------------------------------------------------------ the card: capped height, swipe down to close
+    // ------------------------------------------------------------------ the card: two heights, drag between them and down to close
 
     private class Card(context: Context) : LinearLayout(context) {
-        var maxHeightPx = Int.MAX_VALUE
         var onDismiss: () -> Unit = {}
         var scroll: ScrollView? = null
+        /** The height it opens at, and the one it can be dragged up to. */
+        private var low = Int.MAX_VALUE
+        private var high = Int.MAX_VALUE
+        /** The height allowed now (between [low] and [high] while dragged). */
+        private var cap = Int.MAX_VALUE
+        var expanded = false
+            private set
+        /** The list does not fit at the lower height. */
+        var expandable = false
+            private set
+        private var anim: android.animation.ValueAnimator? = null
         private val slop = ViewConfiguration.get(context).scaledTouchSlop
         private var downY = 0f
         private var downX = 0f
+        private var downHeight = 0
+        private var restHeight = 0
+        private var onHeader = false
         private var dragging = false
         private var tracker: VelocityTracker? = null
 
+        fun setHeights(low: Int, high: Int) {
+            this.low = low; this.high = maxOf(low, high)
+            cap = if (expanded) this.high else low
+            requestLayout()
+        }
+
+        fun reset() { anim?.cancel(); expanded = false; cap = low; translationY = 0f }
+
         override fun onMeasure(w: Int, h: Int) {
-            super.onMeasure(w, MeasureSpec.makeMeasureSpec(maxHeightPx.coerceAtMost(MeasureSpec.getSize(h).takeIf { it > 0 } ?: maxHeightPx), MeasureSpec.AT_MOST))
+            val room = MeasureSpec.getSize(h).takeIf { it > 0 } ?: cap
+            val limit = minOf(cap, room)
+            super.onMeasure(w, MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST))
+            val list = scroll ?: return
+            val content = list.getChildAt(0) ?: return
+            val clipped = content.measuredHeight > list.measuredHeight
+            // The list ends above a row that would be cut; the sheet keeps its full height all the same.
+            if (clipped) setMeasuredDimension(measuredWidth, limit)
+            if (cap <= low) expandable = clipped
+        }
+
+        /** To the upper or the lower height, from wherever it is. */
+        fun settle(up: Boolean) {
+            anim?.cancel()
+            expanded = up
+            val to = if (up) high else low
+            val from = if (cap > low) cap else height.coerceAtMost(low)
+            if (!Motion.enabled(context) || from == to || from <= 0) { cap = to; requestLayout(); return }
+            anim = android.animation.ValueAnimator.ofInt(maxOf(from, low), to).apply {
+                duration = Motion.ROW
+                interpolator = Motion.decel
+                addUpdateListener { cap = it.animatedValue as Int; requestLayout() }
+                start()
+            }
         }
 
         private fun begin(e: MotionEvent) {
+            anim?.cancel()
             downY = e.rawY; downX = e.rawX; dragging = false
+            downHeight = height
+            restHeight = if (expandable) low else height
+            val list = scroll
+            val at = IntArray(2)
+            list?.getLocationOnScreen(at)
+            onHeader = list == null || e.rawY < at[1]
             tracker?.recycle(); tracker = VelocityTracker.obtain().also { it.addMovement(e) }
         }
 
         private fun startDrag(e: MotionEvent): Boolean {
             val dy = e.rawY - downY
-            // A list that is not at its top scrolls instead of dragging the sheet.
-            if (!dragging && dy > slop && dy > abs(e.rawX - downX) && scroll?.canScrollVertically(-1) != true) dragging = true
+            if (!dragging && abs(dy) > slop && abs(dy) > abs(e.rawX - downX)) {
+                // Upwards the sheet grows before its list scrolls; downwards a list that is not at its top scrolls first.
+                dragging = if (dy < 0) expandable && height < high else onHeader || scroll?.canScrollVertically(-1) != true
+            }
             return dragging
+        }
+
+        private fun drag(dy: Float) {
+            val wanted = downHeight - dy
+            if (wanted >= restHeight) {
+                translationY = 0f
+                if (expandable) { cap = wanted.toInt().coerceAtMost(high); requestLayout() }
+            } else {
+                if (cap != low) { cap = low; requestLayout() }
+                translationY = restHeight - wanted
+            }
         }
 
         override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
@@ -352,17 +496,27 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
         override fun onTouchEvent(e: MotionEvent): Boolean {
             if (e.actionMasked == MotionEvent.ACTION_DOWN) begin(e) else tracker?.addMovement(e)
             when (e.actionMasked) {
-                MotionEvent.ACTION_MOVE -> if (startDrag(e)) translationY = (e.rawY - downY).coerceAtLeast(0f)
+                MotionEvent.ACTION_MOVE -> if (startDrag(e)) drag(e.rawY - downY)
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     tracker?.computeCurrentVelocity(1000)
                     val vy = tracker?.yVelocity ?: 0f
                     tracker?.recycle(); tracker = null
-                    if (dragging && (translationY > height / 4f || vy > 1500f)) onDismiss()
-                    else animate().translationY(0f).setDuration(150).start()
+                    if (dragging) release(vy)
                     dragging = false
                 }
             }
             return true
+        }
+
+        private fun release(vy: Float) {
+            val fling = 1500f
+            if (translationY > 0f) {
+                if (translationY > restHeight / 4f || vy > fling) { onDismiss(); return }
+                animate().translationY(0f).setDuration(150).start()
+                expanded = false
+            } else if (expandable) {
+                settle(when { vy < -fling / 2 -> true; vy > fling / 2 -> false; else -> cap > (low + high) / 2 })
+            }
         }
     }
 
@@ -379,5 +533,9 @@ interface AgendaHost {
     fun requestCalendarPermission(onResult: (Boolean) -> Unit)
     /** Bottom inset (navigation bar) and the dot button's band, so the sheet's content stays clear of both. */
     fun bottomInset(): Int
+    /** The status bar's and cutout's height, whether the bar shows or not: the sheet dragged up ends below it. */
+    fun topInset(): Int
+    /** A message that stays visible when another app has just been opened over Home. */
+    fun messageOverApps(res: Int)
     fun onSheetClosed()
 }

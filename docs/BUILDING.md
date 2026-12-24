@@ -85,6 +85,11 @@ release key; it only makes each new APK install over the previous one (`adb inst
 
 ```
 adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es theme test      # or default (debug builds)
+# Matching wallpapers (task 012): render all twelve into the app's files/wallpapers, then copy them out
+adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es wallpapers 390x844
+adb exec-out run-as dev.cleanroom.launcher cat files/wallpapers/daylight-sand.png > daylight-sand.png
+# The notifier helper also answers "view the calendar at a time" (agenda day headings) and shows the date;
+# turn that off with: adb shell pm disable dev.cleanroom.notifier/.ViewTimeActivity
 adb shell cmd uimode night yes|no                                                     # the test theme's light/dark variant
 adb shell am broadcast -a dev.cleanroom.notifier.CMD -n dev.cleanroom.notifier/.CmdReceiver --es cmd wallpaper --es color C2185B --es color2 2A0A1A
 adb shell am broadcast -a dev.cleanroom.notifier.CMD -n dev.cleanroom.notifier/.CmdReceiver --es cmd wallpaper_clear   # system default again

@@ -70,6 +70,13 @@ object AgendaFormat {
         return if (e.end > e.begin) c.getString(R.string.agenda_time_range, timeText(c, e.begin), timeText(c, e.end)) else timeText(c, e.begin)
     }
 
+    /** A row of the sheet (task 012 F): the start time alone, "All day", or "Until 15:00" for one that began on an earlier day. */
+    fun rowTime(c: Context, e: AgendaEvent, now: Long): String = when {
+        e.allDay -> c.getString(R.string.agenda_all_day)
+        dayStart(e.begin) < dayStart(now) -> c.getString(R.string.agenda_until, timeText(c, e.end))
+        else -> timeText(c, e.begin)
+    }
+
     /** Top area: the start time, with the day in front when it is not today; all-day: "All day" or the day. */
     fun topTime(c: Context, e: AgendaEvent, now: Long): String {
         val day = listDay(e, now)
