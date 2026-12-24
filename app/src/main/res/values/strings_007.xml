@@ -87,7 +87,7 @@
     <string name="about_license_link">Read the license text</string>
     <string name="about_source">Source code</string>
     <string name="about_credits_title">Third-party components</string>
-    <string name="about_credits_text" translatable="false">Kotlin standard library, kotlinx.coroutines, AndroidX core, activity, lifecycle and RecyclerView: Apache-2.0.\nMaterial Color Utilities (part) by Google, from the Android Open Source Project: Apache-2.0.\nDevice settings search index generated from the Android Open Source Project Settings app: Apache-2.0.\nInter font by The Inter Project Authors: SIL Open Font License 1.1.\nWeather data: Open-Meteo.com and MET Norway (CC BY 4.0, NLOD 2.0); place names from GeoNames (CC BY 4.0).\nFull list: docs/CREDITS.md in the source.</string>
+    <string name="about_credits_text" translatable="false">Kotlin standard library, kotlinx.coroutines, AndroidX core, activity, lifecycle and RecyclerView: Apache-2.0.\nMaterial Color Utilities (part) by Google, from the Android Open Source Project: Apache-2.0.\nDevice settings search index generated from the Android Open Source Project Settings app: Apache-2.0.\nInter font by The Inter Project Authors, Quicksand font by The Quicksand Project Authors, Nunito font by The Nunito Project Authors: SIL Open Font License 1.1.\nWeather data: Open-Meteo.com and MET Norway (CC BY 4.0, NLOD 2.0); place names from GeoNames (CC BY 4.0).\nFull list: docs/CREDITS.md in the source.</string>
     <string name="about_link_none">No browser available</string>
 
     <string name="dot_hide_msg">Button hidden. Turn it back on in Settings, under %1$s.</string>

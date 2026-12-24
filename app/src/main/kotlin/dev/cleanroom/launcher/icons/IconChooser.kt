@@ -155,7 +155,8 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
     fun applyInsets(l: Int, top: Int, r: Int, b: Int, ime: Int) {
         column.setPadding(l, top, r, 0)
         bottomInset = maxOf(b, ime)
-        first.setPadding(0, 0, 0, bottomInset)
+        // On the page, not on the scroll view: that one counts its own padding as visible space and then does not scroll the last row clear (QA r24 p3 visual 1).
+        first.getChildAt(0)?.setPadding(0, 0, 0, bottomInset)
         grid.setPadding(dpi(12f), 0, dpi(12f), bottomInset)
     }
 
@@ -290,7 +291,7 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
     }
 
     private fun appPage(e: AppEntry, current: IconFace?, inEffect: IconPick?, list: List<Suggestion>, installed: List<PackInfo>): View {
-        val page = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val page = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, bottomInset) }
         val top = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dpi(24f), dpi(12f), dpi(24f), dpi(4f)) }
         for (g in listOf(page, top)) { g.clipChildren = false; g.clipToPadding = false } // a plate reaches a little beyond its icon's place
         top.addView(ImageView(context).apply {

@@ -102,6 +102,7 @@ class LookDebugReceiver : BroadcastReceiver() {
         Legibility.record(list) {
             val t = app.themes.variant(sh.spec, sh.dark, s.accentId)
             Plates.of(t, s.iconPlate, s.plateShape, s.noteColor, s.notesRandom, s.noteSeed)
+            panels(app, t)
             for (e in app.repo.entries.value.orEmpty()) app.iconPacks.source.render(e, app.repo.infoFor(e.key), null, 96)
         }
         fun hex(c: Int) = "#%06x".format(c and 0xFFFFFF)
@@ -117,6 +118,33 @@ class LookDebugReceiver : BroadcastReceiver() {
         say("pairs: $last")
     }
 
+    /**
+     * 016 F: Home's texts and marks in the five themes of task 016, with panel, gloss and veil counted, over a white and a black
+     * wallpaper and, for information, over the main colors of the theme's own.
+     */
+    private fun panels(app: LauncherApp, t: Theme) {
+        val m = t.look.materials ?: return; val c = t.colors
+        val own = Wallpapers.of(t.id).firstOrNull { it.dark == t.dark }?.let { w ->
+            ownColors.getOrPut(w.id) { WallpaperRenderer.render(w, 39, 84).let { b -> (0 until b.height step 6).flatMap { y -> (0 until b.width step 6).map { x -> b.getPixel(x, y) } } } }
+        }
+        for ((where, walls) in listOf("white" to listOf(-1), "black" to listOf(0xFF shl 24), "own wallpaper" to own)) {
+            if (walls == null) continue
+            fun over(f: (Int, Int) -> List<Int>) = walls.flatMap { w ->
+                val home = Contrast.over(Contrast.withAlpha(c.homeVeil, HomeKit.veilAlpha(t, false, if (walls.size > 1) walls else listOf(w)) { 0 }), w)
+                f(home, Contrast.over(c.scrimList, w))
+            }
+            val row = m.leather?.grounds() ?: over { h, _ -> m.row?.grounds(h) ?: listOf(h) }
+            val strip = over { h, l -> m.strip?.let { s -> s.grounds(h) + s.grounds(l) } ?: listOf(h, l) }
+            fun pair(what: String, color: Int, grounds: List<Int>, target: Double) = Legibility.note("$what, over $where", color, color, grounds, target)
+            pair("favorite label", c.homeText, row, 4.5); pair("favorite preview", c.homePreview, row, 4.5)
+            pair("clock", c.homeText, over { h, _ -> listOf(h) }, 4.5); pair("weather", c.homeTextSecondary, over { h, _ -> listOf(h) }, 4.5)
+            pair("app-list label", c.homeText, over { _, l -> listOf(l) }, 4.5); pair("strip letter", c.stripText, strip, 4.5)
+            pair("selected letter", c.stripTextActive, strip, 3.0); pair("strip star", t.look.star ?: c.accent, strip, 3.0)
+            pair("dot button symbol", c.dotSymbol, over { h, _ -> m.button.grounds(h) }, 3.0)
+        }
+    }
+    private val ownColors = HashMap<String, List<Int>>()
+
     private fun pairsAll(app: LauncherApp, say: (String) -> Unit) {
         val out = ArrayList<String>(); var looks = 0; var pairs = 0; var bad = 0
         val accents = listOf("") + Accents.ALL.map { it.id } + (0..2).map { WallpaperAccent.id(it) }
@@ -124,7 +152,7 @@ class LookDebugReceiver : BroadcastReceiver() {
         for (spec in Themes.ALL) if (!spec.debugOnly) for (dark in spec.only?.let { listOf(it) } ?: listOf(false, true)) for (a in accents) {
             val list = ArrayList<Legibility.Pair>()
             Legibility.record(list) {
-                val t = app.themes.variant(spec, dark, a)
+                val t = app.themes.variant(spec, dark, a); panels(app, t)
                 for (k in PlateKind.entries) for (sh in shapes) for (n in if (k == PlateKind.NOTE) listOf("", "yellow", "mixed") else listOf("")) Plates.of(t, k.id, sh, n, false, 0)
             }
             looks++; pairs += list.size
