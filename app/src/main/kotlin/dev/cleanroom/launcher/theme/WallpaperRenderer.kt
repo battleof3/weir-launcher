@@ -105,6 +105,7 @@ object WallpaperRenderer {
     }
 
     private fun painter(layer: Layer): Painter = when (layer) {
+        is Layer.Drawn -> layer.painter()
         is Layer.Fill -> Painter { row -> for (i in 0 until row.width) row.over(i, layer.color) }
         is Layer.FrameGradient -> {
             val line = GradientLine(layer.angle, 0f, 0f, FRAME_W, FRAME_H)
@@ -209,7 +210,7 @@ object WallpaperRenderer {
     }
 
     /** A gradient's stops as a fine table (premultiplication does not matter here: stops that fade keep one color). */
-    private class Table(stops: List<Stop>) {
+    internal class Table(stops: List<Stop>) {
         private val r = FloatArray(SIZE + 1)
         private val g = FloatArray(SIZE + 1)
         private val b = FloatArray(SIZE + 1)

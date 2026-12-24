@@ -128,25 +128,27 @@ class ScrubberView(context: Context) : View(context) {
     private val bubbleText = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = context.dp(32f) }
 
     /** Task 008 A7: Glass's plate behind the strip, at rest and in use (it fades with the letters). */
-    private var platePainter: dev.cleanroom.launcher.theme.HomeKit.PlatePainter? = null
+    private var platePainter: dev.cleanroom.launcher.theme.PanelPainter? = null
+    /** Task 016 B3: the groove stays as it is while the letters bulge; its width; the letters' shadow where they lie on it. */
+    private var plateFollows = true
+    private var plateHalf = 0f
     private val plateRect = android.graphics.RectF()
     /** Letters drawn twice over the bare wallpaper, as row labels are, so their shadow is dense enough on light patches (008 A1; not in Default). */
     private var dense = false
     /** Task 013 B: in use, Glass's plate becomes a ribbon under the letters, so they stay on it however far the bulge reaches. */
     private val ribbon = android.graphics.Path()
-    private val ribbonPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
-    }
-    private var ribbonAlpha = 0
 
     /** Task 007 B: letters, shadow, bubble and fonts from [t] (live). */
     fun applyTheme(t: Theme) {
         th = t
         regular = ThemeKit.typeface(context, t.type.body); bold = ThemeKit.typeface(context, t.type.bold)
         paint.setShadowLayer(context.dp(if (t.look.haloDp > 0f) t.look.haloDp else 3f), 0f, context.dp(1f), t.colors.homeShadow)
-        dense = t.look.veilOnDark >= 0 && t.look.cover == null && t.look.plate == null
-        platePainter = t.look.plate?.let { dev.cleanroom.launcher.theme.HomeKit.PlatePainter(context, it) }
-        t.look.plate?.let { ribbonPaint.color = it.fill; ribbonAlpha = Color.alpha(it.fill) }
+        dense = t.look.veilOnDark >= 0 && t.look.cover == null && t.look.plate == null && t.look.materials?.strip == null
+        platePainter = dev.cleanroom.launcher.theme.HomeKit.stripPanel(context, t)
+        val strip = t.look.materials?.strip
+        plateFollows = strip?.follows ?: true
+        plateHalf = if (strip is dev.cleanroom.launcher.theme.GrooveLook) context.dp(strip.widthDp / 2f) else restSizePx * 1.25f
+        if (strip != null && plateFollows) t.look.materials.text?.let { dev.cleanroom.launcher.theme.HomeKit.shade(paint, context, it) }
         bubblePaint.color = t.markAccent; bubblePaint.setShadowLayer(context.dp(6f), 0f, context.dp(2f), t.colors.bubbleShadow)
         bubbleText.color = t.colors.bubbleText; bubbleText.typeface = bold
         invalidate()
@@ -402,15 +404,15 @@ class ScrubberView(context: Context) : View(context) {
         val p = StripGeometry.peakOffset(StripGeometry.distance(fingerU, restOffset), p0, cap)
         val reach = StripGeometry.reach(p, p0, cap)
         platePainter?.let { pp ->
-            val half = restSizePx * 1.25f
-            val a = (vis * (1f - ta) * 255).toInt()
+            val half = plateHalf
+            val a = (vis * (if (plateFollows) 1f - ta else 1f) * 255).toInt()
             if (a > 2) {
                 val x0 = ex + towardCentre * (restOffset - half)
                 val x1 = ex + towardCentre * (restOffset + half)
                 plateRect.set(minOf(x0, x1), bandTop(left) - dp(6f), maxOf(x0, x1), bandBottom(left) + dp(6f))
                 pp.draw(c, plateRect, minOf(pp.radius, half), a)
             }
-            if (ta > 0f) {
+            if (ta > 0f && plateFollows) {
                 // Along the outline, one point every few dp: the plate under the letters, bent with them (QA r21 p1).
                 val from = bandTop(left) - dp(6f) + half
                 val to = bandBottom(left) + dp(6f) - half
@@ -423,9 +425,7 @@ class ScrubberView(context: Context) : View(context) {
                     if (y >= to) break
                     y = minOf(to, y + step)
                 }
-                ribbonPaint.strokeWidth = 2f * half
-                ribbonPaint.alpha = (ribbonAlpha * vis * ta).toInt()
-                c.drawPath(ribbon, ribbonPaint)
+                pp.ribbon(c, ribbon, 2f * half, (255 * vis * ta).toInt())
             }
         }
         if (items.size > 2) dev.cleanroom.launcher.Perf.once("stripDrawn")
@@ -446,7 +446,8 @@ class ScrubberView(context: Context) : View(context) {
             paint.typeface = if (isSel || isHigh) bold else regular
             val base = when {
                 isSel -> th.colors.stripTextActive
-                isHigh -> th.markAccent
+                items[i] === StripItem.Favourites && th.look.star != null -> th.look.star!! // 016 A2: a color of its own, or the accent
+                isHigh -> th.look.stripAtRest ?: th.markAccent
                 else -> th.colors.stripText
             }
             val a = (Color.alpha(base) * vis).toInt()

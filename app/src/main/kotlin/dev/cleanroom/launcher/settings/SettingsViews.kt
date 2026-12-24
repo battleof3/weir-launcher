@@ -76,7 +76,7 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
         setSingleLine(true)
         textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR; textAlignment = View.TEXT_ALIGNMENT_VIEW_START // typed text reads in its own order (QA r23 usability 1)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, t.type.rowSp)
-        background = dev.cleanroom.launcher.theme.HomeKit.surface(a, t, t.colors.field, ThemeKit.dp(a, t.shapes.fieldDp))
+        background = dev.cleanroom.launcher.theme.HomeKit.surface(a, t, t.colors.field, ThemeKit.dp(a, t.shapes.fieldDp), trim = false)
         ThemeKit.styleField(this, t) // after the fill: a filled field takes no control tint
         setPaddingRelative(dp(14f), dp(10f), dp(14f), dp(10f))
         compoundDrawablePadding = dp(10f)

@@ -17,7 +17,7 @@ object ThemeLooks {
 
     /** Inter, bundled as one subset variable font (weights 200-700 only) under assets/fonts (SIL OFL 1.1). */
     private const val INTER = "fonts/inter_var.ttf"
-    private fun inter(w: Int) = FontSpec("sans-serif", weight = w, asset = INTER)
+    internal fun inter(w: Int) = FontSpec("sans-serif", weight = w, asset = INTER)
     /** DM Sans (Wallpaper tint), one subset variable font (weights 300-700 only), SIL OFL 1.1. */
     private fun dmSans(w: Int) = FontSpec("sans-serif", weight = w, asset = "fonts/dm_sans_var.ttf")
     /** Atkinson Hyperlegible (Paper) has two weights, one file each: Regular (400) and Bold (700), SIL OFL 1.1. */
@@ -27,7 +27,7 @@ object ThemeLooks {
     // ------------------------------------------------------------------ the shared derivation
 
     /** The few values that make a theme; [assemble] derives every other field of [Palette] from them. */
-    private class Keys(
+    internal class Keys(
         val id: String,
         val screen: Int, val sheet: Int, val sheetSolid: Int, val surface: Int, val card: Int, val hintCard: Int, val field: Int,
         val text: Int, val text2: Int, val accent: Int,
@@ -48,21 +48,21 @@ object ThemeLooks {
          */
         val fixed: Fixed? = null,
     )
-    private class Fixed(val accent: Int, val home: Int)
+    internal class Fixed(val accent: Int, val home: Int)
 
     /** Home behind its content (014 E1): the veil over a white and over a black wallpaper, each at the strength used there; or the cover. */
-    private fun home(k: Keys): List<Int> = if (k.veilOnDark < 0) listOf(k.scrimList) else listOf(
+    internal fun home(k: Keys): List<Int> = if (k.veilOnDark < 0) listOf(k.scrimList) else listOf(
         Contrast.over(Contrast.withAlpha(k.veil, k.veilOnLight), Contrast.OPAQUE_WHITE),
         Contrast.over(Contrast.withAlpha(k.veil, k.veilOnDark), Contrast.OPAQUE_BLACK))
 
     /** The app list and search: their scrim straight over the wallpaper (Home's veil is not behind it). */
-    private fun list(k: Keys): List<Int> = Legibility.over(k.scrimList, Legibility.WALLPAPERS)
+    internal fun list(k: Keys): List<Int> = Legibility.over(k.scrimList, Legibility.WALLPAPERS)
 
     /** Every surface the accent colours as text (see-through ones over a white and a black wallpaper, the strictest case). */
     private fun grounds(k: Keys) = listOf(k.screen, k.sheet, k.sheetSolid, k.surface, k.card, k.hintCard, k.field)
         .flatMap { Legibility.over(it, Legibility.WALLPAPERS) }.distinct()
 
-    private fun assemble(k: Keys): Palette {
+    internal fun assemble(k: Keys): Palette {
         val dark = Contrast.luminance(k.screen) < 0.2
         val accent = k.fixed?.accent ?: Legibility.fit("accent on surfaces", k.accent, grounds(k))
         // Over the wallpaper the accent colours row sublines and the strip's highlighted letter.
@@ -128,7 +128,7 @@ object ThemeLooks {
             Effects(translucent = true, blurDp = 16f, elevationDp = 12f),
             Look(veilOnDark = k.veilOnDark, veilOnLight = k.veilOnLight, edge = 0x241D2330, edgeDp = 0.5f, label = inter(500),
                 clockTracking = -0.03f, dotMark = DotMark.ACCENT_DOT, haloDp = 6f, symbols = SymbolTone.SHADED),
-            PlateColors.light(PlateKind.DISC, p.iconColor),
+            PlateColors.light(PlateKind.DISC, p.iconColor).copy(iconOther = Themes.BASICS.getValue(Themes.NIGHT_ID).iconColor),
         )
     }
 
@@ -159,7 +159,7 @@ object ThemeLooks {
             Effects(translucent = true, blurDp = 16f, elevationDp = 0f),
             Look(veilOnDark = k.veilOnDark, veilOnLight = k.veilOnLight, edge = 0x1AFFF4E6, edgeDp = 1f, label = inter(400),
                 previewTime = p.homeAccent, dotMark = DotMark.GLOW),
-            PlateColors.dark(PlateKind.DISC),
+            PlateColors.dark(PlateKind.DISC).copy(iconOther = Themes.BASICS.getValue(Themes.DAYLIGHT_ID).iconColor),
         )
     }
 
@@ -188,7 +188,7 @@ object ThemeLooks {
             Effects(translucent = false, blurDp = 0f, elevationDp = 0f),
             Look(cover = black, edge = edge, edgeDp = HAIRLINE, previewTime = p.homeAccent, dateUpper = true, dateTracking = 0.14f,
                 colonAccent = true, dotMark = DotMark.ACCENT_RING),
-            PlateColors.dark(PlateKind.OUTLINE).copy(discFill = 0xFF1C1C1C.toInt()),
+            PlateColors.dark(PlateKind.OUTLINE).copy(discFill = 0xFF1C1C1C.toInt(), iconOther = black),
         )
     }
 
@@ -249,8 +249,8 @@ object ThemeLooks {
             Look(veilOnDark = k.veilOnDark, veilOnLight = k.veilOnLight, edge = Contrast.withAlpha(k.text, 0x1A), edgeDp = 1f, label = dmSans(500),
                 previewTime = p.homeAccent, previewTimeBold = true, unreadRing = Contrast.withAlpha(k.veil, 0xFF), colonAccent = true,
                 haloDp = if (dark) 0f else 6f, symbols = if (dark) SymbolTone.ARTWORK else SymbolTone.SHADED),
-            if (dark) PlateColors.dark(PlateKind.DISC).copy(discFill = t(0.51f, 0.67f), discLine = t(0.52f, 0.12f))
-                else PlateColors.light(PlateKind.DISC, p.iconColor).copy(discFill = t(0.45f, 0.32f), discEdge = 0, discLine = t(0.50f, 0.95f)),
+            if (dark) PlateColors.dark(PlateKind.DISC).copy(discFill = t(0.51f, 0.67f), discLine = t(0.52f, 0.12f), iconOther = t(0.45f, 0.11f))
+                else PlateColors.light(PlateKind.DISC, p.iconColor).copy(discFill = t(0.45f, 0.32f), discEdge = 0, discLine = t(0.50f, 0.95f), iconOther = Themes.wallpaperTintText(h)),
         )
     }
 
@@ -295,7 +295,7 @@ object ThemeLooks {
             Look(cover = paper, coverDot = Contrast.withAlpha(ink, 0x2E), edge = ink, edgeDp = 2f, label = bold,
                 previewTime = ink, dateWeekdayBold = true, dateBar = true, symbols = if (dark) SymbolTone.LIGHT_INK else SymbolTone.INK),
             (if (dark) PlateColors.dark(PlateKind.NOTE).copy(discFill = 0xFF26231D.toInt(), discEdge = 0x4DF3F0E7)
-                else PlateColors.light(PlateKind.NOTE, ink).copy(discFill = 0xFFF8F5EC.toInt(), discEdge = 0x4D1A1A1A)).copy(paperNotes = true),
+                else PlateColors.light(PlateKind.NOTE, ink).copy(discFill = 0xFFF8F5EC.toInt(), discEdge = 0x4D1A1A1A)).copy(paperNotes = true, iconOther = paper),
         )
     }
 
@@ -333,13 +333,13 @@ object ThemeLooks {
         val dark = pureBlack(null)
         return Theme(Themes.PURE_BLACK_ID, false, p, dark.type, dark.shapes, dark.effects,
             dark.look.copy(cover = white, edge = edge, previewTime = p.homeAccent, symbols = SymbolTone.SHADED),
-            PlateColors.light(PlateKind.OUTLINE, text).copy(discFill = 0xFFECECEC.toInt(), discEdge = 0))
+            PlateColors.light(PlateKind.OUTLINE, text).copy(discFill = 0xFFECECEC.toInt(), discEdge = 0, iconOther = 0xFFDEDEDE.toInt()))
     }
 
     /** Glass's light variant: light see-through plates and sheets, a deep violet-black text with a soft light halo. */
     fun glassLight(accentChoice: Int?): Theme {
         val white = 0xFFFFFFFF.toInt(); val text = 0xFF1A1430.toInt(); val text2 = 0xFF453D5C.toInt()
-        val k = Keys(Themes.GLASS_ID,
+        val k = Keys(Themes.FROSTED_GLASS_ID,
             screen = 0xFFF4F2F9.toInt(), sheet = 0xF0FFFFFF.toInt(), sheetSolid = 0xFFFBFAFD.toInt(), surface = 0xF2FFFFFF.toInt(),
             card = 0xE0FFFFFF.toInt(), hintCard = 0xE0FFFFFF.toInt(), field = 0xFFEAE7F2.toInt(),
             text = text, text2 = text2, accent = accentChoice ?: 0xFFFF4F9A.toInt(),
@@ -352,22 +352,22 @@ object ThemeLooks {
         val mark = glassMark(k)
         val p = assemble(k).copy(dotHalo = mark)
         val dark = glass(null)
-        return Theme(Themes.GLASS_ID, false, p, dark.type, dark.shapes, dark.effects,
+        return Theme(Themes.FROSTED_GLASS_ID, false, p, dark.type, dark.shapes, dark.effects,
             dark.look.copy(veilOnDark = k.veilOnDark, veilOnLight = k.veilOnLight, edge = 0x99FFFFFF.toInt(), homeMark = mark, haloDp = 6f, symbols = SymbolTone.SHADED,
                 plate = Plate(fill = PLATE_FILL_LIGHT, edge = 0x99FFFFFF.toInt(), highlight = 0xCCFFFFFF.toInt(), shadow = 0x331A1430, radiusDp = 18f, gapDp = 3f)),
-            PlateColors.light(PlateKind.FROSTED, text))
+            PlateColors.light(PlateKind.FROSTED, text).copy(iconOther = white))
     }
 
     /** The light plate: the secondary text stays at 4.5:1 on it even straight over a black wallpaper. */
     const val PLATE_FILL_LIGHT = 0xB4FFFFFF.toInt()
 
-    // ------------------------------------------------------------------ A7 Glass
+    // ------------------------------------------------------------------ A7 Glass, named Frosted glass since task 016
 
     fun glass(accentChoice: Int?): Theme {
         val white = 0xFFFFFFFF.toInt(); val white90 = 0xE6FFFFFF.toInt()
         val glassDark = 0xFF14171D.toInt()
         val accent = accentChoice ?: 0xFFFF4F9A.toInt()
-        val k = Keys(Themes.GLASS_ID,
+        val k = Keys(Themes.FROSTED_GLASS_ID,
             screen = 0xFF101318.toInt(), sheet = 0xF014171D.toInt(), sheetSolid = glassDark, surface = 0xF222272F.toInt(),
             card = 0xDB14171D.toInt(), hintCard = 0xDB14171D.toInt(), field = 0xFF262B33.toInt(),
             text = white, text2 = white90, accent = accent,
@@ -380,7 +380,7 @@ object ThemeLooks {
         val base = assemble(k)
         val mark = if (k.fixed != null) 0xFFFF59A0.toInt() else glassMark(k)
         val p = base.copy(dotHalo = mark)
-        return Theme(Themes.GLASS_ID, Themes.BASICS.getValue(Themes.GLASS_ID).dark, p,
+        return Theme(Themes.FROSTED_GLASS_ID, Themes.BASICS.getValue(Themes.FROSTED_GLASS_ID).dark, p,
             Typography(clock = inter(300), medium = inter(500), body = inter(400), bold = inter(600), light = inter(300),
                 clockSp = 92f, dateSp = 19f, weatherSp = 30f, titleSp = 28f, rowSp = 17f, secondarySp = 14f, captionSp = 13f),
             Shapes(sheetDp = 28f, cardDp = 20f, buttonDp = 18f, fieldDp = 18f, smallDp = 4f, artDp = 14f, hintDp = 18f,
@@ -388,7 +388,7 @@ object ThemeLooks {
             Effects(translucent = true, blurDp = 24f, elevationDp = 6f),
             Look(veilOnDark = k.veilOnDark, veilOnLight = k.veilOnLight, edge = 0x40FFFFFF, edgeDp = 1f, label = inter(500), homeMark = mark, dotMark = DotMark.ACCENT_DOT,
                 plate = Plate(fill = PLATE_FILL, edge = 0x40FFFFFF, highlight = 0x2EFFFFFF, shadow = 0x59000000, radiusDp = 18f, gapDp = 3f)),
-            PlateColors.dark(PlateKind.FROSTED),
+            PlateColors.dark(PlateKind.FROSTED).copy(iconOther = 0xFF1A1430.toInt()),
         )
     }
 

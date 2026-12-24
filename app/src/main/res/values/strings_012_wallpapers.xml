@@ -34,7 +34,11 @@
     <string name="wallpaper_indigo">Indigo</string>
     <string name="wallpaper_rose">Rose</string>
     <string name="wallpaper_paper">Paper</string>
-    <string name="wallpaper_glass">Glass</string>
+    <string name="wallpaper_beam">Beam</string>
+    <string name="wallpaper_sky">Sky</string>
+    <string name="wallpaper_linen">Linen</string>
+    <string name="wallpaper_honeycomb">Honeycomb</string>
+    <string name="wallpaper_latte">Latte</string>
     <!-- Task 012 F: the agenda sheet. -->
     <string name="agenda_handle">Drag handle</string>
     <string name="agenda_open_day">Open the calendar at this day</string>

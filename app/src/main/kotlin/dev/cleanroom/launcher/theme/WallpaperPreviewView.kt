@@ -28,7 +28,8 @@ class WallpaperPreviewView(
     private val picture = Paint(Paint.FILTER_BITMAP_FLAG)
     /** As Home lays it over this wallpaper (the six themes: over the whole screen). */
     private val veil = if (t.look.cover != null) 0 else Contrast.withAlpha(t.colors.homeVeil, HomeKit.veilAlpha(t, false, listOf(tone)) { 0x40 })
-    private val plate = t.look.plate?.let { HomeKit.PlatePainter(context, it) }
+    private val plate = HomeKit.rowPanel(context, t)
+    private val button = t.look.materials?.button?.let { PanelPainters.button(it) }
 
     init {
         isFocusable = true
@@ -95,7 +96,7 @@ class WallpaperPreviewView(
         val parts = listOf("12", ":", "30")
         var x = (w - parts.sumOf { paint.measureText(it).toDouble() }.toFloat()) / 2f
         for ((i, s) in parts.withIndex()) {
-            paint.color = if (i == 1 && t.look.colonAccent) t.markAccent else col.homeText
+            paint.color = if (i == 1 && t.look.colonAccent) t.colonColor else col.homeText
             paint.setShadowLayer(4f * u, 0f, u, col.homeShadowClock)
             c.drawText(s, x, 118f * u, paint)
             x += paint.measureText(s)
@@ -109,7 +110,7 @@ class WallpaperPreviewView(
         // Favorites: an icon disc and a label; the first row unread, with its preview line.
         var y = tall - 390f
         for (n in 0 until 4) {
-            if (plate != null) { r.set(at(16f, 318f), y * u, at(16f, 318f) + 318f * u, (y + 52f) * u); plate.draw(c, r, 18f * u) }
+            if (plate != null) { r.set(at(16f, 318f), y * u, at(16f, 318f) + 318f * u, (y + 52f) * u); plate.draw(c, r, minOf(18f * u, plate.radius)) }
             paint.color = col.homePlaceholder
             c.drawCircle(at(46f), (y + 26f) * u, 17f * u, paint)
             if (n == 0) {
@@ -138,13 +139,14 @@ class WallpaperPreviewView(
         val dx = (if (left) 56f else FRAME_W - 56f) * u
         val dy = (tall - 74f) * u
         val dr = 28f * u
-        if (plate != null) { r.set(dx - dr, dy - dr, dx + dr, dy + dr); plate.draw(c, r, dr) }
+        if (button != null) button.draw(c, dx, dy, u)
+        else if (plate != null) { r.set(dx - dr, dy - dr, dx + dr, dy + dr); plate.draw(c, r, dr) }
         else {
             paint.color = col.dotDisc; c.drawCircle(dx, dy, dr, paint)
             paint.style = Paint.Style.STROKE; paint.strokeWidth = 1.5f * u; paint.color = col.dotRing; c.drawCircle(dx, dy, dr, paint)
             paint.style = Paint.Style.FILL
         }
-        paint.color = t.markAccent
+        paint.color = if (button != null) t.colors.dotSymbol else t.markAccent
         if (t.look.dotMark == DotMark.ACCENT_RING) {
             paint.style = Paint.Style.STROKE; paint.strokeWidth = 3f * u; c.drawCircle(dx, dy, dr - 10f * u, paint); paint.style = Paint.Style.FILL
         } else c.drawCircle(dx, dy, 7f * u, paint)

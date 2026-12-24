@@ -10,7 +10,7 @@ import android.widget.TextView
 import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.data.ClockLayout
 import dev.cleanroom.launcher.theme.Theme
-import dev.cleanroom.launcher.theme.markAccent
+import dev.cleanroom.launcher.theme.colonColor
 import dev.cleanroom.launcher.theme.ThemeKit
 import dev.cleanroom.launcher.ui.FitTextView
 import dev.cleanroom.launcher.ui.UiScale
@@ -173,7 +173,7 @@ class BigClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(c, 
     private var lastTime = ""; private var lastDate = ""
     override fun refresh(now: Date, loc: Locale, is24: Boolean): Boolean {
         val t = th ?: return false
-        val tx = ClockFormat.time(now, loc, is24, t.markAccent)
+        val tx = ClockFormat.time(now, loc, is24, t.colonColor)
         val dx = SpannableStringBuilder(ClockFormat.date(now, loc, "EEEEMMMMd", t.look.dateUpper, weekdayFace(c, t)))
         for (i in ClockFormat.gluedSpaces(dx.toString(), java.text.SimpleDateFormat("EEEE", loc).format(now))) dx.replace(i, i + 1, "\u00A0")
         var changed = false
@@ -220,7 +220,7 @@ class OneLineClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody
     private var lastTime = ""; private var lastDate = ""
     override fun refresh(now: Date, loc: Locale, is24: Boolean): Boolean {
         val t = th ?: return false
-        val tx = ClockFormat.time(now, loc, is24, if (t.look.colonAccent) t.markAccent else null, 0.6f)
+        val tx = ClockFormat.time(now, loc, is24, if (t.look.colonAccent) t.colonColor else null, 0.6f)
         val dx = ClockFormat.date(now, loc, "EEEdMMM", t.look.dateUpper, weekdayFace(c, t))
         var changed = false
         if (tx.toString() != lastTime) { time.text = tx; lastTime = tx.toString(); changed = true }
@@ -351,7 +351,7 @@ class GlanceClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(
     private var lastTime = ""; private var lastDate = ""
     override fun refresh(now: Date, loc: Locale, is24: Boolean): Boolean {
         val t = th ?: return false
-        val tx = ClockFormat.time(now, loc, is24, if (t.look.colonAccent) t.markAccent else null, 0.6f)
+        val tx = ClockFormat.time(now, loc, is24, if (t.look.colonAccent) t.colonColor else null, 0.6f)
         val dx = ClockFormat.date(now, loc, "EEEEMMMMd", t.look.dateUpper, weekdayFace(c, t))
         var changed = false
         if (tx.toString() != lastTime) { time.text = tx; lastTime = tx.toString(); changed = true }

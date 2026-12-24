@@ -29,7 +29,7 @@ class TodayLookTest {
     }
 
     @Test fun todaysVariantsAreUnchanged() {
-        val today = mapOf(Themes.DEFAULT to true, Themes.DAYLIGHT to false, Themes.NIGHT to true, Themes.PURE_BLACK to true, Themes.PAPER to false, Themes.GLASS to true)
+        val today = mapOf(Themes.DEFAULT to true, Themes.DAYLIGHT to false, Themes.NIGHT to true, Themes.PURE_BLACK to true, Themes.PAPER to false, Themes.FROSTED_GLASS to true)
         for ((s, dark) in today) {
             assertTrue(s.id, (s.defaultMode == LightDark.DARK) == dark)
             val d = differences(s.id, s.resolve(dark, null, null))

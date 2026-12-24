@@ -20,7 +20,7 @@ class VariantsTest {
     private fun shown(s: Settings, systemDark: Boolean = false, now: ZonedDateTime = noon) = Variants.shown(s, true, systemDark, now)
 
     @Test fun defaultsAreTodaysLook() {
-        val dark = setOf("default", "night", "pure_black", "wallpaper_tint", "glass")
+        val dark = setOf("default", "night", "pure_black", "wallpaper_tint", "glass", "clear_glass", "aero", "skeuomorphic", "hive")
         for (t in Themes.ALL) for (sys in listOf(false, true)) {
             val s = shown(Settings(themeId = t.id), sys)
             assertEquals(t.id, s.spec.id)
@@ -42,7 +42,7 @@ class VariantsTest {
         // Another theme keeps its own value meanwhile.
         val glass = Variants.setMode(Variants.choose(flipped, "glass", true), LightDark.LIGHT, true)
         assertFalse(shown(glass).dark)
-        assertEquals(LightDark.LIGHT, Variants.mode(Variants.choose(glass, "paper", true), Themes.GLASS))
+        assertEquals(LightDark.LIGHT, Variants.mode(Variants.choose(glass, "paper", true), Themes.FROSTED_GLASS))
         assertTrue(shown(Variants.choose(glass, "default", true)).dark)
         assertEquals(glass.lightDark, Variants.decode(Variants.encode(glass.lightDark)))
     }

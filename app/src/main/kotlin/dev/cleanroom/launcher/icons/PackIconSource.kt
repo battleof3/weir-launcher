@@ -26,6 +26,7 @@ import dev.cleanroom.launcher.theme.IconPlate
 import dev.cleanroom.launcher.theme.Legibility
 import dev.cleanroom.launcher.theme.PlateKind
 import dev.cleanroom.launcher.theme.PlatePainter
+import dev.cleanroom.launcher.theme.PlateTones
 import dev.cleanroom.launcher.theme.Plates
 import dev.cleanroom.launcher.theme.Themes
 import java.util.concurrent.ConcurrentHashMap
@@ -105,6 +106,10 @@ data class IconStyle(
         // Equal ones: the first in the family table.
         return c.maxByOrNull { v -> val l = v.lines(plate.light); grounds.minOf { Contrast.ratio(l, it) } }
     }
+
+    /** Task 016 C2: this style with the plate of an app that declares [category]. For drawing only: the keys are the shared style's. */
+    fun forCategory(category: Int): IconStyle = if (!plate.byCategory) this else byRow.getOrPut(PlateTones.row(category)) { copy(plate = plate.forCategory(category)) }
+    private val byRow by lazy(LazyThreadSafetyMode.PUBLICATION) { ConcurrentHashMap<Int, IconStyle>() }
 
     /** This style on the dot button, a surface of its own: no plate. */
     val bare: IconStyle by lazy(LazyThreadSafetyMode.PUBLICATION) { if (plate == barePlate) this else copy(plate = barePlate) }
@@ -207,7 +212,7 @@ class PackIconSource(private val context: Context, private val components: () ->
         s.pickFor(e.key)?.let { p ->
             val src = s.picked.sources[p.pkg] ?: return null // the app's own icon
             // A drawable that is gone (a pack update) is drawn below as if nothing had been chosen; the choice stays.
-            drawPick(src, p, s, size)?.let { return Styled(done(it), entryKey(e.key, s)) }
+            drawPick(src, p, s.forCategory(e.category), size)?.let { return Styled(done(it), entryKey(e.key, s)) }
         }
         var rows = if (s.pack == null) null else rowsFor(s, e.key.component)
         while (rows == null && st !== style) { st = style; s = of(st); rows = if (s.pack == null) null else rowsFor(s, e.key.component) } // changed meanwhile
@@ -216,12 +221,12 @@ class PackIconSource(private val context: Context, private val components: () ->
         val r = rows ?: emptyList()
         // C5: an icon that fails to load is treated as not covered.
         val src = s.source ?: PickSource(pkg, s.version, s.profile?.singleColor == true, s.profile?.tone ?: Tone.MULTI)
-        var bmp = if (r.isEmpty()) null else drawFrom(src, r, s, size)
+        var bmp = if (r.isEmpty()) null else drawFrom(src, r, s.forCategory(e.category), size)
         if (bmp == null) bmp = when (s.uncovered) {
             Uncovered.OWN -> null
-            Uncovered.MONO -> info?.let { mono(it, s, size) }
+            Uncovered.MONO -> info?.let { mono(it, s.forCategory(e.category), size) }
             Uncovered.GRAY -> info?.let { gray(it, s, size) }
-            Uncovered.CATEGORY -> category(e, info, s, size)
+            Uncovered.CATEGORY -> category(e, info, s.forCategory(e.category), size)
         }
         return Styled(done(bmp ?: return null), if (known) entryKey(e.key, s) else null)
     }
@@ -331,7 +336,7 @@ class PackIconSource(private val context: Context, private val components: () ->
 
     /** A3: one scale for all icons of a pack: its typical line art takes the plate's share. Without a plate, as the pack draws them. */
     private fun lineScale(src: PickSource, plate: IconPlate): Float =
-        if (plate.kind == PlateKind.NONE) 1f else Plates.lineShare(plate.shape) / PackArt.of(context, src.pkg, src.stamp).extent
+        if (plate.kind == PlateKind.NONE) 1f else Plates.lineShare(plate) / PackArt.of(context, src.pkg, src.stamp).extent
 
     /** Line art on its plate: in [color], or as it is (null). A note is drawn under it when it is put on screen. */
     private fun compose(art: Bitmap, color: Int?, s: IconStyle, size: Int): Bitmap {
@@ -342,7 +347,7 @@ class PackIconSource(private val context: Context, private val components: () ->
         val out = newBitmap(size)
         val c = Canvas(out)
         PlatePainter.draw(c, s.plate, size.toFloat())
-        c.drawBitmap(lines, 0f, 0f, null)
+        c.drawBitmap(lines, 0f, size * Plates.lineDrop(s.plate), null)
         lines.recycle()
         return out
     }
@@ -352,7 +357,7 @@ class PackIconSource(private val context: Context, private val components: () ->
 
     /** The launcher's own line icon [d] (artwork taking [extent] of its box) on the plate, as category icons are (A2: the settings entry). */
     fun own(d: Drawable, extent: Float, s: IconStyle, size: Int): Bitmap =
-        compose(layer(d, size, if (s.plate.kind == PlateKind.NONE) 1f else Plates.lineShare(s.plate.shape) / extent), s.plate.line, s, size)
+        compose(layer(d, size, if (s.plate.kind == PlateKind.NONE) 1f else Plates.lineShare(s.plate) / extent), s.plate.line, s, size)
 
     /** Task 013 A5: the launcher's own line icon for the app's declared category, in the plate's line color; shaped like [mono]. */
     private fun category(e: AppEntry, info: LauncherActivityInfo?, s: IconStyle, size: Int): Bitmap? {

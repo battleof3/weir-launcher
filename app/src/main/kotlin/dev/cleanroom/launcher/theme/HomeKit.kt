@@ -68,12 +68,25 @@ object HomeKit {
     fun edgePx(c: Context, t: Theme): Int = if (t.look.edge == 0) 0 else maxOf(1, Math.round(ThemeKit.dp(c, t.look.edgeDp)))
 
     /** A card or sheet surface: filled, rounded, with the theme's edge (none in Default). */
-    fun surface(c: Context, t: Theme, color: Int, radiusPx: Float, topOnly: Boolean = false): GradientDrawable {
+    fun surface(c: Context, t: Theme, color: Int, radiusPx: Float, topOnly: Boolean = false, trim: Boolean = true): Drawable {
         val d = if (topOnly) ThemeKit.topRounded(color, radiusPx) else ThemeKit.rounded(color, radiusPx)
         val e = edgePx(c, t)
         if (e > 0) d.setStroke(e, t.look.edge)
-        return d
+        // Task 016: fringes, gloss, stitches or a soft shadow, on sheets and cards (not on fields and buttons).
+        val m = t.look.materials?.trim
+        return if (trim && m != null) PanelPainters.surface(c, m, d, radiusPx, topOnly) else d
     }
+
+    /** What is drawn behind each favorite row of [t]: Frosted glass's plate, Glass's pane, Aero's gloss; null = nothing. */
+    fun rowPanel(c: Context, t: Theme): PanelPainter? = t.look.plate?.let { PlatePainter(c, it) } ?: t.look.materials?.row?.let { PanelPainters.panel(c, it) }
+    fun rowGapDp(t: Theme): Float = t.look.plate?.gapDp ?: t.look.materials?.gapDp ?: 0f
+
+    /** What the strip's letters lie on. */
+    fun stripPanel(c: Context, t: Theme): PanelPainter? = t.look.plate?.let { PlatePainter(c, it) } ?: t.look.materials?.strip?.let { PanelPainters.panel(c, it) }
+
+    /** The shadow (or halo) under text on a panel (016 B): setShadowLayer takes a radius, whose standard deviation is 0.57735 x radius + 0.5. */
+    fun shade(p: android.graphics.Paint, c: Context, s: TextShade) =
+        p.setShadowLayer(((ThemeKit.dp(c, s.blur) - 0.5f) / 0.57735f).coerceAtLeast(0.01f), 0f, ThemeKit.dp(c, s.down), s.color)
 
     /**
      * Alpha (0-255) of the veil behind Home's top area and favourites for wallpaper colours [colors] (primary, secondary,
@@ -92,18 +105,21 @@ object HomeKit {
             supportsDarkText -> 1.0
             else -> lums.max()
         }
-        val k = ((lum - 0.1) / 0.5).coerceIn(0.0, 1.0).toFloat()
-        return (l.veilOnDark + (l.veilOnLight - l.veilOnDark) * k).toInt().coerceIn(0, 255)
+        return veilStrength(l.veilOnDark, l.veilOnLight, lum)
     }
+
+    /** The veil's alpha over a wallpaper of the luminance [lum], between its two ends. */
+    fun veilStrength(onDark: Int, onLight: Int, lum: Double): Int =
+        (onDark + (onLight - onDark) * ((lum - 0.1) / 0.5).coerceIn(0.0, 1.0).toFloat()).toInt().coerceIn(0, 255)
 
     /**
      * Draws Glass plates: a soft shadow below, a see-through fill, a thin light edge and a light line along the top inside. The
      * look is painted once into a small picture (per radius) and stretched from its middle like a nine-patch, because a blurred
      * shadow drawn for every row in every frame made scrolling slower than in Default.
      */
-    class PlatePainter(c: Context, private val p: Plate) {
+    class PlatePainter(c: Context, private val p: Plate) : PanelPainter {
         private val d = ThemeKit.dp(c, 1f)
-        val radius = p.radiusDp * d
+        override val radius = p.radiusDp * d
         private val paint = Paint()
         private val flat = Paint()
         private val src = android.graphics.Rect()
@@ -115,7 +131,14 @@ object HomeKit {
             val middle = bitmap.getPixel(bitmap.width / 2, bitmap.height / 2)
         }
 
-        fun draw(c: Canvas, rect: RectF, rad: Float = radius, alpha: Int = 255) {
+        private val band = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+
+        override fun ribbon(c: Canvas, path: android.graphics.Path, width: Float, alpha: Int) {
+            band.strokeWidth = width; band.color = Contrast.withAlpha(p.fill, (p.fill ushr 24) * alpha / 255)
+            c.drawPath(path, band)
+        }
+
+        override fun draw(c: Canvas, rect: RectF, rad: Float, alpha: Int) {
             paint.alpha = alpha
             val rr = Math.round(rad).coerceAtLeast(1)
             val t = tile?.takeIf { it.rad == rr } ?: tileFor(rr).also { tile = it }

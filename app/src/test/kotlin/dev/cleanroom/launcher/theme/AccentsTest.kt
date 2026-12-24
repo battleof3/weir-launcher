@@ -26,7 +26,7 @@ class AccentsTest {
 
     @Test fun aChosenAccentReplacesTheThemesOwnWhereTheThemeFollowsIt() {
         val red = Accents.byId("red")!!.color
-        for (spec in listOf(Themes.DAYLIGHT, Themes.NIGHT, Themes.PURE_BLACK, Themes.GLASS)) {
+        for (spec in listOf(Themes.DAYLIGHT, Themes.NIGHT, Themes.PURE_BLACK, Themes.FROSTED_GLASS)) {
             val own = spec.resolve(true, null, null).colors; val c = spec.resolve(true, null, red).colors
             assertNotEquals(spec.id, own.accent, c.accent)
             assertNotEquals(spec.id, own.homeAccent, c.homeAccent)

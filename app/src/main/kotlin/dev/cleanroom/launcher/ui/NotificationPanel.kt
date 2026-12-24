@@ -117,7 +117,7 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
     fun applyTheme(t: Theme) {
         setBackgroundColor(t.colors.scrimNotifications)
         card.elevation = dp(t.effects.elevationDp * 1.5f)
-        card.background = dev.cleanroom.launcher.theme.HomeKit.surface(context, t, t.colors.surface, dp(t.shapes.cardDp))
+        card.background = dev.cleanroom.launcher.theme.HomeKit.surface(context, t, t.colors.panelCard ?: t.colors.surface, dp(t.shapes.cardDp))
         title.setTextColor(t.colors.textPrimary); title.typeface = ThemeKit.typeface(context, t.type.bold)
         for (i in 0 until list.childCount) (list.getChildAt(i) as? PanelItemView)?.applyTheme(t)
         chooser?.let { c -> if (c.isShowing) ThemeKit.style(c, t) }

@@ -112,6 +112,8 @@ data class CrescentShape(val cx: Float, val cy: Float, val r: Float, val dx: Flo
 
 /** One layer of a wallpaper, bottom to top. */
 sealed class Layer {
+    /** A layer that brings its own painter (task 016 D: WallpapersCool.kt, WallpapersWarm.kt). */
+    abstract class Drawn : Layer() { internal abstract fun painter(): WallpaperRenderer.Painter }
     data class Fill(val color: Rgba) : Layer()
     /** Stops down or across the whole frame at a CSS [angle]. */
     data class FrameGradient(val angle: Float, val stops: List<Stop>) : Layer()
@@ -157,7 +159,12 @@ object Wallpapers {
             tint("teal", R.string.wallpaper_teal, 178f), tint("indigo", R.string.wallpaper_indigo, 235f), tint("rose", R.string.wallpaper_rose, 340f),
         )
         Themes.PAPER_ID -> listOf(paper(), paperDark())
-        Themes.GLASS_ID -> listOf(glassLight(), glass())
+        Themes.FROSTED_GLASS_ID -> listOf(glassLight(), glass())
+        Themes.GLASS_ID -> WallpapersCool.beam()
+        Themes.AERO_ID -> WallpapersCool.sky()
+        Themes.SKEUOMORPHIC_ID -> WallpapersWarm.linen()
+        Themes.HIVE_ID -> WallpapersWarm.honeycomb()
+        Themes.CAT_CAFE_ID -> WallpapersWarm.latte()
         else -> emptyList()
     }
 
@@ -263,7 +270,7 @@ object Wallpapers {
         }
         fun disc(x: Float, y: Float, size: Float, color: Rgba) = Layer.Shape(Oval(x, y, size, size), color.alpha(solid))
         val around = Circle(50f, 552f, 116f)
-        return Wallpaper(Themes.GLASS_ID, id, R.string.wallpaper_glass, listOf(
+        return Wallpaper(Themes.FROSTED_GLASS_ID, id, R.string.theme_frosted_glass, listOf(
             Layer.FrameGradient(165f, listOf(Stop(0f, Rgba.hex(ground[0])), Stop(0.48f, Rgba.hex(ground[1])), Stop(1f, Rgba.hex(ground[2])))),
             glow(70f, 0f, 520f, glassA, glows[0]),
             glow(-180f, 330f, 480f, glassB, glows[1]),

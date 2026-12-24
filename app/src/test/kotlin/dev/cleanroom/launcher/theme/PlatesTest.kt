@@ -10,7 +10,7 @@ class PlatesTest {
 
     private fun looks(): List<Pair<String, Theme>> {
         val out = ArrayList<Pair<String, Theme>>()
-        for (s in listOf(Themes.DEFAULT, Themes.DAYLIGHT, Themes.NIGHT, Themes.PURE_BLACK, Themes.WALLPAPER_TINT, Themes.PAPER, Themes.GLASS))
+        for (s in listOf(Themes.DEFAULT, Themes.DAYLIGHT, Themes.NIGHT, Themes.PURE_BLACK, Themes.WALLPAPER_TINT, Themes.PAPER, Themes.FROSTED_GLASS, Themes.GLASS, Themes.AERO, Themes.SKEUOMORPHIC, Themes.HIVE, Themes.CAT_CAFE))
             for (dark in s.only?.let { listOf(it) } ?: listOf(true, false))
                 for (h in if (s.usesWallpaper) hues else listOf(null)) {
                     val wp = h?.let { WallpaperTones(it.toInt(), null, null, false) }
@@ -20,7 +20,7 @@ class PlatesTest {
     }
 
     @Test fun linesReadOnEveryPlate() {
-        for ((n, t) in looks()) for (k in PlateKind.entries) for (note in listOf("" to false, "yellow" to false, "mixed" to false, "mixed" to true)) {
+        for ((n, t) in looks()) for (k in PlateKind.entries - FiveThemesTest.NEW_PLATES) for (note in listOf("" to false, "yellow" to false, "mixed" to false, "mixed" to true)) {
             val p = Plates.of(t, k.id, "", note.first, note.second, 1)
             for (g in p.grounds) assertTrue("$n ${k.id} ${note.first}: ${Integer.toHexString(p.line)} on ${Integer.toHexString(g)}", Contrast.ratio(p.line, g) >= 3.0)
             // The plate goes with its own variant: the line color was not pushed to the other side.
@@ -31,12 +31,14 @@ class PlatesTest {
 
     /** C2: the layer under a see-through plate is the lowest that lets the theme's own icon color pass. */
     @Test fun theLayersUnderAreTheLowest() {
+        val bad = ArrayList<String>()
         for ((n, t) in looks()) {
             val b = Plates.below(t); val p = t.plates
             fun lowest(line: Int, fills: List<Int>) = (0..255).first { u -> fills.all { f -> Plates.ground(f, u, b).all { Contrast.ratio(line, it) >= 3.0 } } || !t.dark }
-assertEquals("$n disc", p.discUnder, lowest(p.discLine ?: t.colors.iconColor, listOf(p.discFill)))
-            assertEquals("$n frosted", p.frostUnder, lowest(t.colors.iconColor, listOf(p.frostA, p.frostB)))
+            lowest(p.discLine ?: t.colors.iconColor, listOf(p.discFill)).let { if (it != p.discUnder) bad += "$n disc: $it, not ${p.discUnder}" }
+            lowest(t.colors.iconColor, listOf(p.frostA, p.frostB)).let { if (it != p.frostUnder) bad += "$n frosted: $it, not ${p.frostUnder}" }
         }
+        assertTrue(bad.joinToString("\n"), bad.isEmpty())
     }
 
     /** D1, D2: tilts and patterned colors go round; Random gives an entry one color for a seed, and every color is used. */

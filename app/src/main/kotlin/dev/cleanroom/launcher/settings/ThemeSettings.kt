@@ -28,7 +28,12 @@ object ThemeSettings {
         Themes.PURE_BLACK_ID -> R.string.theme_desc_pure_black
         Themes.WALLPAPER_TINT_ID -> R.string.theme_desc_wallpaper_tint
         Themes.PAPER_ID -> R.string.theme_desc_paper
+        Themes.FROSTED_GLASS_ID -> R.string.theme_desc_frosted_glass
         Themes.GLASS_ID -> R.string.theme_desc_glass
+        Themes.AERO_ID -> R.string.theme_desc_aero
+        Themes.SKEUOMORPHIC_ID -> R.string.theme_desc_skeuomorphic
+        Themes.HIVE_ID -> R.string.theme_desc_hive
+        Themes.CAT_CAFE_ID -> R.string.theme_desc_cat_cafe
         Themes.TEST_ID -> R.string.theme_desc_test
         else -> R.string.theme_desc_default
     }

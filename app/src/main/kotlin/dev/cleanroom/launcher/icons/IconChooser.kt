@@ -169,7 +169,7 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
         back.background = ThemeKit.ripple(t.colors.ripple, dp(24f))
         field.setTextColor(t.colors.textPrimary); field.setHintTextColor(t.colors.textSecondary)
         field.background = if (t.look.edge == 0) ThemeKit.rounded(t.colors.tileSelected, context.dp(t.shapes.pickerFieldDp))
-            else HomeKit.surface(context, t, t.colors.field, context.dp(t.shapes.pickerFieldDp))
+            else HomeKit.surface(context, t, t.colors.field, context.dp(t.shapes.pickerFieldDp), trim = false)
         wait.indeterminateTintList = android.content.res.ColorStateList.valueOf(t.colors.accent)
         if (isOpen) onStyle()
     }
@@ -265,7 +265,7 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
                     val rows = PackIndex.scan(app, p.pkg, setOf(e.key.component))?.get(e.key.component) ?: continue
                     for ((kind, name) in rows.sortedByDescending { it.first }) {
                         val pick = IconPick(p.pkg, name, kind == AppFilter.CALENDAR)
-                        val b = packs.source.drawPick(src, pick, s, px) ?: continue
+                        val b = packs.source.drawPick(src, pick, s.forCategory(e.category), px) ?: continue
                         list += Suggestion(pick, p.label, face(if (user != null) packs.source.badge(b, user, px) else b, e, px))
                         break
                     }
@@ -446,7 +446,7 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
         val user = badgeUser(e)
         drawer.execute {
             if (v.getTag(R.id.chooser_icon_name) != name) return@execute // scrolled away meanwhile
-            val b = packs.source.drawPick(src, IconPick(src.pkg, name), s, iconPx, cat.id(name)) ?: return@execute
+            val b = packs.source.drawPick(src, IconPick(src.pkg, name), s.forCategory(e.category), iconPx, cat.id(name)) ?: return@execute
             val done = if (user != null) packs.source.badge(b, user, iconPx) else b
             main.post {
                 if (style !== s || pack !== from) return@post

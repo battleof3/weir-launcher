@@ -11,6 +11,12 @@ enum class PlateKind(val id: String, val shape: PlateShape) {
     DISC("disc", PlateShape.CIRCLE),
     OUTLINE("outline", PlateShape.CIRCLE),
     FROSTED("frosted", PlateShape.ROUNDED),
+    // Task 016 C, before the note as in the setting.
+    LENS("lens_ring", PlateShape.CIRCLE),
+    ORB("gloss_orb", PlateShape.CIRCLE),
+    TILE("beveled_tile", PlateShape.BEVELED),
+    CELL("hexagon_cell", PlateShape.HEXAGON),
+    EARED("eared_tile", PlateShape.EARED),
     NOTE("note", PlateShape.SHARP);
     companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s } }
 }
@@ -19,7 +25,9 @@ enum class PlateKind(val id: String, val shape: PlateShape) {
 enum class PlateShape(val id: String, val offered: Boolean = true) {
     CIRCLE("circle"), SQUIRCLE("squircle"), SQUARE("square"), HEXAGON("hexagon"),
     /** Frosted's own: a corner radius of 11 units on 36. */ ROUNDED("rounded", false),
-    /** The sticky note's own: a square with sharp corners. */ SHARP("sharp", false);
+    /** The sticky note's own: a square with sharp corners. */ SHARP("sharp", false),
+    /** The beveled tile's own: 9 units on 36. */ BEVELED("beveled", false),
+    /** The eared tile's own outline (016 C1); on every other shape it keeps its ears. */ EARED("eared", false);
     companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s && it.offered } }
 }
 
@@ -46,6 +54,15 @@ data class PlateColors(
     val frostUnder: Int = 0,
     /** The "Paper" note is D2's off-white and its lines (Paper itself); elsewhere the theme's surface and icon color. */
     val paperNotes: Boolean = false,
+    // Task 016 C3: what the five new plates are made of in this theme.
+    /** The accent in use as it was chosen or drawn; null = the theme's accent on surfaces. */
+    val accent: Int? = null,
+    /** The sheet color, opaque; null = [Palette.sheetSolid]. */
+    val sheet: Int? = null,
+    /** The two fringes of the lens ring; null = the accent at 60% and 35%. */
+    val fringes: Pair<Int, Int>? = null,
+    /** The icon color of the theme's other variant (for Daylight and Night, each other's). */
+    val iconOther: Int? = null,
 ) {
     companion object {
         /** A5's values for the dark variants of Default, Night and Glass. */
@@ -56,7 +73,7 @@ data class PlateColors(
         fun light(own: PlateKind, icon: Int) = PlateColors(own, discFill = 0xBFFFFFFF.toInt(), discEdge = 0x242A2A2A,
             outline = Contrast.withAlpha(icon, 0x8C), frostA = 0xCCFFFFFF.toInt(), frostB = 0x8CFFFFFF.toInt(), frostEdge = Contrast.withAlpha(icon, 0x24))
 
-        fun standard(dark: Boolean, icon: Int) = if (dark) dark(PlateKind.NONE, frostUnder = Plates.DEFAULT_FROST_UNDER) else light(PlateKind.NONE, icon)
+        fun standard(dark: Boolean, icon: Int) = if (dark) dark(PlateKind.NONE, frostUnder = Plates.DEFAULT_FROST_UNDER).copy(iconOther = 0xFF1B1B1B.toInt()) else light(PlateKind.NONE, icon).copy(iconOther = 0xFFFFFFFF.toInt())
     }
 }
 
@@ -77,12 +94,23 @@ data class IconPlate(
     val edgeUnits: Float = 0f,
     val under: Int = 0,
     val note: NoteLook? = null,
+    /** 016 C1: the lens ring's fringes. */
+    val fringe1: Int = 0,
+    val fringe2: Int = 0,
+    /** 016 C2: the fill goes by the app's category: [forCategory] gives the plate to draw. [fillA] and [fillB] are gray's. */
+    val byCategory: Boolean = false,
 ) {
+    /** The plate of an app that declares [category] to the platform. */
+    fun forCategory(category: Int): IconPlate = if (!byCategory) this else {
+        val c = PlateTones.of(kind, category)
+        copy(fillA = c.light, fillB = c.deep, grounds = PlateTones.extremes(kind, c.light, c.deep), byCategory = false)
+    }
+
     /** What the drawn icons depend on: a note is drawn under them later, so only its lines count. */
     val artKey: String = when (kind) {
         PlateKind.NONE -> "L" + hex(line) + (if (light) "l" else "d") + grounds.joinToString("") { hex(it) }
         PlateKind.NOTE -> "N" + hex(line) + (if (light) "l" else "d") + (if (shape == PlateShape.HEXAGON) "h" else "") + grounds.joinToString("") { hex(it) }
-        else -> kind.id + "." + shape.id + listOf(line, fillA, fillB, edge, under).joinToString("") { "," + hex(it) } + grounds.joinToString("") { hex(it) }
+        else -> kind.id + "." + shape.id + (if (byCategory) ".cat" else "") + (if (fringe1 != 0) "," + hex(fringe1) + "," + hex(fringe2) else "") + listOf(line, fillA, fillB, edge, under).joinToString("") { "," + hex(it) } + grounds.joinToString("") { hex(it) }
     }
     /** What is added when they are put on screen. "" without a plate. */
     val layerKey: String = when (kind) {
@@ -120,7 +148,17 @@ object Plates {
     /** A1: a full-color icon's share of the note's side. */
     const val FULL_ON_NOTE = 0.62f
     /** A3: the line art's share of the plate's width. */
-    fun lineShare(shape: PlateShape) = if (shape == PlateShape.HEXAGON) 0.56f else 0.60f
+    fun lineShare(p: IconPlate) = when (p.kind) {
+        PlateKind.LENS, PlateKind.ORB, PlateKind.TILE -> 20f / 36f
+        PlateKind.CELL -> 20f / 38f
+        PlateKind.EARED -> 18f / 40f
+        else -> if (p.shape == PlateShape.HEXAGON) 0.56f else 0.60f
+    }
+    /** 016 C1, C4: how far below the plate's middle the line art sits, as a share of its width: the ears need the room above. */
+    fun lineDrop(p: IconPlate) = if (p.kind != PlateKind.EARED) 0f else if (p.shape == PlateShape.EARED) 5f / 40f else EARED_BODY_Y - 0.5f
+    /** 016 C4: on a chosen shape the eared tile's body is this share of the plate, its middle at [EARED_BODY_Y]. */
+    const val EARED_BODY = 0.8f
+    const val EARED_BODY_Y = 0.59f
 
     // C2: opacities found ahead of time (PlatesTest finds them again).
     /** Black under Default's dark frosted plate: its white icon color reaches 3:1 over a white wallpaper. */
@@ -196,6 +234,60 @@ object Plates {
                 IconPlate(kind, s, l, lighter(l, colors), colors, note = NoteLook(mode, colors, plain, l, t.dark, if (mode == NoteMode.RANDOM) seed else 0))
             }
             PlateKind.NONE -> none(t)
+            else -> five(t, kind, s)
+        }
+    }
+
+    // ------------------------------------------------------------------ task 016 C
+
+    private const val WHITE = 0xFFFFFFFF.toInt()
+    private fun alpha(c: Int, percent: Int) = Contrast.withAlpha(c, Math.round(percent * 2.55f))
+
+    /** The five plates of task 016: in their own theme as C1 draws them, elsewhere in the borrowing theme's colors (C3). */
+    private fun five(t: Theme, kind: PlateKind, s: PlateShape): IconPlate {
+        val p = t.plates; val own = p.own == kind; val icon = t.colors.iconColor
+        val sheet = (p.sheet ?: t.colors.sheetSolid) or (0xFF shl 24)
+        val accent = (p.accent ?: t.colors.accent) or (0xFF shl 24)
+        fun plate(line: Int, light: Boolean, grounds: List<Int>, a: Int, b: Int, edge: Int = 0, units: Float = 0f) =
+            IconPlate(kind, s, line, light, grounds, a, b, edge, units)
+        return when (kind) {
+            PlateKind.LENS -> {
+                val fill = alpha(WHITE, if (t.dark) 4 else 40); val below = below(t)
+                // 015 C2: black under the fill where the lines would not read, found once and remembered.
+                val under = if (!t.dark || ground(fill, 0, below).all { Contrast.ratio(icon, it) >= Legibility.MARK }) 0
+                    else ColorMemo.get("lens:" + Integer.toHexString(icon) + below.joinToString("") { "," + Integer.toHexString(it) }) {
+                        (1..255).firstOrNull { u -> ground(fill, u, below).all { Contrast.ratio(icon, it) >= Legibility.MARK } } ?: 0 }
+                val g = ground(fill, under, below); val l = line("icon lines on the lens ring", icon, g)
+                val f = p.fringes ?: (alpha(accent, 60) to alpha(accent, 35))
+                plate(l, t.dark, g, fill, fill, alpha(icon, 90), 1.5f).copy(under = under, fringe1 = f.first, fringe2 = f.second)
+            }
+            PlateKind.EARED -> if (own) {
+                val fill = if (t.dark) 0xFF4A382E.toInt() else 0xFFFBF5EA.toInt()
+                val l = line("icon lines on the eared tile", if (t.dark) 0xFFF3E6D5.toInt() else 0xFF3A2A22.toInt(), listOf(fill))
+                plate(l, t.dark, listOf(fill), fill, fill, if (t.dark) 0xFFD2BFAB.toInt() else 0xFF3A2A22.toInt(), 1.6f)
+            } else plate(line("icon lines on the eared tile", icon, listOf(sheet)), Contrast.luminance(icon) > Contrast.luminance(sheet), listOf(sheet), sheet, sheet, icon, 1.6f)
+            else -> {
+                if (own && kind == PlateKind.CELL) {
+                    val a = 0xFFC9A59F.toInt(); val b = 0xFF8A6058.toInt(); val g = PlateTones.extremes(kind, a, b)
+                    return plate(line("icon lines on the hexagon cell", 0xFF1F1712.toInt(), g), false, g, a, b)
+                }
+                if (own) { // colored by category: the union of all of them stands for the grounds
+                    val all = PlateTones.all(kind); val gray = all.last()
+                    val g = all.flatMap { PlateTones.extremes(kind, it.light, it.deep) }.let { l -> listOf(l.minBy { Contrast.luminance(it) }, l.maxBy { Contrast.luminance(it) }) }
+                    Legibility.note("icon lines by category", WHITE, WHITE, g, Legibility.MARK)
+                    return plate(WHITE, true, g, gray.light, gray.deep).copy(byCategory = true)
+                }
+                fun tones(a: Int): Pair<Int, Int> = if (kind == PlateKind.CELL) Contrast.blend(a, sheet, if (t.dark) 0.30f else 0.15f) to a else Contrast.blend(a, WHITE, 0.45f) to a
+                fun worst(l: Int, a: Int) = tones(a).let { (x, y) -> PlateTones.extremes(kind, x, y) }.minOf { Contrast.ratio(l, it) }
+                val l = listOf(icon, p.iconOther ?: icon).maxByOrNull { worst(it, accent) }!! or (0xFF shl 24)
+                val a = if (worst(l, accent) >= Legibility.MARK) accent else ColorMemo.get("plate:${kind.id}:" + listOf(l, accent, sheet).joinToString(",") { Integer.toHexString(it) }) {
+                    // C3: the plate's accent moves away from the line, by the smallest step that passes, keeping its hue.
+                    Tones.away(accent, darker = Contrast.luminance(l) > 0.18) { worst(l, it) >= Legibility.MARK }
+                }
+                val (x, y) = tones(a); val g = PlateTones.extremes(kind, x, y)
+                Legibility.note("icon lines on the ${kind.id}", l, l, g, Legibility.MARK)
+                plate(l, Contrast.luminance(l) > g.maxOf { Contrast.luminance(it) }, g, x, y)
+            }
         }
     }
 
@@ -209,6 +301,8 @@ object Plates {
         PlateShape.SQUARE -> 0.5f * SQRT2 - (SQRT2 - 1) * 3f / 36f
         PlateShape.ROUNDED -> 0.5f * SQRT2 - (SQRT2 - 1) * 11f / 36f
         PlateShape.SHARP -> 0.5f * SQRT2
+        PlateShape.BEVELED -> 0.5f * SQRT2 - (SQRT2 - 1) * 9f / 36f
+        PlateShape.EARED -> 0.5f // never a note's
     }
 
     /** D1: where the fold's line crosses that diagonal, for a note 38 units wide: 5 units in, or 12 along each side of a square. */

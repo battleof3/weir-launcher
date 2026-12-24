@@ -17,8 +17,8 @@ android {
         applicationId = appId
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.3.0"
+        versionCode = 3
+        versionName = "0.4.0"
         // Message search (READ_SMS) can be left out: ./gradlew assembleDebug -PnoSms. The setting is then hidden.
         val sms = !project.hasProperty("noSms")
         buildConfigField("boolean", "SMS_SEARCH", sms.toString())
@@ -64,6 +64,7 @@ android {
         if (installer) getByName("test").java.srcDir("src/testInstaller/kotlin")
     }
     // Task 008: the bundled font is read in place (memory-mapped), not unpacked.
+    testOptions { unitTests.all { it.maxParallelForks = 4 } }
     androidResources { noCompress += "ttf" }
     lint { abortOnError = true; disable += "MissingTranslation" } // en-rGB overrides only the few strings that differ
     testOptions { unitTests { isReturnDefaultValues = true; all { it.maxParallelForks = 3; it.maxHeapSize = "512m" } } }

@@ -34,7 +34,7 @@ import dev.cleanroom.launcher.data.TopContent
 import dev.cleanroom.launcher.agenda.AgendaEvent
 import dev.cleanroom.launcher.agenda.AgendaTopList
 import dev.cleanroom.launcher.theme.Theme
-import dev.cleanroom.launcher.theme.markAccent
+import dev.cleanroom.launcher.theme.colonColor
 import dev.cleanroom.launcher.theme.ThemeKit
 import dev.cleanroom.launcher.theme.ThemeManager
 import dev.cleanroom.launcher.weather.WeatherBadge
@@ -337,7 +337,7 @@ class TopArea(context: Context) : FrameLayout(context) {
 
     /** Text of the time: pattern by locale and the system's 12/24-hour choice; the day period is a smaller span. */
     private fun timeText(now: Date, loc: Locale, is24: Boolean): CharSequence =
-        dev.cleanroom.launcher.ui.clock.ClockFormat.time(now, loc, is24, if (styled.look.colonAccent) styled.markAccent else null, DAY_PERIOD_SCALE)
+        dev.cleanroom.launcher.ui.clock.ClockFormat.time(now, loc, is24, if (styled.look.colonAccent) styled.colonColor else null, DAY_PERIOD_SCALE)
 
     /** Sets time and date from the system clock now (12/24-hour setting, locale, time zone are read here, never cached). */
     fun refreshClock() {

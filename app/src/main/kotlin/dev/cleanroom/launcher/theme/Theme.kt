@@ -145,6 +145,8 @@ data class Palette(
 
     /** Paper: the knob of a switch that is on, on a track filled with the accent (ThemeKit draws the whole switch then); null = the platform's switch in the four colors above. */
     val switchKnobOn: Int? = null,
+    /** Task 016 A4: the notification panel's cards where they differ from [surface]; null = [surface]. */
+    val panelCard: Int? = null,
 )
 
 /** A font: a platform family name ("sans-serif-medium", "serif", "monospace") or a bundled font resource, and a weight. */
@@ -184,6 +186,8 @@ data class Typography(
     val secondarySp: Float,
     /** Notes, section headers, captions. */
     val captionSp: Float,
+    /** Task 016 B5: the digits of the time in the clock layouts that draw it in [medium]; null = [medium]. */
+    val digits: FontSpec? = null,
 )
 
 enum class DotShapeKind { CIRCLE, ROUNDED_SQUARE }
@@ -324,6 +328,18 @@ data class Look(
     val haloDp: Float = 0f,
     /** How the weather symbols' light artwork is drawn: as it is, shaded (Daylight) or in ink (Paper; LIGHT_INK in its dark variant). */
     val symbols: SymbolTone = SymbolTone.ARTWORK,
+    /** Task 016: what the panels, the dot button, the sheets and the flip clock are made of; null in the older themes. */
+    val materials: Materials? = null,
+    /** Task 016 A2: the strip's star; null = as the letters, and in the accent while it is the highlighted item. */
+    val star: Int? = null,
+    /** The highlighted letter of the strip at rest, where 4.5:1 is needed (the accent as text); null = [markAccent]. */
+    val stripAtRest: Int? = null,
+    /** The colon of the Big clock; null = [markAccent]. */
+    val colon: Int? = null,
+    /** Space between a row's icon and its label (dp). */
+    val iconGapDp: Float = 12f,
+    /** How much larger the text of a preview line is (sp). */
+    val previewExtraSp: Float = 0f,
 )
 
 enum class SymbolTone { ARTWORK, SHADED, INK, LIGHT_INK }
@@ -345,3 +361,6 @@ data class Plate(
 
 /** The accent of marks on Home ([Look.homeMark], else [Palette.homeAccent]). */
 val Theme.markAccent: Int get() = look.homeMark ?: colors.homeAccent
+
+/** The separator of the time where a layout or theme draws it in a color of its own (008 B; 016 B1: Glass's text color). */
+val Theme.colonColor: Int get() = look.colon ?: markAccent

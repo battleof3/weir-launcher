@@ -92,7 +92,7 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
     val faceSize get() = dpi(52f)
     val touchSize get() = dpi(56f)
     /** Inner radius of the halos: 85% of the button's radius (spec 05 §7). */
-    val haloInnerRadius get() = 0.85f * faceSize / 2f
+    val haloInnerRadius get() = 0.85f * (ThemeManager.current.look.materials?.button?.let { dp(it.aroundDp) } ?: (faceSize / 2f)) // 016 B1: of the smallest circle around the shape
 
     init {
         clipChildren = false; clipToPadding = false
@@ -247,6 +247,8 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
         private var mark = dev.cleanroom.launcher.theme.DotMark.NONE
         private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private var platePainter: dev.cleanroom.launcher.theme.HomeKit.PlatePainter? = null
+        /** Task 016 B: the button's own shape and material (diamond, orb, metal, hexagon, disc). */
+        private var shape: dev.cleanroom.launcher.theme.ButtonPainter? = null
 
         init {
             outlineProvider = object : ViewOutlineProvider() {
@@ -266,6 +268,7 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
             markPaint.strokeWidth = context.dp(1.5f)
             markPaint.shader = null
             platePainter = t.look.plate?.let { dev.cleanroom.launcher.theme.HomeKit.PlatePainter(context, it) }
+            shape = t.look.materials?.button?.let { dev.cleanroom.launcher.theme.PanelPainters.button(it) }
             tint = PorterDuffColorFilter(t.colors.dotSymbol, PorterDuff.Mode.SRC_IN)
             rounded = t.shapes.dot == DotShapeKind.ROUNDED_SQUARE; corner = t.shapes.dotCornerFraction
             elevation = context.dp(t.effects.elevationDp / 2f)
@@ -284,7 +287,8 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
 
         override fun onDraw(c: Canvas) {
             val r = width / 2f
-            if (rounded) {
+            if (shape != null) shape!!.draw(c, r, r, context.dp(1f))
+            else if (rounded) {
                 val k = width * corner; val h = ring.strokeWidth / 2f
                 rect.set(0f, 0f, width.toFloat(), height.toFloat()); c.drawRoundRect(rect, k, k, disc) // theme-ok: radius from the theme's dot shape
                 rect.set(h, h, width - h, height - h); c.drawRoundRect(rect, k - h, k - h, ring) // theme-ok: radius from the theme's dot shape

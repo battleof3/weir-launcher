@@ -28,14 +28,15 @@ class ThemePreview(context: Context, private val t: Theme, private val label: St
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val dotMark = Paint(Paint.ANTI_ALIAS_FLAG)
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = d; color = SAMPLE_EDGE }
-    private val plate = t.look.plate?.let { HomeKit.PlatePainter(context, it) }
+    private val plate = HomeKit.rowPanel(context, t)
+    private val button = t.look.materials?.button?.let { PanelPainters.button(it) }
     private val cover = HomeKit.cover(context, t)
 
     init {
         val c = t.colors
         clock.color = c.homeText; clock.typeface = ThemeKit.typeface(context, t.type.clock); clock.textSize = 26f * d
         clock.letterSpacing = t.look.clockTracking
-        colon.color = if (t.look.colonAccent) t.markAccent else c.homeText; colon.typeface = clock.typeface; colon.textSize = clock.textSize
+        colon.color = if (t.look.colonAccent) t.colonColor else c.homeText; colon.typeface = clock.typeface; colon.textSize = clock.textSize
         labelP.color = c.homeText; labelP.typeface = ThemeKit.typeface(context, t.look.label ?: t.type.body); labelP.textSize = 13f * d
         lineP.color = c.homePreview; lineP.typeface = ThemeKit.typeface(context, t.type.body); lineP.textSize = 10f * d
         for (p in listOf(clock, colon, labelP, lineP)) p.setShadowLayer(if (t.look.haloDp > 0f) 3f * d else 2f * d, 0f, d / 2f, c.homeShadowLabel)
@@ -83,7 +84,7 @@ class ThemePreview(context: Context, private val t: Theme, private val label: St
         }
         // A favourite row with an unread mark and a preview line.
         val rowTop = h - 44f * d
-        if (plate != null) { r.set(6f * d, rowTop - 4f * d, w - 6f * d, rowTop + 34f * d); plate.draw(c, r, 12f * d) }
+        if (plate != null) { r.set(6f * d, rowTop - 4f * d, w - 6f * d, rowTop + 34f * d); plate.draw(c, r, minOf(12f * d, plate.radius)) }
         c.drawCircle(at(x0 + 10f * d), rowTop + 15f * d, 9f * d, icon)
         val lx = x0 + 26f * d
         c.drawText(label, at(lx, labelP.measureText(label)), rowTop + 13f * d, labelP)
@@ -91,9 +92,11 @@ class ThemePreview(context: Context, private val t: Theme, private val label: St
         c.drawText(line, at(lx, lineP.measureText(line)), rowTop + 27f * d, lineP)
         // The dot button.
         val dr = 13f * d; val dx = if (dotLeft) dr + 8f * d else w - dr - 8f * d; val dy = 22f * d
-        if (plate != null) { r.set(dx - dr, dy - dr, dx + dr, dy + dr); plate.draw(c, r, dr) }
+        if (button != null) { c.save(); button.draw(c, dx, dy, d * 0.5f); c.restore() }
+        else if (plate != null) { r.set(dx - dr, dy - dr, dx + dr, dy + dr); plate.draw(c, r, dr) }
         else { c.drawCircle(dx, dy, dr, disc); c.drawCircle(dx, dy, dr - ring.strokeWidth / 2f, ring) }
-        when (t.look.dotMark) {
+        if (button != null) { dotMark.style = Paint.Style.FILL; dotMark.color = t.colors.dotSymbol; c.drawCircle(dx, dy, 3.5f * d, dotMark) }
+        else when (t.look.dotMark) {
             DotMark.ACCENT_RING -> { dotMark.style = Paint.Style.STROKE; dotMark.strokeWidth = 1.5f * d; c.drawCircle(dx, dy, dr - 5f * d, dotMark) }
             else -> { dotMark.style = Paint.Style.FILL; c.drawCircle(dx, dy, 3.5f * d, dotMark) }
         }

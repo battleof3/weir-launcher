@@ -21,7 +21,7 @@ class WallpaperTest {
         assertEquals(listOf("white", "black"), ids(Themes.PURE_BLACK_ID))
         assertEquals(listOf("teal-light", "indigo-light", "rose-light", "teal", "indigo", "rose"), ids(Themes.WALLPAPER_TINT_ID))
         assertEquals(listOf("paper", "paper-dark"), ids(Themes.PAPER_ID))
-        assertEquals(listOf("glass-light", "glass"), ids(Themes.GLASS_ID))
+        assertEquals(listOf("glass-light", "glass"), ids(Themes.FROSTED_GLASS_ID))
         assertTrue(ids(Themes.DEFAULT_ID).isEmpty())
         assertTrue(ids(Themes.TEST_ID).isEmpty())
     }
@@ -49,7 +49,7 @@ class WallpaperTest {
                 else -> it.javaClass.simpleName
             }
         }
-        for (t in listOf(Themes.WALLPAPER_TINT_ID, Themes.GLASS_ID, Themes.PAPER_ID)) {
+        for (t in listOf(Themes.WALLPAPER_TINT_ID, Themes.FROSTED_GLASS_ID, Themes.PAPER_ID)) {
             val (light, dark) = Wallpapers.of(t).partition { !it.dark }
             for ((l, d) in light.zip(dark)) assertEquals(l.id, shapes(d), shapes(l))
         }
@@ -64,7 +64,7 @@ class WallpaperTest {
         assertEquals(Rgba.hsl((235f + 215f) % 360f, 0.48f, 0.78f), (indigo.layers.last() as Layer.Shape).color)
         val dots = of(Themes.PAPER_ID, "paper-dark").layers[1] as Layer.Dots
         assertEquals(Rgba.hex(0xf3f0e7, 0.13f), dots.color)
-        val glass = of(Themes.GLASS_ID, "glass-light")
+        val glass = of(Themes.FROSTED_GLASS_ID, "glass-light")
         assertEquals(0.5f, (glass.layers[1] as Layer.RadialDisc).stops.first().color.a, 1e-6f)
         assertEquals(0.8f, (glass.layers.last() as Layer.Shape).color.a, 1e-6f)
     }
@@ -139,7 +139,7 @@ class WallpaperTest {
         assertTrue(pixels(Wallpapers.of(Themes.PURE_BLACK_ID)[1], 39, 84).all { it == 0xFF000000.toInt() })
         val paper = pixels(Wallpapers.of(Themes.PAPER_ID)[0], 390, 844)
         assertEquals(0xFFF3F0E7.toInt(), paper[0])
-        val glass = pixels(Wallpapers.of(Themes.GLASS_ID)[1], 390, 844)
+        val glass = pixels(Wallpapers.of(Themes.FROSTED_GLASS_ID)[1], 390, 844)
         assertTrue(glass.all { it ushr 24 == 0xFF })
     }
 

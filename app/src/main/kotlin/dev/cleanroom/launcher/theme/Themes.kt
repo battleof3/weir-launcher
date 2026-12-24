@@ -258,7 +258,15 @@ object Themes {
     const val PURE_BLACK_ID = "pure_black"
     const val WALLPAPER_TINT_ID = "wallpaper_tint"
     const val PAPER_ID = "paper"
-    const val GLASS_ID = "glass"
+    /** 008 A7's Glass, named Frosted glass since task 016 A1. Its stored id stays, so every choice made for it does too. */
+    const val FROSTED_GLASS_ID = "glass"
+
+    // Task 016: the owner's five.
+    const val GLASS_ID = "clear_glass"
+    const val AERO_ID = "aero"
+    const val SKEUOMORPHIC_ID = "skeuomorphic"
+    const val HIVE_ID = "hive"
+    const val CAT_CAFE_ID = "cat_cafe"
 
     /**
      * The values tasks 008 and 010 agreed on before either was built: each theme's dark value (010 B) and its icon color
@@ -273,7 +281,7 @@ object Themes {
         Basics(PURE_BLACK_ID, dark = true, iconColor = 0xFFDEDEDE.toInt()),
         Basics(WALLPAPER_TINT_ID, dark = true, iconColor = 0xFFE1F4F3.toInt()), // teal fallback (hue 178); else wallpaperTintText(hue)
         Basics(PAPER_ID, dark = false, iconColor = 0xFF141414.toInt()),
-        Basics(GLASS_ID, dark = true, iconColor = 0xFFFFFFFF.toInt()),
+        Basics(FROSTED_GLASS_ID, dark = true, iconColor = 0xFFFFFFFF.toInt()),
     ).associateBy { it.id }
 
     /** Wallpaper tint's text (and icon color): a very light tint of [hue] (degrees). Task 008 may refine the tone. */
@@ -285,12 +293,17 @@ object Themes {
     val PURE_BLACK get() = MoreThemes.PURE_BLACK
     val WALLPAPER_TINT get() = MoreThemes.WALLPAPER_TINT
     val PAPER get() = MoreThemes.PAPER
+    val FROSTED_GLASS get() = MoreThemes.FROSTED_GLASS
     val GLASS get() = MoreThemes.GLASS
+    val AERO get() = MoreThemes.AERO
+    val SKEUOMORPHIC get() = MoreThemes.SKEUOMORPHIC
+    val HIVE get() = MoreThemes.HIVE
+    val CAT_CAFE get() = MoreThemes.CAT_CAFE
 
     /** Every built-in theme (also the debug-only ones; [offered] filters by build type). */
-    val ALL: List<ThemeSpec> get() = listOf(DEFAULT, DAYLIGHT, NIGHT, PURE_BLACK, WALLPAPER_TINT, PAPER, GLASS, TEST)
+    val ALL: List<ThemeSpec> get() = listOf(DEFAULT, DAYLIGHT, NIGHT, PURE_BLACK, WALLPAPER_TINT, PAPER, FROSTED_GLASS, GLASS, AERO, SKEUOMORPHIC, HIVE, CAT_CAFE, TEST)
 
-    /** The themes settings offers in this build (release: Default and the six of task 008; debug adds the test theme). */
+    /** The themes settings offers in this build (release: all but the test theme). */
     fun offered(debug: Boolean) = ALL.filter { debug || !it.debugOnly }
 
     /** The spec for a stored id; unknown ids and debug-only themes in a release build fall back to Default. */
@@ -314,8 +327,17 @@ internal object MoreThemes {
         { d, wp -> ThemeLooks.wallpaperTint(wp, d) }, AccentRule.IGNORES)
     val PAPER = ThemeSpec(Themes.PAPER_ID, R.string.theme_paper, false, LightDark.LIGHT, false,
         { d, _ -> ThemeLooks.paper(d) }, AccentRule.IGNORES)
-    private fun glass(dark: Boolean, a: Int?) = if (dark) ThemeLooks.glass(a) else ThemeLooks.glassLight(a)
-    val GLASS = ThemeSpec(Themes.GLASS_ID, R.string.theme_glass, false, LightDark.DARK, false,
-        { d, _ -> glass(d, null) }, AccentRule.FOLLOWS) { d, a -> glass(d, a) }
+    private fun frosted(dark: Boolean, a: Int?) = if (dark) ThemeLooks.glass(a) else ThemeLooks.glassLight(a)
+    val FROSTED_GLASS = ThemeSpec(Themes.FROSTED_GLASS_ID, R.string.theme_frosted_glass, false, LightDark.DARK, false,
+        { d, _ -> frosted(d, null) }, AccentRule.FOLLOWS) { d, a -> frosted(d, a) }
+
+    // Task 016: the variant the owner drew is the default (A2).
+    private fun five(id: String, name: Int, mode: LightDark, look: (Boolean, Int?) -> Theme) =
+        ThemeSpec(id, name, false, mode, false, { d, _ -> look(d, null) }, AccentRule.FOLLOWS) { d, a -> look(d, a) }
+    val GLASS = five(Themes.GLASS_ID, R.string.theme_glass, LightDark.DARK, FiveLooks::glass)
+    val AERO = five(Themes.AERO_ID, R.string.theme_aero, LightDark.DARK, FiveLooks::aero)
+    val SKEUOMORPHIC = five(Themes.SKEUOMORPHIC_ID, R.string.theme_skeuomorphic, LightDark.DARK, FiveLooks::skeuomorphic)
+    val HIVE = five(Themes.HIVE_ID, R.string.theme_hive, LightDark.DARK, FiveLooks::hive)
+    val CAT_CAFE = five(Themes.CAT_CAFE_ID, R.string.theme_cat_cafe, LightDark.LIGHT, FiveLooks::catCafe)
     val TEST = ThemeSpec(Themes.TEST_ID, R.string.theme_test, true, LightDark.SYSTEM, true, Themes::testTheme)
 }

@@ -39,12 +39,22 @@ object PlatePainter {
                 p.moveTo(x(0.25f), y(0.03f)); p.lineTo(x(0.75f), y(0.03f)); p.lineTo(x(1f), y(0.5f))
                 p.lineTo(x(0.75f), y(0.97f)); p.lineTo(x(0.25f), y(0.97f)); p.lineTo(x(0f), y(0.5f)); p.close()
             }
+            PlateShape.BEVELED -> rect(w * 9f / 36f)
+            PlateShape.EARED -> rect(w * 6f / 40f)
         }
         return p
     }
 
-    /** Disc, Outline and Frosted, filling a square of [size] pixels. */
+    /** Every plate but the note, filling a square of [size] pixels. */
     fun draw(c: Canvas, p: IconPlate, size: Float) {
+        when (p.kind) { // task 016 C
+            PlateKind.LENS -> return CoolPainters.lensRing(c, p, size)
+            PlateKind.ORB -> return CoolPainters.glossOrb(c, p, size)
+            PlateKind.TILE -> return WarmPainters.beveledTile(c, p, size)
+            PlateKind.CELL -> return WarmPainters.hexagonCell(c, p, size)
+            PlateKind.EARED -> return WarmPainters.earedTile(c, p, size)
+            else -> Unit
+        }
         val m = size / 2f
         val fill = Paint(Paint.ANTI_ALIAS_FLAG)
         val shape = path(p.shape, m, m, size)

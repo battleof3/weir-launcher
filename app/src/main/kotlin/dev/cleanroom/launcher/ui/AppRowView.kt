@@ -150,7 +150,7 @@ class AppRowView(
     private val labelSp = if (compact) CompactRows.LABEL else 16f
     private val markerW = if (markerColumn) dpi(34f) else 0
     private val padStart = dpi(if (markerColumn) 16f else 28f)
-    private val gap = dpi(12f)
+    private var gap = dpi(12f)
     private val handleW = dpi(56f)
 
     private val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = context.ssp(labelSp) }
@@ -167,12 +167,12 @@ class AppRowView(
     private val pressPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     /** Task 008 A5: the ring around unread marks (Wallpaper tint), A7: Glass's plate behind a favourite row. */
     private val unreadRing = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = context.dp(2f) }
-    private var platePainter: dev.cleanroom.launcher.theme.HomeKit.PlatePainter? = null
+    private var platePainter: dev.cleanroom.launcher.theme.PanelPainter? = null
     private var plateGap = 0f
     private val plateRect = RectF()
     /** Set by the favourites' adapter: this row is drawn on the theme's plate where it has one (Glass). App-list rows are not. */
     var plate = false
-        set(v) { if (field != v) { field = v; feedback() } }
+        set(v) { if (field != v) { field = v; if (th.look.materials?.text != null) applyTheme(th) else feedback() } }
     /** The theme these paints were last set from (task 007 B: a row re-reads the theme when it is bound after a change). */
     private var th: Theme = ThemeManager.current
 
@@ -201,10 +201,16 @@ class AppRowView(
         timePaint.setShadowLayer(context.dp(3f), 0f, shadow, c.homeShadow)
         dotPaint.color = t.markAccent
         unreadRing.color = t.look.unreadRing
-        platePainter = t.look.plate?.let { dev.cleanroom.launcher.theme.HomeKit.PlatePainter(context, it) }
-        plateGap = t.look.plate?.let { context.dp(it.gapDp) } ?: 0f
+        platePainter = dev.cleanroom.launcher.theme.HomeKit.rowPanel(context, t)
+        plateGap = context.dp(dev.cleanroom.launcher.theme.HomeKit.rowGapDp(t))
+        gap = dpi(t.look.iconGapDp)
+        // Task 016 B5: a favorite's preview line may be a little larger.
+        titlePaint.textSize = context.ssp(13f + t.look.previewExtraSp); textPaint.textSize = titlePaint.textSize
         chevron.color = c.homeText
         chevron.setShadowLayer(context.dp(3f), 0f, shadow, c.homeShadow)
+        // Task 016 B1 to B3: text on a row panel or on the leather has the shadow of its material.
+        t.look.materials?.text?.takeIf { plate }?.let { s -> for (p in listOf(labelPaint, haloPaint, titlePaint, textPaint, timePaint, chevron)) dev.cleanroom.launcher.theme.HomeKit.shade(p, context, s) }
+        if (plate && t.look.materials?.row != null && t.dark) timePaint.color = c.homePreview // A4: plain on a see-through panel
         pressPaint.color = c.ripple
         drawable?.setTint(c.homeText)
         feedback()

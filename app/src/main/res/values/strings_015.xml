@@ -19,6 +19,11 @@
     <string name="plate_disc">Disc</string>
     <string name="plate_outline">Outline</string>
     <string name="plate_frosted">Frosted</string>
+    <string name="plate_lens">Lens ring</string>
+    <string name="plate_orb">Gloss orb</string>
+    <string name="plate_tile">Beveled tile</string>
+    <string name="plate_cell">Hexagon cell</string>
+    <string name="plate_eared">Eared tile</string>
     <string name="plate_note">Sticky note</string>
     <string name="shape_circle">Circle</string>
     <string name="shape_squircle">Squircle</string>

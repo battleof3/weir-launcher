@@ -22,7 +22,7 @@ class ThemeContrastTest {
     private fun pairs(t: Theme): List<Triple<String, Int, Int>> {
         val c = t.colors
         val surfaces = listOf("background" to c.background, "sheet" to c.sheet, "sheetSolid" to c.sheetSolid,
-            "surface" to c.surface, "card" to c.card, "hintCard" to c.hintCard, "field" to c.field)
+            "surface" to c.surface, "panelCard" to (c.panelCard ?: c.surface), "card" to c.card, "hintCard" to c.hintCard, "field" to c.field)
         val texts = listOf("textPrimary" to c.textPrimary, "textSecondary" to c.textSecondary, "accent" to c.accent, "link" to c.link)
         val out = ArrayList<Triple<String, Int, Int>>()
         for ((sn, s) in surfaces) for ((tn, tc) in texts) {
@@ -30,7 +30,7 @@ class ThemeContrastTest {
             out += Triple("$tn on $sn", tc, s)
         }
         out += Triple("onAccent on accent", c.onAccent, c.accent)
-        out += Triple("dotSymbol on dotDisc", c.dotSymbol, c.dotDisc)
+        if (t.look.materials == null) out += Triple("dotSymbol on dotDisc", c.dotSymbol, c.dotDisc) // else FiveThemesTest
         return out
     }
 
@@ -75,8 +75,9 @@ class ThemeContrastTest {
         assertTrue(Contrast.ratio(c, 0xFF505050.toInt()) >= Contrast.BODY)
     }
 
-    @Test fun releaseBuildsOfferDefaultAndTheSixThemes() {
-        assertEquals(listOf(Themes.DEFAULT_ID, Themes.DAYLIGHT_ID, Themes.NIGHT_ID, Themes.PURE_BLACK_ID, Themes.WALLPAPER_TINT_ID, Themes.PAPER_ID, Themes.GLASS_ID),
+    @Test fun releaseBuildsOfferTheTwelveThemes() {
+        assertEquals(listOf(Themes.DEFAULT_ID, Themes.DAYLIGHT_ID, Themes.NIGHT_ID, Themes.PURE_BLACK_ID, Themes.WALLPAPER_TINT_ID, Themes.PAPER_ID, Themes.FROSTED_GLASS_ID,
+            Themes.GLASS_ID, Themes.AERO_ID, Themes.SKEUOMORPHIC_ID, Themes.HIVE_ID, Themes.CAT_CAFE_ID),
             Themes.offered(false).map { it.id })
         assertEquals(Themes.DEFAULT_ID, Themes.byId(Themes.TEST_ID, debug = false).id)
         assertEquals(Themes.TEST_ID, Themes.byId(Themes.TEST_ID, debug = true).id)

@@ -30,7 +30,7 @@ import java.util.Locale
  * order below; answers go to logcat under "WeirLook" (tools/look.sh sends it and prints them):
  *
  *   --es theme <id>  --es mode light|dark|system|day_night  --ez flip true  --es accent <id>|own
- *   --es plate own|none|disc|outline|frosted|note  --es shape own|circle|squircle|square|hexagon
+ *   --es plate own|none|disc|outline|frosted|lens_ring|gloss_orb|beveled_tile|hexagon_cell|eared_tile|note  --es shape own|circle|squircle|square|hexagon
  *   --es note paper|yellow|mixed  --es mixed patterned|random  --ez shuffle true
  *   --es clock 2026-06-21T12:00@Europe/Berlin|real      the date, time and zone day and night go by (the time runs on)
  *   --es place 52.52,13.40|none  --es weather on|off    the weather place, with no request to a weather service from then on
@@ -149,9 +149,9 @@ class LookDebugReceiver : BroadcastReceiver() {
 
     private fun sheet(app: LauncherApp, t: Theme): Bitmap {
         val icon = 100f; val cell = 170f; val size = 144; val w = (cell * 10).toInt()
-        val kinds = listOf(PlateKind.DISC, PlateKind.OUTLINE, PlateKind.FROSTED); val shapes = listOf("") + PlateShape.entries.filter { it.offered }.map { it.id }
+        val kinds = listOf(PlateKind.DISC, PlateKind.OUTLINE, PlateKind.FROSTED, PlateKind.LENS, PlateKind.ORB, PlateKind.TILE, PlateKind.CELL, PlateKind.EARED); val shapes = listOf("") + PlateShape.entries.filter { it.offered }.map { it.id }
         val noteColors = listOf("", "yellow", "mixed")
-        val b = Bitmap.createBitmap(w, (cell * (kinds.size + 12)).toInt(), Bitmap.Config.ARGB_8888)
+        val b = Bitmap.createBitmap(w, (cell * (kinds.size + 14)).toInt(), Bitmap.Config.ARGB_8888)
         val c = Canvas(b); val p = Paint()
         // Home behind the plates: left over a white wallpaper, right over a black one; the notes on what the theme shows.
         val below = if (t.look.cover != null) listOf(t.look.cover, t.look.cover) else Plates.below(t)
@@ -171,6 +171,11 @@ class LookDebugReceiver : BroadcastReceiver() {
         for ((i, l) in five.withIndex()) for (tilt in 0..6) for (color in 0..1) cell(l, tilt, kinds.size + i * 2f + color, tilt, color == 1)
         // And cut to every shape, in yellow and paper.
         for ((x, s) in PlateShape.entries.filter { it.offered }.withIndex()) for ((k, n) in listOf("yellow", "").withIndex()) cell(Plates.of(t, "note", s.id, n, false, 0), x + 5 * k, kinds.size + 10.5f, x, false)
+        // Task 016 C2: orbs and tiles in every category's color (as in their own themes), the last one an app that declares none.
+        for ((y, own) in listOf(Themes.AERO, Themes.SKEUOMORPHIC).withIndex()) {
+            val plate = Plates.of(own.resolve(t.dark, null, null), "", "", "", false, 0)
+            for ((x, cat) in listOf(0, 1, 2, 3, 4, 5, 6, 7, 8, -1).withIndex()) cell(plate.forCategory(cat), x, kinds.size + 12f + y, 0, false)
+        }
         return b
     }
 }

@@ -16,6 +16,11 @@ object PlateSettings {
         PlateKind.OUTLINE -> R.string.plate_outline
         PlateKind.FROSTED -> R.string.plate_frosted
         PlateKind.NOTE -> R.string.plate_note
+        PlateKind.LENS -> R.string.plate_lens
+        PlateKind.ORB -> R.string.plate_orb
+        PlateKind.TILE -> R.string.plate_tile
+        PlateKind.CELL -> R.string.plate_cell
+        PlateKind.EARED -> R.string.plate_eared
     }
 
     private fun name(s: PlateShape) = when (s) {

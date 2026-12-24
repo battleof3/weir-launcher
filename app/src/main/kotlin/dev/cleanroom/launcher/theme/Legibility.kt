@@ -106,6 +106,18 @@ internal object Tones {
         return first
     }
 
+    /** [c] with its tone moved [darker] or lighter by the smallest step (0.1) for which [passes] holds; the end of the scale when none does. */
+    fun away(c: Int, darker: Boolean, passes: (Int) -> Boolean): Int {
+        val from = Hct.fromInt(c); val sign = if (darker) -1.0 else 1.0
+        fun at(d: Double) = tone(from.hue, from.chroma, (from.tone + sign * d).coerceIn(0.0, 100.0))
+        // Whole steps first, then back in tenths: the contrast only grows with the distance.
+        var d = 1.0
+        while (d <= 100.0 && !passes(at(d))) d += 1.0
+        var f = d - 0.9
+        while (f < d - 0.05 && !passes(at(f))) f += 0.1
+        return at(f)
+    }
+
     private fun gap(a: Double, b: Double): Double = kotlin.math.abs(a - b).let { if (it > 180) 360 - it else it }
 
     /** The color of [hue] and [chroma] at [tone]; the library lowers the chroma where the tone does not allow it. */

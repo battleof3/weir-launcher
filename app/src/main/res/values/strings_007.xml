@@ -8,7 +8,12 @@
     <string name="theme_pure_black">Pure black</string>
     <string name="theme_wallpaper_tint">Wallpaper tint</string>
     <string name="theme_paper">Paper</string>
+    <string name="theme_frosted_glass">Frosted glass</string>
     <string name="theme_glass">Glass</string>
+    <string name="theme_aero">Aero</string>
+    <string name="theme_skeuomorphic">Skeuomorphic</string>
+    <string name="theme_hive">Hive</string>
+    <string name="theme_cat_cafe">Cat café</string>
     <string name="theme_test" translatable="false">Test theme (debug)</string>
     <!-- Task 007 A1: settings categories. -->
     <string name="cat_appearance">Appearance</string>
