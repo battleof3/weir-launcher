@@ -7,6 +7,8 @@ plugins {
 val appId = "dev.cleanroom.launcher"
 
 android {
+    // The launcher's own languages. The libraries' texts in 80 others would only take room, more with every new string.
+    androidResources { localeFilters += listOf("en", "en-rGB", "iw") }
     namespace = "dev.cleanroom.launcher"
     compileSdk = 36
     buildToolsVersion = "37.0.0"
