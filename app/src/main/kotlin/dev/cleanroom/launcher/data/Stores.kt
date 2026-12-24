@@ -153,6 +153,10 @@ enum class ClockLayout(val id: String) { STANDARD("standard"), BIG("big"), ONE_L
 enum class WeatherWhere(val id: String) { PLACE("place"), DEVICE("device");
     companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s } ?: PLACE } }
 
+/** Task 014 A5: what Day and night goes by. */
+enum class DayTimes(val id: String) { SUN("sun"), FIXED("fixed");
+    companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s } } }
+
 /** Task 005 B1: temperature unit. AUTO follows the system's preference, else the region's usual unit. */
 enum class TempUnit(val id: String) { AUTO("auto"), CELSIUS("c"), FAHRENHEIT("f");
     companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s } ?: AUTO } }
@@ -274,6 +278,23 @@ data class Settings(
     /** B3: Glance tiles (need access the launcher asks for when they are turned on). */
     val showSteps: Boolean = false,
     val showScreenTime: Boolean = false,
+    // Task 014
+    /** A4: "Light or dark" per theme ([dev.cleanroom.launcher.theme.ThemeSpec.modeKey]); a theme without an entry has its default. */
+    val lightDark: Map<String, dev.cleanroom.launcher.theme.LightDark> = emptyMap(),
+    /** A5: null = not chosen (the sun while weather has a place, fixed hours otherwise). */
+    val dayTimes: DayTimes? = null,
+    /** A5: fixed hours in minutes of the day; never equal. */
+    val lightFrom: Int = 7 * 60,
+    val darkFrom: Int = 19 * 60,
+    /** A5: the last device location the weather feature read (latitude, longitude), for Sunrise and sunset. */
+    val devicePlace: Pair<Double, Double>? = null,
+    // Task 015 (ids of theme/Plates.kt; "" = the theme's own)
+    val iconPlate: String = "",
+    val plateShape: String = "",
+    val noteColor: String = "",
+    /** D2: Mixed notes at random instead of patterned, and the number the colors are drawn from (Shuffle changes it). */
+    val notesRandom: Boolean = false,
+    val noteSeed: Int = 0,
 ) {
     companion object { const val TOP_HEIGHT_AUTO = -1 }
 }
@@ -290,7 +311,11 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
     val state: StateFlow<Settings?> = _state
 
     init {
-        scope.launch(io) { _state.value = read(); dev.cleanroom.launcher.Perf.once("settingsRead") }
+        scope.launch(io) {
+            val s = read()
+            if (_state.value == null) _state.value = s // [current] or [update] may have been first
+            dev.cleanroom.launcher.Perf.once("settingsRead")
+        }
     }
 
     // QA r14 part 1: a stored value of the wrong type (hand-edited file, old build) falls back to the default instead of a crash loop.
@@ -298,7 +323,14 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
     private fun int(k: String, d: Int) = try { prefs.getInt(k, d) } catch (e: ClassCastException) { d }
     private fun str(k: String, d: String?) = try { prefs.getString(k, d) } catch (e: ClassCastException) { d }
 
-    private fun read() = Settings(
+    private var memoLoaded = false
+    /** Task 014 D3: the worked-out colors the first frame needs come with the settings, before anyone sees them. A start with Default has none. */
+    private fun read(): Settings {
+        synchronized(this) { if (!memoLoaded) { memoLoaded = true; str(K_COLOR_MEMO, null)?.let { dev.cleanroom.launcher.theme.ColorMemo.load(it) } } }
+        return readSettings()
+    }
+
+    private fun readSettings() = Settings(
         bool(K_MOST_USED, false),
         bool(K_STRIP_SHOWN, true),
         if (str(K_SWIPE, "search") == "shade") SwipeDown.SHADE else SwipeDown.SEARCH,
@@ -341,6 +373,13 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         showBattery = bool(K_SHOW_BATTERY, false),
         showSteps = bool(K_SHOW_STEPS, false),
         showScreenTime = bool(K_SHOW_SCREEN_TIME, false),
+        lightDark = dev.cleanroom.launcher.theme.Variants.decode(str(K_LIGHT_DARK, null)),
+        dayTimes = DayTimes.fromId(str(K_DAY_TIMES, null)),
+        lightFrom = int(K_LIGHT_FROM, 7 * 60).takeIf { it in 0 until 1440 } ?: (7 * 60),
+        darkFrom = int(K_DARK_FROM, 19 * 60).takeIf { it in 0 until 1440 } ?: (19 * 60),
+        devicePlace = str(K_DEVICE_PLACE, null)?.split(';')?.let { p -> (p.getOrNull(0)?.toDoubleOrNull() ?: return@let null) to (p.getOrNull(1)?.toDoubleOrNull() ?: return@let null) },
+        iconPlate = str(K_PLATE, "") ?: "", plateShape = str(K_PLATE_SHAPE, "") ?: "", noteColor = str(K_NOTE_COLOR, "") ?: "",
+        notesRandom = bool(K_NOTES_RANDOM, false), noteSeed = int(K_NOTE_SEED, 0),
     )
 
     /** The size step, read straight from the prefs file: Home needs it to build its rows before the settings flow has delivered. */
@@ -397,8 +436,26 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
             .putBoolean(K_SHOW_BATTERY, n.showBattery)
             .putBoolean(K_SHOW_STEPS, n.showSteps)
             .putBoolean(K_SHOW_SCREEN_TIME, n.showScreenTime)
+            .putString(K_LIGHT_DARK, dev.cleanroom.launcher.theme.Variants.encode(n.lightDark))
+            .putString(K_DAY_TIMES, n.dayTimes?.id)
+            .putInt(K_LIGHT_FROM, n.lightFrom)
+            .putInt(K_DARK_FROM, n.darkFrom)
+            .putString(K_DEVICE_PLACE, n.devicePlace?.let { "${it.first};${it.second}" })
+            .putString(K_PLATE, n.iconPlate)
+            .putString(K_PLATE_SHAPE, n.plateShape)
+            .putString(K_NOTE_COLOR, n.noteColor)
+            .putBoolean(K_NOTES_RANDOM, n.notesRandom)
+            .putInt(K_NOTE_SEED, n.noteSeed)
             .apply()
     }
+
+    /** Task 014 D3: the wallpaper colors the platform reported last (hex, main one first), kept so that a start needs no answer from it. */
+    var wallpaperColors: String?
+        get() = str(K_WALLPAPER_COLORS, null)
+        set(v) { prefs.edit().putString(K_WALLPAPER_COLORS, v).apply() }
+
+    /** Worked-out colors ([dev.cleanroom.launcher.theme.ColorMemo]). */
+    fun saveColorMemo(s: String) = prefs.edit().putString(K_COLOR_MEMO, s).apply()
 
     /** The one-time hint on Home offering to show notifications (spec 06 §1.4); never returns once set. */
     var notifHintDone: Boolean
@@ -462,5 +519,17 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         const val K_SHOW_BATTERY = "clock_show_battery"
         const val K_SHOW_STEPS = "clock_show_steps"
         const val K_SHOW_SCREEN_TIME = "clock_show_screen_time"
+        const val K_LIGHT_DARK = "light_dark"
+        const val K_DAY_TIMES = "day_times"
+        const val K_LIGHT_FROM = "light_from"
+        const val K_DARK_FROM = "dark_from"
+        const val K_DEVICE_PLACE = "device_place"
+        const val K_WALLPAPER_COLORS = "wallpaper_colors"
+        const val K_COLOR_MEMO = "color_memo"
+        const val K_PLATE = "icon_plate"
+        const val K_PLATE_SHAPE = "icon_plate_shape"
+        const val K_NOTE_COLOR = "note_color"
+        const val K_NOTES_RANDOM = "notes_random"
+        const val K_NOTE_SEED = "note_seed"
     }
 }

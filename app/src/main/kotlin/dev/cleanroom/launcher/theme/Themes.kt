@@ -90,7 +90,8 @@ object Themes {
     private val defaultTheme = Theme(DEFAULT_ID, true, defaultPalette, defaultType, defaultShapes,
         Effects(translucent = false, blurDp = 0f, elevationDp = 8f))
 
-    val DEFAULT = ThemeSpec(DEFAULT_ID, R.string.theme_default, debugOnly = false, followsDarkMode = false, usesWallpaper = false, resolve = { _, _ -> defaultTheme })
+    val DEFAULT = ThemeSpec(DEFAULT_ID, R.string.theme_default, debugOnly = false, defaultMode = LightDark.DARK, usesWallpaper = false,
+        resolve = { dark, _ -> if (dark) defaultTheme else ThemeLooks.defaultLight(defaultType, defaultShapes, defaultTheme.effects) })
 
     // ------------------------------------------------------------------ Test theme (debug builds): different in every value
 
@@ -207,14 +208,16 @@ object Themes {
             dotSymbol = 0xFF9C3D00.toInt(),
         )
         // Task 007 B4: wallpaper colours tint the accent and the veil; the accent is moved until it reads on the sheet.
-        val p = if (wp == null) base.copy(accent = readableOnAll(base.accent, base)) else {
-            val accent = readableOnAll(Contrast.withAlpha(wp.primary, 0xFF), base)
-            val veil = Contrast.blend(Contrast.withAlpha(wp.secondary ?: wp.primary, 0xFF), base.homeVeil, 0.6f)
+        val grounds = listOf(base.background, base.sheet, base.sheetSolid, base.surface, base.card, base.hintCard, base.field).flatMap { Legibility.over(it, Legibility.WALLPAPERS) }.distinct()
+        val p = if (wp == null) base.copy(accent = Legibility.fit("accent on surfaces", base.accent, grounds)) else {
+            val accent = Legibility.fit("accent on surfaces", wp.primary, grounds)
+            val veil = Contrast.blend(Contrast.withAlpha(wp.secondary ?: wp.primary, 0xFF), base.homeVeil, 0.8f)
             // QA r16: the accent used on Home (strip highlight, row sublines, dot fill) stayed the preset orange; it follows the
             // wallpaper too, lightened and moved until it reads on the veil and on black.
-            val homeAccent = Contrast.ensure(Contrast.ensure(Contrast.blend(Contrast.withAlpha(wp.primary, 0xFF), Contrast.OPAQUE_WHITE, 0.35f), veil), Contrast.OPAQUE_BLACK)
-            val soft = Contrast.ensure(Contrast.blend(homeAccent, Contrast.OPAQUE_WHITE, 0.45f), veil)
-            val disc = if (dark) Contrast.withAlpha(homeAccent, 0xE6) else base.dotDisc
+            val home = listOf(veil, Contrast.OPAQUE_BLACK)
+            val homeAccent = Legibility.fit("accent on Home and in lists", Contrast.blend(Contrast.withAlpha(wp.primary, 0xFF), Contrast.OPAQUE_WHITE, 0.35f), home)
+            val soft = Legibility.fit("strip letters", Contrast.blend(homeAccent, Contrast.OPAQUE_WHITE, 0.45f), home)
+            val disc = if (dark) homeAccent else base.dotDisc
             base.copy(
                 accent = accent,
                 homeAccent = homeAccent,
@@ -224,7 +227,7 @@ object Themes {
                 homePreview = Contrast.withAlpha(soft, 0xE6),
                 homePlaceholder = Contrast.withAlpha(homeAccent, 0x55),
                 dotDisc = disc,
-                dotSymbol = if (dark) Contrast.ensure(Contrast.ensure(base.dotSymbol, Contrast.over(disc, Contrast.OPAQUE_BLACK)), Contrast.over(disc, Contrast.OPAQUE_WHITE)) else base.dotSymbol,
+                dotSymbol = if (dark) Legibility.fit("dot button symbol", base.dotSymbol, Legibility.over(disc, Legibility.WALLPAPERS)) else base.dotSymbol,
                 homeVeil = veil,
                 dotRing = accent,
             )
@@ -246,15 +249,6 @@ object Themes {
         )
     }
 
-    /** [c] moved until it reads (4.5:1) on every surface of [p], translucent ones composited over black and over white. */
-    private fun readableOnAll(c: Int, p: Palette): Int {
-        val grounds = listOf(p.background, p.sheet, p.sheetSolid, p.surface, p.card, p.hintCard, p.field)
-            .flatMap { listOf(Contrast.over(it, Contrast.OPAQUE_BLACK), Contrast.over(it, Contrast.OPAQUE_WHITE)) }
-        var out = c
-        repeat(4) { for (g in grounds) out = Contrast.ensure(out, g) }
-        return out
-    }
-
     val TEST get() = MoreThemes.TEST
 
     // ------------------------------------------------------------------ Task 008's six themes: agreed basics (shared with task 010)
@@ -268,8 +262,7 @@ object Themes {
 
     /**
      * The values tasks 008 and 010 agreed on before either was built: each theme's dark value (010 B) and its icon color
-     * (010 C4, = the theme's text over the wallpaper, 008 A2 to A7). None of the six has a light/dark variant (008 A), so
-     * the dark value is fixed. Wallpaper tint's icon color is its light text tint, worked out from the wallpaper's hue
+     * (010 C4, = the theme's text over the wallpaper, 008 A2 to A7), of the variant each had before task 014. Wallpaper tint's icon color is its light text tint, worked out from the wallpaper's hue
      * ([wallpaperTintText]); the teal fallback hue's value is given here. Task 008's theme functions must use these.
      */
     class Basics(val id: String, val dark: Boolean, val iconColor: Int)
@@ -309,18 +302,20 @@ object Themes {
 
 /** Every theme but Default (see [Themes]); loaded when one of them is chosen or the theme setting is opened. */
 internal object MoreThemes {
-    // Task 008: the six themes (ThemesNew.kt). None follows the system's dark mode; Wallpaper tint follows the wallpaper.
-    val DAYLIGHT = ThemeSpec(Themes.DAYLIGHT_ID, R.string.theme_daylight, debugOnly = false, followsDarkMode = false, usesWallpaper = false,
-        { _, _ -> ThemeLooks.daylight(null) }, AccentRule.FOLLOWS) { _, _, a -> ThemeLooks.daylight(a) }
-    val NIGHT = ThemeSpec(Themes.NIGHT_ID, R.string.theme_night, debugOnly = false, followsDarkMode = false, usesWallpaper = false,
-        { _, _ -> ThemeLooks.night(null) }, AccentRule.FOLLOWS) { _, _, a -> ThemeLooks.night(a) }
-    val PURE_BLACK = ThemeSpec(Themes.PURE_BLACK_ID, R.string.theme_pure_black, debugOnly = false, followsDarkMode = false, usesWallpaper = false,
-        { _, _ -> ThemeLooks.pureBlack(null) }, AccentRule.FOLLOWS) { _, _, a -> ThemeLooks.pureBlack(a) }
-    val WALLPAPER_TINT = ThemeSpec(Themes.WALLPAPER_TINT_ID, R.string.theme_wallpaper_tint, debugOnly = false, followsDarkMode = false, usesWallpaper = true,
-        { _, wp -> ThemeLooks.wallpaperTint(wp) }, AccentRule.IGNORES)
-    val PAPER = ThemeSpec(Themes.PAPER_ID, R.string.theme_paper, debugOnly = false, followsDarkMode = false, usesWallpaper = false,
-        { _, _ -> ThemeLooks.paper() }, AccentRule.IGNORES)
-    val GLASS = ThemeSpec(Themes.GLASS_ID, R.string.theme_glass, debugOnly = false, followsDarkMode = false, usesWallpaper = false,
-        { _, _ -> ThemeLooks.glass(null) }, AccentRule.FOLLOWS) { _, _, a -> ThemeLooks.glass(a) }
-    val TEST = ThemeSpec(Themes.TEST_ID, R.string.theme_test, debugOnly = true, followsDarkMode = true, usesWallpaper = true, Themes::testTheme)
+    // Task 008: the six themes (ThemesNew.kt), task 014: each in two variants.
+    val DAYLIGHT = ThemeSpec(Themes.DAYLIGHT_ID, R.string.theme_daylight, false, LightDark.LIGHT, false,
+        { _, _ -> ThemeLooks.daylight(null) }, AccentRule.FOLLOWS, only = false) { _, a -> ThemeLooks.daylight(a) }
+    val NIGHT = ThemeSpec(Themes.NIGHT_ID, R.string.theme_night, false, LightDark.DARK, false,
+        { _, _ -> ThemeLooks.night(null) }, AccentRule.FOLLOWS, only = true) { _, a -> ThemeLooks.night(a) }
+    private fun black(dark: Boolean, a: Int?) = if (dark) ThemeLooks.pureBlack(a) else ThemeLooks.pureWhite(a)
+    val PURE_BLACK = ThemeSpec(Themes.PURE_BLACK_ID, R.string.theme_pure_black, false, LightDark.DARK, false,
+        { d, _ -> black(d, null) }, AccentRule.FOLLOWS) { d, a -> black(d, a) }
+    val WALLPAPER_TINT = ThemeSpec(Themes.WALLPAPER_TINT_ID, R.string.theme_wallpaper_tint, false, LightDark.DARK, true,
+        { d, wp -> ThemeLooks.wallpaperTint(wp, d) }, AccentRule.IGNORES)
+    val PAPER = ThemeSpec(Themes.PAPER_ID, R.string.theme_paper, false, LightDark.LIGHT, false,
+        { d, _ -> ThemeLooks.paper(d) }, AccentRule.IGNORES)
+    private fun glass(dark: Boolean, a: Int?) = if (dark) ThemeLooks.glass(a) else ThemeLooks.glassLight(a)
+    val GLASS = ThemeSpec(Themes.GLASS_ID, R.string.theme_glass, false, LightDark.DARK, false,
+        { d, _ -> glass(d, null) }, AccentRule.FOLLOWS) { d, a -> glass(d, a) }
+    val TEST = ThemeSpec(Themes.TEST_ID, R.string.theme_test, true, LightDark.SYSTEM, true, Themes::testTheme)
 }

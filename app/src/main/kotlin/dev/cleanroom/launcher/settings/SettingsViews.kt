@@ -247,7 +247,7 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
     }
 
     /** One value of a setting: the mark, its name, a note and a picture. [multi]: a check box (several may be on), else a radio button. */
-    fun optionRow(name: CharSequence, note: CharSequence?, art: View?, checked: Boolean, multi: Boolean = false, onClick: (android.widget.CompoundButton) -> Unit): View {
+    fun optionRow(name: CharSequence, note: CharSequence?, art: View?, checked: Boolean, multi: Boolean = false, on: Boolean = true, onClick: (android.widget.CompoundButton) -> Unit): View {
         val r = LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPaddingRelative(dp(24f), dp(4f), dp(24f), dp(4f)); minimumHeight = dp(48f)
@@ -262,7 +262,7 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
         }
         r.addView(mark, lp(-2, -2).apply { marginEnd = dp(10f) })
         val texts = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
-        texts.addView(text(t.type.rowSp, t.colors.textPrimary).apply { text = name }, lp(-1, -2))
+        texts.addView(text(t.type.rowSp, if (on) t.colors.textPrimary else t.colors.textDisabled).apply { text = name }, lp(-1, -2))
         if (!note.isNullOrEmpty()) texts.addView(text(t.type.captionSp, t.colors.textSecondary).apply { text = note }, lp(-1, -2))
         r.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
         if (art != null) r.addView(art, lp(-2, -2).apply { marginStart = dp(12f) })
@@ -273,7 +273,7 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
                 info.isCheckable = true; info.isChecked = mark.isChecked
             }
         })
-        r.setOnClickListener { onClick(mark) }
+        if (on) r.setOnClickListener { onClick(mark) } else { r.isEnabled = false; mark.isEnabled = false } // still read, with its reason
         if (checked && !multi) r.tag = CURRENT
         return r
     }
@@ -292,7 +292,7 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
     fun optionList(item: SettingItem.Choice, pick: (Int) -> Unit): View = LinearLayout(a).apply {
         orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(8f))
         for ((i, name) in item.options.withIndex())
-            addView(optionRow(name, item.optionNotes.getOrNull(i), item.optionArt?.invoke(i), i == item.current) { pick(i) }, lp(-1, -2))
+            addView(optionRow(name, item.optionNotes.getOrNull(i), item.optionArt?.invoke(i), i == item.current, on = i !in item.optionOff) { pick(i) }, lp(-1, -2))
     }
 
     private fun infoRow(item: SettingItem.Info): View {

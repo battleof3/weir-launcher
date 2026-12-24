@@ -19,6 +19,9 @@
     <string name="setting_accent_default_note">The Default theme keeps its own accent; the setting applies to Daylight, Night, Pure black and Glass</string>
     <string name="setting_accent_paper_note">No effect while Paper is chosen: its accent is always the ink</string>
     <string name="setting_accent_tint_note">No effect while Wallpaper tint is chosen: its accent comes from the wallpaper</string>
+    <string name="accent_wallpaper">From the wallpaper</string>
+    <string name="accent_wallpaper_n">From the wallpaper, %1$d of %2$d</string>
+    <string name="accent_wallpaper_none">The current wallpaper has no color to offer. The theme\'s own accent is used until one does.</string>
     <string name="accent_own">The theme\'s own</string>
     <string name="accent_blue">Blue</string>
     <string name="accent_teal">Teal</string>

@@ -133,6 +133,7 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
         data = Stored(); loaded = false
         _display.value = null
         writeAllowed = false
+        if (s?.devicePlace != null) handler.post { (app as dev.cleanroom.launcher.LauncherApp).settings.update { if (it.weatherOn) it else it.copy(devicePlace = null) } } // the location goes with the rest
         scope.launch(Dispatchers.IO) { synchronized(fileLock) { file.delete(); File(file.path + ".tmp").delete() } }
         dbg("weather off: stored data deleted")
     }
@@ -266,7 +267,7 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
                 // Only the rounded reading is ever kept or sent (task 005 B2).
                 val la = roundForPrivacy(loc.first); val lo = roundForPrivacy(loc.second)
                 if (!data.hasDev || data.devLat != la || data.devLon != lo) {
-                    data.devLat = la; data.devLon = lo; persist()
+                    data.devLat = la; data.devLon = lo; persist(); shareDevicePlace()
                     if (!f) { f = true; why = "location" }
                 }
             }
@@ -368,9 +369,16 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
             writeAllowed = true
             data = if (st != null && st.key == key) st else Stored(devLat = st?.devLat ?: Double.NaN, devLon = st?.devLon ?: Double.NaN, key = key)
             loaded = true
-            publish()
+            publish(); shareDevicePlace()
             if (started) startedWork()
         }
+    }
+
+    /** Task 014 A5: Sunrise and sunset goes by the last (rounded) device location read here; it never reads one itself. */
+    private fun shareDevicePlace() {
+        if (!data.hasDev || s?.weatherWhere != WeatherWhere.DEVICE) return
+        val p = data.devLat to data.devLon
+        (app as dev.cleanroom.launcher.LauncherApp).settings.update { if (it.devicePlace == p) it else it.copy(devicePlace = p) }
     }
 
     private fun persist() {

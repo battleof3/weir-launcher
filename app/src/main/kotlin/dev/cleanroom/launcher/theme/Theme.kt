@@ -225,12 +225,17 @@ data class Effects(
     val elevationDp: Float,
 )
 
-/** Wallpaper colours as the platform reports them (WallpaperColors), nothing more: no image is read. */
-data class WallpaperTones(val primary: Int, val secondary: Int?, val tertiary: Int?, val darkHints: Boolean)
+/** Wallpaper colours as the platform reports them (WallpaperColors), nothing more: no image is read. [darkText]: its hint that dark text suits. */
+data class WallpaperTones(val primary: Int, val secondary: Int?, val tertiary: Int?, val darkHints: Boolean, val darkText: Boolean = false)
+
+/** Task 014 A4: the values of "Light or dark". */
+enum class LightDark(val id: String) { LIGHT("light"), DARK("dark"), SYSTEM("system"), DAY_NIGHT("day_night");
+    companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s } }
+}
 
 /**
- * A built-in theme: resolves to a [Theme] for the system's light/dark mode and the wallpaper's colours (task 007 B4).
- * [usesWallpaper]: the manager listens to wallpaper colour changes only for themes that need them.
+ * A built-in theme: resolves to a [Theme] for one of its two variants (task 014 A), the wallpaper's colours and a chosen accent.
+ * [usesWallpaper]: its colors come from the wallpaper (Wallpaper tint, the test theme).
  */
 class ThemeSpec(
     val id: String,
@@ -238,17 +243,25 @@ class ThemeSpec(
     val nameRes: Int,
     /** Offered only in debug builds (the test theme, 007 B3). */
     val debugOnly: Boolean,
-    val followsDarkMode: Boolean,
+    /** Task 014 A4: "Light or dark" until the user chooses: the variant the theme had before it had two. */
+    val defaultMode: LightDark,
     val usesWallpaper: Boolean,
     val resolve: (dark: Boolean, wallpaper: WallpaperTones?) -> Theme,
     /** Task 008 A8: how the theme treats the accent colour setting. */
     val accentRule: AccentRule = AccentRule.NOT_OFFERED,
+    /** Task 014 A3: Daylight and Night are the light and the dark variant of one pair: the only variant this entry shows; null = both. */
+    val only: Boolean? = null,
     /** Task 008 A8: resolves with a chosen accent colour (themes with [AccentRule.FOLLOWS]); null = [resolve]. */
-    val resolveAccent: ((dark: Boolean, wallpaper: WallpaperTones?, accent: Int?) -> Theme)? = null,
+    val resolveAccent: ((dark: Boolean, accent: Int?) -> Theme)? = null,
 ) {
-    /** The theme with [accent] (a colour of the accent setting's palette, or null for the theme's own). */
+    /** The key its "Light or dark" value is stored under; Daylight and Night share one. */
+    val modeKey: String get() = if (only != null) PAIR_KEY else id
+
+    /** The theme's variant [dark] with [accent] (a chosen colour, or null for the theme's own). */
     fun resolve(dark: Boolean, wallpaper: WallpaperTones?, accent: Int?): Theme =
-        if (accent != null && accentRule == AccentRule.FOLLOWS && resolveAccent != null) resolveAccent.invoke(dark, wallpaper, accent) else resolve(dark, wallpaper)
+        if (accent != null && accentRule == AccentRule.FOLLOWS && resolveAccent != null) resolveAccent.invoke(only ?: dark, accent) else resolve(dark, wallpaper)
+
+    companion object { const val PAIR_KEY = "daylight_night" }
 }
 
 /**
@@ -307,11 +320,11 @@ data class Look(
     val dotMark: DotMark = DotMark.NONE,
     /** A light halo under dark text over the wallpaper (light themes): radius in dp of the label shadow; 0 = the usual shadow. */
     val haloDp: Float = 0f,
-    /** How the weather symbols' light artwork is drawn: as it is, shaded (Daylight) or in ink (Paper). */
+    /** How the weather symbols' light artwork is drawn: as it is, shaded (Daylight) or in ink (Paper; LIGHT_INK in its dark variant). */
     val symbols: SymbolTone = SymbolTone.ARTWORK,
 )
 
-enum class SymbolTone { ARTWORK, SHADED, INK }
+enum class SymbolTone { ARTWORK, SHADED, INK, LIGHT_INK }
 
 enum class DotMark { NONE, ACCENT_DOT, GLOW, ACCENT_RING }
 

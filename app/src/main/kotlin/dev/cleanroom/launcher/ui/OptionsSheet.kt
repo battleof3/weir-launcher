@@ -56,7 +56,10 @@ object OptionsSheet {
                 Motion.slideFadeOut(root, root.height * 0.5f) { super.dismiss() }
                 animateDim(window, SurfaceKit.dim(ThemeManager.current), 0f, Motion.EXIT)
             }
-            override fun onStop() { super.onStop(); restyleOpen = null }
+            override fun onStart() { super.onStart(); fade = dev.cleanroom.launcher.theme.LookFade(window!!, frame ?: root, seeThrough = true).also { it.register() } }
+            override fun onStop() { super.onStop(); restyleOpen = null; fade?.unregister() }
+            private var fade: dev.cleanroom.launcher.theme.LookFade? = null
+            override fun dispatchTouchEvent(ev: MotionEvent): Boolean { app.themes.onTouch(ev); return super.dispatchTouchEvent(ev) }
         }
         root = SheetLayout(context).apply {
             orientation = LinearLayout.VERTICAL

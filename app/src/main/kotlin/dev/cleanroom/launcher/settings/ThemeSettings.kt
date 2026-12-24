@@ -11,6 +11,7 @@ import dev.cleanroom.launcher.theme.Accents
 import dev.cleanroom.launcher.theme.ThemePreview
 import dev.cleanroom.launcher.theme.ThemeSpec
 import dev.cleanroom.launcher.theme.Themes
+import dev.cleanroom.launcher.theme.WallpaperAccent
 import dev.cleanroom.launcher.theme.Wallpapers
 import dev.cleanroom.launcher.wallpaper.WallpaperActivity
 import dev.cleanroom.launcher.wallpaper.WallpaperSetter
@@ -46,7 +47,7 @@ object ThemeSettings {
     }
 
     fun preview(ctx: SettingsContext, spec: ThemeSpec): View = ThemePreview(ctx.activity,
-        themes(ctx).preview(spec, Accents.byId(ctx.settings.accentId)?.color), ctx.str(R.string.theme_preview_label), ctx.str(R.string.theme_preview_line))
+        themes(ctx).preview(spec, ctx.settings.accentId), ctx.str(R.string.theme_preview_label), ctx.str(R.string.theme_preview_line))
 
     fun accentName(id: String): Int = when (id) {
         "blue" -> R.string.accent_blue
@@ -85,10 +86,28 @@ object ThemeSettings {
 
     /** The color the theme chosen now would really use for [c] (null: its own accent), adjusted where contrast needs it. */
     private fun shown(ctx: SettingsContext, c: Accents.Choice?): Int {
-        val t = spec(ctx.settings)
-        if (c != null && t.accentRule != AccentRule.FOLLOWS) return c.color
-        return themes(ctx).preview(t, c?.color).colors.accent
+        val now = themes(ctx).shown()
+        if (c != null && now.spec.accentRule != AccentRule.FOLLOWS) return c.color
+        return themes(ctx).variant(now.spec, now.dark, c?.id ?: "").colors.accent
     }
+
+    /** Task 014 D1: the values of the accent setting in the order of its indexes: the theme's own, the fixed colors, the places of the wallpaper's. */
+    val accentIds: List<String> = listOf("") + Accents.ALL.map { it.id } + (0..2).map { WallpaperAccent.id(it) }
+
+    /** The candidates of the current wallpaper as they would be drawn now. */
+    private fun fromWallpaper(ctx: SettingsContext): List<AccentSwatch> {
+        val th = themes(ctx); val now = th.shown()
+        val raw = WallpaperAccent.candidates(if (th.colorsSupported) th.colors.value else null, now.dark)
+        val place = WallpaperAccent.place(ctx.settings.accentId)
+        return raw.mapIndexed { i, c ->
+            val color = if (now.spec.accentRule == AccentRule.FOLLOWS) th.variant(now.spec, now.dark, WallpaperAccent.id(i)).colors.accent else c
+            // A stored place this wallpaper does not have shows the first color (D3), so that one is marked.
+            AccentSwatch(accentIds.indexOf(WallpaperAccent.id(i)), ctx.str(R.string.accent_wallpaper_n, i + 1, raw.size), color, i == (if (place in raw.indices) place else if (place >= 0) 0 else -1), fromWallpaper = true)
+        }
+    }
+
+    /** What the open section shows besides the settings: the wallpaper's colors. */
+    fun accentKey(ctx: SettingsContext): Any = listOf(themes(ctx).colors.value, themes(ctx).colorsSupported, themes(ctx).shown())
 
     /** Task 012 B: the section below the Accent color row. [choose] takes the index of the setting's value list (0: the theme's own). */
     fun accentGrid(ctx: SettingsContext, p: PanelScope, choose: (Int) -> Unit): View {
@@ -97,6 +116,15 @@ object ThemeSettings {
         val groups = listOf(R.string.accent_group_bright to Accents.PALETTE, R.string.accent_group_earth to Accents.EARTH, R.string.accent_group_mono to Accents.MONO)
             .map { (title, list) -> ctx.str(title) to list.map { AccentSwatch(n++, ctx.str(accentName(it.id)), shown(ctx, it), it.id == cur) } }
         val note = if (spec(ctx.settings).accentRule == AccentRule.IGNORES) ctx.str(R.string.accent_other_themes) else null
-        return accentGridView(p, note, shown(ctx, null), ctx.str(R.string.accent_own), Accents.byId(cur) == null, groups, choose)
+        val wallpaper = fromWallpaper(ctx)
+        val stored = WallpaperAccent.place(cur) >= 0
+        val none = if (stored && wallpaper.isEmpty()) ctx.str(R.string.accent_wallpaper_none) else null
+        // Task 014 D3 case 4: the wallpaper is followed while this section is on the screen.
+        return accentGridView(p, note, shown(ctx, null), ctx.str(R.string.accent_own), Accents.byId(cur) == null && (!stored || wallpaper.isEmpty()), wallpaper, none, groups, choose).apply {
+            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) { themes(ctx).accentOpen = true }
+                override fun onViewDetachedFromWindow(v: View) { themes(ctx).accentOpen = false }
+            })
+        }
     }
 }

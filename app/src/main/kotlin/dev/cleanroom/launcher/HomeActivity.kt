@@ -120,7 +120,6 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private var favsLoaded = false
     private var quick: List<AppEntry>? = null
     private var stripPinned = false // strip keeps the user's own letter emphasised until the list is scrolled by hand
-    private var wallpaperLight = false
     private var cachedStrip: List<StripItem>? = null // letters of the last run: the strip can be drawn before the entries are read
     private val stripFile by lazy { java.io.File(filesDir, "strip-letters.txt") }
     private var revealed = false // Home's content (favourites and strip) may be shown: both are ready, or the grace time ran out
@@ -313,6 +312,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
             systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE // task 012 H
         }
         Perf.once("activityCreate")
+        app.themes.homeCreated() // task 014: the variant and the kept colors are known before anything is built
+        appliedTheme = ThemeManager.current
         buildViews()
         loadCachedStrip()
         setContentView(root)
@@ -883,23 +884,15 @@ class HomeActivity : ComponentActivity(), SearchHost {
         }
     }
 
+    /** The wallpaper's colors ([dev.cleanroom.launcher.theme.ThemeManager.colors], listened to there): the veil follows them. */
     private fun initWallpaperHint() {
-        if (Build.VERSION.SDK_INT < 27) return // WallpaperColors are public from Android 8.1
-        val wm = getSystemService(android.app.WallpaperManager::class.java) ?: return
-        fun read(c: android.app.WallpaperColors?) {
-            val darkText = c != null && Build.VERSION.SDK_INT >= 31 && c.colorHints and android.app.WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0
-            wallpaperLight = c != null && WallpaperTone.isLight(darkText, c.primaryColor.toArgb(), c.secondaryColor?.toArgb(), c.tertiaryColor?.toArgb())
-            wpDarkText = darkText
-            wpColors = c?.let { listOfNotNull(it.primaryColor.toArgb(), it.secondaryColor?.toArgb(), it.tertiaryColor?.toArgb()) }
+        lifecycleScope.launch { app.themes.colors.collect { c ->
+            val cols = c?.let { listOfNotNull(it.primary, it.secondary, it.tertiary) }
+            wpDarkText = c?.darkText == true
+            wpColors = cols
             updateVeil()
             updateBarAppearance()
-        }
-        try {
-            read(wm.getWallpaperColors(android.app.WallpaperManager.FLAG_SYSTEM))
-            wm.addOnColorsChangedListener({ c, which ->
-                if (which and android.app.WallpaperManager.FLAG_SYSTEM != 0) read(c)
-            }, android.os.Handler(mainLooper))
-        } catch (e: Exception) { /* keep light icons */ }
+        } }
     }
 
     /** The dot button shows on plain Home only, and fades while the strip is touched (spec 05 §1). */
@@ -1708,8 +1701,12 @@ class HomeActivity : ComponentActivity(), SearchHost {
         }
     }
 
+    /** Task 014 D3: the cross-fade after a wallpaper change. */
+    private val lookFade by lazy { dev.cleanroom.launcher.theme.LookFade(window, root, seeThrough = true) }
+
     override fun onStart() {
         super.onStart()
+        lookFade.register()
         startedNow = true; startedLifecycle = true
         if (pendingHome) { holdUntil = android.os.SystemClock.uptimeMillis() + HOME_BACK_DELAY_MS + 250; root.removeCallbacks(flushPending); root.postDelayed(flushPending, HOME_BACK_DELAY_MS + 260) }
         registerReceiver(screenReceiver, IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT) },
@@ -1778,6 +1775,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     override fun onStop() {
         super.onStop()
+        lookFade.unregister()
         startedNow = false; startedLifecycle = false
         topArea.stop()
         topArea.cancelWeatherAnim()
@@ -2107,6 +2105,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private var ignoreTouchUntil = 0L
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        app.themes.onTouch(ev)
         if (ev.actionMasked == MotionEvent.ACTION_DOWN && ev.eventTime < ignoreTouchUntil) return true
         // Task 012 H: while the status bar is hidden, a touch that starts where it would be stays the system's (it brings the bar back), as when the bar is shown.
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) edgeTouch = statusHidden && ev.y < statusHeight()

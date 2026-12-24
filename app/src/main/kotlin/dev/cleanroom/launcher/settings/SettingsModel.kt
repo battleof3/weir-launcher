@@ -54,9 +54,17 @@ sealed class SettingItem {
         val optionNotes: List<CharSequence> = emptyList(), val optionArt: ((Int) -> android.view.View)? = null,
         /** Task 012 B: the section's own content instead of the list of values (the accent grid); it calls the second argument with the choice. */
         val body: ((PanelScope, (Int) -> Unit) -> android.view.View)? = null,
+        /** Task 014 A4: the row's summary where it says more than the current option ("Follow the system (dark now)"). */
+        val summary: CharSequence? = null,
+        /** Task 014 A4: options that leave the section open when chosen (their own controls are in [below]). */
+        val stays: (Int) -> Boolean = { false },
+        /** Task 014 A5: more content below the options (controls, notes); built again whenever [belowKey] changes. */
+        val below: ((PanelScope) -> android.view.View?)? = null, val belowKey: Any? = null,
+        /** Options that can't be chosen now; the reason belongs into [optionNotes]. */
+        val optionOff: Set<Int> = emptySet(),
         /** Called with the chosen index; the screen re-renders afterwards. */
         val onChoose: (Int) -> Unit,
-    ) : SettingItem() { val value: CharSequence? get() = options.getOrNull(current) }
+    ) : SettingItem() { val value: CharSequence? get() = summary ?: options.getOrNull(current) }
 
     /**
      * Task 012 C: a free value or a small group (a slider, a place search, the calendars): a tap expands [body] below the row.
@@ -118,8 +126,9 @@ class SectionBuilder {
         add(SettingItem.Toggle(id, title, note, checked, enabled, keywords, panel, onChange))
     fun choice(id: String, title: CharSequence, note: CharSequence?, options: List<CharSequence>, current: Int, enabled: Boolean = true,
                keywords: List<String> = emptyList(), optionNotes: List<CharSequence> = emptyList(), optionArt: ((Int) -> android.view.View)? = null,
-               body: ((PanelScope, (Int) -> Unit) -> android.view.View)? = null, onChoose: (Int) -> Unit) =
-        add(SettingItem.Choice(id, title, note, options, current, enabled, keywords, optionNotes, optionArt, body, onChoose))
+               body: ((PanelScope, (Int) -> Unit) -> android.view.View)? = null, summary: CharSequence? = null, stays: (Int) -> Boolean = { false },
+               below: ((PanelScope) -> android.view.View?)? = null, belowKey: Any? = null, optionOff: Set<Int> = emptySet(), onChoose: (Int) -> Unit) =
+        add(SettingItem.Choice(id, title, note, options, current, enabled, keywords, optionNotes, optionArt, body, summary, stays, below, belowKey, optionOff, onChoose))
     fun panel(id: String, title: CharSequence, value: CharSequence?, note: CharSequence?, enabled: Boolean = true,
               keywords: List<String> = emptyList(), ready: () -> Boolean = { true }, body: (PanelScope) -> android.view.View) =
         add(SettingItem.Panel(id, title, value, note, enabled, keywords, ready, body))

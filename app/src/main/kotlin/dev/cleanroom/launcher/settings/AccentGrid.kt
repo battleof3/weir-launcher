@@ -18,7 +18,7 @@ import dev.cleanroom.launcher.ui.dp
 import dev.cleanroom.launcher.ui.dpi
 
 /** Task 012 B: one accent color as a round swatch; the chosen one has a ring around it and a check mark on it. */
-class Swatch(c: Context, private val color: Int, page: Int, private val chosen: Boolean) : View(c) {
+class Swatch(c: Context, private val color: Int, private val page: Int, private val chosen: Boolean, private val fromWallpaper: Boolean = false) : View(c) {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = this@Swatch.color }
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = c.dp(1f) }
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = c.dp(2.5f) }
@@ -39,11 +39,26 @@ class Swatch(c: Context, private val color: Int, page: Int, private val chosen: 
         val r = dp(if (chosen) 18f else 20f)
         c.drawCircle(x, y, r, fill)
         if (edge.color != 0) c.drawCircle(x, y, r - edge.strokeWidth / 2, edge)
+        if (fromWallpaper) picture(c)
         if (!chosen) return
         c.drawCircle(x, y, dp(22f), ring)
         path.rewind(); path.moveTo(x - dp(6.5f), y + dp(0.5f)); path.lineTo(x - dp(1.8f), y + dp(5f)); path.lineTo(x + dp(7f), y - dp(5f))
         c.drawPath(path, check)
     }
+
+    /** Task 014 D1: the mark of a color that comes from the wallpaper: a small landscape in the lower corner. */
+    private fun picture(c: Canvas) {
+        val ink = Contrast.ensure(page, page, 4.5)
+        val s = dp(17f); val l = width - s - dp(1f); val t = height - s - dp(1f)
+        badge.color = page; c.drawRoundRect(l, t, l + s, t + s, dp(5f), dp(5f), badge) // theme-ok: part of the small picture
+        badge.color = ink; c.drawRoundRect(l + dp(2f), t + dp(2.5f), l + s - dp(2f), t + s - dp(2.5f), dp(2.5f), dp(2.5f), badge) // theme-ok: part of the small picture
+        badge.color = page
+        c.drawCircle(l + s * 0.67f, t + s * 0.36f, dp(1.5f), badge)
+        path.rewind(); path.moveTo(l + s * 0.2f, t + s * 0.76f); path.lineTo(l + s * 0.42f, t + s * 0.42f); path.lineTo(l + s * 0.57f, t + s * 0.62f)
+        path.lineTo(l + s * 0.66f, t + s * 0.53f); path.lineTo(l + s * 0.8f, t + s * 0.76f); path.close()
+        c.drawPath(path, badge)
+    }
+    private val badge = Paint(Paint.ANTI_ALIAS_FLAG)
 
     companion object {
         /**
@@ -84,13 +99,13 @@ class GridRows(c: Context, private val cell: Int) : ViewGroup(c) {
     }
 }
 
-/** The accent setting's section: the theme's own accent, then the groups. */
+/** The accent setting's section: the theme's own accent and beside it the [wallpaper]'s colors (014 D1; [none]: why there are none), then the groups. */
 internal fun accentGridView(p: PanelScope, note: CharSequence?, own: Int, ownName: String, ownChosen: Boolean,
-                            groups: List<Pair<String, List<AccentSwatch>>>, choose: (Int) -> Unit): View {
+                            wallpaper: List<AccentSwatch>, none: CharSequence?, groups: List<Pair<String, List<AccentSwatch>>>, choose: (Int) -> Unit): View {
     val a = p.activity; val t = p.theme
     val box = p.views.panelBox()
     if (note != null) box.addView(p.views.panelText(note))
-    fun swatch(color: Int, name: String, chosen: Boolean, index: Int) = Swatch(a, color, t.colors.background, chosen).apply {
+    fun swatch(color: Int, name: String, chosen: Boolean, index: Int, fromWallpaper: Boolean = false) = Swatch(a, color, t.colors.background, chosen, fromWallpaper).apply {
         background = ThemeKit.rippleOval(t.colors.ripple); defaultFocusHighlightEnabled = false
         contentDescription = if (chosen) a.getString(R.string.accent_selected, name) else name
         setOnClickListener { choose(index) }
@@ -113,7 +128,12 @@ internal fun accentGridView(p: PanelScope, note: CharSequence?, own: Int, ownNam
         addView(Swatch(a, own, t.colors.background, ownChosen).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO })
         addView(p.views.panelText(ownName, secondary = false).apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, t.type.rowSp); setPaddingRelative(a.dpi(12f), 0, a.dpi(16f), 0); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO })
     }
-    box.addView(first, LinearLayout.LayoutParams(-2, -2))
+    if (wallpaper.isEmpty()) box.addView(first, LinearLayout.LayoutParams(-2, -2)) else box.addView(LinearLayout(a).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+        addView(first, LinearLayout.LayoutParams(0, -2, 1f)) // a long name wraps rather than push the swatches out
+        for (s in wallpaper) addView(swatch(s.color, s.name, s.chosen, s.index, fromWallpaper = true))
+    }, LinearLayout.LayoutParams(-1, -2))
+    if (none != null) box.addView(p.views.panelText(none))
     for ((title, list) in groups) {
         box.addView(p.views.panelText(title).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, t.type.captionSp); setPadding(0, a.dpi(8f), 0, 0); ViewCompat.setAccessibilityHeading(this, true)
@@ -123,4 +143,4 @@ internal fun accentGridView(p: PanelScope, note: CharSequence?, own: Int, ownNam
     return box
 }
 
-internal class AccentSwatch(val index: Int, val name: String, val color: Int, val chosen: Boolean)
+internal class AccentSwatch(val index: Int, val name: String, val color: Int, val chosen: Boolean, val fromWallpaper: Boolean = false)

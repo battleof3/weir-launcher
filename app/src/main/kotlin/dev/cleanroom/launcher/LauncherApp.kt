@@ -57,7 +57,7 @@ class LauncherApp : Application() {
         Perf.once("appCreate")
         val db = Db(this)
         settings = SettingsStore(this, scope, io)
-        themes = dev.cleanroom.launcher.theme.ThemeManager(this, scope, settings.state)
+        themes = dev.cleanroom.launcher.theme.ThemeManager(this, scope, settings)
         favourites = FavouritesStore(db, scope, io)
         usage = UsageStore(db, scope, io)
         normalizer = LabelNormalizer(if (Build.VERSION.SDK_INT >= 29) icuTransliterator() else null)

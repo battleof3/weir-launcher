@@ -65,16 +65,17 @@ object SettingsPages {
         val s = ctx.settings
         section("theme", ctx.str(R.string.sec_theme)) {
             val offered = Themes.offered(BuildConfig.DEBUG)
+            val themes = (ctx.activity.application as dev.cleanroom.launcher.LauncherApp).themes
             choice("theme", ctx.str(R.string.setting_theme), ctx.str(ThemeSettings.note(s)),
-                offered.map { ctx.str(it.nameRes) }, offered.indexOfFirst { it.id == Themes.byId(s.themeId, BuildConfig.DEBUG).id }.coerceAtLeast(0),
+                offered.map { ctx.str(it.nameRes) }, offered.indexOf(themes.shown(s).spec).coerceAtLeast(0) /* task 014 A3: of the pair, the one shown now */,
                 keywords = listOf("colors", "dark", "light", "look"), optionNotes = offered.map { ctx.str(ThemeSettings.description(it.id)) },
-                optionArt = { i -> ThemeSettings.preview(ctx, offered[i]) }) { i -> ctx.store.update { it.copy(themeId = offered[i].id) } }
+                optionArt = { i -> ThemeSettings.preview(ctx, offered[i]) }) { i -> ctx.store.update { dev.cleanroom.launcher.theme.Variants.choose(it, offered[i].id, BuildConfig.DEBUG) } }
             ThemeSettings.wallpaperRow(this, ctx) // task 012 A: directly under the theme
             val colors = Accents.ALL
-            val pick = { i: Int -> ctx.store.update { it.copy(accentId = colors.getOrNull(i - 1)?.id ?: "") } }
+            val pick = { i: Int -> ctx.store.update { it.copy(accentId = ThemeSettings.accentIds[i]) } }
             choice("accent", ctx.str(R.string.setting_accent), ctx.str(ThemeSettings.accentNote(s)),
-                listOf(ctx.str(R.string.accent_own)) + colors.map { ctx.str(ThemeSettings.accentName(it.id)) }, colors.indexOfFirst { it.id == s.accentId } + 1,
-                keywords = listOf("colors", "highlight", "swatch", "earth", "mono"), body = { p, choose -> ThemeSettings.accentGrid(ctx, p, choose) }, onChoose = pick)
+                listOf(ctx.str(R.string.accent_own)) + colors.map { ctx.str(ThemeSettings.accentName(it.id)) } + List(3) { ctx.str(R.string.accent_wallpaper) }, ThemeSettings.accentIds.indexOf(s.accentId).coerceAtLeast(0),
+                keywords = listOf("colors", "highlight", "swatch", "earth", "mono", "wallpaper"), body = { p, choose -> ThemeSettings.accentGrid(ctx, p, choose) }, belowKey = ThemeSettings.accentKey(ctx), onChoose = pick)
         }
         section("size", ctx.str(R.string.sec_size)) {
             choice("size", ctx.str(R.string.setting_size), ctx.str(R.string.setting_size_note), sizeLabels.map { ctx.str(it) }, s.sizeStep,
@@ -83,7 +84,7 @@ object SettingsPages {
         dev.cleanroom.launcher.icons.IconSettingsRows.appearance(this, ctx) // task 010: Icons, Icon color, uncovered apps, updates
     }) { ctx ->
         val s = ctx.settings
-        val base = ctx.str(R.string.sum_appearance, ctx.str(Themes.byId(s.themeId, BuildConfig.DEBUG).nameRes), ctx.str(sizeLabel(s.sizeStep)))
+        val base = ctx.str(R.string.sum_appearance, ctx.str((ctx.activity.application as dev.cleanroom.launcher.LauncherApp).themes.shown(s).spec.nameRes), ctx.str(sizeLabel(s.sizeStep)))
         // Answer 011 §8: the chosen icon pack after the theme and size; nothing with System icons.
         dev.cleanroom.launcher.icons.IconSettingsRows.packInUse(ctx)?.let { ctx.str(R.string.sum_appearance_pack, base, it) } ?: base
     }

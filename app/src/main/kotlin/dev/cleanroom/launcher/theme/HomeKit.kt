@@ -54,9 +54,10 @@ object HomeKit {
      */
     fun symbolFilter(t: Theme, faded: Boolean): ColorFilter? {
         val m = ColorMatrix()
-        if (faded || t.look.symbols == SymbolTone.INK) m.setSaturation(0f)
+        if (faded || t.look.symbols == SymbolTone.INK || t.look.symbols == SymbolTone.LIGHT_INK) m.setSaturation(0f)
         when (t.look.symbols) {
             SymbolTone.ARTWORK -> if (!faded) return null
+            SymbolTone.LIGHT_INK -> Unit
             SymbolTone.SHADED -> m.postConcat(ColorMatrix().apply { setScale(0.52f, 0.56f, 0.66f, 1f) })
             SymbolTone.INK -> m.postConcat(ColorMatrix(floatArrayOf(-1f, 0f, 0f, 0f, 262f, 0f, -1f, 0f, 0f, 262f, 0f, 0f, -1f, 0f, 262f, 0f, 0f, 0f, 1f, 0f)))
         }

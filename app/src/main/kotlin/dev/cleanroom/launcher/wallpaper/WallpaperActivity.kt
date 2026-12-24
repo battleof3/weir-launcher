@@ -99,12 +99,18 @@ class WallpaperActivity : ComponentActivity() {
         rebuild()
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch { app.themes.theme.drop(1).collect { rebuild() } }
+                launch { app.themes.theme.collect { if (it !== t) rebuild() } }
                 launch { app.settings.state.filterNotNull().map { it.themeId }.distinctUntilChanged().collect { if (it != themeId) rebuild() } }
                 launch { WallpaperSetter.status.collect { onStatus(it) } }
             }
         }
     }
+
+    /** Task 014 D3: the cross-fade after a wallpaper change. */
+    private val lookFade by lazy { dev.cleanroom.launcher.theme.LookFade(window, root, seeThrough = false) }
+    override fun onStart() { super.onStart(); lookFade.register() }
+    override fun onStop() { super.onStop(); lookFade.unregister() }
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean { (application as LauncherApp).themes.onTouch(ev); return super.dispatchTouchEvent(ev) }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
@@ -119,11 +125,10 @@ class WallpaperActivity : ComponentActivity() {
     private fun themeFor(w: Wallpaper): Theme {
         val s = app.settings.current()
         val spec = Themes.byId(s.themeId, BuildConfig.DEBUG)
-        val accent = Accents.byId(s.accentId)?.color
         val tone = w.tone
-        if (!spec.usesWallpaper || tone == null) return app.themes.preview(spec, accent)
+        if (!spec.usesWallpaper || tone == null) return app.themes.preview(spec, s.accentId)
         val primary = android.graphics.Color.rgb(tone.r.toInt(), tone.g.toInt(), tone.b.toInt()) // theme-ok: the wallpaper's own color, not a choice made here
-        return spec.resolve(true, WallpaperTones(primary, null, null, false), accent)
+        return spec.resolve(true, WallpaperTones(primary, null, null, false))
     }
 
     private fun rebuild() {

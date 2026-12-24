@@ -7,9 +7,10 @@ import kotlin.math.min
  * Task 008 A: the owner's six looks. Each function returns a full [Theme]; values the task gives are the owner's starting
  * points (changes for contrast are listed in docs/DECISIONS.md), the rest are derived in the theme's spirit by [assemble].
  *
- * None of the six follows the system's dark mode (008 A). Wallpaper tint takes its hue from the wallpaper colours; the
- * other five ignore them. Daylight, Night, Pure black and Glass take a chosen accent ([Accents]); Paper and Wallpaper tint
- * ignore it (A8).
+ * Task 014 A: every theme has a light and a dark variant (Daylight and Night are each other's); the second variants are made
+ * by the functions ending in the variant's name. Which one shows is decided by [Variants]. Wallpaper tint takes its hue from
+ * the wallpaper colours; the other five ignore them. Daylight, Night, Pure black and Glass take a chosen accent ([Accents]);
+ * Paper and Wallpaper tint ignore it (A8).
  */
 object ThemeLooks {
     // ------------------------------------------------------------------ fonts (task 008 A1, docs/CREDITS.md)
@@ -37,22 +38,40 @@ object ThemeLooks {
         val switchOff: Int? = null,
         val homePreviewTitle: Int? = null,
         val pickerBackground: Int? = null,
+        /** The veil's strength (alpha) over a dark and over a light wallpaper, as in [Look]; -1 with a cover. */
+        val veilOnDark: Int = -1, val veilOnLight: Int = -1,
+        /** The theme's icon color where the variant is new (task 014); today's come from [Themes.BASICS]. */
+        val iconColor: Int? = null,
+        /**
+         * Task 014 E2: in today's variants the theme's own accent is a fixed color. These are the values it was drawn with before
+         * the legibility rule: on surfaces, and over the wallpaper. Null: worked out by the rule.
+         */
+        val fixed: Fixed? = null,
     )
+    private class Fixed(val accent: Int, val home: Int)
 
-    /** Every surface the accent colours as text, for the 4.5:1 adjustment (translucent ones over black and over white). */
+    /** Home behind its content (014 E1): the veil over a white and over a black wallpaper, each at the strength used there; or the cover. */
+    private fun home(k: Keys): List<Int> = if (k.veilOnDark < 0) listOf(k.scrimList) else listOf(
+        Contrast.over(Contrast.withAlpha(k.veil, k.veilOnLight), Contrast.OPAQUE_WHITE),
+        Contrast.over(Contrast.withAlpha(k.veil, k.veilOnDark), Contrast.OPAQUE_BLACK))
+
+    /** The app list and search: their scrim straight over the wallpaper (Home's veil is not behind it). */
+    private fun list(k: Keys): List<Int> = Legibility.over(k.scrimList, Legibility.WALLPAPERS)
+
+    /** Every surface the accent colours as text (see-through ones over a white and a black wallpaper, the strictest case). */
     private fun grounds(k: Keys) = listOf(k.screen, k.sheet, k.sheetSolid, k.surface, k.card, k.hintCard, k.field)
-        .flatMap { listOf(Contrast.over(it, Contrast.OPAQUE_BLACK), Contrast.over(it, Contrast.OPAQUE_WHITE)) }.distinct()
+        .flatMap { Legibility.over(it, Legibility.WALLPAPERS) }.distinct()
 
     private fun assemble(k: Keys): Palette {
         val dark = Contrast.luminance(k.screen) < 0.2
-        val g = grounds(k)
-        val accent = Accents.adjust(k.accent, g, Contrast.BODY)
-        // Over the wallpaper the accent colours row sublines and the strip's highlighted letter: readable on the veil and the
-        // list's scrim at their weakest (worst wallpaper: white under a dark veil, black under a light one).
-        val worst = if (dark) Contrast.OPAQUE_WHITE else Contrast.OPAQUE_BLACK
-        val homeGrounds = listOf(Contrast.over(k.scrimList, worst), Contrast.over(Contrast.withAlpha(k.veil, 0xFF), worst))
-        val homeAccent = Accents.adjust(k.accent, homeGrounds, Contrast.BODY)
-        val onAccent = k.onAccent ?: if (Contrast.ratio(k.screen, accent) >= Contrast.ratio(k.text, accent)) Contrast.withAlpha(k.screen, 0xFF) else k.text
+        val accent = k.fixed?.accent ?: Legibility.fit("accent on surfaces", k.accent, grounds(k))
+        // Over the wallpaper the accent colours row sublines and the strip's highlighted letter.
+        val homeAccent = k.fixed?.home ?: Legibility.fit("accent on Home and in lists", k.accent, home(k) + list(k))
+        var onAccent = k.onAccent ?: if (Contrast.ratio(k.screen, accent) >= Contrast.ratio(k.text, accent)) Contrast.withAlpha(k.screen, 0xFF) else k.text
+        if (k.fixed == null) {
+            onAccent = Legibility.fit("text on the accent", onAccent, listOf(accent))
+            Legibility.note("dot button mark", k.accent, homeAccent, Legibility.over(k.dotDisc, home(k)).filter { k.dotDisc != 0 }, Legibility.MARK)
+        }
         fun a(c: Int, alpha: Int) = Contrast.withAlpha(c, alpha)
         return Palette(
             background = k.screen, sheet = k.sheet, sheetSolid = k.sheetSolid, surface = k.surface, card = k.card,
@@ -76,7 +95,7 @@ object ThemeLooks {
             pickerBackground = k.pickerBackground ?: k.screen,
             tile = a(k.text, 0x14), tileSelected = a(accent, 0x55),
             dotHalo = k.accent, buttonFill = Contrast.blend(k.surface or OPAQUE, k.text, if (dark) 0.10f else 0.06f),
-            iconColor = Themes.BASICS[k.id]?.iconColor ?: k.homeText,
+            iconColor = k.iconColor ?: Themes.BASICS[k.id]?.iconColor ?: k.homeText,
             dotDisc = k.dotDisc, dotRing = k.dotRing, dotSymbol = k.dotSymbol,
         )
     }
@@ -97,7 +116,8 @@ object ThemeLooks {
             homeShadow = 0xE6FFFFFF.toInt(), veil = screen,
             scrimList = 0xE6F4F6F9.toInt(), scrimPanel = 0xEBF4F6F9.toInt(), scrimSheet = 0x661D2330,
             dotDisc = 0xF7FFFFFF.toInt(), dotRing = 0x291D2330, dotSymbol = text, onAccent = white,
-            pickerBackground = 0xFFEEF1F5.toInt(),
+            pickerBackground = 0xFFEEF1F5.toInt(), veilOnDark = 0xCC, veilOnLight = 0x73,
+            fixed = if (accentChoice == null) Fixed(0xFF37699D.toInt(), 0xFF356496.toInt()) else null,
         )
         val p = assemble(k)
         return Theme(Themes.DAYLIGHT_ID, Themes.BASICS.getValue(Themes.DAYLIGHT_ID).dark, p,
@@ -106,7 +126,7 @@ object ThemeLooks {
             Shapes(sheetDp = 26f, cardDp = 18f, buttonDp = 11f, fieldDp = 14f, smallDp = 3f, artDp = 11f, hintDp = 16f,
                 mediaDp = 18f, tipDp = 11f, pickerFieldDp = 14f, barDp = 5f, dot = DotShapeKind.CIRCLE),
             Effects(translucent = true, blurDp = 16f, elevationDp = 12f),
-            Look(veilOnDark = 0xCC, veilOnLight = 0x73, edge = 0x241D2330, edgeDp = 0.5f, label = inter(500),
+            Look(veilOnDark = k.veilOnDark, veilOnLight = k.veilOnLight, edge = 0x241D2330, edgeDp = 0.5f, label = inter(500),
                 clockTracking = -0.03f, dotMark = DotMark.ACCENT_DOT, haloDp = 6f, symbols = SymbolTone.SHADED),
         )
     }
@@ -125,17 +145,18 @@ object ThemeLooks {
             homeShadow = 0xCC0A0705.toInt(), veil = 0xFF0E0A07.toInt(),
             scrimList = 0xC70E0A07.toInt(), scrimPanel = 0xCC0E0A07.toInt(), scrimSheet = 0x8C0E0A07.toInt(),
             dotDisc = 0xEB1F1A15.toInt(), dotRing = 0x1AFFF4E6, dotSymbol = 0, // the mark is the accent (below)
-            pickerBackground = 0xFF120E0B.toInt(),
+            pickerBackground = 0xFF120E0B.toInt(), veilOnDark = 0x80, veilOnLight = 0xC8,
+            fixed = if (accentChoice == null) Fixed(accent, accent) else null,
         )
         val base = assemble(k)
-        val p = base.copy(dotSymbol = Contrast.ensure(base.homeAccent, Contrast.over(k.dotDisc, Contrast.OPAQUE_WHITE)))
+        val p = base.copy(dotSymbol = if (k.fixed != null) accent else Legibility.fit("dot button symbol", base.homeAccent, Legibility.over(k.dotDisc, home(k)), Legibility.MARK))
         return Theme(Themes.NIGHT_ID, Themes.BASICS.getValue(Themes.NIGHT_ID).dark, p,
             Typography(clock = inter(300), medium = inter(500), body = inter(400), bold = inter(600), light = inter(300),
                 clockSp = 76f, dateSp = 19f, weatherSp = 30f, titleSp = 28f, rowSp = 17f, secondarySp = 14f, captionSp = 13f),
             Shapes(sheetDp = 26f, cardDp = 18f, buttonDp = 12f, fieldDp = 14f, smallDp = 3f, artDp = 12f, hintDp = 16f,
                 mediaDp = 18f, tipDp = 12f, pickerFieldDp = 14f, barDp = 5f, dot = DotShapeKind.CIRCLE),
             Effects(translucent = true, blurDp = 16f, elevationDp = 0f),
-            Look(veilOnDark = 0x80, veilOnLight = 0xC8, edge = 0x1AFFF4E6, edgeDp = 1f, label = inter(400),
+            Look(veilOnDark = k.veilOnDark, veilOnLight = k.veilOnLight, edge = 0x1AFFF4E6, edgeDp = 1f, label = inter(400),
                 previewTime = p.homeAccent, dotMark = DotMark.GLOW),
         )
     }
@@ -154,7 +175,7 @@ object ThemeLooks {
             homeShadow = 0x99000000.toInt(), veil = black,
             scrimList = black, scrimPanel = 0xE6000000.toInt(), scrimSheet = 0xB3000000.toInt(),
             dotDisc = black, dotRing = 0xFF5C5C5C.toInt(), dotSymbol = text, onAccent = black,
-            switchOff = 0xFF8A8A8A.toInt(),
+            switchOff = 0xFF8A8A8A.toInt(), fixed = if (accentChoice == null) Fixed(accent, accent) else null,
         )
         val p = assemble(k).copy(divider = edge)
         return Theme(Themes.PURE_BLACK_ID, Themes.BASICS.getValue(Themes.PURE_BLACK_ID).dark, p,
@@ -181,65 +202,155 @@ object ThemeLooks {
         return if (s < 0.18f || l < 0.07f || l > 0.93f || s * (1 - kotlin.math.abs(2 * l - 1)) < 0.08f) teal else h
     }
 
-    fun wallpaperTint(wp: WallpaperTones?): Theme {
+    fun wallpaperTint(wp: WallpaperTones?, dark: Boolean = true): Theme {
         val h = tintHue(wp)
         fun t(s: Float, l: Float) = Contrast.hsl(h, s, l)
-        val text = Themes.wallpaperTintText(h); val text2 = t(0.32f, 0.80f)
-        val sheet = t(0.30f, 0.12f); val veil = t(0.35f, 0.07f)
-        val screen = t(0.30f, 0.09f)
-        val accentRaw = Contrast.hsl(h + 215f, 0.85f, 0.66f)
-        val k = Keys(Themes.WALLPAPER_TINT_ID,
-            screen = screen, sheet = Contrast.withAlpha(sheet, 0xF2), sheetSolid = sheet, surface = t(0.28f, 0.16f),
-            card = Contrast.withAlpha(sheet, 0xEB), hintCard = Contrast.withAlpha(sheet, 0xE6), field = t(0.26f, 0.19f),
-            text = text, text2 = text2, accent = accentRaw,
-            homeText = text, homeText2 = text2, strip = t(0.28f, 0.76f),
-            homeShadow = Contrast.withAlpha(t(0.4f, 0.04f), 0xCC), veil = veil,
-            scrimList = Contrast.withAlpha(veil, 0xC7), scrimPanel = Contrast.withAlpha(veil, 0xCC), scrimSheet = Contrast.withAlpha(veil, 0x8C),
-            dotDisc = 0, dotRing = 0, dotSymbol = text, onAccent = screen,
-            pickerBackground = t(0.30f, 0.07f),
-        )
+        val text: Int; val text2: Int; val strip: Int; val accent: Int; val k: Keys
+        if (dark) {
+            text = Themes.wallpaperTintText(h); text2 = t(0.32f, 0.80f); strip = t(0.28f, 0.76f)
+            accent = Contrast.hsl(h + 215f, 0.85f, 0.66f)
+            val sheet = t(0.30f, 0.12f); val veil = t(0.35f, 0.07f); val screen = t(0.30f, 0.09f)
+            k = tintKeys(text, text2, strip, accent, Keys(Themes.WALLPAPER_TINT_ID,
+                screen = screen, sheet = Contrast.withAlpha(sheet, 0xF2), sheetSolid = sheet, surface = t(0.28f, 0.16f),
+                card = Contrast.withAlpha(sheet, 0xEB), hintCard = Contrast.withAlpha(sheet, 0xE6), field = t(0.26f, 0.19f),
+                text = text, text2 = text2, accent = accent, homeText = text, homeText2 = text2, strip = strip,
+                homeShadow = Contrast.withAlpha(t(0.4f, 0.04f), 0xCC), veil = veil,
+                scrimList = Contrast.withAlpha(veil, 0xC7), scrimPanel = Contrast.withAlpha(veil, 0xCC), scrimSheet = Contrast.withAlpha(veil, 0x8C),
+                dotDisc = 0, dotRing = 0, dotSymbol = text, onAccent = screen,
+                pickerBackground = t(0.30f, 0.07f), veilOnDark = 0x59, veilOnLight = 0xBC))
+        } else {
+            // Task 014 A2: very light tones of the hue, a very dark shade of it as text, the accent at its place on the color wheel.
+            text = t(0.45f, 0.11f); text2 = t(0.32f, 0.25f); strip = t(0.26f, 0.32f)
+            accent = Contrast.hsl(h + 215f, 0.72f, 0.42f)
+            val sheet = t(0.50f, 0.965f); val screen = t(0.45f, 0.95f)
+            k = tintKeys(text, text2, strip, accent, Keys(Themes.WALLPAPER_TINT_ID,
+                screen = screen, sheet = Contrast.withAlpha(sheet, 0xF5), sheetSolid = sheet, surface = t(0.60f, 0.98f),
+                card = Contrast.withAlpha(sheet, 0xF2), hintCard = Contrast.withAlpha(sheet, 0xEB), field = t(0.36f, 0.90f),
+                text = text, text2 = text2, accent = accent, homeText = text, homeText2 = text2, strip = strip,
+                homeShadow = Contrast.withAlpha(t(0.5f, 0.97f), 0xE6), veil = screen,
+                scrimList = Contrast.withAlpha(screen, 0xE6), scrimPanel = Contrast.withAlpha(screen, 0xEB), scrimSheet = Contrast.withAlpha(text, 0x66),
+                dotDisc = 0, dotRing = 0, dotSymbol = text, onAccent = sheet,
+                pickerBackground = t(0.42f, 0.935f), veilOnDark = 0xCC, veilOnLight = 0x80))
+        }
         val base = assemble(k)
-        val disc = Contrast.withAlpha(Contrast.blend(sheet, base.homeAccent, 0.22f), 0xEB)
-        val p = base.copy(dotDisc = disc, dotRing = base.homeAccent, iconColor = text)
-        return Theme(Themes.WALLPAPER_TINT_ID, Themes.BASICS.getValue(Themes.WALLPAPER_TINT_ID).dark, p,
+        val disc = Contrast.withAlpha(Contrast.blend(k.sheetSolid, base.homeAccent, if (dark) 0.22f else 0.14f), 0xEB)
+        val symbol = Legibility.fit("dot button symbol", k.text, Legibility.over(disc, home(k)), Legibility.MARK)
+        Legibility.note("dot button ring", base.homeAccent, base.homeAccent, Legibility.over(disc, home(k)), 1.0)
+        val p = base.copy(dotDisc = disc, dotRing = base.homeAccent, dotSymbol = symbol, iconColor = k.iconColor!!)
+        return Theme(Themes.WALLPAPER_TINT_ID, dark, p,
             Typography(clock = dmSans(500), medium = dmSans(500), body = dmSans(400), bold = dmSans(700), light = dmSans(300),
                 clockSp = 84f, dateSp = 19f, weatherSp = 30f, titleSp = 28f, rowSp = 17f, secondarySp = 14f, captionSp = 13f),
             Shapes(sheetDp = 24f, cardDp = 16f, buttonDp = 11f, fieldDp = 14f, smallDp = 3f, artDp = 11f, hintDp = 14f,
                 mediaDp = 16f, tipDp = 11f, pickerFieldDp = 14f, barDp = 5f, dot = DotShapeKind.CIRCLE),
             Effects(translucent = true, blurDp = 16f, elevationDp = 4f),
-            Look(veilOnDark = 0x59, veilOnLight = 0xBC, edge = Contrast.withAlpha(text, 0x1A), edgeDp = 1f, label = dmSans(500),
-                previewTime = p.homeAccent, previewTimeBold = true, unreadRing = Contrast.withAlpha(veil, 0xFF), colonAccent = true),
+            Look(veilOnDark = k.veilOnDark, veilOnLight = k.veilOnLight, edge = Contrast.withAlpha(k.text, 0x1A), edgeDp = 1f, label = dmSans(500),
+                previewTime = p.homeAccent, previewTimeBold = true, unreadRing = Contrast.withAlpha(k.veil, 0xFF), colonAccent = true,
+                haloDp = if (dark) 0f else 6f, symbols = if (dark) SymbolTone.ARTWORK else SymbolTone.SHADED),
         )
+    }
+
+    /** Task 014 E2: every color of Wallpaper tint is worked out from the hue, so every one is checked: [k] with its texts moved where needed. */
+    private fun tintKeys(text: Int, text2: Int, strip: Int, accent: Int, k: Keys): Keys {
+        val surfaces = grounds(k); val home = home(k) + list(k)
+        val main = Legibility.fit("text on surfaces", text, surfaces); val second = Legibility.fit("secondary text on surfaces", text2, surfaces)
+        val homeMain = Legibility.fit("text on Home and in lists", text, home); val homeSecond = Legibility.fit("secondary text on Home and in lists", text2, home)
+        val letters = Legibility.fit("strip letters", strip, home)
+        val icon = Legibility.fit("icon color", text, home, Legibility.MARK)
+        return Keys(k.id, k.screen, k.sheet, k.sheetSolid, k.surface, k.card, k.hintCard, k.field, main, second, accent,
+            homeMain, homeSecond, letters, k.homeShadow, k.veil, k.scrimList, k.scrimPanel, k.scrimSheet, k.dotDisc, k.dotRing, main,
+            onAccent = k.onAccent, pickerBackground = k.pickerBackground, veilOnDark = k.veilOnDark, veilOnLight = k.veilOnLight, iconColor = icon)
     }
 
     // ------------------------------------------------------------------ A6 Paper
 
-    fun paper(): Theme {
-        val paper = 0xFFF3F0E7.toInt(); val ink = 0xFF141414.toInt()
+    /** [dark] (task 014 A2): the inversion, off-white ink on near-black paper. */
+    fun paper(dark: Boolean = false): Theme {
+        val paper = if (dark) 0xFF141311.toInt() else 0xFFF3F0E7.toInt(); val ink = if (dark) 0xFFF3F0E7.toInt() else 0xFF141414.toInt()
         val ink2 = Contrast.blend(ink, paper, 0.25f)
         val k = Keys(Themes.PAPER_ID,
             screen = paper, sheet = paper, sheetSolid = paper, surface = paper, card = paper, hintCard = paper, field = paper,
             text = ink, text2 = ink2, accent = ink,
             homeText = ink, homeText2 = ink2, strip = ink,
             homeShadow = Contrast.withAlpha(paper, 0x99), veil = paper,
-            scrimList = paper, scrimPanel = paper, scrimSheet = Contrast.withAlpha(ink, 0x4D),
-            dotDisc = paper, dotRing = ink, dotSymbol = ink, onAccent = paper, switchOff = ink2,
+            scrimList = paper, scrimPanel = paper, scrimSheet = if (dark) 0xA6000000.toInt() else Contrast.withAlpha(ink, 0x4D),
+            dotDisc = paper, dotRing = ink, dotSymbol = ink, onAccent = paper, switchOff = ink2, iconColor = ink,
+            fixed = Fixed(ink, ink),
         )
         val p = assemble(k).copy(divider = ink, textDisabled = Contrast.blend(ink, paper, 0.5f), homeAccent = ink, accent = ink, link = ink,
             switchKnobOn = paper, // one color only: an on switch is filled with ink, an off one is not
             homePlaceholder = Contrast.withAlpha(ink, 0x26), stripTextActive = ink, tileSelected = Contrast.withAlpha(ink, 0x40),
             dotHalo = ink, indicatorFill = paper, indicatorRing = ink, iconPlaceholder = Contrast.blend(paper, ink, 0.15f))
         val bold = atkinson(700)
-        return Theme(Themes.PAPER_ID, Themes.BASICS.getValue(Themes.PAPER_ID).dark, p,
+        return Theme(Themes.PAPER_ID, dark, p,
             Typography(clock = bold, medium = bold, body = atkinson(400), bold = bold, light = atkinson(400),
                 clockSp = 76f, dateSp = 19f, weatherSp = 30f, titleSp = 28f, rowSp = 17f, secondarySp = 14f, captionSp = 13f),
             Shapes(sheetDp = 14f, cardDp = 9f, buttonDp = 9f, fieldDp = 9f, smallDp = 2f, artDp = 9f, hintDp = 9f,
                 mediaDp = 9f, tipDp = 9f, pickerFieldDp = 9f, barDp = 3f, dot = DotShapeKind.CIRCLE),
             Effects(translucent = false, blurDp = 0f, elevationDp = 0f),
             Look(cover = paper, coverDot = Contrast.withAlpha(ink, 0x2E), edge = ink, edgeDp = 2f, label = bold,
-                previewTime = ink, dateWeekdayBold = true, dateBar = true, symbols = SymbolTone.INK),
+                previewTime = ink, dateWeekdayBold = true, dateBar = true, symbols = if (dark) SymbolTone.LIGHT_INK else SymbolTone.INK),
         )
     }
+
+    // ------------------------------------------------------------------ task 014 A2: the new variants of Default, Pure black and Glass
+
+    /** Default's light variant: its roles swapped, with its own accent adjusted by the legibility rule. */
+    fun defaultLight(type: Typography, shapes: Shapes, effects: Effects): Theme {
+        val white = 0xFFFFFFFF.toInt(); val text = 0xFF1B1B1B.toInt(); val text2 = 0xFF4F5257.toInt()
+        val screen = 0xFFF5F6F7.toInt()
+        val k = Keys(Themes.DEFAULT_ID,
+            screen = screen, sheet = white, sheetSolid = white, surface = white, card = 0xF2FFFFFF.toInt(), hintCard = 0xEBFFFFFF.toInt(),
+            field = 0xFFE9EBED.toInt(), text = text, text2 = text2, accent = 0xFF5CD6C0.toInt(),
+            homeText = text, homeText2 = text2, strip = 0xFF505358.toInt(),
+            homeShadow = 0xE6FFFFFF.toInt(), veil = white,
+            scrimList = 0xE6FFFFFF.toInt(), scrimPanel = 0xE6F5F6F7.toInt(), scrimSheet = 0x66000000,
+            dotDisc = 0xF2FFFFFF.toInt(), dotRing = 0x33000000, dotSymbol = text, onAccent = white,
+            pickerBackground = 0xFFEFF0F2.toInt(), iconColor = text, veilOnDark = 0xCC, veilOnLight = 0x80,
+        )
+        return Theme(Themes.DEFAULT_ID, false, assemble(k), type, shapes, effects,
+            Look(veilOnDark = k.veilOnDark, veilOnLight = k.veilOnLight, haloDp = 6f, symbols = SymbolTone.SHADED))
+    }
+
+    /** Pure black's light variant: pure white everywhere, black text, a light gray hairline. */
+    fun pureWhite(accentChoice: Int?): Theme {
+        val white = 0xFFFFFFFF.toInt(); val text = 0xFF000000.toInt(); val text2 = 0xFF5C5C5C.toInt(); val edge = 0xFFD3D3D3.toInt()
+        val k = Keys(Themes.PURE_BLACK_ID,
+            screen = white, sheet = white, sheetSolid = white, surface = white, card = white, hintCard = white, field = 0xFFF4F4F4.toInt(),
+            text = text, text2 = text2, accent = accentChoice ?: 0xFF4FD1A5.toInt(),
+            homeText = text, homeText2 = text2, strip = 0xFF6E6E6E.toInt(),
+            homeShadow = 0x99FFFFFF.toInt(), veil = white,
+            scrimList = white, scrimPanel = 0xE6FFFFFF.toInt(), scrimSheet = 0x59000000,
+            dotDisc = white, dotRing = edge, dotSymbol = text, onAccent = white, switchOff = 0xFF767676.toInt(), iconColor = text,
+        )
+        val p = assemble(k).copy(divider = edge)
+        val dark = pureBlack(null)
+        return Theme(Themes.PURE_BLACK_ID, false, p, dark.type, dark.shapes, dark.effects,
+            dark.look.copy(cover = white, edge = edge, previewTime = p.homeAccent, symbols = SymbolTone.SHADED))
+    }
+
+    /** Glass's light variant: light see-through plates and sheets, a deep violet-black text with a soft light halo. */
+    fun glassLight(accentChoice: Int?): Theme {
+        val white = 0xFFFFFFFF.toInt(); val text = 0xFF1A1430.toInt(); val text2 = 0xFF453D5C.toInt()
+        val k = Keys(Themes.GLASS_ID,
+            screen = 0xFFF4F2F9.toInt(), sheet = 0xF0FFFFFF.toInt(), sheetSolid = 0xFFFBFAFD.toInt(), surface = 0xF2FFFFFF.toInt(),
+            card = 0xE0FFFFFF.toInt(), hintCard = 0xE0FFFFFF.toInt(), field = 0xFFEAE7F2.toInt(),
+            text = text, text2 = text2, accent = accentChoice ?: 0xFFFF4F9A.toInt(),
+            homeText = text, homeText2 = text2, strip = text2,
+            homeShadow = 0xE6FFFFFF.toInt(), veil = 0xFFF7F4FC.toInt(),
+            scrimList = 0xD9F7F4FC.toInt(), scrimPanel = 0xD9F7F4FC.toInt(), scrimSheet = 0x661A1430,
+            dotDisc = PLATE_FILL_LIGHT, dotRing = 0x99FFFFFF.toInt(), dotSymbol = text, onAccent = white, iconColor = text,
+            veilOnDark = 0xBC, veilOnLight = 0x40,
+        )
+        val mark = glassMark(k)
+        val p = assemble(k).copy(dotHalo = mark)
+        val dark = glass(null)
+        return Theme(Themes.GLASS_ID, false, p, dark.type, dark.shapes, dark.effects,
+            dark.look.copy(veilOnDark = k.veilOnDark, veilOnLight = k.veilOnLight, edge = 0x99FFFFFF.toInt(), homeMark = mark, haloDp = 6f, symbols = SymbolTone.SHADED,
+                plate = Plate(fill = PLATE_FILL_LIGHT, edge = 0x99FFFFFF.toInt(), highlight = 0xCCFFFFFF.toInt(), shadow = 0x331A1430, radiusDp = 18f, gapDp = 3f)))
+    }
+
+    /** The light plate: the secondary text stays at 4.5:1 on it even straight over a black wallpaper. */
+    const val PLATE_FILL_LIGHT = 0xB4FFFFFF.toInt()
 
     // ------------------------------------------------------------------ A7 Glass
 
@@ -255,24 +366,28 @@ object ThemeLooks {
             homeShadow = 0xB3000000.toInt(), veil = 0xFF000000.toInt(),
             scrimList = 0xC00C0E12.toInt(), scrimPanel = 0xC00C0E12.toInt(), scrimSheet = 0x800C0E12.toInt(),
             dotDisc = PLATE_FILL, dotRing = 0x47FFFFFF, dotSymbol = white, onAccent = glassDark,
+            veilOnDark = 0x40, veilOnLight = GLASS_VEIL_MAX, fixed = if (accentChoice == null) Fixed(0xFFFF6EAC.toInt(), 0xFFFFA1C9.toInt()) else null,
         )
         val base = assemble(k)
-        // Marks on Home keep the pink (3:1 is enough for a mark): on a plate over the list's scrim, and the Big clock's colon on the
-        // veil at its strongest (over white).
-        val mark = Accents.adjust(accent, listOf(Contrast.over(PLATE_FILL, Contrast.over(k.scrimList, Contrast.OPAQUE_WHITE)),
-            Contrast.over(Contrast.withAlpha(k.veil, GLASS_VEIL_MAX), Contrast.OPAQUE_WHITE)), 3.0)
-        val p = base.copy(homeAccent = Accents.adjust(accent, listOf(Contrast.over(k.scrimList, Contrast.OPAQUE_WHITE)), Contrast.BODY),
-            dotHalo = mark)
+        val mark = if (k.fixed != null) 0xFFFF59A0.toInt() else glassMark(k)
+        val p = base.copy(dotHalo = mark)
         return Theme(Themes.GLASS_ID, Themes.BASICS.getValue(Themes.GLASS_ID).dark, p,
             Typography(clock = inter(300), medium = inter(500), body = inter(400), bold = inter(600), light = inter(300),
                 clockSp = 92f, dateSp = 19f, weatherSp = 30f, titleSp = 28f, rowSp = 17f, secondarySp = 14f, captionSp = 13f),
             Shapes(sheetDp = 28f, cardDp = 20f, buttonDp = 18f, fieldDp = 18f, smallDp = 4f, artDp = 14f, hintDp = 18f,
                 mediaDp = 20f, tipDp = 16f, pickerFieldDp = 18f, barDp = 6f, dot = DotShapeKind.CIRCLE),
             Effects(translucent = true, blurDp = 24f, elevationDp = 6f),
-            Look(veilOnDark = 0x40, veilOnLight = GLASS_VEIL_MAX, edge = 0x40FFFFFF, edgeDp = 1f, label = inter(500), homeMark = mark, dotMark = DotMark.ACCENT_DOT,
+            Look(veilOnDark = k.veilOnDark, veilOnLight = k.veilOnLight, edge = 0x40FFFFFF, edgeDp = 1f, label = inter(500), homeMark = mark, dotMark = DotMark.ACCENT_DOT,
                 plate = Plate(fill = PLATE_FILL, edge = 0x40FFFFFF, highlight = 0x2EFFFFFF, shadow = 0x59000000, radiusDp = 18f, gapDp = 3f)),
         )
     }
+
+    /**
+     * Marks on Home keep the accent (3:1 is enough for a mark): on a plate over the list's scrim or Home's veil, and the Big
+     * clock's colon on the veil itself.
+     */
+    private fun glassMark(k: Keys): Int = Legibility.fit("marks on Home", k.accent,
+        Legibility.over(k.dotDisc, list(k) + home(k)) + home(k), Legibility.MARK)
 
     /** Glass plate: dark and see-through, white text stays at 4.5:1 over a white wallpaper (ThemeContrastTest). */
     const val PLATE_FILL = 0x9E101418.toInt()
@@ -305,8 +420,8 @@ object ThemeLooks {
 }
 
 /**
- * Task 008 A8: the accent colour setting. "The theme's own" (id "") or one of [PALETTE]. A chosen colour is moved in lightness
- * until it reaches the contrast it needs on the theme's surfaces ([adjust]); the setting shows the adjusted colour.
+ * Task 008 A8: the accent colour setting. "The theme's own" (id "") or one of [PALETTE]. A chosen colour is moved in tone
+ * until it reaches the contrast it needs on the theme's surfaces ([Legibility.fit]); the setting shows the adjusted colour.
  * Task 012 B adds the groups [EARTH] and [MONO].
  */
 object Accents {
@@ -345,23 +460,4 @@ object Accents {
     val ALL = PALETTE + EARTH + MONO
 
     fun byId(id: String?): Choice? = ALL.firstOrNull { it.id == id }
-
-    /**
-     * [c] with its HSL lightness moved, in small steps, toward whichever end (lighter or darker) reaches [target] on every
-     * colour of [grounds] first; hue and saturation are kept. Unchanged when it already reads.
-     */
-    fun adjust(c: Int, grounds: List<Int>, target: Double): Int {
-        fun ok(x: Int) = grounds.all { Contrast.ratio(x, it) >= target }
-        if (ok(c)) return c
-        val (h, s, l) = ThemeLooks.hslOf(c or (0xFF shl 24))
-        var best: Int? = null
-        for (i in 1..50) {
-            val d = i * 0.02f
-            val up = Contrast.hsl(h, s, (l + d).coerceAtMost(1f))
-            if (ok(up)) { best = up; break }
-            val down = Contrast.hsl(h, s, (l - d).coerceAtLeast(0f))
-            if (ok(down)) { best = down; break }
-        }
-        return best ?: grounds.fold(c) { acc, g -> Contrast.ensure(acc, g, target) }
-    }
 }

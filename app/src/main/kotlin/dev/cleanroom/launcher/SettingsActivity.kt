@@ -167,6 +167,7 @@ class SettingsActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { (application as LauncherApp).themes.theme.drop(1).collect { render() } }
                 launch { store.state.filterNotNull().drop(1).collect { render() } }
+                launch { (application as LauncherApp).themes.colors.drop(1).collect { render() } } // task 014 D3: an open accent section shows the new swatches
                 // Task 010 B1/B4/D5: icon messages show when settings are opened; the loss of the pack also at once while they are open.
                 launch { showIconNotices(opening = true); (application as LauncherApp).iconPacks.notices.collect { if (it.isNotEmpty()) showIconNotices(opening = false) } }
                 launch { (application as LauncherApp).iconPacks.packagesTick.drop(1).collect { render() } }
@@ -174,6 +175,12 @@ class SettingsActivity : ComponentActivity() {
             }
         }
     }
+
+    /** Task 014 D3: the cross-fade after a wallpaper change. */
+    private val lookFade by lazy { dev.cleanroom.launcher.theme.LookFade(window, root, seeThrough = false) }
+    override fun onStart() { super.onStart(); lookFade.register() }
+    override fun onStop() { super.onStop(); lookFade.unregister() }
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean { (application as LauncherApp).themes.onTouch(ev); return super.dispatchTouchEvent(ev) }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
@@ -310,7 +317,7 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
-    private fun bodySig(i: SettingItem) = if (i is SettingItem.Choice) i.options.joinToString("|") + "#" + i.optionNotes.joinToString("|") + "#" + i.current else ""
+    private fun bodySig(i: SettingItem) = if (i is SettingItem.Choice) i.options.joinToString("|") + "#" + i.optionNotes.joinToString("|") + "#" + i.current + "#" + i.belowKey else ""
 
     /**
      * Shows [c] as it is now: rows that did not change stay the same views, so an open section, the focus and the scroll position
@@ -425,8 +432,10 @@ class SettingsActivity : ComponentActivity() {
         slot.bodySig = bodySig(i)
         slot.box.setBody(when (i) {
             is SettingItem.Choice -> {
-                val pick = { n: Int -> expand(null); (slot.item as? SettingItem.Choice)?.onChoose?.invoke(n); render() }
-                i.body?.invoke(p, pick) ?: views.optionList(i, pick)
+                val pick = { n: Int -> val now = slot.item as? SettingItem.Choice; if (now?.stays?.invoke(n) != true) expand(null); now?.onChoose?.invoke(n); render() }
+                val body = i.body?.invoke(p, pick) ?: views.optionList(i, pick)
+                val more = i.below?.invoke(p)
+                if (more == null) body else LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(body, LinearLayout.LayoutParams(-1, -2)); addView(more, LinearLayout.LayoutParams(-1, -2)) }
             }
             is SettingItem.Panel -> i.body(p)
             is SettingItem.Toggle -> i.panel?.invoke(p) ?: View(this)

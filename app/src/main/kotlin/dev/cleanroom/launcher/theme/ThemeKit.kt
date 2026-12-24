@@ -273,6 +273,6 @@ fun Theme.sheetBackground(c: Context, topOnly: Boolean = true): Drawable {
     return HomeKit.surface(c, this, col, r, topOnly) // task 008: with the theme's edge (none in Default)
 }
 
-/** Task 012 F: the agenda sheet's background: black in Default (no gray veil), the theme's own sheet otherwise. */
+/** Task 012 F, 014 A2: the agenda sheet's background: black in Default's dark variant (no gray veil), white in its light one, the theme's own sheet otherwise. */
 fun Theme.agendaBackground(c: Context): Drawable =
-    if (id == Themes.DEFAULT_ID) ThemeKit.topRounded(android.graphics.Color.BLACK, ThemeKit.dp(c, shapes.sheetDp)) else sheetBackground(c)
+    if (id == Themes.DEFAULT_ID) ThemeKit.topRounded(if (dark) android.graphics.Color.BLACK else android.graphics.Color.WHITE, ThemeKit.dp(c, shapes.sheetDp)) else sheetBackground(c)

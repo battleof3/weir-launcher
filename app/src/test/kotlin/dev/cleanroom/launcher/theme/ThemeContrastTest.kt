@@ -90,15 +90,15 @@ class ThemeContrastTest {
         val bad = ArrayList<String>()
         for (h in 0 until 360 step 5) for (sat in listOf(0.2f, 0.6f, 1f)) for (l in listOf(0.15f, 0.5f, 0.85f)) {
             val wp = WallpaperTones(Contrast.hsl(h.toFloat(), sat, l), null, null, false)
-            bad += check(Themes.WALLPAPER_TINT.resolve(true, wp)).map { "hue $h: $it" }
+            for (dark in listOf(false, true)) bad += check(Themes.WALLPAPER_TINT.resolve(dark, wp)).map { "hue $h: $it" }
         }
         if (bad.isNotEmpty()) fail(bad.take(20).joinToString("\n"))
     }
 
     @Test fun everyAccentReadsInEveryThemeThatFollowsIt() {
         val bad = ArrayList<String>()
-        for (spec in six.filter { it.accentRule == AccentRule.FOLLOWS }) for (a in Accents.ALL) {
-            val t = spec.resolve(true, null, a.color); val c = t.colors
+        for (spec in six.filter { it.accentRule == AccentRule.FOLLOWS }) for (dark in listOf(false, true)) for (a in Accents.ALL) {
+            val t = spec.resolve(dark, null, a.color); val c = t.colors
             bad += check(t).map { "${a.id}: $it" }
             // Marks and controls: 3:1 on the surfaces they sit on.
             for ((n, s) in listOf("background" to c.background, "surface" to c.surface, "sheetSolid" to c.sheetSolid))
@@ -108,26 +108,30 @@ class ThemeContrastTest {
     }
 
     @Test fun paperReachesSevenToOne() {
-        val t = Themes.PAPER.resolve(false, null); val c = t.colors
+        for (dark in listOf(false, true)) {
+        val t = Themes.PAPER.resolve(dark, null); val c = t.colors
         val surfaces = listOf(c.background, c.sheet, c.sheetSolid, c.surface, c.card, c.hintCard, c.field, c.scrimList, c.scrimPanel, t.look.cover!!)
         for (s in surfaces) for (x in listOf(c.textPrimary, c.textSecondary, c.textBody, c.accent, c.link, c.homeText, c.homeTextSecondary, c.homePreview, c.homePreviewTitle, c.stripText, c.homeAccent))
             assertTrue("${Integer.toHexString(x)} on ${Integer.toHexString(s)} = ${Contrast.ratio(x, s)}", Contrast.ratio(x, s) >= 7.0)
+        }
     }
 
     /** Home's texts on the veil (or cover, or Glass's plate) and the app list's on its scrim, over plain gray wallpapers from black to white. */
     @Test fun homeTextReadsOverTheVeilOnAnyGrayWallpaper() {
         val bad = ArrayList<String>()
-        for (spec in six) for (g in 0..255 step 15) {
-            val t = spec.resolve(true, null); val c = t.colors
+        for (spec in six + Themes.DEFAULT) for (dark in listOf(false, true)) for (g in 0..255 step 15) {
+            if (spec === Themes.DEFAULT && dark) continue // its veil is as it was (008)
+            val t = spec.resolve(dark, null); val c = t.colors
             val wall = (0xFF shl 24) or (g shl 16) or (g shl 8) or g
             val veil = Contrast.withAlpha(c.homeVeil, HomeKit.veilAlpha(t, false, listOf(wall)) { dev.cleanroom.launcher.ui.WallpaperTone.scrimAlpha(false, wall, null, null) })
             val home = t.look.cover ?: Contrast.over(veil, wall)
             val list = t.look.cover ?: Contrast.over(c.scrimList, wall)
             val grounds = mutableListOf("home" to home, "list" to list)
             t.look.plate?.let { grounds[0] = "plate" to Contrast.over(it.fill, home); grounds += "bare plate" to Contrast.over(it.fill, wall) }
-            for ((n, b) in grounds) for ((xn, x) in listOf("label" to c.homeText, "secondary" to c.homeTextSecondary, "preview" to c.homePreview)) {
+            for ((n, b) in grounds) for ((xn, x) in listOf("label" to c.homeText, "secondary" to c.homeTextSecondary, "preview" to c.homePreview, "strip" to c.stripText)) {
                 val r = Contrast.ratio(x, b)
-                if (r < Contrast.BODY) bad += "${spec.id}: $xn on $n over gray $g = ${"%.2f".format(r)}"
+                val today = xn == "strip" && t.dark == (spec.defaultMode == LightDark.DARK) // a fixed color of 008, unchanged by 014
+                if (r < (if (today) 3.0 else Contrast.BODY)) bad += "${spec.id}/${if (t.dark) "dark" else "light"}: $xn on $n over gray $g = ${"%.2f".format(r)}"
             }
         }
         if (bad.isNotEmpty()) fail(bad.joinToString("\n"))

@@ -9,17 +9,22 @@ class ThemeBasicsTest {
     @Test fun sixThemesUseTheAgreedDarkValueAndIconColor() {
         for ((id, b) in Themes.BASICS) {
             val spec = Themes.ALL.first { it.id == id }
-            for (dark in listOf(false, true)) {
-                val t = spec.resolve(dark, null)
-                assertEquals("$id dark value", b.dark, t.dark)
-                assertEquals("$id icon color", b.iconColor, t.colors.iconColor)
+            val t = spec.resolve(b.dark, null) // the variant it had before task 014
+            assertEquals("$id dark value", b.dark, t.dark)
+            assertEquals("$id icon color", b.iconColor, t.colors.iconColor)
+            assertEquals("$id default", if (b.dark) LightDark.DARK else LightDark.LIGHT, spec.defaultMode)
+            if (spec.only == null) {
+                val other = spec.resolve(!b.dark, null)
+                assertEquals("$id other dark value", !b.dark, other.dark)
+                assertNotEquals("$id other icon color", b.iconColor, other.colors.iconColor)
             }
         }
     }
 
-    @Test fun defaultIsDarkInBothModesAndTestThemeIconColorDiffers() {
+    @Test fun defaultHasTwoVariantsAndTestThemeIconColorDiffers() {
         val d = Themes.DEFAULT
-        assertEquals(true, d.resolve(false, null).dark)
+        assertEquals(false, d.resolve(false, null).dark)
+        assertEquals(0xFF1B1B1B.toInt(), d.resolve(false, null).colors.textPrimary)
         assertEquals(true, d.resolve(true, null).dark)
         for (dark in listOf(false, true)) assertNotEquals(d.resolve(dark, null).colors.iconColor, Themes.TEST.resolve(dark, null).colors.iconColor)
     }

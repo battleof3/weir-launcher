@@ -108,7 +108,7 @@ class IconsActivity : ComponentActivity() {
         packs.refreshPacks()
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch { app.themes.theme.drop(1).collect { applyTheme(it) } }
+                launch { app.themes.theme.collect { if (it !== t) applyTheme(it) } }
                 launch { packs.packs.collect { render() } }
                 launch { packs.preparing.drop(1).collect { render() } }
                 launch { packs.style.drop(1).collect { render() } }
@@ -131,8 +131,14 @@ class IconsActivity : ComponentActivity() {
      * D2/D5: opening the Icons screen, or coming back to it, reads the release listing (builds with the installer only), and an
      * interrupted download continues from where it stopped (D4). Coming back from the permission screen reads nothing new.
      */
+    /** Task 014 D3: the cross-fade after a wallpaper change. */
+    private val lookFade by lazy { dev.cleanroom.launcher.theme.LookFade(window, root, seeThrough = false) }
+    override fun onStop() { super.onStop(); lookFade.unregister() }
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean { app.themes.onTouch(ev); return super.dispatchTouchEvent(ev) }
+
     override fun onStart() {
         super.onStart()
+        lookFade.register()
         if (awaitingPermission == null || installer?.listing?.value !is ListingState.Ready) installer?.readListing()
         installer?.resume()
     }
