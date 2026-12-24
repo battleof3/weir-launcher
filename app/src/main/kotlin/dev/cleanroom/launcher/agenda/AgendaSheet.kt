@@ -63,6 +63,7 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
     private val openCal = TextView(context)
     /** The list's viewport never ends on a day header whose first event is (almost) out of view (QA r12 visual 3). */
     private val scroll = object : ScrollView(context) {
+        init { defaultFocusHighlightEnabled = false }
         override fun onMeasure(w: Int, h: Int) {
             super.onMeasure(w, h)
             val c = getChildAt(0) as? ViewGroup ?: return

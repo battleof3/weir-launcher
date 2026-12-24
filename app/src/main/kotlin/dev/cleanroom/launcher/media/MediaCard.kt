@@ -68,6 +68,7 @@ class MediaCard(context: Context) : LinearLayout(context) {
         maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textAlignment = TEXT_ALIGNMENT_VIEW_START
         includeFontPadding = false
     }
+    private val titlePx = title.textSize
     private val artist = TextView(context).apply {
         setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, context.ssp(13f))
         maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textAlignment = TEXT_ALIGNMENT_VIEW_START
@@ -145,6 +146,7 @@ class MediaCard(context: Context) : LinearLayout(context) {
      * (the card itself keeps its height). The choice depends only on the text, the width and the size, so it is stable.
      */
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        if (title.textSize != titlePx) title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, titlePx)
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
         val w = title.measuredWidth - title.compoundPaddingLeft - title.compoundPaddingRight
         val text = title.text ?: ""
@@ -162,7 +164,20 @@ class MediaCard(context: Context) : LinearLayout(context) {
             title.maxLines = want; artist.includeFontPadding = padded
             super.onMeasure(widthMeasureSpec, heightMeasureSpec)
         }
+        // QA r22 p2: a title that two lines cut only because of the size step is drawn smaller, down to the smallest step's size;
+        // longer ones are cut at the full size.
+        if (want == 2 && cut()) {
+            var px = titlePx
+            val min = titlePx * dev.cleanroom.launcher.ui.UiScale.STEPS[0] / dev.cleanroom.launcher.ui.UiScale.factor
+            while (cut() && px > min) {
+                px = maxOf(min, px * 0.95f)
+                title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px); super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+            }
+            if (cut()) { title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, titlePx); super.onMeasure(widthMeasureSpec, heightMeasureSpec) }
+        }
     }
+
+    private fun cut() = title.layout?.let { l -> l.lineCount > 0 && l.getEllipsisCount(l.lineCount - 1) > 0 } ?: false
 
     private fun btnSize() = dpi(48f) // the touch minimum; larger steps keep the room for the title
 

@@ -106,7 +106,10 @@ class SettingsActivity : ComponentActivity() {
         views = SettingsViews(this, t)
         ThemeKit.applyWindow(this, t)
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        scroll = ScrollView(this).apply { addView(content) }
+        scroll = ScrollView(this).apply {
+            addView(content)
+            defaultFocusHighlightEnabled = false // after a key press the list itself may hold the focus: the mark would gray the whole screen (QA r22 p1)
+        }
         messageBar = views.messageBar()
         root = FrameLayout(this).apply {
             addView(scroll, FrameLayout.LayoutParams(-1, -1))

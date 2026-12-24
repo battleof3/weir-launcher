@@ -87,6 +87,7 @@ class LauncherApp : Application() {
         }
         dot.load()
         notifications = dev.cleanroom.launcher.notif.NotificationStore(this)
+        repo.onProfileRemoved = { scope.launch { notifications.onProfileRemoved() } }
         scope.launch { settings.state.filterNotNull().collect { notifications.setOptions(it.showCallProgress, it.groupPreview); notifications.setEnabled(it.notificationsOn) } }
         dev.cleanroom.launcher.net.DebugKnobs.init(this)
         weather = dev.cleanroom.launcher.weather.WeatherRepository(this, scope, io)

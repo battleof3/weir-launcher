@@ -8,80 +8,101 @@ import java.io.File
 
 class InstallTimesTest {
     private fun tmp() = File.createTempFile("seen", ".tsv").also { it.delete() }
+    private val no: (String) -> Boolean = { false }
 
-    @Test fun thePersonalProfileAlwaysUsesThePlatformTime() {
+    @Test fun theOwnProfileAlwaysUsesThePlatformTime() {
         val s = InstallTimes(tmp())
-        assertEquals(1000L, s.timeFor("0|a/b", 1000, false, null, false, true, 9_000_000))
-        // Enabled again, unsuspended, storage mounted again: in the list again, not new (answer 011 §1).
-        assertEquals(1000L, s.timeFor("0|a/b", 1000, false, null, true, true, 9_000_000))
-        // Uninstalled and installed again: the platform reports the new install.
-        assertEquals(9_000_000L, s.timeFor("0|a/b", 9_000_000, false, 9_000_500, true, true, 9_001_000))
+        s.installed(0, "a", 5_000, 0)
+        assertEquals(1000L, s.timeFor(0, "a", 1000, true))
+        assertEquals(9_000_000L, s.timeFor(0, "a", 9_000_000, true)) // installed again: the platform reports the new install
     }
 
-    @Test fun aDecisionStoredByAnOlderVersionNoLongerMakesAReturningPersonalAppNew() {
-        val f = tmp(); f.writeText("0|a/b\t8000000\n")
-        assertEquals(1000L, InstallTimes(f).timeFor("0|a/b", 1000, false, null, false, true, 9_000_000))
-    }
-
-    @Test fun aWorkAppThatComesBackIsNotNew() {
+    @Test fun theFirstReadOfAnotherProfileListsNothingAsNew() {
         val s = InstallTimes(tmp())
-        assertEquals(1000L, s.timeFor("11|a/b", 1000, true, null, false, true, 5_000))
-        assertEquals(1000L, s.timeFor("11|a/b", 1000, true, null, true, true, 9_000_000))
-        assertEquals(1000L, s.timeFor("11|a/b", 1000, true, 22_000, true, true, 9_000_000)) // a callback of long ago changes nothing
+        s.seen(11, mapOf("a" to 990L, "b" to 0L), 1000, no)
+        assertEquals(0L, s.timeFor(11, "a", 990, false)); assertEquals(0L, s.timeFor(11, "b", 0, false))
     }
 
-    @Test fun lateInstallIntoTheWorkProfileUsesTheCallbackTimeAndIsRemembered() {
+    @Test fun aPackageMetLaterIsNewFromThatReadAlsoWhenTheLauncherWasNotRunning() {
         val f = tmp()
-        val s = InstallTimes(f)
-        val now = 600_000L
-        assertEquals(590_000L, s.timeFor("11|a/b", 1000, true, 590_000, true, true, now))
-        s.save()
-        assertEquals(590_000L, InstallTimes(f).timeFor("11|a/b", 1000, true, null, false)) // later run
-        assertEquals(590_000L, s.timeFor("11|a/b", 1000, true, 590_000, true, true, 9_000_000)) // comes back much later
+        InstallTimes(f).apply { seen(11, mapOf("a" to 1L), 1000, no); save() }
+        val s = InstallTimes(f) // the next start; "b" was installed in between, an old personal app
+        s.seen(11, mapOf("a" to 1L, "b" to 5L), 9_000_000, no)
+        assertEquals(9_000_000L, s.timeFor(11, "b", 5, false)); assertEquals(0L, s.timeFor(11, "a", 1, false))
+        s.seen(11, mapOf("a" to 1L, "b" to 5L), 99_000_000, no)
+        assertEquals(9_000_000L, s.timeFor(11, "b", 5, false)) // stays at the first time
     }
 
-    @Test fun reinstallIntoTheWorkProfileIsNewAlsoWhenTheListNeverShowedItGone() {
+    @Test fun manyPackagesAtOnceAreNewToo() {
         val s = InstallTimes(tmp())
-        s.timeFor("11|a/b", 0, true, 100_000, true, true, 100_100)
-        assertEquals(500_000L, s.timeFor("11|a/b", 0, true, 500_000, false, true, 500_200))
+        s.seen(11, mapOf("a" to 0L), 1000, no)
+        s.seen(11, (1..60).associate { "p$it" to 0L } + ("a" to 0L), 9000, no)
+        assertEquals(9000L, s.timeFor(11, "p60", 0, false))
+    }
+
+    @Test fun aPackageThatComesBackKeepsItsTime() {
+        val s = InstallTimes(tmp())
+        s.seen(11, mapOf("a" to 0L, "b" to 0L), 1000, no)
+        s.seen(11, mapOf("b" to 0L), 2000, no) // disabled: not listed, still installed
+        s.seen(11, mapOf("a" to 0L, "b" to 0L), 9000, no)
+        assertEquals(0L, s.timeFor(11, "a", 0, false))
+    }
+
+    @Test fun removedAndInstalledAgainIsNew() {
+        val s = InstallTimes(tmp())
+        s.seen(11, mapOf("a" to 0L, "b" to 0L), 1000, no)
+        s.removed(11, "a") // the system's report
+        s.seen(11, mapOf("b" to 0L), 2000) { it == "b" } // "b" is listed, so it is never asked about
+        s.seen(11, mapOf("a" to 0L, "b" to 0L), 3000, no)
+        assertEquals(3000L, s.timeFor(11, "a", 0, false)); assertEquals(0L, s.timeFor(11, "b", 0, false))
+        s.seen(11, mapOf("a" to 0L), 4000) { it == "b" } // found gone by a read
+        s.seen(11, mapOf("a" to 0L, "b" to 0L), 5000, no)
+        assertEquals(5000L, s.timeFor(11, "b", 0, false))
+    }
+
+    @Test fun anInstallTheSystemReportsIsAlwaysNew() {
+        val s = InstallTimes(tmp())
+        s.installed(11, "a", 900, 0) // even before the profile's first read
+        s.seen(11, mapOf("a" to 0L, "b" to 0L), 1000, no)
+        assertEquals(900L, s.timeFor(11, "a", 0, false)); assertEquals(0L, s.timeFor(11, "b", 0, false))
+        s.installed(11, "b", 7000, 0) // on record as old
+        assertEquals(7000L, s.timeFor(11, "b", 0, false))
     }
 
     @Test fun installsIntoBothProfilesAtOnceTieAtThePlatformTime() {
         val s = InstallTimes(tmp())
-        val now = 1_000_000L
-        val p = s.timeFor("0|e/f", 995_000, false, 996_000, true, true, now)
-        val w = s.timeFor("11|e/f", 995_000, true, 997_000, true, true, now)
-        assertEquals(995_000L, p); assertEquals(p, w)
+        s.installed(11, "e", 997_000, 995_000)
+        assertEquals(995_000L, s.timeFor(11, "e", 995_000, false))
     }
 
-    @Test fun workOnlyAppsHaveNoPlatformTimeAndAreNewWhenTheyAppearForTheFirstTimeLater() {
-        val f = tmp()
-        val s = InstallTimes(f)
-        assertEquals(0L, s.timeFor("11|w/a", 0, true, null, false, true, 5000)) // met on the first live read: old
-        s.save()
-        val s2 = InstallTimes(f)
-        assertEquals(0L, s2.timeFor("11|w/a", 0, true, null, true, true, 9000)) // comes back: stays old
-        assertEquals(9000L, s2.timeFor("11|w/b", 0, true, null, true, true, 9000)) // first seen later
-        assertEquals(8000L, s2.timeFor("11|w/c", 0, true, 8000, true, true, 9500)) // the install callback's time
-        assertEquals(9000L, s2.timeFor("11|w/b", 0, true, null, true, true, 99_999_999)) // stable
-        assertEquals(0L, s2.timeFor("11|w/q", 0, true, null, false, false, 9000)) // quick path decides nothing
-    }
-
-    @Test fun decisionIsForgottenOnlyWhenThePackageIsGone() {
-        val f = tmp()
-        val s = InstallTimes(f)
-        s.timeFor("11|x/y", 1, true, 900_000, true, true, 905_000)
-        s.forgetGone(11, emptySet()) { false } // disabled, still installed
-        assertEquals(900_000L, s.timeFor("11|x/y", 1, true, null, false))
-        s.forgetGone(11, emptySet()) { it == "x" } // uninstalled
-        assertEquals(1L, s.timeFor("11|x/y", 1, true, null, false))
-    }
-
-    @Test fun otherProfilesAreUntouched() {
+    @Test fun anEmptyReadChangesNothing() {
         val s = InstallTimes(tmp())
-        s.timeFor("12|x/y", 1, true, 900_000, true, true, 905_000)
-        s.forgetGone(11, emptySet()) { true }
-        assertEquals(900_000L, s.timeFor("12|x/y", 1, true, null, false))
+        s.seen(11, emptyMap(), 500) { true }
+        s.seen(11, mapOf("a" to 0L), 1000, no) // still the first read
+        assertEquals(0L, s.timeFor(11, "a", 0, false))
+        s.seen(11, emptyMap(), 2000) { true }
+        s.seen(11, mapOf("a" to 0L), 3000, no)
+        assertEquals(0L, s.timeFor(11, "a", 0, false))
+    }
+
+    @Test fun profilesAreSeparateAndARemovedOneIsForgotten() {
+        val s = InstallTimes(tmp())
+        s.seen(11, mapOf("a" to 0L), 1000, no); s.seen(12, mapOf("a" to 0L), 1000, no)
+        assertEquals(setOf(11L, 12L), s.profiles())
+        s.forgetProfile(11)
+        assertEquals(setOf(12L), s.profiles())
+        s.seen(12, mapOf("a" to 0L, "b" to 0L), 2000, no)
+        assertEquals(2000L, s.timeFor(12, "b", 0, false))
+    }
+
+    @Test fun theOlderFileKeepsItsTimesAndCallsNothingElseNew() {
+        val f = tmp(); val old = tmp(); old.writeText("11|\t0\n11|a/b\t8000\n11|w/x\t0\n0|p/q\t7\n")
+        val s = InstallTimes(f, old)
+        s.seen(11, mapOf("a" to 0L, "w" to 0L, "n" to 0L), 9000, no)
+        assertEquals(8000L, s.timeFor(11, "a", 0, false)); assertEquals(0L, s.timeFor(11, "w", 0, false)); assertEquals(0L, s.timeFor(11, "n", 0, false))
+        s.save()
+        assertFalse(old.exists())
+        assertEquals(8000L, InstallTimes(f, old).timeFor(11, "a", 0, false))
     }
 }
 

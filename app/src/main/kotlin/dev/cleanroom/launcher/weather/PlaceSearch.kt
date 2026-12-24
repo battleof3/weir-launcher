@@ -64,7 +64,7 @@ object PlaceSearch {
             setPadding(pad, activity.dpi(8f), pad, 0)
             addView(field, LinearLayout.LayoutParams(-1, -2))
             addView(status, LinearLayout.LayoutParams(-1, -2))
-            addView(ScrollView(activity).apply { addView(list) }, LinearLayout.LayoutParams(-1, activity.dpi(260f)))
+            addView(ScrollView(activity).apply { addView(list); defaultFocusHighlightEnabled = false }, LinearLayout.LayoutParams(-1, activity.dpi(260f)))
         }
         val dialog = AlertDialog.Builder(activity).setTitle(R.string.weather_place_title).setView(body)
             .setNegativeButton(R.string.weather_card_close, null).create()

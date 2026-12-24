@@ -25,7 +25,7 @@ object PictureChoice {
         val t = ThemeManager.current
         val builder = AlertDialog.Builder(a) // its context carries the dialog's own control colors (Default keeps the platform's marks)
         val list = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(0, a.dpi(8f), 0, a.dpi(8f)) }
-        val scroll = ScrollView(a).apply { addView(list) }
+        val scroll = ScrollView(a).apply { addView(list); defaultFocusHighlightEnabled = false }
         var dialog: AlertDialog? = null
         var currentRow: View? = null
         for ((i, name) in item.options.withIndex()) {

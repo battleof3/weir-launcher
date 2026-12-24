@@ -77,7 +77,7 @@ class IconsActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        scroll = ScrollView(this).apply { addView(content) }
+        scroll = ScrollView(this).apply { addView(content); defaultFocusHighlightEnabled = false }
         root = FrameLayout(this).apply { addView(scroll, FrameLayout.LayoutParams(-1, -1)) }
         setContentView(root)
         syncLayoutDirection(resources.configuration)
@@ -300,12 +300,13 @@ class IconsActivity : ComponentActivity() {
             !installed -> getString(R.string.icons_not_installed)
             off -> getString(R.string.icons_turned_off)
             storeSigned -> getString(R.string.icons_installed) + " · " + getString(R.string.icons_store_updates)
-            update != null -> getString(R.string.icons_update_available, listing?.version ?: "")
+            update != null -> listOfNotNull(versionName(v.pkg)?.let { getString(R.string.icons_installed_version, it) }, // from which version to which (QA r22 p3)
+                getString(R.string.icons_update_available, listing?.version ?: "")).joinToString(" · ")
             else -> versionName(v.pkg)?.let { getString(R.string.icons_installed_version, it) } ?: getString(R.string.icons_installed)
         }
         box.addView(text(t.type.captionSp, if (update != null) t.colors.accent else t.colors.textSecondary, parts.joinToString(" · ")),
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6f) })
-        lastFailure?.takeIf { it.first == v.key }?.let { f -> box.addView(text(t.type.secondarySp, t.colors.textPrimary, getString(f.second))) }
+        lastFailures[v.key]?.let { f -> box.addView(text(t.type.secondarySp, t.colors.textPrimary, getString(f))) }
         if (ins != null && listing != null && asset == null && !installed) // D3 item 2: never offered without a digest to check
             box.addView(text(t.type.secondarySp, t.colors.textPrimary, getString(R.string.icons_not_offered)))
         val job = ins?.job?.value
@@ -381,14 +382,11 @@ class IconsActivity : ComponentActivity() {
         render()
     }
 
-    /** QA r21 p4: the message goes after 10 s; until the next attempt the variant's card says that its last one failed (key, text). */
-    private var lastFailure: Pair<String, Int>? = null
-
     private fun onEvent(e: InstallEvent) {
-        lastFailure = when (e) {
-            is InstallEvent.SafetyFailed -> e.key to R.string.icons_last_safety
-            is InstallEvent.Failed -> e.key to R.string.icons_last_failed
-            else -> null
+        when (e) {
+            is InstallEvent.SafetyFailed -> lastFailures[e.key] = R.string.icons_last_safety
+            is InstallEvent.Failed -> lastFailures[e.key] = R.string.icons_last_failed
+            else -> Unit
         }
         when (e) {
             is InstallEvent.SafetyFailed -> showBar(getString(R.string.icons_safety_failed), getString(R.string.icons_try_again)) { retry(e.key) }
@@ -417,7 +415,7 @@ class IconsActivity : ComponentActivity() {
     private fun begin(v: Variant) {
         val ins = installer ?: return
         when (ins.listing.value) {
-            is ListingState.Ready -> { lastFailure = null; ins.start(v) }
+            is ListingState.Ready -> { lastFailures.remove(v.key); ins.start(v) }
             is ListingState.Failed -> Unit // the screen says so, with "Try again"
             else -> { pending = v; pendingConfirmed = true }
         }
@@ -427,7 +425,7 @@ class IconsActivity : ComponentActivity() {
         val v = pending ?: return
         val ins = installer ?: return
         when (ins.listing.value) {
-            is ListingState.Ready -> { pending = null; if (pendingConfirmed) { lastFailure = null; ins.start(v) } else startFlow(v) }
+            is ListingState.Ready -> { pending = null; if (pendingConfirmed) { lastFailures.remove(v.key); ins.start(v) } else startFlow(v) }
             is ListingState.Failed -> pending = null
             else -> Unit
         }
@@ -582,6 +580,11 @@ class IconsActivity : ComponentActivity() {
     }
 
     companion object {
+        /**
+         * The message about a failure goes after 10 s; until its next attempt a variant's card says that the last one failed (key, text).
+         * For each variant, and also when the screen is opened again (QA r22 p3); gone with the process.
+         */
+        private val lastFailures = HashMap<String, Int>()
         private const val S_AWAITING = "awaiting_permission"
         private const val S_OFF = "permission_off"
         private const val S_KNOWN = "known_packs"

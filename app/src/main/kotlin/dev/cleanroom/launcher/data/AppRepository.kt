@@ -47,7 +47,7 @@ class AppRepository(
     @Volatile private var perProfile: Map<Long, List<AppEntry>> = emptyMap()
     private val infos = ConcurrentHashMap<EntryKey, LauncherActivityInfo>()
     private var reloadJob: Job? = null
-    private val installTimes = InstallTimes(java.io.File(context.filesDir, "install-times.tsv"))
+    private val installTimes = InstallTimes(java.io.File(context.filesDir, "profile-packages.tsv"), java.io.File(context.filesDir, "install-times.tsv"))
     private val labelCache = LabelCache(
         java.io.File(context.filesDir, "label-cache.tsv"),
         "v1 " + android.os.Build.VERSION.SDK_INT + " " + context.resources.configuration.locales.toLanguageTags() + " " + versionStamp(),
@@ -55,8 +55,10 @@ class AppRepository(
     // Load threads: one coordinator (reloads are serialised), a small pool for the per-profile work and the first queries.
     private val loader = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "launcher-load") }.asCoroutineDispatcher()
     private val pool = java.util.concurrent.Executors.newFixedThreadPool(4) { Thread(it, "launcher-load-w") }
-    /** Install callbacks seen while the process runs ("serial|package" -> time), see [InstallTimes]. */
-    /** When a package was installed into a profile ("serial|package") while the launcher ran: this callback comes for real installs only, not for updates or for packages that come back. */
+    /**
+     * Installs into other profiles the system reported ("serial|package" -> time), until the profile's next read takes them over into
+     * [InstallTimes]. The callback comes for real installs only, not for updates or for packages that come back.
+     */
     private val addedAt = ConcurrentHashMap<String, Long>()
     /** Queries started at process start, consumed by the first favourites resolution and the first full load. */
     private class Primed(val at: Long, val future: java.util.concurrent.Future<List<LauncherActivityInfo>>)
@@ -105,7 +107,9 @@ class AppRepository(
             override fun onPackageRemoved(packageName: String, user: UserHandle) {
                 // An update may also report a removal; only forget the favourite if the app is really gone.
                 val serial = userManager.getSerialNumberForUser(user)
+                addedAt.remove("$serial|$packageName")
                 scope.launch(io) {
+                    if (user != Process.myUserHandle() && notInstalled(packageName, user)) { installTimes.removed(serial, packageName); installTimes.save() }
                     delay(2500)
                     val gone = try { launcherApps.getActivityList(packageName, user).isEmpty() } catch (e: Exception) { false }
                     if (gone) favourites.removePackage(packageName, serial)
@@ -113,7 +117,7 @@ class AppRepository(
                 touched(packageName)
             }
             override fun onPackageAdded(packageName: String, user: UserHandle) {
-                addedAt[userManager.getSerialNumberForUser(user).toString() + "|" + packageName] = System.currentTimeMillis()
+                if (user != Process.myUserHandle()) addedAt[userManager.getSerialNumberForUser(user).toString() + "|" + packageName] = System.currentTimeMillis()
                 touched(packageName)
             }
             override fun onPackageChanged(packageName: String, user: UserHandle) = touched(packageName)
@@ -163,7 +167,7 @@ class AppRepository(
     }
 
     /** What one profile's read produced; [list] null = could not be read, keep what is known (spec 01 §6). */
-    private class Read(val serial: Long, val list: List<AppEntry>?, val live: Boolean)
+    private class Read(val serial: Long, val list: List<AppEntry>?)
 
     private fun queryProfile(user: UserHandle, serial: Long): List<LauncherActivityInfo> {
         val f = primed.remove(serial)?.takeIf { System.currentTimeMillis() - it.at < 10_000 }?.future
@@ -180,29 +184,65 @@ class AppRepository(
                 // Paused profile: entries stay (dimmed). Use the live list when the platform still gives one,
                 // otherwise the last known entries (spec 01 §6).
                 val live = try { queryProfile(user, serial) } catch (e: Exception) { emptyList() }
-                val list = if (live.isNotEmpty()) toEntries(live, serial, isWork, true, before)
+                val list = if (live.isNotEmpty()) toEntries(live, serial, isWork, true)
                     else (before ?: readSavedWork(serial)).map { it.withDimmed(true) }
-                return Read(serial, list, false)
+                return Read(serial, list)
             }
-            if (!userManager.isUserUnlocked(user)) return Read(serial, emptyList(), false) // temporarily unavailable
+            if (!userManager.isUserUnlocked(user)) return Read(serial, emptyList()) // temporarily unavailable
             val tq = System.nanoTime()
             val infosList = queryProfile(user, serial)
             dev.cleanroom.launcher.Perf.span("query$serial", tq)
             val tm = System.nanoTime()
-            val list = toEntries(infosList, serial, isWork, false, before)
+            if (isWork) recordPackages(infosList, serial)
+            val list = toEntries(infosList, serial, isWork, false)
             dev.cleanroom.launcher.Perf.span("toEntries$serial", tm)
-            return Read(serial, list, true)
+            return Read(serial, list)
         } catch (e: Exception) {
-            return Read(serial, null, false) // keep what we knew about this profile
+            return Read(serial, null) // keep what we knew about this profile
         }
     }
 
-    /** One time for every entry decided in the same load, so the personal and work copies of a package tie. */
-    @Volatile private var passTime = System.currentTimeMillis()
+    /** Another profile was read live: keeps [InstallTimes] up to date before the entries ask it for their times. */
+    private fun recordPackages(list: List<LauncherActivityInfo>, serial: Long) {
+        val present = HashMap<String, Long>()
+        for (i in list) present[i.componentName.packageName] = i.firstInstallTime
+        val prefix = "$serial|"
+        for ((k, at) in addedAt) if (k.startsWith(prefix)) {
+            val pkg = k.substring(prefix.length)
+            val platform = present[pkg] ?: continue // not listed yet: the next read has it
+            installTimes.installed(serial, pkg, at, platform)
+            addedAt.remove(k, at)
+        }
+        installTimes.seen(serial, present, System.currentTimeMillis()) { packageGone(it, serial) }
+    }
+
+    /**
+     * Called on a loader thread once a profile the launcher knew has been removed from the device for good (the system has finished
+     * removing it), also when that happened while the launcher was not running.
+     */
+    var onProfileRemoved: (() -> Unit)? = null
+    private var removalWatch: Job? = null
+
+    /** The system takes a moment to remove a profile after it has left the list; a profile that is only out of sight keeps its record. */
+    private fun watchRemovedProfiles(current: Set<Long>) {
+        if (installTimes.profiles().all { it in current }) return
+        removalWatch?.cancel()
+        removalWatch = scope.launch(io) {
+            for (i in 0 until 60) {
+                val gone = installTimes.profiles().filter { it !in current && userManager.getUserForSerialNumber(it) == null }
+                if (gone.isNotEmpty()) {
+                    gone.forEach(installTimes::forgetProfile)
+                    onProfileRemoved?.invoke()
+                    installTimes.save()
+                }
+                if (installTimes.profiles().all { it in current }) break
+                delay(500)
+            }
+        }
+    }
 
     private fun loadAll() {
         val t0 = System.nanoTime()
-        passTime = System.currentTimeMillis()
         if (_entries.value == null) primeStarted.await(1500, java.util.concurrent.TimeUnit.MILLISECONDS)
         val users = launcherApps.profiles
         val prev = perProfile
@@ -210,7 +250,7 @@ class AppRepository(
         val futures = users.drop(1).map { u -> pool.submit<Read> { readProfile(u, userManager.getSerialNumberForUser(u), prev) } }
         val reads = ArrayList<Read>()
         users.firstOrNull()?.let { reads.add(readProfile(it, userManager.getSerialNumberForUser(it), prev)) }
-        futures.forEach { reads.add(try { it.get() } catch (e: Exception) { Read(-1, null, false) }) }
+        futures.forEach { reads.add(try { it.get() } catch (e: Exception) { Read(-1, null) }) }
         val current = users.mapTo(HashSet()) { userManager.getSerialNumberForUser(it) }
         dev.cleanroom.launcher.Perf.span("profilesRead", t0)
         // Publishing runs on the IO thread, after the favourites and the other stores were read from disk (they are queued first).
@@ -232,11 +272,6 @@ class AppRepository(
             if (r.list == null) continue // keep what we knew about this profile (spec 01 §6)
             next[r.serial] = r.list
             okSerials.add(r.serial)
-            if (r.live) {
-                val present = r.list.mapTo(HashSet()) { InstallTimes.id(r.serial, it.key.component) }
-                installTimes.markRead(r.serial)
-                installTimes.forgetGone(r.serial, present) { pkg -> packageGone(pkg, r.serial) }
-            }
         }
         next.keys.retainAll(current)
         perProfile = next
@@ -263,6 +298,7 @@ class AppRepository(
         scope.launch(io) { onReconciled?.invoke(all, okSerials, okNow, current) }
         // Everything that only writes to disk comes after the entries were handed over.
         installTimes.save()
+        watchRemovedProfiles(current)
         saveWork()
         if (reads.all { it.list != null }) labelCache.retainOnly(all.mapTo(HashSet()) { it.key.component })
         labelCache.save()
@@ -281,17 +317,10 @@ class AppRepository(
     private val normMemo = ConcurrentHashMap<String, dev.cleanroom.launcher.text.NormalizedLabel>()
 
     /** Entries of one profile's query result. Labels come from the cache when the app's resources are unchanged. */
-    private fun toEntries(list: List<LauncherActivityInfo>, serial: Long, isWork: Boolean, dimmed: Boolean, before: List<AppEntry>?): List<AppEntry> {
+    private fun toEntries(list: List<LauncherActivityInfo>, serial: Long, isWork: Boolean, dimmed: Boolean): List<AppEntry> {
         val stamps = HashMap<String, String>()
-        // Packages that were not in this profile's previous list (installed, enabled again, unsuspended ...): [InstallTimes] decides which are new.
-        // Only against a real previous list, and not for a bulk change such as a profile coming back with all its apps.
-        val appeared: Set<String>? = before?.takeIf { it.isNotEmpty() }?.let { b ->
-            val known = b.mapTo(HashSet()) { it.packageName }
-            val fresh = list.map { it.componentName.packageName }.filterTo(HashSet()) { it !in known }
-            fresh.takeIf { it.size <= InstallTimes.BULK_PACKAGES }
-        }
         val out = ArrayList<AppEntry>(list.size)
-        for (info in list) toEntry(info, serial, isWork, dimmed, stamps, appeared, now = passTime)?.let(out::add)
+        for (info in list) toEntry(info, serial, isWork, dimmed, stamps)?.let(out::add)
         return out
     }
 
@@ -323,7 +352,7 @@ class AppRepository(
                 jobs.add(pool.submit<List<AppEntry>> {
                     try {
                         launcherApps.getActivityList(pkg, user).filter { it.componentName.flattenToString() in want }
-                            .mapNotNull { toEntry(it, serial, isWork, dimmed, HashMap(), null, remember = false) }
+                            .mapNotNull { toEntry(it, serial, isWork, dimmed, HashMap()) }
                     } catch (e: Exception) { emptyList() } // the full load decides
                 })
             }
@@ -366,7 +395,7 @@ class AppRepository(
             val p = line.split('\t')
             if (p.size < 5 || p[0].toLongOrNull() != serial) return@mapNotNull null
             val cn = ComponentName.unflattenFromString(p[1]) ?: return@mapNotNull null
-            AppEntry(EntryKey(p[1], serial), cn.packageName, p[2], true, p[3].toLongOrNull() ?: 0L, true, p[4] == "1", normalizer.normalize(p[2]))
+            AppEntry(EntryKey(p[1], serial), cn.packageName, p[2], true, installTimes.timeFor(serial, cn.packageName, 0L, false), true, p[4] == "1", normalizer.normalize(p[2]))
         }
     } catch (e: Exception) { emptyList() }
 
@@ -374,19 +403,22 @@ class AppRepository(
     fun packageGone(pkg: String, serial: Long): Boolean {
         val user = userManager.getUserForSerialNumber(serial) ?: return false
         if (!userManager.isUserUnlocked(user) || userManager.isQuietModeEnabled(user)) return false
-        return try {
-            launcherApps.getApplicationInfo(pkg, 0, user)
-            false
-        } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
-            true
-        } catch (e: Exception) {
-            false
-        }
+        return notInstalled(pkg, user)
+    }
+
+    /** The system says [pkg] is not installed for [user]. Packages it keeps out of reach (disabled, unmounted storage) are still installed. */
+    private fun notInstalled(pkg: String, user: UserHandle): Boolean = try {
+        val app = launcherApps.getApplicationInfo(pkg, android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES, user)
+        app.flags and ApplicationInfo.FLAG_INSTALLED == 0
+    } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
+        true
+    } catch (e: Exception) {
+        false
     }
 
     private fun toEntry(
         info: LauncherActivityInfo, serial: Long, isWork: Boolean, dimmed: Boolean,
-        stamps: MutableMap<String, String>, appeared: Set<String>?, remember: Boolean = true, now: Long = System.currentTimeMillis(),
+        stamps: MutableMap<String, String>,
     ): AppEntry? {
         val app = info.applicationInfo
         // A paused work profile suspends its apps; those stay listed (dimmed). Otherwise suspended apps are hidden.
@@ -403,8 +435,7 @@ class AppRepository(
         val label = cached?.label ?: (info.label?.toString().orEmpty().ifBlank { cn.packageName })
         val norm = cached?.norm ?: normMemo.getOrPut(label) { normalizer.normalize(label) }
         if (cached?.norm == null) labelCache.put(flat, stamp, label, norm)
-        val pkgKey = serial.toString() + "|" + cn.packageName
-        val time = installTimes.timeFor(InstallTimes.id(serial, flat), info.firstInstallTime, isWork, addedAt[pkgKey], appeared != null && cn.packageName in appeared, remember, now)
+        val time = installTimes.timeFor(serial, cn.packageName, info.firstInstallTime, !isWork)
         return AppEntry(key, cn.packageName, label, isWork, time, dimmed, canUninstall = app.flags and ApplicationInfo.FLAG_SYSTEM == 0, norm = norm)
     }
 
@@ -436,7 +467,7 @@ class AppRepository(
         }
     } catch (e: Exception) { null }
 
-    /** Like [toEntry] but without any install-time decision (remembered ones still apply). */
+    /** Like [toEntry], without the caches of a full load. */
     private fun directEntry(info: LauncherActivityInfo, serial: Long, isWork: Boolean, dimmed: Boolean): AppEntry? {
         val app = info.applicationInfo
         if (!dimmed && app.flags and ApplicationInfo.FLAG_SUSPENDED != 0) return null
@@ -445,7 +476,7 @@ class AppRepository(
         val key = EntryKey(cn.flattenToString(), serial)
         infos.putIfAbsent(key, info)
         val label = info.label?.toString().orEmpty().ifBlank { cn.packageName }
-        return AppEntry(key, cn.packageName, label, isWork, installTimes.timeFor(InstallTimes.id(serial, cn.flattenToString()), info.firstInstallTime, isWork, null, false, false), dimmed,
+        return AppEntry(key, cn.packageName, label, isWork, installTimes.timeFor(serial, cn.packageName, info.firstInstallTime, !isWork), dimmed,
             canUninstall = app.flags and ApplicationInfo.FLAG_SYSTEM == 0, norm = normalizer.normalize(label))
     }
 

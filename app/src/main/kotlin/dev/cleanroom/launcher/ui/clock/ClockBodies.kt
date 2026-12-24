@@ -51,6 +51,11 @@ abstract class ClockBody(protected val c: Context, protected val act: ClockActio
     protected var wx: WeatherDisplay? = null
 
     protected fun s(v: Float) = (c.dp(v) * UiScale.factor).toInt()
+    /**
+     * Space at the sides: as [s] up to the standard step, then it stays. Growing on, it took the width from the text, so the small line
+     * was smaller at the largest step than at the standard one, or left the battery alone on a second line (QA r22 p2).
+     */
+    protected fun side(v: Float) = (c.dp(v) * minOf(UiScale.factor, UiScale.forStep(UiScale.DEFAULT_STEP))).toInt()
 
     /** Sets times and dates from [now]; returns whether a text changed (the size may have). */
     abstract fun refresh(now: Date, loc: Locale, is24: Boolean): Boolean
@@ -152,7 +157,7 @@ class BigClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(c, 
     override val dateLineWanted get() = weatherBadge!!.visibility == View.VISIBLE || alarm.visibility == View.VISIBLE || battery.visibility == View.VISIBLE
 
     init {
-        col.setPaddingRelative(s(28f), s(52f), s(28f), s(24f))
+        col.setPaddingRelative(side(28f), s(52f), side(28f), s(24f))
         clickable(time) { act.openClock(it) }
         clickable(date) { act.openCalendar(it) }
         head.addView(time, LinearLayout.LayoutParams(-1, -2))
@@ -245,7 +250,7 @@ class AnalogClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(
     private val dateCol = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
 
     init {
-        col.setPaddingRelative(s(28f), s(52f), s(28f), s(24f))
+        col.setPaddingRelative(side(28f), s(52f), side(28f), s(24f))
         clickable(face) { act.openClock(it) }
         clickable(dateCol) { act.openCalendar(it) }
         val fs = minOf(s(118f), (c.resources.displayMetrics.widthPixels * 0.36f).toInt()) // the date beside it keeps its room at large steps
@@ -257,7 +262,7 @@ class AnalogClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(
         right.addView(dateCol, LinearLayout.LayoutParams(-2, -2))
         right.addView(small, LinearLayout.LayoutParams(-2, -2).apply { topMargin = s(8f) })
         small.visibility = View.GONE
-        head.addView(right, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = s(22f) })
+        head.addView(right, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = side(22f) })
         col.addView(head, LinearLayout.LayoutParams(-1, -2))
     }
 
@@ -301,7 +306,7 @@ class GlanceClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(
     private val date = FitLinesView(c, 24f * UiScale.factor, 2)
     private val time = timeDirection(text(18f))
     private val wxTile: Tile
-    private val alarmTile = Tile(c, R.drawable.ic_clk_alarm).apply { visibility = View.GONE }
+    private val alarmTile = Tile(c, R.drawable.ic_clk_alarm, lines = 2).apply { visibility = View.GONE }
     private val batteryTile = Tile(c, 0).apply { visibility = View.GONE }
     private val stepsTile = Tile(c, R.drawable.ic_clk_steps).apply { visibility = View.GONE }
     private val screenTile = Tile(c, R.drawable.ic_clk_screen).apply { visibility = View.GONE }
@@ -317,7 +322,7 @@ class GlanceClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(
     override val dateLineWanted get() = tiles.visibility == View.VISIBLE || wx?.hiLo != null
 
     init {
-        col.setPaddingRelative(s(28f), s(52f), s(28f), s(20f))
+        col.setPaddingRelative(side(28f), s(52f), side(28f), s(20f))
         // One stop per tile for screen readers and touch: the tile speaks and takes the tap, not the view in it.
         val b = badge().apply { stack(); isClickable = false; isLongClickable = false; isFocusable = false }
         wxTile = Tile(c, 0, b).apply { visibility = View.GONE; clickable(this) { act.weatherTap(b) } }
@@ -418,7 +423,7 @@ class StandardExtras(c: Context, act: ClockActions, wants: ClockWants) : ClockBo
 }
 
 /** Text on at most [lines] lines that shrinks from [maxSp] until every word and the whole text fit (Glance's full date). */
-class FitLinesView(c: Context, private val maxSp: Float, private val lines: Int) : TextView(c) {
+class FitLinesView(c: Context, private val maxSp: Float, private val lines: Int, private val minSp: Float = 12f) : TextView(c) {
     init { maxLines = lines; includeFontPadding = false; textDirection = TEXT_DIRECTION_LOCALE; breakStrategy = android.graphics.text.LineBreaker.BREAK_STRATEGY_BALANCED }
 
     override fun onMeasure(wSpec: Int, hSpec: Int) {
@@ -428,7 +433,7 @@ class FitLinesView(c: Context, private val maxSp: Float, private val lines: Int)
             setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, sp)
             super.onMeasure(wSpec, hSpec)
             val word = text.split(' ').maxOfOrNull { paint.measureText(it) } ?: 0f
-            if (avail <= 0 || sp <= 12f || ((layout?.lineCount ?: 1) <= lines && word <= avail)) return
+            if (avail <= 0 || sp <= minSp || ((layout?.lineCount ?: 1) <= lines && word <= avail)) return
             sp *= 0.94f
         }
     }

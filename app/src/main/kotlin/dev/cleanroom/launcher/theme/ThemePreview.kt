@@ -64,10 +64,13 @@ class ThemePreview(context: Context, private val t: Theme, private val label: St
         c.clipPath(path)
         if (cover != null) { cover.setBounds(0, 0, width, height); cover.draw(c) }
         else { c.drawRect(r, bg); c.drawRect(r, veil) }
+        // In a right-to-left layout everything sits mirrored, as on Home; the texts themselves read as they do.
+        val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+        fun at(x: Float, size: Float = 0f) = if (rtl) w - x - size else x
         // The time: "12:30", the colon in the accent where the theme draws it so.
         val x0 = 12f * d
         val y0 = 34f * d
-        var x = x0
+        var x = at(x0, clock.measureText("12") + colon.measureText(":") + clock.measureText("30"))
         for ((i, part) in listOf("12", ":", "30").withIndex()) {
             val p = if (i == 1) colon else clock
             c.drawText(part, x, y0, p); x += p.measureText(part)
@@ -75,13 +78,13 @@ class ThemePreview(context: Context, private val t: Theme, private val label: St
         // A favourite row with an unread mark and a preview line.
         val rowTop = h - 44f * d
         if (plate != null) { r.set(6f * d, rowTop - 4f * d, w - 6f * d, rowTop + 34f * d); plate.draw(c, r, 12f * d) }
-        c.drawCircle(x0 + 10f * d, rowTop + 15f * d, 9f * d, icon)
+        c.drawCircle(at(x0 + 10f * d), rowTop + 15f * d, 9f * d, icon)
         val lx = x0 + 26f * d
-        c.drawText(label, lx, rowTop + 13f * d, labelP)
-        c.drawCircle(lx + labelP.measureText(label) + 7f * d, rowTop + 9f * d, 3f * d, mark)
-        c.drawText(line, lx, rowTop + 27f * d, lineP)
+        c.drawText(label, at(lx, labelP.measureText(label)), rowTop + 13f * d, labelP)
+        c.drawCircle(at(lx + labelP.measureText(label) + 7f * d), rowTop + 9f * d, 3f * d, mark)
+        c.drawText(line, at(lx, lineP.measureText(line)), rowTop + 27f * d, lineP)
         // The dot button.
-        val dr = 13f * d; val dx = w - dr - 8f * d; val dy = 22f * d
+        val dr = 13f * d; val dx = at(w - dr - 8f * d); val dy = 22f * d
         if (plate != null) { r.set(dx - dr, dy - dr, dx + dr, dy + dr); plate.draw(c, r, dr) }
         else { c.drawCircle(dx, dy, dr, disc); c.drawCircle(dx, dy, dr - ring.strokeWidth / 2f, ring) }
         when (t.look.dotMark) {

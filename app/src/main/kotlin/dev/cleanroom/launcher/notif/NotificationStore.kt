@@ -101,6 +101,7 @@ class NotificationStore(private val app: Application) {
     private val disconnectClear = Runnable { if (listener == null) clearAll() }
 
     fun onPosted(l: NotificationListenerService, sbn: StatusBarNotification, ranking: NotificationListenerService.RankingMap?) {
+        cutOffUntil = 0L
         if (!enabled) return
         val r = NotificationListenerService.Ranking()
         val has = ranking?.getRanking(sbn.key, r) == true
@@ -112,6 +113,31 @@ class NotificationStore(private val app: Application) {
         if (!enabled) return
         engine.remove(key); intents.remove(key); actionRefs.remove(key)
         schedulePublish()
+    }
+
+    // ------------------------------------------------------------------ after a profile was removed
+
+    /** Uptime until which the listener may be cut off (see [onProfileRemoved]); 0 = it is not. */
+    private var cutOffUntil = 0L
+
+    /**
+     * When a profile is removed, the system (seen on Android 14) empties its list of listeners to serve and does not fill it again:
+     * the launcher's listener stays connected, but gets no posts, and its snapshots are empty (QA r22 p2). The list is rebuilt when a
+     * package that has a listener changes. Switching one of the launcher's own screens between "enabled by default" and "enabled",
+     * which means the same, is such a change and leaves the listener connected. The system acts on it after about a second; then the
+     * snapshot is read again for what was missed. Main thread.
+     */
+    fun onProfileRemoved() {
+        if (!NotificationAccess.isGranted(app)) return
+        cutOffUntil = SystemClock.uptimeMillis() + RECOVERY_MS.last()
+        try {
+            val pm = app.packageManager
+            val c = ComponentName(app, dev.cleanroom.launcher.SettingsActivity::class.java)
+            val on = android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            val next = if (pm.getComponentEnabledSetting(c) == on) android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT else on
+            pm.setComponentEnabledSetting(c, next, android.content.pm.PackageManager.DONT_KILL_APP)
+        } catch (e: Exception) { Log.w(TAG, "listener refresh failed: ${e.javaClass.simpleName}") }
+        for (ms in RECOVERY_MS) handler.postDelayed({ listener?.let { if (enabled) resync(it) } }, ms)
     }
 
     private var resyncScheduled = false
@@ -126,6 +152,9 @@ class NotificationStore(private val app: Application) {
     private fun resync(l: NotificationListenerService, immediate: Boolean = false) {
         try {
             val list = l.activeNotifications ?: emptyArray()
+            // Cut off, the system answers with nothing: that is no reason to clear the rows for a second.
+            if (list.isNotEmpty()) cutOffUntil = 0L
+            else if (engine.size > 0 && SystemClock.uptimeMillis() < cutOffUntil) return
             val ranking = l.currentRanking
             val r = NotificationListenerService.Ranking()
             val data = ArrayList<NotifData>(list.size)
@@ -287,6 +316,8 @@ class NotificationStore(private val app: Application) {
         private const val TAG = "LauncherNotifs"
         /** A burst is published once, this long after its last change; never later than [MAX_HOLD_MS] after its first. */
         const val DISCONNECT_GRACE_MS = 1200L
+        /** When the snapshot is read again after a profile was removed: the system waits 1 s before it acts, longer when busy. */
+        private val RECOVERY_MS = longArrayOf(1100, 1400, 2000, 3500, 6000)
         const val QUIET_MS = 250L
         const val MAX_HOLD_MS = 700L
         const val WAIT_BIND_MS = 4000L

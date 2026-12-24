@@ -3,21 +3,19 @@ package dev.cleanroom.launcher.data
 import java.io.File
 
 /**
- * "First installed" time of one entry in one profile (01 §3 "newly installed", 01 §6 as read by answer 011 §1): the time the package
- * was first installed in that profile, as the system reports it. A package that only comes back (enabled again, unsuspended, its
- * profile unpaused, its storage mounted again) keeps the time it had; one that is uninstalled and installed again gets a new one.
+ * "First installed" time of an app in one profile (01 §3 "newly installed", 01 §6 as read by answers 011 §1 and 012 §1).
  *
- *  - **Personal profile:** always the platform's time ([android.content.pm.LauncherActivityInfo.getFirstInstallTime]).
- *  - **Work profile:** a normal app can't read that profile's own time; the platform answers with the personal profile's, or 0 when the
- *    app isn't installed there. So an install into the work profile is dated by the platform's install callback, which is remembered
- *    here. Without one the platform's time counts, and an app with none is old when it is met on the profile's first read
- *    ([markRead]) and new when it shows up for the first time later. Installed into both profiles at once, both copies keep the
- *    platform's time, so they sort as a pair.
+ *  - **The launcher's own profile:** always the platform's time ([android.content.pm.LauncherActivityInfo.getFirstInstallTime]).
+ *  - **Any other profile:** a normal app can't read that profile's own time (the platform answers with the personal profile's, or
+ *    nothing), so the time is the moment the launcher first learned of the package there: the install callback ([installed]), or the
+ *    read that found a package not met before ([seen]). A stored record of every package seen in the profile tells a new package from
+ *    one that came back (enabled, unsuspended, its profile unpaused). The first read of a profile records what is there as old (0).
  *
- * A remembered time is forgotten when the package is really gone from the profile ([forgetGone]).
+ * A package leaves the record when the system reports its removal ([removed]) or a read finds it no longer installed ([seen]).
  */
-class InstallTimes(private val file: File) {
-    private val decided = HashMap<String, Long>()
+class InstallTimes(private val file: File, private val legacy: File? = null) {
+    /** "serial|package" -> time (0 = old); "serial|" marks a profile that has been read. */
+    private val record = HashMap<String, Long>()
     private var dirty = false
     private var loaded = false
 
@@ -25,57 +23,74 @@ class InstallTimes(private val file: File) {
     private fun load() {
         if (loaded) return
         loaded = true
-        if (!file.exists()) return
         try {
-            file.readLines().forEach { l ->
-                val i = l.lastIndexOf('\t')
-                if (i > 0) l.substring(i + 1).toLongOrNull()?.let { decided[l.substring(0, i)] = it }
+            if (file.exists()) { read(file) { k, t -> record[k] = t }; return }
+            // The file of builds before answer 012 held a few entries by component. Their times are kept; its profile marks are not, so
+            // the next read counts as the profile's first and lists nothing else as new.
+            if (legacy != null && legacy.exists()) read(legacy) { k, t ->
+                if ('/' in k && !k.startsWith("0|")) { val p = k.substringBefore('/'); record[p] = maxOf(t, record[p] ?: 0L); dirty = true }
             }
         } catch (e: Exception) { /* start empty */ }
     }
 
+    private fun read(f: File, add: (String, Long) -> Unit) = f.readLines().forEach { l ->
+        val i = l.lastIndexOf('\t')
+        if (i > 0) l.substring(i + 1).toLongOrNull()?.let { add(l.substring(0, i), it) }
+    }
+
+    /** Time of [pkg] in profile [serial]; [platform] is the platform's time, [own]: the launcher's own profile. Decides nothing. */
+    @Synchronized
+    fun timeFor(serial: Long, pkg: String, platform: Long, own: Boolean): Long {
+        if (own) return platform
+        load()
+        return record[id(serial, pkg)] ?: 0L
+    }
+
+    /** The system reported an install of [pkg] into another profile at [at]: always new. [platform]: see [tie]. */
+    @Synchronized
+    fun installed(serial: Long, pkg: String, at: Long, platform: Long) {
+        load()
+        put(id(serial, pkg), tie(at, platform))
+    }
+
     /**
-     * Time of the entry [id] (profile serial + component). [platform] is the platform's time; [work]: the entry is in the work profile;
-     * [addedAt] is the time of the latest install callback for its package in this profile, if any; [appeared] says the package was not
-     * in the profile's previous live list; [now] is the time of this read (one value for the whole pass, so entries read together tie).
-     * With [remember] false nothing is decided or stored (quick paths): remembered decisions still apply.
+     * Another profile was read live and lists [present] (package -> platform time; suspended ones too). Packages not in the record are
+     * new, except on the profile's first read. Recorded packages that are not listed stay unless [gone] says they are not installed.
      */
     @Synchronized
-    fun timeFor(id: String, platform: Long, work: Boolean, addedAt: Long?, appeared: Boolean, remember: Boolean = true, now: Long = 0L): Long {
-        if (!work && platform > 0L) return platform
+    fun seen(serial: Long, present: Map<String, Long>, now: Long, gone: (String) -> Boolean) {
         load()
-        if (remember && addedAt != null && now - addedAt in 0..FRESH_MS) { // installed just now; an older callback was used when it came
-            val t = if (platform > 0L && platform in (addedAt - LATE_MS)..(addedAt + LATE_MS)) platform else addedAt
-            if (decided.put(id, t) != t) dirty = true
-            return t
+        if (present.isEmpty()) return // no managed profile is without apps: not a usable read
+        val prefix = id(serial, "")
+        val first = prefix !in record
+        for ((pkg, platform) in present) {
+            val k = prefix + pkg
+            if (k !in record) put(k, if (first) 0L else tie(now, platform))
         }
-        decided[id]?.let { return it }
-        if (platform > 0L) return platform
-        if (!remember) return 0L
-        val t = if (appeared) now else 0L // never seen in this profile before, or met on its first live read: old
-        decided[id] = t; dirty = true
-        return t
+        if (first) put(prefix, 0L)
+        val missing = record.keys.filter { it.startsWith(prefix) && it != prefix && it.substring(prefix.length) !in present }
+        for (k in missing) if (gone(k.substring(prefix.length))) { record.remove(k); dirty = true }
     }
 
-    /** The profile [serial] has now been read live once. */
+    /** The system reported that [pkg] was removed from the profile. */
     @Synchronized
-    fun markRead(serial: Long) {
+    fun removed(serial: Long, pkg: String) {
         load()
-        if (decided.putIfAbsent("$serial|", 0L) == null) dirty = true
+        if (record.remove(id(serial, pkg)) != null) dirty = true
     }
 
-    /** Drops decisions of profile [serial] whose package [gone] reports as not installed any more (reinstalling then starts afresh). */
+    /** Serial numbers of the other profiles on record. */
     @Synchronized
-    fun forgetGone(serial: Long, present: Set<String>, gone: (String) -> Boolean) {
+    fun profiles(): Set<Long> {
         load()
-        val prefix = "$serial|"
-        val it = decided.keys.iterator()
-        while (it.hasNext()) {
-            val k = it.next()
-            if (!k.startsWith(prefix) || k == prefix || k in present) continue
-            val pkg = k.substring(prefix.length).substringBefore('/')
-            if (gone(pkg)) { it.remove(); dirty = true }
-        }
+        return record.keys.mapNotNullTo(HashSet()) { it.substringBefore('|').toLongOrNull() }
+    }
+
+    /** The profile itself was removed from the device. */
+    @Synchronized
+    fun forgetProfile(serial: Long) {
+        load()
+        if (record.keys.removeAll { it.startsWith(id(serial, "")) }) dirty = true
     }
 
     @Synchronized
@@ -83,17 +98,19 @@ class InstallTimes(private val file: File) {
         load()
         if (!dirty) return
         dirty = false
-        try { file.writeText(decided.entries.joinToString("") { it.key + "\t" + it.value + "\n" }) } catch (e: Exception) { dirty = true }
+        try { // written aside and renamed: half a record would make the missing packages look new
+            val tmp = File(file.path + ".tmp")
+            tmp.writeText(record.entries.joinToString("") { it.key + "\t" + it.value + "\n" })
+            if (!tmp.renameTo(file)) dirty = true else legacy?.delete()
+        } catch (e: Exception) { dirty = true }
     }
 
-    companion object {
-        /** A platform time within this much of the install callback is the same install (installs into both profiles are seconds apart). */
-        const val LATE_MS = 60_000L
-        /** An install callback counts this long: the reads right after it have used it by then. */
-        const val FRESH_MS = 120_000L
-        /** More packages than this appearing in one read is a bulk change (profile became available, restore): not "newly installed". */
-        const val BULK_PACKAGES = 30
+    private fun put(k: String, t: Long) { if (record.put(k, t) != t) dirty = true }
 
-        fun id(serial: Long, component: String) = "$serial|$component"
+    companion object {
+        /** A platform time within this much is the same install: installed into both profiles at once, the two copies sort as a pair. */
+        const val LATE_MS = 60_000L
+        private fun tie(at: Long, platform: Long) = if (platform > 0L && platform in (at - LATE_MS)..(at + LATE_MS)) platform else at
+        private fun id(serial: Long, pkg: String) = "$serial|$pkg"
     }
 }
