@@ -30,10 +30,10 @@ import androidx.core.view.WindowCompat
 object ThemeKit {
     private val faces = HashMap<FontSpec, Typeface>()
 
-    /** The typeface of [f] (cached). Platform families only for now; bundled fonts (B5) load through [Context]. */
+    /** The typeface of [f] (cached): a platform family, or a font bundled with the app (loaded through [c]). */
     fun typeface(c: Context?, f: FontSpec): Typeface = synchronized(faces) {
         faces.getOrPut(f) {
-            // Task 008 A1: a bundled variable font, drawn at the spec's weight through its weight axis. Loaded only when a theme
+            // Task 008 A1: a bundled font; a variable one is drawn at the spec's weight through its weight axis. Loaded only when a theme
             // that uses it is shown (Default never reaches this). Missing characters fall back to the platform font.
             if (f.asset != null && c != null) bundled(c, f)?.let { return@getOrPut it }
             val base = if (f.bundledRes != 0 && c != null) (try { c.resources.getFont(f.bundledRes) } catch (_: Exception) { null }) else null
@@ -53,7 +53,7 @@ object ThemeKit {
 
     private fun bundled(c: Context, f: FontSpec): Typeface? = try {
         Typeface.Builder(c.applicationContext.assets, f.asset!!)
-            .setFontVariationSettings("'wght' ${f.weight}")
+            .apply { if (f.variable) setFontVariationSettings("'wght' ${f.weight}") }
             .setWeight(f.weight).setItalic(f.italic)
             .build()
     } catch (_: Exception) { null }
@@ -85,12 +85,35 @@ object ThemeKit {
     /** Switch colours from the theme; a theme without them (Default) keeps the platform's own. */
     fun tintSwitch(sw: Switch, t: Theme) {
         val p = t.colors
+        if (p.switchKnobOn != null && p.switchThumbOff != null) { inkSwitch(sw, t, p.switchKnobOn); return }
+        // A switch that can't be used is fainter than one that is off (the platform's own knob stayed bright, QA r21 p2).
+        if (!sw.isEnabled) {
+            sw.thumbTintList = ColorStateList.valueOf(Contrast.blend(p.background, p.textSecondary, 0.35f))
+            sw.trackTintList = ColorStateList.valueOf(Contrast.withAlpha(p.textSecondary, 0x24)); return
+        }
         if (p.switchThumbOn == null || p.switchTrackOn == null || p.switchThumbOff == null || p.switchTrackOff == null) {
             sw.thumbTintList = null; sw.trackTintList = null; return
         }
         val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
         sw.thumbTintList = ColorStateList(states, intArrayOf(p.switchThumbOn, p.switchThumbOff))
         sw.trackTintList = ColorStateList(states, intArrayOf(p.switchTrackOn, p.switchTrackOff))
+    }
+
+    /**
+     * Paper has one color, so on and off can't differ by it, and the platform's track is drawn see-through: this switch is drawn here.
+     * On: a filled track with a paper knob; off: an outline with an ink knob; fainter when it can't be used.
+     */
+    private fun inkSwitch(sw: Switch, t: Theme, knobOn: Int) {
+        val c = sw.context
+        val ink = if (sw.isEnabled) t.colors.accent else t.colors.textDisabled
+        val h = dp(c, 24f).toInt(); val w = dp(c, 44f).toInt(); val line = dp(c, 2f).toInt(); val gap = dp(c, 5f).toInt()
+        fun track(fill: Int) = rounded(fill, h / 2f).apply { setSize(w, h); setStroke(line, ink) }
+        fun knob(color: Int) = oval(color).apply { setSize(h, h); setStroke(2 * gap, 0) } // a clear edge, not an InsetDrawable: the switch would shrink its track by the insets
+        fun states(on: Drawable, off: Drawable) = android.graphics.drawable.StateListDrawable().apply { addState(intArrayOf(android.R.attr.state_checked), on); addState(intArrayOf(), off) }
+        sw.thumbTintList = null; sw.trackTintList = null
+        sw.switchMinWidth = w
+        sw.splitTrack = false // the platform cuts the track away around the knob otherwise
+        sw.trackDrawable = states(track(ink), track(0)); sw.thumbDrawable = states(knob(knobOn), knob(ink))
     }
 
     /** Check boxes and radio buttons: the accent when the theme gives control colours. */

@@ -125,15 +125,18 @@ class ScrubberView(context: Context) : View(context) {
     private val bubblePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val bubbleText = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = context.dp(32f) }
 
-    /** Task 008 A7: Glass's plate behind the strip at rest (it fades with the letters). */
+    /** Task 008 A7: Glass's plate behind the strip, at rest and in use (it fades with the letters). */
     private var platePainter: dev.cleanroom.launcher.theme.HomeKit.PlatePainter? = null
     private val plateRect = android.graphics.RectF()
+    /** Letters drawn twice over the bare wallpaper, as row labels are, so their shadow is dense enough on light patches (008 A1; not in Default). */
+    private var dense = false
 
     /** Task 007 B: letters, shadow, bubble and fonts from [t] (live). */
     fun applyTheme(t: Theme) {
         th = t
         regular = ThemeKit.typeface(context, t.type.body); bold = ThemeKit.typeface(context, t.type.bold)
         paint.setShadowLayer(context.dp(if (t.look.haloDp > 0f) t.look.haloDp else 3f), 0f, context.dp(1f), t.colors.homeShadow)
+        dense = t.look.veilOnDark >= 0 && t.look.cover == null && t.look.plate == null
         platePainter = t.look.plate?.let { dev.cleanroom.launcher.theme.HomeKit.PlatePainter(context, it) }
         bubblePaint.color = t.markAccent; bubblePaint.setShadowLayer(context.dp(6f), 0f, context.dp(2f), t.colors.bubbleShadow)
         bubbleText.color = t.colors.bubbleText; bubbleText.typeface = bold
@@ -371,12 +374,15 @@ class ScrubberView(context: Context) : View(context) {
     private fun drawStrip(c: Canvas, left: Boolean, ta: Float, fingerY: Float, vis: Float) {
         if (vis <= 0.01f) return
         platePainter?.let { pp ->
+            // In use the plate widens toward the center with the bulge, so the enlarged letters stay on it (QA r21 p1). The corners
+            // keep the resting radius: the plate's picture is painted once per radius.
             val half = restSizePx * 1.25f
+            val grow = 2.9f * restSizePx * ta
             val x0 = edgeX(left) + (if (left) 1f else -1f) * (restOffset - half)
-            val x1 = edgeX(left) + (if (left) 1f else -1f) * (restOffset + half)
+            val x1 = edgeX(left) + (if (left) 1f else -1f) * (restOffset + half + grow)
             plateRect.set(minOf(x0, x1), bandTop(left) - dp(6f), maxOf(x0, x1), bandBottom(left) + dp(6f))
-            val a = (vis * (1f - ta) * 255).toInt()
-            if (a > 2) pp.draw(c, plateRect, minOf(pp.radius, plateRect.width() / 2f), a)
+            val a = (vis * 255).toInt()
+            if (a > 2) pp.draw(c, plateRect, minOf(pp.radius, half), a)
         }
         if (items.size > 2) dev.cleanroom.launcher.Perf.once("stripDrawn")
         if (ta > 0f) dev.cleanroom.launcher.Perf.once("bulgeDrawn")
@@ -405,6 +411,7 @@ class ScrubberView(context: Context) : View(context) {
             val a = (Color.alpha(base) * vis).toInt()
             paint.color = (base and 0x00FFFFFF) or (a shl 24) // theme-ok: bit mask that sets the alpha byte of a theme colour
             c.drawText(glyph(items[i]), x, cy + paint.textSize * 0.35f, paint)
+            if (dense) c.drawText(glyph(items[i]), x, cy + paint.textSize * 0.35f, paint)
         }
         if (ta > 0.01f) {
             // Letter indicator beside the finger, on the centre side so the thumb doesn't cover it.

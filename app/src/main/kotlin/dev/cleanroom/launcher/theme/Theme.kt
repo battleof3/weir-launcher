@@ -140,6 +140,9 @@ data class Palette(
     val dotDisc: Int,
     val dotRing: Int,
     val dotSymbol: Int,
+
+    /** Paper: the knob of a switch that is on, on a track filled with the accent (ThemeKit draws the whole switch then); null = the platform's switch in the four colors above. */
+    val switchKnobOn: Int? = null,
 )
 
 /** A font: a platform family name ("sans-serif-medium", "serif", "monospace") or a bundled font resource, and a weight. */
@@ -152,6 +155,8 @@ data class FontSpec(
     val bundledRes: Int = 0,
     /** Task 008 A1: a font bundled with the app as an asset (path under assets/), drawn at [weight] through its weight axis. */
     val asset: String? = null,
+    /** Whether [asset] is a variable font with a weight axis (false: the file has the one weight named by [weight]). */
+    val variable: Boolean = true,
 )
 
 /** Fonts and text sizes (sp at size factor 1; surfaces multiply by the size step where they did before). */

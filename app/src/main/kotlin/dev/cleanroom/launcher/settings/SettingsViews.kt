@@ -58,6 +58,10 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
         }, lp(dp(48f), dp(48f)))
         bar.addView(text(t.type.titleSp, t.colors.textPrimary).apply {
             this.text = title; setPaddingRelative(dp(8f), 0, 0, 0)
+            // A title a little too long for one line in a wide font is made smaller, down to 80 %; past that it goes on a second line (QA r21 p1).
+            val room = a.resources.displayMetrics.widthPixels - dp(8f + 48f + 8f + 24f)
+            val w = paint.measureText(title, 0, title.length)
+            if (w > room && w * 0.8f <= room) setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize * room / w * 0.99f)
             ViewCompat.setAccessibilityHeading(this, true)
         })
         return bar
@@ -200,8 +204,8 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
             isChecked = item.checked
             isClickable = false // the whole row is the target
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            ThemeKit.tintSwitch(this, t)
             isEnabled = on
+            ThemeKit.tintSwitch(this, t)
         }
         r.addView(sw)
         // The row is the switch for screen readers: announces its name, "switch" and the state.

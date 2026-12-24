@@ -17,13 +17,11 @@ object ThemeLooks {
     /** Inter, bundled as one subset variable font (weights 200-700 only) under assets/fonts (SIL OFL 1.1). */
     private const val INTER = "fonts/inter_var.ttf"
     private fun inter(w: Int) = FontSpec("sans-serif", weight = w, asset = INTER)
-    /**
-     * DM Sans (Wallpaper tint) and Atkinson Hyperlegible (Paper) are not reachable through the project's allowed sources
-     * (no Maven artifact or AOSP repository carries them), so these themes use the closest platform family (open item in
-     * docs/QUESTIONS.md). Dropping the fonts into assets/fonts and naming them here is all it takes to switch.
-     */
-    private fun dmSans(w: Int) = FontSpec("sans-serif", weight = w)
-    private fun atkinson(w: Int) = FontSpec("sans-serif", weight = w)
+    /** DM Sans (Wallpaper tint), one subset variable font (weights 300-700 only), SIL OFL 1.1. */
+    private fun dmSans(w: Int) = FontSpec("sans-serif", weight = w, asset = "fonts/dm_sans_var.ttf")
+    /** Atkinson Hyperlegible (Paper) has two weights, one file each: Regular (400) and Bold (700), SIL OFL 1.1. */
+    private fun atkinson(w: Int) = FontSpec("sans-serif", weight = w,
+        asset = if (w >= 600) "fonts/atkinson_bold.ttf" else "fonts/atkinson_regular.ttf", variable = false)
 
     // ------------------------------------------------------------------ the shared derivation
 
@@ -228,6 +226,7 @@ object ThemeLooks {
             dotDisc = paper, dotRing = ink, dotSymbol = ink, onAccent = paper, switchOff = ink2,
         )
         val p = assemble(k).copy(divider = ink, textDisabled = Contrast.blend(ink, paper, 0.5f), homeAccent = ink, accent = ink, link = ink,
+            switchKnobOn = paper, // one color only: an on switch is filled with ink, an off one is not
             homePlaceholder = Contrast.withAlpha(ink, 0x26), stripTextActive = ink, tileSelected = Contrast.withAlpha(ink, 0x40),
             dotHalo = ink, indicatorFill = paper, indicatorRing = ink, iconPlaceholder = Contrast.blend(paper, ink, 0.15f))
         val bold = atkinson(700)

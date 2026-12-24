@@ -165,6 +165,7 @@ class AppRowView(
     private val plateRect = RectF()
     /** Set by the favourites' adapter: this row is drawn on the theme's plate where it has one (Glass). App-list rows are not. */
     var plate = false
+        set(v) { if (field != v) { field = v; feedback() } }
     /** The theme these paints were last set from (task 007 B: a row re-reads the theme when it is bound after a change). */
     private var th: Theme = ThemeManager.current
 
@@ -199,14 +200,37 @@ class AppRowView(
         chevron.setShadowLayer(context.dp(3f), 0f, shadow, c.homeShadow)
         pressPaint.color = c.ripple
         drawable?.setTint(c.homeText)
-        if (foreground != null && foreground is RippleDrawable) foreground = ThemeKit.ripple(c.ripple)
+        feedback()
         relayoutText()
         invalidate()
     }
 
+    /** Press feedback and the keyboard focus mark: over the whole row, or in the plate's own shape where there is one (QA r21 p1). */
+    private fun feedback() {
+        val onPlate = plate && platePainter != null
+        foreground = if (!onPlate) ThemeKit.ripple(th.colors.ripple)
+            else RippleDrawable(android.content.res.ColorStateList.valueOf(th.colors.ripple), null, PlateMask())
+    }
+
+    /** The plate's rectangle at row height [h]. */
+    private fun placePlate(h: Float) {
+        val inset = dp(10f)
+        val end = endInset + dp(3f) // the preview's time ends at the row's content edge: keep it inside the plate
+        if (rtl) plateRect.set(end, plateGap / 2f, width - inset, h - plateGap / 2f)
+        else plateRect.set(inset, plateGap / 2f, width - end, h - plateGap / 2f)
+    }
+    private fun plateRadius() = minOf(platePainter?.radius ?: 0f, plateRect.height() / 2f)
+
+    private inner class PlateMask : Drawable() {
+        private val solid = Paint(Paint.ANTI_ALIAS_FLAG)
+        override fun draw(c: Canvas) { placePlate(height.toFloat()); c.drawRoundRect(plateRect, plateRadius(), plateRadius(), solid) } // theme-ok: the plate's own radius
+        override fun setAlpha(alpha: Int) {}
+        override fun setColorFilter(cf: android.graphics.ColorFilter?) {}
+        @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+    }
+
     init {
         applyTheme(th)
-        foreground = ThemeKit.ripple(th.colors.ripple)
         isClickable = true
         isLongClickable = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
@@ -411,11 +435,8 @@ class AppRowView(
         applyAlign()
         platePainter?.takeIf { plate }?.let { pp ->
             // The plate changes the row's look only: it sits inside the row's own height, half the gap above and below.
-            val inset = dp(10f)
-            val end = endInset + dp(3f) // the preview's time ends at the row's content edge: keep it inside the plate
-            if (rtl) plateRect.set(end, plateGap / 2f, width - inset, h - plateGap / 2f)
-            else plateRect.set(inset, plateGap / 2f, width - end, h - plateGap / 2f)
-            pp.draw(c, plateRect, minOf(pp.radius, plateRect.height() / 2f))
+            placePlate(h)
+            pp.draw(c, plateRect, plateRadius())
         }
         if (markerText != null) c.drawText(markerText!!, mx(padStart + markerW / 2f), h / 2f + markerPaint.textSize * 0.35f, markerPaint)
         val ix = if (rtl) (width - padStart - markerW - iconSize).toFloat() else (padStart + markerW).toFloat()
