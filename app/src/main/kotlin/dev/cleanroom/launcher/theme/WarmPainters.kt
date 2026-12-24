@@ -487,7 +487,8 @@ internal object WarmPainters {
         val paint = paint()
         // The shadow below; it reaches beyond the square, into the room the picture has under it (Plates.below).
         paint.color = fade(BLACK, 0x8C); paint.maskFilter = blurred(1.5f * u)
-        c.drawPath(PlatePainter.path(p.shape, m, m + 2f * u, size), paint)
+        // (A unit narrower at each side, so that it fades out inside the picture instead of being cut at its edges.)
+        c.drawPath(PlatePainter.path(p.shape, m, m + 3f * u, size - 2f * u), paint)
         paint.maskFilter = null
 
         // The body and what lies on it, painted apart so the inner shade can be laid on the body alone.
