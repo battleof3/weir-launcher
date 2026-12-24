@@ -31,6 +31,7 @@ class ThemePreview(context: Context, private val t: Theme, private val label: St
     private val plate = HomeKit.rowPanel(context, t)
     private val button = t.look.materials?.button?.let { PanelPainters.button(it) }
     private val cover = HomeKit.cover(context, t)
+    private val leather = t.look.materials?.leather?.let { WarmPainters.Leather(it, d * 0.5f) }
 
     init {
         val c = t.colors
@@ -84,6 +85,7 @@ class ThemePreview(context: Context, private val t: Theme, private val label: St
         }
         // A favourite row with an unread mark and a preview line.
         val rowTop = h - 44f * d
+        leather?.let { r.set(6f * d, rowTop - 5f * d, w - 6f * d, rowTop + 35f * d); it.draw(c, r) }
         if (plate != null) { r.set(6f * d, rowTop - 4f * d, w - 6f * d, rowTop + 34f * d); plate.draw(c, r, minOf(12f * d, plate.radius)) }
         c.drawCircle(at(x0 + 10f * d), rowTop + 15f * d, 9f * d, icon)
         val lx = x0 + 26f * d

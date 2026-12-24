@@ -27,6 +27,8 @@ class WallpaperPreviewView(
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val picture = Paint(Paint.FILTER_BITMAP_FLAG)
     /** As Home lays it over this wallpaper (the six themes: over the whole screen). */
+    private var leather: WarmPainters.Leather? = null
+    private var leatherScale = 0f
     private val veil = if (t.look.cover != null) 0 else Contrast.withAlpha(t.colors.homeVeil, HomeKit.veilAlpha(t, false, listOf(tone)) { 0x40 })
     private val plate = HomeKit.rowPanel(context, t)
     private val button = t.look.materials?.button?.let { PanelPainters.button(it) }
@@ -109,6 +111,12 @@ class WallpaperPreviewView(
         paint.clearShadowLayer()
         // Favorites: an icon disc and a label; the first row unread, with its preview line.
         var y = tall - 390f
+        t.look.materials?.leather?.let { l ->
+            if (leather == null || leatherScale != u) { leather = WarmPainters.Leather(l, u); leatherScale = u }
+            r.set(at(16f, 318f), (y - 10f) * u, at(16f, 318f) + 318f * u, (y + 248f) * u)
+            leather!!.draw(c, r)
+            for (n in 1 until 4) leather!!.groove(c, r.left + 16f * u, r.right - 16f * u, (y + n * 62f - 5f) * u)
+        }
         for (n in 0 until 4) {
             if (plate != null) { r.set(at(16f, 318f), y * u, at(16f, 318f) + 318f * u, (y + 52f) * u); plate.draw(c, r, minOf(18f * u, plate.radius)) }
             paint.color = col.homePlaceholder

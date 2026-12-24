@@ -150,6 +150,8 @@ class AppRowView(
     private val labelSp = if (compact) CompactRows.LABEL else 16f
     private val markerW = if (markerColumn) dpi(34f) else 0
     private val padStart = dpi(if (markerColumn) 16f else 28f)
+    /** How far the icon starts from the row's start edge (the leather panel behind the favorites reaches out from there). */
+    val iconInset: Int get() = padStart + markerW
     private var gap = dpi(12f)
     private val handleW = dpi(56f)
 
@@ -221,7 +223,10 @@ class AppRowView(
     /** Press feedback and the keyboard focus mark: over the whole row, or in the plate's own shape where there is one (QA r21 p1). */
     private fun feedback() {
         val onPlate = plate && platePainter != null
-        foreground = if (!onPlate) ThemeKit.ripple(th.colors.ripple)
+        // Task 016 E: on the leather, the pressed and focused mark stays inside it.
+        val onLeather = plate && th.look.materials?.leather != null
+        foreground = if (onLeather) RippleDrawable(android.content.res.ColorStateList.valueOf(th.colors.ripple), null, LeatherMask())
+            else if (!onPlate) ThemeKit.ripple(th.colors.ripple)
             else RippleDrawable(android.content.res.ColorStateList.valueOf(th.colors.ripple), null, PlateMask())
     }
 
@@ -233,6 +238,17 @@ class AppRowView(
         else plateRect.set(inset, plateGap / 2f, width - end, h - plateGap / 2f)
     }
     private fun plateRadius() = minOf(platePainter?.radius ?: 0f, plateRect.height() / 2f)
+
+    private inner class LeatherMask : Drawable() {
+        private val solid = Paint(Paint.ANTI_ALIAS_FLAG)
+        override fun draw(c: Canvas) {
+            val start = iconInset - dp(6f); val end = width - dp(8f); val r = dp(10f) // theme-ok: inside the leather's stitches
+            c.drawRoundRect(if (rtl) width - end else start, dp(1f), if (rtl) width - start else end, height - dp(1f), r, r, solid) // theme-ok: the same
+        }
+        override fun setAlpha(alpha: Int) {}
+        override fun setColorFilter(cf: android.graphics.ColorFilter?) {}
+        @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+    }
 
     private inner class PlateMask : Drawable() {
         private val solid = Paint(Paint.ANTI_ALIAS_FLAG)

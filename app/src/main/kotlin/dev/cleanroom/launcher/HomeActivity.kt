@@ -414,6 +414,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         listSkeleton.applyTheme(t)
         scrubber.applyTheme(t)
         topArea.applyTheme(t)
+        applyBoard(t)
         media.applyTheme(t)
         for (rv in arrayOf<RecyclerView>(favs, listRv)) {
             for (i in 0 until rv.childCount) (rv.getChildAt(i) as? dev.cleanroom.launcher.ui.AppRowView)?.applyTheme(t)
@@ -1100,6 +1101,23 @@ class HomeActivity : ComponentActivity(), SearchHost {
         scrubber.reserveLeft = dotLeft
         scrubber.exclusionReserve = if (stripSharesDotEdge) dot.exclusionHeight else 0
         layoutFavs(animate)
+    }
+
+    /** Task 016 B3: Skeuomorphic's leather panel behind the favorites. */
+    private fun applyBoard(t: dev.cleanroom.launcher.theme.Theme) {
+        (favs as dev.cleanroom.launcher.ui.RowRecyclerView).board = t.look.materials?.leather?.let { dev.cleanroom.launcher.ui.FavoritesBoard(it, resources.displayMetrics.density) { room ->
+            val face = if (settings.dotShown) dot.button else null
+            room.buttonR = 0f
+            if (face != null && face.width > 0) {
+                val at = IntArray(2); val list = IntArray(2)
+                face.getLocationInWindow(at); favs.getLocationInWindow(list)
+                room.buttonX = at[0] - list[0] + face.width / 2f; room.buttonY = at[1] - list[1] + face.height / 2f
+                room.buttonR = face.faceSize / 2f
+            }
+            room.bottom = favs.height - bars.bottom - dp(4f)
+            room.top = maxOf(if (mediaSlot.visibility == View.VISIBLE) mediaSlot.y + mediaSlot.height else 0f,
+                if (notifHint.visibility == View.VISIBLE) notifHint.y + notifHint.height else 0f)
+        } }
     }
 
     /** The veil behind the white labels reaches the end of the favourites (or the hint, when there are none). */
