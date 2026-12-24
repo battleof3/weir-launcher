@@ -17,7 +17,7 @@ Endpoints (every one except /_ ones is logged: time, method, path, headers, rang
   GET /Arcticons-Team/Arcticons/releases/download/VERSION/NAME   302 to /files/NAME
   GET /files/NAME                                       the bytes; Range: bytes=N- and N-M (206, 416 when out of range)
 
-Control (combinable parameters; the reply is the current state as JSON):
+Control (combinable parameters; the reply is the current state as JSON). --control 'version=2&mode=ok' starts in a state:
   /_control?version=15.0.1                  tag_name and asset names use this version (default 15.0.0)
   /_control?mode=ok|ratelimit|error|block   listing only: 403 rate limit / 500 / accept and never answer
   /_control?digest=ok|wrong|none[&key=normal|black|you|dayNight]   wrong sha256 / no "digest" field (default all keys)
@@ -227,37 +227,7 @@ class Handler(BaseHTTPRequestHandler):
 
     # -- control
     def control(self, q):
-        def one(n):
-            v = q.get(n)
-            return v[-1] if v else None
-
-        with lock:
-            if one("version") is not None:
-                state["version"] = one("version")
-            if one("mode") in ("ok", "ratelimit", "error", "block"):
-                state["mode"] = one("mode")
-            key = one("key")
-            keys = [key] if key in KEYS else KEYS
-            if one("digest") in ("ok", "wrong", "none"):
-                for k in keys:
-                    state["digest"][k] = one("digest")
-            if one("size") in ("ok", "wrong"):
-                for k in keys:
-                    state["size"][k] = one("size")
-            if one("serve"):
-                k, _, alt = one("serve").partition(":")
-                if k in KEYS:
-                    if alt in ("", "default"):
-                        state["serve"].pop(k, None)
-                    elif alt in alts:
-                        state["serve"][k] = alt
-            if one("slow") is not None:
-                state["slow"] = max(0, int(one("slow")))
-            if one("drop_once") is not None:
-                state["drop_once"] = 0 if one("drop_once") == "0" else 1
-            if one("drop") is not None:
-                state["drop"] = max(0, int(one("drop")))
-                state["drop_armed"] = True
+        apply_control(q)
         return self.send_simple(200, json.dumps(public_state()))
 
     # -- listing
@@ -407,6 +377,41 @@ def parse_pairs(items, what):
     return out
 
 
+def apply_control(q):
+    """Changes the state by the parameters of /_control or --control (a dict of lists, as parse_qs gives)."""
+    def one(n):
+        v = q.get(n)
+        return v[-1] if v else None
+
+    with lock:
+        if one("version") is not None:
+            state["version"] = one("version")
+        if one("mode") in ("ok", "ratelimit", "error", "block"):
+            state["mode"] = one("mode")
+        key = one("key")
+        keys = [key] if key in KEYS else KEYS
+        if one("digest") in ("ok", "wrong", "none"):
+            for k in keys:
+                state["digest"][k] = one("digest")
+        if one("size") in ("ok", "wrong"):
+            for k in keys:
+                state["size"][k] = one("size")
+        if one("serve"):
+            k, _, alt = one("serve").partition(":")
+            if k in KEYS:
+                if alt in ("", "default"):
+                    state["serve"].pop(k, None)
+                elif alt in alts:
+                    state["serve"][k] = alt
+        if one("slow") is not None:
+            state["slow"] = max(0, int(one("slow")))
+        if one("drop_once") is not None:
+            state["drop_once"] = 0 if one("drop_once") == "0" else 1
+        if one("drop") is not None:
+            state["drop"] = max(0, int(one("drop")))
+            state["drop_armed"] = True
+
+
 def main():
     global log_file
     ap = argparse.ArgumentParser(description="Stand-in for the Arcticons GitHub latest-release API")
@@ -415,6 +420,7 @@ def main():
     ap.add_argument("--log", help="write the request log as JSON lines to this file")
     ap.add_argument("--apk", action="append", help="KEY=PATH for normal, black, you, dayNight")
     ap.add_argument("--alt", action="append", help="NAME=PATH extra file for /_control?serve=KEY:NAME")
+    ap.add_argument("--control", default="", help="start in this state, as in /_control (for example version=2&serve=normal:newer)")
     a = ap.parse_args()
 
     given = parse_pairs(a.apk, "--apk")
@@ -446,6 +452,7 @@ def main():
                 return
             super().handle_error(request, client_address)
 
+    apply_control(parse_qs(a.control))
     srv = Server((a.bind, a.port), Handler)
     print("arcticons stand-in on %s:%d" % (a.bind, a.port), file=sys.stderr, flush=True)
     try:

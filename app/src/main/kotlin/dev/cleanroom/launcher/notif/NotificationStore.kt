@@ -95,7 +95,7 @@ class NotificationStore(private val app: Application) {
         _connected.value = false
         handler.removeCallbacks(disconnectClear)
         // The wait is for a reconnect only: with access taken away nothing may be held any longer (§10.5).
-        if (enabled && NotificationAccess.isGranted(app)) handler.postDelayed(disconnectClear, DISCONNECT_GRACE_MS) else clearAll()
+        if (enabled && NotificationAccess.isGrantedNow(app)) handler.postDelayed(disconnectClear, DISCONNECT_GRACE_MS) else clearAll()
     }
 
     private val disconnectClear = Runnable { if (listener == null) clearAll() }

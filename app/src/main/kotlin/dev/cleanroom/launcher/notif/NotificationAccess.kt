@@ -17,6 +17,13 @@ object NotificationAccess {
 
     fun isGranted(ctx: Context) = NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
 
+    /**
+     * As [isGranted], asked of the notification manager itself (Android 8.1+): when access is taken away the listener is
+     * unbound before the setting that [isGranted] reads has changed.
+     */
+    fun isGrantedNow(ctx: Context) = isGranted(ctx) && (Build.VERSION.SDK_INT < 27 ||
+        ctx.getSystemService(android.app.NotificationManager::class.java).isNotificationListenerAccessGranted(component(ctx)))
+
     private fun detailIntent(ctx: Context) = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
         .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, component(ctx).flattenToString())
 
