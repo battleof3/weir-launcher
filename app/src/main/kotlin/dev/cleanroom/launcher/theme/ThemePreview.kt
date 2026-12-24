@@ -49,6 +49,8 @@ class ThemePreview(context: Context, private val t: Theme, private val label: St
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); ThemeKit.dropUnused(ThemeManager.current) }
+
     override fun onMeasure(w: Int, h: Int) = setMeasuredDimension((156 * d).toInt(), (100 * d).toInt())
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {

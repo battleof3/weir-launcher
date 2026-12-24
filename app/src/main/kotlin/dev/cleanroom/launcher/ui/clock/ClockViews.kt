@@ -39,7 +39,7 @@ import kotlin.math.sin
 /** Task 008 B: texts of the clock layouts, by the system's language, region and 12/24-hour setting. */
 object ClockFormat {
     /** The time; the day period ("AM") a smaller span; with [colon] the separator between hours and minutes in that colour. */
-    fun time(now: Date, loc: Locale, is24: Boolean, colon: Int?, dayPeriodScale: Float = 0.4f): CharSequence {
+    fun time(now: Date, loc: Locale, is24: Boolean, colon: Int?, dayPeriodScale: Float = 0.4f, dayPeriodFace: Typeface? = null): CharSequence {
         val pattern = DateFormat.getBestDateTimePattern(loc, if (is24) "Hm" else "hm")
         val full = SimpleDateFormat(pattern, loc).format(now)
         val sb = SpannableStringBuilder(full)
@@ -47,6 +47,7 @@ object ClockFormat {
             val ap = SimpleDateFormat("a", loc).format(now)
             val i = if (ap.isEmpty()) -1 else full.indexOf(ap)
             if (i >= 0) sb.setSpan(RelativeSizeSpan(dayPeriodScale), i, i + ap.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            if (i >= 0 && dayPeriodFace != null) sb.setSpan(FaceSpan(dayPeriodFace), i, i + ap.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         if (colon != null) separator(full)?.let { (a, b) -> sb.setSpan(ForegroundColorSpan(colon), a, b, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
         return sb
@@ -405,3 +406,6 @@ internal fun nowHm(now: Date): Pair<Int, Int> = Calendar.getInstance().run { tim
 
 /** The weekday face for a theme that bolds it (Paper), else null. */
 internal fun weekdayFace(c: Context, t: Theme): Typeface? = if (t.look.dateWeekdayBold) ThemeKit.typeface(c, t.type.bold) else null
+
+/** Task 016 B5: where the clock's digits have a font of their own (Cat café), the day period beside them keeps the text's. */
+internal fun periodFace(c: Context, t: Theme): Typeface? = t.type.digits?.let { ThemeKit.typeface(c, t.type.medium) }

@@ -39,6 +39,8 @@ class WallpaperPreviewView(
         defaultFocusHighlightEnabled = false
     }
 
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); ThemeKit.dropUnused(ThemeManager.current) }
+
     override fun onMeasure(w: Int, h: Int) {
         val width = MeasureSpec.getSize(w)
         setMeasuredDimension(width, Math.round(width * ratio))

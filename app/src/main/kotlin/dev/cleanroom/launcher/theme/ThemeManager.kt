@@ -115,6 +115,7 @@ class ThemeManager(private val app: Application, scope: CoroutineScope, private 
         val t = sh.spec.resolve(sh.dark, inputs.wallpaper, accent)
         current = t
         _theme.value = t
+        ThemeKit.dropUnused(t)
         if (sh.spec !== Themes.DEFAULT || !sh.dark) keepMemo()
     }
 
