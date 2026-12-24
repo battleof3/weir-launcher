@@ -230,3 +230,28 @@ adb reverse tcp:8765 tcp:8765            # adb root drops earlier reverse rules
 ```
 
 Back to gesture navigation: enable `...navbar.gestural`, disable `...navbar.threebutton`, restart the framework the same way.
+
+### Right-to-left check
+
+Both are needed, then a restart of the launcher; look at a screenshot to see that the layout is mirrored. Back with 0.
+
+```
+adb shell settings put global debug.force_rtl 1
+adb shell setprop debug.force_rtl 1
+adb shell am force-stop dev.cleanroom.launcher
+```
+
+### Work profile and unmounted storage
+
+```
+adb shell pm create-user --profileOf 0 --managed Work; adb shell am start-user -w <id>     # remove: pm remove-user <id>
+adb shell settings put secure sysui_qs_tiles work,internet      # then the first quick settings tile pauses and resumes it (note the old value first)
+tools/r24_profile_removed.sh A                                  # a new notification after the profile was removed
+tools/r24_while_down.sh <package> "<shell command>"             # an install or removal while no launcher process exists
+
+adb shell sm set-force-adoptable on; adb shell sm set-virtual-disk true; adb shell sm list-disks
+adb shell sm partition disk:7,<n> private; adb shell sm list-volumes private               # the disk that is new in the list only
+adb shell pm install --force-uuid <uuid> /data/local/tmp/app.apk
+adb shell sm unmount private:7,<n+2>; adb shell sm mount private:7,<n+2>
+adb shell sm set-virtual-disk false; adb shell sm forget <uuid>; adb shell sm set-force-adoptable default
+```
