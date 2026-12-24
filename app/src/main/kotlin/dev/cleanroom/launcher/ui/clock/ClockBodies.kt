@@ -2,6 +2,7 @@ package dev.cleanroom.launcher.ui.clock
 
 import android.content.Context
 import android.text.TextUtils
+import android.text.SpannableStringBuilder
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -173,7 +174,8 @@ class BigClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(c, 
     override fun refresh(now: Date, loc: Locale, is24: Boolean): Boolean {
         val t = th ?: return false
         val tx = ClockFormat.time(now, loc, is24, t.markAccent)
-        val dx = ClockFormat.date(now, loc, "EEEEMMMMd", t.look.dateUpper, weekdayFace(c, t))
+        val dx = SpannableStringBuilder(ClockFormat.date(now, loc, "EEEEMMMMd", t.look.dateUpper, weekdayFace(c, t)))
+        for (i in ClockFormat.gluedSpaces(dx.toString(), java.text.SimpleDateFormat("EEEE", loc).format(now))) dx.replace(i, i + 1, "\u00A0")
         var changed = false
         if (tx.toString() != lastTime) { time.text = tx; lastTime = tx.toString(); changed = true }
         if (dx.toString() != lastDate) { date.text = dx; lastDate = dx.toString(); changed = true }

@@ -77,6 +77,15 @@ object ClockFormat {
         return sb
     }
 
+    /**
+     * Where a date that starts with its weekday may wrap: only after the weekday, so that day and month stay on one line (QA r23 p2).
+     * The positions of the other spaces, which become non-breaking ones; none when the date starts with something else.
+     */
+    fun gluedSpaces(text: String, weekday: String): List<Int> {
+        if (weekday.isEmpty() || !text.startsWith(weekday, ignoreCase = true)) return emptyList()
+        return text.indices.filter { it >= weekday.length && text[it] == ' ' }.drop(1)
+    }
+
     /** B2: the next alarm's day and time ("Tue 6:30"). */
     fun alarm(at: Long, loc: Locale, is24: Boolean): String =
         SimpleDateFormat(DateFormat.getBestDateTimePattern(loc, if (is24) "EEEHmm" else "EEEhmm"), loc).format(Date(at))

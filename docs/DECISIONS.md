@@ -215,7 +215,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Round 23 size:** the release APK grows by 193 KB (3,579,266 to 3,772,120 bytes, 5 %): 183 KB of it the two fonts that answer 011 §6 asks for. Default does not read them. Settled memory of the release build read about 1.4 MB (1 %) higher in four readings each, and the same in the debug build; no cause was found in this round's code, and it is accepted as within what readings of the same build differ by (up to 1.8 MB).
 - **Round 24 size:** the release APK grows by 4 KB (0.1 %) for the package record, the listener refresh and the layout fixes. Accepted. Cold start and memory show no difference (STATUS).
 - **Round 25 size:** tasks 012 and 013 add about 148 KB to the release APK (3,776,184 to 3,924,648 bytes). Leaving out the libraries' texts in the roughly 80 languages the launcher doesn't have (`localeFilters`: en, en-GB, iw) takes off 263 KB, so the APK ends up smaller than before. 012 T9 allows 100 KB for task 012; the two tasks were not built separately, but the result is below the limit. Memory with Default is level; with Glass it reads about 1.7 MB (2 %) more in six readings each. The likely reason, not proven, is that app-list rows now have their own height and text size beside Home's, so a second plate picture and second set of letter shapes are kept. Accepted, as 012 H asks for the smaller rows.
-- **Round 26 size:** @@SIZE@@
+- **Round 26 size:** the release APK grew by 95,724 bytes: about 48 KB for the theme variants, the legibility rule and its color library, about 28 KB for the plates (015 E allows 50 KB; no image files), the rest for the settings, the tile and six wallpapers drawn in code.
 - **Debug builds store their code uncompressed:** it was unpacked at every start, which made debug cold start grow with the code (393 to 417 ms; 382 against 403 ms after the change). The debug APK is therefore about 11 MB. Release is not changed.
 - **First full frame:** on the emulator the frame that shows Home takes 0.7 to 1.0 s, because the software GPU builds its drawing programs then. This was so before round 22 and does not appear in the "Displayed" time. Screenshots taken less than about 3 s after a cold start can show only the wallpaper.
 
@@ -534,7 +534,13 @@ Changed:
 ### Accents from the wallpaper
 - **Candidates:** the colors the platform reports, chroma at least 12 and hue at least 20 degrees from an earlier one. The palette's chroma is raised to 40 so that a pale wallpaper still gives an accent. Tone 40 on light, 80 on dark variants, then the rule.
 - **Their mark** is a small landscape on the swatch.
-@@014UI@@
+- **After a start** the new color, when the wallpaper changed meanwhile, goes ahead of the start's other work; Home's first frame has the kept one.
+
+### Settings, flip and tile
+- **The two hours** are set with Hour and Minute buttons in place, five minutes a step; a step that would make the two times equal is refused with the reason. With Sunrise and sunset the section shows today's two times.
+- **The tile** is only mentioned in a line of text; Android 13's request to add it isn't used. It writes its change to disk at once, as the system may end the process after the tap.
+- **A second flip** takes the "go back" message away.
+- **Wallpapers:** in the stored lists the light ones come first; the screen puts the group of the variant shown first. Each preview is drawn in the variant its wallpaper is for.
 
 ## Task 015: icon plates
 
@@ -550,4 +556,13 @@ Changed:
 - **A note's shadow** reaches over the edge of its row; lists don't cut their rows off while notes are in use.
 - **"Paper" notes in other themes** use the theme's surface, made opaque, also for the fold of the colored notes.
 - **Category icons are the default** for apps a pack leaves out (answer 013). Once, at the update, a stored "own icon" or no choice becomes the category icon; mono and gray stay, and so does every choice made later.
-@@015UI@@
+- **"Mixed notes"** (Patterned or Random) stands under the note colors; Shuffle shows with Random only.
+- **Test packs:** the sibling lacks an icon only when it has no drawable of that name; its appfilter doesn't matter (C1).
+
+## QA round 23
+
+- **Glance's date** keeps two lines when it is long: with the time beside it, a full weekday, day and month can be wider than the screen. It wraps after the weekday, never between day and month.
+- **Side space** of Big, Analog and Glance stays as it is (p2 usability 3); 005 T1 was written for Standard.
+- **Previews in right-to-left:** the dot button and the strip keep their screen edges, as on Home.
+- **Keyboard:** views that only swallow touches are no stops. One place in Home keeps the focus out of everything behind an open panel.
+- **Typed text** in every search field reads in its own order, at the start edge.

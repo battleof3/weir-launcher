@@ -90,8 +90,12 @@ adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es theme test  
 tools/look.sh --es theme paper --es mode dark --es note mixed --es mixed random --ez shuffle true
 tools/look.sh --es clock 2026-06-21T12:00@America/New_York --es place 40.7128,-74.0060 --es weather on --ez sun true
 tools/look.sh --es colors ff0000,00aa00 --ez listening true
+tools/look.sh --ez pairs_all true       # the same for every theme, variant, accent and plate over the wallpaper shown (WAIT=6)
 tools/look.sh --ez pairs true            # every computed color pair in use: files/pairs.txt, last line = pairs and failures
 WAIT=6 tools/look.sh --es sheet all      # plate sheets of every theme and variant: files/plates/<theme>-<variant>.png
+# Cold start of several states in turn, and memory; the header of each script says how to make a state
+tools/cold_compare.sh 3 6 old=old.apk=settings.xml new=new.apk=settings.xml
+tools/pss.sh settings.xml
 # Matching wallpapers (tasks 012, 014): render them all into the app's files/wallpapers, then copy them out
 adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es wallpapers 390x844
 adb exec-out run-as dev.cleanroom.launcher cat files/wallpapers/daylight-sand.png > daylight-sand.png
@@ -155,11 +159,12 @@ failed); the primary source is unaffected. Debug builds pointed at the stand-in 
 
 | Flavor | Package (`dev.cleanroom.testpack.` +) | What it covers |
 |---|---|---|
-| `light` | `light`, version 1 | light lines; the calendar set; a malformed row and a row with a missing drawable; a catalog (`res/xml/drawable.xml`) |
+| `light` | `light`, version 1 | light lines; Bank in a mid blue; a drawable for Gallery that `dark` lacks; the calendar set; a malformed row and a row with a missing drawable; a catalog (`res/xml/drawable.xml`) |
 | `lightNew` | `light`, version 2 | the same with another Mail icon, to test updates, and without the Camera icon (no drawable, appfilter row or catalog row) |
 | `lightOtherKey` | `light`, version 3 | signed with the second key: refused by the install checks, shown as updated by its store |
 | `dark`, `daynight` | `dark`, `daynight` | dark lines, no catalog; lines whose color follows the night flag, the catalog only as `assets/drawable.xml` |
-| `adaptive` | `you` | adaptive two-color icons in the system palette's colors (Android 12 and later) |
+| `adaptive` | `you` | adaptive icons in the system palette's colors (Android 12 and later); Dropbox and Files have a foreground in two colors, Éclair and Files lines too close to their background |
+| `colors` | `colors` | a few icons in many colors |
 | `big` | `big` | a synthetic appfilter of about 51,000 rows, for measuring the read time |
 | `huge` | `huge` | "Test Huge Catalog": 17,000 catalog rows under 13 headings, 16,000 drawables (generated resource aliases of the line glyphs); maps Alarm, Camera and Mail |
 
