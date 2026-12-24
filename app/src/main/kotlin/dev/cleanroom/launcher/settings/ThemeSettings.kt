@@ -5,6 +5,7 @@ import android.view.View
 import dev.cleanroom.launcher.BuildConfig
 import dev.cleanroom.launcher.LauncherApp
 import dev.cleanroom.launcher.R
+import dev.cleanroom.launcher.data.DotPosition
 import dev.cleanroom.launcher.data.Settings
 import dev.cleanroom.launcher.theme.AccentRule
 import dev.cleanroom.launcher.theme.Accents
@@ -46,8 +47,10 @@ object ThemeSettings {
         }
     }
 
-    fun preview(ctx: SettingsContext, spec: ThemeSpec): View = ThemePreview(ctx.activity,
-        themes(ctx).preview(spec, ctx.settings.accentId), ctx.str(R.string.theme_preview_label), ctx.str(R.string.theme_preview_line))
+    fun preview(ctx: SettingsContext, spec: ThemeSpec): View = ctx.settings.let { s ->
+        val dotLeft = s.dotPosition == DotPosition.LEFT || s.dotPosition == DotPosition.STRIP && s.stripLeft
+        ThemePreview(ctx.activity, themes(ctx).preview(spec, s.accentId), ctx.str(R.string.theme_preview_label), ctx.str(R.string.theme_preview_line), dotLeft)
+    }
 
     fun accentName(id: String): Int = when (id) {
         "blue" -> R.string.accent_blue
