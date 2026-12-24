@@ -9,6 +9,10 @@
     <item component="ComponentInfo{dev.cleanroom.sample.s17/android.app.Activity}" drawable="ic_mail" />
     <item component="ComponentInfo{dev.cleanroom.sample.s18/android.app.Activity}" drawable="ic_notes" />
     <item component="ComponentInfo{dev.cleanroom.sample.s24/android.app.Activity}" drawable="ic_taxi" />
+    <!-- 014 G: Dropbox has a two-color foreground; Éclair (one color) and Files (two colors) are too close to read. -->
+    <item component="ComponentInfo{dev.cleanroom.sample.s07/android.app.Activity}" drawable="ic_two" />
+    <item component="ComponentInfo{dev.cleanroom.sample.s08/android.app.Activity}" drawable="ic_faint_one" />
+    <item component="ComponentInfo{dev.cleanroom.sample.s09/android.app.Activity}" drawable="ic_faint_two" />
     <!-- A component listed twice: the first row that resolves wins. -->
     <item component="ComponentInfo{dev.cleanroom.sample.s24/android.app.Activity}" drawable="ic_clock" />
     <!-- Emulator system apps. -->

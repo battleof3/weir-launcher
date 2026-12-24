@@ -107,6 +107,7 @@ android {
         create("dark") { dimension = "pack"; applicationId = "$testId.dark"; resValue("string", "pack_label", "Test Lines Dark") }
         create("daynight") { dimension = "pack"; applicationId = "$testId.daynight"; minSdk = 29; resValue("string", "pack_label", "Test Lines Day Night") }
         create("adaptive") { dimension = "pack"; applicationId = "$testId.you"; resValue("string", "pack_label", "Test Adaptive Palette") }
+        create("colors") { dimension = "pack"; applicationId = "$testId.colors"; resValue("string", "pack_label", "Test Many Colors") }
         create("big") { dimension = "pack"; applicationId = "$testId.big"; resValue("string", "pack_label", "Test Big Appfilter") }
         create("huge") { dimension = "pack"; applicationId = "$testId.huge"; resValue("string", "pack_label", "Test Huge Catalog") }
     }
