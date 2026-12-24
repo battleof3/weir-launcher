@@ -29,8 +29,8 @@ class PackCatalog(val sections: List<Section>, private val ids: Map<String, Int>
     fun id(name: String): Int = ids[name] ?: 0
 
     companion object {
-        /** The drawable's name as people read it: spaces for underscores, none at the ends, a capital first. */
-        fun readable(drawable: String): String = drawable.replace('_', ' ').trim().replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+        /** The drawable's name as people read it: no "ic_" in front, spaces for underscores, none at the ends, a capital first. */
+        fun readable(drawable: String): String = drawable.removePrefix("ic_").replace('_', ' ').trim().replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
 
         /** The rows of a catalog, each icon once under a heading; rows without a valid name are skipped, as is everything else (`<version>`). */
         fun parse(p: XmlPullParser): List<Section> {
