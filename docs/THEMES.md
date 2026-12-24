@@ -7,7 +7,8 @@ Code: `app/src/main/kotlin/dev/cleanroom/launcher/theme/`.
 |---|---|
 | `Theme.kt` | The value types: `Theme` = `Palette` (colors) + `Typography` (fonts, text sizes) + `Shapes` (corner radii, the dot button's shape) + `Effects` (translucency, blur, elevation); `ThemeSpec` (a theme that resolves for light/dark mode and wallpaper colors). |
 | `Themes.kt` | The list of themes, **Default** (the look of build 6dfef8b, the baseline) and the debug-only **test theme**. |
-| `ThemesNew.kt` | The six themes of task 008 (`ThemeLooks`) and the accent palette with its contrast adjustment (`Accents`). |
+| `ThemesNew.kt` | The six themes of task 008 (`ThemeLooks`) and the accent palette with its contrast adjustment (`Accents`: Bright, Earth, Mono). |
+| `Wallpapers.kt`, `WallpaperRenderer.kt`, `WallpaperPreviewView.kt` | The matching wallpapers of each theme (task 012 A): what they are made of, how they are drawn, and their previews. |
 | `HomeKit.kt` | Task 008 drawing helpers: the cover, surfaces with an edge, the veil's strength, Glass plates, weather symbol tones. |
 | `SurfaceKit.kt` | Windows of their own: dim, blur behind, system bar icons. |
 | `ThemePreview.kt` | The small preview in the theme setting, drawn with the theme's own values. |

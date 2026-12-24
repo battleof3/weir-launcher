@@ -1,44 +1,55 @@
 # Status
 
-Round 24, a fix round: the two FAILs and every observation of QA r22 parts 1 to 3, answer 012 and its one-time right-to-left pass. The
-lead worked alone, no worker, one emulator. Weir (package `dev.cleanroom.launcher`) is a home-screen launcher built with Android Views,
-minSdk 26, targetSdk 36. Full check: `gradle assembleDebug assembleRelease testDebugUnitTest lintDebug` (380 unit tests, 0 failed; lint
-without errors). The APKs in `app/build/outputs` are built from the round's last commit. Building and test helpers are in
-`docs/BUILDING.md`. The previous report is `docs/history/STATUS-r23.md`.
+Round 25, a build round: tasks 012 (matching wallpapers, accent grid, settings in place, agenda, small layout changes) and 013 (icons for
+single apps, the reaching strip). The lead did the shared settings, icon and Home changes; two workers, both on model `sonnet`, each in its
+own worktree and emulator, did the wallpapers with the agenda sheet, and the strip. Weir (package `dev.cleanroom.launcher`) is a home-screen
+launcher built with Android Views, minSdk 26, targetSdk 36. Full check: `gradle assembleDebug assembleRelease testDebugUnitTest lintDebug`
+(410 unit tests, 0 failed; lint without errors). The APKs in `app/build/outputs` are built from the round's last commit. Building and test
+helpers are in `docs/BUILDING.md`. The previous report is `docs/history/STATUS-r24.md`.
 
 ## What the build does
 Everything edition 2 describes, with:
-- **Themes (008 A):** Default, Daylight, Night, Pure black, Wallpaper tint, Paper, Glass; an accent color for four of them. Each of the
-  six new themes has its own bundled font (Inter, DM Sans, Atkinson Hyperlegible).
+- **Themes (008 A):** Default, Daylight, Night, Pure black, Wallpaper tint, Paper, Glass, each new one with its own bundled font and
+  one to three matching wallpapers, twelve in all, drawn by the launcher; 21 accent colors as swatches in the settings page.
 - **Clock (008 B):** layouts Standard, Big, One line, Analog, Glance; next alarm, battery, steps, screen time.
-- **Icon packs (010):** any installed pack, "match the theme", a choice for apps the pack leaves out; the Icons screen gets and
-  updates Arcticons. `-PnoInstaller`, `-PnoSteps`, `-PnoScreenTime`, `-PnoSms` leave parts and their permissions out.
+- **Icons (010, 013):** any installed pack, "match the theme", a choice for apps the pack leaves out (own icon, or a line icon by category);
+  an icon of its own for any app, from any installed pack. The Icons screen gets and updates Arcticons, whose own entries stay out of the
+  app list. `-PnoInstaller`, `-PnoSteps`, `-PnoScreenTime`, `-PnoSms` leave parts and their permissions out.
+- **Settings:** every choice, explanation and question opens in the page; no dialogs. Settings are a task of their own in the recent apps.
+- **Home:** the status bar is hidden at rest. The strip's letters follow the finger across the screen.
 
-## Fixed in round 24
-Emulator `phone` (Android 14, 1080x2400, 400 dpi), debug build. Pictures: `docs/screenshots/r24/`.
+## Checked in round 25
+Emulator `phone` (Android 14, 1080x2400, 400 dpi), debug build. Pictures: `docs/screenshots/012/` and `013/`. "Nav" = 3-button navigation
+with animations off, "RTL" = setting and system property on, mirroring seen in the pictures.
 
-| Item | Source | Checked |
-|---|---|---|
-| New previews missing after a work profile is removed | 06 §9 (FAIL) | fbfbc60: missing in 1 of 1. Final code: shown in 10 of 10, for a post about 2 s after the removal and one 9 s later; the older preview stays meanwhile. Also with the profile removed while the launcher was not running (1 run). Cause in DECISIONS, "Notifications" |
-| Work apps installed while the launcher isn't running not listed as new | 011 §1, 012 §1 (FAIL) | no launcher process during the install: old personal app added to work 3 of 3, new work-only app 1 of 1 (`newly-installed-work-not-running`) |
-| Apps that come back are not new | 012 §1 | work app, once each: disabled and enabled, suspended and unsuspended (launcher down), profile paused over a launcher restart and resumed, storage unmounted over a launcher restart and mounted. Record unchanged |
-| Removed apps leave the record | 012 §1 | removed while running, while down, and while the profile was paused; installed again it is new |
-| Settings gray all over after a key press; the search panel had the same veil | QA p1 V1 | `settings-after-key-before-after`; the same change in the other panels and lists is by code only |
-| Theme previews not mirrored | QA p1 U2 | `rtl-settings-themes-icons` |
-| Unusable switches very faint | QA p1 U1 | Default, Night, Pure black |
-| Glance alarm text smaller, Analog small line smaller at the largest step, Big's battery alone on a line | QA p2 V1 to V3 | steps 0, 2, 4, 12-hour, everything on (`clocks-largest-step`) |
-| Media title cut at the middle size step only | QA p2 | whole at all five steps; the same after 10 of 10 track changes at step 2 (`media-title-middle-step`) |
-| Icons card: installed version beside an update; a failure line for each variant that survives closing the screen | QA p3 | two failed downloads, screen closed and opened (`icons-versions-and-failures`) |
+| 012 | Checked |
+|---|---|
+| T1, T2 | each theme's wallpapers listed in order, none with Default; all twelve renders compared with A3 |
+| T3 | set on Home, lock screen and both after the question in the page; cancel keeps the old one. The picture set is exactly the screen's; the system shows it enlarged, see the open items |
+| T4 | switching and restarting with every theme leaves the platform's wallpaper ids as they were |
+| T5 | no banding in the renders, judged with the contrast amplified |
+| T6 | Teal, then Rose under Wallpaper tint: the theme's hue follows without a restart |
+| T7 | section in place in Default, Night, Paper and Wallpaper tint (note, unadjusted swatches); Rust chosen under Wallpaper tint is used after switching to Night; the 13 Earth and Mono colors on four themes (`t07-accents-on-themes`) |
+| T8 | size steps, Nav, RTL, keyboard; screen reader by the node tree only |
+| T9 | cold start and size below; nothing of the task runs at start |
+| T10 | offline from the first install: every preview and wallpaper drawn, no request |
+| T11 | all 18 sections open in place, one window, Back closes the section first; closed again after Home and reopening; a search result opens its section (`t11-every-section`) |
+| T12 | one entry "Weir settings" in the recent apps, restored with section and scroll after the process was killed; Back from the first screen removes it (3 of 3) |
+| T13 | pack entry absent from list, strip, empty search, newly installed apps (freshly installed) and action picker; found in search after the others, marked; shown with the setting on; options App info, Uninstall, Change icon |
+| T14 | agenda sheet at three fifths, 48 dp rows, dragged up, empty (content height), Nav, RTL |
+| T15 | every position with the strip on either side, on Home and in the list, RTL; an update from fbfbc60 keeps the button where it was (`t15-dot-position`) |
+| T16 | against 108e052 with 20 favorites: the clock doesn't move in any of the five layouts, the first favorite is exactly 8 dp lower, unchanged with "Nothing"; list, search and picker rows 10 % shorter (`t16-before-after`). Bar hidden in 32 of 32 counted starts and returns; swipes from the top edge: `t16-status-bar` |
 
-What was kept, with reasons: DECISIONS, "QA r22 parts 1 to 3".
-
-**Right-to-left pass (answer 012 §2)**, setting and system property on, mirroring seen in each picture: Home with the five clock layouts,
-media card and a preview; app list, search, notification panel, options sheet, dot button menu, settings overview, theme dialog, Icons
-(`rtl-*`). One defect found and fixed: the theme previews. Earlier right-to-left claims: rounds 21 and 23 were made with the property too
-(round 23's pictures are mirrored), so no entry had to be corrected.
-**3 buttons and animations off:** Big, Analog and Glance at the largest step (`three-buttons-largest-step`), the Icons screen with its
-message, and profile removal (it failed here at first, which led to the final fix; that fix was then run 10 times with gesture
-navigation and animations on, not again with 3 buttons). Panel stress script: 8 of 8.
+| 013 | Checked |
+|---|---|
+| T1 | "Change icon" from a favorite, an app-list row and a search result |
+| T2 | current icon, suggestions, packs; without any pack, the way to the Icons screen |
+| T3 | catalog headings in the pack's order, `res/xml` and `assets` catalogs, a pack without one, search; the 16,000-icon pack shows pictures about 0.3 s after the tap and scrolls without gaps (`t03-huge-pack-scroll`) |
+| T4 | a chosen icon in Home (first frame included), list, search, reorder and action picker (`t04-chosen-everywhere`); work copy separate |
+| T5, T6, T6a | theme and pack coloring; pack removed and back, disabled, icon gone after an update, app disabled and removed, profile removed; reset with its question; category icons |
+| T7 | below |
+| T8, T9 | selected letter at 26.4, 55.2, 95.2, 164.4 and 306 dp for the finger at 0, 25, 60, 120 and 300 dp; either edge, RTL, picker, size steps, animations off, Glass |
+| T10 | largest size step, Nav, RTL (`t10-*`), keyboard from the first suggestion to a chosen icon; screen reader by the node tree only |
 
 ## Open or unverified items
 | Item | Source | State |
@@ -57,27 +68,39 @@ navigation and animations on, not again with 3 buttons). Panel stress script: 8 
 | Store installed while search is open | QA r19 p1 | fixed in code, not run |
 | Haptic tick at the snap point, touch during the strip fade-in | 08 §2, 02 §1a | not verifiable on the emulator |
 | Heads-up room on other system UIs; Android 8 to 9 | 08 §2, 01 | unverified |
+| TalkBack on the icon chooser, the accent swatches, the wallpaper screen and the agenda | 012 T8, 013 T10 | names, "selected" and focus order read from the node tree, not listened to |
+| Wallpapers stand 1.1 times enlarged on Home and the lock screen | 012 T3 | the emulator's system does this to every wallpaper; question in QUESTIONS.md |
+| Setting a wallpaper on real devices, other Android versions, foldables | 012 A | not run; rendered at 1080x2400 only |
+| Status bar hidden at rest on Android 8 to 10 | 012 H | the platform library's older path, not run |
+| App-list rows are about 45.5 dp high at the default size step | 012 H | as the task asks; under the usual 48 dp for touch |
+| Flank letters of the wide bulge over light app rows | 013 T9 | readable by their shadow, faint over busy icons |
+| Real icon packs other than the test packs | 013 T3 | none can be installed here; a 16,000-icon test pack was used |
+| Status bar shown at rest once after a start | 012 T16 | seen once, before the hide was asked again with the focus; cause not proven |
 
 ## Latest measurements
-Before = fbfbc60, after = this build. One emulator, animations on, Standard clock and six favorites on Home, as installed (what
-`adb install` leaves), four blocks of six starts for each build in turn, one start after each install left out. Absolute times vary
-between sessions; compare only within a row.
+Before = 108e052, after = this build. One emulator, animations on, Standard clock and six favorites on Home, as installed (what
+`adb install` leaves), three blocks of six starts for each build in turn. Absolute times vary between sessions; compare only within a row.
 
 | Cold start "Displayed", median (range) | Before | After |
 |---|---|---|
-| Release, 48 starts each | 277.5 ms (225-643) | 281.5 ms (252-790) |
-| of these, first and second 24 | 278 / 277.5 ms | 284 / 270 ms |
-| Debug, 24 starts each | 410.5 ms (388-473) | 407 ms (394-438) |
+| Release, Default, 18 starts each | 248 ms (240-274) | 249.5 ms (227-292) |
+| Release, Glass, 32 starts each, build order rotated, first start after each install left out | 244.5 ms (234-289) | 246 ms (228-303) |
+| Release, Glass, two earlier series, always "before" first, 36 each | 249 ms (230-307) | 255.5 ms (230-308) |
+| Debug, Default, 12 starts each | 380.5 ms (370-391) | 380 ms (368-401) |
 
-The two release halves point in opposite directions, so no difference is shown. An earlier series was discarded for both builds: other
-work on the host spread it from 253 to 899 ms.
+| Task 013 T7, this release build, Default, 20 starts each | No chosen icon | Ten, six of them on favorites |
+|---|---|---|
+| Cold start "Displayed" | 247.5 ms (224-294) | 249.5 ms (235-295) |
+
+The rotated Glass series was made because the first two leaned against this build; with the order changed the lean is gone, so no
+difference is shown. The blocks of one build differ by up to 14 ms.
 
 | | Before | After |
 |---|---|---|
-| Memory (PSS) 20 s after Home, release, three readings | 86.1, 103.9, 104.0 MB | 104.0, 104.0, 105.1 MB |
-| Memory (PSS) 20 s after Home, debug, three readings | 119.6, 122.0, 121.9 MB | 99.7, 119.2, 119.4 MB |
-| Release APK | 3,772,120 bytes | 3,776,184 bytes |
-| Debug APK | 11,128,791 bytes | 11,143,915 bytes |
+| Memory (PSS) 20 s after Home, release, Default | 83.0, 93.5, 95.3 MB | 81.2, 87.1, 96.2 MB |
+| Memory (PSS) 20 s after Home, release, Glass | 93.4 to 95.8 MB, median 95.3 (6) | 94.7 to 97.3 MB, median 97.0 (6) |
+| Release APK | 3,776,184 bytes | 3,662,016 bytes |
+| Debug APK | 11,143,915 bytes | 11,280,319 bytes |
 
-One reading in each memory row is far below the rest (86.1 and 99.7 MB); the others are level. Themes other than Default were not measured
-again (`docs/history/STATUS-r22.md`, `STATUS-r23.md`). No recordings were made this round.
+Glass reads about 1.7 MB more; see DECISIONS, "Performance". Themes other than Default and Glass were not measured. No recordings are
+in the repository; `t03-huge-pack-scroll` is a sheet of frames 0.1 s apart.
