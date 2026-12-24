@@ -86,7 +86,7 @@ class LookDebugReceiver : BroadcastReceiver() {
             if (i.getBooleanExtra("sun", false)) {
                 val p = DayNight.place(s); val now = themes.now()
                 say("time $now, by ${DayNight.times(s).id}, ${if (DayNight.isNight(s, now)) "night" else "day"}, next change in ${DayNight.untilChange(s, now) / 1000} s")
-                say(if (p == null) "sun: no place" else Sun.day(now, p.first, p.second).let { d -> "sun at $p: $d" })
+                say(if (p == null) "sun: no place" else Sun.day(now, p.first, p.second).let { d -> "sun at $p: " + (if (d.rise != null && d.set != null) "rises ${d.rise}, sets ${d.set}" else if (d.up) "up all day" else "down all day") })
             }
             if (i.getBooleanExtra("listening", false)) say("listening ${themes.isListening}: ${themes.reasons().ifEmpty { listOf("no reason") }.joinToString("; ")}")
             i.getStringExtra("sheet")?.let { sheets(app, it, ::say) }

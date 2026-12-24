@@ -223,11 +223,11 @@ class ThemeManager(private val app: Application, scope: CoroutineScope, private 
         } catch (_: Exception) { /* without colors every theme has its fallback */ }
     }
 
-    /** Asks the platform once, off the main thread; at a process start only after Home's first frame. */
+    /** Asks the platform once, off the main thread; at a process start only after Home's first frame, and then ahead of the start's other work. */
     private fun check() {
         val wait = if (firstCheck) FIRST_CHECK_MS else 0L
         firstCheck = false
-        main.postDelayed({ Thread({ val c = read(); main.post { if (listening) report(c, true) } }, "wallpaper-colors").start() }, wait)
+        main.postDelayed({ Thread({ val c = read(); main.postAtFrontOfQueue { if (listening) { dev.cleanroom.launcher.Perf.once("wallpaperChecked"); report(c, true) } } }, "wallpaper-colors").start() }, wait)
     }
 
     /** Made when first needed: Android 8.0 doesn't have this interface. */
