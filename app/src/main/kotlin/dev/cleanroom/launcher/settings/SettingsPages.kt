@@ -70,7 +70,8 @@ object SettingsPages {
                 offered.map { ctx.str(it.nameRes) }, offered.indexOf(themes.shown(s).spec).coerceAtLeast(0) /* task 014 A3: of the pair, the one shown now */,
                 keywords = listOf("colors", "dark", "light", "look"), optionNotes = offered.map { ctx.str(ThemeSettings.description(it.id)) },
                 optionArt = { i -> ThemeSettings.preview(ctx, offered[i]) }) { i -> ctx.store.update { dev.cleanroom.launcher.theme.Variants.choose(it, offered[i].id, BuildConfig.DEBUG) } }
-            ThemeSettings.wallpaperRow(this, ctx) // task 012 A: directly under the theme
+            LightDarkSettings.row(this, ctx) // task 014 A4: directly under the theme
+            ThemeSettings.wallpaperRow(this, ctx) // task 012 A
             val colors = Accents.ALL
             val pick = { i: Int -> ctx.store.update { it.copy(accentId = ThemeSettings.accentIds[i]) } }
             choice("accent", ctx.str(R.string.setting_accent), ctx.str(ThemeSettings.accentNote(s)),

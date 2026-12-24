@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Task 014: "Light or dark", day and night, the flip action and the quick settings tile. -->
+<resources>
+    <string name="light_dark_title">Light or dark</string>
+    <string name="light_dark_light">Light</string>
+    <string name="light_dark_dark">Dark</string>
+    <string name="light_dark_system">Follow the system</string>
+    <string name="light_dark_day_night">Day and night</string>
+    <string name="light_dark_system_note">Dark while the system\'s dark mode is on</string>
+    <string name="light_dark_day_night_note">Light by day, dark at night</string>
+    <string name="light_dark_now_light">%1$s (light now)</string>
+    <string name="light_dark_now_dark">%1$s (dark now)</string>
+    <string name="light_dark_tile_note">The quick settings tile \u201cLight or dark\u201d flips too; a flip sets Light or Dark.</string>
+
+    <string name="day_times_title">Times</string>
+    <string name="day_times_sun">Sunrise and sunset</string>
+    <string name="day_times_fixed">Fixed hours</string>
+    <string name="day_times_sun_note">For the place of the weather setting</string>
+    <string name="day_times_sun_off">Needs weather turned on, with a place</string>
+    <string name="day_times_open_weather">Open weather settings</string>
+    <string name="day_times_today">Today: light from %1$s, dark from %2$s.</string>
+    <string name="day_times_today_light">Today the sun does not set: light all day.</string>
+    <string name="day_times_today_dark">Today the sun does not rise: dark all day.</string>
+    <string name="day_times_light_from">Light from</string>
+    <string name="day_times_dark_from">Dark from</string>
+    <string name="day_times_hour">Hour</string>
+    <string name="day_times_minute">Minute</string>
+    <string name="day_times_hour_earlier">%1$s: one hour earlier</string>
+    <string name="day_times_hour_later">%1$s: one hour later</string>
+    <string name="day_times_minute_earlier">%1$s: five minutes earlier</string>
+    <string name="day_times_minute_later">%1$s: five minutes later</string>
+    <string name="day_times_value">%1$s %2$s</string>
+    <string name="day_times_same">The two times can\'t be the same: there would be no day or no night.</string>
+
+    <string name="dot_b_flip">Flip light and dark</string>
+    <string name="flip_left_system">No longer following the system</string>
+    <string name="flip_left_system_back">Follow again</string>
+    <string name="flip_left_day_night">Day and night is now off</string>
+    <string name="flip_left_day_night_back">Turn it back on</string>
+
+    <string name="tile_label">Light or dark</string>
+    <string name="tile_dark">Dark</string>
+    <string name="tile_light">Light</string>
+</resources>
