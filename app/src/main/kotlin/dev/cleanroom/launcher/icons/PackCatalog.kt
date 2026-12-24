@@ -50,15 +50,20 @@ class PackCatalog(val sections: List<Section>, private val ids: Map<String, Int>
             return out
         }
 
-        /** Null when the pack can't be read at all. */
-        fun read(c: Context, pkg: String): PackCatalog? {
+        /**
+         * Null when the pack can't be read at all. A big pack's rows are handed to [early] before it is known which of them exist
+         * (that takes about as long as reading them), so its first icons show at once; names that don't exist go a moment later.
+         */
+        fun read(c: Context, pkg: String, early: (PackCatalog) -> Unit = {}): PackCatalog? {
             val t0 = android.os.SystemClock.elapsedRealtime()
             val res = try { PackIndex.resources(c, pkg, night = false) } catch (e: Exception) { return null }
             val rows = catalogRows(res, pkg)
                 ?: PackIndex.names(c, pkg)?.sortedBy { readable(it).lowercase() }?.let { listOf(Section(null, it)) } ?: return null
+            val tRows = android.os.SystemClock.elapsedRealtime()
+            if (rows.sumOf { it.icons.size } > 2000) early(PackCatalog(rows, emptyMap()))
             val ids = resolve(res, pkg, rows)
             val sections = rows.map { s -> Section(s.title, s.icons.filter { it in ids }) }.filter { it.icons.isNotEmpty() }
-            android.util.Log.i(PackIndex.TAG, "catalog of $pkg: ${sections.size} sections, ${ids.size} icons, ${android.os.SystemClock.elapsedRealtime() - t0} ms")
+            android.util.Log.i(PackIndex.TAG, "catalog of $pkg: ${sections.size} sections, ${ids.size} icons, rows ${tRows - t0} ms, all ${android.os.SystemClock.elapsedRealtime() - t0} ms")
             return PackCatalog(sections, ids)
         }
 

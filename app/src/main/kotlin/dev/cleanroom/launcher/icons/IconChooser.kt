@@ -94,6 +94,7 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
     init {
         visibility = View.GONE
         isClickable = true; defaultFocusHighlightEnabled = false
+        isFocusableInTouchMode = true // holds the focus while open, so the search field underneath doesn't bring the keyboard back
         val bar = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPaddingRelative(dpi(4f), dpi(4f), dpi(16f), dpi(4f))
@@ -120,7 +121,7 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
-                override fun afterTextChanged(s: Editable?) = showCells()
+                override fun afterTextChanged(s: Editable?) { showCells() }
             })
         }
         column.addView(field, LinearLayout.LayoutParams(-1, sdpi(48f)).apply { setMargins(dpi(16f), dpi(4f), dpi(16f), dpi(8f)) })
@@ -192,7 +193,8 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
         visibility = View.VISIBLE
         Motion.slideFadeIn(this, dp(24f))
         packs.refreshPacks()
-        if (!isInTouchMode) back.requestFocus()
+        if (isInTouchMode) requestFocus() else back.requestFocus()
+        hideKeyboard()
     }
 
     /** Back: from a pack's icons to the app, from there out. */
@@ -219,7 +221,7 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
     }
 
     private fun hideKeyboard() {
-        if (field.hasFocus()) { field.clearFocus() }
+        if (field.hasFocus() && isInTouchMode) requestFocus()
         context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(windowToken, 0)
     }
 
@@ -293,7 +295,9 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
         page.addView(top)
         page.addView(heading(R.string.chooser_suggestions))
         val row = WrapRow(context, dpi(4f)).apply { setPaddingRelative(dpi(16f), 0, dpi(16f), 0) }
-        for (s in list) row.addView(suggestion(s, s.pick == inEffect))
+        val room = width - column.paddingLeft - column.paddingRight - dpi(32f)
+        val tile = room.coerceAtLeast(1).let { r -> r / (r / sdpi(92f)).coerceAtLeast(2) - dpi(4f) }
+        for (s in list) row.addView(suggestion(s, s.pick == inEffect, tile))
         page.addView(row, LinearLayout.LayoutParams(-1, -2))
         page.addView(heading(R.string.chooser_browse))
         if (installed.isEmpty()) {
@@ -304,16 +308,16 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
         return page
     }
 
-    private fun suggestion(s: Suggestion, selected: Boolean): View = LinearLayout(context).apply {
+    private fun suggestion(s: Suggestion, selected: Boolean, tile: Int): View = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
         setPadding(dpi(6f), dpi(10f), dpi(6f), dpi(8f))
-        minimumWidth = sdpi(92f)
+        minimumWidth = tile
         background = ThemeKit.ripple(t.colors.ripple, dp(12f))
         isFocusable = true
         addView(ImageView(context).apply { setImageBitmap(s.bmp) }, LinearLayout.LayoutParams(iconPx, iconPx))
         addView(text(12f, if (selected) t.colors.accent else t.colors.textPrimary, s.label).apply {
             textAlignment = View.TEXT_ALIGNMENT_CENTER; maxLines = 2; ellipsize = TextUtils.TruncateAt.END
-        }, LinearLayout.LayoutParams(sdpi(84f), -2).apply { topMargin = dpi(6f) })
+        }, LinearLayout.LayoutParams(tile - dpi(12f), -2).apply { topMargin = dpi(6f) })
         contentDescription = if (s.pick.own) s.label else context.getString(R.string.chooser_icon, PackCatalog.readable(s.pick.name), s.label)
         isSelected = selected
         setOnClickListener { choose(s.pick) }
@@ -342,7 +346,8 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
     // ------------------------------------------------------------------ page 2: one pack's icons
 
     private fun showPack(p: PackInfo) {
-        pack = p; catalog = null; source = null
+        pack = p; catalog = null; source = null; packRead = false
+        bitmaps.evictAll() // packs share names
         title.text = p.label
         subtitle.text = context.getString(R.string.chooser_title, entry?.label ?: "")
         first.visibility = View.GONE; empty.visibility = View.GONE; grid.visibility = View.VISIBLE; field.visibility = View.VISIBLE
@@ -350,14 +355,19 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
         field.hint = context.getString(R.string.chooser_search, p.label)
         field.setText("")
         load {
-            val (src, cat) = packs.work { packs.sourceOf(p.pkg) to PackCatalog.read(app, p.pkg) }
+            val (src, cat) = packs.work {
+                val src = packs.sourceOf(p.pkg)
+                src to PackCatalog.read(app, p.pkg) { c -> main.post { if (pack === p && catalog == null) { source = src; catalog = c; packRead = true; wait.visibility = View.GONE; showCells() } } }
+            }
             if (pack !== p) return@load
-            source = src; catalog = cat
-            showCells()
+            val shown = catalog
+            source = src; catalog = cat; packRead = true
+            // Nothing was missing: what is on screen stays, with its scroll position.
+            if (shown == null || cat == null || cat.sections.map { it.icons.size } != shown.sections.map { it.icons.size }) showCells(keep = shown != null)
         }
     }
 
-    private fun showCells() {
+    private fun showCells(keep: Boolean = false) {
         if (pack == null) return
         val c = catalog
         val q = field.text.toString()
@@ -366,12 +376,14 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
             if (q.isBlank()) for (s in c.sections) { s.title?.let { list.add(Heading(it)) }; list.addAll(s.icons) } else list.addAll(c.search(q))
         }
         cells.set(list)
-        grid.scrollToPosition(0)
-        empty.visibility = if (list.isEmpty() && job?.isActive != true) View.VISIBLE else View.GONE
+        if (!keep) grid.scrollToPosition(0)
+        // Nothing is said while the pack is still being read.
+        empty.visibility = if (list.isEmpty() && packRead) View.VISIBLE else View.GONE
         if (list.isEmpty()) empty.setText(if (c == null || c.count == 0) R.string.chooser_pack_empty else R.string.chooser_none)
-        // A load that has just finished reports here while its job is still ending.
-        if (list.isEmpty() && c != null) empty.visibility = View.VISIBLE
     }
+
+    /** The pack shown has been read, or could not be. */
+    private var packRead = false
 
     private class Heading(val text: String)
 
@@ -414,14 +426,14 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
         v.setTag(R.id.chooser_icon_name, name)
         bitmaps.get(name)?.let { v.setImageBitmap(it); return }
         v.setImageDrawable(null)
-        val src = source ?: return; val cat = catalog ?: return; val s = style; val e = entry ?: return
+        val src = source ?: return; val cat = catalog ?: return; val s = style; val e = entry ?: return; val from = pack
         val user = if (e.isWork) app.repo.userFor(e.key.serial) else null
         drawer.execute {
             if (v.getTag(R.id.chooser_icon_name) != name) return@execute // scrolled away meanwhile
             val b = packs.source.drawPick(src, IconPick(src.pkg, name), s, iconPx, cat.id(name)) ?: return@execute
             val done = if (user != null) packs.source.badge(b, user, iconPx) else b
             main.post {
-                if (style !== s || catalog !== cat) return@post
+                if (style !== s || pack !== from) return@post
                 bitmaps.put(name, done)
                 if (v.getTag(R.id.chooser_icon_name) == name) v.setImageBitmap(done)
             }
