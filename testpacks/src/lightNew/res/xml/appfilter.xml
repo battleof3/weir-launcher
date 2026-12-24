@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Test pack appfilter (task 010 F1). -->
+<resources>
+    <!-- Sample apps (:samples) covered by the test packs; the others are left out on purpose. -->
+    <item component="ComponentInfo{dev.cleanroom.sample.s00/android.app.Activity}" drawable="ic_alarm" />
+    <!-- Version 2 drops the Camera sample's icon (task 013 C): no row here, no drawable, none in the catalog. -->
+    <item component="ComponentInfo{dev.cleanroom.sample.s05/android.app.Activity}" drawable="ic_clock" />
+    <item component="ComponentInfo{dev.cleanroom.sample.s10/android.app.Activity}" drawable="ic_gallery" />
+    <item component="ComponentInfo{dev.cleanroom.sample.s17/android.app.Activity}" drawable="ic_mail" />
+    <item component="ComponentInfo{dev.cleanroom.sample.s18/android.app.Activity}" drawable="ic_notes" />
+    <item component="ComponentInfo{dev.cleanroom.sample.s24/android.app.Activity}" drawable="ic_taxi" />
+    <!-- A component listed twice: the first row that resolves wins. -->
+    <item component="ComponentInfo{dev.cleanroom.sample.s24/android.app.Activity}" drawable="ic_clock" />
+    <!-- Emulator system apps. -->
+    <item component="ComponentInfo{com.android.settings/com.android.settings.Settings}" drawable="ic_gear" />
+    <item component="ComponentInfo{com.google.android.dialer/com.google.android.dialer.extensions.GoogleDialtactsActivity}" drawable="ic_phone" />
+    <item component="ComponentInfo{com.android.chrome/com.google.android.apps.chrome.Main}" drawable="ic_browser" />
+    <!-- Malformed row (Ölmühle, s19): no activity and no closing brace. Treated as absent. -->
+    <item component="ComponentInfo{dev.cleanroom.sample.s19" drawable="ic_mail" />
+    <!-- Row naming a drawable the pack does not have (Übersicht, s25). Treated as absent. -->
+    <item component="ComponentInfo{dev.cleanroom.sample.s25/android.app.Activity}" drawable="ic_does_not_exist" />
+    <!-- Row without a component. -->
+    <item drawable="ic_notes" />
+    <!-- Calendar set for the Calendar sample (s03): cal_1 .. cal_31, today's day of the month. -->
+    <calendar component="ComponentInfo{dev.cleanroom.sample.s03/android.app.Activity}" prefix="cal_" />
+</resources>

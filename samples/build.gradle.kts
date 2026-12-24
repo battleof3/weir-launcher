@@ -52,6 +52,12 @@ android {
     productFlavors {
         create("mono") { dimension = "app"; applicationIdSuffix = ".mono"; resValue("string", "app_label", "Monogram"); resValue("color", "icon_bg", "#00897B") }
     }
+    // Task 013 C: declared categories (android:appCategory), for the generic icon by category. The test packs leave these
+    // apps out (Contacts, Radio, Video, Sudoku, Notes Plus, Maps Lite, Photos, Translate, News); the other samples declare none.
+    sourceSets {
+        listOf("social" to "s06", "audio" to "s22", "video" to "s26", "game" to "s38", "productivity" to "s39", "maps" to "s41", "image" to "s42", "accessibility" to "s46", "news" to "s47")
+            .forEach { (category, flavor) -> getByName(flavor).manifest.srcFile("src/category/$category.xml") }
+    }
     signingConfigs {
         // One throwaway development key for every build of every module, so each APK installs over the previous one.
         create("shared") {

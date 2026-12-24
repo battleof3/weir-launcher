@@ -143,12 +143,18 @@ failed); the primary source is unaffected. Debug builds pointed at the stand-in 
 
 | Flavor | Package (`dev.cleanroom.testpack.` +) | What it covers |
 |---|---|---|
-| `light` | `light`, version 1 | light lines; the calendar set; a malformed row and a row with a missing drawable |
-| `lightNew` | `light`, version 2 | the same with another Mail icon, to test updates |
+| `light` | `light`, version 1 | light lines; the calendar set; a malformed row and a row with a missing drawable; a catalog (`res/xml/drawable.xml`) |
+| `lightNew` | `light`, version 2 | the same with another Mail icon, to test updates, and without the Camera icon (no drawable, appfilter row or catalog row) |
 | `lightOtherKey` | `light`, version 3 | signed with the second key: refused by the install checks, shown as updated by its store |
-| `dark`, `daynight` | `dark`, `daynight` | dark lines; lines whose color follows the night flag |
+| `dark`, `daynight` | `dark`, `daynight` | dark lines, no catalog; lines whose color follows the night flag, the catalog only as `assets/drawable.xml` |
 | `adaptive` | `you` | adaptive two-color icons in the system palette's colors (Android 12 and later) |
 | `big` | `big` | a synthetic appfilter of about 51,000 rows, for measuring the read time |
+| `huge` | `huge` | "Test Huge Catalog": 17,000 catalog rows under 13 headings, 16,000 drawables (generated resource aliases of the line glyphs); maps Alarm, Camera and Mail |
+
+The catalogs (`light`, `lightNew`, `lightOtherKey`, `daynight`) have the headings New, Apps, Shapes and Calendar with 83 icons;
+Mail and Clock are under two headings, and `ic_not_in_this_pack` names no drawable. Samples with a declared category, left out by
+`light`: Contacts (social), Radio (audio), Video (video), Sudoku (game), Notes Plus (productivity), Maps Lite (maps), Photos
+(image), Translate (accessibility), News (news); the other samples declare none.
 
 They cover the samples Alarm, Calendar, Camera, Clock, Gallery, Mail, Notes and Taxi; Ölmühle has the malformed row, Übersicht the missing drawable,
 and `:samples:assembleMonoDebug` ("Monogram") is an uncovered app with a monochrome layer. `light`, `dark`, `you` and `daynight` form one family in debug
@@ -169,6 +175,19 @@ adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_ICONS --ez reset true
 The test packs' version names are 1 and 2, so set the listing's version to match: `/_control?version=1`, and `version=2&serve=normal:newer`
 for an update. `--control "version=2&serve=normal:newer"` starts the stand-in in that state, without a request. The other settings (wrong or missing digest, wrong size, another key or package, a dropped or slow connection, a rate limit) are
 in the script's header. `adb logcat -s WeirIcons` shows every request, the time it took to read an appfilter and the reason of a failed check.
+
+### Holding a touch on the letter strip (task 013, debug builds only)
+
+`StripDebugReceiver` sends touch events through the window's root view, so the strip handles them as a finger's, and leaves
+the finger where it is for still screenshots. It takes the action picker's strip while that is open. Only the shell may send it.
+
+```
+C="adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_STRIP -n dev.cleanroom.launcher/.ui.StripDebugReceiver"
+$C --es op down --es side right --ef d 120 --es letter M   # d: dp from the letters' center line toward the screen's center
+$C --es op move --ef d 25 [--es letter P | --ef y 600]     # what is left out stays; y: dp from the top of the screen
+$C --es op up                                              # or cancel; state only logs
+adb logcat -s WeirStrip                                    # d, P, the cap, reach, the indicator's and finger's places
+```
 
 ### Network traffic observation (task 005 B4)
 
