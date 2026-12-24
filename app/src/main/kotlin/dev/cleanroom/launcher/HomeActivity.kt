@@ -1810,7 +1810,11 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) { settle(); applyPreviews() }
+        if (hasFocus) {
+            settle(); applyPreviews()
+            // Asked again with the focus: a request made while the window was still coming up was once seen without effect.
+            if (statusHidden) WindowCompat.getInsetsController(window, window.decorView).hide(WindowInsetsCompat.Type.statusBars())
+        }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -2104,8 +2108,14 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN && ev.eventTime < ignoreTouchUntil) return true
+        // Task 012 H: while the status bar is hidden, a touch that starts where it would be stays the system's (it brings the bar back), as when the bar is shown.
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) edgeTouch = statusHidden && ev.y < statusHeight()
+        if (edgeTouch) return true
         return super.dispatchTouchEvent(ev)
     }
+
+    private var edgeTouch = false
+    private fun statusHeight(): Int = androidx.core.view.ViewCompat.getRootWindowInsets(window.decorView)?.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars())?.top ?: 0
 
     private class Restore(val search: String?, val stripIndex: Int)
 
