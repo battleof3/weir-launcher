@@ -84,10 +84,11 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
     init {
         visibility = GONE
         isClickable = true; defaultFocusHighlightEnabled = false
+        isFocusable = false // takes touches, not a stop for the keyboard (nor is the card)
         setOnClickListener { close() }
 
         card.orientation = LinearLayout.VERTICAL
-        card.isClickable = true; card.defaultFocusHighlightEnabled = false // swallow touches inside the card
+        card.isClickable = true; card.isFocusable = false; card.defaultFocusHighlightEnabled = false // swallow touches inside the card
         card.clipToOutline = true
 
         val header = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
