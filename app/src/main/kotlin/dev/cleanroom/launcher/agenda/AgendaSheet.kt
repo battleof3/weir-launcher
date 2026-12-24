@@ -134,6 +134,7 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
         card.addView(header, LinearLayout.LayoutParams(-1, -2))
 
         scroll.isVerticalScrollBarEnabled = false
+        scroll.isFocusable = false // the keyboard goes from entry to entry, and the list scrolls along
         scroll.isVerticalFadingEdgeEnabled = true; scroll.setFadingEdgeLength(dpi(20f))
         scroll.overScrollMode = View.OVER_SCROLL_NEVER
         scroll.addView(body, FrameLayout.LayoutParams(-1, -2))
@@ -221,7 +222,7 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
         scroll.scrollTo(0, 0)
         card.translationY = 0f
         visibility = View.VISIBLE
-        holdFocus(true)
+        startFocus()
         host?.onSheetClosed() // Home re-applies which of its views are hidden from accessibility services
         if (!Motion.enabled(context)) { scrim.alpha = 1f; card.alpha = 1f; return }
         scrim.alpha = 0f; card.alpha = 0f
@@ -240,29 +241,14 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
         if (pending) { pending = false; removeCallbacks(loadingShow) }
         if (!isOpen) return
         scrim.animate().cancel(); card.animate().cancel()
-        holdFocus(false)
         if (!animate || !Motion.enabled(context)) { hide(); return }
         scrim.animate().alpha(0f).setDuration(Motion.EXIT).start()
         Motion.slideFadeOut(card, card.height * 0.5f) { hide() }
         host?.onSheetClosed()
     }
 
-    /** The sheet is modal for the keyboard too: nothing behind it takes the focus while it is open; it starts on the handle. */
-    private val blocked = HashMap<View, Pair<Int, Int>>()
-    private fun holdFocus(hold: Boolean) {
-        val root = parent as? ViewGroup ?: return
-        if (!hold) {
-            for ((v, was) in blocked) { v.focusable = was.first; if (v is ViewGroup) v.descendantFocusability = was.second }
-            blocked.clear()
-            return
-        }
-        for (i in 0 until root.childCount) {
-            val v = root.getChildAt(i)
-            if (v === this || v in blocked) continue
-            blocked[v] = v.focusable to ((v as? ViewGroup)?.descendantFocusability ?: 0)
-            v.isFocusable = false // the dot button is a direct child
-            if (v is ViewGroup) v.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
-        }
+    /** The keyboard starts on the handle; Home keeps the focus away from what is behind the sheet. */
+    private fun startFocus() {
         if (!isInTouchMode) post { if (isOpen) handle.requestFocus() }
     }
 

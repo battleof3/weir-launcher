@@ -33,7 +33,7 @@ class SpellingTest {
         "clockwis", "treatis", "chastis", "incis", "excis", "cruis", "bruis", "guis", "vis", "anis", "valis", "rehears",
         "licens",
     )
-    private val allowWords = setOf("license", "licensed", "licenses", "licensing", "meter", "meters", "center", "centered", "mumble")
+    private val allowWords = setOf("license", "licensed", "licenses", "licensing", "meter", "meters", "center", "centered", "mumble", "sunrise")
 
     /** Words kept on purpose in search keywords so both spellings find a page. */
     private val searchAliases = setOf("colour", "colours", "aeroplane", "optimisation", "grey")

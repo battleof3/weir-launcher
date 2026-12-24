@@ -34,6 +34,7 @@ import android.view.MotionEvent
 import android.widget.ImageView
 import androidx.core.view.drawToBitmap
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
@@ -561,6 +562,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         }.apply {
             setBackgroundColor(ThemeManager.current.colors.scrimList)
             isClickable = true; defaultFocusHighlightEnabled = false
+            isFocusable = false // takes touches, not a stop for the keyboard
             visibility = View.INVISIBLE // laid out from the start so the first jump is exact
             addView(listRv, FrameLayout.LayoutParams(-1, -1))
             listSkeleton = dev.cleanroom.launcher.ui.ListSkeleton(context).apply {
@@ -769,6 +771,22 @@ class HomeActivity : ComponentActivity(), SearchHost {
                 else -> base
             }
             if (v.importantForAccessibility != want) v.importantForAccessibility = want
+            holdFocus(v, behind = i < topModal || (v === homeLayer && !homeA11yVisible))
+        }
+    }
+
+    /** The keyboard too: nothing under an open panel takes the focus (QA r23 part 2, usability 2). What each view had is put back. */
+    private val focusHeld = HashMap<View, Pair<Int, Int>>()
+    private fun holdFocus(v: View, behind: Boolean) {
+        if (behind && v !in focusHeld) {
+            focusHeld[v] = v.focusable to ((v as? ViewGroup)?.descendantFocusability ?: 0)
+            val had = v.hasFocus()
+            if (v is ViewGroup) v.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+            v.isFocusable = false
+            if (had) (v.findFocus() ?: v).clearFocus()
+        } else if (!behind) focusHeld.remove(v)?.let { (focusable, descendants) ->
+            v.focusable = focusable
+            if (v is ViewGroup) v.descendantFocusability = descendants
         }
     }
 

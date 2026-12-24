@@ -60,6 +60,9 @@ class DotSnack(context: Context) : LinearLayout(context) {
         translationY = if (band > 0) -maxOf(0, (band - height) / 2).toFloat() else 0f
     }
 
+    /** Takes the message away at once (what it offered no longer applies). */
+    fun hideNow() { removeCallbacks(hide); animate().cancel(); visibility = View.GONE }
+
     fun show(message: String, actionLabel: String? = null, run: (() -> Unit)? = null) {
         removeCallbacks(hide)
         text.text = message

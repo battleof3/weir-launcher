@@ -45,8 +45,10 @@ sealed class DotAction {
             const val WORK_PROFILE = "toggle_work_profile"
             /** Task 005 C1: the built-in agenda sheet. */
             const val AGENDA = "open_agenda"
+            /** Task 014 B2. */
+            const val FLIP_LIGHT_DARK = "flip_light_dark"
             /** The picker lists them in this order (the last three only where the device offers them, see [DotBuiltins.available]). */
-            val ALL = listOf(SEARCH, APP_LIST, AGENDA, SHADE, CAMERA, QUICK_SETTINGS, SETTINGS, FLASHLIGHT, LOCK_SCREEN, WORK_PROFILE)
+            val ALL = listOf(SEARCH, APP_LIST, AGENDA, SHADE, CAMERA, QUICK_SETTINGS, SETTINGS, FLIP_LIGHT_DARK, FLASHLIGHT, LOCK_SCREEN, WORK_PROFILE)
         }
     }
 }

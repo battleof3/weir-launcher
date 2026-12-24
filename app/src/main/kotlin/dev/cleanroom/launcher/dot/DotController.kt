@@ -14,10 +14,13 @@ import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import androidx.core.graphics.Insets
+import dev.cleanroom.launcher.BuildConfig
 import dev.cleanroom.launcher.LauncherApp
 import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.model.AppEntry
 import dev.cleanroom.launcher.model.EntryKey
+import dev.cleanroom.launcher.theme.LightDark
+import dev.cleanroom.launcher.theme.Variants
 import dev.cleanroom.launcher.ui.dpi
 
 /** What the controller needs from Home. */
@@ -304,6 +307,7 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
                 DotAction.Builtin.SHADE -> home.expandShade()
                 DotAction.Builtin.QUICK_SETTINGS -> home.expandQuickSettings()
                 DotAction.Builtin.SETTINGS -> home.openSettings()
+                DotAction.Builtin.FLIP_LIGHT_DARK -> flipLightDark()
                 DotAction.Builtin.CAMERA -> if (!home.startExternal(Intent(MediaStore.ACTION_IMAGE_CAPTURE), button)) home.toast(R.string.dot_unavailable)
                 DotAction.Builtin.FLASHLIGHT -> if (torch.toggle() == DotTorch.Result.UNAVAILABLE) home.toast(R.string.dot_msg_flash_unavailable)
                 DotAction.Builtin.LOCK_SCREEN -> if (!LockService.lock(ctx)) {
@@ -317,6 +321,17 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
                 else -> Unit
             }
         }
+    }
+
+    /** Task 014 B1/B2: the open view stays. Leaving "Follow the system" or "Day and night" is said, with one tap back. */
+    private fun flipLightDark() {
+        val before = app.themes.flip()
+        val (message, back) = when (before) {
+            LightDark.SYSTEM -> R.string.flip_left_system to R.string.flip_left_system_back
+            LightDark.DAY_NIGHT -> R.string.flip_left_day_night to R.string.flip_left_day_night_back
+            else -> return snack.hideNow() // a second flip: the offer no longer applies
+        }
+        snack.show(ctx.getString(message), ctx.getString(back)) { app.settings.update { Variants.setMode(it, before, BuildConfig.DEBUG) } }
     }
 
     // ---- menu and picker

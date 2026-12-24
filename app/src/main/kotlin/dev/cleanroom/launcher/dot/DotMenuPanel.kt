@@ -58,9 +58,10 @@ class DotMenuPanel(
         visibility = View.GONE
         setBackgroundColor(ThemeManager.current.colors.scrimSheet)
         isClickable = true; defaultFocusHighlightEnabled = false
+        isFocusable = false // takes touches, not a stop for the keyboard (nor is the sheet)
         setOnClickListener { close() }
         sheet.onDismiss = { close(animate = false) }
-        sheet.isClickable = true; sheet.defaultFocusHighlightEnabled = false
+        sheet.isClickable = true; sheet.isFocusable = false; sheet.defaultFocusHighlightEnabled = false
         addView(sheet, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
     }
 

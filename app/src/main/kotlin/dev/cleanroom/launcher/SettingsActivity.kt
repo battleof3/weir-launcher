@@ -261,7 +261,9 @@ class SettingsActivity : ComponentActivity() {
 
     private fun render() {
         val t = ThemeManager.current
+        var keep: Any? = null // task 014: a change of variant keeps the keyboard or screen reader on its control
         if (t !== renderedTheme) {
+            keep = focusedKeepTag(root)
             renderedTheme = t
             views = SettingsViews(this, t)
             ThemeKit.applyWindow(this, t)
@@ -271,6 +273,13 @@ class SettingsActivity : ComponentActivity() {
         }
         val c = category
         if (c == null) renderFirst() else syncCategory(c)
+        keep?.let { tag -> focus { root.findViewWithTag(tag) } }
+    }
+
+    private fun focusedKeepTag(v: View): Any? {
+        if ((v.isFocused || v.isAccessibilityFocused) && (v.tag as? String)?.startsWith("keep:") == true) return v.tag
+        if (v is ViewGroup) for (n in 0 until v.childCount) focusedKeepTag(v.getChildAt(n))?.let { return it }
+        return null
     }
 
     private fun renderFirst() {
@@ -432,7 +441,14 @@ class SettingsActivity : ComponentActivity() {
         slot.bodySig = bodySig(i)
         slot.box.setBody(when (i) {
             is SettingItem.Choice -> {
-                val pick = { n: Int -> val now = slot.item as? SettingItem.Choice; if (now?.stays?.invoke(n) != true) expand(null); now?.onChoose?.invoke(n); render() }
+                val pick = { n: Int ->
+                    val now = slot.item as? SettingItem.Choice
+                    val stays = now?.stays?.invoke(n) == true
+                    if (!stays) expand(null)
+                    now?.onChoose?.invoke(n); render()
+                    // Task 014 A4: the section stays open and was built again; the focus stays on the value chosen.
+                    if (stays) focus { slot.box.body?.findViewWithTag(SettingsViews.CURRENT) ?: slots[i.id]?.box?.body?.findViewWithTag(SettingsViews.CURRENT) }
+                }
                 val body = i.body?.invoke(p, pick) ?: views.optionList(i, pick)
                 val more = i.below?.invoke(p)
                 if (more == null) body else LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(body, LinearLayout.LayoutParams(-1, -2)); addView(more, LinearLayout.LayoutParams(-1, -2)) }

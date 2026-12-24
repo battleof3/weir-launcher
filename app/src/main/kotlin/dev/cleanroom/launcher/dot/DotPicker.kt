@@ -58,6 +58,7 @@ object DotBuiltins {
             DotAction.Builtin.CAMERA -> R.string.dot_b_camera
             DotAction.Builtin.QUICK_SETTINGS -> R.string.dot_b_quick
             DotAction.Builtin.FLASHLIGHT -> R.string.dot_b_flash
+            DotAction.Builtin.FLIP_LIGHT_DARK -> R.string.dot_b_flip
             DotAction.Builtin.LOCK_SCREEN -> R.string.dot_b_lock
             DotAction.Builtin.WORK_PROFILE -> R.string.dot_b_work
             else -> R.string.dot_b_settings
@@ -72,6 +73,7 @@ object DotBuiltins {
         DotAction.Builtin.CAMERA -> R.drawable.ic_dot_camera
         DotAction.Builtin.QUICK_SETTINGS -> R.drawable.ic_dot_quick
         DotAction.Builtin.FLASHLIGHT -> R.drawable.ic_dot_flashlight
+        DotAction.Builtin.FLIP_LIGHT_DARK -> R.drawable.ic_dot_flip
         DotAction.Builtin.LOCK_SCREEN -> R.drawable.ic_dot_lock
         DotAction.Builtin.WORK_PROFILE -> R.drawable.ic_dot_work
         else -> R.drawable.ic_settings
