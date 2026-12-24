@@ -39,6 +39,7 @@ import java.util.Locale
  *   --es android80 on|off                               behaves as if the platform reported no wallpaper colors at all
  *   --ez sun true        prints sunrise and sunset      --ez listening true   prints whether and why colors are listened for
  *   --ez pairs true      every computed color pair in use, into files/pairs.txt; the last line counts pairs and failures
+ *   --ez pairs_all true  the same for every theme, variant, accent (fixed, own, from the wallpaper), plate and shape over the wallpaper shown
  *   --es sheet all|<theme>/<light|dark>                 the plate sheets, into files/plates/<theme>-<variant>.png
  */
 class LookDebugReceiver : BroadcastReceiver() {
@@ -89,7 +90,8 @@ class LookDebugReceiver : BroadcastReceiver() {
             }
             if (i.getBooleanExtra("listening", false)) say("listening ${themes.isListening}: ${themes.reasons().ifEmpty { listOf("no reason") }.joinToString("; ")}")
             i.getStringExtra("sheet")?.let { sheets(app, it, ::say) }
-            if (i.getBooleanExtra("pairs", false)) Thread({ pairs(app, ::say); wait.finish() }, "look-pairs").start() else wait.finish()
+            if (i.getBooleanExtra("pairs_all", false)) Thread({ pairsAll(app, ::say); wait.finish() }, "look-pairs").start()
+            else if (i.getBooleanExtra("pairs", false)) Thread({ pairs(app, ::say); wait.finish() }, "look-pairs").start() else wait.finish()
         }, 400)
     }
 
@@ -113,6 +115,23 @@ class LookDebugReceiver : BroadcastReceiver() {
         File(app.filesDir, "pairs.txt").writeText((listOf(head) + lines + last).joinToString("\n", postfix = "\n"))
         lines.filter { it.endsWith("FAIL") }.forEach(say)
         say("pairs: $last")
+    }
+
+    private fun pairsAll(app: LauncherApp, say: (String) -> Unit) {
+        val out = ArrayList<String>(); var looks = 0; var pairs = 0; var bad = 0
+        val accents = listOf("") + Accents.ALL.map { it.id } + (0..2).map { WallpaperAccent.id(it) }
+        val shapes = PlateShape.entries.filter { it.offered }.map { it.id }
+        for (spec in Themes.ALL) if (!spec.debugOnly) for (dark in spec.only?.let { listOf(it) } ?: listOf(false, true)) for (a in accents) {
+            val list = ArrayList<Legibility.Pair>()
+            Legibility.record(list) {
+                val t = app.themes.variant(spec, dark, a)
+                for (k in PlateKind.entries) for (sh in shapes) for (n in if (k == PlateKind.NOTE) listOf("", "yellow", "mixed") else listOf("")) Plates.of(t, k.id, sh, n, false, 0)
+            }
+            looks++; pairs += list.size
+            for (p in list) if (!p.ok) { bad++; out += "${spec.id}/${if (dark) "dark" else "light"} ${a.ifEmpty { "own" }}: ${p.name} ${"%08x".format(p.color)} on ${"%08x".format(p.ground)} target ${p.target} ratio ${p.ratio}" }
+        }
+        out.distinct().take(40).forEach(say)
+        say("pairs_all over ${app.themes.colors.value?.let { t -> listOfNotNull(t.primary, t.secondary, t.tertiary).joinToString { Integer.toHexString(it) } }}: $looks looks, $pairs pairs, $bad failures")
     }
 
     /** 015 F: every kind of plate in every shape with a line icon, over a white and over a black wallpaper; then the notes. */

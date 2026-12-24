@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 015 F: the one drawable of this pack that its dark-line sibling doesn't have. -->
+<resources>
+    <drawable name="ic_pictures">@drawable/ic_gallery</drawable>
+</resources>

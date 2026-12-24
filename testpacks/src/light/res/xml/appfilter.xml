@@ -6,7 +6,7 @@
     <item component="ComponentInfo{dev.cleanroom.sample.s00/android.app.Activity}" drawable="ic_alarm" />
     <item component="ComponentInfo{dev.cleanroom.sample.s04/android.app.Activity}" drawable="ic_camera" />
     <item component="ComponentInfo{dev.cleanroom.sample.s05/android.app.Activity}" drawable="ic_clock" />
-    <item component="ComponentInfo{dev.cleanroom.sample.s10/android.app.Activity}" drawable="ic_gallery" />
+    <item component="ComponentInfo{dev.cleanroom.sample.s10/android.app.Activity}" drawable="ic_pictures" />
     <item component="ComponentInfo{dev.cleanroom.sample.s17/android.app.Activity}" drawable="ic_mail" />
     <item component="ComponentInfo{dev.cleanroom.sample.s18/android.app.Activity}" drawable="ic_notes" />
     <item component="ComponentInfo{dev.cleanroom.sample.s24/android.app.Activity}" drawable="ic_taxi" />
