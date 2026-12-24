@@ -89,15 +89,16 @@ object Families {
     /** D1: a variant whose minimum Android version is above the device's is not offered. */
     fun offered(family: List<Variant>, sdk: Int = Build.VERSION.SDK_INT): List<Variant> = family.filter { it.minSdk <= sdk }
 
-    /** B4: single-color icons that are hard to see on a theme of this dark value (light lines on a light theme, dark on dark). */
-    fun hardToSee(tone: Tone, themeDark: Boolean): Boolean = when (tone) {
-        Tone.LIGHT -> !themeDark
-        Tone.DARK -> themeDark
-        Tone.FOLLOWS_NIGHT, Tone.MULTI -> false
+    /** 015 C1: whether single-color icons of this [tone] have the lines wanted: light ones, or dark ones. */
+    fun suits(tone: Tone, light: Boolean): Boolean = when (tone) {
+        Tone.LIGHT -> light
+        Tone.DARK -> !light
+        Tone.FOLLOWS_NIGHT -> true
+        Tone.MULTI -> false
     }
 
-    /** Whether a variant suits a theme of this dark value (B4's rule): single-color and drawn to be seen on it. */
-    fun suits(v: Variant, themeDark: Boolean) = v.singleColor && !hardToSee(v.tone, themeDark)
+    /** Whether a variant suits a theme of this dark value: single-color and drawn to be seen on it. */
+    fun suits(v: Variant, themeDark: Boolean) = suits(v.tone, themeDark)
 
     /**
      * D1: the one variant marked as suiting the theme. Where more than one suits, the one drawn for exactly this theme
@@ -106,13 +107,5 @@ object Families {
     fun marked(family: List<Variant>, themeDark: Boolean, sdk: Int = Build.VERSION.SDK_INT): Variant? {
         val offered = offered(family, sdk).filter { suits(it, themeDark) }
         return offered.firstOrNull { it.tone == (if (themeDark) Tone.LIGHT else Tone.DARK) } ?: offered.firstOrNull()
-    }
-
-    /** B4: the ways out for [current] on this theme: installed variants of the same family that suit it, best first. */
-    fun switchTargets(current: String, themeDark: Boolean, installed: Set<String>, sdk: Int = Build.VERSION.SDK_INT): List<Variant> {
-        val fam = familyOf(current) ?: return emptyList()
-        val suit = offered(fam, sdk).filter { it.pkg != current && suits(it, themeDark) }
-        val best = marked(fam, themeDark, sdk)
-        return suit.filter { it.pkg in installed }.sortedBy { if (it == best) 0 else 1 }
     }
 }

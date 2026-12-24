@@ -41,7 +41,8 @@ class ChosenIconsTest {
         assertEquals(mapOf(a.key.id to pick), ChosenIconStore.reconcile(mapOf(old.id to pick), listOf(a), setOf(0), here, never))
     }
 
-    private fun style(p: PickSet, tint: Int? = null, dark: Boolean = true) = IconStyle(null, dark = dark, tint = tint, picked = p)
+    private val plate = IconStyle.SYSTEM.plate
+    private fun style(p: PickSet, line: Int = -1, dark: Boolean = true) = IconStyle(null, dark = dark, plate = plate.copy(line = line), picked = p)
     private val src = mapOf("pack.a" to PickSource("pack.a", "1.1", true))
 
     @Test fun withoutChoicesNothingChanges() {
@@ -54,10 +55,10 @@ class ChosenIconsTest {
         val base = style(set)
         assertNotEquals("", base.fullKey)
         assertEquals("other entries keep their files", "", base.baseKey)
-        val others = listOf(style(set, dark = false), style(set, tint = 5), style(set.copy(sources = emptyMap())),
+        val others = listOf(style(set, dark = false), style(set, line = 5), style(set.copy(sources = emptyMap())),
             style(set.copy(sources = mapOf("pack.a" to PickSource("pack.a", "2.2", true)))), style(set.copy(picks = mapOf(a.key.id to IconPick("pack.a", "ic_clock")))))
         for (o in others) assertNotEquals(base.fullKey, o.fullKey)
-        assertNotEquals(base.pickKey(pick), style(set, dark = false).pickKey(pick))
+        assertNotEquals(base.entryKey(a.key, false), style(set, dark = false).entryKey(a.key, false))
     }
 
     @Test fun packGoneMeansNothingChosen() {
@@ -68,7 +69,7 @@ class ChosenIconsTest {
     @Test fun calendarChoiceFollowsTheDate() {
         val c = IconPick("pack.a", "cal_", true)
         val s = PickSet(mapOf(a.key.id to c), src)
-        assertNotEquals(IconStyle(null, day = 20260101, picked = s).pickKey(c), IconStyle(null, day = 20260102, picked = s).pickKey(c))
+        assertNotEquals(IconStyle(null, day = 20260101, picked = s).entryKey(a.key, false), IconStyle(null, day = 20260102, picked = s).entryKey(a.key, false))
         assertEquals(IconStyle(null, day = 20260101, picked = PickSet(mapOf(a.key.id to pick), src)).fullKey, IconStyle(null, day = 20260102, picked = PickSet(mapOf(a.key.id to pick), src)).fullKey)
     }
 

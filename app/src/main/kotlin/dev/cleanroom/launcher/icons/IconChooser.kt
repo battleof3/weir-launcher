@@ -30,7 +30,9 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import dev.cleanroom.launcher.LauncherApp
 import dev.cleanroom.launcher.R
+import dev.cleanroom.launcher.data.IconFace
 import dev.cleanroom.launcher.model.AppEntry
+import dev.cleanroom.launcher.ui.showFace
 import dev.cleanroom.launcher.settings.WrapRow
 import dev.cleanroom.launcher.theme.HomeKit
 import dev.cleanroom.launcher.theme.Theme
@@ -235,7 +237,7 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
 
     // ------------------------------------------------------------------ page 1: the app
 
-    private class Suggestion(val pick: IconPick, val label: String, val bmp: Bitmap)
+    private class Suggestion(val pick: IconPick, val label: String, val face: IconFace)
 
     private fun showApp(e: AppEntry) {
         pack = null; source = null; catalog = null
@@ -248,22 +250,22 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
         load {
             val list = ArrayList<Suggestion>()
             var installed: List<PackInfo> = emptyList()
-            var current: Bitmap? = null
+            var current: IconFace? = null
             var inEffect: IconPick? = null
             packs.work {
                 val px = iconPx
-                current = app.repo.loadIcon(e, sdpi(CURRENT_DP))
+                current = app.repo.loadIcon(e, sdpi(CURRENT_DP))?.let { face(it, e, sdpi(CURRENT_DP)) }
                 inEffect = packs.pickInEffect(e.key)
-                app.repo.loadIcon(e, px, styled = false)?.let { list += Suggestion(IconPick.OWN, context.getString(R.string.chooser_own), it) }
+                ownIcon(e, px)?.let { list += Suggestion(IconPick.OWN, context.getString(R.string.chooser_own), face(it, e, px)) }
                 installed = IconPacks.installed(app)
-                val user = if (e.isWork) app.repo.userFor(e.key.serial) else null
+                val user = badgeUser(e)
                 for (p in installed) {
                     val src = packs.sourceOf(p.pkg) ?: continue
                     val rows = PackIndex.scan(app, p.pkg, setOf(e.key.component))?.get(e.key.component) ?: continue
                     for ((kind, name) in rows.sortedByDescending { it.first }) {
                         val pick = IconPick(p.pkg, name, kind == AppFilter.CALENDAR)
                         val b = packs.source.drawPick(src, pick, s, px) ?: continue
-                        list += Suggestion(pick, p.label, if (user != null) packs.source.badge(b, user, px) else b)
+                        list += Suggestion(pick, p.label, face(if (user != null) packs.source.badge(b, user, px) else b, e, px))
                         break
                     }
                 }
@@ -285,11 +287,12 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
         setText(res); isAllCaps = false; ThemeKit.styleButton(this, t); setOnClickListener { run() }
     }
 
-    private fun appPage(e: AppEntry, current: Bitmap?, inEffect: IconPick?, list: List<Suggestion>, installed: List<PackInfo>): View {
+    private fun appPage(e: AppEntry, current: IconFace?, inEffect: IconPick?, list: List<Suggestion>, installed: List<PackInfo>): View {
         val page = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val top = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dpi(24f), dpi(12f), dpi(24f), dpi(4f)) }
+        for (g in listOf(page, top)) { g.clipChildren = false; g.clipToPadding = false } // a plate reaches a little beyond its icon's place
         top.addView(ImageView(context).apply {
-            setImageBitmap(current); contentDescription = context.getString(R.string.chooser_current, e.label)
+            if (current != null) showFace(current, sdpi(CURRENT_DP), e.key.id); contentDescription = context.getString(R.string.chooser_current, e.label)
         }, LinearLayout.LayoutParams(sdpi(CURRENT_DP), sdpi(CURRENT_DP)))
         if (inEffect != null) top.addView(button(R.string.chooser_clear) { choose(null) }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dpi(12f) })
         page.addView(top)
@@ -297,7 +300,7 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
         val row = WrapRow(context, dpi(4f))
         val room = width - column.paddingLeft - column.paddingRight - dpi(32f)
         val tile = room.coerceAtLeast(1).let { r -> r / (r / sdpi(92f)).coerceAtLeast(2) - dpi(4f) }
-        for (s in list) row.addView(suggestion(s, s.pick == inEffect, tile))
+        for ((i, s) in list.withIndex()) row.addView(suggestion(s, s.pick == inEffect, tile, e.key.id, i))
         page.addView(row, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dpi(16f), 0, dpi(16f), 0) })
         page.addView(heading(R.string.chooser_browse))
         if (installed.isEmpty()) {
@@ -308,13 +311,14 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
         return page
     }
 
-    private fun suggestion(s: Suggestion, selected: Boolean, tile: Int): View = LinearLayout(context).apply {
+    private fun suggestion(s: Suggestion, selected: Boolean, tile: Int, id: String, place: Int): View = LinearLayout(context).apply {
+        clipChildren = false; clipToPadding = false
         orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
         setPadding(dpi(6f), dpi(10f), dpi(6f), dpi(8f))
         minimumWidth = tile
         background = ThemeKit.ripple(t.colors.ripple, dp(12f))
         isFocusable = true
-        addView(ImageView(context).apply { setImageBitmap(s.bmp) }, LinearLayout.LayoutParams(iconPx, iconPx))
+        addView(ImageView(context).apply { showFace(s.face, iconPx, id, place) }, LinearLayout.LayoutParams(iconPx, iconPx))
         addView(text(12f, if (selected) t.colors.accent else t.colors.textPrimary, s.label).apply {
             textAlignment = View.TEXT_ALIGNMENT_CENTER; maxLines = 2; ellipsize = TextUtils.TruncateAt.END
         }, LinearLayout.LayoutParams(tile - dpi(12f), -2).apply { topMargin = dpi(6f) })
@@ -418,16 +422,27 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
             v.tooltipText = readable // a long press names the icon
             v.background = ThemeKit.ripple(t.colors.ripple, dp(12f))
             v.setOnClickListener { pack?.let { choose(IconPick(it.pkg, name)) } }
-            bindIcon(v, name)
+            var place = 0; for (k in p - 1 downTo 0) { if (isHeading(k)) continue; place++ }
+            bindIcon(v, name, place)
         }
     }
 
-    private fun bindIcon(v: ImageView, name: String) {
+    /** Task 015: [b] on the plate of the style shown, as Home will show it; for a note, the work badge apart. Any thread. */
+    private fun face(b: Bitmap, e: AppEntry, px: Int): IconFace = style.plate.let { IconFace(b, it, if (e.isWork && it.note != null) app.repo.workBadge(e.key.serial, app.icons.sizePx) else null) }
+    private fun badgeUser(e: AppEntry) = if (e.isWork && style.plate.note == null) app.repo.userFor(e.key.serial) else null
+    /** The app's own icon as choosing it would show it. */
+    private fun ownIcon(e: AppEntry, px: Int): Bitmap? {
+        if (style.plate.note == null) return app.repo.loadIcon(e, px, styled = false)
+        return app.repo.infoFor(e.key)?.getIcon(0)?.let { app.repo.onNote(it, px) } ?: app.repo.loadIcon(e, px, styled = false)
+    }
+
+    private fun bindIcon(v: ImageView, name: String, place: Int) {
         v.setTag(R.id.chooser_icon_name, name)
-        bitmaps.get(name)?.let { v.setImageBitmap(it); return }
+        val id = entry?.key?.id ?: ""
+        bitmaps.get(name)?.let { v.showFace(face(it, entry ?: return, iconPx), iconPx, id, place); return }
         v.setImageDrawable(null)
         val src = source ?: return; val cat = catalog ?: return; val s = style; val e = entry ?: return; val from = pack
-        val user = if (e.isWork) app.repo.userFor(e.key.serial) else null
+        val user = badgeUser(e)
         drawer.execute {
             if (v.getTag(R.id.chooser_icon_name) != name) return@execute // scrolled away meanwhile
             val b = packs.source.drawPick(src, IconPick(src.pkg, name), s, iconPx, cat.id(name)) ?: return@execute
@@ -435,7 +450,7 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
             main.post {
                 if (style !== s || pack !== from) return@post
                 bitmaps.put(name, done)
-                if (v.getTag(R.id.chooser_icon_name) == name) v.setImageBitmap(done)
+                if (v.getTag(R.id.chooser_icon_name) == name) v.showFace(face(done, e, iconPx), iconPx, id, place)
             }
         }
     }

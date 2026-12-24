@@ -11,5 +11,14 @@
                 <action android:name="dev.cleanroom.launcher.DEBUG_STRIP" />
             </intent-filter>
         </receiver>
+        <!-- Tasks 014 G and 015 F: the look, its inputs, the list of color pairs, the plate sheets (tools/look.sh). -->
+        <receiver
+            android:name=".theme.LookDebugReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="dev.cleanroom.launcher.DEBUG_LOOK" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

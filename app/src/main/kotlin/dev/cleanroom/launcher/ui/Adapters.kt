@@ -115,8 +115,9 @@ class PreviewItemAnimator(
 private class PreviewHost {
     private var rv: RecyclerView? = null
     private val layoutListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> (rv?.itemAnimator as? PreviewItemAnimator)?.layoutDone() }
-    fun attach(v: RecyclerView) { rv = v; v.addOnLayoutChangeListener(layoutListener) }
-    fun detach(v: RecyclerView) { v.removeOnLayoutChangeListener(layoutListener); if (rv === v) rv = null }
+    private var places: PlaceKeeper? = null
+    fun attach(v: RecyclerView) { rv = v; v.addOnLayoutChangeListener(layoutListener); places = PlaceKeeper(v).also { v.addOnLayoutChangeListener(it) } }
+    fun detach(v: RecyclerView) { v.removeOnLayoutChangeListener(layoutListener); places?.let { v.removeOnLayoutChangeListener(it) }; places = null; if (rv === v) rv = null }
     fun previewsChanging() { (rv?.itemAnimator as? PreviewItemAnimator)?.suppressMovesForNextLayout() }
 
     /**
@@ -293,11 +294,12 @@ class AppListAdapter(
 
     override fun onBindViewHolder(h: RowHolder, i: Int) {
         val v = h.row
+        v.place = i
         when (val r = rows[i]) {
             is AppRow -> bindApp(v, r.entry, r.marker)
             is NewAppRow -> bindApp(v, r.entry, null)
             SettingsRow -> {
-                v.bindCustom(v.context.getString(R.string.settings_entry), moreSymbol, settingsIcon)
+                v.bindCustom(v.context.getString(R.string.settings_entry), moreSymbol, settingsIcon, ownIcon = R.drawable.ic_settings, loader = icons)
                 v.setOnClickListener { cb.onSettings() }
                 v.setOnLongClickListener(null)
                 v.isLongClickable = false
@@ -380,6 +382,7 @@ class FavouritesAdapter(
     override fun onBindViewHolder(h: RowHolder, i: Int) {
         val e = items[i]
         val v = h.row
+        v.place = i
         val p = previewFor(e)
         shown[e.key.id] = p
         v.endInset = endInset

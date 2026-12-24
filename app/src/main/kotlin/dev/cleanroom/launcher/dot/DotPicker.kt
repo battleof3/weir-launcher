@@ -34,6 +34,7 @@ import dev.cleanroom.launcher.model.AppEntry
 import dev.cleanroom.launcher.list.SECTION_GAP_DP
 import dev.cleanroom.launcher.list.SPOT_RETURN_MS
 import dev.cleanroom.launcher.list.StripItem
+import dev.cleanroom.launcher.ui.showFace
 import dev.cleanroom.launcher.ui.Motion
 import dev.cleanroom.launcher.text.LabelDirection
 import dev.cleanroom.launcher.ui.ScrubberView
@@ -565,6 +566,9 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
             return object : RecyclerView.ViewHolder(v) {}
         }
 
+        /** Task 015 D1: an app row's place among the app rows. */
+        private fun place(position: Int): Int { var n = 0; for (k in 0 until position) if (items[k] is Item.App) n++; return n }
+
         override fun onBindViewHolder(h: RecyclerView.ViewHolder, position: Int) {
             val th = ThemeManager.current
             val body = ThemeKit.typeface(context, th.type.body)
@@ -585,12 +589,13 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
                 ) { onChoose(DotAction.Builtin(it.id)) }
                 is Item.App -> {
                     val e = it.entry
-                    val bmp = app.icons.cached(e)
-                    if (bmp == null) app.icons.load(e) { val i = items.indexOf(it); if (i >= 0) list.adapter?.notifyItemChanged(i) }
+                    val face = app.icons.cached(e)
+                    if (face == null) app.icons.load(e) { val i = items.indexOf(it); if (i >= 0) list.adapter?.notifyItemChanged(i) }
                     val c = current
                     (h.itemView as Row).bind(
-                        bmp, 0, e.label, c is DotAction.App && c.component == e.key.component && c.serial == e.key.serial,
+                        null, 0, e.label, c is DotAction.App && c.component == e.key.component && c.serial == e.key.serial,
                         0, hasShortcuts(e), e.key.id in expanded, { toggle(e) }, DotResolver.workLabel(context, e.label, e.isWork),
+                        face = face, faceId = e.key.id, place = place(position),
                     ) { onChoose(DotAction.App(e.key.component, e.key.serial)) }
                 }
                 is Item.Shortcut -> {
@@ -626,6 +631,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         init {
             orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             minimumHeight = sdpi(CompactRows.PICKER_ROW)
+            clipChildren = false; clipToPadding = false // a plate reaches a little beyond the icon's place
             addView(icon, LayoutParams(sdpi(CompactRows.ICON_LARGE), sdpi(CompactRows.ICON_LARGE)))
             name.apply { textDirection = View.TEXT_DIRECTION_LOCALE; textSize = CompactRows.LABEL * UiScale.factor; maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
             subText.apply { textDirection = View.TEXT_DIRECTION_LOCALE; textSize = 12f * UiScale.factor; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
@@ -654,7 +660,8 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
 
         fun bind(
             bmp: Bitmap?, symbol: Int, label: String, isCurrent: Boolean, indent: Int, expandable: Boolean,
-            isExpanded: Boolean = false, onExpand: (() -> Unit)? = null, spokenLabel: String = label, sub: String? = null, onClick: () -> Unit,
+            isExpanded: Boolean = false, onExpand: (() -> Unit)? = null, spokenLabel: String = label, sub: String? = null,
+            face: dev.cleanroom.launcher.data.IconFace? = null, faceId: String = "", place: Int = 0, onClick: () -> Unit,
         ) {
             healed = false
             val th = ThemeManager.current
@@ -669,7 +676,8 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
             name.textAlignment = View.TEXT_ALIGNMENT_VIEW_START; subText.textAlignment = View.TEXT_ALIGNMENT_VIEW_START
             subText.text = sub; subText.visibility = if (sub == null) View.GONE else View.VISIBLE
             setPaddingRelative(dpi(12f) + indent, dpi(4f), dpi(8f), dpi(4f))
-            if (bmp != null) { icon.setImageBitmap(bmp); icon.clearColorFilter(); icon.setPadding(0, 0, 0, 0) }
+            if (face != null) { icon.showFace(face, sdpi(CompactRows.ICON_LARGE), faceId, place, sdpi(CompactRows.PICKER_ROW) - dpi(4f).toFloat()); icon.setPadding(0, 0, 0, 0) }
+            else if (bmp != null) { icon.setImageBitmap(bmp); icon.clearColorFilter(); icon.setPadding(0, 0, 0, 0) }
             else if (symbol != 0) { icon.setImageResource(symbol); icon.setColorFilter(th.colors.textPrimary); icon.setPadding(dpi(6f), dpi(6f), dpi(6f), dpi(6f)) }
             else { icon.setImageDrawable(null) }
             name.text = label

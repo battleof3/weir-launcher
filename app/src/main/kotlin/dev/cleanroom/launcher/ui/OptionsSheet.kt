@@ -78,10 +78,11 @@ object OptionsSheet {
         }
         val icon = ImageView(context).apply { layoutParams = LinearLayout.LayoutParams(sdpi(44f), sdpi(44f)) }
         val showIcon: () -> Unit = {
-            app.icons.cached(entry)?.let { icon.setImageBitmap(it) } ?: app.icons.load(entry) {
-                app.icons.cached(entry)?.let { b -> icon.setImageBitmap(b) }
+            app.icons.cached(entry)?.let { icon.showFace(it, context.sdpi(44f), entry.key.id) } ?: app.icons.load(entry) {
+                app.icons.cached(entry)?.let { b -> icon.showFace(b, context.sdpi(44f), entry.key.id) }
             }
         }
+        header.clipChildren = false; header.clipToPadding = false // a plate reaches a little beyond the icon's place
         showIcon()
         // Task 010 B1: a new icon style reaches the open sheet too.
         icon.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {

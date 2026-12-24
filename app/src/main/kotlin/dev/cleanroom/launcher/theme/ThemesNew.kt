@@ -128,6 +128,7 @@ object ThemeLooks {
             Effects(translucent = true, blurDp = 16f, elevationDp = 12f),
             Look(veilOnDark = k.veilOnDark, veilOnLight = k.veilOnLight, edge = 0x241D2330, edgeDp = 0.5f, label = inter(500),
                 clockTracking = -0.03f, dotMark = DotMark.ACCENT_DOT, haloDp = 6f, symbols = SymbolTone.SHADED),
+            PlateColors.light(PlateKind.DISC, p.iconColor),
         )
     }
 
@@ -158,6 +159,7 @@ object ThemeLooks {
             Effects(translucent = true, blurDp = 16f, elevationDp = 0f),
             Look(veilOnDark = k.veilOnDark, veilOnLight = k.veilOnLight, edge = 0x1AFFF4E6, edgeDp = 1f, label = inter(400),
                 previewTime = p.homeAccent, dotMark = DotMark.GLOW),
+            PlateColors.dark(PlateKind.DISC),
         )
     }
 
@@ -186,6 +188,7 @@ object ThemeLooks {
             Effects(translucent = false, blurDp = 0f, elevationDp = 0f),
             Look(cover = black, edge = edge, edgeDp = HAIRLINE, previewTime = p.homeAccent, dateUpper = true, dateTracking = 0.14f,
                 colonAccent = true, dotMark = DotMark.ACCENT_RING),
+            PlateColors.dark(PlateKind.OUTLINE).copy(discFill = 0xFF1C1C1C.toInt()),
         )
     }
 
@@ -246,6 +249,8 @@ object ThemeLooks {
             Look(veilOnDark = k.veilOnDark, veilOnLight = k.veilOnLight, edge = Contrast.withAlpha(k.text, 0x1A), edgeDp = 1f, label = dmSans(500),
                 previewTime = p.homeAccent, previewTimeBold = true, unreadRing = Contrast.withAlpha(k.veil, 0xFF), colonAccent = true,
                 haloDp = if (dark) 0f else 6f, symbols = if (dark) SymbolTone.ARTWORK else SymbolTone.SHADED),
+            if (dark) PlateColors.dark(PlateKind.DISC).copy(discFill = t(0.51f, 0.67f), discLine = t(0.52f, 0.12f))
+                else PlateColors.light(PlateKind.DISC, p.iconColor).copy(discFill = t(0.45f, 0.32f), discEdge = 0, discLine = t(0.50f, 0.95f)),
         )
     }
 
@@ -289,6 +294,8 @@ object ThemeLooks {
             Effects(translucent = false, blurDp = 0f, elevationDp = 0f),
             Look(cover = paper, coverDot = Contrast.withAlpha(ink, 0x2E), edge = ink, edgeDp = 2f, label = bold,
                 previewTime = ink, dateWeekdayBold = true, dateBar = true, symbols = if (dark) SymbolTone.LIGHT_INK else SymbolTone.INK),
+            (if (dark) PlateColors.dark(PlateKind.NOTE).copy(discFill = 0xFF26231D.toInt(), discEdge = 0x4DF3F0E7)
+                else PlateColors.light(PlateKind.NOTE, ink).copy(discFill = 0xFFF8F5EC.toInt(), discEdge = 0x4D1A1A1A)).copy(paperNotes = true),
         )
     }
 
@@ -325,7 +332,8 @@ object ThemeLooks {
         val p = assemble(k).copy(divider = edge)
         val dark = pureBlack(null)
         return Theme(Themes.PURE_BLACK_ID, false, p, dark.type, dark.shapes, dark.effects,
-            dark.look.copy(cover = white, edge = edge, previewTime = p.homeAccent, symbols = SymbolTone.SHADED))
+            dark.look.copy(cover = white, edge = edge, previewTime = p.homeAccent, symbols = SymbolTone.SHADED),
+            PlateColors.light(PlateKind.OUTLINE, text).copy(discFill = 0xFFECECEC.toInt(), discEdge = 0))
     }
 
     /** Glass's light variant: light see-through plates and sheets, a deep violet-black text with a soft light halo. */
@@ -346,7 +354,8 @@ object ThemeLooks {
         val dark = glass(null)
         return Theme(Themes.GLASS_ID, false, p, dark.type, dark.shapes, dark.effects,
             dark.look.copy(veilOnDark = k.veilOnDark, veilOnLight = k.veilOnLight, edge = 0x99FFFFFF.toInt(), homeMark = mark, haloDp = 6f, symbols = SymbolTone.SHADED,
-                plate = Plate(fill = PLATE_FILL_LIGHT, edge = 0x99FFFFFF.toInt(), highlight = 0xCCFFFFFF.toInt(), shadow = 0x331A1430, radiusDp = 18f, gapDp = 3f)))
+                plate = Plate(fill = PLATE_FILL_LIGHT, edge = 0x99FFFFFF.toInt(), highlight = 0xCCFFFFFF.toInt(), shadow = 0x331A1430, radiusDp = 18f, gapDp = 3f)),
+            PlateColors.light(PlateKind.FROSTED, text))
     }
 
     /** The light plate: the secondary text stays at 4.5:1 on it even straight over a black wallpaper. */
@@ -379,6 +388,7 @@ object ThemeLooks {
             Effects(translucent = true, blurDp = 24f, elevationDp = 6f),
             Look(veilOnDark = k.veilOnDark, veilOnLight = k.veilOnLight, edge = 0x40FFFFFF, edgeDp = 1f, label = inter(500), homeMark = mark, dotMark = DotMark.ACCENT_DOT,
                 plate = Plate(fill = PLATE_FILL, edge = 0x40FFFFFF, highlight = 0x2EFFFFFF, shadow = 0x59000000, radiusDp = 18f, gapDp = 3f)),
+            PlateColors.dark(PlateKind.FROSTED),
         )
     }
 

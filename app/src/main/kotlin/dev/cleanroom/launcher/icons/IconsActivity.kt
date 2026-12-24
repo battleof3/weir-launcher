@@ -342,35 +342,15 @@ class IconsActivity : ComponentActivity() {
             section(content, key, line) { views.panelBox().apply { addView(views.panelButtons(*appButtons(p.pkg))) } }
         }
         if (installed.isEmpty()) content.addView(note(getString(R.string.icons_none_installed)))
-        if (packs.hardToSee()) packs.clearNotice(IconNotice.Kind.HARD_TO_SEE) // seen here: no message later
-        if (packs.hardToSee()) content.addView(hardNote(chosen, installed.map { it.pkg }.toSet()))
+        // 015 C1: what is done when the pack's own lines would not read, in one line.
+        when (val l = packs.lines()) {
+            is IconPackManager.Lines.Sibling -> content.addView(note(getString(R.string.icons_lines_sibling, l.label)))
+            IconPackManager.Lines.Tinted -> content.addView(note(getString(R.string.icons_lines_tinted)))
+            IconPackManager.Lines.AsDrawn -> Unit
+        }
     }
 
     private fun listingVersion(): String = (installer?.listing?.value as? ListingState.Ready)?.listing?.version ?: ""
-
-    /** B4: the note with its ways out, each one tap. */
-    private fun hardNote(pkg: String, installed: Set<String>): View {
-        val box = card()
-        box.addView(text(t.type.rowSp, t.colors.textPrimary, getString(R.string.icons_hard_title)).apply { ViewCompat.setAccessibilityHeading(this, true) })
-        val label = IconPacks.label(this, pkg)
-        val tone = packs.profile?.tone
-        box.addView(text(t.type.secondarySp, t.colors.textSecondary,
-            getString(if (tone == Tone.LIGHT) R.string.icons_hard_light else R.string.icons_hard_dark, label)), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8f) })
-        val dark = ThemeManager.current.dark
-        for (v in Families.switchTargets(pkg, dark, installed)) {
-            box.addView(button(getString(R.string.icons_hard_switch, getString(v.nameRes))) { packs.choose(v.pkg) }, wrap())
-        }
-        val fam = Families.familyOf(pkg)
-        val ins = installer
-        if (fam != null && ins != null) {
-            val best = Families.marked(fam, dark)
-            if (best != null && best.pkg !in installed && ins.variants().any { it.pkg == best.pkg }) {
-                box.addView(button(getString(R.string.icons_hard_get, getString(best.nameRes))) { startFlow(best) }, wrap())
-            }
-        }
-        box.addView(button(getString(R.string.icons_hard_match)) { packs.setMatchTheme(true) }, wrap())
-        return box
-    }
 
     private fun renderGet() {
         val ins = installer
@@ -744,7 +724,6 @@ class IconsActivity : ComponentActivity() {
 object IconNoticeText {
     fun of(c: Context, n: IconNotice): String = when (n.kind) {
         IconNotice.Kind.PACK_LOST -> c.getString(R.string.icons_notice_lost, n.label)
-        IconNotice.Kind.HARD_TO_SEE -> c.getString(R.string.icons_notice_hard, n.label)
         IconNotice.Kind.UPDATE -> c.getString(R.string.icons_notice_update, n.label)
     }
 }

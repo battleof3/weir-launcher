@@ -56,6 +56,7 @@ class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayo
 
         override fun onBindViewHolder(h: RowHolder, i: Int) {
             val e = items[i]
+            h.row.place = i
             h.row.bind(e, null, null, icons, showHandle = true)
             h.row.setBackgroundColor(Color.TRANSPARENT)
             if (e.key == highlight) {
@@ -98,6 +99,7 @@ class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayo
         list.layoutManager = LinearLayoutManager(context)
         list.adapter = adapter
         list.clipToPadding = true
+        list.addOnLayoutChangeListener(PlaceKeeper(list))
         list.itemAnimator = PreviewItemAnimator(slide = true) // task 004 D2: rows settle into place when moved
         list.layoutParams = LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
         touch = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0) {
@@ -112,11 +114,14 @@ class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayo
             override fun onSelectedChanged(h: RecyclerView.ViewHolder?, actionState: Int) {
                 super.onSelectedChanged(h, actionState)
                 // The dragged row gets an opaque background so it does not blend with the row it passes over.
+                // Its note keeps its tilt and color until it is dropped (task 015 D1).
+                if (actionState == ItemTouchHelper.ACTION_STATE_DRAG) (h as? RowHolder)?.row?.holdPlace = true
                 if (actionState == ItemTouchHelper.ACTION_STATE_DRAG) h?.itemView?.setBackgroundColor(ThemeManager.current.colors.field)
             }
             override fun clearView(rv: RecyclerView, h: RecyclerView.ViewHolder) {
                 super.clearView(rv, h)
                 h.itemView.setBackgroundColor(Color.TRANSPARENT)
+                (h as? RowHolder)?.row?.let { r -> r.holdPlace = false; h.bindingAdapterPosition.takeIf { it >= 0 }?.let { r.place = it } }
                 onOrder(items.map { it.key }) // each drop is saved immediately
             }
         })

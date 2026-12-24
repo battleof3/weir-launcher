@@ -75,7 +75,9 @@ object Identity {
 object NetGate {
     @Volatile var weatherOn = false
     @Volatile var placeSearchOpen = false
-    fun allows(p: Http.Purpose) = when (p) {
+    /** Debug builds: a weather place can be set for day and night without any request (014 G). */
+    @Volatile var debugOff = false
+    fun allows(p: Http.Purpose) = !(BuildConfig.DEBUG && debugOff) && when (p) {
         Http.Purpose.FORECAST -> weatherOn
         Http.Purpose.PLACE_SEARCH -> placeSearchOpen || weatherOn
     }

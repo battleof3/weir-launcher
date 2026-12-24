@@ -67,13 +67,14 @@ class LauncherApp : Application() {
         icons = IconLoader(repo, scope, (resources.displayMetrics.density * 48).toInt())
         repo.iconSizePx = icons.sizePx
         iconPacks = dev.cleanroom.launcher.icons.IconPackManager(this, scope)
-        repo.iconStyleKey = { k -> icons.awaitFirstKey(); iconPacks.source.entryKey(k) }
+        repo.iconStyleKey = { k, bare -> icons.awaitFirstKey(); iconPacks.source.entryKey(k, bare) }
         repo.styledIcon = iconPacks.source::render
         repo.uncoveredKnown = iconPacks.source::known
-        iconPacks.onFirstKey = { icons.setFirstKey(it) }
+        icons.ownIcon = { res, size -> getDrawable(res)?.let { iconPacks.source.own(it, dev.cleanroom.launcher.icons.CategoryIcons.EXTENT, iconPacks.source.style, size) } }
+        iconPacks.onFirstKey = { icons.setFirstKey(it.fullKey, it.plate) }
         iconPacks.onStyle = { st ->
             val first = icons.styleKey == null // process start: nothing has been drawn in another style
-            icons.restyle(st.fullKey) { iconPacks.styleApplied(); if (!first) { dotResolver.invalidate("*"); onDotPackageTouched?.invoke("*") } }
+            icons.restyle(st.fullKey, st.plate) { iconPacks.styleApplied(); if (!first) { dotResolver.invalidate("*"); onDotPackageTouched?.invoke("*") } }
         }
         iconPacks.start()
         dev.cleanroom.launcher.icons.IconDebug.init(this)

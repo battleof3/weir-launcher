@@ -40,12 +40,50 @@ class IconPackRulesTest {
         assertTrue(Families.suits(arc[3], true)); assertTrue(Families.suits(arc[3], false))
     }
 
-    @Test fun hardToSeeFollowsB4() {
-        assertTrue(Families.hardToSee(Tone.LIGHT, themeDark = false))
-        assertFalse(Families.hardToSee(Tone.LIGHT, themeDark = true))
-        assertTrue(Families.hardToSee(Tone.DARK, themeDark = true))
-        assertFalse(Families.hardToSee(Tone.FOLLOWS_NIGHT, themeDark = true))
-        assertFalse(Families.hardToSee(Tone.MULTI, themeDark = false))
+    private fun plate(light: Boolean, vararg grounds: Int) = IconStyle.SYSTEM.plate.copy(light = light, line = if (light) -1 else 0xFF1D2330.toInt(), grounds = grounds.toList())
+    private val white = PickSource("t.light", "1", true, Tone.LIGHT)
+    private val black = PickSource("t.dark", "2", true, Tone.DARK)
+    private val night = PickSource("t.daynight", "3", true, Tone.FOLLOWS_NIGHT)
+
+    /** 015 C1: the variant with the right lines; of two the one that contrasts better, then the first; nothing where the lines are right. */
+    @Test fun siblingsAreTakenOnlyWhereTheLinesAreWrong() {
+        val src = white.copy(siblings = listOf(black, night))
+        fun s(light: Boolean, match: Boolean = false) = IconStyle("t.light", "1", match = match, plate = plate(light), surface = if (light) 0xFF000000.toInt() else -1)
+        assertEquals(null, s(true).sibling(src))
+        assertEquals(black, s(false).sibling(src))
+        assertEquals(null, s(false, match = true).sibling(src))
+        assertEquals(null, s(false).sibling(white))
+        assertEquals(night, s(false).sibling(white.copy(siblings = listOf(night))))
+        val gray = black.copy(art = PackArt(0.9f, 0xFF555555.toInt(), 0xFF555555.toInt())); val darker = night.copy(art = PackArt(0.9f, 0xFF000000.toInt(), -1))
+        assertEquals(darker, s(false).sibling(white.copy(siblings = listOf(gray, darker))))
+        assertEquals(night, s(true).sibling(black.copy(siblings = listOf(night))))
+        assertEquals(null, s(true).sibling(night))
+        assertEquals(null, s(false).sibling(PickSource("t.you", "4", false, Tone.MULTI, listOf(black))))
+    }
+
+    @Test fun aNoteMarksTheKeysOfSystemIconsToo() {
+        val note = IconStyle.SYSTEM.copy(plate = dev.cleanroom.launcher.theme.Plates.of(dev.cleanroom.launcher.theme.Themes.PAPER.resolve(false, null, null), "", "", "", false, 0))
+        assertEquals(IconStyle.NOTE, note.fullKey)
+        assertEquals("", note.bare.copy(plate = IconStyle.SYSTEM.plate).fullKey)
+        // Another note color leaves the icons as they are: only what is under them changes.
+        val yellow = note.copy(plate = dev.cleanroom.launcher.theme.Plates.of(dev.cleanroom.launcher.theme.Themes.PAPER.resolve(false, null, null), "", "circle", "yellow", false, 0))
+        assertEquals(note.fullKey, yellow.fullKey)
+        assertNotEquals(note.plate, yellow.plate)
+    }
+
+    @Test fun lineColorsAreJudged() {
+        val clear = 0; val w = -1; val r = 0xFFC03030.toInt()
+        assertTrue(LineArt.single(intArrayOf(clear, w, w, w, 0x40FFFFFF)))
+        assertFalse(LineArt.single(intArrayOf(clear, w, w, r, r)))
+        assertTrue(LineArt.hued(LineArt.color(intArrayOf(r, r, clear))))
+        assertFalse(LineArt.hued(0xFF8A8A8A.toInt())); assertFalse(LineArt.hued(LineArt.color(intArrayOf(w, clear))))
+    }
+
+    /** Answer 013: only the old default is converted. */
+    @Test fun theOldDefaultBecomesTheCategoryIcon() {
+        assertEquals(Uncovered.CATEGORY, IconSettingsStore.convert(null)); assertEquals(Uncovered.CATEGORY, IconSettingsStore.convert("own"))
+        assertEquals(Uncovered.MONO, IconSettingsStore.convert("mono")); assertEquals(Uncovered.GRAY, IconSettingsStore.convert("gray"))
+        assertEquals(Uncovered.CATEGORY, IconSettings().uncovered)
     }
 
     @Test fun styleKeysChangeWithEveryInput() {
@@ -55,7 +93,7 @@ class IconPackRulesTest {
         val a = IconStyle("x", "1.1", p, dark = true, uncovered = Uncovered.OWN, day = 20261206)
         assertNotEquals(a.fullKey, a.copy(dark = false).fullKey)
         assertNotEquals(a.fullKey, a.copy(version = "2.1").fullKey)
-        assertNotEquals(a.fullKey, a.copy(tint = 0x11223344).fullKey)
+        assertNotEquals(a.fullKey, a.copy(match = true).fullKey)
         assertNotEquals(a.fullKey, a.copy(uncovered = Uncovered.GRAY).fullKey)
         assertNotEquals(a.fullKey, a.copy(day = 20261207).fullKey)
         assertEquals(a.baseKey, a.copy(day = 20261207).baseKey)

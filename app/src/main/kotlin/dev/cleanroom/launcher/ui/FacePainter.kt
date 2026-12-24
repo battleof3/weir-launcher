@@ -1,0 +1,97 @@
+package dev.cleanroom.launcher.ui
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.RectF
+import android.graphics.drawable.Drawable
+import android.util.LruCache
+import android.view.ViewGroup
+import android.widget.ImageView
+import dev.cleanroom.launcher.data.IconFace
+import dev.cleanroom.launcher.theme.IconPlate
+import dev.cleanroom.launcher.theme.NoteLook
+import dev.cleanroom.launcher.theme.PlateKind
+import dev.cleanroom.launcher.theme.PlatePainter
+import dev.cleanroom.launcher.theme.PlateShape
+import dev.cleanroom.launcher.theme.Plates
+import kotlin.math.min
+
+/**
+ * Task 015: puts an icon on screen at the size its plate asks for. A sticky note is drawn here and not with the icon, because its
+ * tilt and color belong to the row (D1's rule for which row), not to the app. Main thread.
+ */
+object FacePainter {
+    private val rect = RectF()
+    private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private const val TAKE = 1.6f // the box around a note that its shadows and tilt stay within
+
+    /** The few notes in use: a color, a shape and a size each. */
+    private val notes = LruCache<String, Bitmap>(24)
+    private fun note(look: NoteLook, i: Int, shape: PlateShape, side: Int): Bitmap {
+        val k = "${look.key}/$i/${shape.id}/$side"
+        return notes.get(k) ?: PlatePainter.note(look, look.colors[i], shape, side).also { notes.put(k, it) }
+    }
+
+    /** A3: the side of the plate (or of a full-color icon beside plates) where an icon of [icon] pixels was, at most [max]. */
+    fun side(p: IconPlate, icon: Float, max: Float): Float = if (p.kind == PlateKind.NONE) icon else min(icon * Plates.GROW, max)
+
+    /** A note's shadow reaches a little beyond its row: the list doesn't cut it off (A3). Without notes lists draw as before. */
+    fun clip(list: ViewGroup, p: IconPlate) { val cut = p.note == null; if (list.clipChildren != cut) list.clipChildren = cut }
+
+    /**
+     * Draws [f] centered at [cx], [cy], where an icon [icon] pixels wide belongs. [place] and [id]: the entry's place and identity,
+     * for the tilt and the color of a note.
+     */
+    fun draw(c: Canvas, f: IconFace, cx: Float, cy: Float, icon: Float, max: Float, place: Int, id: String, alpha: Int) {
+        val w = side(f.plate, icon, max)
+        rect.set(cx - w / 2f, cy - w / 2f, cx + w / 2f, cy + w / 2f)
+        val look = f.plate.note
+        if (look == null) { paint.alpha = alpha; c.drawBitmap(f.bmp, null, rect, paint); return }
+        paint.alpha = 255
+        val n = note(look, look.color(place, id), f.plate.shape, w.toInt().coerceAtLeast(1))
+        val r = w * TAKE / 2f
+        // A paused app's note fades as one with its icon.
+        val s = if (alpha < 255) c.saveLayerAlpha(cx - r, cy - r, cx + r, cy + r, alpha) else c.save()
+        c.rotate(Plates.tilt(place), cx, cy)
+        c.drawBitmap(n, cx - n.width / 2f, cy - n.height / 2f, paint)
+        c.drawBitmap(f.bmp, null, rect, paint)
+        if (f.badge != null) { c.rotate(-Plates.tilt(place), cx, cy); c.drawBitmap(f.badge, null, rect, paint) }
+        c.restoreToCount(s)
+    }
+}
+
+/**
+ * An icon for an [ImageView]: [icon] pixels wide as before, drawn beyond its bounds by a plate, so the view's parents must not clip
+ * it. [max]: the most a plate may take.
+ */
+class FaceDrawable(private val face: IconFace, private val icon: Int, private val max: Float, private val place: Int, private val id: String) : Drawable() {
+    private var a = 255
+    override fun getIntrinsicWidth() = icon
+    override fun getIntrinsicHeight() = icon
+    override fun draw(c: Canvas) = FacePainter.draw(c, face, bounds.exactCenterX(), bounds.exactCenterY(), bounds.width().toFloat(), max, place, id, a)
+    override fun setAlpha(alpha: Int) { a = alpha; invalidateSelf() }
+    override fun setColorFilter(cf: ColorFilter?) = Unit
+    @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
+/** Shows [f] in this view; [place] 0 is also a single icon's (D1: the first tilt, the first color). */
+fun ImageView.showFace(f: IconFace, icon: Int, id: String, place: Int = 0, max: Float = Float.MAX_VALUE) {
+    clearColorFilter()
+    if (f.plate.kind == PlateKind.NONE) setImageBitmap(f.bmp) else setImageDrawable(FaceDrawable(f, icon, max, place, id))
+}
+
+/** An app row's place in its list: which tilt and patterned color its note has. It follows inserted, removed and moved rows. */
+class PlaceKeeper(private val rv: androidx.recyclerview.widget.RecyclerView, private val placeAt: (Int) -> Int = { it }) : android.view.View.OnLayoutChangeListener {
+    private val icons = (rv.context.applicationContext as dev.cleanroom.launcher.LauncherApp).icons
+    override fun onLayoutChange(v: android.view.View?, l: Int, t: Int, r: Int, b: Int, ol: Int, ot: Int, or: Int, ob: Int) {
+        FacePainter.clip(rv, icons.plate)
+        for (i in 0 until rv.childCount) {
+            val row = rv.getChildAt(i) as? AppRowView ?: continue
+            val p = rv.getChildAdapterPosition(row)
+            if (p >= 0) row.place = placeAt(p)
+        }
+    }
+}

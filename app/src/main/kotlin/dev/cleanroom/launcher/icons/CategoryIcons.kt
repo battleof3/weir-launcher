@@ -7,6 +7,8 @@ import dev.cleanroom.launcher.R
 object CategoryIcons {
     /** [ApplicationInfo.CATEGORY_ACCESSIBILITY], known to the platform from Android 12 on. */
     const val ACCESSIBILITY = 8
+    /** How much of its box the drawings take (015 A3). */
+    const val EXTENT = 0.84f
 
     fun drawable(category: Int): Int = when (category) {
         ApplicationInfo.CATEGORY_GAME -> R.drawable.ic_appcat_game

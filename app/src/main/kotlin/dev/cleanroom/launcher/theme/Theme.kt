@@ -24,6 +24,8 @@ data class Theme(
     val effects: Effects,
     /** Task 008: the extra values the six themes use (covering the wallpaper, plates, edges, clock details). Default: none. */
     val look: Look = Look(),
+    /** Task 015 A5: the values of every kind of icon plate, and which one is the theme's own. */
+    val plates: PlateColors = PlateColors.standard(dark, colors.iconColor),
 )
 
 /** Colours. Names say where a colour is used; docs/THEMES.md lists each one with the surfaces that read it. */

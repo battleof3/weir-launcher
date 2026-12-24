@@ -60,11 +60,12 @@ object DebugKnobs {
         base = p.getString("base", "") ?: ""
         refreshMs = p.getLong("refresh_ms", 0); freshMs = p.getLong("fresh_ms", 0); hideMs = p.getLong("hide_ms", 0); manualMs = p.getLong("manual_ms", 0); mediaGraceMs = p.getLong("media_grace_ms", 0)
         dev.cleanroom.launcher.ui.clock.StepSource.fake = p.getLong("steps_fake", -1L)
+        NetGate.debugOff = p.getBoolean("net_off", false) // set by the DEBUG_LOOK command's weather place
         Http.onRequest = { purpose, url -> Log.i("WeirNet", "request $purpose $url") }
         val r = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, i: Intent) {
                 // Task 007 test aid: `--es theme default|test` changes the theme setting as the settings screen does (live switching checks).
-                i.getStringExtra("theme")?.let { id -> (c.applicationContext as dev.cleanroom.launcher.LauncherApp).settings.update { it.copy(themeId = id) } }
+                i.getStringExtra("theme")?.let { id -> (c.applicationContext as dev.cleanroom.launcher.LauncherApp).settings.update { dev.cleanroom.launcher.theme.Variants.choose(it, id, true) } }
                 // Task 012 test aid: `--es wallpapers 390x844` renders the matching wallpapers into files/wallpapers.
                 i.getStringExtra("wallpapers")?.let { dev.cleanroom.launcher.theme.WallpaperDump.run(c, it) }
                 // Task 008 test aid: `--el steps_fake N` stands in a step counter reading (the emulator image has no step sensor); -1 = the sensor.

@@ -531,7 +531,7 @@ class AppRepository(
     private fun sweepIcons(sizePx: Int, stamps: Map<EntryKey, String>) {
         val files = iconDir.listFiles() ?: return
         val keep = HashSet<String>()
-        for ((k, st) in stamps) keep.add(iconFile(k, st + iconStyleKey(k), sizePx).name)
+        for ((k, st) in stamps) keep.add(iconFile(k, st + iconStyleKey(k, false), sizePx).name)
         for (f in files) if (f.name !in keep) f.delete()
     }
 
@@ -541,25 +541,29 @@ class AppRepository(
      * Task 010: the key of the icon style for one component ("" with System icons, so the cache files keep their names) and
      * the styled icon (pack icon or the uncovered-apps treatment; null = the system icon). Set by LauncherApp.
      */
-    @Volatile var iconStyleKey: (EntryKey) -> String = { "" }
+    @Volatile var iconStyleKey: (EntryKey, Boolean) -> String = { _, _ -> "" }
     /** Whether the chosen pack's rows for a component have been read (a system icon may then be saved as that pack's look of the app). */
     @Volatile var uncoveredKnown: (String) -> Boolean = { true }
-    @Volatile var styledIcon: ((AppEntry, LauncherActivityInfo?, UserHandle?, Int) -> dev.cleanroom.launcher.icons.PackIconSource.Styled?)? = null
+    @Volatile var styledIcon: ((AppEntry, LauncherActivityInfo?, UserHandle?, Int, Boolean) -> dev.cleanroom.launcher.icons.PackIconSource.Styled?)? = null
 
     /**
      * Badged icon (work badge for work entries) drawn into a bitmap, in the current icon style unless [styled] is false (the
-     * system's own icon, for the dot button's gesture previews). Call off the main thread.
+     * system's own icon, for the dot button's gesture previews). [bare]: without a plate (task 015 A2, the dot button's icon). An
+     * icon for a sticky note is smaller and has no badge: [workBadge] is drawn upright on top. Call off the main thread.
      */
-    fun loadIcon(e: AppEntry, sizePx: Int, styled: Boolean = true): Bitmap? {
-        val sk = if (styled) iconStyleKey(e.key) else ""
+    fun loadIcon(e: AppEntry, sizePx: Int, styled: Boolean = true, bare: Boolean = false): Bitmap? {
+        val sk = if (styled) iconStyleKey(e.key, bare) else ""
+        val note = sk.endsWith(dev.cleanroom.launcher.icons.IconStyle.NOTE)
         // The system's icon of a work app, remembered for a paused profile (in every icon style: pack icons are drawn anew).
         val file = if (e.isWork) java.io.File(java.io.File(context.cacheDir, "work-icons"), e.key.id.replace('/', '_') + ".png") else null
+        // The same without the badge, which a sticky note needs apart.
+        val plain = file?.let { java.io.File(it.path.removeSuffix(".png") + "~plain.png") }
         val info = infos[e.key]
         val stamp = stampByKey[e.key]
         val cf = if (info != null && stamp != null) iconFile(e.key, stamp + sk, sizePx) else null
         if (cf != null && cf.exists()) IconFiles.read(cf)?.let { return it }
         if (sk.isNotEmpty()) {
-            val drawn = try { styledIcon?.invoke(e, info, if (e.isWork) userFor(e.key.serial) else null, sizePx) } catch (ex: Exception) { null }
+            val drawn = try { styledIcon?.invoke(e, info, if (e.isWork) userFor(e.key.serial) else null, sizePx, bare) } catch (ex: Exception) { null }
             if (drawn != null) {
                 // Saved under the style it was really drawn in, which may have changed since [sk] was read.
                 val target = if (stamp != null && info != null && drawn.key != null) iconFile(e.key, stamp + drawn.key, sizePx) else null
@@ -569,15 +573,38 @@ class AppRepository(
         }
         val d = info?.getBadgedIcon(0)
         if (d == null) { // paused profile: use the icon remembered from an earlier run
-            return file?.takeIf { it.exists() }?.let { IconFiles.read(it) }
+            val kept = (if (note) plain?.takeIf { it.exists() } ?: file else file)?.takeIf { it.exists() }?.let { IconFiles.read(it) } ?: return null
+            return if (note) onNote(android.graphics.drawable.BitmapDrawable(context.resources, kept), sizePx) else kept
         }
         val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         d.setBounds(0, 0, sizePx, sizePx)
         d.draw(Canvas(bmp))
+        if (file != null && plain != null) {
+            IconFiles.write(file, bmp)
+            info.getIcon(0)?.let { i -> val b = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888); i.setBounds(0, 0, sizePx, sizePx); i.draw(Canvas(b)); IconFiles.write(plain, b) }
+        }
+        val shown = if (note) onNote(info.getIcon(0) ?: d, sizePx) else bmp
         // Under a pack's key only while that is still the style and the pack's rows are known (else a covered app could stay uncovered).
-        val save = cf?.takeIf { sk.isEmpty() || (sk == iconStyleKey(e.key) && uncoveredKnown(e.key.component)) }
-        for (f in listOfNotNull(file, save)) IconFiles.write(f, bmp)
-        return bmp
+        val save = cf?.takeIf { sk.isEmpty() || (sk == iconStyleKey(e.key, bare) && uncoveredKnown(e.key.component)) }
+        if (save != null) IconFiles.write(save, shown)
+        return shown
+    }
+
+    /** Task 015 A1: a full-color icon at its size on a note. */
+    fun onNote(d: android.graphics.drawable.Drawable, sizePx: Int): Bitmap {
+        val b = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val w = Math.round(sizePx * dev.cleanroom.launcher.theme.Plates.FULL_ON_NOTE); val off = (sizePx - w) / 2
+        d.setBounds(off, off, off + w, off + w); d.draw(Canvas(b))
+        return b
+    }
+
+    private val badges = java.util.concurrent.ConcurrentHashMap<Long, Bitmap>()
+    /** The system's work badge alone, as it sits on an icon of [sizePx]. */
+    fun workBadge(serial: Long, sizePx: Int): Bitmap? = badges[serial] ?: userFor(serial)?.let { u ->
+        val empty = android.graphics.drawable.BitmapDrawable(context.resources, Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888))
+        val b = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        try { context.packageManager.getUserBadgedIcon(empty, u).apply { setBounds(0, 0, sizePx, sizePx); draw(Canvas(b)) } } catch (e: Exception) { return null }
+        b.also { badges[serial] = it }
     }
 
     private companion object {

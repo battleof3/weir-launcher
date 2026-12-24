@@ -21,25 +21,30 @@ import android.os.Looper
 import android.os.UserHandle
 import dev.cleanroom.launcher.model.AppEntry
 import dev.cleanroom.launcher.model.EntryKey
+import dev.cleanroom.launcher.theme.Contrast
+import dev.cleanroom.launcher.theme.IconPlate
+import dev.cleanroom.launcher.theme.Legibility
+import dev.cleanroom.launcher.theme.PlateKind
+import dev.cleanroom.launcher.theme.PlatePainter
+import dev.cleanroom.launcher.theme.Plates
+import dev.cleanroom.launcher.theme.Themes
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Everything that decides how icons look while a pack is chosen (task 010 B and C), fixed for one moment: a new [IconStyle]
- * is made whenever any input changes, and its keys name every cached copy of an icon (E3: nothing stays in an old state).
- * With System icons chosen [pack] is null and both keys are empty, so icons and their cache files are exactly as before.
+ * Everything that decides how icons look (tasks 010 B and C, 015), fixed for one moment: a new [IconStyle] is made whenever any
+ * input changes, and its keys name every cached copy of an icon (E3: nothing stays in an old state). With System icons chosen
+ * [pack] is null and both keys are empty (or [NOTE], as a note needs the icon smaller and its work badge apart).
  */
 data class IconStyle(
     val pack: String?,
     val version: String = "",
     val profile: PackProfile? = null,
-    /** C2: the theme's dark value; the pack's resources are loaded with this night flag. */
+    /** C2: the theme's dark value; the resources of full-color icons are loaded with this night flag (line icons: [IconPlate.light]). */
     val dark: Boolean = true,
-    /** B2: the theme's icon color when "match the theme" applies (single-color pack), else null. */
-    val tint: Int? = null,
-    val uncovered: Uncovered = Uncovered.OWN,
-    /** C4: the theme's icon color (monochrome layers of uncovered apps). */
-    val iconColor: Int = 0,
-    /** C4/11 §B7: the theme's shadow under text over the wallpaper; tinted icons keep it. */
+    /** B2: "match the theme" applies (single-color pack): lines are drawn in the plate's line color. */
+    val match: Boolean = false,
+    val uncovered: Uncovered = Uncovered.CATEGORY,
+    /** C4/11 §B7: the theme's shadow under text over the wallpaper; tinted icons keep it where no plate is under them. */
     val shadow: Int = 0,
     /** C3: the system palette (Android 12 and later), so icons drawn from it are drawn again when it changes. */
     val palette: String = "",
@@ -47,29 +52,69 @@ data class IconStyle(
     val day: Int = 0,
     /** Task 013 A3: the icons chosen for single apps. */
     val picked: PickSet = PickSet.NONE,
+    /** Task 015: the plate in use, and the one without a plate for the dot button (A2). */
+    val plate: IconPlate = SYSTEM_PLATE,
+    val barePlate: IconPlate = plate,
+    /** The chosen pack with its installed siblings (015 C1). */
+    val source: PickSource? = null,
+    /** The theme's surface color: what siblings are compared on when no plate is in use. */
+    val surface: Int = 0,
 ) {
-    val baseKey: String = if (pack == null) "" else buildString {
-        append("|p=").append(pack).append('@').append(version).append(";d=").append(dark)
-        if (tint != null) append(";t=").append(Integer.toHexString(tint)).append(";s=").append(Integer.toHexString(shadow))
+    /** Lines of the launcher's own choice, and of packs that match the theme. */
+    val tint: Int? get() = if (match) plate.line else null
+    private val end = if (plate.kind == PlateKind.NOTE) NOTE else ""
+    /** Everything about the look of a pack's icon but the pack. */
+    private val look: String = ";d=$dark;l=${plate.artKey};s=${Integer.toHexString(shadow)}" + (if (match) ";match" else "")
+
+    private val packKey: String = if (pack == null) "" else buildString {
+        append("|p=").append(pack).append('@').append(version).append(look)
+        source?.let { sibling(it) }?.let { append(";sib=").append(it.pkg).append('@').append(it.stamp) }
         append(";u=").append(uncovered.id)
-        if (uncovered == Uncovered.MONO || uncovered == Uncovered.CATEGORY) append(";m=").append(Integer.toHexString(iconColor))
-        if (uncovered == Uncovered.CATEGORY && tint == null) append(";s=").append(Integer.toHexString(shadow))
         if (profile?.adaptive == true || uncovered == Uncovered.MONO) append(";pal=").append(palette)
     }
+    val baseKey: String = packKey + end
     /** Changes with the date only when the pack has calendar icons. */
-    val fullKey: String = (if (pack != null && profile?.hasCalendar == true) "$baseKey;day=$day" else baseKey) +
-        (if (picked.picks.isEmpty()) "" else "|c=" + picked.key + pickLook + (if (picked.calendar) ";day=$day" else ""))
+    val fullKey: String = (if (pack != null && profile?.hasCalendar == true) "$packKey;day=$day" else packKey) +
+        (if (picked.picks.isEmpty()) "" else "|c=" + picked.key + look + ";pal=" + palette + (if (picked.calendar) ";day=$day" else "")) + end
 
-    /** Everything about the theme a chosen icon's look depends on. */
-    private val pickLook: String get() = ";d=$dark" + (if (tint != null) ";t=" + Integer.toHexString(tint) + ";s=" + Integer.toHexString(shadow) else "") + ";pal=" + palette
+    /** The key of one entry's icon: with the date for apps that have calendar icons ([calendar]), and its chosen icon. */
+    fun entryKey(key: EntryKey, calendar: Boolean): String {
+        val p = pickFor(key)
+        if (p != null && p.own) return end
+        return (if (calendar) "$packKey;day=$day" else packKey) + (if (p != null) pickKey(p) else "") + end
+    }
 
     /** The chosen icon in effect for an entry: null when there is none, or its pack is not there now. */
     fun pickFor(key: EntryKey): IconPick? = picked.picks[key.id]?.takeIf { it.own || it.pkg in picked.sources }
 
-    /** Added to an entry's own key for its chosen icon. */
-    fun pickKey(p: IconPick): String = "|c=" + p.pkg + '@' + picked.sources[p.pkg]?.stamp + '#' + p.name + pickLook + (if (p.calendar) ";day=$day" else "")
+    private fun pickKey(p: IconPick): String {
+        val src = picked.sources[p.pkg]
+        return "|c=" + p.pkg + '@' + src?.stamp + '#' + p.name + look + (src?.let { sibling(it) }?.let { ";sib=" + it.pkg + '@' + it.stamp } ?: "") +
+            ";pal=" + palette + (if (p.calendar) ";day=$day" else "")
+    }
 
-    companion object { val SYSTEM = IconStyle(null) }
+    /**
+     * 015 C1: the variant [src]'s icons are taken from because its own lines are the wrong ones for the plate; null when they are
+     * right, when the lines get the theme's color anyway, or when no such variant is installed (they are tinted then).
+     */
+    fun sibling(src: PickSource): PickSource? {
+        if ((match && src.singleColor) || !src.singleColor || Families.suits(src.tone, plate.light)) return null
+        val c = src.siblings.filter { Families.suits(it.tone, plate.light) }
+        if (c.size < 2) return c.firstOrNull()
+        val grounds = plate.grounds.ifEmpty { listOf(surface) }
+        // Equal ones: the first in the family table.
+        return c.maxByOrNull { v -> val l = v.lines(plate.light); grounds.minOf { Contrast.ratio(l, it) } }
+    }
+
+    /** This style on the dot button, a surface of its own: no plate. */
+    val bare: IconStyle by lazy(LazyThreadSafetyMode.PUBLICATION) { if (plate == barePlate) this else copy(plate = barePlate) }
+
+    companion object {
+        /** Marks the keys of icons drawn for a sticky note: smaller, and without the work badge, which is drawn upright on top. */
+        const val NOTE = "|note"
+        private val SYSTEM_PLATE: IconPlate = Plates.none(Themes.defaultResolved)
+        val SYSTEM = IconStyle(null)
+    }
 }
 
 /**
@@ -95,21 +140,13 @@ class PackIconSource(private val context: Context, private val components: () ->
      * Key of one entry's cached bitmap file: the style's base key, plus the date for apps that have calendar icons, plus its chosen
      * icon; "" is the system's icon, also when that was chosen for the entry.
      */
-    fun entryKey(key: EntryKey): String = entryKey(key, style)
+    fun entryKey(key: EntryKey, bare: Boolean = false): String = entryKey(key, if (bare) style.bare else style)
 
-    private fun entryKey(key: EntryKey, s: IconStyle): String {
-        val p = s.pickFor(key) ?: return entryKey(key.component, s)
-        return if (p.own) "" else entryKey(key.component, s) + s.pickKey(p)
-    }
+    private fun entryKey(key: EntryKey, s: IconStyle): String =
+        s.entryKey(key, s.pack != null && table.rows[key.component]?.any { it.first == AppFilter.CALENDAR } == true)
 
     /** Whether the current pack's rows for [component] have been read. */
     fun known(component: String): Boolean = style.pack == null || table.rows.containsKey(component)
-
-    private fun entryKey(component: String, s: IconStyle): String {
-        if (s.pack == null) return ""
-        val r = table.rows[component]
-        return if (r != null && r.any { it.first == AppFilter.CALENDAR }) s.baseKey + ";day=" + s.day else s.baseKey
-    }
 
     /** The index rows of [component] (empty: none; null: not known now, the pack is changing or unreadable); unknown components (of every installed app at once) are looked up in one pass. */
     private fun rowsFor(s: IconStyle, component: String): List<Pair<Byte, String>>? {
@@ -130,16 +167,18 @@ class PackIconSource(private val context: Context, private val components: () ->
     }
 
     // ---- the pack's resources, kept while icons are being drawn (E1)
-    private class Loaded(val version: String, val dark: Boolean, val palette: String, val res: Resources)
+    private class Loaded(val version: String, val palette: String, val res: Resources)
     private val loaded = ConcurrentHashMap<String, Loaded>()
     private val main = Handler(Looper.getMainLooper())
     private val release = Runnable { loaded.clear() }
 
-    private fun res(pkg: String, version: String, s: IconStyle): Resources? {
+    /** [pkg]'s resources with the night flag [night] (010 C2, 015 C1). */
+    private fun res(pkg: String, version: String, s: IconStyle, night: Boolean): Resources? {
         main.removeCallbacks(release)
         main.postDelayed(release, KEEP_MS)
-        loaded[pkg]?.let { if (it.version == version && it.dark == s.dark && it.palette == s.palette) return it.res }
-        return try { PackIndex.resources(context, pkg, s.dark).also { loaded[pkg] = Loaded(version, s.dark, s.palette, it) } } catch (e: Exception) { null }
+        val k = if (night) "$pkg|n" else pkg
+        loaded[k]?.let { if (it.version == version && it.palette == s.palette) return it.res }
+        return try { PackIndex.resources(context, pkg, night).also { loaded[k] = Loaded(version, s.palette, it) } } catch (e: Exception) { null }
     }
 
     private fun resolve(res: Resources, pkg: String, r: List<Pair<Byte, String>>, day: Int): Int {
@@ -155,72 +194,176 @@ class PackIconSource(private val context: Context, private val components: () ->
     class Styled(val bitmap: Bitmap, val key: String?)
 
     /**
-     * The styled icon of [e], badged for the work profile, or null when the system's own icon is to be used (System icons
-     * chosen, or an uncovered app with B3 value 1, or value 2 without a monochrome layer). [info] is null while a paused
-     * profile does not answer: a pack icon can still be drawn then.
+     * The styled icon of [e], badged for the work profile (not for a note: the badge is drawn upright on top of it), or null when
+     * the system's own icon is to be used (System icons chosen, or an uncovered app with B3 value 1, or value 2 without a
+     * monochrome layer). [info] is null while a paused profile does not answer: a pack icon can still be drawn then. [bare]: for
+     * the dot button (015 A2).
      */
-    fun render(e: AppEntry, info: LauncherActivityInfo?, user: UserHandle?, size: Int): Styled? {
-        var s = style
+    fun render(e: AppEntry, info: LauncherActivityInfo?, user: UserHandle?, size: Int, bare: Boolean = false): Styled? {
+        var st = style
+        fun of(x: IconStyle) = if (bare) x.bare else x
+        var s = of(st)
+        fun done(b: Bitmap) = if (e.isWork && user != null && s.plate.kind != PlateKind.NOTE) badge(b, user, size) else b
         s.pickFor(e.key)?.let { p ->
             val src = s.picked.sources[p.pkg] ?: return null // the app's own icon
             // A drawable that is gone (a pack update) is drawn below as if nothing had been chosen; the choice stays.
-            drawPick(src, p, s, size)?.let { return Styled(if (e.isWork && user != null) badge(it, user, size) else it, entryKey(e.key, s)) }
+            drawPick(src, p, s, size)?.let { return Styled(done(it), entryKey(e.key, s)) }
         }
         var rows = if (s.pack == null) null else rowsFor(s, e.key.component)
-        while (rows == null && s !== style) { s = style; rows = if (s.pack == null) null else rowsFor(s, e.key.component) } // changed meanwhile
+        while (rows == null && st !== style) { st = style; s = of(st); rows = if (s.pack == null) null else rowsFor(s, e.key.component) } // changed meanwhile
         val pkg = s.pack ?: return null
         val known = rows != null
         val r = rows ?: emptyList()
-        var bmp: Bitmap? = null
-        if (r.isNotEmpty()) {
-            val res = res(pkg, s.version, s)
-            if (res != null) {
-                val id = resolve(res, pkg, r, s.day)
-                // C5: an icon that fails to load is treated as not covered.
-                val d = if (id == 0) null else try { res.getDrawable(id, null) } catch (ex: Exception) { null }
-                if (d != null) bmp = try { drawPack(d, s.tint, s.shadow, size) } catch (ex: Exception) { null }
-            }
-        }
+        // C5: an icon that fails to load is treated as not covered.
+        val src = s.source ?: PickSource(pkg, s.version, s.profile?.singleColor == true, s.profile?.tone ?: Tone.MULTI)
+        var bmp = if (r.isEmpty()) null else drawFrom(src, r, s, size)
         if (bmp == null) bmp = when (s.uncovered) {
             Uncovered.OWN -> null
             Uncovered.MONO -> info?.let { mono(it, s, size) }
-            Uncovered.GRAY -> info?.let { gray(it, size) }
+            Uncovered.GRAY -> info?.let { gray(it, s, size) }
             Uncovered.CATEGORY -> category(e, info, s, size)
         }
-        val b = bmp ?: return null
-        return Styled(if (e.isWork && user != null) badge(b, user, size) else b, if (known) entryKey(e.key, s) else null)
+        return Styled(done(bmp ?: return null), if (known) entryKey(e.key, s) else null)
     }
 
     private fun newBitmap(size: Int) = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
 
+    private fun row(p: IconPick) = listOf((if (p.calendar) AppFilter.CALENDAR else AppFilter.ITEM) to p.name)
+
     /**
      * Task 013 A3: [p] as it is drawn on Home in the style [s]; the chooser's previews are drawn by this too. A single-color pack's
-     * icon takes the theme's icon color only when the launcher-wide icons do ([IconStyle.tint]). Null: no such drawable now.
+     * icon takes the plate's line color only when the launcher-wide icons do ([IconStyle.match]). Null: no such drawable now.
      */
-    fun drawPick(src: PickSource, p: IconPick, s: IconStyle, size: Int, id: Int = 0): Bitmap? {
-        val res = res(src.pkg, src.stamp, s) ?: return null
-        val rid = if (id != 0) id else resolve(res, src.pkg, listOf((if (p.calendar) AppFilter.CALENDAR else AppFilter.ITEM) to p.name), s.day)
-        if (rid == 0) return null
-        return try { res.getDrawable(rid, null)?.let { drawPack(it, if (src.singleColor) s.tint else null, s.shadow, size) } } catch (e: Exception) { null }
-    }
+    fun drawPick(src: PickSource, p: IconPick, s: IconStyle, size: Int, id: Int = 0): Bitmap? = drawFrom(src, row(p), s, size, id)
 
     /** Whether the pack of [p] has its drawable now. */
-    fun exists(src: PickSource, p: IconPick, s: IconStyle): Boolean =
-        res(src.pkg, src.stamp, s)?.let { resolve(it, src.pkg, listOf((if (p.calendar) AppFilter.CALENDAR else AppFilter.ITEM) to p.name), s.day) != 0 } == true
+    fun exists(src: PickSource, p: IconPick, s: IconStyle): Boolean = res(src.pkg, src.stamp, s, s.dark)?.let { resolve(it, src.pkg, row(p), s.day) != 0 } == true
 
-    /** Task 013 A5: the launcher's own line icon for the app's declared category, in the theme's icon color; shaped like [mono]. */
+    private fun load(src: PickSource, r: List<Pair<Byte, String>>, s: IconStyle, night: Boolean, id: Int = 0): Drawable? {
+        val res = res(src.pkg, src.stamp, s, night) ?: return null
+        val rid = if (id != 0) id else resolve(res, src.pkg, r, s.day)
+        return if (rid == 0) null else try { res.getDrawable(rid, null) } catch (e: Exception) { null }
+    }
+
+    /** One icon of a pack in the style [s]; null when the pack cannot draw it. */
+    private fun drawFrom(src: PickSource, r: List<Pair<Byte, String>>, s: IconStyle, size: Int, id: Int = 0): Bitmap? = try {
+        var d = load(src, r, s, s.plate.light, id)
+        when {
+            d == null -> null
+            d is AdaptiveIconDrawable -> adaptive(src, d, s, size) ?: full(if (s.plate.light == s.dark) d else load(src, r, s, s.dark, id) ?: d, s, size)
+            !src.singleColor -> {
+                if (s.plate.light != s.dark) d = load(src, r, s, s.dark, id) ?: d
+                full(d, s, size)
+            }
+            else -> singleColor(src, d, r, s, size)
+        }
+    } catch (e: Exception) { null }
+
+    // ------------------------------------------------------------------ line icons (015 A1, C)
+
+    /** The icon [d] of a single-color pack: as drawn, from the family's other variant, or in another color (015 C1, C2). */
+    private fun singleColor(src: PickSource, d: Drawable, r: List<Pair<Byte, String>>, s: IconStyle, size: Int): Bitmap {
+        val plate = s.plate
+        var scale = lineScale(src, plate)
+        var art = layer(d, size, scale)
+        if (s.match) return compose(art, plate.line, s, size)
+        val suits = Families.suits(src.tone, plate.light)
+        if (suits && plate.grounds.isEmpty()) return compose(art, null, s, size)
+        var lines = LineArt.color(art)
+        if (!LineArt.hued(lines) && !suits) {
+            val sib = s.sibling(src)
+            val other = sib?.let { load(it, r, s, plate.light) }
+            if (other == null) return compose(art, plate.line, s, size)
+            scale = lineScale(sib, plate)
+            art.recycle(); art = layer(other, size, scale)
+            lines = LineArt.color(art)
+        }
+        return compose(art, lineColor("icon lines of ${src.pkg}", lines, true, plate), s, size)
+    }
+
+    /**
+     * C2: the color lines measured as [lines] get on [plate], or null when they stay as drawn. Lines with a hue only move in tone;
+     * white, black and gray ones that fall short, or are the wrong ones, take the plate's line color.
+     */
+    private fun lineColor(name: String, lines: Int, right: Boolean, plate: IconPlate): Int? {
+        val g = plate.grounds
+        if (LineArt.hued(lines)) {
+            if (g.isEmpty()) return null
+            return Legibility.fit(name, lines, g, Legibility.MARK).takeIf { it != lines }
+        }
+        if (!right || (g.isNotEmpty() && !Legibility.passes(lines, g, Legibility.MARK))) return plate.line
+        Legibility.note(name, lines, lines, g, Legibility.MARK)
+        return null
+    }
+
+    /** An adaptive icon whose foreground has one color (015 A1.2, 014 E2); null when it has several and is a full-color icon. */
+    private fun adaptive(src: PickSource, d: AdaptiveIconDrawable, s: IconStyle, size: Int): Bitmap? {
+        val fg = d.foreground ?: return null
+        val plate = s.plate
+        val name = "icon lines of ${src.pkg}"
+        var art = layer(fg, size, 1.5f) // the layer's visible window is its middle 72/108
+        val single = LineArt.single(art)
+        if (plate.kind == PlateKind.NONE) {
+            val grounds = d.background?.let { LineArt.grounds(layer(it, size, 1.5f)) } ?: emptyList()
+            val lines = LineArt.color(art)
+            if (!single) { Legibility.note(name, lines, lines, grounds, Legibility.MARK, "several colors, drawn as its pack draws it"); return null }
+            val c = (if (s.match && src.singleColor) plate.line else if (grounds.isEmpty()) lines else Legibility.fit(name, lines, grounds, Legibility.MARK))
+            if (c == lines) return null // as the pack draws it, in the device's shape
+            val moved = fg.constantState?.newDrawable()?.mutate() ?: fg.mutate()
+            moved.colorFilter = PorterDuffColorFilter(c, PorterDuff.Mode.SRC_IN)
+            return full(AdaptiveIconDrawable(d.background, moved), s, size)
+        }
+        if (!single) return null
+        val lines = LineArt.color(art)
+        val right = plate.light == Contrast.luminance(lines) >= 0.18
+        val c = if (s.match && src.singleColor) plate.line else lineColor(name, lines, right, plate)
+        art = layer(fg, size, 1.5f * lineScale(src, plate))
+        return compose(art, c, s, size)
+    }
+
+    /** [d] drawn at [scale] times the box, centered in it. */
+    private fun layer(d: Drawable, size: Int, scale: Float): Bitmap {
+        val b = newBitmap(size)
+        val w = Math.round(size * scale); val off = Math.round((size - w) / 2f)
+        d.setBounds(off, off, off + w, off + w)
+        d.draw(Canvas(b))
+        return b
+    }
+
+    /** A3: one scale for all icons of a pack: its typical line art takes the plate's share. Without a plate, as the pack draws them. */
+    private fun lineScale(src: PickSource, plate: IconPlate): Float =
+        if (plate.kind == PlateKind.NONE) 1f else Plates.lineShare(plate.shape) / PackArt.of(context, src.pkg, src.stamp).extent
+
+    /** Line art on its plate: in [color], or as it is (null). A note is drawn under it when it is put on screen. */
+    private fun compose(art: Bitmap, color: Int?, s: IconStyle, size: Int): Bitmap {
+        val k = s.plate.kind
+        // Without a filled plate the lines may lie over the wallpaper: tinted ones keep the theme's shadow (11 §B7).
+        val lines = if (color == null) art else tinted(art, color, if (k == PlateKind.NONE || k == PlateKind.OUTLINE) s.shadow else 0, size)
+        if (k == PlateKind.NONE || k == PlateKind.NOTE) return lines
+        val out = newBitmap(size)
+        val c = Canvas(out)
+        PlatePainter.draw(c, s.plate, size.toFloat())
+        c.drawBitmap(lines, 0f, 0f, null)
+        lines.recycle()
+        return out
+    }
+
+    /** A full-color icon (A1): as before this task, smaller on a note. */
+    private fun full(d: Drawable, s: IconStyle, size: Int): Bitmap = layer(d, size, if (s.plate.kind == PlateKind.NOTE) Plates.FULL_ON_NOTE else 1f)
+
+    /** The launcher's own line icon [d] (artwork taking [extent] of its box) on the plate, as category icons are (A2: the settings entry). */
+    fun own(d: Drawable, extent: Float, s: IconStyle, size: Int): Bitmap =
+        compose(layer(d, size, if (s.plate.kind == PlateKind.NONE) 1f else Plates.lineShare(s.plate.shape) / extent), s.plate.line, s, size)
+
+    /** Task 013 A5: the launcher's own line icon for the app's declared category, in the plate's line color; shaped like [mono]. */
     private fun category(e: AppEntry, info: LauncherActivityInfo?, s: IconStyle, size: Int): Bitmap? {
         val d = context.getDrawable(CategoryIcons.drawable(e.category)) ?: return null
-        val layer = newBitmap(size)
-        val shaped = s.profile?.adaptive == true
-        val pad = if (shaped) size / 6 else 0
-        d.setBounds(pad, pad, size - pad, size - pad)
-        d.draw(Canvas(layer))
-        if (!shaped) return tinted(layer, s.iconColor, s.shadow, size)
+        if (s.plate.kind != PlateKind.NONE || s.profile?.adaptive != true) return own(d, CategoryIcons.EXTENT, s, size)
+        val layer = layer(d, size, 2f / 3f)
         val out = newBitmap(size)
         val c = Canvas(out)
         shape(c, AdaptiveIconDrawable(null, null).iconMask, s, size)
-        c.drawBitmap(layer, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = PorterDuffColorFilter(s.iconColor, PorterDuff.Mode.SRC_IN) })
+        c.drawBitmap(layer, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = PorterDuffColorFilter(s.plate.line, PorterDuff.Mode.SRC_IN) })
         layer.recycle()
         return out
     }
@@ -230,15 +373,7 @@ class PackIconSource(private val context: Context, private val components: () ->
         val path = android.graphics.Path(mask)
         val b = android.graphics.RectF().also { path.computeBounds(it, true) }
         path.transform(Matrix().apply { setRectToRect(b, android.graphics.RectF(0f, 0f, size.toFloat(), size.toFloat()), Matrix.ScaleToFit.CENTER) })
-        c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = dev.cleanroom.launcher.theme.Contrast.withAlpha(s.iconColor, 0x38) })
-    }
-
-    private fun drawPack(d: Drawable, tint: Int?, shadow: Int, size: Int): Bitmap {
-        val out = newBitmap(size)
-        // C3: adaptive icons are drawn in the device's own icon shape (the platform's mask), the same for every app.
-        d.setBounds(0, 0, size, size)
-        d.draw(Canvas(out))
-        return if (tint == null) out else tinted(out, tint, shadow, size)
+        c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Contrast.withAlpha(s.plate.line, 0x38) })
     }
 
     /** B2/C4: every solid pixel in [color], with the theme's shadow under it as labels over the wallpaper have. */
@@ -259,33 +394,30 @@ class PackIconSource(private val context: Context, private val components: () ->
     }
 
     /**
-     * B3 value 2: the app's monochrome layer (Android 13 and later) in the theme's icon color; on the pack's shape (the device's
-     * adaptive-icon mask, filled with a faint wash of the same color) when the pack draws adaptive icons, without a shape for
-     * line-art packs. Null without a monochrome layer (value 1 then applies).
+     * B3 value 2: the app's monochrome layer (Android 13 and later) in the plate's line color, on the plate. With None: on the
+     * pack's shape (the device's adaptive-icon mask, filled with a faint wash of the same color) when the pack draws adaptive
+     * icons, without a shape for line-art packs. Null without a monochrome layer (value 1 then applies).
      */
     private fun mono(info: LauncherActivityInfo, s: IconStyle, size: Int): Bitmap? {
         if (Build.VERSION.SDK_INT < 33) return null
         val icon = try { info.getIcon(0) } catch (e: Exception) { null } as? AdaptiveIconDrawable ?: return null
         val m = icon.monochrome ?: return null
-        val layer = newBitmap(size)
         val d = m.constantState?.newDrawable()?.mutate() ?: m.mutate()
-        // The layer's visible window is its middle 72/108; draw it 1.5 times the box, centred.
-        val big = (size * 1.5f).toInt(); val off = (size - big) / 2
-        d.setBounds(off, off, off + big, off + big)
-        d.draw(Canvas(layer))
+        // The layer's visible window is its middle 72/108; draw it 1.5 times the box, centered.
+        val layer = layer(d, size, 1.5f)
+        if (s.plate.kind != PlateKind.NONE) return compose(layer, s.plate.line, s, size)
         val out = newBitmap(size)
         val c = Canvas(out)
         if (s.profile?.adaptive == true) shape(c, icon.iconMask, s, size)
-        c.drawBitmap(layer, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = PorterDuffColorFilter(s.iconColor, PorterDuff.Mode.SRC_IN) })
+        c.drawBitmap(layer, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = PorterDuffColorFilter(s.plate.line, PorterDuff.Mode.SRC_IN) })
         layer.recycle()
         return out
     }
 
     /** B3 value 3: the app's own icon without color. */
-    private fun gray(info: LauncherActivityInfo, size: Int): Bitmap? {
+    private fun gray(info: LauncherActivityInfo, s: IconStyle, size: Int): Bitmap? {
         val d = try { info.getIcon(0) } catch (e: Exception) { null } ?: return null
-        val src = newBitmap(size)
-        d.setBounds(0, 0, size, size); d.draw(Canvas(src))
+        val src = full(d, s, size)
         val out = newBitmap(size)
         Canvas(out).drawBitmap(src, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) }) })
         src.recycle()

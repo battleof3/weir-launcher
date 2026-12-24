@@ -67,6 +67,12 @@ class SearchAdapter(
     var items: List<SearchItem> = emptyList()
         private set
 
+    /** Task 015 D1: an app result's place among the results. */
+    private fun place(i: Int): Int { var n = 0; for (k in 0 until minOf(i, items.size)) if (items[k] is SearchItem.Result) n++; return n }
+    private var places: PlaceKeeper? = null
+    override fun onAttachedToRecyclerView(rv: RecyclerView) { places = PlaceKeeper(rv) { place(it) }.also { rv.addOnLayoutChangeListener(it) } }
+    override fun onDetachedFromRecyclerView(rv: RecyclerView) { places?.let { rv.removeOnLayoutChangeListener(it) }; places = null }
+
     /** Task 007 B: rows re-read the theme when they are bound again. */
     @android.annotation.SuppressLint("NotifyDataSetChanged")
     fun applyTheme() { notifyDataSetChanged() }
@@ -148,6 +154,7 @@ class SearchAdapter(
         when (val it = items[i]) {
             is SearchItem.Result -> {
                 val v = (h as RowHolder).row
+                v.place = place(i)
                 v.bind(it.entry, null, it.subtitle, icons)
                 v.setOnClickListener { _ -> act.onApp(it.entry, v) }
                 v.setOnLongClickListener { _ -> act.onAppLong(it.entry, v); true }

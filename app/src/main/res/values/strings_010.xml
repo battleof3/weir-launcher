@@ -26,18 +26,14 @@
     <!-- The Icons screen -->
     <string name="icons_title">Icons</string>
     <string name="icons_sec_choose">Icon pack</string>
+    <string name="icons_lines_sibling">This pack’s lines would be hard to see on this look, so the icons come from %1$s.</string>
+    <string name="icons_lines_tinted">This pack’s lines would be hard to see on this look, so they are drawn in the theme’s icon color.</string>
     <string name="icons_none_installed">No icon pack is installed. Icon packs are apps; once one is installed it is listed here.</string>
     <string name="icons_preparing">Preparing %1$s…</string>
     <string name="icons_preparing_note">Your current icons stay until it is ready</string>
     <string name="icons_selected">Selected</string>
     <string name="icons_failed_read">%1$s could not be read. It may not be an icon pack in the usual format.</string>
     <string name="icons_unavailable_note">%1$s is not available. Icons are the system\'s until it is back.</string>
-    <string name="icons_hard_title">These icons will be hard to see</string>
-    <string name="icons_hard_light">%1$s draws light lines, and the theme is light.</string>
-    <string name="icons_hard_dark">%1$s draws dark lines, and the theme is dark.</string>
-    <string name="icons_hard_switch">Switch to %1$s</string>
-    <string name="icons_hard_get">Get %1$s</string>
-    <string name="icons_hard_match">Match the theme</string>
 
     <!-- Get Arcticons -->
     <string name="icons_sec_get">Get Arcticons</string>
@@ -108,7 +104,6 @@
 
     <!-- Messages shown once in settings -->
     <string name="icons_notice_lost">%1$s is no longer available, so the launcher shows the system icons.</string>
-    <string name="icons_notice_hard">With this theme, the icons of %1$s are hard to see. Appearance › Icons has ways to fix it.</string>
     <string name="icons_notice_update">An update for %1$s is available in Appearance › Icons.</string>
 
     <!-- About -->

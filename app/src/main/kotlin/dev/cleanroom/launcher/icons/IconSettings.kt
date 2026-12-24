@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 /** B3: how apps the pack does not cover are drawn. */
 enum class Uncovered(val id: String) { OWN("own"), MONO("mono"), GRAY("gray"),
     /** Task 013 A5: a generic line icon for the category the app declares. */ CATEGORY("category");
-    companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s } ?: OWN } }
+    companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s } ?: CATEGORY } }
 
 /**
  * The settings of task 010 (11 §A6 rows: Icons, Icon color, Apps without a pack icon, Check for icon pack updates). Kept in
@@ -19,7 +19,8 @@ data class IconSettings(
     val pack: String = "",
     /** B2: "match the theme". */
     val matchTheme: Boolean = false,
-    val uncovered: Uncovered = Uncovered.OWN,
+    /** Answer 013: the category icon unless the user chose otherwise. */
+    val uncovered: Uncovered = Uncovered.CATEGORY,
     /** D5 */
     val checkUpdates: Boolean = true,
     /** Task 012 E: the Arcticons packs' own launcher entries are ordinary entries of the app list. */
@@ -32,7 +33,19 @@ class IconSettingsStore(context: Context) {
     val state: StateFlow<IconSettings> = _state
     val current get() = _state.value
 
+    /**
+     * Answer 013: once, at the update to 0.3.0, the old default (the app's own icon, stored or not) becomes the category icon;
+     * another choice stays, and so does everything chosen later.
+     */
+    private fun convertOnce() {
+        if (prefs.contains(K_CONVERTED)) return
+        val e = prefs.edit().putBoolean(K_CONVERTED, true)
+        if (convert(str(K_UNCOVERED)) == Uncovered.CATEGORY) e.putString(K_UNCOVERED, Uncovered.CATEGORY.id)
+        e.apply()
+    }
+
     private fun read() = try {
+        convertOnce()
         IconSettings(prefs.getString(K_PACK, "") ?: "", prefs.getBoolean(K_MATCH, false), Uncovered.fromId(prefs.getString(K_UNCOVERED, null)),
             prefs.getBoolean(K_CHECK, true), prefs.getBoolean(K_SHOW_ARCTICONS, false))
     } catch (e: ClassCastException) { IconSettings() }
@@ -51,11 +64,15 @@ class IconSettingsStore(context: Context) {
     fun long(k: String): Long = try { prefs.getLong(k, 0L) } catch (e: ClassCastException) { 0L }
     fun putLong(k: String, v: Long) { prefs.edit().putLong(k, v).apply() }
 
-    private companion object {
-        const val K_PACK = "pack"
-        const val K_MATCH = "match_theme"
-        const val K_UNCOVERED = "uncovered"
-        const val K_CHECK = "check_updates"
-        const val K_SHOW_ARCTICONS = "show_arcticons"
+    companion object {
+        /** What the value stored before the update becomes. */
+        fun convert(stored: String?): Uncovered = if (stored == null || stored == Uncovered.OWN.id) Uncovered.CATEGORY else Uncovered.fromId(stored)
+
+        private const val K_CONVERTED = "uncovered_converted"
+        private const val K_PACK = "pack"
+        private const val K_MATCH = "match_theme"
+        private const val K_UNCOVERED = "uncovered"
+        private const val K_CHECK = "check_updates"
+        private const val K_SHOW_ARCTICONS = "show_arcticons"
     }
 }

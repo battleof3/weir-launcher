@@ -53,6 +53,12 @@ class AppRowView(
     private var drawable: Drawable? = null // for non-app rows (settings entry)
     private var dimmed = false
     private var icons: IconLoader? = null
+    /** The launcher's own line icon on an app's plate (task 015 A2: the settings entry), 0 = none. */
+    private var own: Int? = null
+    /** Task 015 D1: the entry's place in the whole list; while the row is dragged ([holdPlace]) it keeps the one it had. */
+    var place = 0
+        set(v) { if (field != v && !holdPlace) { field = v; invalidate() } }
+    var holdPlace = false
     private var shownLabel: CharSequence = ""
     private var shownSubtitle: CharSequence? = null
     private var handle = false
@@ -152,9 +158,7 @@ class AppRowView(
     private val subPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = context.ssp(13f) }
     private val markerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = context.ssp(17f); textAlign = Paint.Align.CENTER }
     private val placeholder = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = context.dp(2.5f); strokeCap = Paint.Cap.ROUND }
-    private val iconRect = RectF()
     private val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = context.ssp(13f) }
     private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = context.ssp(13f) }
     private val timePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = context.ssp(12f) }
@@ -276,7 +280,7 @@ class AppRowView(
         preview: RowPreview? = null,
     ) {
         if (th !== ThemeManager.current) applyTheme(ThemeManager.current)
-        entry = e; markerText = marker; label = e.label; subtitle = sub; drawable = null
+        entry = e; markerText = marker; label = e.label; subtitle = sub; drawable = null; own = null
         dimmed = e.dimmed; icons = loader; handle = showHandle
         ensureIcon(e, loader)
         setPreview(if (previews) preview else null, animate = false)
@@ -346,8 +350,9 @@ class AppRowView(
     }
 
     /** A row that is not an app (the launcher's own settings entry). */
-    fun bindCustom(text: String, marker: String?, icon: Drawable, sub: String? = null, fmt: String? = null, arg: String? = null) {
+    fun bindCustom(text: String, marker: String?, icon: Drawable, sub: String? = null, fmt: String? = null, arg: String? = null, ownIcon: Int? = null, loader: IconLoader? = null) {
         if (th !== ThemeManager.current) applyTheme(ThemeManager.current)
+        own = ownIcon; icons = loader
         titleFmt = fmt; titleArg = arg
         entry = null; markerText = marker; label = text; subtitle = sub; drawable = icon.also { it.setTint(th.colors.homeText) }; dimmed = false; handle = false
         description(text, sub, false)
@@ -445,13 +450,13 @@ class AppRowView(
         val ix = if (rtl) (width - padStart - markerW - iconSize).toFloat() else (padStart + markerW).toFloat()
         val iy = (h - iconSize) / 2f
         val alpha = if (dimmed) 110 else 255
-        bitmapPaint.alpha = alpha
         labelPaint.alpha = alpha
         val e = entry
-        val bmp = if (e != null) icons?.cached(e) else null
-        if (bmp != null) {
-            iconRect.set(ix, iy, ix + iconSize, iy + iconSize)
-            c.drawBitmap(bmp, null, iconRect, bitmapPaint)
+        val face = if (e != null) icons?.cached(e) else own?.let { o -> icons?.own(o) }
+        if (face != null) {
+            (parent as? android.view.ViewGroup)?.let { l -> if (l.clipChildren != (face.plate.note == null)) l.post { FacePainter.clip(l, face.plate); l.invalidate() } }
+            // Task 015 A3: a plate reaches at most 4 dp short of the row's own height and 8 dp from the label.
+            FacePainter.draw(c, face, ix + iconSize / 2f, h / 2f, iconSize.toFloat(), minOf(rowH - dp(4f), iconSize + 2f * (gap - dp(8f))), place, e?.key?.id ?: "own", alpha)
         } else if (e != null) {
             // No icon yet (first bind, cache invalidated, failed attempt): ask again, never stay on the placeholder.
             icons?.let { ensureIcon(e, it) }

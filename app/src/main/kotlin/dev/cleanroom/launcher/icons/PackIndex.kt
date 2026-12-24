@@ -184,7 +184,7 @@ object PackIndex {
         } catch (e: Exception) { Log.w(TAG, "selection not saved: $e") }
     }
 
-    fun delete(c: Context, pkg: String) { file(c, pkg).delete(); selectionFile(c, pkg).delete() }
+    fun delete(c: Context, pkg: String) { file(c, pkg).delete(); selectionFile(c, pkg).delete(); File(dir(c), "$pkg.art").delete() }
 
     /**
      * B2/B4: judges a pack the family table does not know from a sample of its drawables, drawn small in a light and in a night

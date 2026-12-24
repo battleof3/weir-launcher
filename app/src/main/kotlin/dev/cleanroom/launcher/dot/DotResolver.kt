@@ -159,7 +159,7 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
         // Task 010 C1: rows and the button's normal face use the pack's style; the gesture previews keep 05 §8's rule with the
         // app's own icon (C1: previews are not replaced).
         val styledPack = app.iconPacks.activePack != null
-        val list = app.repo.loadIcon(e, size)
+        val list = app.repo.loadIcon(e, size, bare = true) // task 015 A2: the button is a surface of its own, without a plate
         val colour = (if (styledPack) app.repo.loadIcon(e, size, styled = false) else list) ?: vector(R.drawable.ic_dot_unset)
         val styled = if (styledPack && list != null && !list.sameAs(colour)) list else null
         val info = app.repo.infoFor(e.key)

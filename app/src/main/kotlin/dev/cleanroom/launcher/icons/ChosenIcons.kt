@@ -2,6 +2,7 @@ package dev.cleanroom.launcher.icons
 
 import dev.cleanroom.launcher.model.AppEntry
 import dev.cleanroom.launcher.model.EntryKey
+import dev.cleanroom.launcher.theme.Contrast
 import java.io.File
 
 /**
@@ -13,8 +14,18 @@ data class IconPick(val pkg: String, val name: String, val calendar: Boolean = f
     companion object { val OWN = IconPick("", "") }
 }
 
-/** What drawing from a chosen icon's pack needs to know; there is none while the pack is not installed or is disabled. */
-data class PickSource(val pkg: String, val stamp: String, val singleColor: Boolean)
+/**
+ * What drawing from a pack needs to know; there is none while the pack is not installed or is disabled. [siblings]: the installed
+ * single-color variants of the same family, in the family table's order (015 C1), with their line colors in [art] where two of
+ * them have to be compared.
+ */
+data class PickSource(
+    val pkg: String, val stamp: String, val singleColor: Boolean, val tone: Tone = if (singleColor) Tone.LIGHT else Tone.MULTI,
+    val siblings: List<PickSource> = emptyList(), val art: PackArt? = null,
+) {
+    /** The color of its light (or dark) lines. */
+    fun lines(light: Boolean): Int = art?.let { if (light) it.night else it.day } ?: if (light) Contrast.OPAQUE_WHITE else Contrast.OPAQUE_BLACK
+}
 
 /** Every chosen icon with the packs they come from, as part of an [IconStyle]. */
 data class PickSet(val picks: Map<String, IconPick> = emptyMap(), val sources: Map<String, PickSource> = emptyMap()) {
@@ -22,7 +33,7 @@ data class PickSet(val picks: Map<String, IconPick> = emptyMap(), val sources: M
     val key: String = if (picks.isEmpty()) "" else {
         var h = -0x340d631b7bdddcdbL // FNV-1a, 64 bits
         fun add(s: String) { for (c in s) h = (h xor c.code.toLong()) * 0x100000001b3L; h = (h xor 1L) * 0x100000001b3L }
-        for (id in picks.keys.sorted()) { val p = picks.getValue(id); add(id); add(p.pkg); add(p.name); add(p.calendar.toString()); add(sources[p.pkg]?.stamp ?: "-") }
+        for (id in picks.keys.sorted()) { val p = picks.getValue(id); add(id); add(p.pkg); add(p.name); add(p.calendar.toString()); sources[p.pkg].let { v -> add(v?.stamp ?: "-"); v?.siblings?.forEach { add(it.pkg + it.stamp) } } }
         java.lang.Long.toHexString(h)
     }
     val calendar: Boolean = picks.values.any { it.calendar }
