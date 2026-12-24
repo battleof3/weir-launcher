@@ -102,6 +102,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Times:** "now" / "Nm" under an hour, system-format clock time for the rest of today (12/24 h aware), "Nd" for earlier days; Hebrew short forms in `values-iw`. One timer set to the earliest change among visible rows and panel entries (`RelativeTime.nextChange`); the minute tick is a safety net; `refreshTimes()` runs in `onConfigurationChanged`.
 - **Store:** coalesces changes (250 ms quiet, at most 700 ms after the first); a snapshot on connect, settings changes and the launcher's own dismissals publish at once. After an unannounced listener disconnect previews clear after 1.2 s unless it reconnects (answer 011 §2 allows about 1.5 s). The wait is for a listener that may return only: turning the feature off or revoking access clears at once. Access is asked of the notification manager (`isGrantedNow`), because the listener is unbound before the setting that lists the listeners changes.
 - **After a profile is removed (QA r22 p2):** Android 14 then empties its list of listeners to serve and does not refill it. The listener stays connected but gets no posts, and its snapshots are empty. The list is rebuilt when a package with a listener changes, so the launcher switches its own settings screen between "enabled" and "enabled by default" (no difference in effect, the process keeps running) and reads the snapshot again. `requestUnbind`/`requestRebind` was not tried. It is done when the profile leaves the list, 2.5 s and 8 s later, and when the system has finished the removal, which took up to 36 s on a busy emulator. Posts are missing for about 1 to 1.5 s after the removal and then appear. Meanwhile an empty snapshot does not clear the rows, for at most 6 s.
+- **An empty answer for the shade counts only when it stays empty (QA r23 p1):** around a profile's removal the system may answer with nothing before the launcher knows of the removal, and a post already on its way arrives after the cut. While notifications are held, an empty snapshot is looked at again every 0.3 s and believed after 1.5 s, or after the recovery time of a known removal. Removals reported one by one act at once, as before.
 - **Listener health:** on each Home resume with the feature on and access granted, wait 4 s (`WAIT_BIND_MS`), `requestRebind`, wait 6 s more, then mark broken; settings shows "Notifications are not reaching the launcher. Tap to open notification access." One attempt per resume. `NotificationAccess.openAccessScreen` picks the detail or the general list screen beforehand; nothing observes the user on that screen.
 - **Keyguard:** previews are hidden only while `isKeyguardLocked`, re-evaluated on resume, window focus, USER_PRESENT/SCREEN_OFF and a 150 ms poll while still reported.
 - **Home hint:** one-time card below the top area; "Turn on" re-checks access at the tap (granted: switch on, no dialog; answer 002); marked done once the feature has been on by any route. The settings switch reverts at once when the explanation opens and turns on only after access exists.
@@ -214,6 +215,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Round 23 size:** the release APK grows by 193 KB (3,579,266 to 3,772,120 bytes, 5 %): 183 KB of it the two fonts that answer 011 §6 asks for. Default does not read them. Settled memory of the release build read about 1.4 MB (1 %) higher in four readings each, and the same in the debug build; no cause was found in this round's code, and it is accepted as within what readings of the same build differ by (up to 1.8 MB).
 - **Round 24 size:** the release APK grows by 4 KB (0.1 %) for the package record, the listener refresh and the layout fixes. Accepted. Cold start and memory show no difference (STATUS).
 - **Round 25 size:** tasks 012 and 013 add about 148 KB to the release APK (3,776,184 to 3,924,648 bytes). Leaving out the libraries' texts in the roughly 80 languages the launcher doesn't have (`localeFilters`: en, en-GB, iw) takes off 263 KB, so the APK ends up smaller than before. 012 T9 allows 100 KB for task 012; the two tasks were not built separately, but the result is below the limit. Memory with Default is level; with Glass it reads about 1.7 MB (2 %) more in six readings each. The likely reason, not proven, is that app-list rows now have their own height and text size beside Home's, so a second plate picture and second set of letter shapes are kept. Accepted, as 012 H asks for the smaller rows.
+- **Round 26 size:** @@SIZE@@
 - **Debug builds store their code uncompressed:** it was unpacked at every start, which made debug cold start grow with the code (393 to 417 ms; 382 against 403 ms after the change). The debug APK is therefore about 11 MB. Release is not changed.
 - **First full frame:** on the emulator the frame that shows Home takes 0.7 to 1.0 s, because the software GPU builds its drawing programs then. This was so before round 22 and does not appear in the "Displayed" time. Screenshots taken less than about 3 s after a cold start can show only the wallpaper.
 
@@ -326,7 +328,7 @@ Kept, with the reason:
 Kept as they are:
 - **Light status icons over the dimmed sheet, faint strip letters over a busy wallpaper in Default, One line at the start side, 40 dp clocks, high and low after choosing Glance, steps from 0, contacts question:** as in "QA r21" below.
 - **One line looks the same at all size steps with everything on:** it then fills the width at every step, and task 008 asks for one line. With fewer items it grows.
-- **Light-line pack on Daylight or Paper, "Match the theme" orange on cream:** the user's choice of pack; 010 B4 answers it with the hard-to-see note and its ways out. The test theme exists in debug builds only.
+- **"Match the theme" orange on cream:** the test theme exists in debug builds only.
 Changed:
 - **Side space of Big, Analog and Glance** stops growing at the standard size step, so their small texts grow with every step. Big's small line may shrink to stay on one line, but not below its size at the standard step.
 - **Glance's alarm tile** uses two lines ("Wed" over "8:32 PM") when one is too narrow, instead of a smaller text.
@@ -344,7 +346,6 @@ Changed:
 - **Glance's high and low come with the next allowed refresh:** 08 §5.3 lets a request ask only for what is shown, and choosing a layout is no reason for a request. A manual refresh brings them at once.
 - **Steps read 0 at first:** the sensor counts from the first reading. The explanation before turning it on now says so.
 - **Contacts question at the first search:** 07 §2.1, asked once.
-- **Light line icons on Daylight:** the hard-to-see note covers it.
 - **NullPointerException while `adb install -r` replaces the running launcher (QA, 1 of 56):** platform start-up only, no launcher code in it.
 - **Fixed cause, row bump at the first preview update:** Home estimated the first row's place before the new preview was laid out, and the next update slid all rows by one preview (10 of 10 restarts, 0 of 10 now). The place is read after each layout pass.
 - **Fixed cause, media title:** a text view skips measuring when the new text has the same height, so one or two lines was not decided again. The title now asks for it.
@@ -386,14 +387,14 @@ Changed:
 
 ### Themes
 - **Where they live:** Default is in `Themes`; the six are in `theme/ThemesNew.kt`, loaded only when one is chosen or the theme setting opens. A theme's extra values (veil, edge, plate, weights, marks) are its `Look`; Default has none and takes the old drawing paths.
-- **Changed from the owner's values:** Night's strip letters are `#b3a595` instead of `#9d9083`, for contrast. All default accents keep the owner's value as the starting point and are moved in lightness only where a surface needs it (4.5:1 for text, 3:1 for marks and controls), so the same accent can look lighter or darker from one surface to the next.
+- **Changed from the owner's values:** Night's strip letters are `#b3a595` instead of `#9d9083`, for contrast. The own accents of today's variants are fixed colors, drawn exactly as before task 014 (014 E2); a chosen accent goes through the legibility rule, so it can look lighter or darker from one surface to the next.
 - **Veil** (alpha over the darkest / the lightest wallpaper, in between by the wallpaper's brightness): Daylight 80 / 45 % (light), Night 50 / 78 %, Wallpaper tint 35 / 74 %, Glass 25 / 71 %. Pure black and Paper cover the wallpaper instead. For the six, the veil runs to the bottom edge under the navigation bar.
 - **Glass on Home has no blur.** Android can blur behind a window, not the wallpaper behind part of the app's own window, so the row, strip and dot plates are see-through dark plates always: `#101418` at 62 %, 4.5:1 for the text over white; radius 18 dp, gap 3 dp, 25 % white edge. Each plate is painted once and drawn as a stretched picture. While the strip is used its plate becomes a curved ribbon under the letters (013 C). Press and focus marks on a row have the plate's shape. Nine favorites still fit.
 - **Blur is used for dialog and options-sheet windows only,** where the device allows it: 16 dp (Daylight, Night, Wallpaper tint), 24 dp (Glass).
 - **Strip letters** in Night, Wallpaper tint and Daylight have a denser shadow (halo in Daylight) for busy wallpapers. Default is unchanged (T2).
 - **Switches:** Paper has one color, so its switch is drawn by the launcher (`ThemeKit.inkSwitch`): on = filled track with a paper knob, off = outline with an ink knob. In every theme a switch that can't be used is fainter than one that is off.
 - **Paper:** dots every 18 dp, 1.6 dp wide, ink at 18 %; edges 2 dp; the time in previews is ink; the charging bolt is cut out of the battery symbol because there is no second color.
-- **System bars:** dark status and navigation icons in Daylight and Paper, on Home, sheets, dialogs and settings.
+- **System bars:** dark status and navigation icons in every light variant, on Home, sheets, dialogs and settings.
 - **Accent palette:** blue `#3D7BD9`, teal `#139C93`, green `#4CA64C`, amber `#E8A33A`, orange `#EF6C33`, red `#E5484D`, pink `#E8559A`, purple `#9B6AE8`. The setting shows the adjusted color. Default, Paper and Wallpaper tint ignore it and the setting says so.
 
 ### Fonts
@@ -425,22 +426,21 @@ Changed:
 ### Reading a pack
 - **Index:** a pack's appfilter is read once per pack version into `files/iconpacks/<package>.idx`, and the rows of the installed apps into a small `.sel` file beside it, so later starts do not scan the index. Files of packs that are gone are deleted. Malformed rows and rows that name a missing drawable count as "not covered". Calendar rows win over item rows.
 - **Pack state at process start:** only "installed and enabled" is asked, because Home's first frame waits for the answer.
-- **Single color or not:** up to 24 of the pack's drawables are drawn at 24 px with day and with night resources. More than 3 % of pixels off the main color by more than 48 (of 255) means many colors; an adaptive icon also means many colors. Only single-color packs get the Icon color row and the hard-to-see note.
-- **Light or dark:** mean luminance of the same samples, light from 0.5; "follows the theme" when day and night samples differ in this. Hard to see = dark lines on a dark theme or light lines on a light one, with Icon color "As the pack draws it".
+- **Single color or not:** up to 24 of the pack's drawables are drawn at 24 px with day and with night resources. More than 3 % of pixels off the main color by more than 48 (of 255) means many colors; an adaptive icon also means many colors. Only single-color packs get the Icon color row.
+- **Light or dark:** mean luminance of the same samples, light from 0.5; "follows the theme" when day and night samples differ in this. What happens to the wrong lines is under task 015.
 
 ### Drawing
-- **Style key:** every cached or saved icon carries a key of pack, pack version, theme dark value, tint, treatment of uncovered apps, system palette and day. A change of any of them makes a new key, so an old icon cannot be served. With System icons the key is empty and file names are as before. Icons chosen for single apps add their own part (013).
+- **Style key:** every cached or saved icon carries a key of pack, pack version, theme dark value, the plate it is drawn on with its line color, the family variant used instead, treatment of uncovered apps, system palette and day. A change of any of them makes a new key, so an old icon cannot be served. With System icons and no sticky note the key is empty and file names are as before. Icons chosen for single apps add their own part (013).
 - **Saved pictures:** written beside their place and moved there when complete; a cut-off file counts as missing and is made again. An icon drawn while the pack is changing is not saved.
 - **Going back to the earlier style** cancels the one still being drawn, so its icons cannot arrive later.
 - **First key at start:** no icon is drawn or saved before the style is known (waits up to 3 s, off the main thread).
-- **Shapes:** adaptive pack icons get the device's icon mask; line icons are drawn as they are, with the theme's shadow.
-- **Monochrome for uncovered apps:** the app's monochrome layer in the theme's icon color, with a 22 % wash of that color filling the icon shape for adaptive packs and no wash for line packs. An app without such a layer (and every app below Android 13) keeps its own icon, as B3 asks.
+- **Shapes:** without a plate, adaptive pack icons get the device's icon mask and line icons are drawn as they are, with the theme's shadow. With one, see task 015.
+- **Monochrome for uncovered apps:** the app's monochrome layer in the plate's line color, on the plate. With the plate None: a 22 % wash of that color fills the icon shape for adaptive packs, no wash for line packs. An app without such a layer (and every app below Android 13) keeps its own icon, as B3 asks.
 - **Paused work apps:** the remembered work icon is always the system's; pack icons are drawn anew.
 - **Not styled:** notification icons, contact photos, app shortcuts, device-settings rows, the dot button's gesture previews.
 
 ### Choice and messages
 - **Returning to a pack:** an uninstalled or disabled pack stays the saved choice and its icons return with it. "System icons" is marked meanwhile; tapping it lets the pack go for good.
-- **Hard-to-see message:** once, the next time settings open after a theme change, not at a process start.
 - **Loss of the pack:** at once if settings are open, else at the next opening.
 - **Marked variant:** exactly one. On a dark theme Arcticons, on a light one Arcticons Black; Day & Night suits both but is not marked.
 - **Cards on the Icons screen** have the theme's edge (a line in Paper, none in Default). A download, or the missing install permission, is scrolled into view when its state changes.
@@ -468,7 +468,7 @@ Changed:
 - **Drawn, not stored:** the twelve pictures are code (`Wallpapers`, `WallpaperRenderer`): layers in floating point with ordered noise before rounding, so the slow gradients show no bands. A render takes 0.1 to 1.0 s on a worker; nothing runs before the screen is opened.
 - **Setting one:** tapping a preview asks where (Home screen, Lock screen, Both) and then asks to confirm, both inside the preview's own section. Back closes the whole question. The "Wallpaper set" message survives the screen's rebuild that the platform starts when its colors change.
 - **Previews** draw a small Home with Home's own veil on top, so they show what Home will look like. Those of Wallpaper tint take the colors each wallpaper would give the theme.
-- **Size:** the picture is made at the display's full size and set with the full crop. The emulator's system shows every wallpaper enlarged 1.1 times at rest, on Home and the lock screen (question in QUESTIONS.md).
+- **Size:** the picture is made at the display's full size and set with the full crop. The emulator's system (Android 14) shows every wallpaper enlarged 1.1 times at rest; answer 014 accepts that, so nothing is drawn smaller to make up for it.
 
 ### B, C, D. Settings
 - **Sections in the page (C):** `ExpandBox` animates the height over 200 ms; the page scrolls with it so the section stays in view, and one taller than the screen starts at its row. One open at a time; Back closes it, then the category or search, then settings. Explanations and questions (notification access, screen time, downloads, resets) are sections too, on the Icons screen inside the variant's card. No dialog is left in settings.
@@ -511,3 +511,43 @@ Changed:
 - **Animations off:** no lean, no growing or relaxing; the bulge still follows the finger's distance.
 - **Glass:** the plate becomes a curved ribbon under the letters, without its outline.
 - `StripGeometry` holds the numbers and is tested without a screen.
+
+## Task 014: light and dark, the legibility rule, wallpaper accents
+
+### Variants
+- **Where they are:** each theme's second variant is a function beside its first in `ThemesNew.kt`; `Variants` says which one shows, from the settings, the system's dark mode and the time alone, so the first frame, previews, the tile and the tests agree. Daylight and Night share one stored value (`daylight_night`).
+- **Today's variants don't change:** `TodayLookTest` compares every value with a table written by the build before. In Wallpaper tint the rule moves a few texts: for the red test wallpaper the strip letters `#d3b1b1` to `#d8b5b5`, the accent on Home (dot ring, preview time) `#85b3f5` to `#97bfff`; for blue the strip letters `#b1bbd3` to `#b5bfd7`; for white and black the accent on Home `#f2af5f` to `#fcb867`. The dot button's disc is mixed from that accent and follows it. Its veil is as before.
+- **Veils of the light variants** (alpha over a black / a white wallpaper): Default and Wallpaper tint 80 / 50 %, Glass 74 / 25 %. Their strength follows the wallpaper, so D3's third reason applies to them.
+- **Default light:** strip letters `#505358`; the accent is Default's own, moved by the rule.
+- **Daylight's own strip letters** are 3.3 to 4.5:1 on Home. They are a fixed color of 008 and stay (014 E2).
+- **The device's last place** (rounded, as the weather feature read it) is mirrored to the settings for sunrise and sunset, and forgotten when weather is turned off.
+- **Day and night while on screen:** one timer to the next change, at most a quarter of an hour ahead because it doesn't count sleep, and the system's time broadcasts. Both exist only while a screen of the launcher is in front. A change waits for the finger to lift.
+- **A change of look** is one 250 ms cross-fade from a picture of the window; on a see-through window the two are added, so it doesn't darken in between.
+
+### The rule
+- **Tone and hue** are the library's (HCT). Steps of 0.1 tone in both directions; the nearest that passes wins. Near black and white eight bits per channel can turn the hue; tones where it turns by more than 4.5 degrees are passed over.
+- **Grounds:** see-through surfaces are laid straight over a white and a black wallpaper, which is stricter than over the veil; texts on Home over the veil at the strength used for that wallpaper.
+- **No tone passes on both:** this happened in no theme for texts and marks; only the plate of 015 below needed a layer.
+- **Results are remembered** (up to 400, stored with the settings), so a start neither searches nor loads the library. With Default's dark variant it is never loaded.
+- **Pack icons:** a foreground in one color is moved against the darkest and lightest of its own background; one in several colors is drawn as it is and noted in the list.
+
+### Accents from the wallpaper
+- **Candidates:** the colors the platform reports, chroma at least 12 and hue at least 20 degrees from an earlier one. The palette's chroma is raised to 40 so that a pale wallpaper still gives an accent. Tone 40 on light, 80 on dark variants, then the rule.
+- **Their mark** is a small landscape on the swatch.
+@@014UI@@
+
+## Task 015: icon plates
+
+- **Where they are drawn:** Disc, Outline and Frosted are part of the saved icon picture. A sticky note is drawn under the icon when the row is drawn, because its tilt and color belong to the row and not to the app; note and icon are turned as one, and the work badge is drawn upright on top. The few note pictures in use (color, shape, size) are kept.
+- **A layer under a plate (C2):** only one is needed. Default's dark variant with Frosted has black at 12 of 255 (4.7 %) under the gradient; with it the white lines are at 3:1 over a white wallpaper. `PlatesTest` finds every value again for each theme, variant and eight wallpaper hues, and fails if it isn't the lowest. No light plate had to become more opaque.
+- **Grounds** of see-through plates are all places icons are shown: Home's veil (or cover), the list's and the panels' scrims, sheets and the picker.
+- **Line art** takes 60 % of the plate, 56 % in a hexagon. A pack's own reach is measured once per version from 16 of its icons; the middle value sets one scale for the pack. Category icons are drawn for 84 % of their box.
+- **An app's monochrome layer** fills the plate as it fills an app icon's window; it isn't scaled further.
+- **A pack's line color** is measured icon by icon. A difference of more than 24 (of 255) between its channels makes it a color with a hue: it only moves in tone. White, black and gray lines that are the wrong ones come from the family's other variant or take the plate's line color; right ones that fall short of 3:1 take it too.
+- **With the plate None** lines are checked only where the theme covers the wallpaper; elsewhere the theme's shadow does its part (C2), and tinted lines get it.
+- **Outline** counts as no plate for the choice of lines and for the shadow.
+- **Place of a row:** in search and in the action picker only app rows are counted, so tilts and patterned colors go round without gaps. The settings entry has its place like any row.
+- **A note's shadow** reaches over the edge of its row; lists don't cut their rows off while notes are in use.
+- **"Paper" notes in other themes** use the theme's surface, made opaque, also for the fold of the colored notes.
+- **Category icons are the default** for apps a pack leaves out (answer 013). Once, at the update, a stored "own icon" or no choice becomes the category icon; mono and gray stay, and so does every choice made later.
+@@015UI@@

@@ -5,8 +5,8 @@ Code: `app/src/main/kotlin/dev/cleanroom/launcher/theme/`.
 
 | File | What it holds |
 |---|---|
-| `Theme.kt` | The value types: `Theme` = `Palette` (colors) + `Typography` (fonts, text sizes) + `Shapes` (corner radii, the dot button's shape) + `Effects` (translucency, blur, elevation); `ThemeSpec` (a theme that resolves for light/dark mode and wallpaper colors). |
-| `Themes.kt` | The list of themes, **Default** (the look of build 6dfef8b, the baseline) and the debug-only **test theme**. |
+| `Theme.kt` | The value types: `Theme` = `Palette` (colors) + `Typography` (fonts, text sizes) + `Shapes` (corner radii, the dot button's shape) + `Effects` (translucency, blur, elevation); `ThemeSpec` (a theme that resolves for its light or dark variant and the wallpaper colors). |
+| `Themes.kt` | The list of themes, **Default** (its dark variant is the look of build 6dfef8b, the baseline) and the debug-only **test theme**. |
 | `ThemesNew.kt` | The six themes of task 008 (`ThemeLooks`) and the accent palette with its contrast adjustment (`Accents`: Bright, Earth, Mono). |
 | `Wallpapers.kt`, `WallpaperRenderer.kt`, `WallpaperPreviewView.kt` | The matching wallpapers of each theme (task 012 A): what they are made of, how they are drawn, and their previews. |
 | `HomeKit.kt` | Task 008 drawing helpers: the cover, surfaces with an edge, the veil's strength, Glass plates, weather symbol tones. |
@@ -14,6 +14,11 @@ Code: `app/src/main/kotlin/dev/cleanroom/launcher/theme/`.
 | `ThemePreview.kt` | The small preview in the theme setting, drawn with the theme's own values. |
 | `ThemeManager.kt` | Holds the current theme (`ThemeManager.current`, `app.themes.theme` as a flow) and re-resolves it when the setting, the system's light/dark mode or (for themes that use them) the wallpaper colors change. |
 | `ThemeKit.kt` | Helpers surfaces use: typefaces, rounded/sheet backgrounds, ripples, control tints, styling the launcher's dialogs, window colors of opaque screens. |
+| `Variants.kt` | Task 014: which theme and variant the settings ask for ("Light or dark"), day and night, sunrise and sunset. |
+| `Legibility.kt` | Task 014 E: the one rule for every computed color, the memory of its results, and the only use of the color library (`:color`). |
+| `WallpaperAccent.kt` | Task 014 D: accents from the wallpaper's colors. |
+| `Plates.kt`, `PlatePainter.kt` | Task 015: the kinds of icon plate, their shapes, sticky notes; how they are drawn. |
+| `LookFade.kt` | The short cross-fade when the look changes. |
 | `Contrast.kt` | Contrast ratios (WCAG 2 luminance) and color helpers used by themes and the contrast test. |
 
 ## The values
@@ -82,7 +87,7 @@ Surfaces expose `applyTheme(t)`; `HomeActivity` calls them all when the theme fl
 | Paper | covered | ignores (the ink) | Atkinson Hyperlegible |
 | Glass | dark veil, plates | follows | Inter |
 
-A chosen accent goes through `Accents.adjust`, which moves only its lightness until it reads (4.5:1 for text, 3:1 for marks).
+A chosen accent goes through `Legibility.fit`, which moves only its tone until it reads (4.5:1 for text, 3:1 for marks).
 An app cannot blur the wallpaper behind a part of its own window, so Home's plates are see-through without blur. Dialogs and
 the options sheet are windows and do blur what is behind them (Android 12+, where the device allows it).
 
@@ -95,29 +100,39 @@ Every theme has a **dark value** (`Theme.dark`, task 010 B: the variant now show
 Where a theme has no reason to choose otherwise, the icon color is its text over the wallpaper (`homeText`). The six
 themes of task 008 take both from `Themes.BASICS`, agreed before the two tasks were built; `ThemeBasicsTest` checks them.
 
-| Theme | Dark value | Icon color |
+| Theme | Dark variant's icon color | Light variant's icon color |
 |---|---|---|
-| Default | dark, in both system modes | `#FFFFFF` (homeText) |
-| Daylight | light | `#1D2330` |
-| Night | dark | `#F1E7DA` |
-| Pure black | dark | `#DEDEDE` |
-| Wallpaper tint | dark | a very light tint of the wallpaper's hue (`Themes.wallpaperTintText`); teal fallback `#E1F4F3` |
-| Paper | light | `#141414` (the ink) |
-| Glass | dark | `#FFFFFF` |
-| Test theme (debug) | follows the system mode | dark `#FFB86B`, light `#FFC27A` (clearly unlike Default's) |
+| Default | `#FFFFFF` (today's look) | `#1B1B1B` |
+| Daylight and Night | Night `#F1E7DA` | Daylight `#1D2330` |
+| Pure black | `#DEDEDE` (today's look) | `#000000` |
+| Wallpaper tint | a very light tint of the wallpaper's hue (today's look), teal fallback | a very dark shade of it |
+| Paper | `#F3F0E7` | `#141414`, the ink (today's look) |
+| Glass | `#FFFFFF` (today's look) | `#1A1430` |
+| Test theme (debug) | `#FFB86B` | `#FFC27A` (clearly unlike Default's) |
 
-The icon color is used as it is for every solid pixel of a tinted icon (transparency is kept), with the theme's `homeShadow`
-under it, because the icons sit over the wallpaper. Behind an uncovered app's monochrome icon it is also the faint wash (22 %)
+The icon color is used for every solid pixel of a tinted icon (transparency is kept). Without a filled plate the theme's `homeShadow`
+lies under it, because the icons may sit over the wallpaper. Behind an uncovered app's monochrome icon it is also the faint wash (22 %)
 that fills the icon shape when the pack draws adaptive icons. The dark value decides the night flag a pack's resources are
 loaded with, so a theme that changes it (a variant for the system's mode) gets its icons drawn again.
 
+## Plates (task 015)
+
+`Theme.plates` (`PlateColors`) holds the values of every kind of plate, so a plate borrowed from another theme takes this theme's
+colors: `own` (the theme's own kind), `discFill`, `discEdge`, `discLine` (null = the icon color), `outline`, `frostA`, `frostB`,
+`frostEdge`, `discUnder` and `frostUnder` (a layer of black under a see-through plate, found ahead of time), `paperNotes`.
+`Plates.of` turns them and the settings into the plate in use, with its lines checked. Own plates: Default none, Daylight and Night a
+disc, Pure black an outline, Wallpaper tint a disc, Paper a sticky note, Glass a frosted plate.
+
+A new kind of plate: an entry in `PlateKind`, its values in `PlateColors`, a branch in `Plates.of` and in `PlatePainter`, and its name in
+the setting.
+
 ## Variants and wallpaper colors
 
-A `ThemeSpec.resolve(dark, wallpaper)` gives the `Theme` for the system's light or dark mode and the wallpaper colors the
-platform reports (`WallpaperColors`: primary, secondary, tertiary). `followsDarkMode` and `usesWallpaper` tell the manager
-what to listen to. Default ignores both (one dark style). The test theme uses both: a cream light variant and a deep
-purple dark variant, with the accent and the Home veil taken from the wallpaper (the accent is moved until it reads 4.5:1
-on every surface). No image of the wallpaper is read; only the platform's color summary.
+`ThemeSpec.resolve(dark, wallpaper)` gives the `Theme` for one variant and the wallpaper colors the platform reports
+(`WallpaperColors`: primary, secondary, tertiary). `defaultMode` is what "Light or dark" says until the user chooses; `only` marks
+Daylight and Night, which are the two variants of one pair; `usesWallpaper` says that the colors come from the wallpaper (Wallpaper
+tint, the test theme). The manager listens for wallpaper colors only while something shown depends on them. No image of the wallpaper
+is read; only the platform's color summary.
 
 ## Rules
 
@@ -139,7 +154,7 @@ on every surface). No image of the wallpaper is read; only the platform's color 
 
 1. In `Themes.kt` (or `ThemesNew.kt`), write a function `(dark: Boolean, wallpaper: WallpaperTones?) -> Theme` that fills every field of
    `Palette`, `Typography`, `Shapes` and `Effects`, and what it needs of `Look` (the compiler makes sure none is forgotten), and register it:
-   `val MINE = ThemeSpec("mine", R.string.theme_mine, debugOnly = false, followsDarkMode = ..., usesWallpaper = ..., ::mine)`.
+   `val MINE = ThemeSpec("mine", R.string.theme_mine, debugOnly = false, defaultMode = ..., usesWallpaper = ..., ::mine)`.
 2. Add it to `Themes.ALL` and its name to `strings_007.xml`.
 3. Run `gradle testDebugUnitTest`: the contrast test checks it in both variants and with the sample wallpapers.
 4. Check it on the emulator: every surface listed in task 007 B2 (the test theme's screenshots in

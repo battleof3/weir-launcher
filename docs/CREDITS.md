@@ -16,6 +16,13 @@
 
 Apache-2.0 and EPL-1.0 (test-only, not distributed) are compatible with GPL-3.0 use here.
 
+## Material Color Utilities (task 014)
+
+The Gradle module `:color` holds a part of Google's Material Color Utilities (Copyright Google LLC, Apache License 2.0), copied
+unchanged from the Android Open Source Project, `platform/external/libmonet`
+(https://android.googlesource.com/platform/external/libmonet), commit `8c8ceee765eead7e58387dda333c44a9e5f94c17`: `hct`,
+`palettes/TonalPalette`, `contrast` and `utils`. License text: `color/LICENSE`; the list of files: `color/NOTICE.md`.
+
 ## Weather data (task 005 B)
 
 Used only while the user has weather turned on. The terms below were checked by the spec team on 2026-11-17 against
@@ -150,3 +157,8 @@ steps, screen-time and battery symbols, and the test helper's wallpapers.
 
 `ic_appcat_*.xml` (game, audio, video, image, social, news, maps, productivity, accessibility, general) are original line art
 drawn for this project, GPL-3.0 like the rest. They are not taken from any icon pack.
+
+## Tasks 014 and 015
+Apart from the color module above, everything is original work for this project (GPL-3.0): the second variants, the six new
+wallpapers (drawn in code from the task's description), the plates and sticky notes (drawn in code, no image files), the symbols of
+the flip action and the quick settings tile, and the new test pack icons.

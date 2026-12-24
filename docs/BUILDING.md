@@ -85,7 +85,14 @@ release key; it only makes each new APK install over the previous one (`adb inst
 
 ```
 adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es theme test      # or default (debug builds)
-# Matching wallpapers (task 012): render all twelve into the app's files/wallpapers, then copy them out
+# The look (tasks 014, 015): theme, light or dark, plate, note color, clock, weather place, wallpaper colors, checks. All commands are
+# listed in app/src/debug/kotlin/.../theme/LookDebugReceiver.kt; the script prints the answers.
+tools/look.sh --es theme paper --es mode dark --es note mixed --es mixed random --ez shuffle true
+tools/look.sh --es clock 2026-06-21T12:00@America/New_York --es place 40.7128,-74.0060 --es weather on --ez sun true
+tools/look.sh --es colors ff0000,00aa00 --ez listening true
+tools/look.sh --ez pairs true            # every computed color pair in use: files/pairs.txt, last line = pairs and failures
+WAIT=6 tools/look.sh --es sheet all      # plate sheets of every theme and variant: files/plates/<theme>-<variant>.png
+# Matching wallpapers (tasks 012, 014): render them all into the app's files/wallpapers, then copy them out
 adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es wallpapers 390x844
 adb exec-out run-as dev.cleanroom.launcher cat files/wallpapers/daylight-sand.png > daylight-sand.png
 # The notifier helper also answers "view the calendar at a time" (agenda day headings) and shows the date;
