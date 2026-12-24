@@ -468,6 +468,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
                 override fun onChildViewDetachedFromWindow(v: View) {}
             })
         }
+        favs.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> noteFavTop() }
         hint = TextView(this).apply {
             setText(R.string.favourites_hint)
             textSize = 16f
@@ -1076,6 +1077,15 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private var topCur = -1 // top area height now on screen (px); -1 before the first layout
     private var padCur = -1
     private var favTopCur = -1 // where the first favourite row started at the last layout (px), for the slide when the placement changes
+
+    /**
+     * [layoutFavs] can only estimate where the first row will start: rows whose preview just came or went still have their old
+     * height then. Every layout pass puts the real place in, or the next change would slide all rows by one preview and back.
+     */
+    private fun noteFavTop() {
+        val first = favs.layoutManager?.findViewByPosition(0) ?: return
+        if (topCur >= 0 && !favs.canScrollVertically(-1)) favTopCur = favs.top + first.top
+    }
     private var lowMode = false
 
     /** Height of the favourites' rows as they are now (an estimate from the attached rows when not all of them are). */

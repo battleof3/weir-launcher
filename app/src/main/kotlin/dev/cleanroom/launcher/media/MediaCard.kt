@@ -248,7 +248,12 @@ class MediaCard(context: Context) : LinearLayout(context) {
     }
 
     private fun applyTrack(i: MediaInfo) {
-        title.text = i.title
+        if (title.text?.toString() != i.title) {
+            title.text = i.title
+            // QA r21 p4: a TextView whose new text is as tall as the old one asks for no layout, so after a one-line title a long one
+            // stayed on one line: the choice in [onMeasure] was not made again. The new title is always measured.
+            title.requestLayout()
+        }
         artist.text = i.artist ?: ""
         artist.visibility = if (i.artist.isNullOrEmpty()) GONE else VISIBLE
         if (lastArt !== i.art || art.drawable == null && i.art != null) art.setImageBitmap(i.art)
