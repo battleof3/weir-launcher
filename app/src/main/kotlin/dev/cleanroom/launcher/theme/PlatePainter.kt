@@ -40,7 +40,7 @@ object PlatePainter {
                 p.lineTo(x(0.75f), y(0.97f)); p.lineTo(x(0.25f), y(0.97f)); p.lineTo(x(0f), y(0.5f)); p.close()
             }
             PlateShape.BEVELED -> rect(w * 9f / 36f)
-            PlateShape.EARED -> rect(w * 6f / 40f)
+            PlateShape.EARED -> p.addPath(WarmPainters.eared(cx - r, cy - r, w))
         }
         return p
     }
