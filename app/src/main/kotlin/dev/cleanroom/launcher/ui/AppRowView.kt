@@ -460,7 +460,7 @@ class AppRowView(
         val e = entry
         val face = if (e != null) icons?.cached(e) else own?.let { o -> icons?.own(o) }
         if (face != null) {
-            (parent as? android.view.ViewGroup)?.let { l -> if (l.clipChildren != (face.plate.note == null)) l.post { FacePainter.clip(l, face.plate); l.invalidate() } }
+            (parent as? android.view.ViewGroup)?.let { l -> if (l.clipChildren != FacePainter.cuts(face.plate)) l.post { FacePainter.clip(l, face.plate); l.invalidate() } }
             // Task 015 A3: a plate reaches at most 4 dp short of the row's own height and 8 dp from the label.
             FacePainter.draw(c, face, ix + iconSize / 2f, h / 2f, iconSize.toFloat(), minOf(rowH - dp(4f), iconSize + 2f * (gap - dp(8f))), place, e?.key?.id ?: "own", alpha)
         } else if (e != null) {

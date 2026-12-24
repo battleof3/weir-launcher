@@ -39,8 +39,12 @@ object FacePainter {
     /** A3: the side of the plate (or of a full-color icon beside plates) where an icon of [icon] pixels was, at most [max]. */
     fun side(p: IconPlate, icon: Float, max: Float): Float = if (p.kind == PlateKind.NONE) icon else min(icon * Plates.GROW, max)
 
-    /** A note's shadow reaches a little beyond its row: the list doesn't cut it off (A3). Without notes lists draw as before. */
-    fun clip(list: ViewGroup, p: IconPlate) { val cut = p.note == null; if (list.clipChildren != cut) list.clipChildren = cut }
+    /**
+     * A note's shadow (015 A3) and a gloss panel's (016 B2) reach a little beyond their row: the list doesn't cut them off.
+     * Otherwise lists draw as before.
+     */
+    fun cuts(p: IconPlate) = p.note == null && dev.cleanroom.launcher.theme.ThemeManager.current.look.materials?.row !is dev.cleanroom.launcher.theme.GlossLook
+    fun clip(list: ViewGroup, p: IconPlate) { val cut = cuts(p); if (list.clipChildren != cut) list.clipChildren = cut }
 
     /**
      * Draws [f] centered at [cx], [cy], where an icon [icon] pixels wide belongs. [place] and [id]: the entry's place and identity,
