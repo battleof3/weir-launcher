@@ -237,7 +237,8 @@ object ThemeKit {
             }
             is CompoundButton -> tintCompound(v, t)
             is EditText -> styleField(v, t)
-            is TextView -> { v.setTextColor(if (v.tag == LINK_TAG) t.colors.link else if (v.id == android.R.id.message) t.colors.textSecondary else t.colors.textPrimary); v.typeface = typeface(v.context, t.type.body) }
+            is TextView -> { if (v.id == android.R.id.message) v.textAlignment = View.TEXT_ALIGNMENT_VIEW_START // under its title, also in right-to-left (QA r23 visual 2)
+                v.setTextColor(if (v.tag == LINK_TAG) t.colors.link else if (v.id == android.R.id.message) t.colors.textSecondary else t.colors.textPrimary); v.typeface = typeface(v.context, t.type.body) }
             is SeekBar -> tintSeek(v, t)
             is ViewGroup -> for (i in 0 until v.childCount) recolour(v.getChildAt(i), t)
         }

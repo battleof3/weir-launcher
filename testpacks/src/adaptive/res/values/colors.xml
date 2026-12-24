@@ -2,4 +2,7 @@
 <resources>
     <color name="line">#1B1B1B</color>
     <color name="bg">#FFFFFF</color>
+    <!-- 014 G: lines too close to read on their background, and the extra icons with fixed colors. -->
+    <color name="faint_line">#D4D4D4</color>
+    <color name="plain_bg">#FFFFFF</color>
 </resources>

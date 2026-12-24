@@ -12,7 +12,8 @@ import android.view.View
  * Task 008 A8: a theme's small preview in the theme setting: a miniature of the top area's time, one favourite row with a
  * preview line and the dot button, drawn with the theme's own values over a sample wallpaper (or the theme's cover).
  */
-class ThemePreview(context: Context, private val t: Theme, private val label: String, private val line: String) : View(context) {
+class ThemePreview(context: Context, private val t: Theme, private val label: String, private val line: String,
+                   /** The dot button's screen edge, as on Home: it is not mirrored. */ private val dotLeft: Boolean = false) : View(context) {
     private val d = context.resources.displayMetrics.density
     private val r = RectF()
     private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -73,7 +74,9 @@ class ThemePreview(context: Context, private val t: Theme, private val label: St
         // The time: "12:30", the colon in the accent where the theme draws it so.
         val x0 = 12f * d
         val y0 = 34f * d
-        var x = at(x0, clock.measureText("12") + colon.measureText(":") + clock.measureText("30"))
+        // The time sits away from the dot button's corner.
+        val timeWidth = clock.measureText("12") + colon.measureText(":") + clock.measureText("30")
+        var x = if (dotLeft) w - x0 - timeWidth else x0
         for ((i, part) in listOf("12", ":", "30").withIndex()) {
             val p = if (i == 1) colon else clock
             c.drawText(part, x, y0, p); x += p.measureText(part)
@@ -87,7 +90,7 @@ class ThemePreview(context: Context, private val t: Theme, private val label: St
         c.drawCircle(at(lx + labelP.measureText(label) + 7f * d), rowTop + 9f * d, 3f * d, mark)
         c.drawText(line, at(lx, lineP.measureText(line)), rowTop + 27f * d, lineP)
         // The dot button.
-        val dr = 13f * d; val dx = at(w - dr - 8f * d); val dy = 22f * d
+        val dr = 13f * d; val dx = if (dotLeft) dr + 8f * d else w - dr - 8f * d; val dy = 22f * d
         if (plate != null) { r.set(dx - dr, dy - dr, dx + dr, dy + dr); plate.draw(c, r, dr) }
         else { c.drawCircle(dx, dy, dr, disc); c.drawCircle(dx, dy, dr - ring.strokeWidth / 2f, ring) }
         when (t.look.dotMark) {

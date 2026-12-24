@@ -76,7 +76,9 @@ object OptionsSheet {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dpi(24f), dpi(12f), dpi(24f), dpi(12f))
         }
-        val icon = ImageView(context).apply { layoutParams = LinearLayout.LayoutParams(sdpi(44f), sdpi(44f)) }
+        // The space before the name is the icon's margin: as the name's own relative padding it was lost in right-to-left
+        // under 3-button navigation (QA r23 visual 1).
+        val icon = ImageView(context).apply { layoutParams = LinearLayout.LayoutParams(sdpi(44f), sdpi(44f)).apply { marginEnd = dpi(16f) } }
         val showIcon: () -> Unit = {
             app.icons.cached(entry)?.let { icon.showFace(it, context.sdpi(44f), entry.key.id) } ?: app.icons.load(entry) {
                 app.icons.cached(entry)?.let { b -> icon.showFace(b, context.sdpi(44f), entry.key.id) }
@@ -93,7 +95,6 @@ object OptionsSheet {
         val title = TextView(context).apply {
             text = entry.label; textSize = 20f * UiScale.factor; maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
-            setPaddingRelative(dpi(16f), 0, 0, 0)
             textAlignment = View.TEXT_ALIGNMENT_VIEW_START
         }
         titles.add(title)

@@ -56,7 +56,7 @@ class LookFade(private val window: Window, private val root: View, private val s
         anim = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = MS
             addUpdateListener { val p = it.animatedValue as Float; d.alpha = Math.round(255 * (1 - p)); if (seeThrough) root.alpha = p }
-            addListener(object : android.animation.AnimatorListenerAdapter() { override fun onAnimationEnd(a: android.animation.Animator) { if (old === d) end() } })
+            addListener(object : android.animation.AnimatorListenerAdapter() { override fun onAnimationEnd(a: android.animation.Animator) { if (old === d) this@LookFade.end() } }) // ValueAnimator has an end() of its own, which would recurse
             start()
         }
     }

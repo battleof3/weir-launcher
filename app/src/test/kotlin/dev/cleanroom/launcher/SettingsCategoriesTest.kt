@@ -16,7 +16,7 @@ class SettingsCategoriesTest {
     private val kotlin = File(root, "src/main/kotlin/dev/cleanroom/launcher")
 
     private val expected = mapOf(
-        "APPEARANCE" to listOf("theme", "accent", "size"),
+        "APPEARANCE" to listOf("theme", "accent", "size", "icon_plate", "plate_shape", "note_color"),
         "HOME" to listOf("top_content", "top_widget", "top_height", "home_search", "swipe_down", "media"),
         "CLOCK_WEATHER_AGENDA" to listOf("weather_show", "weather_where", "weather_place", "weather_unit", "weather_credit",
             "weather_link_om", "weather_link_met", "weather_link_license", "agenda_range", "agenda_calendars",
@@ -43,6 +43,7 @@ class SettingsCategoriesTest {
         out.getOrPut("CLOCK_WEATHER_AGENDA") { ArrayList() } +=
             ids(File(kotlin, "weather/WeatherSettings.kt").readText()) + ids(File(kotlin, "agenda/AgendaSettings.kt").readText()) +
                 ids(File(kotlin, "settings/ClockSettings.kt").readText())
+        out.getOrPut("APPEARANCE") { ArrayList() } += ids(File(kotlin, "settings/PlateSettings.kt").readText())
         return out
     }
 

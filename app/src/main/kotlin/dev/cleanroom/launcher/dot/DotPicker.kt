@@ -163,6 +163,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         bar.addView(title)
         col.addView(bar)
         field.apply {
+            textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR; textAlignment = View.TEXT_ALIGNMENT_VIEW_START // typed text reads in its own order (QA r23 usability 1)
             hint = context.getString(R.string.dot_picker_search)
             textSize = 16f; isSingleLine = true
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS

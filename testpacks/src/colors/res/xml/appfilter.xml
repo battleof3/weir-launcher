@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Task 015 F: a pack of icons in many colors, which count as full-color. -->
+<resources>
+    <item component="ComponentInfo{dev.cleanroom.sample.s00/android.app.Activity}" drawable="col_alarm" />
+    <item component="ComponentInfo{dev.cleanroom.sample.s04/android.app.Activity}" drawable="col_camera" />
+    <item component="ComponentInfo{dev.cleanroom.sample.s05/android.app.Activity}" drawable="col_clock" />
+    <item component="ComponentInfo{dev.cleanroom.sample.s10/android.app.Activity}" drawable="col_gallery" />
+    <item component="ComponentInfo{dev.cleanroom.sample.s17/android.app.Activity}" drawable="col_mail" />
+    <item component="ComponentInfo{dev.cleanroom.sample.s18/android.app.Activity}" drawable="col_notes" />
+    <item component="ComponentInfo{com.android.settings/com.android.settings.Settings}" drawable="col_gear" />
+    <item component="ComponentInfo{com.google.android.dialer/com.google.android.dialer.extensions.GoogleDialtactsActivity}" drawable="col_phone" />
+    <item component="ComponentInfo{com.android.chrome/com.google.android.apps.chrome.Main}" drawable="col_browser" />
+</resources>

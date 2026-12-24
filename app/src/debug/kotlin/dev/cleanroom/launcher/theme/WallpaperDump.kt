@@ -14,7 +14,8 @@ object WallpaperDump {
         val (w, h) = size.split('x').map { it.toInt() }
         Thread({
             val dir = File(c.filesDir, "wallpapers").apply { mkdirs() }
-            for (theme in Themes.ALL) for (wp in Wallpapers.of(theme.id)) {
+            // Daylight and Night offer the same six: each wallpaper once.
+            for (wp in Themes.ALL.flatMap { Wallpapers.of(it.id) }.distinctBy { it.themeId + "-" + it.id }) {
                 val start = android.os.SystemClock.uptimeMillis()
                 val bitmap = WallpaperRenderer.render(wp, w, h)
                 val ms = android.os.SystemClock.uptimeMillis() - start

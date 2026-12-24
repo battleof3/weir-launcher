@@ -397,7 +397,15 @@ class SettingsActivity : ComponentActivity() {
             if (focused) slot.row.requestFocus()
         }
         if (i is SettingItem.Toggle) views.setToggle(slot.row, i.checked)
-        if (slot.box.body != null && !slot.box.closing && slot.bodySig != bodySig(i)) fill(slot)
+        if (slot.box.body != null && !slot.box.closing && slot.bodySig != bodySig(i)) refill(slot)
+    }
+
+    /** An open section is built again (an option that leaves it open changed something): the keyboard's focus stays at its place. */
+    private fun refill(slot: Slot) {
+        fun focusables() = slot.box.getFocusables(View.FOCUS_FORWARD)
+        val at = slot.box.findFocus()?.let { focusables().indexOf(it) } ?: -1
+        fill(slot)
+        if (at >= 0) slot.box.post { focusables().getOrNull(at)?.requestFocus() } // after the new body was laid out
     }
 
     // ------------------------------------------------------------------ sections that open in place (task 012 C)

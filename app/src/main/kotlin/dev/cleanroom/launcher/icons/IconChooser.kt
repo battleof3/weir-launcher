@@ -116,6 +116,7 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
         bar.addView(titles, LinearLayout.LayoutParams(0, -2, 1f))
         column.addView(bar)
         field.apply {
+            textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR; textAlignment = View.TEXT_ALIGNMENT_VIEW_START // typed text reads in its own order (QA r23 usability 1)
             textSize = 16f * UiScale.factor; isSingleLine = true
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
