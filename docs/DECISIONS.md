@@ -415,4 +415,4 @@ Kept, with the reason:
 - **Manifest:** `REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION` (update without a second confirmation) and `ACCESS_NETWORK_STATE` (metered or not) are only in the `*-installer` overlays under `app/src/overlay/`. The main manifest gets the queries for the two icon-pack actions and for f-droid.org, and `IconsActivity`.
 - **APK size:** the release grows by 129 KB (4.3 %): 84 KB code, 45 KB resource table. No library was added.
 - **Saved icon pictures** are written beside their place and moved there when complete; one that is cut off is made again.
-- **Memory:** with System icons the launcher used about 2 MB more than before in the first measurement; see STATUS for the merged build.
+- **Memory:** settled memory is about 1 MB (1 %) higher than before the round with Default and System icons. Accepted: code and strings of the two tasks; no theme, font or pack is loaded.

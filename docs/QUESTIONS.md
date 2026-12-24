@@ -14,3 +14,9 @@ a question are in DECISIONS.md; unverified items are in STATUS.md.
    is the row's "Open notifications" action. Is a separate node wanted?
 5. **Accessibility probe actions (round 6).** QA's probe saw only the standard actions on panel entries; ours sees Dismiss,
    Channel settings and Snooze through `actionList`. Which API and service flags does QA's probe use?
+6. **Theme fonts (008 A, T16).** Can DM Sans and Atkinson Hyperlegible (OFL files) be supplied through the handoff? Until then
+   Wallpaper tint and Paper use the platform font.
+7. **Arcticons versions (010 D).** Is the app's `versionName` always the same as its release tag? The update check compares the
+   two; if not, updates are missed or offered again.
+8. **Appearance summary (010).** Should the Appearance line in the settings overview also name the icon pack? It shows theme and
+   size now.

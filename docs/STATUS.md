@@ -1,94 +1,105 @@
 # Status
 
-Round 21: a fix round on build afd566a against **edition 2** of the specification (chapters 00 to 13). It covers the QA
-milestone pass r19 (parts 1 to 4) and the targeted pass r18 part 1. Commit: see `git log -1`; this file is updated in the
-round's last commit, and the APKs in `app/build/outputs` are built from it. Weir (package `dev.cleanroom.launcher`) is a
-home-screen launcher built with Android Views, minSdk 26, targetSdk 36. `gradle assembleDebug assembleRelease
-testDebugUnitTest lintDebug` is the full check: use the installed `gradle`, because the wrapper cannot fetch Gradle in
-the build environment. Every APK (app, notifier, a11yprobe, samples) is signed with the committed debug keystore. Building
-and test helpers are in `docs/BUILDING.md`. The previous report is `docs/history/STATUS-r20.md`.
+Round 22: task 008 (six themes, accent color, clock layouts, alarm, battery, steps, screen time), task 010 (icon packs, Get
+Arcticons) and the observations of QA r20 parts 1 and 2. The round was interrupted by a power-off; the workers' unsaved work was
+recovered and committed as such. The APKs in `app/build/outputs` are built from the round's last code commit. Weir (package
+`dev.cleanroom.launcher`) is a home-screen launcher built with Android Views, minSdk 26, targetSdk 36. Full check:
+`gradle assembleDebug assembleRelease testDebugUnitTest lintDebug` (376 unit tests, 0 failed; lint without errors). Building and
+test helpers are in `docs/BUILDING.md`. The previous report is `docs/history/STATUS-r21.md`.
 
 ## What the build does
-Everything edition 2 describes, as in round 20, with this round's fixes:
-- **00 to 04 (Home, app list, strip, favorites, search):** a quick flick down at the app list's top returns to Home
-  (01 §5 "Scrolling", design choice; 001 #29). Home's own message pill stays in the dot button's band (03 §7 hint at nine favorites).
-  The store row is rechecked while search is open (07 §6.2, 001 #56).
-- **05 (dot button):** the action picker's strip shows only the selected section from a stationary press too (05 §9,
-  02 §4a). The picker's rows end at the 3-button bar's top.
-- **07 (search sources):** the first contacts request (07 §2.1) waits for a 600 ms pause in typing, so the system dialog
-  no longer takes typed letters.
-- **08 (top area):** at small set heights (08 §2 "Below the full height") the padding gives way first, then the date,
-  so the time is drawn down to about 11 sp; at the default step it shows at 20 dp.
-- **09 (media controls):** the card fades out as it fades in (09 §1, 10 §3). Long titles take two lines where they fit,
-  and at the two largest size steps (10 §1) the card has two rows, so the whole title is readable.
-- **11 (themes):** the debug-only test theme's see-through sheets are 95 % opaque.
-- **Tools:** `:samples`, debug `:notifier` (notifications, calendar, widgets, media sessions, test wallpapers),
-  `:a11yprobe`, the weather stand-in, the traffic observer, scripts in `tools/`, unit tests (341, all passing).
+Everything edition 2 describes, as in round 21, and new:
+- **Themes (008 A):** Default, Daylight, Night, Pure black, Wallpaper tint, Paper, Glass; an accent color for four of them.
+- **Clock (008 B):** layouts Standard, Big, One line, Analog, Dashboard; next alarm, battery, steps, screen time.
+- **Icon packs (010):** any installed pack, "match the theme", a choice for apps the pack leaves out; the Icons screen gets and
+  updates Arcticons. `-PnoInstaller`, `-PnoSteps`, `-PnoScreenTime`, `-PnoSms` leave parts and their permissions out.
 
-## Round 21 items
-Emulator `phone` (Android 14, 1080x2400, 400 dpi), gesture navigation unless stated. Evidence is in `docs/screenshots/r21/`.
-This round the image gave a real 3-button bar (`qemu.hw.mainkeys 0`, see BUILDING "Navigation modes"); earlier rounds
-could not draw one.
+## Task 008 on the merged build
+Emulator `phone` (Android 14, 1080x2400, 400 dpi). Evidence: `docs/screenshots/008/`.
 
-| Item (source) | Edition | State | Evidence and notes |
-|---|---|---|---|
-| **004 T27 FAIL:** media controls disappear in one frame (r19 p2) | 09 §1, 10 §3 | fixed | The slot shrank to 1 px at once and clipped the fade; it now keeps its height until the fade ends. Screen recordings, 10 of 10 runs: the disappearance spans 7 to 10 changed frames (about 200 ms), as the appearance does. With animations off it goes in one frame (1 run). `004-T27-media-disappear-fade-frames.png` (frame sheet) |
-| Picker: stationary press shows the whole list (r19 p2) | 05 §9, 02 §4a | fixed | Held presses on D, F, H, K, M, P, R, T, W and C: the area above the section was empty in 10 of 10 (pixel check plus viewing). QA's 2 of 2 failing runs were not repeated on afd566a. `05-picker-stationary-press-D-M-W-only-section.png` |
-| Contacts dialog takes the first letters of a first search (r18 p1, r19 p1, p2, p4) | 07 §2.1 | fixed | After a fresh permission state: burst `alma` 10 of 10 and letter-by-letter (350 ms apart) 3 of 3 kept "alma" with the dialog shown afterwards; afd566a kept only "al" in 3 of 3 letter-by-letter runs. `07-contacts-request-after-typing-pause-query-alma.png` |
-| Clock at small set heights (r19 p4 V2, O5) | 08 §2 | fixed | 20 and 40 dp: time alone; 60 dp and up: time and date (default step, gesture navigation and force-RTL with 3-button). `08-clock-set-heights-20-40-60-100-140.png`, `rtl-media-step4-step2-clock-40-60-3button.png` |
-| Clock smaller at step 4 at a fixed 218 dp (r19 p4 O13) | 08 §2, 10 §1 | kept | The padding scales with the step and the set height is kept (DECISIONS) |
-| Media title at the largest step (r19 p3) | 09 §1, 10 §1 | fixed | Steps 0 and 2: one row (step 2 wraps a long title onto two lines). Steps 3 and 4: two rows, full title. Force-RTL mirrored. `09-media-title-steps-0-2-3-4.png`, RTL sheet |
-| Pull-down to Home on fast drags (r19 p1) | 01 §5, 001 #29 | not reproduced; hardened | 7 of 7 fast drags returned here. A quick flick (under 300 ms, 1/16 of the height) now also returns |
-| Strip letter still shown after its only app was disabled (r19 p1, 1 of 3) | 02 §1, 001 #19 | not reproduced | Q (only "Quiz") gone and back within the first capture (about 1.05 s) in 9 of 9 disables and 10 of 10 enables; 0.2 to 0.4 s in 3 screen recordings |
-| Store row only after a restart (r19 p1) | 07 §6.2 | fixed | Not reproduced with the store installed before search opened (the row showed at once); the store is now also rechecked on keystrokes (at most once a second), which covers a store installed while search is open. That case was not run on the emulator |
-| Tenth-favorite message over the last favorite (r19 p1) | 03 §7 | fixed | One line inside the dot button's band, clear of the last row, with 3-button navigation. `03-tenth-favorite-message-in-band-3button.png` |
-| Picker rows behind the 3-button bar (r18 p1, r19 p2) | 05 §9 | fixed | `05-picker-3button-rows-end-at-bar-M-Z.png`; the app list already ended at the bar |
-| Test theme agenda sheet shows Home through it (r19 p2) | 11 §B | fixed | Sheet color 95 % opaque (theme value change; not photographed) |
-| Repeated new apps after "...", fast fling on Y/Z/"...", picker first letter at the line, row cut at the top at the list's end, gesture-exclusion height on the second edge, settings text at every step, panel over the strip, chevron on indicator-only rows, short panel animation, hint card at height "none", weather description language, O1 to O4, O6 to O8, O10 to O12, O14, test-theme title color, U8 first frame | 01, 02, 05, 06, 07, 08, 10, 11 | kept | Reasons in DECISIONS "QA r18 part 1 and r19 parts 1 to 4 (round 21)" |
+| | Result | Notes |
+|---|---|---|
+| T1 | pass | Release build: themes chosen in settings, same process; Home, list, search, panel, sheets, dot menu, media card, settings pages (`t1-release-*`). Weather card, agenda sheet, picker and reorder in debug builds only |
+| T2 | pass | 0 different pixels against the build before the round, on Home, list, three searches, sheets, panel, weather card, settings. Only pages with new rows differ |
+| T3, T4 | pass | White, black, busy, red and blue wallpapers. Pure black and Paper covered the wallpaper in 10 of 10 cold starts (5 each) |
+| T5 | pass | Follows the wallpaper in the same process |
+| T6 | pass, without blur | Android can't blur the wallpaper behind part of a window. Nine favorites fit; slow frames while scrolling as in Default (39.2 / 39.7 %) |
+| T7, T8 | pass | Unit tests for contrast and hard-coded looks |
+| T9 | pass | Own, green and orange accent in four themes |
+| T10 | pass | Five layouts, 12 and 24 h, all size steps, agenda, extras, right-to-left. Size steps 0 and 2 before the merge |
+| T11 | pass | Every element tapped in every layout |
+| T12 | pass | Automatic heights 246, 297, 78, 254, 230 dp; set heights 200, 90, 40 dp |
+| T13, T13a | pass | Alarm, battery; explanation, refusal, permission |
+| T13b | **partly** | Screen time from the real source. This emulator has no step sensor: steps were shown with a debug stand-in only |
+| T14 | pass | Zone and time changes. The frame count within a minute was taken before the merge |
+| T15 | pass | Real 3-button bar and animations off, all themes |
+| T16 | **partly** | Inter works offline. DM Sans and Atkinson Hyperlegible were not available from a permitted source, so Wallpaper tint and Paper use the platform font |
+| T17 | pass | See measurements |
 
-Checked conditions: force-RTL (media card at steps 4 and 2, clock at 40 and 60 dp, with 3-button navigation;
-`rtl-media-step4-step2-clock-40-60-3button.png`), 3-button navigation (message pill, picker, app list, RTL sheet),
-system animations off (media disappearance in one frame). Settings, global `debug.force_rtl` and the system property were
-set back to 0.
+## Task 010 on the merged build
+T1 to T24 pass with test packs and a local stand-in for GitHub; the table with evidence is in
+`docs/history/worker-notes/r22-icons.md`, pictures in `docs/screenshots/010/`. Pack icons were looked at in all seven themes
+(`themes-*`). T25 can't be checked here.
+
+## QA r20 (no FAIL)
+| Observation | State |
+|---|---|
+| Media card did not return after notification access was removed and given again (O3) | fixed, 10 of 10 |
+| Media title wrapped differently depending on the track before (O1, O2) | fixed, size steps 0, 2, 4 |
+| Track change left empty frames (O4) | fixed, a true cross-fade (`r22/`) |
+| Tenth-favorite message over an open app list | fixed, waits for Home |
+| "Osol" seen once | not reproduced by QA, not tested again |
+| All others | kept, reasons in DECISIONS "QA r20 parts 1 and 2" |
+
+## Defects found while checking the merged build, all fixed
+- After an icon pack update the old version's icons stayed (0 of 5 updates right before, 5 of 5 after).
+- Saved icon pictures could be cut off and stay so; a quick theme switch there and back could leave the other theme's icons.
+- Big and Analog made Home's first full frame 0.6 s longer on the emulator.
+- Dashboard's high/low line was too faint on busy wallpapers.
+- Track change in the media card had about three empty frames (last round's claim that it had none was wrong).
 
 ## Open or unverified items
-| Item | Source | State | Notes |
-|---|---|---|---|
-| Store installed while search is already open | QA r19 p1 | fixed in code, not run | The run with the store installed before search opened passed |
-| Pull-down failure on QA's fast drags | QA r19 p1 | not reproduced | Flick rule added |
-| Media controls: track changes, preview rows, top-area changes, weather card motion recorded | 004 T27 (QA's untested list) | not recorded this round | Unchanged code paths |
-| Screen reader read-out of settings | 007 A5, 11 §A | partly | Node tree checked with the probe; TalkBack is not on the image |
-| Size steps 1 to 3 for settings and the test theme | 007 T12 | not photographed | Steps 0, 2 and 4 checked earlier |
-| Media card on a locked screen | 09 §3 | partly | One worker run with a PIN (round 18); QA r19 p3 re-checked it |
-| Hebrew for new text | owner 2026-11-17, 10 §2 | by decision | New strings fall back to English in Hebrew |
-| Real weather services, real device location | 08 §5 | not verifiable here | Stand-in and mock provider only |
-| Haptic tick at the snap point, touch during the strip fade-in | 08 §2, 02 §1a | not verifiable | Emulator |
-| Work-profile calendars | 08 §6 | left out | DECISIONS |
-| Heads-up room on other system UIs | 08 §2 | unverified | Emulator image only |
-| Expand chevron as its own accessibility node | 06, "Accessibility" criteria | open by choice | QUESTIONS 4 |
-| Android 8 to 9 | 01 | unverified | No ICU transliteration there |
-| Not built | edition "not built" lists | by choice | Swipe-down-to-close on search, extra store row with matches, suggested replies, picture thumbnails, custom dot text |
-
-Edition 2 against the build: the sections read this round (00; 02 §4, §4a; 07 §1.5, §2.1; 08 §2, §3; 09; 10 §1, §2; 11's size
-lines) ask for nothing the build does not do, so `docs/QUESTIONS.md` has no new entry.
-
-## Latest measurements (round 21)
-Emulator `phone`, 3-button navigation, animations on, 5 favorites, top area "Nothing", weather off, nothing playing,
-notification access granted. Before = afd566a (QA's build), after = this round. Debug APKs, interleaved in 4 blocks of 5
-runs each, alternating, the APK reinstalled with data kept between blocks.
-
-| | before (afd566a) | after |
+| Item | Source | State |
 |---|---|---|
-| Cold start, "Displayed" (ms, 20 runs each): median (min to max) | 333 (323 to 368) | 330.5 (322 to 365) |
-| TOTAL PSS 15 s after Home (KB; 2 blocks x 2 samples, first sample after each install left out) | 128,511 / 128,503 / 128,577 / 128,514 | 127,781 / 127,850 / 127,129 / 127,942 |
-| Release APK (bytes) | 2,995,670 | 2,998,226 (+2,556: the two-row card, clock fit and message fit code) |
+| Real Arcticons, its four variants, HTTPS to GitHub | 010 T25 | not verifiable: no access |
+| Real step sensor | 008 T13b | not verifiable on the emulator |
+| Two theme fonts | 008 T16 | waiting for the files, QUESTIONS 6 |
+| Home once without favorites after a cold start | round 22 | seen once before the merge, about 3.8 s after the start; not again in more than 150 starts; cause unknown |
+| Previous theme's icons after a switch | round 22 | seen once; two possible causes closed; not reproduced in 34 tries |
+| Daylight starts about 55 ms and Paper about 35 ms later than Default (debug) | 008 T17 | recorded; cause not found |
+| Pack update on Android 8 to 11 | 010 T11 | another code path, not run |
+| Glass on a real GPU | 008 T6 | not measured |
+| TalkBack | 010 T24, 007 | node tree checked, not listened to |
+| A light flat icon in gray is faint on Daylight | 010 T4 | known |
+| Real weather services, real device location | 08 §5 | not verifiable here |
+| Store installed while search is open | QA r19 p1 | fixed in code, not run |
+| Haptic tick at the snap point, touch during the strip fade-in | 08 §2, 02 §1a | not verifiable on the emulator |
+| Heads-up room on other system UIs; Android 8 to 9 | 08 §2, 01 | unverified |
+| Expand chevron as its own accessibility node | 06 | QUESTIONS 4 |
 
-The debug APK's size depends on the build state (4.0 to 4.6 MB for the same sources), so the release APK is the size
-figure. The task 007 baseline for 007 T7 and T13 is still commit `6dfef8b`. Measured against afd566a, this round's
-changes add nothing to start-up.
+## Latest measurements
+Before = 839e7e1, after = this build. Emulator with animations on, clock on Home, interleaved blocks. Absolute times vary between sessions
+with the load on the host; compare only within a row.
 
-## Evidence
-Key screenshots are under `docs/screenshots/`, one folder per round or task (`r21/` this round, `r20/`, `007/`, `009/`,
-`r18/` and older). Recordings stayed under /tmp: 10 screen recordings of the media disappearance, 3 of the strip after a
-disable, 1 with animations off. The frame sheet in the repository is made from the first of them. Older reports, the
-decision log, answered questions and worker notes are in `docs/history/`.
+| | Before | After |
+|---|---|---|
+| Cold start "Displayed", debug, median of 36 (range) | 444 ms (412-478) | 445.5 ms (402-513) |
+| Cold start "Displayed", release, median of 36 (range) | 256 ms (218-293), mean 254.6 | 260.5 ms (209-294), mean 254.2 |
+| Memory (PSS) settled, debug, two samples each | 108.6, 108.6 MB | 109.8, 109.7 MB |
+| Release APK | 3,004,722 bytes | 3,579,338 bytes |
+
+| Debug, this build | Cold start, median | Memory after a collection, two readings |
+|---|---|---|
+| Default | 523 ms (n=12) | 106.2, 112.5 and 102.2, 108.1 MB |
+| Daylight | 578.5 ms (n=12) | 103.3, 109.2 MB |
+| Night | 516.5 ms (n=12) | 102.7, 108.5 MB |
+| Pure black | 527.5 ms (n=6) | 103.2, 109.0 MB |
+| Wallpaper tint | 531.5 ms (n=6) | 102.7, 108.5 MB |
+| Paper | 556.5 ms (n=12) | 104.6, 109.4 MB |
+| Glass | 521.5 ms (n=6) | 103.4, 109.2 MB |
+| System icons / icon pack, six covered favorites | 517 / 506.5 ms (n=12 each) | 102.4-112.4 / 106.5-112.7 MB |
+
+"Displayed" ends before Home is visible: on this emulator Home shows about 2 s after the start, before and after this round
+alike (DECISIONS, Performance). Reasons for the APK size and memory are there too.
+
+Recordings stayed under /tmp; the repository has frame sheets only.
