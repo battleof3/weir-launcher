@@ -230,12 +230,15 @@ class ThemeManager(private val app: Application, scope: CoroutineScope, private 
         main.postDelayed({ Thread({ val c = read(); main.post { if (listening) report(c, true) } }, "wallpaper-colors").start() }, wait)
     }
 
-    private val listener = WallpaperManager.OnColorsChangedListener { c, which ->
-        if (which and WallpaperManager.FLAG_SYSTEM != 0 && standIn == null) report(tones(c), true)
+    /** Made when first needed: Android 8.0 doesn't have this interface. */
+    private val listener by lazy(LazyThreadSafetyMode.NONE) {
+        WallpaperManager.OnColorsChangedListener { c, which ->
+            if (which and WallpaperManager.FLAG_SYSTEM != 0 && standIn == null) report(tones(c), true)
+        }
     }
 
     private fun read(): WallpaperTones? {
-        if (!colorsSupported) return null
+        if (Build.VERSION.SDK_INT < 27 || noColors) return null
         standIn?.let { l -> return if (l.isEmpty()) null else WallpaperTones(l[0], l.getOrNull(1), l.getOrNull(2), false) }
         return try { tones(WallpaperManager.getInstance(app).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)) } catch (_: Exception) { null }
     }
