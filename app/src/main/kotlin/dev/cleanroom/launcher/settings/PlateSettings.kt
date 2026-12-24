@@ -66,9 +66,9 @@ object PlateSettings {
         fun pick(value: Boolean) { ctx.store.update { it.copy(notesRandom = value) }; ctx.render() }
         addView(p.views.optionRow(ctx.str(R.string.note_patterned), ctx.str(R.string.note_patterned_note), null, !random) { pick(false) })
         addView(p.views.optionRow(ctx.str(R.string.note_random), ctx.str(R.string.note_random_note), null, random) { pick(true) })
-        if (random) addView(p.views.panelButtons(p.views.panelButton(ctx.str(R.string.note_shuffle)) {
+        if (random) addView(p.views.panelButton(ctx.str(R.string.note_shuffle)) {
             ctx.store.update { it.copy(noteSeed = kotlin.random.Random.nextInt()) }
-        }).apply { setPaddingRelative(dp(p, 12), 0, dp(p, 12), 0) })
+        }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(p, 12) })
     }
 
     private fun dp(p: PanelScope, v: Int) = (v * p.activity.resources.displayMetrics.density).toInt()
