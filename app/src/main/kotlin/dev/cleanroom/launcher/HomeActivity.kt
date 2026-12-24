@@ -421,6 +421,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         notifPanel.applyTheme(t)
         agendaSheet.applyTheme(t)
         reorderPanel.applyTheme(t)
+        iconChooser?.applyTheme(t)
         dot.applyTheme(t)
         snack.applyTheme(t)
         dev.cleanroom.launcher.ui.OptionsSheet.applyTheme(t)
@@ -656,7 +657,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         searchCtl.onMessage = { snack.show(it) }
         applyHomeText(ThemeManager.current)
         root.addView(snack, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
-        root.enabled = { mode == Mode.HOME && !listShown && !reorderShown && ready && !dot.overlayOpen && !notifPanel.isOpen && !agendaSheet.isOpen }
+        root.enabled = { mode == Mode.HOME && !listShown && !reorderShown && ready && !dot.overlayOpen && !notifPanel.isOpen && !agendaSheet.isOpen && !choosingIcon }
         // A sideways drag that began on the strip's second edge goes to the rows underneath (QA r13/r14, see ScrubberView.forward).
         scrubber.forward = { e ->
             val target: View = if (listShown) listLayer else homeLayer
@@ -752,6 +753,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (reorderShown && open(reorderPanel)) modal.add(reorderPanel)
         if (dot.menu.isOpen) modal.add(dot.menu)
         if (dot.picker.isOpen) modal.add(dot.picker)
+        iconChooser?.let { if (it.isOpen) modal.add(it) }
         if (dot.chooser.isOpen) modal.add(dot.chooser)
         if (notifPanel.isOpen && open(notifPanel)) modal.add(notifPanel)
         if (::agendaSheet.isInitialized && agendaSheet.isOpen) modal.add(agendaSheet)
@@ -853,7 +855,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
      * bring it back (a dialog's own window shows it by itself). Checked before every draw; the system is only told about changes.
      */
     private fun updateStatusBar() {
-        val rest = mode == Mode.HOME && !listShown && !reorderShown && !scrubbing && !notifPanel.isOpen && !agendaSheet.isOpen && !dot.overlayOpen &&
+        val rest = mode == Mode.HOME && !listShown && !reorderShown && !scrubbing && !notifPanel.isOpen && !agendaSheet.isOpen && !dot.overlayOpen && !choosingIcon &&
             !favs.canScrollVertically(-1)
         if (rest == statusHidden) return
         statusHidden = rest
@@ -1069,6 +1071,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         listAdapter.endInset = endInsetFor(sideL, sideR)
         searchPanel.applyInsets(l, r, bars.top, bars.bottom, imeBottom)
         reorderPanel.applyInsets(l, bars.top, r, bars.bottom)
+        iconChooser?.applyInsets(l, bars.top, r, bars.bottom, imeBottom)
         notifPanel.applyInsets(l, bars.top, r, bars.bottom)
         notifPanel.applyIme(imeBottom)
         (notifHint.layoutParams as FrameLayout.LayoutParams).apply { leftMargin = sideL + dpi(12f); rightMargin = sideR + dpi(12f) }
@@ -1546,7 +1549,25 @@ class HomeActivity : ComponentActivity(), SearchHost {
             onUninstall = { uninstall(e) },
             onToggleFavourite = if (!isFav && hides(e)) null else ({ toggleFavourite(e, isFav) }),
             onReorder = reorder,
+            onIcon = { openIconChooser(e) },
         ))
+    }
+
+    /** Task 013 A2: made on first use, above everything else, so that closing it shows Home, the list or search as they were. */
+    private var iconChooser: dev.cleanroom.launcher.icons.IconChooser? = null
+    private val choosingIcon get() = iconChooser?.isOpen == true
+
+    private fun openIconChooser(e: AppEntry) {
+        if (!app.iconPacks.ready) return
+        if (mode == Mode.SEARCH) searchPanel.hideKeyboard()
+        val c = iconChooser ?: dev.cleanroom.launcher.icons.IconChooser(this, app).also { n ->
+            iconChooser = n
+            n.onDone = { n.close(true); refreshDot() }
+            n.onIconsScreen = { startActivity(Intent(this, dev.cleanroom.launcher.icons.IconsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            root.addView(n, FrameLayout.LayoutParams(-1, -1))
+        }
+        c.applyInsets(bars.left, bars.top, bars.right, bars.bottom, imeBottom)
+        c.open(e)
     }
 
     private fun uninstall(e: AppEntry) {
@@ -1676,6 +1697,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     private fun onBack() {
         when {
+            choosingIcon -> iconChooser?.goBack()
             dot.onBack() -> Unit
             agendaSheet.onBack() -> Unit
             notifPanel.isOpen -> notifPanel.close()
@@ -1715,6 +1737,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             val wasPlainFront = startedNow && hasWindowFocus() && plainHome()
             if (wasPlainFront && settings.homeOpensSearch) { openSearch(); return }
             sheet?.dismiss()
+            iconChooser?.close(animate = false)
             HomeDialogs.dismissAll() // number picker, contact menu, panel chooser, dot explanations (QA r10 part 4 FAIL)
             agendaSheet.close(animate = false) // task 005 C4: the agenda sheet counts as "something else open"
             dot.dismissAll() // the Home button in the picker or menu: plain Home, no menu (spec 05 §9)
@@ -1727,7 +1750,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     /** Nothing else open: no list, search, panel, sheet, menu, picker, reorder screen (settings is another Activity). */
     private fun plainHome() = ready && mode == Mode.HOME && !listShown && !reorderShown && sheet?.isShowing != true &&
-        !dot.overlayOpen && !notifPanel.isOpen && !HomeDialogs.anyShowing && !agendaSheet.isOpen
+        !dot.overlayOpen && !notifPanel.isOpen && !HomeDialogs.anyShowing && !agendaSheet.isOpen && !choosingIcon
 
     /** A tap on the top area (clock, date): starts the intent like a launch from a row. A missing app does nothing. */
     private fun startTopIntent(i: Intent, from: View): Boolean = try {
@@ -1816,7 +1839,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_SEARCH) { openSearch(); return true }
-        if (mode == Mode.HOME && !listShown && !reorderShown && ready && event.isPrintingKey &&
+        if (mode == Mode.HOME && !listShown && !reorderShown && !choosingIcon && ready && event.isPrintingKey &&
             !event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed
         ) {
             val ch = event.unicodeChar

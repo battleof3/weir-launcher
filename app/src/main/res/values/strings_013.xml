@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Task 013: an icon for one app; icons by category. -->
+    <string name="sheet_change_icon">Change icon</string>
+    <string name="chooser_title">Icon for %1$s</string>
+    <string name="chooser_subtitle">Choose an icon</string>
+    <string name="chooser_back">Back</string>
+    <string name="chooser_current">Current icon of %1$s</string>
+    <string name="chooser_clear">Use the launcher\u2019s icon setting</string>
+    <string name="chooser_suggestions">Suggestions</string>
+    <string name="chooser_own">App\u2019s own icon</string>
+    <string name="chooser_browse">Browse an icon pack</string>
+    <string name="chooser_browse_pack">Browse %1$s</string>
+    <string name="chooser_no_packs">Icons come from icon packs, and none is installed. The Icons screen shows how to get one.</string>
+    <string name="chooser_open_icons">Open the Icons screen</string>
+    <string name="chooser_search">Search %1$s</string>
+    <!-- An icon's readable name and its pack, for screen readers. -->
+    <string name="chooser_icon">%1$s, %2$s</string>
+    <string name="chooser_none">No icon has that name</string>
+    <string name="chooser_pack_empty">This pack\u2019s icons can\u2019t be read</string>
+
+    <string name="setting_uncovered_category">An icon for the app\u2019s category</string>
+
+    <string name="picks_title">Chosen icons</string>
+    <plurals name="picks_count">
+        <item quantity="one">%1$d app has an icon you chose</item>
+        <item quantity="other">%1$d apps have an icon you chose</item>
+    </plurals>
+    <string name="picks_none">None. An app\u2019s options offer \u201cChange icon\u201d.</string>
+    <string name="picks_reset">Reset chosen icons</string>
+    <string name="picks_reset_title">Reset all chosen icons?</string>
+    <plurals name="picks_reset_text">
+        <item quantity="one">%1$d app goes back to the launcher\u2019s icon setting. This can\u2019t be undone.</item>
+        <item quantity="other">%1$d apps go back to the launcher\u2019s icon setting. This can\u2019t be undone.</item>
+    </plurals>
+    <string name="picks_reset_ok">Reset</string>
+</resources>

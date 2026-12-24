@@ -19,6 +19,9 @@ object IconSettingsRows {
                 keywords = listOf("icon pack", "Arcticons", "pack")) { IconsActivity.open(ctx.activity) }
             searchOnly("show_arcticons", ctx.str(R.string.setting_show_arcticons), if (s.showArcticons) ctx.str(R.string.setting_on) else null,
                 keywords = listOf("hidden", "icon pack")) { IconsActivity.open(ctx.activity, IconsActivity.AT_LIST) }
+            val n = packs.pickCount.value
+            searchOnly("picks_reset", ctx.str(R.string.picks_reset), if (n == 0) null else ctx.activity.resources.getQuantityString(R.plurals.picks_count, n, n),
+                keywords = listOf("chosen icon", "custom icon", "change icon")) { IconsActivity.open(ctx.activity, IconsActivity.AT_PICKS) }
             val active = packs.activePack
             if (active != null && packs.profile?.singleColor == true) {
                 choice("icon_color", ctx.str(R.string.setting_icon_color), ctx.str(R.string.setting_icon_color_note),
@@ -28,8 +31,8 @@ object IconSettingsRows {
             if (s.pack.isNotEmpty()) {
                 choice("icons_uncovered", ctx.str(R.string.setting_uncovered),
                     if (s.uncovered == Uncovered.MONO) ctx.str(if (Build.VERSION.SDK_INT >= 33) R.string.setting_uncovered_mono_note else R.string.setting_uncovered_mono_old) else null,
-                    listOf(ctx.str(R.string.setting_uncovered_own), ctx.str(R.string.setting_uncovered_mono), ctx.str(R.string.setting_uncovered_gray)),
-                    s.uncovered.ordinal, keywords = listOf("missing", "uncovered", "monochrome")) { i -> packs.setUncovered(Uncovered.entries[i]) }
+                    listOf(ctx.str(R.string.setting_uncovered_own), ctx.str(R.string.setting_uncovered_mono), ctx.str(R.string.setting_uncovered_gray), ctx.str(R.string.setting_uncovered_category)),
+                    s.uncovered.ordinal, keywords = listOf("missing", "uncovered", "monochrome", "category")) { i -> packs.setUncovered(Uncovered.entries[i]) }
             }
             if (BuildConfig.INSTALLER && app.packInstaller != null) {
                 toggle("icons_updates", ctx.str(R.string.setting_check_updates), ctx.str(R.string.setting_check_updates_note), s.checkUpdates,

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original line art for this project (task 013 A5): category "game". -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:pathData="M15,16h18a10,10 0 0,1 9.8,8l1.4,7a5.2,5.2 0 0,1 -9.2,4.2L31.5,31h-15L13,35.2A5.2,5.2 0 0,1 3.8,31l1.4,-7A10,10 0 0,1 15,16z" android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M15,20.5v6M12,23.5h6" android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M30,21.5a1,1 0 1,0 2,0a1,1 0 1,0 -2,0" android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M34,25.5a1,1 0 1,0 2,0a1,1 0 1,0 -2,0" android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

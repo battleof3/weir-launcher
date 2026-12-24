@@ -6,7 +6,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** B3: how apps the pack does not cover are drawn. */
-enum class Uncovered(val id: String) { OWN("own"), MONO("mono"), GRAY("gray");
+enum class Uncovered(val id: String) { OWN("own"), MONO("mono"), GRAY("gray"),
+    /** Task 013 A5: a generic line icon for the category the app declares. */ CATEGORY("category");
     companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s } ?: OWN } }
 
 /**

@@ -1,0 +1,444 @@
+package dev.cleanroom.launcher.icons
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
+import android.text.Editable
+import android.text.InputType
+import android.text.TextUtils
+import android.text.TextWatcher
+import android.util.LruCache
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.core.view.AccessibilityDelegateCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import dev.cleanroom.launcher.LauncherApp
+import dev.cleanroom.launcher.R
+import dev.cleanroom.launcher.model.AppEntry
+import dev.cleanroom.launcher.settings.WrapRow
+import dev.cleanroom.launcher.theme.HomeKit
+import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.ThemeKit
+import dev.cleanroom.launcher.theme.ThemeManager
+import dev.cleanroom.launcher.ui.Motion
+import dev.cleanroom.launcher.ui.UiScale
+import dev.cleanroom.launcher.ui.dp
+import dev.cleanroom.launcher.ui.dpi
+import dev.cleanroom.launcher.ui.sdpi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import java.util.concurrent.LinkedBlockingDeque
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+
+/**
+ * Task 013 A2: the screen where an app's icon is chosen, laid over Home, the app list or search (so leaving it returns to
+ * exactly where the options sheet was opened). Two pages: the app with its suggestions and the installed packs, and one pack's
+ * icons in a grid with a search field. Every icon is drawn by the code that draws it on Home, in the current style.
+ */
+class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(context) {
+    /** The user is done: a choice was made, cleared, or Back. */
+    var onDone: () -> Unit = {}
+    /** "Icons" in settings (no pack is installed). */
+    var onIconsScreen: () -> Unit = {}
+
+    private val packs get() = app.iconPacks
+    private var t: Theme = ThemeManager.current
+    private var entry: AppEntry? = null
+    private var style: IconStyle = IconStyle.SYSTEM
+    private var pack: PackInfo? = null
+    private var source: PickSource? = null
+    private var catalog: PackCatalog? = null
+    private var gen = 0
+    private var job: Job? = null
+    private var closing = false
+
+    private val main = Handler(Looper.getMainLooper())
+    private val iconPx = sdpi(ICON_DP)
+    private val bitmaps = object : LruCache<String, Bitmap>(CACHE_BYTES) { override fun sizeOf(k: String, v: Bitmap) = v.allocationByteCount }
+    /** Draws the newest request first: that is what is on screen. Its threads end when nothing is asked for. */
+    private val drawer = ThreadPoolExecutor(2, 2, 2, TimeUnit.SECONDS, object : LinkedBlockingDeque<Runnable>() {
+        override fun offer(e: Runnable) = super.offerFirst(e)
+    }) { Thread(it, "icon-previews").apply { priority = Thread.NORM_PRIORITY - 1 } }.apply { allowCoreThreadTimeOut(true) }
+
+    // ---- views
+    private val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    private val back = ImageView(context)
+    private val title = TextView(context)
+    private val subtitle = TextView(context)
+    private val field = EditText(context)
+    private val pages = FrameLayout(context)
+    private val first = ScrollView(context).apply { defaultFocusHighlightEnabled = false; isFillViewport = true }
+    private val grid = RecyclerView(context).apply { defaultFocusHighlightEnabled = false }
+    private val empty = TextView(context)
+    private val wait = ProgressBar(context)
+
+    private val cells = Cells()
+
+    init {
+        visibility = View.GONE
+        isClickable = true; defaultFocusHighlightEnabled = false
+        val bar = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPaddingRelative(dpi(4f), dpi(4f), dpi(16f), dpi(4f))
+        }
+        back.apply {
+            setImageResource(R.drawable.ic_arrow_back)
+            contentDescription = context.getString(R.string.chooser_back)
+            setPadding(dpi(12f), dpi(12f), dpi(12f), dpi(12f))
+            setOnClickListener { goBack() }
+        }
+        bar.addView(back, LinearLayout.LayoutParams(dpi(48f), dpi(48f)))
+        val titles = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPaddingRelative(dpi(8f), 0, 0, 0) }
+        for (v in listOf(title, subtitle)) v.apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textAlignment = View.TEXT_ALIGNMENT_VIEW_START }
+        title.textSize = 20f * UiScale.factor; subtitle.textSize = 13f * UiScale.factor
+        ViewCompat.setAccessibilityHeading(title, true)
+        titles.addView(title); titles.addView(subtitle)
+        bar.addView(titles, LinearLayout.LayoutParams(0, -2, 1f))
+        column.addView(bar)
+        field.apply {
+            textSize = 16f * UiScale.factor; isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+            setPadding(dpi(20f), 0, dpi(20f), 0); gravity = Gravity.CENTER_VERTICAL or Gravity.START; textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+                override fun afterTextChanged(s: Editable?) = showCells()
+            })
+        }
+        column.addView(field, LinearLayout.LayoutParams(-1, sdpi(48f)).apply { setMargins(dpi(16f), dpi(4f), dpi(16f), dpi(8f)) })
+        grid.itemAnimator = null
+        grid.setHasFixedSize(true)
+        grid.adapter = cells
+        grid.layoutManager = GridLayoutManager(context, 5).apply {
+            spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                override fun getSpanSize(p: Int) = if (cells.isHeading(p)) spanCount else 1
+            }.apply { isSpanIndexCacheEnabled = true }
+        }
+        grid.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrollStateChanged(rv: RecyclerView, s: Int) { if (s == RecyclerView.SCROLL_STATE_DRAGGING) hideKeyboard() }
+        })
+        pages.addView(first, LayoutParams(-1, -1)); pages.addView(grid, LayoutParams(-1, -1))
+        empty.apply { textSize = 15f * UiScale.factor; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dpi(32f), dpi(32f), dpi(32f), 0); accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        pages.addView(empty, LayoutParams(-1, -2))
+        pages.addView(wait, LayoutParams(dpi(32f), dpi(32f), Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = dpi(48f) })
+        column.addView(pages, LinearLayout.LayoutParams(-1, 0, 1f))
+        addView(column, LayoutParams(-1, -1))
+        applyTheme(ThemeManager.current)
+    }
+
+    val isOpen get() = visibility == View.VISIBLE && !closing
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean = if (closing) false else super.dispatchTouchEvent(ev)
+
+    private var bottomInset = 0
+    fun applyInsets(l: Int, top: Int, r: Int, b: Int, ime: Int) {
+        column.setPadding(l, top, r, 0)
+        bottomInset = maxOf(b, ime)
+        first.setPadding(0, 0, 0, bottomInset)
+        grid.setPadding(dpi(12f), 0, dpi(12f), bottomInset)
+    }
+
+    fun applyTheme(theme: Theme) {
+        t = theme
+        setBackgroundColor(t.colors.pickerBackground)
+        val body = ThemeKit.typeface(context, t.type.body)
+        title.setTextColor(t.colors.textPrimary); subtitle.setTextColor(t.colors.textSecondary); empty.setTextColor(t.colors.textSecondary)
+        for (v in listOf(title, subtitle, field, empty)) v.typeface = body
+        ThemeKit.tintIcon(back, t.colors.textPrimary)
+        back.background = ThemeKit.ripple(t.colors.ripple, dp(24f))
+        field.setTextColor(t.colors.textPrimary); field.setHintTextColor(t.colors.textSecondary)
+        field.background = if (t.look.edge == 0) ThemeKit.rounded(t.colors.tileSelected, context.dp(t.shapes.pickerFieldDp))
+            else HomeKit.surface(context, t, t.colors.field, context.dp(t.shapes.pickerFieldDp))
+        wait.indeterminateTintList = android.content.res.ColorStateList.valueOf(t.colors.accent)
+        if (isOpen) onStyle()
+    }
+
+    // The previews show the look of now: a new style (theme, palette, a pack that changed) draws them again.
+    private val onStyle: () -> Unit = {
+        if (isOpen) {
+            val s = packs.previewStyle()
+            if (s != style) { style = s; bitmaps.evictAll(); refreshCells(); if (pack == null) entry?.let { showApp(it) } }
+        }
+    }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); app.icons.restyleListeners.add(onStyle) }
+    override fun onDetachedFromWindow() { app.icons.restyleListeners.remove(onStyle); super.onDetachedFromWindow() }
+
+    @SuppressLint("NotifyDataSetChanged") private fun refreshCells() { cells.notifyDataSetChanged() }
+
+    // ------------------------------------------------------------------ opening and leaving
+
+    fun open(e: AppEntry) {
+        closing = false; entry = e
+        style = packs.previewStyle(); bitmaps.evictAll()
+        ViewCompat.setAccessibilityPaneTitle(this, context.getString(R.string.chooser_title, e.label))
+        showApp(e)
+        visibility = View.VISIBLE
+        Motion.slideFadeIn(this, dp(24f))
+        packs.refreshPacks()
+        if (!isInTouchMode) back.requestFocus()
+    }
+
+    /** Back: from a pack's icons to the app, from there out. */
+    fun goBack() { val e = entry; if (pack != null && e != null) { showApp(e); return }; onDone() }
+
+    fun close(animate: Boolean) {
+        if (visibility != View.VISIBLE) return
+        hideKeyboard()
+        job?.cancel(); gen++
+        fun gone() { animate().cancel(); visibility = View.GONE; alpha = 1f; translationY = 0f; closing = false; letGo() }
+        if (!animate) { gone(); return }
+        if (closing) return
+        closing = true
+        val g = gen
+        Motion.slideFadeOut(this, dp(24f)) { if (g == gen && closing) gone() }
+    }
+
+    private fun letGo() { catalog = null; pack = null; source = null; entry = null; bitmaps.evictAll(); first.removeAllViews(); cells.set(emptyList()) }
+
+    private fun choose(p: IconPick?) {
+        val e = entry ?: return
+        packs.choosePick(e.key, p)
+        onDone()
+    }
+
+    private fun hideKeyboard() {
+        if (field.hasFocus()) { field.clearFocus() }
+        context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(windowToken, 0)
+    }
+
+    private fun load(work: suspend () -> Unit) {
+        job?.cancel()
+        val g = ++gen
+        // Only a wait that lasts is shown.
+        main.postDelayed({ if (g == gen && job?.isActive == true) wait.visibility = View.VISIBLE }, 300)
+        job = app.scope.launch { work(); if (g == gen) wait.visibility = View.GONE }
+    }
+
+    // ------------------------------------------------------------------ page 1: the app
+
+    private class Suggestion(val pick: IconPick, val label: String, val bmp: Bitmap)
+
+    private fun showApp(e: AppEntry) {
+        pack = null; source = null; catalog = null
+        hideKeyboard()
+        title.text = e.label
+        subtitle.text = context.getString(R.string.chooser_subtitle); subtitle.visibility = View.VISIBLE
+        field.visibility = View.GONE; grid.visibility = View.GONE; empty.visibility = View.GONE; first.visibility = View.VISIBLE
+        first.removeAllViews(); first.scrollTo(0, 0)
+        val s = style
+        load {
+            val list = ArrayList<Suggestion>()
+            var installed: List<PackInfo> = emptyList()
+            var current: Bitmap? = null
+            var inEffect: IconPick? = null
+            packs.work {
+                val px = iconPx
+                current = app.repo.loadIcon(e, sdpi(CURRENT_DP))
+                inEffect = packs.pickInEffect(e.key)
+                app.repo.loadIcon(e, px, styled = false)?.let { list += Suggestion(IconPick.OWN, context.getString(R.string.chooser_own), it) }
+                installed = IconPacks.installed(app)
+                val user = if (e.isWork) app.repo.userFor(e.key.serial) else null
+                for (p in installed) {
+                    val src = packs.sourceOf(p.pkg) ?: continue
+                    val rows = PackIndex.scan(app, p.pkg, setOf(e.key.component))?.get(e.key.component) ?: continue
+                    for ((kind, name) in rows.sortedByDescending { it.first }) {
+                        val pick = IconPick(p.pkg, name, kind == AppFilter.CALENDAR)
+                        val b = packs.source.drawPick(src, pick, s, px) ?: continue
+                        list += Suggestion(pick, p.label, if (user != null) packs.source.badge(b, user, px) else b)
+                        break
+                    }
+                }
+            }
+            if (entry === e && pack == null) first.addView(appPage(e, current, inEffect, list, installed))
+        }
+    }
+
+    private fun text(sp: Float, color: Int, s: CharSequence) = TextView(context).apply {
+        textSize = sp * UiScale.factor; setTextColor(color); typeface = ThemeKit.typeface(context, t.type.body); text = s
+        textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+    }
+
+    private fun heading(res: Int) = text(13f, t.colors.accent, context.getString(res)).apply {
+        setPaddingRelative(dpi(24f), dpi(20f), dpi(24f), dpi(8f)); ViewCompat.setAccessibilityHeading(this, true)
+    }
+
+    private fun button(res: Int, run: () -> Unit) = Button(context).apply {
+        setText(res); isAllCaps = false; ThemeKit.styleButton(this, t); setOnClickListener { run() }
+    }
+
+    private fun appPage(e: AppEntry, current: Bitmap?, inEffect: IconPick?, list: List<Suggestion>, installed: List<PackInfo>): View {
+        val page = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val top = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dpi(24f), dpi(12f), dpi(24f), dpi(4f)) }
+        top.addView(ImageView(context).apply {
+            setImageBitmap(current); contentDescription = context.getString(R.string.chooser_current, e.label)
+        }, LinearLayout.LayoutParams(sdpi(CURRENT_DP), sdpi(CURRENT_DP)))
+        if (inEffect != null) top.addView(button(R.string.chooser_clear) { choose(null) }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dpi(12f) })
+        page.addView(top)
+        page.addView(heading(R.string.chooser_suggestions))
+        val row = WrapRow(context, dpi(4f)).apply { setPaddingRelative(dpi(16f), 0, dpi(16f), 0) }
+        for (s in list) row.addView(suggestion(s, s.pick == inEffect))
+        page.addView(row, LinearLayout.LayoutParams(-1, -2))
+        page.addView(heading(R.string.chooser_browse))
+        if (installed.isEmpty()) {
+            page.addView(text(15f, t.colors.textSecondary, context.getString(R.string.chooser_no_packs)).apply { setPaddingRelative(dpi(24f), 0, dpi(24f), dpi(8f)) })
+            page.addView(button(R.string.chooser_open_icons) { onIconsScreen() }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dpi(24f) })
+        }
+        for (p in installed) page.addView(packRow(p))
+        return page
+    }
+
+    private fun suggestion(s: Suggestion, selected: Boolean): View = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+        setPadding(dpi(6f), dpi(10f), dpi(6f), dpi(8f))
+        minimumWidth = sdpi(92f)
+        background = ThemeKit.ripple(t.colors.ripple, dp(12f))
+        isFocusable = true
+        addView(ImageView(context).apply { setImageBitmap(s.bmp) }, LinearLayout.LayoutParams(iconPx, iconPx))
+        addView(text(12f, if (selected) t.colors.accent else t.colors.textPrimary, s.label).apply {
+            textAlignment = View.TEXT_ALIGNMENT_CENTER; maxLines = 2; ellipsize = TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(sdpi(84f), -2).apply { topMargin = dpi(6f) })
+        contentDescription = if (s.pick.own) s.label else context.getString(R.string.chooser_icon, PackCatalog.readable(s.pick.name), s.label)
+        isSelected = selected
+        setOnClickListener { choose(s.pick) }
+        ViewCompat.setAccessibilityDelegate(this, ButtonRole)
+    }
+
+    private fun packRow(p: PackInfo): View = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        setPaddingRelative(dpi(24f), dpi(8f), dpi(20f), dpi(8f)); minimumHeight = sdpi(56f)
+        background = ThemeKit.ripple(t.colors.ripple)
+        addView(text(16f, t.colors.textPrimary, p.label), LinearLayout.LayoutParams(0, -2, 1f))
+        addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_expand_more); rotation = if (layoutDirectionRtl()) 90f else -90f; ThemeKit.tintIcon(this, t.colors.textSecondary)
+        }, LinearLayout.LayoutParams(dpi(24f), dpi(24f)))
+        contentDescription = context.getString(R.string.chooser_browse_pack, p.label)
+        setOnClickListener { showPack(p) }
+        ViewCompat.setAccessibilityDelegate(this, ButtonRole)
+    }
+
+    private fun layoutDirectionRtl() = this@IconChooser.layoutDirection == View.LAYOUT_DIRECTION_RTL
+
+    private object ButtonRole : AccessibilityDelegateCompat() {
+        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) { super.onInitializeAccessibilityNodeInfo(host, info); info.className = "android.widget.Button" }
+    }
+
+    // ------------------------------------------------------------------ page 2: one pack's icons
+
+    private fun showPack(p: PackInfo) {
+        pack = p; catalog = null; source = null
+        title.text = p.label
+        subtitle.text = context.getString(R.string.chooser_title, entry?.label ?: "")
+        first.visibility = View.GONE; empty.visibility = View.GONE; grid.visibility = View.VISIBLE; field.visibility = View.VISIBLE
+        cells.set(emptyList())
+        field.hint = context.getString(R.string.chooser_search, p.label)
+        field.setText("")
+        load {
+            val (src, cat) = packs.work { packs.sourceOf(p.pkg) to PackCatalog.read(app, p.pkg) }
+            if (pack !== p) return@load
+            source = src; catalog = cat
+            showCells()
+        }
+    }
+
+    private fun showCells() {
+        if (pack == null) return
+        val c = catalog
+        val q = field.text.toString()
+        val list = ArrayList<Any>()
+        if (c != null) {
+            if (q.isBlank()) for (s in c.sections) { s.title?.let { list.add(Heading(it)) }; list.addAll(s.icons) } else list.addAll(c.search(q))
+        }
+        cells.set(list)
+        grid.scrollToPosition(0)
+        empty.visibility = if (list.isEmpty() && job?.isActive != true) View.VISIBLE else View.GONE
+        if (list.isEmpty()) empty.setText(if (c == null || c.count == 0) R.string.chooser_pack_empty else R.string.chooser_none)
+        // A load that has just finished reports here while its job is still ending.
+        if (list.isEmpty() && c != null) empty.visibility = View.VISIBLE
+    }
+
+    private class Heading(val text: String)
+
+    @SuppressLint("NotifyDataSetChanged")
+    private inner class Cells : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+        /** [Heading] or a drawable's name. */
+        private var items: List<Any> = emptyList()
+        fun set(l: List<Any>) { items = l; notifyDataSetChanged() }
+        fun isHeading(p: Int) = items.getOrNull(p) is Heading
+        override fun getItemCount() = items.size
+        override fun getItemViewType(p: Int) = if (isHeading(p)) 1 else 0
+
+        override fun onCreateViewHolder(parent: ViewGroup, type: Int): RecyclerView.ViewHolder {
+            val v: View = if (type == 1) TextView(context).apply {
+                textSize = 14f * UiScale.factor; setPaddingRelative(dpi(12f), dpi(16f), dpi(12f), dpi(6f)); textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+                ViewCompat.setAccessibilityHeading(this, true)
+            } else ImageView(context).apply {
+                scaleType = ImageView.ScaleType.CENTER; isFocusable = true
+                ViewCompat.setAccessibilityDelegate(this, ButtonRole)
+            }
+            v.layoutParams = RecyclerView.LayoutParams(-1, if (type == 1) -2 else iconPx + dpi(20f))
+            return object : RecyclerView.ViewHolder(v) {}
+        }
+
+        override fun onBindViewHolder(h: RecyclerView.ViewHolder, p: Int) {
+            val it = items[p]
+            if (it is Heading) { (h.itemView as TextView).apply { text = it.text; setTextColor(t.colors.accent); typeface = ThemeKit.typeface(context, t.type.body) }; return }
+            val name = it as String
+            val v = h.itemView as ImageView
+            val readable = PackCatalog.readable(name)
+            v.contentDescription = context.getString(R.string.chooser_icon, readable, pack?.label ?: "")
+            v.tooltipText = readable // a long press names the icon
+            v.background = ThemeKit.ripple(t.colors.ripple, dp(12f))
+            v.setOnClickListener { pack?.let { choose(IconPick(it.pkg, name)) } }
+            bindIcon(v, name)
+        }
+    }
+
+    private fun bindIcon(v: ImageView, name: String) {
+        v.setTag(R.id.chooser_icon_name, name)
+        bitmaps.get(name)?.let { v.setImageBitmap(it); return }
+        v.setImageDrawable(null)
+        val src = source ?: return; val cat = catalog ?: return; val s = style; val e = entry ?: return
+        val user = if (e.isWork) app.repo.userFor(e.key.serial) else null
+        drawer.execute {
+            if (v.getTag(R.id.chooser_icon_name) != name) return@execute // scrolled away meanwhile
+            val b = packs.source.drawPick(src, IconPick(src.pkg, name), s, iconPx, cat.id(name)) ?: return@execute
+            val done = if (user != null) packs.source.badge(b, user, iconPx) else b
+            main.post {
+                if (style !== s || catalog !== cat) return@post
+                bitmaps.put(name, done)
+                if (v.getTag(R.id.chooser_icon_name) == name) v.setImageBitmap(done)
+            }
+        }
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+        super.onSizeChanged(w, h, ow, oh)
+        val room = w - dpi(24f) - column.paddingLeft - column.paddingRight
+        val n = (room / (iconPx + dpi(20f))).coerceAtLeast(3)
+        val lm = grid.layoutManager as GridLayoutManager
+        if (lm.spanCount != n) post { lm.spanCount = n }
+    }
+
+    private companion object {
+        const val ICON_DP = 48f
+        const val CURRENT_DP = 88f
+        const val CACHE_BYTES = 12 * 1024 * 1024
+    }
+}

@@ -143,6 +143,21 @@ object PackIndex {
         return out
     }
 
+    /** Task 013 A2: every drawable the appfilter names, each once (a pack without a catalog; the calendar rows' prefixes are not drawables). */
+    fun names(c: Context, pkg: String): Set<String>? {
+        val v = version(c, pkg) ?: return null
+        if (storedProfile(c, pkg, v) == null && read(c, pkg, v) == null) return null
+        return try {
+            DataInputStream(BufferedInputStream(file(c, pkg).inputStream(), 1 shl 16)).use { i ->
+                if (i.readInt() != MAGIC || i.readInt() != FORMAT) return null
+                i.readUTF(); i.readUTF()
+                val out = LinkedHashSet<String>()
+                repeat(i.readInt()) { i.skipBytes(i.readUnsignedShort()); val kind = i.readByte(); val n = i.readUTF(); if (kind == AppFilter.ITEM) out.add(n) }
+                out
+            }
+        } catch (e: Exception) { null }
+    }
+
     private fun selectionFile(c: Context, pkg: String) = File(dir(c), "$pkg.sel")
 
     /**

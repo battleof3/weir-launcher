@@ -67,7 +67,7 @@ class LauncherApp : Application() {
         icons = IconLoader(repo, scope, (resources.displayMetrics.density * 48).toInt())
         repo.iconSizePx = icons.sizePx
         iconPacks = dev.cleanroom.launcher.icons.IconPackManager(this, scope)
-        repo.iconStyleKey = { c -> icons.awaitFirstKey(); iconPacks.source.entryKey(c) }
+        repo.iconStyleKey = { k -> icons.awaitFirstKey(); iconPacks.source.entryKey(k) }
         repo.styledIcon = iconPacks.source::render
         repo.uncoveredKnown = iconPacks.source::known
         iconPacks.onFirstKey = { icons.setFirstKey(it) }
@@ -83,6 +83,7 @@ class LauncherApp : Application() {
         dotResolver = DotResolver(this, this, dotShortcuts)
         repo.onPackageTouched = { pkg, iconChanged -> if (iconChanged) icons.evict(pkg); dotResolver.invalidate(pkg); onDotPackageTouched?.invoke(pkg) }
         repo.onReconciled = { entries, ok, now, existing ->
+            iconPacks.reconcilePicks(entries, ok) // task 013 A3
             dot.reconcile(entries, ok, now, repo::packageGone, dotShortcuts::isGone, existing)
         }
         dot.load()

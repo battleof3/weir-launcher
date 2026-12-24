@@ -50,6 +50,13 @@ class IconPackManager(private val app: LauncherApp, private val scope: Coroutine
     @Volatile private var packState: PackState? = null
 
     private val _style = MutableStateFlow<IconStyle?>(null)
+    /** Task 013 A3: the icons chosen for single apps. */
+    private val chosenStore = ChosenIconStore(java.io.File(app.filesDir, "chosen-icons.tsv"))
+    @Volatile private var pickSet = PickSet.NONE
+    private val _pickCount = MutableStateFlow(0)
+    /** How many apps have a chosen icon (the Icons screen). */
+    val pickCount: StateFlow<Int> = _pickCount
+
     /** null until known at start (the icon settings and, with a pack, the theme). */
     val style: StateFlow<IconStyle?> = _style
     private val _preparing = MutableStateFlow<String?>(null)
@@ -82,13 +89,17 @@ class IconPackManager(private val app: LauncherApp, private val scope: Coroutine
             store = IconSettingsStore(app)
             _notices.value = readNotices()
             val pkg = settings.current.pack
-            if (pkg.isEmpty()) { publishFirst(IconStyle.SYSTEM) } else loadPackState(pkg, start = true)
+            chosenStore.load(); usePicks()
+            if (pkg.isEmpty()) publishFirstSystem() else loadPackState(pkg, start = true)
+            withContext(kotlinx.coroutines.Dispatchers.Main) { recompute() } // the theme may be there already
             listen()
-            withContext(kotlinx.coroutines.Dispatchers.Main) { recompute() }
         }
     }
 
     val ready get() = store != null
+
+    /** System icons at a start: known at once, unless chosen icons follow the theme, which [recompute] waits for. */
+    private fun publishFirstSystem() { if (pickSet.picks.isEmpty()) publishFirst(IconStyle.SYSTEM) }
 
     private fun publishFirst(s: IconStyle) {
         source.style = s
@@ -110,15 +121,64 @@ class IconPackManager(private val app: LauncherApp, private val scope: Coroutine
                 if (!start || settings.str(K_LOST_FOR) != pkg) addNotice(IconNotice(IconNotice.Kind.PACK_LOST, label(pkg)))
                 settings.putStr(K_LOST_FOR, pkg)
             }
-            if (start) publishFirst(IconStyle.SYSTEM)
+            if (start) publishFirstSystem()
             return
         }
         _unavailable.value = false
         if (settings.str(K_LOST_FOR) != null) { settings.putStr(K_LOST_FOR, null); clearNotice(IconNotice.Kind.PACK_LOST) }
         val stored = PackIndex.storedProfile(app, pkg, v)
         val prof = stored ?: run { _preparing.value = pkg; PackIndex.read(app, pkg, v) }
-        if (prof == null) { packState = null; _preparing.value = null; _failed.value = pkg; if (start) publishFirst(IconStyle.SYSTEM); return }
+        if (prof == null) { packState = null; _preparing.value = null; _failed.value = pkg; if (start) publishFirstSystem(); return }
         packState = PackState(pkg, v, prof)
+    }
+
+    // ------------------------------------------------------------------ icons chosen for one app (task 013 A3)
+
+    /** Takes the stored choices over, with the state of the packs they come from. Worker thread. */
+    private fun usePicks() {
+        val p = chosenStore.picks
+        val src = HashMap<String, PickSource>()
+        for (pkg in p.values.mapTo(HashSet()) { it.pkg }) if (pkg.isNotEmpty()) sourceOf(pkg)?.let { src[pkg] = it }
+        pickSet = PickSet(p, src)
+        _pickCount.value = p.size
+    }
+
+    /** Null when [pkg] is not installed or disabled. Reads the pack when that has not been done for this version. Worker or IO thread. */
+    fun sourceOf(pkg: String): PickSource? {
+        val v = PackIndex.version(app, pkg) ?: return null
+        if (!IconPacks.isEnabled(app, pkg)) return null
+        val prof = PackIndex.storedProfile(app, pkg, v) ?: synchronized(PackIndex) { PackIndex.storedProfile(app, pkg, v) ?: PackIndex.read(app, pkg, v) }
+        return PickSource(pkg, v.stamp, prof?.singleColor ?: (Families.variant(pkg)?.singleColor == true))
+    }
+
+    /** Reads packs for the chooser, in line with everything else that does. */
+    suspend fun <T> work(f: () -> T): T = withContext(worker) { f() }
+
+    private fun changePicks(change: (Map<String, IconPick>) -> Map<String, IconPick>) {
+        scope.launch(worker) {
+            if (!chosenStore.set(change(chosenStore.picks))) return@launch
+            usePicks()
+            withContext(kotlinx.coroutines.Dispatchers.Main) { recompute() }
+        }
+    }
+
+    /** Chooses [pick] for one entry; null clears its choice. Every surface shows it as soon as it is drawn (E3). */
+    fun choosePick(key: dev.cleanroom.launcher.model.EntryKey, pick: IconPick?) = changePicks { if (pick == null) it - key.id else it + (key.id to pick) }
+
+    fun resetPicks() = changePicks { emptyMap() }
+
+    /** The choice in effect for an entry: its pack and drawable are there. Not on the main thread. */
+    fun pickInEffect(key: dev.cleanroom.launcher.model.EntryKey): IconPick? {
+        val s = previewStyle().copy(picked = pickSet)
+        return s.pickFor(key)?.takeIf { it.own || source.exists(s.picked.sources.getValue(it.pkg), it, s) }
+    }
+
+    /** After each read of the installed apps (IO thread): choices of apps that are gone go too. */
+    fun reconcilePicks(entries: List<dev.cleanroom.launcher.model.AppEntry>, ok: Set<Long>) {
+        scope.launch(worker) {
+            val next = ChosenIconStore.reconcile(chosenStore.picks, entries, ok, { app.repo.userFor(it) == null }, app.repo::packageGone)
+            if (next != chosenStore.picks) changePicks { ChosenIconStore.reconcile(it, entries, ok, { s -> app.repo.userFor(s) == null }, app.repo::packageGone) }
+        }
     }
 
     /** The pack's own label; for a pack that is gone, the label it had when it was chosen. */
@@ -162,7 +222,9 @@ class IconPackManager(private val app: LauncherApp, private val scope: Coroutine
         scope.launch(worker) {
             val installed = IconPacks.installed(app)
             val relevant = pkg == settings.current.pack || Families.variant(pkg) != null || _packs.value.any { it.pkg == pkg } || installed.any { it.pkg == pkg }
-            if (!relevant) return@launch
+            val picked = chosenStore.picks.values.any { it.pkg == pkg }
+            if (!relevant && !picked) return@launch
+            if (picked) { usePicks(); withContext(kotlinx.coroutines.Dispatchers.Main) { recompute() } }
             listed = true; _packs.value = installed
             if (pkg == settings.current.pack) {
                 val before = packState
@@ -255,14 +317,9 @@ class IconPackManager(private val app: LauncherApp, private val scope: Coroutine
     fun recompute(fromChoice: Boolean = false) {
         if (!ready) return
         val s = settings.current
-        val ps = packState?.takeIf { it.pkg == s.pack }
-        val style = if (ps == null) IconStyle.SYSTEM else {
-            if (!themeReady()) return
-            val t = ThemeManager.current
-            IconStyle(ps.pkg, ps.version.stamp, ps.profile, t.dark,
-                tint = if (s.matchTheme && ps.profile.singleColor) t.colors.iconColor else null,
-                uncovered = s.uncovered, iconColor = t.colors.iconColor, shadow = t.colors.homeShadow, palette = palette(), day = today())
-        }
+        val plain = packState?.pkg != s.pack && pickSet.picks.isEmpty()
+        if (!plain && !themeReady()) return
+        val style = if (plain) IconStyle.SYSTEM else previewStyle().copy(picked = pickSet)
         // B4: the theme changed into the hard-to-see state: one message, the next time settings are opened.
         val hard = hardToSee()
         val firstStyle = _style.value == null // process start: the state is the one of the last run, not a change
@@ -274,6 +331,16 @@ class IconPackManager(private val app: LauncherApp, private val scope: Coroutine
         source.style = style
         _style.value = style
         onStyle?.invoke(style)
+    }
+
+    /** The look of icons with the current theme and settings, without the chosen icons (the chooser draws its previews with it). */
+    fun previewStyle(): IconStyle {
+        val s = settings.current
+        val ps = packState?.takeIf { it.pkg == s.pack }
+        val t = ThemeManager.current
+        return IconStyle(ps?.pkg, ps?.version?.stamp ?: "", ps?.profile, t.dark,
+            tint = if (s.matchTheme && ps?.profile?.singleColor == true) t.colors.iconColor else null,
+            uncovered = s.uncovered, iconColor = t.colors.iconColor, shadow = t.colors.homeShadow, palette = palette(), day = today())
     }
 
     /** Called by the icon cache once a new style is on every surface. */

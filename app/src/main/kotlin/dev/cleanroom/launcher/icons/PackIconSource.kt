@@ -20,6 +20,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
 import dev.cleanroom.launcher.model.AppEntry
+import dev.cleanroom.launcher.model.EntryKey
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -44,16 +45,29 @@ data class IconStyle(
     val palette: String = "",
     /** C5: today's date (yyyymmdd) for calendar icons. */
     val day: Int = 0,
+    /** Task 013 A3: the icons chosen for single apps. */
+    val picked: PickSet = PickSet.NONE,
 ) {
     val baseKey: String = if (pack == null) "" else buildString {
         append("|p=").append(pack).append('@').append(version).append(";d=").append(dark)
         if (tint != null) append(";t=").append(Integer.toHexString(tint)).append(";s=").append(Integer.toHexString(shadow))
         append(";u=").append(uncovered.id)
-        if (uncovered == Uncovered.MONO) append(";m=").append(Integer.toHexString(iconColor))
+        if (uncovered == Uncovered.MONO || uncovered == Uncovered.CATEGORY) append(";m=").append(Integer.toHexString(iconColor))
+        if (uncovered == Uncovered.CATEGORY && tint == null) append(";s=").append(Integer.toHexString(shadow))
         if (profile?.adaptive == true || uncovered == Uncovered.MONO) append(";pal=").append(palette)
     }
     /** Changes with the date only when the pack has calendar icons. */
-    val fullKey: String = if (pack != null && profile?.hasCalendar == true) "$baseKey;day=$day" else baseKey
+    val fullKey: String = (if (pack != null && profile?.hasCalendar == true) "$baseKey;day=$day" else baseKey) +
+        (if (picked.picks.isEmpty()) "" else "|c=" + picked.key + pickLook + (if (picked.calendar) ";day=$day" else ""))
+
+    /** Everything about the theme a chosen icon's look depends on. */
+    private val pickLook: String get() = ";d=$dark" + (if (tint != null) ";t=" + Integer.toHexString(tint) + ";s=" + Integer.toHexString(shadow) else "") + ";pal=" + palette
+
+    /** The chosen icon in effect for an entry: null when there is none, or its pack is not there now. */
+    fun pickFor(key: EntryKey): IconPick? = picked.picks[key.id]?.takeIf { it.own || it.pkg in picked.sources }
+
+    /** Added to an entry's own key for its chosen icon. */
+    fun pickKey(p: IconPick): String = "|c=" + p.pkg + '@' + picked.sources[p.pkg]?.stamp + '#' + p.name + pickLook + (if (p.calendar) ";day=$day" else "")
 
     companion object { val SYSTEM = IconStyle(null) }
 }
@@ -77,11 +91,19 @@ class PackIconSource(private val context: Context, private val components: () ->
     }
     @Volatile private var table = Table(null, "")
 
-    /** Key of one entry's cached bitmap file: the style's base key, plus the date for apps that have calendar icons. */
-    fun entryKey(component: String): String = entryKey(component, style)
+    /**
+     * Key of one entry's cached bitmap file: the style's base key, plus the date for apps that have calendar icons, plus its chosen
+     * icon; "" is the system's icon, also when that was chosen for the entry.
+     */
+    fun entryKey(key: EntryKey): String = entryKey(key, style)
+
+    private fun entryKey(key: EntryKey, s: IconStyle): String {
+        val p = s.pickFor(key) ?: return entryKey(key.component, s)
+        return if (p.own) "" else entryKey(key.component, s) + s.pickKey(p)
+    }
 
     /** Whether the current pack's rows for [component] have been read. */
-    fun known(component: String): Boolean = table.rows.containsKey(component)
+    fun known(component: String): Boolean = style.pack == null || table.rows.containsKey(component)
 
     private fun entryKey(component: String, s: IconStyle): String {
         if (s.pack == null) return ""
@@ -108,16 +130,16 @@ class PackIconSource(private val context: Context, private val components: () ->
     }
 
     // ---- the pack's resources, kept while icons are being drawn (E1)
-    private class Loaded(val pkg: String, val version: String, val dark: Boolean, val palette: String, val res: Resources)
-    @Volatile private var loaded: Loaded? = null
+    private class Loaded(val version: String, val dark: Boolean, val palette: String, val res: Resources)
+    private val loaded = ConcurrentHashMap<String, Loaded>()
     private val main = Handler(Looper.getMainLooper())
-    private val release = Runnable { loaded = null }
+    private val release = Runnable { loaded.clear() }
 
-    private fun res(pkg: String, s: IconStyle): Resources? {
+    private fun res(pkg: String, version: String, s: IconStyle): Resources? {
         main.removeCallbacks(release)
         main.postDelayed(release, KEEP_MS)
-        loaded?.let { if (it.pkg == pkg && it.version == s.version && it.dark == s.dark && it.palette == s.palette) return it.res }
-        return try { PackIndex.resources(context, pkg, s.dark).also { loaded = Loaded(pkg, s.version, s.dark, s.palette, it) } } catch (e: Exception) { null }
+        loaded[pkg]?.let { if (it.version == version && it.dark == s.dark && it.palette == s.palette) return it.res }
+        return try { PackIndex.resources(context, pkg, s.dark).also { loaded[pkg] = Loaded(version, s.dark, s.palette, it) } } catch (e: Exception) { null }
     }
 
     private fun resolve(res: Resources, pkg: String, r: List<Pair<Byte, String>>, day: Int): Int {
@@ -139,6 +161,11 @@ class PackIconSource(private val context: Context, private val components: () ->
      */
     fun render(e: AppEntry, info: LauncherActivityInfo?, user: UserHandle?, size: Int): Styled? {
         var s = style
+        s.pickFor(e.key)?.let { p ->
+            val src = s.picked.sources[p.pkg] ?: return null // the app's own icon
+            // A drawable that is gone (a pack update) is drawn below as if nothing had been chosen; the choice stays.
+            drawPick(src, p, s, size)?.let { return Styled(if (e.isWork && user != null) badge(it, user, size) else it, entryKey(e.key, s)) }
+        }
         var rows = if (s.pack == null) null else rowsFor(s, e.key.component)
         while (rows == null && s !== style) { s = style; rows = if (s.pack == null) null else rowsFor(s, e.key.component) } // changed meanwhile
         val pkg = s.pack ?: return null
@@ -146,32 +173,72 @@ class PackIconSource(private val context: Context, private val components: () ->
         val r = rows ?: emptyList()
         var bmp: Bitmap? = null
         if (r.isNotEmpty()) {
-            val res = res(pkg, s)
+            val res = res(pkg, s.version, s)
             if (res != null) {
                 val id = resolve(res, pkg, r, s.day)
                 // C5: an icon that fails to load is treated as not covered.
                 val d = if (id == 0) null else try { res.getDrawable(id, null) } catch (ex: Exception) { null }
-                if (d != null) bmp = try { drawPack(d, s, size) } catch (ex: Exception) { null }
+                if (d != null) bmp = try { drawPack(d, s.tint, s.shadow, size) } catch (ex: Exception) { null }
             }
         }
         if (bmp == null) bmp = when (s.uncovered) {
             Uncovered.OWN -> null
             Uncovered.MONO -> info?.let { mono(it, s, size) }
             Uncovered.GRAY -> info?.let { gray(it, size) }
+            Uncovered.CATEGORY -> category(e, info, s, size)
         }
         val b = bmp ?: return null
-        return Styled(if (e.isWork && user != null) badge(b, user, size) else b, if (known) entryKey(e.key.component, s) else null)
+        return Styled(if (e.isWork && user != null) badge(b, user, size) else b, if (known) entryKey(e.key, s) else null)
     }
 
     private fun newBitmap(size: Int) = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
 
-    private fun drawPack(d: Drawable, s: IconStyle, size: Int): Bitmap {
+    /**
+     * Task 013 A3: [p] as it is drawn on Home in the style [s]; the chooser's previews are drawn by this too. A single-color pack's
+     * icon takes the theme's icon color only when the launcher-wide icons do ([IconStyle.tint]). Null: no such drawable now.
+     */
+    fun drawPick(src: PickSource, p: IconPick, s: IconStyle, size: Int, id: Int = 0): Bitmap? {
+        val res = res(src.pkg, src.stamp, s) ?: return null
+        val rid = if (id != 0) id else resolve(res, src.pkg, listOf((if (p.calendar) AppFilter.CALENDAR else AppFilter.ITEM) to p.name), s.day)
+        if (rid == 0) return null
+        return try { res.getDrawable(rid, null)?.let { drawPack(it, if (src.singleColor) s.tint else null, s.shadow, size) } } catch (e: Exception) { null }
+    }
+
+    /** Whether the pack of [p] has its drawable now. */
+    fun exists(src: PickSource, p: IconPick, s: IconStyle): Boolean =
+        res(src.pkg, src.stamp, s)?.let { resolve(it, src.pkg, listOf((if (p.calendar) AppFilter.CALENDAR else AppFilter.ITEM) to p.name), s.day) != 0 } == true
+
+    /** Task 013 A5: the launcher's own line icon for the app's declared category, in the theme's icon color; shaped like [mono]. */
+    private fun category(e: AppEntry, info: LauncherActivityInfo?, s: IconStyle, size: Int): Bitmap? {
+        val d = context.getDrawable(CategoryIcons.drawable(e.category)) ?: return null
+        val layer = newBitmap(size)
+        val shaped = s.profile?.adaptive == true
+        val pad = if (shaped) size / 6 else 0
+        d.setBounds(pad, pad, size - pad, size - pad)
+        d.draw(Canvas(layer))
+        if (!shaped) return tinted(layer, s.iconColor, s.shadow, size)
+        val out = newBitmap(size)
+        val c = Canvas(out)
+        shape(c, AdaptiveIconDrawable(null, null).iconMask, s, size)
+        c.drawBitmap(layer, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = PorterDuffColorFilter(s.iconColor, PorterDuff.Mode.SRC_IN) })
+        layer.recycle()
+        return out
+    }
+
+    /** The device's icon shape with a faint wash of the theme's icon color. */
+    private fun shape(c: Canvas, mask: android.graphics.Path, s: IconStyle, size: Int) {
+        val path = android.graphics.Path(mask)
+        val b = android.graphics.RectF().also { path.computeBounds(it, true) }
+        path.transform(Matrix().apply { setRectToRect(b, android.graphics.RectF(0f, 0f, size.toFloat(), size.toFloat()), Matrix.ScaleToFit.CENTER) })
+        c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = dev.cleanroom.launcher.theme.Contrast.withAlpha(s.iconColor, 0x38) })
+    }
+
+    private fun drawPack(d: Drawable, tint: Int?, shadow: Int, size: Int): Bitmap {
         val out = newBitmap(size)
         // C3: adaptive icons are drawn in the device's own icon shape (the platform's mask), the same for every app.
         d.setBounds(0, 0, size, size)
         d.draw(Canvas(out))
-        val tint = s.tint ?: return out
-        return tinted(out, tint, s.shadow, size)
+        return if (tint == null) out else tinted(out, tint, shadow, size)
     }
 
     /** B2/C4: every solid pixel in [color], with the theme's shadow under it as labels over the wallpaper have. */
@@ -208,12 +275,7 @@ class PackIconSource(private val context: Context, private val components: () ->
         d.draw(Canvas(layer))
         val out = newBitmap(size)
         val c = Canvas(out)
-        if (s.profile?.adaptive == true) {
-            val path = android.graphics.Path(icon.iconMask)
-            val b = android.graphics.RectF().also { path.computeBounds(it, true) }
-            path.transform(Matrix().apply { setRectToRect(b, android.graphics.RectF(0f, 0f, size.toFloat(), size.toFloat()), Matrix.ScaleToFit.CENTER) })
-            c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = dev.cleanroom.launcher.theme.Contrast.withAlpha(s.iconColor, 0x38) })
-        }
+        if (s.profile?.adaptive == true) shape(c, icon.iconMask, s, size)
         c.drawBitmap(layer, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = PorterDuffColorFilter(s.iconColor, PorterDuff.Mode.SRC_IN) })
         layer.recycle()
         return out
@@ -231,7 +293,7 @@ class PackIconSource(private val context: Context, private val components: () ->
     }
 
     /** C5: the system's work badge on top, as on system icons. */
-    private fun badge(b: Bitmap, user: UserHandle, size: Int): Bitmap {
+    fun badge(b: Bitmap, user: UserHandle, size: Int): Bitmap {
         val d = try { context.packageManager.getUserBadgedIcon(BitmapDrawable(context.resources, b), user) } catch (e: Exception) { return b }
         val out = newBitmap(size)
         d.setBounds(0, 0, size, size); d.draw(Canvas(out))

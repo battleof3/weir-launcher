@@ -112,6 +112,7 @@ class IconsActivity : ComponentActivity() {
                 launch { packs.packs.collect { render() } }
                 launch { packs.preparing.drop(1).collect { render() } }
                 launch { packs.style.drop(1).collect { render() } }
+                launch { packs.pickCount.drop(1).collect { render() } }
                 launch { packs.failed.drop(1).collect { render() } }
                 launch { packs.unavailable.drop(1).collect { render() } }
                 launch { packs.packagesTick.drop(1).collect { render() } }
@@ -153,7 +154,7 @@ class IconsActivity : ComponentActivity() {
     }
 
     /** A settings-search result: opens at its setting. */
-    private fun target(i: Intent?) { when (i?.getStringExtra(EXTRA_AT)) { AT_LIST -> showList = true } }
+    private fun target(i: Intent?) { when (i?.getStringExtra(EXTRA_AT)) { AT_LIST -> showList = true; AT_PICKS -> showPicks = true } }
     private var showList = false
 
     // ------------------------------------------------------------------ sections in the page (task 012 C)
@@ -247,6 +248,7 @@ class IconsActivity : ComponentActivity() {
         content.addView(views.titleBar(getString(R.string.icons_title)) { finish() })
         renderChoices()
         renderList()
+        renderPicks()
         renderGet()
         if (openKey != null && openBox == null) { openKey = null; opening = false } // what it belonged to is gone
         closeOnBack.isEnabled = openKey != null
@@ -269,6 +271,26 @@ class IconsActivity : ComponentActivity() {
         content.addView(row)
         if (showList) { showList = false; row.post { row.requestRectangleOnScreen(android.graphics.Rect(0, 0, row.width, row.height)); views.highlight(row) } }
     }
+
+    /** Task 013 A4: how many apps have a chosen icon, and the way back for all of them. */
+    private fun renderPicks() {
+        val n = packs.pickCount.value
+        if (n == 0) {
+            val none = SettingItem.Info("picks", getString(R.string.picks_title), getString(R.string.picks_none))
+            content.addView(views.itemRow(none, { none }, { false }, {})); showPicks = false
+            return
+        }
+        val item = SettingItem.Panel("picks", getString(R.string.picks_reset), resources.getQuantityString(R.plurals.picks_count, n, n), null) { View(this) }
+        val row = views.itemRow(item, { item }, { openKey == RESET }) { toggleSection(RESET) }
+        content.addView(row)
+        section(content, RESET, row) {
+            views.question(getString(R.string.picks_reset_title), resources.getQuantityString(R.plurals.picks_reset_text, n, n),
+                views.panelButton(getString(R.string.picks_reset_ok)) { closeSection { packs.resetPicks() } },
+                views.panelButton(getString(android.R.string.cancel)) { closeSection() })
+        }
+        if (showPicks) { showPicks = false; row.post { row.requestRectangleOnScreen(android.graphics.Rect(0, 0, row.width, row.height)); views.highlight(row) } }
+    }
+    private var showPicks = false
 
     /** The options sheet's two actions for an app whose own entry may be hidden (task 012 E). */
     private fun appButtons(pkg: String): Array<View> = arrayOf(
@@ -705,6 +727,9 @@ class IconsActivity : ComponentActivity() {
         private const val EXTRA_AT = "at"
         /** The switch for the Arcticons packs in the app list (settings search). */
         const val AT_LIST = "show_arcticons"
+        /** The count of chosen icons with their reset. */
+        const val AT_PICKS = "picks"
+        private const val RESET = "reset"
         fun open(c: Context, at: String? = null) = c.startActivity(Intent(c, IconsActivity::class.java).putExtra(EXTRA_AT, at))
     }
 }

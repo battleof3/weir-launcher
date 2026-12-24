@@ -28,6 +28,8 @@ class SheetActions(
     /** Null: not offered (an entry hidden from the app list is no candidate for the favorites, task 012 E). */
     val onToggleFavourite: (() -> Unit)?,
     val onReorder: (() -> Unit)?,
+    /** Task 013 A1. */
+    val onIcon: () -> Unit,
 )
 
 /** The options sheet (spec 01 §5): header with icon and label, then action rows. Swipe down, Back or tap outside closes it. */
@@ -116,6 +118,7 @@ object OptionsSheet {
         else action(R.string.sheet_uninstall, R.string.sheet_uninstall_system, enabled = false) {}
         actions.onToggleFavourite?.let { f -> action(if (isFavourite) R.string.sheet_remove_favourite else R.string.sheet_add_favourite) { f() } }
         actions.onReorder?.let { r -> action(R.string.sheet_reorder) { r() } }
+        action(R.string.sheet_change_icon) { actions.onIcon() }
 
         dialog.setCanceledOnTouchOutside(true)
         if (Motion.enabled(context)) {

@@ -395,7 +395,7 @@ class AppRepository(
             }
             for (e in list) sb.append(serial).append('\t').append(e.key.component).append('\t')
                 .append(e.label.replace('\t', ' ').replace('\n', ' ')).append('\t').append(e.firstInstallTime).append('\t')
-                .append(if (e.canUninstall) 1 else 0).append('\n')
+                .append(if (e.canUninstall) 1 else 0).append('\t').append(e.category).append('\n')
         }
         // Merge with saved lines of profiles not (re)loaded now.
         val loaded = perProfile.entries.filter { it.value.isNotEmpty() && !it.value.first().dimmed }.map { it.key }.toSet()
@@ -412,7 +412,7 @@ class AppRepository(
             val p = line.split('\t')
             if (p.size < 5 || p[0].toLongOrNull() != serial) return@mapNotNull null
             val cn = ComponentName.unflattenFromString(p[1]) ?: return@mapNotNull null
-            AppEntry(EntryKey(p[1], serial), cn.packageName, p[2], true, installTimes.timeFor(serial, cn.packageName, 0L, false), true, p[4] == "1", normalizer.normalize(p[2]))
+            AppEntry(EntryKey(p[1], serial), cn.packageName, p[2], true, installTimes.timeFor(serial, cn.packageName, 0L, false), true, p[4] == "1", normalizer.normalize(p[2]), p.getOrNull(5)?.toIntOrNull() ?: AppEntry.NO_CATEGORY)
         }
     } catch (e: Exception) { emptyList() }
 
@@ -453,7 +453,7 @@ class AppRepository(
         val norm = cached?.norm ?: normMemo.getOrPut(label) { normalizer.normalize(label) }
         if (cached?.norm == null) labelCache.put(flat, stamp, label, norm)
         val time = installTimes.timeFor(serial, cn.packageName, info.firstInstallTime, !isWork)
-        return AppEntry(key, cn.packageName, label, isWork, time, dimmed, canUninstall = app.flags and ApplicationInfo.FLAG_SYSTEM == 0, norm = norm)
+        return AppEntry(key, cn.packageName, label, isWork, time, dimmed, canUninstall = app.flags and ApplicationInfo.FLAG_SYSTEM == 0, norm = norm, category = app.category)
     }
 
     /**
@@ -494,7 +494,7 @@ class AppRepository(
         infos.putIfAbsent(key, info)
         val label = info.label?.toString().orEmpty().ifBlank { cn.packageName }
         return AppEntry(key, cn.packageName, label, isWork, installTimes.timeFor(serial, cn.packageName, info.firstInstallTime, !isWork), dimmed,
-            canUninstall = app.flags and ApplicationInfo.FLAG_SYSTEM == 0, norm = normalizer.normalize(label))
+            canUninstall = app.flags and ApplicationInfo.FLAG_SYSTEM == 0, norm = normalizer.normalize(label), category = app.category)
     }
 
     fun userFor(serial: Long): UserHandle? = userManager.getUserForSerialNumber(serial)
@@ -531,7 +531,7 @@ class AppRepository(
     private fun sweepIcons(sizePx: Int, stamps: Map<EntryKey, String>) {
         val files = iconDir.listFiles() ?: return
         val keep = HashSet<String>()
-        for ((k, st) in stamps) keep.add(iconFile(k, st + iconStyleKey(k.component), sizePx).name)
+        for ((k, st) in stamps) keep.add(iconFile(k, st + iconStyleKey(k), sizePx).name)
         for (f in files) if (f.name !in keep) f.delete()
     }
 
@@ -541,7 +541,7 @@ class AppRepository(
      * Task 010: the key of the icon style for one component ("" with System icons, so the cache files keep their names) and
      * the styled icon (pack icon or the uncovered-apps treatment; null = the system icon). Set by LauncherApp.
      */
-    @Volatile var iconStyleKey: (String) -> String = { "" }
+    @Volatile var iconStyleKey: (EntryKey) -> String = { "" }
     /** Whether the chosen pack's rows for a component have been read (a system icon may then be saved as that pack's look of the app). */
     @Volatile var uncoveredKnown: (String) -> Boolean = { true }
     @Volatile var styledIcon: ((AppEntry, LauncherActivityInfo?, UserHandle?, Int) -> dev.cleanroom.launcher.icons.PackIconSource.Styled?)? = null
@@ -551,7 +551,7 @@ class AppRepository(
      * system's own icon, for the dot button's gesture previews). Call off the main thread.
      */
     fun loadIcon(e: AppEntry, sizePx: Int, styled: Boolean = true): Bitmap? {
-        val sk = if (styled) iconStyleKey(e.key.component) else ""
+        val sk = if (styled) iconStyleKey(e.key) else ""
         // The system's icon of a work app, remembered for a paused profile (in every icon style: pack icons are drawn anew).
         val file = if (e.isWork) java.io.File(java.io.File(context.cacheDir, "work-icons"), e.key.id.replace('/', '_') + ".png") else null
         val info = infos[e.key]
@@ -575,7 +575,7 @@ class AppRepository(
         d.setBounds(0, 0, sizePx, sizePx)
         d.draw(Canvas(bmp))
         // Under a pack's key only while that is still the style and the pack's rows are known (else a covered app could stay uncovered).
-        val save = cf?.takeIf { sk.isEmpty() || (sk == iconStyleKey(e.key.component) && uncoveredKnown(e.key.component)) }
+        val save = cf?.takeIf { sk.isEmpty() || (sk == iconStyleKey(e.key) && uncoveredKnown(e.key.component)) }
         for (f in listOfNotNull(file, save)) IconFiles.write(f, bmp)
         return bmp
     }
