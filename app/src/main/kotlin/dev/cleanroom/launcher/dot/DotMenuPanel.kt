@@ -57,10 +57,10 @@ class DotMenuPanel(
     init {
         visibility = View.GONE
         setBackgroundColor(ThemeManager.current.colors.scrimSheet)
-        isClickable = true
+        isClickable = true; defaultFocusHighlightEnabled = false
         setOnClickListener { close() }
         sheet.onDismiss = { close(animate = false) }
-        sheet.isClickable = true
+        sheet.isClickable = true; sheet.defaultFocusHighlightEnabled = false
         addView(sheet, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
     }
 

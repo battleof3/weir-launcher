@@ -121,7 +121,7 @@ abstract class ClockBody(protected val c: Context, protected val act: ClockActio
     protected fun batteryChip(sp: Float = 14f) = Chip(c, 0, sp).apply { visibility = View.GONE; setOnLongClickListener { act.longPress(); true } }
 
     /** The small line (weather when on, then the extras), wrapping its items from the start edge. */
-    protected fun smallLine(vararg items: View): FlowLine = FlowLine(c, s(16f), s(6f)).apply { for (v in items) addView(v) }
+    protected fun smallLine(vararg items: View): FlowLine = FlowLine(c, side(16f), s(6f)).apply { for (v in items) addView(v) }
 
     protected fun hideEmpty(line: View, vararg items: View): Boolean {
         val vis = if (items.any { it.visibility == View.VISIBLE }) View.VISIBLE else View.GONE
@@ -151,7 +151,8 @@ class BigClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(c, 
     private val date = fit(21f) // shrinks instead of being cut at the large size steps
     private val bar = View(c)
     private val alarm = alarmChip(); private val battery = batteryChip()
-    private val small = smallLine(badge(), alarm, battery)
+    // At the largest step the three just miss one line: a little smaller they fit, still larger than at the standard step (QA r22 p2).
+    private val small = smallLine(badge(), alarm, battery).apply { shrinkTo = (UiScale.forStep(UiScale.DEFAULT_STEP) / UiScale.factor).coerceAtMost(1f) }
     override val head = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
     override val dateLine: View = small
     override val dateLineWanted get() = weatherBadge!!.visibility == View.VISIBLE || alarm.visibility == View.VISIBLE || battery.visibility == View.VISIBLE

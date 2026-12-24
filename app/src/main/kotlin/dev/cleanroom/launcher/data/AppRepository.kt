@@ -217,26 +217,43 @@ class AppRepository(
     }
 
     /**
-     * Called on a loader thread once a profile the launcher knew has been removed from the device for good (the system has finished
-     * removing it), also when that happened while the launcher was not running.
+     * Called on the IO thread while a profile the launcher knew is being removed from the device: when it leaves the list, again a little
+     * later, and when the system has finished; also at the start after a removal the launcher was not running for.
      */
     var onProfileRemoved: (() -> Unit)? = null
     private var removalWatch: Job? = null
+    /** Profiles whose leaving has been reported, so that the reloads that follow do not report it again. IO thread. */
+    private val leftReported = HashSet<Long>()
 
-    /** The system takes a moment to remove a profile after it has left the list; a profile that is only out of sight keeps its record. */
+    /**
+     * Follows profiles on record that are no longer listed. The record of one goes only when the system no longer knows it (a profile
+     * may just be out of sight); that can come half a minute after it left the list, while the notification listener is cut off within
+     * a second (NotificationStore.onProfileRemoved), so leaving is reported at once.
+     */
     private fun watchRemovedProfiles(current: Set<Long>) {
-        if (installTimes.profiles().all { it in current }) return
-        removalWatch?.cancel()
+        if (removalWatch?.isActive == true || installTimes.profiles().all { it in current }) return
         removalWatch = scope.launch(io) {
-            for (i in 0 until 60) {
-                val gone = installTimes.profiles().filter { it !in current && userManager.getUserForSerialNumber(it) == null }
+            val start = android.os.SystemClock.elapsedRealtime()
+            var reports = 0
+            var once = false // waited for before: one look
+            while (true) {
+                val listed = try { launcherApps.profiles.mapTo(HashSet()) { userManager.getSerialNumberForUser(it) } } catch (e: Exception) { return@launch }
+                val left = installTimes.profiles() - listed
+                leftReported.retainAll(left)
+                if (reports == 0) once = leftReported.containsAll(left)
+                val gone = left.filter { userManager.getUserForSerialNumber(it) == null }
+                val age = android.os.SystemClock.elapsedRealtime() - start
                 if (gone.isNotEmpty()) {
                     gone.forEach(installTimes::forgetProfile)
                     onProfileRemoved?.invoke()
                     installTimes.save()
+                } else if (reports < LEFT_REPORTS_MS.size && age >= LEFT_REPORTS_MS[reports] && left.any { it !in leftReported }) {
+                    reports++
+                    if (reports == LEFT_REPORTS_MS.size) leftReported += left
+                    onProfileRemoved?.invoke()
                 }
-                if (installTimes.profiles().all { it in current }) break
-                delay(500)
+                if (left.size == gone.size || once || age > LEFT_WAIT_MS) { leftReported += left; break }
+                delay(if (age < 10_000) 500 else 3_000)
             }
         }
     }
@@ -561,5 +578,12 @@ class AppRepository(
         val save = cf?.takeIf { sk.isEmpty() || (sk == iconStyleKey(e.key.component) && uncoveredKnown(e.key.component)) }
         for (f in listOfNotNull(file, save)) IconFiles.write(f, bmp)
         return bmp
+    }
+
+    private companion object {
+        /** When a profile's leaving is reported, counted from its first absence. */
+        val LEFT_REPORTS_MS = longArrayOf(0, 2_500, 8_000)
+        /** How long the end of a removal is waited for; after that each reload looks once. */
+        const val LEFT_WAIT_MS = 180_000L
     }
 }

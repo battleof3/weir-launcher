@@ -265,6 +265,8 @@ class Tile(context: Context, iconRes: Int, content: View? = null, lines: Int = 1
 class FlowLine(context: Context, private val gapPx: Int, private val rowGapPx: Int) : ViewGroup(context) {
     var centered = false
         set(v) { if (field != v) { field = v; requestLayout() } }
+    /** Before going on to a second line, the texts shrink together down to this part of their size (1: they do not). */
+    var shrinkTo = 1f
     private class Row(val views: ArrayList<View> = ArrayList(), var w: Int = 0, var h: Int = 0)
     private val rows = ArrayList<Row>()
 
@@ -286,6 +288,12 @@ class FlowLine(context: Context, private val gapPx: Int, private val rowGapPx: I
         val shown = (0 until childCount).map { getChildAt(it) }.filter { it.visibility != GONE }
         val common = shown.filterIsInstance<Chip>().filter { it.text.textSize < it.fullPx - 0.5f }.minOfOrNull { it.text.textSize }
         if (common != null) { setCap(common); measureAll() }
+        else if (shrinkTo < 1f) shown.filterIsInstance<Chip>().firstOrNull()?.fullPx?.let { full ->
+            var k = 1f
+            fun fits() = shown.sumOf { it.measuredWidth } + gapPx * (shown.size - 1) <= limit
+            while (!fits() && k > shrinkTo) { k = maxOf(shrinkTo, k - 0.03f); setCap(full * k); measureAll() }
+            if (!fits()) { setCap(Float.MAX_VALUE); measureAll() } // two lines anyway: at full size
+        }
         for (i in 0 until childCount) {
             val c = getChildAt(i)
             if (c.visibility == GONE) continue

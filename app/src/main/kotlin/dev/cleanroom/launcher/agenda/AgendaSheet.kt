@@ -94,12 +94,12 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
 
     init {
         visibility = View.GONE
-        isClickable = true
+        isClickable = true; defaultFocusHighlightEnabled = false
         androidx.core.view.ViewCompat.setAccessibilityPaneTitle(this, context.getString(R.string.agenda_title))
         addView(scrim, LayoutParams(-1, -1))
 
         card.orientation = LinearLayout.VERTICAL
-        card.isClickable = true // touches on the card never reach the scrim
+        card.isClickable = true; card.defaultFocusHighlightEnabled = false // touches on the card never reach the scrim
         // Drag handle.
         card.addView(handle, LinearLayout.LayoutParams(dpi(36f), dpi(4f)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dpi(10f); bottomMargin = dpi(2f) })
 

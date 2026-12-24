@@ -45,7 +45,7 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
 
     init {
         orientation = VERTICAL
-        isClickable = true
+        isClickable = true; defaultFocusHighlightEnabled = false
 
         results.layoutManager = LinearLayoutManager(context) // top to bottom: apps first, web last (answer 004 item 1)
         results.adapter = adapter

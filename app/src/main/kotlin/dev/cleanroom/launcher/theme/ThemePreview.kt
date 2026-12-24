@@ -55,6 +55,9 @@ class ThemePreview(context: Context, private val t: Theme, private val label: St
         veil.color = Contrast.withAlpha(t.colors.homeVeil, strength)
     }
 
+    /** A dialog gets the right-to-left direction after its first pass (ThemeKit.style): what was drawn until then is drawn again. */
+    override fun onRtlPropertiesChanged(layoutDirection: Int) { super.onRtlPropertiesChanged(layoutDirection); invalidate() }
+
     override fun onDraw(c: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()
         val rad = 10f * d

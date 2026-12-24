@@ -88,8 +88,8 @@ object ThemeKit {
         if (p.switchKnobOn != null && p.switchThumbOff != null) { inkSwitch(sw, t, p.switchKnobOn); return }
         // A switch that can't be used is fainter than one that is off (the platform's own knob stayed bright, QA r21 p2).
         if (!sw.isEnabled) {
-            sw.thumbTintList = ColorStateList.valueOf(Contrast.blend(p.background, p.textSecondary, 0.35f))
-            sw.trackTintList = ColorStateList.valueOf(Contrast.withAlpha(p.textSecondary, 0x24)); return
+            sw.thumbTintList = ColorStateList.valueOf(Contrast.blend(p.background, p.textSecondary, 0.5f))
+            sw.trackTintList = ColorStateList.valueOf(Contrast.withAlpha(p.textSecondary, 0x40)); return
         }
         if (p.switchThumbOn == null || p.switchTrackOn == null || p.switchThumbOff == null || p.switchTrackOff == null) {
             sw.thumbTintList = null; sw.trackTintList = null; return

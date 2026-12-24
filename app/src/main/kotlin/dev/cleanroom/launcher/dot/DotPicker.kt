@@ -142,7 +142,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
 
     init {
         visibility = View.GONE
-        isClickable = true
+        isClickable = true; defaultFocusHighlightEnabled = false
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val bar = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL

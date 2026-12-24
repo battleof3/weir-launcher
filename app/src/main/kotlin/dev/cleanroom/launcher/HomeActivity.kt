@@ -550,7 +550,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             override fun dispatchTouchEvent(ev: MotionEvent): Boolean = if (warming) false else super.dispatchTouchEvent(ev)
         }.apply {
             setBackgroundColor(ThemeManager.current.colors.scrimList)
-            isClickable = true
+            isClickable = true; defaultFocusHighlightEnabled = false
             visibility = View.INVISIBLE // laid out from the start so the first jump is exact
             addView(listRv, FrameLayout.LayoutParams(-1, -1))
             listSkeleton = dev.cleanroom.launcher.ui.ListSkeleton(context).apply {
@@ -616,7 +616,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         root.addView(agendaSheet, FrameLayout.LayoutParams(-1, -1))
 
         notifHint = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; isClickable = true // touches on the card never reach a row behind it
+            orientation = LinearLayout.HORIZONTAL; isClickable = true; defaultFocusHighlightEnabled = false // touches on the card never reach a row behind it
             gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
             setPaddingRelative(dpi(16f), dpi(4f), dpi(4f), dpi(4f))

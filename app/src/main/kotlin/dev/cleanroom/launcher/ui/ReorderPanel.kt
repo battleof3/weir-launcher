@@ -82,7 +82,7 @@ class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayo
     init {
         orientation = VERTICAL
         setBackgroundColor(ThemeManager.current.colors.scrimPanel)
-        isClickable = true
+        isClickable = true; defaultFocusHighlightEnabled = false
         val bar = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPaddingRelative(dpi(24f), dpi(8f), dpi(16f), dpi(8f))
