@@ -89,3 +89,30 @@ No blocking questions. For the owner/spec team, FYI (choices in DECISIONS "Round
 ## Answered in round 16 (answer 008)
 - Project address for the weather services: supplied by the owner at build time (`projectUrl`); placeholder blocks the real MET Norway fallback.
 - Weather terms check: done by the spec team on 2026-11-17; table in CREDITS.md matches; credit must be a link next to the data.
+
+## Answered in round 23 (answer 011)
+The questions as they stood at the end of round 22:
+
+1. **Newly installed rule (01 §6, round 8).** A package that reappears in a profile after being absent (enabled again,
+   unsuspended) counts as new again. Was the older "never from availability" rule intended instead?
+2. **Stale previews (06 §9.7, round 12).** After an unannounced notification-listener disconnect, previews clear after
+   1.2 s unless the listener reconnects (on a cold start the platform connects, drops and reconnects within 0.1-0.5 s).
+   Must they vanish at once?
+3. **Hebrew forms (round 12 and 15).** Short times are "עכשיו", "N דק׳", "N ש׳", "N י׳"; round 15 adds a full Hebrew
+   translation of the interface. Should a native speaker's review be part of QA, or are other forms wanted?
+4. **Expand chevron for screen readers (round 14).** On app-list rows it is not its own accessibility node; its function
+   is the row's "Open notifications" action. Is a separate node wanted?
+5. **Accessibility probe actions (round 6).** QA's probe saw only the standard actions on panel entries; ours sees Dismiss,
+   Channel settings and Snooze through `actionList`. Which API and service flags does QA's probe use?
+6. **Theme fonts (008 A, T16).** Can DM Sans and Atkinson Hyperlegible (OFL files) be supplied through the handoff? Until then
+   Wallpaper tint and Paper use the platform font.
+7. **Arcticons versions (010 D).** Is the app's `versionName` always the same as its release tag? The update check compares the
+   two; if not, updates are missed or offered again.
+8. **Appearance summary (010).** Should the Appearance line in the settings overview also name the icon pack? It shows theme and
+   size now.
+
+Answers: 1. a returning package is not new; new is 3 days from the first install in that profile. 2. The short wait is fine, but only
+while access is granted and the feature is on. 3. No review, no other forms. 4. No separate node; the action's name is enough.
+5. Closed: QA uses this project's probe. 6. Supplied in the handoff, both in use. 7. Usually equal, not promised: compare as numbers,
+no offer for anything else. 8. Yes, the pack's name follows theme and size; nothing with System icons.
+Answer 010 also renamed the clock layout "Dashboard" to "Glance".

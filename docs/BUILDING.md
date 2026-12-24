@@ -111,7 +111,7 @@ adb shell appops set dev.cleanroom.launcher GET_USAGE_STATS allow       # usage 
 ```
 
 `adb install -g` also grants the steps and usage permissions; install without `-g` to check the first-use questions.
-The weather stand-in returns a high and low when the request asks for daily values (Dashboard only).
+The weather stand-in returns a high and low when the request asks for daily values (Glance only).
 
 ### Weather stand-in (task 005 B4, debug builds only)
 
@@ -167,7 +167,7 @@ adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_ICONS --ez reset true
 ```
 
 The test packs' version names are 1 and 2, so set the listing's version to match: `/_control?version=1`, and `version=2&serve=normal:newer`
-for an update. The other settings (wrong or missing digest, wrong size, another key or package, a dropped or slow connection, a rate limit) are
+for an update. `--control "version=2&serve=normal:newer"` starts the stand-in in that state, without a request. The other settings (wrong or missing digest, wrong size, another key or package, a dropped or slow connection, a rate limit) are
 in the script's header. `adb logcat -s WeirIcons` shows every request, the time it took to read an appfilter and the reason of a failed check.
 
 ### Network traffic observation (task 005 B4)

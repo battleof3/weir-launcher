@@ -76,7 +76,7 @@ artwork was added.
 * App icon and the settings-row glyph (`res/drawable/ic_launcher_foreground.xml`, `ic_settings.xml`):
   original vector drawings made for this project, GPL-3.0.
 * The strip's favourites (★) and more (…) markers are ordinary text glyphs from the system font.
-* No third-party images or icon sets are used. The one bundled font is listed under "Fonts".
+* No third-party images or icon sets are used. The bundled fonts are listed under "Fonts".
 
 ## Licence text
 
@@ -131,11 +131,16 @@ No new third-party code, dependency, library or artwork. New original work made 
 | Font | Version | License | Files |
 |---|---|---|---|
 | Inter, by The Inter Project Authors (https://github.com/rsms/inter) | 3.18 | SIL Open Font License 1.1 | `app/src/main/assets/fonts/inter_var.ttf`, license text `inter_LICENSE.txt` beside it |
+| DM Sans, by The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts) | Google Fonts repository, commit ba5b6e57 | SIL Open Font License 1.1 | `app/src/main/assets/fonts/dm_sans_var.ttf`, license text `dm_sans_OFL.txt` beside it |
+| Atkinson Hyperlegible, by the Braille Institute of America | Google Fonts repository, commit ba5b6e57 | SIL Open Font License 1.1 | `app/src/main/assets/fonts/atkinson_regular.ttf`, `atkinson_bold.ttf`, license text `atkinson_OFL.txt` beside them |
 
-Used by Daylight, Night, Pure black and Glass. The file was taken from the Maven Central artifact
+Inter is used by Daylight, Night, Pure black and Glass. The file was taken from the Maven Central artifact
 `org.webjars.npm:typeface-inter:3.18.1`, cut to weights 200 to 700 and to Latin, Greek, Cyrillic and common symbols with
-`tools/fonts/make-inter.sh`. The OFL allows bundling with GPL-3.0 software. DM Sans and Atkinson Hyperlegible, which the task
-names for Wallpaper tint and Paper, are not bundled: the platform's own font stands in for them.
+`tools/fonts/make-inter.sh`. The OFL allows bundling with GPL-3.0 software.
+
+DM Sans (Wallpaper tint) and Atkinson Hyperlegible (Paper) come from the files the spec team supplied, whose MANIFEST.md names each
+file's origin and SHA-256. `tools/fonts/make-theme-fonts.sh` checks the sums, cuts DM Sans to optical size 14 and weights 300 to 700,
+and keeps the same characters as for Inter.
 
 ## Task 008
 Everything else is original work for this project (GPL-3.0): the six looks, the theme previews, the clock layouts, the alarm,

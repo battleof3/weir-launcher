@@ -67,7 +67,7 @@ Surfaces expose `applyTheme(t)`; `HomeActivity` calls them all when the theme fl
 | `homeMark` (`Theme.markAccent`) | marks over the wallpaper (3:1): unread marks, strip highlight and bubble, dot mark, colon, analog hands, battery bolt; null = `Palette.homeAccent` |
 | `unreadRing` | ring around unread marks (Wallpaper tint) |
 | `clockTracking`, `dateTracking`, `dateUpper`, `dateWeekdayBold`, `colonAccent`, `dateBar` | clock and date in every layout |
-| `plate` | Glass: the plate behind favorite rows, the strip and the dot button |
+| `plate` | Glass: the plate behind favorite rows (and the shape of their press and focus marks), the strip, also in use, and the dot button |
 | `dotMark` | the dot button's mark: none, accent dot, glow or accent ring |
 | `haloDp` | light halo under dark text over the wallpaper |
 | `symbols` | weather artwork as drawn, shaded (Daylight) or in ink (Paper) |
@@ -77,13 +77,15 @@ Surfaces expose `applyTheme(t)`; `HomeActivity` calls them all when the theme fl
 | Daylight | light veil | follows | Inter |
 | Night | dark veil | follows | Inter |
 | Pure black | covered | follows | Inter |
-| Wallpaper tint | dark veil in the wallpaper's hue | ignores (from the wallpaper) | platform family, standing in for DM Sans |
-| Paper | covered | ignores (the ink) | platform family, standing in for Atkinson Hyperlegible |
+| Wallpaper tint | dark veil in the wallpaper's hue | ignores (from the wallpaper) | DM Sans |
+| Paper | covered | ignores (the ink) | Atkinson Hyperlegible |
 | Glass | dark veil, plates | follows | Inter |
 
 A chosen accent goes through `Accents.adjust`, which moves only its lightness until it reads (4.5:1 for text, 3:1 for marks).
 An app cannot blur the wallpaper behind a part of its own window, so Home's plates are see-through without blur. Dialogs and
 the options sheet are windows and do blur what is behind them (Android 12+, where the device allows it).
+
+`Palette.switchKnobOn` (Paper only) makes `ThemeKit` draw the whole switch: a filled track with this knob when on, an outline when off.
 
 ## Dark value and icon color (tasks 008 and 010)
 
@@ -128,8 +130,9 @@ on every surface). No image of the wallpaper is read; only the platform's color 
   4.5:1 between body text, secondary text, the accent and links and every surface they sit on (translucent surfaces
   composited over black and over white). Text over the wallpaper keeps the theme's shadow and veil.
 - **Fonts** are platform families or fonts bundled under `src/main/assets/fonts` with an open license (recorded in
-  CREDITS.md), and are never downloaded. Bundled: Inter (one variable file, weights 200 to 700), loaded only when a theme
-  that uses it, or its preview, is shown. Characters it lacks come from the platform font.
+  CREDITS.md), and are never downloaded. Bundled: Inter (one variable file, weights 200 to 700), DM Sans (variable, 300 to 700) and
+  Atkinson Hyperlegible (two files, Regular and Bold: its `FontSpec`s have `variable = false`). Each is loaded only when a theme
+  that uses it, or its preview, is shown. Characters a font lacks come from the platform font.
 
 ## How to add a theme
 

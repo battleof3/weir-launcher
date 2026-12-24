@@ -20,7 +20,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Normalisation (spec 01 §2):** ICU `Any-Latin` (API 29+), lower-case with `Locale.ROOT`, NFD accent stripping plus a small table (ß, ø, æ, œ, đ, ð, ł, þ, ı). Accent folding applies even without transliteration. On API 26-28 non-Latin labels go under `#` and match on their own characters.
 - **Cyrillic and Han (answers 001, 003):** the platform transliteration is accepted as is: "Яндекс" files under `A`; Han characters use the pinyin reading whatever the device language ("東京" under D); no Japanese dictionary or hand-made table. Hebrew labels are transliterated (a label that transliterates to a non-letter goes to `#`; the Camera app with a Hebrew label sits under M).
 - **Extra section (spec 01 §3/§6):** first row is the launcher-settings entry (sliders icon, marked "..."), then up to 10 newly installed apps (first seen in the last 3 days, newest first, personal before work on ties).
-- **Newly installed:** a package that appears in a profile's live list although that profile's previous live list lacked it (install, enable, unsuspend, install into the work profile later) is new at that moment, identically for both profiles. Time = a fresh (<= 2 min) install callback, else the time of that load; a platform install time within 60 s of it is used as is. Stale callbacks (> 2 min) are ignored. More than 30 new packages in one read count as nothing new. Returning packages get their own arrival time (`noteArrival`; the other profile's copy within 2 s ties).
+- **Newly installed (answer 011 §1):** an app is new for 3 days from its first install in that profile, as the system reports it (`InstallTimes.timeFor`). One that only comes back (enabled, unsuspended, its profile unpaused, storage mounted) is not new because of that; uninstalled and installed again, it counts from the new install. The platform gives an app no install time of its own for another profile, so for a work app the launcher keeps the time of a fresh (<= 2 min) install callback, else what it stored before, else the platform's time.
 - **Section gap (answer 006 S1):** 24 dp (scaled by the size step) above the first row of every section including `#` and the extra section, as an item decoration; the same gap in the action picker between letters.
 - **Most-used ordering:** the usage snapshot is taken when the list opens; it never reorders on screen. Package changes while open animate as row insert/remove (120 ms) and keep the snapshot. Usage = 28-day counts with the 60 s rule; search history is a separate table; rows older than 30 days are pruned.
 - **Package changes:** every callback or profile broadcast triggers a debounced (120 ms) re-read of all profiles; a profile that fails to read keeps its previous entries. A removal is confirmed after 2.5 s before the favourite slot is dropped.
@@ -95,7 +95,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Long press (B06.8):** system dialog "Channel settings" / "Snooze" (1 min, 15 min, 1 h, 4 h), omitting what cannot be done.
 - **Last messages:** optional setting (default off) showing the last three messages with senders; picture thumbnails are not built (answer 004 item 3).
 - **Times:** "now" / "Nm" under an hour, system-format clock time for the rest of today (12/24 h aware), "Nd" for earlier days; Hebrew short forms in `values-iw`. One timer set to the earliest change among visible rows and panel entries (`RelativeTime.nextChange`); the minute tick is a safety net; `refreshTimes()` runs in `onConfigurationChanged`.
-- **Store:** coalesces changes (250 ms quiet, at most 700 ms after the first); a snapshot on connect, settings changes and the launcher's own dismissals publish at once. After an unannounced listener disconnect previews clear after 1.2 s unless it reconnects; turning the feature off or revoking access clears at once.
+- **Store:** coalesces changes (250 ms quiet, at most 700 ms after the first); a snapshot on connect, settings changes and the launcher's own dismissals publish at once. After an unannounced listener disconnect previews clear after 1.2 s unless it reconnects (answer 011 §2 allows about 1.5 s). The wait is for a listener that may return only: turning the feature off or revoking access clears at once. Access is asked of the notification manager (`isGrantedNow`), because the listener is unbound before the setting that lists the listeners changes.
 - **Listener health:** on each Home resume with the feature on and access granted, wait 4 s (`WAIT_BIND_MS`), `requestRebind`, wait 6 s more, then mark broken; settings shows "Notifications are not reaching the launcher. Tap to open notification access." One attempt per resume. `NotificationAccess.openAccessScreen` picks the detail or the general list screen beforehand; nothing observes the user on that screen.
 - **Keyguard:** previews are hidden only while `isKeyguardLocked`, re-evaluated on resume, window focus, USER_PRESENT/SCREEN_OFF and a 150 ms poll while still reported.
 - **Home hint:** one-time card below the top area; "Turn on" re-checks access at the tap (granted: switch on, no dialog; answer 002); marked done once the feature has been on by any route. The settings switch reverts at once when the explanation opens and turns on only after access exists.
@@ -179,7 +179,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Hard-coded look check (B2/T9):** `NoHardcodedLookTest` scans Kotlin outside `theme/` and every XML resource (except `values/colors.xml` and `values/themes.xml`, the window styles drawn before code runs, holding Default's values) for colour literals, `Color.*` constants, font families and typefaces, corner radii and round-rect calls. It runs in the unit tests and, as `lookCheck`, before every `assembleDebug`/`assembleRelease`, so the build itself fails. Shown failing once each for a colour, a font family and a corner radius in code, and for a colour, a font family and `<corners>` in XML (round 18).
 - **Exceptions (`// theme-ok: <reason>` on the line):** artwork colours of the weather symbols (rain, snow, the sun's glow); the generated per-name avatar colour and its letter (search contacts); the calendar's fallback event colour; bit masks and a widget host id that look like colours; radii computed from theme values (dot shape, artDp, barDp). Other apps' icons are drawn as they are.
 - **Contrast (B7/T11):** `ThemeContrastTest` checks every built-in theme in both variants and with sample wallpaper colours for 4.5:1 (body and secondary text, accent, links against every surface, translucent ones over black and over white); it includes a deliberately weak pair that must fail, and a weakened test-theme colour made it fail (round 18, then reverted).
-- **Fonts:** platform families, and Inter bundled for the task 008 themes that use it; never downloaded.
+- **Fonts:** platform families, and three bundled ones for the task 008 themes (Inter, DM Sans, Atkinson Hyperlegible), read only when a theme that uses them is shown; never downloaded.
 
 ## Size, look and motion
 - **Size steps (task 004 B6):** factors 0.90, 1.00, **1.15 (default)**, 1.30, 1.50 (`UiScale.STEPS`) scale row height, icon size and row text (`sdp`/`sdpi`); the system font scale applies on top, so at the largest font and step text can exceed the row (accepted). A change recreates Home.
@@ -205,6 +205,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 
 - **Round 18 size, memory and start-up (task 007):** the release APK grows by 91.7 KB (2,903,582 to 2,995,274 bytes, +3.2 %) for the settings categories and search, the theme engine with the debug test theme's code (its values are a few hundred bytes; the code paths are shared), the category icons and the new strings; accepted, as task 007 asks for these. Memory after Home settles: 115.5 / 120.5 MB against 114.5 / 115.9 MB for the baseline (two samples each, interleaved, first sample after install left out): within the run-to-run spread, at most a few MB for the theme objects and listeners. Cold start with Default is not slower (see STATUS).
 - **Round 22 size:** the release APK grows from 3,004,722 to about 3,579,000 bytes (+19 %): the Inter font (345 KB), the rest themes, clock layouts, icon packs and the Arcticons installer. Accepted, as tasks 008 and 010 ask for them; Default reads neither font nor themes nor pack code at start.
+- **Round 23 size:** the release APK grows by 193 KB (3,579,266 to 3,772,120 bytes, 5 %): 183 KB of it the two fonts that answer 011 §6 asks for. Default does not read them. Settled memory of the release build read about 1.4 MB (1 %) higher in four readings each, and the same in the debug build; no cause was found in this round's code, and it is accepted as within what readings of the same build differ by (up to 1.8 MB).
 - **Debug builds store their code uncompressed:** it was unpacked at every start, which made debug cold start grow with the code (393 to 417 ms; 382 against 403 ms after the change). The debug APK is therefore about 11 MB. Release is not changed.
 - **First full frame:** on the emulator the frame that shows Home takes 0.7 to 1.0 s, because the software GPU builds its drawing programs then. This was so before round 22 and does not appear in the "Displayed" time. Screenshots taken less than about 3 s after a cold start can show only the wallpaper.
 
@@ -313,6 +314,20 @@ Kept, with the reason:
 - **Test theme row title and "now" in cream (QA r18):** titles use the primary text color; the wallpaper accent is for sublines, strip and the dot button (007 T10).
 - **First Home frame on a cold start (007 U8):** favorites, strip and dot button are drawn in the same frame, the first one with content; frames before it show only the wallpaper (the window's first frames).
 
+### QA r21 parts 1 to 4 (round 23), kept as they are
+- **Strip letters faint over a busy wallpaper in Default, and its veil ending partway down with no favorites:** 02 §1 asks for a quiet strip, 11 §B7 for the shadow as it is, and 008 T2 for an unchanged Default. The other themes were made denser.
+- **Accent dialog offers colors with Paper and Wallpaper tint:** 008 A8 asks for the note on the setting row; the choice is kept for the themes that follow it.
+- **Light status icons over the dimmed options sheet in Daylight and Paper:** the system draws them while a window dims the screen; the launcher asks for dark ones.
+- **One line at the start side with only time and date:** items come and go at its end, so its start stays put as in the other layouts. Centering is Standard's rule (answer 009 §1).
+- **Analog, Big and One line at 40 dp:** see "A top area set to 40 dp" in task 008.
+- **Glance's high and low come with the next allowed refresh:** 08 §5.3 lets a request ask only for what is shown, and choosing a layout is no reason for a request. A manual refresh brings them at once.
+- **Steps read 0 at first:** the sensor counts from the first reading. The explanation before turning it on now says so.
+- **Contacts question at the first search:** 07 §2.1, asked once.
+- **Light line icons on Daylight:** the hard-to-see note covers it.
+- **NullPointerException while `adb install -r` replaces the running launcher (QA, 1 of 56):** platform start-up only, no launcher code in it.
+- **Fixed cause, row bump at the first preview update:** Home estimated the first row's place before the new preview was laid out, and the next update slid all rows by one preview (10 of 10 restarts, 0 of 10 now). The place is read after each layout pass.
+- **Fixed cause, media title:** a text view skips measuring when the new text has the same height, so one or two lines was not decided again. The title now asks for it.
+
 ### QA r20 parts 1 and 2 (round 22), against edition 2
 - **Weather symbol and number change in one frame at a manual refresh (O5):** kept. The specified motion (08 §5.4) is the symbol's animation, which follows the change; fading the value as well would add a second motion.
 - **Date left out and small time at 20 to 40 dp (O6, V1):** kept. The user chose that height; the time stays readable the longest (08 §2 "Below the full height").
@@ -352,23 +367,29 @@ Kept, with the reason:
 - **Where they live:** Default is in `Themes`; the six are in `theme/ThemesNew.kt`, loaded only when one is chosen or the theme setting opens. A theme's extra values (veil, edge, plate, weights, marks) are its `Look`; Default has none and takes the old drawing paths.
 - **Changed from the owner's values:** Night's strip letters are `#b3a595` instead of `#9d9083`, for contrast. All default accents keep the owner's value as the starting point and are moved in lightness only where a surface needs it (4.5:1 for text, 3:1 for marks and controls), so the same accent can look lighter or darker from one surface to the next.
 - **Veil** (alpha over the darkest / the lightest wallpaper, in between by the wallpaper's brightness): Daylight 80 / 45 % (light), Night 50 / 78 %, Wallpaper tint 35 / 74 %, Glass 25 / 71 %. Pure black and Paper cover the wallpaper instead. For the six, the veil runs to the bottom edge under the navigation bar.
-- **Glass on Home has no blur.** Android can blur behind a window, not the wallpaper behind part of the app's own window, so the row, strip and dot plates are see-through dark plates always: `#101418` at 62 %, 4.5:1 for the text over white; radius 18 dp, gap 3 dp, 25 % white edge. Each plate is painted once and drawn as a stretched picture. Nine favorites still fit.
+- **Glass on Home has no blur.** Android can blur behind a window, not the wallpaper behind part of the app's own window, so the row, strip and dot plates are see-through dark plates always: `#101418` at 62 %, 4.5:1 for the text over white; radius 18 dp, gap 3 dp, 25 % white edge. Each plate is painted once and drawn as a stretched picture. The strip keeps its plate while it is used, widened with the bulge, on either edge. Press and focus marks on a row have the plate's shape. Nine favorites still fit.
 - **Blur is used for dialog and options-sheet windows only,** where the device allows it: 16 dp (Daylight, Night, Wallpaper tint), 24 dp (Glass).
+- **Strip letters** in Night, Wallpaper tint and Daylight have a denser shadow (halo in Daylight) for busy wallpapers. Default is unchanged (T2).
+- **Switches:** Paper has one color, so its switch is drawn by the launcher (`ThemeKit.inkSwitch`): on = filled track with a paper knob, off = outline with an ink knob. In every theme a switch that can't be used is fainter than one that is off.
 - **Paper:** dots every 18 dp, 1.6 dp wide, ink at 18 %; edges 2 dp; the time in previews is ink; the charging bolt is cut out of the battery symbol because there is no second color.
 - **System bars:** dark status and navigation icons in Daylight and Paper, on Home, sheets, dialogs and settings.
 - **Accent palette:** blue `#3D7BD9`, teal `#139C93`, green `#4CA64C`, amber `#E8A33A`, orange `#EF6C33`, red `#E5484D`, pink `#E8559A`, purple `#9B6AE8`. The setting shows the adjusted color. Default, Paper and Wallpaper tint ignore it and the setting says so.
 
 ### Fonts
 - **Inter** 3.18 variable, cut to the needed characters (`tools/fonts/make-inter.sh`), OFL 1.1, `assets/fonts/inter_var.ttf`, 344,708 bytes; read only when a theme that uses it is chosen. Missing characters fall back to the platform font.
-- **DM Sans and Atkinson Hyperlegible are not bundled:** no permitted source had them. Wallpaper tint and Paper use the platform family at the same weights until the files are supplied.
+- **DM Sans** (Wallpaper tint): the variable file from the handoff at optical size 14, weights 300 to 700, `dm_sans_var.ttf`, 84 KB. **Atkinson Hyperlegible** (Paper): Regular and Bold, 49 KB each; it has no weights between, so `FontSpec.variable` is false and a medium weight shows as Regular or Bold. Both keep the same characters as Inter, OFL 1.1, made by `tools/fonts/make-theme-fonts.sh`, which checks every handoff file against MANIFEST.md first. Neither has Greek or Cyrillic; those characters come from the platform font.
 
 ### Clock
 - **Standard stays in `TopArea`;** the other four are `ClockBody` classes in `ui/clock/`, created only when chosen.
-- **Too little room:** One line lowers a common text size to 10 sp, then drops items from the end. Big shrinks its date to fit. Dashboard drops its tiles together with the high/low line when a set height is too small for them.
+- **Too little room:** One line lowers a common text size to 10 sp, then drops items from the end. Big shrinks its date to fit. Glance drops its tiles together with the high/low line when a set height is too small for them.
 - **Extras in Standard** sit on a line under the date, so the weather keeps its place.
 - **Battery:** a tap does nothing. Charging is shown only with power connected.
-- **High/low:** appears after the next allowed weather refresh once Dashboard is chosen (no extra request); MET Norway, the fallback source, gives none, and then the line is left out.
-- **Screen readers:** one stop per Dashboard tile.
+- **High/low:** appears after the next allowed weather refresh once Glance is chosen (no extra request); MET Norway, the fallback source, gives none, and then the line is left out.
+- **Screen readers:** one stop per Glance tile.
+- **Glance** is the layout task 008 calls "Dashboard" (answer 010). A stored `dashboard` is read as Glance and written back as `glance`. Its tiles share one height.
+- **Big:** the time grows until it fills the width (with AM/PM, up to 200 sp times the size step), whatever the number of digits.
+- **One text size on a line:** extras beside each other (Analog, Standard, Big, Glance, One line) shrink together, never one alone. One line keeps its side padding at every size step, so its text never gets smaller at a larger step.
+- **Order of time and AM/PM:** "7:00 PM" in every layout in right-to-left too, as in the alarm beside it; the text's own first strong letter decides.
 
 ### Steps, screen time, manifest
 - **Steps:** the step counter sensor with ACTIVITY_RECOGNITION. One stored value, the day's starting reading (`steps_base`). Limits: steps before the first reading of a day are missed, unless the phone was started that day; a restart loses that day's earlier steps.
@@ -409,6 +430,9 @@ Kept, with the reason:
 - **Checks before install:** size, SHA-256 from the release listing, package name, pinned signing certificate. Any failure deletes the file. A release file without a digest is not offered.
 - **Storage margin:** three times the file size plus 50 MB must be free.
 - **Updatable:** a variant signed with the pinned certificate, whoever installed it. Any other signature reads "Updated by the store it came from".
+- **Versions (answer 011 §7):** release and installed version are compared part by part as numbers, a missing part is 0; an update is offered only for a greater one. With anything but numbers and dots in either, no offer and no error.
+- **Whose listing:** a listing speaks only for its own variants. A test pack in a debug build that reads the real release gets no update from it, nor Arcticons from the stand-in's.
+- **On the cards:** a variant that is not installed shows the version it would get; after a failed safety check or install the card says so until the next try (not kept across a restart of the screen).
 - **Weekly check:** 2.5 s after Home comes to the front, on an unmetered connection, only with an updatable variant installed.
 - **Undo** after an install returns to what was shown before it (System icons if the previous pack was unavailable).
 - **Stand-in:** debug builds only, and only 127.0.0.1, localhost or 10.0.2.2.
