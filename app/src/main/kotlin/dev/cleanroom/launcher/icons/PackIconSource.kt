@@ -303,7 +303,7 @@ class PackIconSource(private val context: Context, private val components: () ->
         val name = "icon lines of ${src.pkg}"
         var art = layer(fg, size, 1.5f) // the layer's visible window is its middle 72/108
         val single = LineArt.single(art)
-        if (plate.kind == PlateKind.NONE) {
+        if (plate.kind == PlateKind.NONE || !single) {
             val grounds = d.background?.let { LineArt.grounds(layer(it, size, 1.5f)) } ?: emptyList()
             val lines = LineArt.color(art)
             if (!single) { Legibility.note(name, lines, lines, grounds, Legibility.MARK, "several colors, drawn as its pack draws it"); return null }
@@ -313,7 +313,6 @@ class PackIconSource(private val context: Context, private val components: () ->
             moved.colorFilter = PorterDuffColorFilter(c, PorterDuff.Mode.SRC_IN)
             return full(AdaptiveIconDrawable(d.background, moved), s, size)
         }
-        if (!single) return null
         val lines = LineArt.color(art)
         val right = plate.light == Contrast.luminance(lines) >= 0.18
         val c = if (s.match && src.singleColor) plate.line else lineColor(name, lines, right, plate)
