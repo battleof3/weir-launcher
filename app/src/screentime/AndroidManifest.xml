@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Task 008 B3: today's screen time in the Dashboard clock. Granted by the user in system settings ("usage access") only when
+<!-- Task 008 B3: today's screen time in the Glance clock. Granted by the user in system settings ("usage access") only when
      "Show screen time" is turned on. Leave it out with -PnoScreenTime. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">

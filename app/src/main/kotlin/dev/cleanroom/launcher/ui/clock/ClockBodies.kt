@@ -64,6 +64,12 @@ abstract class ClockBody(protected val c: Context, protected val act: ClockActio
         includeFontPadding = false; textDirection = View.TEXT_DIRECTION_LOCALE
     }
 
+    /**
+     * The time reads in the direction of its day period ("7:00 PM", also in a mirrored layout; Hebrew's goes right to left); digits
+     * alone follow the layout. It keeps the start edge either way.
+     */
+    protected fun <T : TextView> timeDirection(v: T): T = v.apply { textDirection = View.TEXT_DIRECTION_FIRST_STRONG; textAlignment = View.TEXT_ALIGNMENT_VIEW_START }
+
     /** One line that shrinks to the width it gets instead of being cut. */
     protected fun fit(sp: Float) = FitTextView(c).apply {
         maxSp = sp * UiScale.factor; minSp = 9f; maxLines = 1; includeFontPadding = false; textDirection = View.TEXT_DIRECTION_LOCALE
@@ -124,7 +130,7 @@ abstract class ClockBody(protected val c: Context, protected val act: ClockActio
             ClockLayout.BIG -> BigClock(c, act, wants)
             ClockLayout.ONE_LINE -> OneLineClock(c, act, wants)
             ClockLayout.ANALOG -> AnalogClock(c, act, wants)
-            ClockLayout.DASHBOARD -> DashboardClock(c, act, wants)
+            ClockLayout.GLANCE -> GlanceClock(c, act, wants)
         }
     }
 }
@@ -132,10 +138,11 @@ abstract class ClockBody(protected val c: Context, protected val act: ClockActio
 /** B "Big": a very large time as wide as the area allows (colon in the accent), the full date, a small line (weather, extras). */
 class BigClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(c, act, wants) {
     private val time = FitTextView(c).apply {
-        maxSp = 150f * UiScale.factor; minSp = 36f; includeFontPadding = false; maxLines = 1; setHorizontallyScrolling(false)
-        textDirection = View.TEXT_DIRECTION_LOCALE
+        withSpans = true
+        maxSp = 200f * UiScale.factor; minSp = 36f; // the width is the limit, also for a short time ("6:36 PM", QA r21 p2)
+        includeFontPadding = false; maxLines = 1; setHorizontallyScrolling(false)
         setLayerType(View.LAYER_TYPE_SOFTWARE, null) // as in [AnalogFace]: digits this large with a shadow need GPU programs of their own
-    }
+    }.let { timeDirection(it) }
     private val date = fit(21f) // shrinks instead of being cut at the large size steps
     private val bar = View(c)
     private val alarm = alarmChip(); private val battery = batteryChip()
@@ -185,7 +192,7 @@ class BigClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(c, 
 
 /** B "One line": time · short date · weather · next alarm · battery, each when on; items that do not fit are left out from the end. */
 class OneLineClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(c, act, wants) {
-    private val time = text(26f)
+    private val time = timeDirection(text(26f))
     private val date = text(17f)
     private val alarm = alarmChip(15f); private val battery = batteryChip(15f)
     private val row = OneLineRow(c)
@@ -193,7 +200,8 @@ class OneLineClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody
 
     init {
         // Part of the room above and below belongs to the items, so the thin line is easier to hit.
-        col.setPaddingRelative(s(28f), s(28f), s(24f), s(2f))
+        // The sides do not grow with the size step: with everything on, the line filled the width and got smaller at the larger steps (QA r21 p2).
+        col.setPaddingRelative(c.dp(32f).toInt(), s(28f), c.dp(28f).toInt(), s(2f))
         clickable(time) { act.openClock(it) }
         clickable(date) { act.openCalendar(it) }
         row.add(time, 26f); row.add(date, 17f); row.add(badge(), WeatherBadge.SMALL_TEMP_SP); row.add(alarm, 15f); row.add(battery, 15f)
@@ -286,12 +294,12 @@ class AnalogClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(
 }
 
 /**
- * B "Dashboard": the full date as the main line with the time small on the far side; a row of tiles (weather, next alarm,
+ * B "Glance": the full date as the main line with the time small on the far side; a row of tiles (weather, next alarm,
  * battery, steps, screen time, each when on; no row at all with none); a small line with today's high and low.
  */
-class DashboardClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(c, act, wants) {
+class GlanceClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(c, act, wants) {
     private val date = FitLinesView(c, 24f * UiScale.factor, 2)
-    private val time = text(18f)
+    private val time = timeDirection(text(18f))
     private val wxTile: Tile
     private val alarmTile = Tile(c, R.drawable.ic_clk_alarm).apply { visibility = View.GONE }
     private val batteryTile = Tile(c, 0).apply { visibility = View.GONE }
@@ -323,7 +331,8 @@ class DashboardClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBo
         main.addView(time, LinearLayout.LayoutParams(-2, -2).apply { marginStart = s(12f) })
         head.addView(main, LinearLayout.LayoutParams(-1, -2))
         for (t in allTiles) t.getChildAt(0).importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-        for (t in allTiles) tiles.addView(t, LinearLayout.LayoutParams(0, -2, if (t === alarmTile) ALARM_WEIGHT else 1f))
+        // As tall as the tallest one: the weather's symbol and number are a little taller than the others' (QA r21 p2).
+        for (t in allTiles) tiles.addView(t, LinearLayout.LayoutParams(0, -1, if (t === alarmTile) ALARM_WEIGHT else 1f))
         below.addView(tiles, LinearLayout.LayoutParams(-1, -2).apply { topMargin = s(14f) })
         col.addView(head, LinearLayout.LayoutParams(-1, -2))
         below.addView(hiLo, LinearLayout.LayoutParams(-1, -2).apply { topMargin = s(10f) })
@@ -408,7 +417,7 @@ class StandardExtras(c: Context, act: ClockActions, wants: ClockWants) : ClockBo
     fun centre(on: Boolean) { line.centered = on }
 }
 
-/** Text on at most [lines] lines that shrinks from [maxSp] until every word and the whole text fit (Dashboard's full date). */
+/** Text on at most [lines] lines that shrinks from [maxSp] until every word and the whole text fit (Glance's full date). */
 class FitLinesView(c: Context, private val maxSp: Float, private val lines: Int) : TextView(c) {
     init { maxLines = lines; includeFontPadding = false; textDirection = TEXT_DIRECTION_LOCALE; breakStrategy = android.graphics.text.LineBreaker.BREAK_STRATEGY_BALANCED }
 

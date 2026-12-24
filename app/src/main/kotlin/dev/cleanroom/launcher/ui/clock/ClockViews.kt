@@ -203,7 +203,7 @@ class BatteryGlyph(private val density: Float) : Drawable() {
 
 /**
  * B2: a small symbol and text over the wallpaper (next alarm, battery) on the clock's small line; [stacked]: the symbol above the
- * text, which shrinks to the width it gets (Dashboard's tiles).
+ * text, which shrinks to the width it gets (Glance's tiles).
  */
 class Chip(context: Context, iconRes: Int = 0, sizeSp: Float = 14f, stacked: Boolean = false) : LinearLayout(context) {
     val icon = ImageView(context)
@@ -221,6 +221,16 @@ class Chip(context: Context, iconRes: Int = 0, sizeSp: Float = 14f, stacked: Boo
         addView(text, LayoutParams(-2, -2))
     }
 
+    /** The text's size (px) when nothing makes it smaller. */
+    val fullPx = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, sizeSp * UiScale.factor, resources.displayMetrics)
+    private val fullSp = sizeSp * UiScale.factor
+
+    /** Draws the text at no more than [px] (a neighbor on the same line had to shrink that far). */
+    fun capPx(px: Float) {
+        val sp = if (px >= fullPx) fullSp else fullSp * px / fullPx
+        (text as dev.cleanroom.launcher.ui.FitTextView).let { if (it.maxSp != sp) { it.maxSp = sp; it.forceLayout(); forceLayout() } }
+    }
+
     fun applyTheme(t: Theme, onCard: Boolean = false) {
         val col = if (onCard) t.colors.textPrimary else t.colors.homeText
         text.setTextColor(col); text.typeface = ThemeKit.typeface(context, t.type.medium)
@@ -230,7 +240,7 @@ class Chip(context: Context, iconRes: Int = 0, sizeSp: Float = 14f, stacked: Boo
     }
 }
 
-/** B3/B: a Dashboard tile: a symbol above a short value (or the weather badge), on the theme's card surface. Tiles share the row's width. */
+/** B3/B: a Glance tile: a symbol above a short value (or the weather badge), on the theme's card surface. Tiles share the row's width. */
 class Tile(context: Context, iconRes: Int, content: View? = null) : LinearLayout(context) {
     val chip: Chip? = if (content == null) Chip(context, iconRes, 14f, stacked = true) else null
 
@@ -258,13 +268,25 @@ class FlowLine(context: Context, private val gapPx: Int, private val rowGapPx: I
 
     init { clipChildren = false }
 
+    /** The largest text size (px) of the items' texts from now on. */
+    private fun setCap(px: Float) {
+        for (i in 0 until childCount) when (val v = getChildAt(i)) { is Chip -> v.capPx(px); is dev.cleanroom.launcher.weather.WeatherBadge -> v.capPx(px) }
+    }
+
     override fun onMeasure(wSpec: Int, hSpec: Int) {
         val limit = if (MeasureSpec.getMode(wSpec) == MeasureSpec.UNSPECIFIED) Int.MAX_VALUE / 2 else MeasureSpec.getSize(wSpec)
         rows.clear()
+        fun measureAll() {
+            for (i in 0 until childCount) getChildAt(i).let { if (it.visibility != GONE) it.measure(MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)) }
+        }
+        // An item too long for the width shrinks; its neighbors then take the same text size (QA r21 p2: a small alarm beside a large battery).
+        setCap(Float.MAX_VALUE); measureAll()
+        val shown = (0 until childCount).map { getChildAt(it) }.filter { it.visibility != GONE }
+        val common = shown.filterIsInstance<Chip>().filter { it.text.textSize < it.fullPx - 0.5f }.minOfOrNull { it.text.textSize }
+        if (common != null) { setCap(common); measureAll() }
         for (i in 0 until childCount) {
             val c = getChildAt(i)
             if (c.visibility == GONE) continue
-            c.measure(MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
             var r = rows.lastOrNull()
             if (r == null || r.w + gapPx + c.measuredWidth > limit) { r = Row(); rows += r }
             r.w += c.measuredWidth + (if (r.views.isEmpty()) 0 else gapPx); r.h = maxOf(r.h, c.measuredHeight); r.views += c

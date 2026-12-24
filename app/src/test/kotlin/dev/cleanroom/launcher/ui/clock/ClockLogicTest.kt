@@ -6,6 +6,14 @@ import org.junit.Test
 
 /** Task 008 B: the pure rules of the clock layouts: the colon, today's steps and today's screen time. */
 class ClockLogicTest {
+    @Test fun aStoredDashboardIsGlance() { // answer 010: the layout's old name in settings written before round 23
+        val g = dev.cleanroom.launcher.data.ClockLayout.GLANCE
+        assertEquals(g, dev.cleanroom.launcher.data.ClockLayout.fromId("dashboard"))
+        assertEquals(g, dev.cleanroom.launcher.data.ClockLayout.fromId("glance"))
+        assertEquals("glance", g.id)
+        assertEquals(dev.cleanroom.launcher.data.ClockLayout.STANDARD, dev.cleanroom.launcher.data.ClockLayout.fromId("something else"))
+    }
+
     // UsageEvents.Event values (the android.jar of unit tests keeps constants).
     private val on = 15; private val off = 16; private val locked = 17; private val unlocked = 18
     private val min = 60_000L

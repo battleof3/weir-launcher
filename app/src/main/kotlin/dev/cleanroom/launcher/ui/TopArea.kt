@@ -45,11 +45,14 @@ import java.util.Locale
 class FitTextView(context: Context) : TextView(context) {
     var maxSp = 56f
     var minSp = 24f
+    /** Measure the text with its spans (a small day period), so that it really fills the width; Standard keeps its size of before. */
+    var withSpans = false
+    private fun textWidth() = if (withSpans) android.text.Layout.getDesiredWidth(text, paint) else paint.measureText(text, 0, text.length)
     /** Width of the text at [maxSp], measured the way [onMeasure] measures it (so the two can never disagree). */
     fun fullSizeWidth(): Float {
         val keep = textSize
         setTextSize(TypedValue.COMPLEX_UNIT_SP, maxSp)
-        val w = paint.measureText(text, 0, text.length) + paddingLeft + paddingRight
+        val w = textWidth() + paddingLeft + paddingRight
         setTextSize(TypedValue.COMPLEX_UNIT_PX, keep)
         return w
     }
@@ -60,7 +63,7 @@ class FitTextView(context: Context) : TextView(context) {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
         if (avail > 0 && MeasureSpec.getMode(wSpec) != MeasureSpec.UNSPECIFIED) {
             repeat(3) {
-                val w = paint.measureText(text, 0, text.length)
+                val w = textWidth()
                 if (w > avail && sp > minSp) { sp = maxOf(minSp, sp * avail / w * 0.99f); setTextSize(TypedValue.COMPLEX_UNIT_SP, sp) }
             }
         }
@@ -181,10 +184,10 @@ class TopArea(context: Context) : FrameLayout(context) {
         (s.topContent == TopContent.WIDGET && (s.topWidgetId != widgetId || s.topWidgetProvider != widgetProvider)) ||
         (s.topContent.hasClock && (s.clockLayout != layout || wantsOf(s) != wants))
 
-    /** Task 008 B2/B3: the extras the settings turn on; steps and screen time count in the Dashboard layout only. */
+    /** Task 008 B2/B3: the extras the settings turn on; steps and screen time count in the Glance layout only. */
     private fun wantsOf(s: Settings) = dev.cleanroom.launcher.ui.clock.ClockWants(s.showAlarm, s.showBattery,
-        s.showSteps && s.clockLayout == dev.cleanroom.launcher.data.ClockLayout.DASHBOARD,
-        s.showScreenTime && s.clockLayout == dev.cleanroom.launcher.data.ClockLayout.DASHBOARD)
+        s.showSteps && s.clockLayout == dev.cleanroom.launcher.data.ClockLayout.GLANCE,
+        s.showScreenTime && s.clockLayout == dev.cleanroom.launcher.data.ClockLayout.GLANCE)
 
     /** Applies the settings; returns whether what the area shows changed. */
     fun setContent(s: Settings): Boolean {
@@ -223,8 +226,9 @@ class TopArea(context: Context) : FrameLayout(context) {
             maxSp = TIME_SP; minSp = CLOCK_MIN_SP.toFloat()
             includeFontPadding = false
             maxLines = 1; setHorizontallyScrolling(false)
-            // Digits make an LTR paragraph; the layout direction (not the text) decides which edge the time keeps (QA r15 part 1).
-            textDirection = View.TEXT_DIRECTION_LOCALE
+            // Digits alone follow the layout, a day period its own letters ("7:00 PM" also in a mirrored layout, QA r21 p2); the layout
+            // direction (not the text) decides which edge the time keeps (textAlignment, QA r15 part 1).
+            textDirection = View.TEXT_DIRECTION_FIRST_STRONG
             setOnClickListener { open(Intent(AlarmClock.ACTION_SHOW_ALARMS), this) }
             setOnLongClickListener { onLongPress(); true }
         }

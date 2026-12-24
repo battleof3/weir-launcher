@@ -123,7 +123,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200, {"latitude": float(q.get("latitude", 0)), "longitude": float(q.get("longitude", 0))})
         with lock:
             t, c = state["temp"], state["code"]
-        # Task 008 B: today's high and low, only when the request asks for them (the Dashboard clock layout).
+        # Task 008 B: today's high and low, only when the request asks for them (the Glance clock layout).
         daily = {"daily": {"time": [time.strftime("%Y-%m-%d")], "temperature_2m_max": [t + 3.4], "temperature_2m_min": [t - 5.1]}} if "daily" in q else {}
         self.send_json(200, {
             **daily,

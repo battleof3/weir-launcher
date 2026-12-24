@@ -29,7 +29,7 @@ fun roundForPrivacy(v: Double): Double = Math.round(v * 10.0) / 10.0
 /** Open-Meteo: forecast (primary source) and geocoding (place search). Only the parameters each request needs. */
 class OpenMeteo(private val ep: () -> WeatherEndpoints) {
 
-    /** [daily]: also today's high and low (task 008 B, only while the Dashboard clock layout is chosen). */
+    /** [daily]: also today's high and low (task 008 B, only while the Glance clock layout is chosen). */
     fun forecastUrl(lat: Double, lon: Double, daily: Boolean = false) =
         "${ep().openMeteo}/v1/forecast?latitude=${coord(lat, 4)}&longitude=${coord(lon, 4)}&current=temperature_2m,weather_code,is_day" +
             (if (daily) "&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto" else "")

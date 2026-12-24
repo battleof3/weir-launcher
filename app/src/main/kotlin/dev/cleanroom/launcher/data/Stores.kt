@@ -135,8 +135,12 @@ enum class TopContent(val id: String) { NOTHING("nothing"), CLOCK("clock"), CLOC
     companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s } ?: NOTHING } }
 
 /** Task 008 B: the clock's layout in the top area (content "clock and date" or "clock, date and agenda"). */
-enum class ClockLayout(val id: String) { STANDARD("standard"), BIG("big"), ONE_LINE("one_line"), ANALOG("analog"), DASHBOARD("dashboard");
-    companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s } ?: STANDARD } }
+enum class ClockLayout(val id: String) { STANDARD("standard"), BIG("big"), ONE_LINE("one_line"), ANALOG("analog"), GLANCE("glance");
+    companion object {
+        /** The id Glance had until round 22 (answer 010): a stored choice keeps working and is written back under the new name. */
+        private const val OLD_GLANCE = "dashboard"
+        fun fromId(s: String?) = if (s == OLD_GLANCE) GLANCE else entries.firstOrNull { it.id == s } ?: STANDARD
+    } }
 
 /** Task 005 B2: where the weather is for. */
 enum class WeatherWhere(val id: String) { PLACE("place"), DEVICE("device");
@@ -260,7 +264,7 @@ data class Settings(
     /** B2: next alarm and battery in the clock. */
     val showAlarm: Boolean = false,
     val showBattery: Boolean = false,
-    /** B3: Dashboard tiles (need access the launcher asks for when they are turned on). */
+    /** B3: Glance tiles (need access the launcher asks for when they are turned on). */
     val showSteps: Boolean = false,
     val showScreenTime: Boolean = false,
 ) {

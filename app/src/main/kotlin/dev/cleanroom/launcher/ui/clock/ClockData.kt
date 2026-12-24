@@ -23,7 +23,7 @@ import dev.cleanroom.launcher.BuildConfig
 import java.util.Calendar
 
 /**
- * Task 008 B2/B3: what the clock's extras and Dashboard tiles show. Everything is read only while Home is showing and the
+ * Task 008 B2/B3: what the clock's extras and Glance tiles show. Everything is read only while Home is showing and the
  * matching setting is on ([update]); nothing is logged; only today's step baseline is stored (one value, [StepSource]).
  */
 class ClockData(private val context: Context, private val onChange: () -> Unit) {

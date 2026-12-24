@@ -53,7 +53,14 @@ class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = fa
         applyTheme(th)
     }
 
-    /** Task 008 B: the symbol above the number, for Dashboard's tile. */
+    private val fullTempPx = temp.textSize
+    /** Draws the number at no more than [px] (an item beside it on the clock's small line had to shrink that far). */
+    fun capPx(px: Float) {
+        val s = minOf(px, fullTempPx)
+        if (temp.textSize != s) { temp.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, s); temp.forceLayout(); forceLayout() }
+    }
+
+    /** Task 008 B: the symbol above the number, for Glance's tile. */
     fun stack() {
         orientation = VERTICAL; gravity = Gravity.CENTER
         icon.layoutParams = (icon.layoutParams as LayoutParams).apply { marginEnd = 0; bottomMargin = sdpi(4f) }
@@ -194,7 +201,7 @@ class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = fa
 
     companion object {
         const val FADED_ALPHA = 0.5f
-        /** Task 008 B: the weather on the small lines of the Big, One line and Analog clock layouts and in Dashboard's tile. */
+        /** Task 008 B: the weather on the small lines of the Big, One line and Analog clock layouts and in Glance's tile. */
         const val SMALL_TEMP_SP = 15f
         const val SMALL_ICON_DP = 20f
         /** Answer 009 §1: the weather level with the larger time (not scaled by the size step, like the time). */

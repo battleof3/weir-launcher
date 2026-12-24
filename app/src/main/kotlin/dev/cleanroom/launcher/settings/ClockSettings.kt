@@ -11,14 +11,14 @@ import dev.cleanroom.launcher.theme.ThemeKit
 import dev.cleanroom.launcher.ui.clock.ScreenTime
 import dev.cleanroom.launcher.ui.clock.StepSource
 
-/** Task 008 B: the clock's layout, its extras (next alarm, battery) and Dashboard's tiles that need access (steps, screen time). */
+/** Task 008 B: the clock's layout, its extras (next alarm, battery) and Glance's tiles that need access (steps, screen time). */
 object ClockSettings {
     fun label(l: ClockLayout): Int = when (l) {
         ClockLayout.STANDARD -> R.string.clock_layout_standard
         ClockLayout.BIG -> R.string.clock_layout_big
         ClockLayout.ONE_LINE -> R.string.clock_layout_one_line
         ClockLayout.ANALOG -> R.string.clock_layout_analog
-        ClockLayout.DASHBOARD -> R.string.clock_layout_dashboard
+        ClockLayout.GLANCE -> R.string.clock_layout_glance
     }
 
     fun build(b: SectionBuilder, ctx: SettingsContext) {
@@ -31,13 +31,13 @@ object ClockSettings {
         }
         b.toggle("clock_battery", ctx.str(R.string.setting_show_battery), ctx.str(R.string.setting_show_battery_note), s.showBattery,
             keywords = listOf("charge", "power")) { on -> ctx.store.update { it.copy(showBattery = on) }; true }
-        val dash = s.clockLayout == ClockLayout.DASHBOARD
+        val glance = s.clockLayout == ClockLayout.GLANCE
         val steps = StepSource.state(ctx.activity)
         b.toggle("clock_steps", ctx.str(R.string.setting_show_steps), ctx.str(when (steps) {
             StepSource.State.LEFT_OUT -> R.string.setting_left_out
             StepSource.State.NO_SENSOR -> R.string.setting_steps_no_sensor
             StepSource.State.NO_ACCESS -> if (s.showSteps) R.string.setting_access_missing else R.string.setting_show_steps_note
-            StepSource.State.OK -> if (dash) R.string.setting_show_steps_note else R.string.setting_dashboard_only
+            StepSource.State.OK -> if (glance) R.string.setting_show_steps_note else R.string.setting_glance_only
         }), s.showSteps && steps == StepSource.State.OK, enabled = steps == StepSource.State.OK || steps == StepSource.State.NO_ACCESS,
             keywords = listOf("walk", "health")) { on -> turnSteps(ctx, on) }
         val screen = ScreenTime.state(ctx.activity)
@@ -45,7 +45,7 @@ object ClockSettings {
             ScreenTime.State.LEFT_OUT -> R.string.setting_left_out
             ScreenTime.State.TOO_OLD -> R.string.setting_screen_time_old
             ScreenTime.State.NO_ACCESS -> if (s.showScreenTime) R.string.setting_access_missing else R.string.setting_show_screen_time_note
-            ScreenTime.State.OK -> if (dash) R.string.setting_show_screen_time_note else R.string.setting_dashboard_only
+            ScreenTime.State.OK -> if (glance) R.string.setting_show_screen_time_note else R.string.setting_glance_only
         }), s.showScreenTime && screen == ScreenTime.State.OK, enabled = screen == ScreenTime.State.OK || screen == ScreenTime.State.NO_ACCESS,
             keywords = listOf("usage")) { on -> turnScreenTime(ctx, on) }
     }

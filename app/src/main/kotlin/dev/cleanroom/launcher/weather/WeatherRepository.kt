@@ -312,7 +312,7 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
 
     /** Runs on Dispatchers.IO: the primary, then at most one request to the fallback. Never throws. */
     private fun fetch(lat: Double, lon: Double, now: Long, cache: MetNo.Cache?, primaryOnly: Boolean = false): Outcome? {
-        val daily = s?.clockLayout == dev.cleanroom.launcher.data.ClockLayout.DASHBOARD && s?.topContent?.hasClock == true
+        val daily = s?.clockLayout == dev.cleanroom.launcher.data.ClockLayout.GLANCE && s?.topContent?.hasClock == true
         try { openMeteo.forecast(lat, lon, now, primaryOnly, daily)?.let { return Outcome(it, null) } }
         catch (e: Exception) { dbg("open-meteo failed: ${e.message}") }
         if (primaryOnly) { dbg("manual: no fallback for a manual refresh"); return null }
@@ -341,7 +341,7 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
         var desc = app.getString(if (f) R.string.wx_desc_f else R.string.wx_desc_c, WeatherFormat.number(o.tempC, f, locale), cond)
         val faded = shown == WeatherSchedule.Shown.FADED
         if (faded) desc += ", " + app.getString(R.string.wx_stale)
-        // Task 008 B: today's high and low for the Dashboard layout, where the source gave them for today.
+        // Task 008 B: today's high and low for the Glance layout, where the source gave them for today.
         val hiLo = if (o.hiC != null && o.loC != null && sameDay(o.fetchedAt, System.currentTimeMillis()))
             app.getString(R.string.clock_hi_lo, WeatherFormat.text(o.hiC, f, locale), WeatherFormat.text(o.loC, f, locale)) else null
         _display.value = WeatherDisplay(text, o.condition, o.isDay, faded, desc, hiLo)

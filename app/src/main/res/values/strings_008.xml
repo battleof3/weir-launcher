@@ -39,7 +39,7 @@
     <string name="clock_layout_big">Big</string>
     <string name="clock_layout_one_line">One line</string>
     <string name="clock_layout_analog">Analog</string>
-    <string name="clock_layout_dashboard">Dashboard</string>
+    <string name="clock_layout_glance">Glance</string>
 
     <!-- B2: extras -->
     <string name="setting_show_alarm">Show next alarm</string>
@@ -53,20 +53,20 @@
     <string name="clock_hours_minutes">%1$dh %2$dm</string>
     <string name="clock_hi_lo">High %1$s · Low %2$s</string>
 
-    <!-- B3: steps and screen time (Dashboard) -->
+    <!-- B3: steps and screen time (Glance) -->
     <string name="setting_show_steps">Show steps</string>
-    <string name="setting_show_steps_note">Today\'s step count, in the Dashboard layout</string>
+    <string name="setting_show_steps_note">Today\'s step count, in the Glance layout</string>
     <string name="setting_show_screen_time">Show screen time</string>
-    <string name="setting_show_screen_time_note">Today\'s screen time, in the Dashboard layout</string>
-    <string name="setting_dashboard_only">Shown only in the Dashboard clock layout</string>
-    <string name="setting_access_missing">Access is missing. Turn on to allow it again.</string>
+    <string name="setting_show_screen_time_note">Today\'s screen time, in the Glance layout</string>
+    <string name="setting_glance_only">Shown only in the Glance clock layout</string>
+    <string name="setting_access_missing">Access is missing. Turn on to allow it.</string>
     <string name="setting_steps_no_sensor">Not available: this device has no step counter</string>
     <string name="setting_left_out">Not available in this build</string>
     <string name="setting_screen_time_old">Not available: needs Android 9 or later</string>
     <string name="clock_steps_desc">%1$s steps today</string>
     <string name="clock_screen_desc">Screen time today %1$s</string>
     <string name="steps_explain_title">Show today\'s steps?</string>
-    <string name="steps_explain">The launcher reads today\'s step count from your device\'s step counter and shows it in the Dashboard clock. For this it needs the physical activity permission, which Android asks for next.\n\nOnly today\'s total is shown. Nothing leaves your device and nothing is logged; the only value kept is the counter\'s reading at the start of the day.</string>
+    <string name="steps_explain">The launcher reads today\'s step count from your device\'s step counter and shows it in the Glance clock. For this it needs the physical activity permission, which Android asks for next.\n\nOnly today\'s total is shown. Steps taken before you turn this on may not be counted. Nothing leaves your device and nothing is logged; the only value kept is the counter\'s reading at the start of the day.</string>
     <string name="screen_time_explain_title">Show today\'s screen time?</string>
     <string name="screen_time_explain">To show how long the screen has been on and unlocked today, the launcher needs usage access, which you turn on in system settings next.\n\nUsage access lets an app see how apps on this device are used in general. The launcher uses only today\'s total screen time. Nothing leaves your device, and nothing is stored or logged.</string>
     <string name="explain_continue">Continue</string>
