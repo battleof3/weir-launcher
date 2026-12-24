@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Task 013 C: a held touch on the letter strip for still screenshots. DUMP: the adb shell has it, other apps don't. -->
+        <receiver
+            android:name=".ui.StripDebugReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="dev.cleanroom.launcher.DEBUG_STRIP" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

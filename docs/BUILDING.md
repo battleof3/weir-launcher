@@ -170,6 +170,19 @@ The test packs' version names are 1 and 2, so set the listing's version to match
 for an update. `--control "version=2&serve=normal:newer"` starts the stand-in in that state, without a request. The other settings (wrong or missing digest, wrong size, another key or package, a dropped or slow connection, a rate limit) are
 in the script's header. `adb logcat -s WeirIcons` shows every request, the time it took to read an appfilter and the reason of a failed check.
 
+### Holding a touch on the letter strip (task 013, debug builds only)
+
+`StripDebugReceiver` sends touch events through the window's root view, so the strip handles them as a finger's, and leaves
+the finger where it is for still screenshots. It takes the action picker's strip while that is open. Only the shell may send it.
+
+```
+C="adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_STRIP -n dev.cleanroom.launcher/.ui.StripDebugReceiver"
+$C --es op down --es side right --ef d 120 --es letter M   # d: dp from the letters' center line toward the screen's center
+$C --es op move --ef d 25 [--es letter P | --ef y 600]     # what is left out stays; y: dp from the top of the screen
+$C --es op up                                              # or cancel; state only logs
+adb logcat -s WeirStrip                                    # d, P, the cap, reach, the indicator's and finger's places
+```
+
 ### Network traffic observation (task 005 B4)
 
 `tools/net-traffic.sh` counts every packet the launcher's UID sends (iptables/ip6tables owner rules, needs `adb root`) and
