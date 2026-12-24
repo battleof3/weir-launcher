@@ -1,6 +1,5 @@
 package dev.cleanroom.launcher.icons
 
-import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -16,7 +15,6 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.RadioButton
-import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.core.view.AccessibilityDelegateCompat
@@ -31,6 +29,9 @@ import dev.cleanroom.launcher.theme.HomeKit
 import dev.cleanroom.launcher.BuildConfig
 import dev.cleanroom.launcher.LauncherApp
 import dev.cleanroom.launcher.R
+import dev.cleanroom.launcher.settings.ExpandBox
+import dev.cleanroom.launcher.settings.SettingItem
+import dev.cleanroom.launcher.settings.SettingsScroll
 import dev.cleanroom.launcher.settings.SettingsViews
 import dev.cleanroom.launcher.theme.Theme
 import dev.cleanroom.launcher.theme.ThemeKit
@@ -51,7 +52,7 @@ class IconsActivity : ComponentActivity() {
     private val installer: PackInstaller? get() = app.packInstaller
     private lateinit var root: FrameLayout
     private lateinit var content: LinearLayout
-    private lateinit var scroll: ScrollView
+    private lateinit var scroll: SettingsScroll
     private lateinit var views: SettingsViews
     private lateinit var bar: LinearLayout
     private lateinit var barText: TextView
@@ -73,11 +74,20 @@ class IconsActivity : ComponentActivity() {
     private var pending: Variant? = null
     private var pendingConfirmed = false
 
+    /** Task 012 C: the section open in the page (one at a time): "ask:", "allow:" or "more:" with a package, or [RESET]. */
+    private var openKey: String? = null
+    private var openBox: ExpandBox? = null
+    private var openRow: View? = null
+    /** Opened just now: it grows and takes the focus in the next [render]. */
+    private var opening = false
+    /** The scroll position to return to once the page is as long as it was. */
+    private var restoreY = -1
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        scroll = ScrollView(this).apply { addView(content); defaultFocusHighlightEnabled = false }
+        scroll = SettingsScroll(this).apply { addView(content); defaultFocusHighlightEnabled = false }
         root = FrameLayout(this).apply { addView(scroll, FrameLayout.LayoutParams(-1, -1)) }
         setContentView(root)
         syncLayoutDirection(resources.configuration)
@@ -90,7 +100,10 @@ class IconsActivity : ComponentActivity() {
         savedInstanceState?.let { st ->
             fun variant(k: String) = Families.variant(st.getString(k))
             awaitingPermission = variant(S_AWAITING); permissionOff = variant(S_OFF); offered = st.getString(S_KNOWN)?.split(',')?.toSet()
+            openKey = st.getString(S_OPEN); restoreY = st.getInt(S_SCROLL, -1)
         }
+        if (savedInstanceState == null) target(intent)
+        onBackPressedDispatcher.addCallback(this, closeOnBack)
         applyTheme(ThemeManager.current)
         packs.refreshPacks()
         lifecycleScope.launch {
@@ -136,6 +149,55 @@ class IconsActivity : ComponentActivity() {
         super.onSaveInstanceState(outState)
         outState.putString(S_AWAITING, awaitingPermission?.pkg); outState.putString(S_OFF, permissionOff?.pkg)
         outState.putString(S_KNOWN, offered?.joinToString(","))
+        outState.putString(S_OPEN, openKey); outState.putInt(S_SCROLL, if (restoreY >= 0) restoreY else scroll.scrollY)
+    }
+
+    /** A settings-search result: opens at its setting. */
+    private fun target(i: Intent?) { when (i?.getStringExtra(EXTRA_AT)) { AT_LIST -> showList = true } }
+    private var showList = false
+
+    // ------------------------------------------------------------------ sections in the page (task 012 C)
+
+    private val closeOnBack = object : androidx.activity.OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() { closeSection() }
+    }
+
+    private fun openSection(key: String) {
+        if (openKey == key && !opening && openBox?.closing != true) return
+        openKey = key; opening = true
+        render()
+    }
+
+    /** Collapses the open section; its card is as before then. */
+    private fun closeSection(then: () -> Unit = {}) {
+        val b = openBox
+        if (openKey == null) { then(); return }
+        openKey = null; opening = false; closeOnBack.isEnabled = false
+        val row = openRow
+        scroll.follow = null
+        if (b == null) { render(); then() } else b.close(true) { if (row?.isFocusable == true && !row.isInTouchMode) row.requestFocus(); render(); then() }
+    }
+
+    private fun toggleSection(key: String) { if (openKey == key) closeSection() else openSection(key) }
+
+    /** Puts [body] below [row] in [parent] while the section [key] is open. */
+    private fun section(parent: LinearLayout, key: String, row: View, body: () -> View) {
+        if (openKey != key) return
+        val box = ExpandBox(this)
+        box.setBody(body())
+        parent.addView(box, LinearLayout.LayoutParams(-1, -2))
+        openBox = box; openRow = row; closeOnBack.isEnabled = true
+        if (!opening) { box.jumpTo(1f); return }
+        opening = false
+        scroll.follow = { scroll.keepVisible(row, box) }
+        box.open(true) { scroll.post { if (openBox === box) scroll.follow = null } }
+        box.post {
+            if (!box.isInTouchMode) box.requestFocus(View.FOCUS_DOWN)
+            val reader = getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+            var first: View = box.body ?: return@post
+            while (first is ViewGroup && first.childCount > 0) first = first.getChildAt(0)
+            if (reader) first.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+        }
     }
 
     /** B1/D7: a pack installed while this screen is open (from F-Droid, say) is offered once. */
@@ -178,17 +240,45 @@ class IconsActivity : ComponentActivity() {
 
     private fun render() {
         if (!packs.ready) return
-        val y = scroll.scrollY
+        val y = if (restoreY >= 0) restoreY else scroll.scrollY
+        openBox = null; openRow = null
         content.removeAllViews()
         progressBar = null; progressText = null; stateCard = null
         content.addView(views.titleBar(getString(R.string.icons_title)) { finish() })
         renderChoices()
+        renderList()
         renderGet()
+        if (openKey != null && openBox == null) { openKey = null; opening = false } // what it belonged to is gone
+        closeOnBack.isEnabled = openKey != null
         val sig = jobSignature(installer?.job?.value)
         // A download can be started from the note at the top while its card is below the screen's edge: a new state is brought into view.
         val show = (if (sig != renderedJob || permissionOff != shownOff) stateCard else null)
         renderedJob = sig; shownOff = permissionOff
-        scroll.post { scroll.scrollTo(0, y); show?.let { c -> scroll.post { c.requestRectangleOnScreen(android.graphics.Rect(0, 0, c.width, c.height)) } } }
+        scroll.post {
+            scroll.scrollTo(0, y)
+            if (scroll.scrollY >= restoreY || installer?.listing?.value is ListingState.Ready) restoreY = -1 // the page is complete again
+            show?.let { c -> scroll.post { c.requestRectangleOnScreen(android.graphics.Rect(0, 0, c.width, c.height)) } }
+        }
+    }
+
+    /** Task 012 E: the switch for the Arcticons packs' own entries. */
+    private fun renderList() {
+        fun item() = SettingItem.Toggle("show_arcticons", getString(R.string.setting_show_arcticons), getString(R.string.setting_show_arcticons_note),
+            packs.settings.current.showArcticons) { on -> packs.setShowArcticons(on); true }
+        val row = views.itemRow(item(), { item() }, { false }, {})
+        content.addView(row)
+        if (showList) { showList = false; row.post { row.requestRectangleOnScreen(android.graphics.Rect(0, 0, row.width, row.height)); views.highlight(row) } }
+    }
+
+    /** The options sheet's two actions for an app whose own entry may be hidden (task 012 E). */
+    private fun appButtons(pkg: String): Array<View> = arrayOf(
+        views.panelButton(getString(R.string.icons_app_info)) { appInfo(pkg) },
+        views.panelButton(getString(R.string.sheet_uninstall)) {
+            try { startActivity(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", pkg, null))) } catch (e: Exception) { showBar(getString(R.string.action_failed)) }
+        })
+
+    private fun appInfo(pkg: String) {
+        try { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))) } catch (e: ActivityNotFoundException) { }
     }
 
     private fun renderChoices() {
@@ -206,7 +296,22 @@ class IconsActivity : ComponentActivity() {
             val v = Families.variant(p.pkg)
             val upd = v?.let { installer?.updateFor(it) }
             val sub = if (upd != null) getString(R.string.icons_update_available, listingVersion()) else null
-            content.addView(choiceRow(p.label, sub, current == p.pkg) { if (packs.preparing.value == null && current != p.pkg) packs.choose(p.pkg) })
+            val pick = choiceRow(p.label, sub, current == p.pkg) { if (packs.preparing.value == null && current != p.pkg) packs.choose(p.pkg) }
+            if (v == null) { content.addView(pick); continue }
+            val key = MORE + p.pkg
+            val more = android.widget.ImageButton(this).apply {
+                setImageResource(R.drawable.ic_expand_more); imageTintList = android.content.res.ColorStateList.valueOf(t.colors.textSecondary)
+                background = ThemeKit.ripple(t.colors.ripple, dp(24f).toFloat())
+                rotation = if (openKey == key) 180f else 0f
+                contentDescription = getString(R.string.icons_more, p.label)
+                setOnClickListener { toggleSection(key) }
+            }
+            views.expandable(more, { openKey == key }) { toggleSection(key) }
+            val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            line.addView(pick, LinearLayout.LayoutParams(0, -2, 1f))
+            line.addView(more, LinearLayout.LayoutParams(dp(48f), dp(48f)).apply { marginEnd = dp(8f) })
+            content.addView(line)
+            section(content, key, line) { views.panelBox().apply { addView(views.panelButtons(*appButtons(p.pkg))) } }
         }
         if (installed.isEmpty()) content.addView(note(getString(R.string.icons_none_installed)))
         if (packs.hardToSee()) packs.clearNotice(IconNotice.Kind.HARD_TO_SEE) // seen here: no message later
@@ -313,9 +418,7 @@ class IconsActivity : ComponentActivity() {
         if (job != null && job.key == v.key && ins.variants().any { it.key == job.key }) { jobViews(box, job, v); stateCard = box; return box }
         val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         if (off) {
-            buttons.addView(button(getString(R.string.icons_app_info)) {
-                try { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${v.pkg}"))) } catch (e: ActivityNotFoundException) { }
-            })
+            // Its state above says that it is turned off; App info below is the way to turn it on.
         } else if (installed) {
             if (packs.chosen == v.pkg && !packs.unavailable.value) buttons.addView(text(t.type.secondarySp, t.colors.accent, getString(R.string.icons_in_use)).apply {
                 setPaddingRelative(0, dp(12f), dp(16f), dp(12f))
@@ -327,7 +430,10 @@ class IconsActivity : ComponentActivity() {
         } else {
             buttons.addView(button(getString(R.string.icons_open_fdroid)) { openFdroid(v.pkg) })
         }
-        box.addView(buttons)
+        if (buttons.childCount > 0) box.addView(buttons)
+        if (installed) box.addView(views.panelButtons(*appButtons(v.pkg)))
+        section(box, ASK + v.pkg, box) { askDownload(v) }
+        section(box, ALLOW + v.pkg, box) { askPermission(v) }
         return box
     }
 
@@ -442,24 +548,27 @@ class IconsActivity : ComponentActivity() {
             return
         }
         if (!ins.hasSpace(asset)) { showBar(getString(R.string.icons_no_space, size(ins.spaceNeeded(asset)))); return }
-        val update = isInstalled(v.pkg)
-        val msg = getString(if (update) R.string.icons_confirm_update_text else R.string.icons_confirm_text, size(asset.size)) + if (ins.isMetered()) "\n\n" + getString(R.string.icons_confirm_metered) else ""
-        ThemeKit.show(AlertDialog.Builder(this)
-            .setTitle(getString(if (update) R.string.icons_confirm_update_title else R.string.icons_confirm_title, getString(v.nameRes)))
-            .setMessage(msg)
-            .setPositiveButton(R.string.icons_confirm_ok) { _, _ ->
-                if (ins.canInstall()) { permissionOff = null; begin(v) } else explainPermission(v)
-            }
-            .setNegativeButton(android.R.string.cancel, null))
+        openSection(ASK + v.pkg)
     }
 
-    private fun explainPermission(v: Variant) {
-        ThemeKit.show(AlertDialog.Builder(this)
-            .setTitle(R.string.icons_permission_title)
-            .setMessage(R.string.icons_permission_text)
-            .setPositiveButton(R.string.icons_permission_open) { _, _ -> openInstallPermission(v) }
-            .setNegativeButton(android.R.string.cancel) { _, _ -> permissionOff = v; render() })
+    /** The question before a download, in the variant's card (task 012 C: no dialogs). */
+    private fun askDownload(v: Variant): View {
+        val ins = installer
+        val asset = (ins?.listing?.value as? ListingState.Ready)?.listing?.assets?.get(v.key)
+        if (ins == null || asset == null) return LinearLayout(this) // restored before the listing is read; drawn again with it
+        val update = isInstalled(v.pkg)
+        val msg = getString(if (update) R.string.icons_confirm_update_text else R.string.icons_confirm_text, size(asset.size)) + if (ins.isMetered()) "\n\n" + getString(R.string.icons_confirm_metered) else ""
+        return views.question(getString(if (update) R.string.icons_confirm_update_title else R.string.icons_confirm_title, getString(v.nameRes)), msg,
+            views.panelButton(getString(R.string.icons_confirm_ok)) {
+                if (ins.canInstall()) closeSection { permissionOff = null; begin(v) } else openSection(ALLOW + v.pkg)
+            },
+            views.panelButton(getString(android.R.string.cancel)) { closeSection() }).apply { setPaddingRelative(0, dp(4f), 0, 0) }
     }
+
+    /** Why the system will ask, before its screen opens; in the variant's card too. */
+    private fun askPermission(v: Variant): View = views.question(getString(R.string.icons_permission_title), getString(R.string.icons_permission_text),
+        views.panelButton(getString(R.string.icons_permission_open)) { closeSection { openInstallPermission(v) } },
+        views.panelButton(getString(android.R.string.cancel)) { closeSection { permissionOff = v; render() } }).apply { setPaddingRelative(0, dp(4f), 0, 0) }
 
     private fun openInstallPermission(v: Variant) {
         awaitingPermission = v
@@ -588,7 +697,15 @@ class IconsActivity : ComponentActivity() {
         private const val S_AWAITING = "awaiting_permission"
         private const val S_OFF = "permission_off"
         private const val S_KNOWN = "known_packs"
-        fun open(c: Context) = c.startActivity(Intent(c, IconsActivity::class.java))
+        private const val S_OPEN = "open_section"
+        private const val S_SCROLL = "scroll"
+        private const val ASK = "ask:"
+        private const val ALLOW = "allow:"
+        private const val MORE = "more:"
+        private const val EXTRA_AT = "at"
+        /** The switch for the Arcticons packs in the app list (settings search). */
+        const val AT_LIST = "show_arcticons"
+        fun open(c: Context, at: String? = null) = c.startActivity(Intent(c, IconsActivity::class.java).putExtra(EXTRA_AT, at))
     }
 }
 

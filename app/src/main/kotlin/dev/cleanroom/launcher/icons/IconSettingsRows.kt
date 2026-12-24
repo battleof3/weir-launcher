@@ -17,6 +17,8 @@ object IconSettingsRows {
         b.section("icons", ctx.str(R.string.sec_icons)) {
             action("icons", ctx.str(R.string.setting_icons), currentValue(ctx), ctx.str(R.string.setting_icons_note),
                 keywords = listOf("icon pack", "Arcticons", "pack")) { IconsActivity.open(ctx.activity) }
+            searchOnly("show_arcticons", ctx.str(R.string.setting_show_arcticons), if (s.showArcticons) ctx.str(R.string.setting_on) else null,
+                keywords = listOf("hidden", "icon pack")) { IconsActivity.open(ctx.activity, IconsActivity.AT_LIST) }
             val active = packs.activePack
             if (active != null && packs.profile?.singleColor == true) {
                 choice("icon_color", ctx.str(R.string.setting_icon_color), ctx.str(R.string.setting_icon_color_note),

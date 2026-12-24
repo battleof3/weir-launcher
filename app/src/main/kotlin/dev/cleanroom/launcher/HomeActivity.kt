@@ -92,6 +92,7 @@ import dev.cleanroom.launcher.ui.WallpaperTone
 import dev.cleanroom.launcher.ui.sdpi
 import dev.cleanroom.launcher.ui.dp
 import dev.cleanroom.launcher.ui.dpi
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -301,7 +302,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         app = application as LauncherApp
         UiScale.factor = UiScale.forStep(app.settings.sizeStepNow()) // before any row view exists (task 004 B6)
         builtScale = UiScale.factor
-        app.repo.modelBuilder = { list -> val n = System.currentTimeMillis(); Built(list, false, emptyMap(), n, AppListBuilder.build(list, false, emptyMap(), n)) }
+        app.repo.modelBuilder = { list -> val n = System.currentTimeMillis(); Built(list, false, emptyMap(), n, AppListBuilder.build(list, false, emptyMap(), n, ::hides)) }
         lastDensity = resources.configuration.densityDpi; lastFontScale = resources.configuration.fontScale
         WindowCompat.setDecorFitsSystemWindows(window, false)
         if (Build.VERSION.SDK_INT >= 28) window.attributes.layoutInDisplayCutoutMode =
@@ -309,6 +310,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false
+            systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE // task 012 H
         }
         Perf.once("activityCreate")
         buildViews()
@@ -320,7 +322,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         })
 
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
-            bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            // Task 012 H: the bars' room is the same whether the status bar is hidden or shown, so nothing moves with it.
+            bars = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
             applyInsets()
             WindowInsetsCompat.CONSUMED
@@ -339,6 +342,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         lifecycleScope.launch { app.favourites.state.filterNotNull().collect { storedFavs = it; favsLoaded = true; refreshFavourites(); checkReady() } }
         lifecycleScope.launch { app.repo.quickFavourites.filterNotNull().collect { Perf.once("quickLoaded"); quick = it; refreshFavourites(); checkReady() } }
         lifecycleScope.launch { app.repo.entries.filterNotNull().collect { onEntriesPublished(it) } }
+        lifecycleScope.launch { app.iconPacks.hiddenTick.drop(1).collect { if (entriesLoaded) { modelEntries = null; refreshListModel(snapshot = false); dot.onOrderChanged() } } }
         initWallpaperHint()
         // The system UI's heads-up dimensions are read off the main thread; the layout uses the fallbacks (the same values on the emulator image) until then.
         root.postDelayed({ dev.cleanroom.launcher.ui.HeadsUp.preload(this) { runOnUiThread { if (!isDestroyed) layoutFavs() } } }, 1500)
@@ -501,7 +505,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         root.addView(homeLayer, FrameLayout.LayoutParams(-1, -1))
         media = dev.cleanroom.launcher.media.HomeMedia(this, mediaSlot, ::setMediaReserve) { awayFromHome = true }
         // The veil follows the favourites' real extent (rows added, previews growing, hint): checked before every draw, redrawn only when it moved.
-        homeLayer.viewTreeObserver.addOnPreDrawListener { updateScrim(); placeMediaSlot(); true }
+        homeLayer.viewTreeObserver.addOnPreDrawListener { updateScrim(); placeMediaSlot(); updateStatusBar(); true }
         favs.viewTreeObserver.addOnGlobalLayoutListener { syncStack() }
         topScrim = View(this).apply {
             background = topFade(ThemeManager.current)
@@ -844,6 +848,20 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (::topScrim.isInitialized) topScrim.visibility = if (mode == Mode.HOME && !listShown && !reorderShown) View.VISIBLE else View.GONE
     }
 
+    /**
+     * Task 012 H: the status bar is hidden while Home is at rest with its favorites at their top; the list, search, panels and sheets
+     * bring it back (a dialog's own window shows it by itself). Checked before every draw; the system is only told about changes.
+     */
+    private fun updateStatusBar() {
+        val rest = mode == Mode.HOME && !listShown && !reorderShown && !scrubbing && !notifPanel.isOpen && !agendaSheet.isOpen && !dot.overlayOpen &&
+            !favs.canScrollVertically(-1)
+        if (rest == statusHidden) return
+        statusHidden = rest
+        val ctl = WindowCompat.getInsetsController(window, window.decorView)
+        if (rest) ctl.hide(WindowInsetsCompat.Type.statusBars()) else ctl.show(WindowInsetsCompat.Type.statusBars())
+    }
+    private var statusHidden = false
+
     private var barsLight = false // as onCreate sets them
     private var wpDarkText = false
     private var wpColors: List<Int>? = null
@@ -938,7 +956,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         }
         val usage = app.usage.counts(now)
         Thread({
-            val m = AppListBuilder.build(list, mostUsed, usage, now)
+            val m = AppListBuilder.build(list, mostUsed, usage, now, ::hides)
             runOnUiThread {
                 if (isDestroyed || entriesLoaded) return@runOnUiThread
                 Perf.once("entriesLoaded")
@@ -1018,6 +1036,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (listShown && !scrubbing) updateHighlightFromScroll()
     }
 
+    /** Task 012 E: Arcticons' own entries, unless the setting shows them. */
+    private fun hides(e: AppEntry) = app.iconPacks.hidesEntries(e.packageName)
+
     private fun refreshListModel(snapshot: Boolean) {
         val now = System.currentTimeMillis()
         var usageChanged = false
@@ -1026,7 +1047,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // when nothing that the order depends on changed (entries, order setting, usage in most-used mode, a new app aging out).
         val unchanged = entries === modelEntries && settings.mostUsedFirst == modelMostUsed && now < modelExpires &&
             !(usageChanged && settings.mostUsedFirst)
-        if (!unchanged || !snapshot) applyModel(AppListBuilder.build(entries, settings.mostUsedFirst, usageSnapshot, now), entries, now, snapshot)
+        if (!unchanged || !snapshot) applyModel(AppListBuilder.build(entries, settings.mostUsedFirst, usageSnapshot, now, ::hides), entries, now, snapshot)
         if (listShown && !scrubbing) updateHighlightFromScroll()
     }
 
@@ -1142,11 +1163,13 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val low = settings.topHeightDp == Settings.TOP_HEIGHT_AUTO
         val upper = if (low) dev.cleanroom.launcher.ui.LowPlacement.upperLimit(usableTop, topTarget, dev.cleanroom.launcher.ui.HeadsUp.bottomPx(this, bars.top))
             else usableTop + topTarget
+        // Task 012 H: a little more room between a clock and the first favorite.
+        val belowClock = if (clockTop && topTarget > 0) dpi(BELOW_CLOCK_DP) else 0
         // While the notification hint card is shown, the favourites' scroll area starts below it: no row lies under the card.
         val cardTop = usableTop + topTarget + dpi(12f)
         val cardBottom = if (notifHint.visibility == View.VISIBLE) cardTop + (if (notifHint.height > 0) notifHint.height else dpi(64f)) + dpi(8f) else usableTop
         // Task 006 B2: the media element, while shown, counts as content above the favourites (their upper limit moves down by it).
-        mediaUpper = max(upper, cardBottom)
+        mediaUpper = max(upper + belowClock, cardBottom)
         val padTarget = mediaUpper + (if (mediaReserve > 0) mediaReserve + mediaGap else 0)
         // The bottom edge: 90 % of the full screen height, but never below the top of the dot button's band (and the system bar).
         val bottomLine = if (low) dev.cleanroom.launcher.ui.LowPlacement.bottomLine(h, LOW_BOTTOM_FRACTION, usableBottom, if (settings.dotShown) dot.bandReserve else 0, padTarget, rowH)
@@ -1437,7 +1460,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val row = model.rowForStrip(stripIndex)
         val lm = listRv.layoutManager as LinearLayoutManager
         val offset = placementOffset(row, stripIndex >= model.stripItems.size - 1, stripIndex)
-        val far = abs(row - lm.findFirstVisibleItemPosition()) * rowH > listRv.height
+        val far = abs(row - lm.findFirstVisibleItemPosition()) * sdpi(dev.cleanroom.launcher.ui.CompactRows.ROW) > listRv.height
         if (jump || far || listRv.height == 0) {
             listRv.stopScroll()
             lm.scrollToPositionWithOffset(row, offset)
@@ -1521,7 +1544,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
                 if (app.repo.showDetails(e, bounds, null)) { if (source == Source.FAVOURITE) awayFromHome = true } else toast(R.string.action_failed)
             },
             onUninstall = { uninstall(e) },
-            onToggleFavourite = { toggleFavourite(e, isFav) },
+            onToggleFavourite = if (!isFav && hides(e)) null else ({ toggleFavourite(e, isFav) }),
             onReorder = reorder,
         ))
     }
@@ -2062,6 +2085,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private class Restore(val search: String?, val stripIndex: Int)
 
     private companion object {
+        /** Task 012 H: extra room between a clock above the favorites and the first favorite. */
+        const val BELOW_CLOCK_DP = 8f
         /** A HOME intent this soon after the settings screen finished itself is its return, not a Home press. */
         const val SETTINGS_RETURN_MS = 1500L
         /** The pull down at the list's top: a release within this time counts as a flick (DECISIONS, app list). */

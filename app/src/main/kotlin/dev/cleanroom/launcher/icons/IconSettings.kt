@@ -21,6 +21,8 @@ data class IconSettings(
     val uncovered: Uncovered = Uncovered.OWN,
     /** D5 */
     val checkUpdates: Boolean = true,
+    /** Task 012 E: the Arcticons packs' own launcher entries are ordinary entries of the app list. */
+    val showArcticons: Boolean = false,
 )
 
 class IconSettingsStore(context: Context) {
@@ -31,7 +33,7 @@ class IconSettingsStore(context: Context) {
 
     private fun read() = try {
         IconSettings(prefs.getString(K_PACK, "") ?: "", prefs.getBoolean(K_MATCH, false), Uncovered.fromId(prefs.getString(K_UNCOVERED, null)),
-            prefs.getBoolean(K_CHECK, true))
+            prefs.getBoolean(K_CHECK, true), prefs.getBoolean(K_SHOW_ARCTICONS, false))
     } catch (e: ClassCastException) { IconSettings() }
 
     fun update(f: (IconSettings) -> IconSettings) {
@@ -39,7 +41,7 @@ class IconSettingsStore(context: Context) {
         if (n == _state.value) return
         _state.value = n
         prefs.edit().putString(K_PACK, n.pack).putBoolean(K_MATCH, n.matchTheme).putString(K_UNCOVERED, n.uncovered.id)
-            .putBoolean(K_CHECK, n.checkUpdates).apply()
+            .putBoolean(K_CHECK, n.checkUpdates).putBoolean(K_SHOW_ARCTICONS, n.showArcticons).apply()
     }
 
     /** Small persistent values of the icon code (profiles, notices, check times). */
@@ -53,5 +55,6 @@ class IconSettingsStore(context: Context) {
         const val K_MATCH = "match_theme"
         const val K_UNCOVERED = "uncovered"
         const val K_CHECK = "check_updates"
+        const val K_SHOW_ARCTICONS = "show_arcticons"
     }
 }

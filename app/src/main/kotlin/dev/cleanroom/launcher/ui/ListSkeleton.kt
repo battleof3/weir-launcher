@@ -17,8 +17,8 @@ import dev.cleanroom.launcher.theme.ThemeManager
 class ListSkeleton(context: Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
-    private val rowH = dpi(44f).toFloat()
-    private val icon = dpi(30f).toFloat()
+    private val rowH = sdp(CompactRows.ROW)
+    private val icon = sdp(CompactRows.ICON)
     private var pulse = 0f
     private val animator = ValueAnimator.ofFloat(0f, 1f).apply {
         duration = 900; repeatMode = ValueAnimator.REVERSE; repeatCount = ValueAnimator.INFINITE

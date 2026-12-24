@@ -74,6 +74,7 @@ android {
 }
 
 // Flavors without their own signing config use the accepted test key (a build type's config would win over the flavor's).
+
 android.productFlavors.configureEach { if (signingConfig == null) signingConfig = android.signingConfigs.getByName("testpack") }
 
 androidComponents {

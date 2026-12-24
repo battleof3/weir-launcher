@@ -122,7 +122,7 @@ class SearchAdapter(
         val lp = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         val ctx = p.context
         return when (t) {
-            T_APP, T_SIMPLE -> RowHolder(AppRowView(ctx, 60f).apply { layoutParams = lp })
+            T_APP, T_SIMPLE -> RowHolder(AppRowView(ctx, CompactRows.SEARCH_ROW, compact = true).apply { layoutParams = lp })
             T_CONTACT -> object : RecyclerView.ViewHolder(ContactRow(ctx).apply { layoutParams = lp }) {}
             T_SMS -> object : RecyclerView.ViewHolder(SmsRow(ctx).apply { layoutParams = lp }) {}
             T_HEADER -> object : RecyclerView.ViewHolder(TextView(ctx).apply {
@@ -135,7 +135,7 @@ class SearchAdapter(
             }) {}
             else -> object : RecyclerView.ViewHolder(TextView(ctx).apply {
                 layoutParams = lp
-                textSize = 16f * UiScale.factor
+                textSize = CompactRows.LABEL * UiScale.factor
                 textAlignment = View.TEXT_ALIGNMENT_VIEW_START
                 setPaddingRelative(ctx.dpi(28f), ctx.dpi(14f), ctx.dpi(28f), ctx.dpi(14f))
                 minHeight = ctx.dpi(48f)
@@ -234,15 +234,15 @@ class ContactRow(context: Context) : LinearLayout(context) {
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        minimumHeight = sdpi(60f)
+        minimumHeight = sdpi(CompactRows.SEARCH_ROW)
         isClickable = true
         setPaddingRelative(dpi(28f), 0, dpi(8f), 0) // photo: same 30 dp size and 43 dp centre as every row icon
         val frame = android.widget.FrameLayout(context)
-        frame.addView(photo, android.widget.FrameLayout.LayoutParams(sdpi(30f), sdpi(30f)))
+        frame.addView(photo, android.widget.FrameLayout.LayoutParams(sdpi(CompactRows.ICON), sdpi(CompactRows.ICON)))
         photo.scaleType = ImageView.ScaleType.FIT_CENTER
-        addView(frame, LayoutParams(sdpi(30f), sdpi(30f)))
+        addView(frame, LayoutParams(sdpi(CompactRows.ICON), sdpi(CompactRows.ICON)))
         name.apply {
-            textAlignment = View.TEXT_ALIGNMENT_VIEW_START; textSize = 16f * UiScale.factor; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START; textSize = CompactRows.LABEL * UiScale.factor; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
         }
         val col = LinearLayout(context).apply { orientation = VERTICAL }
         col.addView(name)
@@ -321,16 +321,16 @@ class SmsRow(context: Context) : LinearLayout(context) {
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        minimumHeight = sdpi(64f)
+        minimumHeight = sdpi(CompactRows.MESSAGE_ROW)
         isClickable = true
         setPaddingRelative(dpi(25f), dpi(6f), dpi(16f), dpi(6f)) // icon centre 43 dp
         icon.setImageResource(R.drawable.ic_message)
         icon.setPadding(dpi(8f), dpi(8f), dpi(8f), dpi(8f))
-        addView(icon, LayoutParams(sdpi(36f), sdpi(36f)))
+        addView(icon, LayoutParams(sdpi(CompactRows.ICON_LARGE), sdpi(CompactRows.ICON_LARGE)))
         val col = LinearLayout(context).apply { orientation = VERTICAL }
         // Who at the start edge, when at the end edge, whatever the script of the name (the layout decides, not the text).
-        who.apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_START; textDirection = View.TEXT_DIRECTION_LOCALE; textSize = 15f * UiScale.factor; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-        time.apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_END; textDirection = View.TEXT_DIRECTION_LOCALE; textSize = 15f * UiScale.factor; maxLines = 1 }
+        who.apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_START; textDirection = View.TEXT_DIRECTION_LOCALE; textSize = CompactRows.LABEL_SMALL * UiScale.factor; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        time.apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_END; textDirection = View.TEXT_DIRECTION_LOCALE; textSize = CompactRows.LABEL_SMALL * UiScale.factor; maxLines = 1 }
         val top = LinearLayout(context).apply { orientation = HORIZONTAL }
         top.addView(who, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         top.addView(time, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dpi(8f) })

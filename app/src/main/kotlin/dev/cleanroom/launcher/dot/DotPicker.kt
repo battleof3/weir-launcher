@@ -40,6 +40,7 @@ import dev.cleanroom.launcher.ui.ScrubberView
 import dev.cleanroom.launcher.ui.UiScale
 import dev.cleanroom.launcher.ui.dp
 import dev.cleanroom.launcher.ui.dpi
+import dev.cleanroom.launcher.ui.CompactRows
 import dev.cleanroom.launcher.ui.sdpi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -624,9 +625,9 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
 
         init {
             orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = sdpi(56f)
-            addView(icon, LayoutParams(sdpi(36f), sdpi(36f)))
-            name.apply { textDirection = View.TEXT_DIRECTION_LOCALE; textSize = 16f * UiScale.factor; maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
+            minimumHeight = sdpi(CompactRows.PICKER_ROW)
+            addView(icon, LayoutParams(sdpi(CompactRows.ICON_LARGE), sdpi(CompactRows.ICON_LARGE)))
+            name.apply { textDirection = View.TEXT_DIRECTION_LOCALE; textSize = CompactRows.LABEL * UiScale.factor; maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
             subText.apply { textDirection = View.TEXT_DIRECTION_LOCALE; textSize = 12f * UiScale.factor; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
             val names = LinearLayout(context).apply { orientation = VERTICAL; setPaddingRelative(dpi(16f), 0, dpi(8f), 0); addView(name); addView(subText) }
             addView(names, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))

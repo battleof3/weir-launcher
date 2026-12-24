@@ -41,6 +41,8 @@ class AppRowView(
     private val markerColumn: Boolean = false,
     /** Whether this row can show notification previews (favourites and the app list only, 06 §6.1). */
     private val previews: Boolean = false,
+    /** Task 012 H: smaller icon and label (app list and search results). */
+    compact: Boolean = false,
 ) : View(context) {
 
     var entry: AppEntry? = null
@@ -138,14 +140,15 @@ class AppRowView(
             start()
         }
     }
-    private val iconSize = sdpi(30f)
+    private val iconSize = sdpi(if (compact) CompactRows.ICON else 30f)
+    private val labelSp = if (compact) CompactRows.LABEL else 16f
     private val markerW = if (markerColumn) dpi(34f) else 0
     private val padStart = dpi(if (markerColumn) 16f else 28f)
     private val gap = dpi(12f)
     private val handleW = dpi(56f)
 
-    private val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = context.ssp(16f) }
-    private val haloPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = context.ssp(16f) }
+    private val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = context.ssp(labelSp) }
+    private val haloPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = context.ssp(labelSp) }
     private val subPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = context.ssp(13f) }
     private val markerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = context.ssp(17f); textAlign = Paint.Align.CENTER }
     private val placeholder = Paint(Paint.ANTI_ALIAS_FLAG)

@@ -212,7 +212,7 @@
             android:icon="@mipmap/ic_launcher"
             android:launchMode="singleTask"
             android:taskAffinity="${applicationId}.settings"
-            android:label="@string/settings_title"
+            android:label="@string/settings_task_label"
             android:screenOrientation="portrait" />
 
         <!-- Task 010: the Icons screen (Appearance › Icons): pack choice and Get Arcticons. -->

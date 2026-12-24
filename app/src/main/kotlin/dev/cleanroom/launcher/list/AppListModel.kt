@@ -63,7 +63,10 @@ object AppListBuilder {
         mostUsed: Boolean,
         usage: Map<EntryKey, Int>,
         now: Long,
+        /** Task 012 E: entries that are not listed (nor in the strip, the new apps, or the action picker, which reads this model). */
+        hidden: (AppEntry) -> Boolean = { false },
     ): ListModel {
+        @Suppress("NAME_SHADOWING") val entries = if (entries.any(hidden)) entries.filterNot(hidden) else entries
         val order = if (mostUsed) mostUsedOrder(usage) else AlphabeticalOrder
         val groups = entries.groupBy { it.norm.indexLetter }
         val letters = ('A'..'Z').toList()

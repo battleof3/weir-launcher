@@ -25,7 +25,8 @@ import kotlin.math.abs
 class SheetActions(
     val onDetails: () -> Unit,
     val onUninstall: () -> Unit,
-    val onToggleFavourite: () -> Unit,
+    /** Null: not offered (an entry hidden from the app list is no candidate for the favorites, task 012 E). */
+    val onToggleFavourite: (() -> Unit)?,
     val onReorder: (() -> Unit)?,
 )
 
@@ -113,7 +114,7 @@ object OptionsSheet {
         action(R.string.sheet_app_info) { actions.onDetails() }
         if (entry.canUninstall) action(R.string.sheet_uninstall) { actions.onUninstall() }
         else action(R.string.sheet_uninstall, R.string.sheet_uninstall_system, enabled = false) {}
-        action(if (isFavourite) R.string.sheet_remove_favourite else R.string.sheet_add_favourite) { actions.onToggleFavourite() }
+        actions.onToggleFavourite?.let { f -> action(if (isFavourite) R.string.sheet_remove_favourite else R.string.sheet_add_favourite) { f() } }
         actions.onReorder?.let { r -> action(R.string.sheet_reorder) { r() } }
 
         dialog.setCanceledOnTouchOutside(true)

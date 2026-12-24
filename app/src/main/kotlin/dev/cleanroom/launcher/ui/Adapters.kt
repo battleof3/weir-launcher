@@ -197,7 +197,7 @@ class AppListAdapter(
     fun rowMetrics(ctx: android.content.Context, gapPx: Int): Pair<IntArray, IntArray> {
         val h = IntArray(rows.size) { i ->
             val e = (rows[i] as? AppRow)?.entry ?: (rows[i] as? NewAppRow)?.entry
-            RowPreview.heightPx(ctx, 44f, if (e != null) previewFor(e) else null)
+            RowPreview.heightPx(ctx, CompactRows.ROW, if (e != null) previewFor(e) else null)
         }
         val g = IntArray(rows.size) { if (isSectionStart(it)) gapPx else 0 }
         return h to g
@@ -279,7 +279,7 @@ class AppListAdapter(
     }
 
     override fun getItemCount() = rows.size
-    override fun onCreateViewHolder(p: ViewGroup, t: Int) = RowHolder(AppRowView(p.context, 44f, markerColumn = true, previews = true).apply {
+    override fun onCreateViewHolder(p: ViewGroup, t: Int) = RowHolder(AppRowView(p.context, CompactRows.ROW, markerColumn = true, previews = true, compact = true).apply {
         layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     })
 

@@ -211,6 +211,14 @@ class IconPackManager(private val app: LauncherApp, private val scope: Coroutine
 
     fun setMatchTheme(on: Boolean) { settings.update { it.copy(matchTheme = on) }; lastHard = hardToSee(); recompute(fromChoice = true) }
     fun setUncovered(u: Uncovered) { settings.update { it.copy(uncovered = u) }; recompute() }
+    /**
+     * Task 012 E: whether the launcher entries of [pkg] are left out of the app list (the Arcticons variants, whoever signed them;
+     * debug builds: the test packs too). Any thread; the list may be built before the icon settings have been read here.
+     */
+    fun hidesEntries(pkg: String): Boolean = Families.variant(pkg) != null && !(store ?: IconSettingsStore(app)).current.showArcticons
+    /** Bumps when [hidesEntries] changed its answer: the lists are built again. */
+    val hiddenTick = MutableStateFlow(0)
+    fun setShowArcticons(on: Boolean) { settings.update { it.copy(showArcticons = on) }; hiddenTick.value++ }
     fun setCheckUpdates(on: Boolean) { settings.update { it.copy(checkUpdates = on) } }
 
     /** The chosen pack's profile (null with System icons or while unavailable). */

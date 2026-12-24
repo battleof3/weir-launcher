@@ -119,7 +119,8 @@ class SearchController(
 
     private fun computeApps(text: String): List<SearchItem.Result> {
         val now = System.currentTimeMillis()
-        val entries = host.entries()
+        // Task 012 E: hidden entries are found by a query, after all others and marked; never suggested.
+        val (hidden, entries) = host.entries().partition { app.iconPacks.hidesEntries(it.packageName) }
         val q = app.search.query(text)
         if (q.isEmpty) {
             return Suggestions.build(app.usage.searchHistory(), entries, now).map {
@@ -130,8 +131,13 @@ class SearchController(
                 }))
             }
         }
-        val hits = app.search.search(entries, q, app.usage.counts(now))
-        return hits.mapIndexed { i, h -> SearchItem.Result(h.entry, if (i == 0) ctx.getString(R.string.search_enter_hint) else null) }
+        val counts = app.usage.counts(now)
+        val hits = app.search.search(entries, q, counts)
+        val all = if (hidden.isEmpty()) hits else (hits + app.search.search(hidden, q, counts)).take(MAX_RESULTS)
+        return all.mapIndexed { i, h ->
+            val enter = if (i == 0) ctx.getString(R.string.search_enter_hint) else null
+            SearchItem.Result(h.entry, if (i < hits.size) enter else listOfNotNull(ctx.getString(R.string.search_hidden_entry), enter).joinToString(" \u00b7 "))
+        }
     }
 
     fun refresh(text: String) {
