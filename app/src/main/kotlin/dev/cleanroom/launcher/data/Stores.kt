@@ -449,6 +449,9 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
             .apply()
     }
 
+    /** Waits until everything written so far is on disk (the tile: the process may be killed right after its tap). */
+    fun flush() { prefs.edit().commit() }
+
     /** Task 014 D3: the wallpaper colors the platform reported last (hex, main one first), kept so that a start needs no answer from it. */
     var wallpaperColors: String?
         get() = str(K_WALLPAPER_COLORS, null)
