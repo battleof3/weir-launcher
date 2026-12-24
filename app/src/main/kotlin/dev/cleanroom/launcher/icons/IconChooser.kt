@@ -294,11 +294,11 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
         if (inEffect != null) top.addView(button(R.string.chooser_clear) { choose(null) }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dpi(12f) })
         page.addView(top)
         page.addView(heading(R.string.chooser_suggestions))
-        val row = WrapRow(context, dpi(4f)).apply { setPaddingRelative(dpi(16f), 0, dpi(16f), 0) }
+        val row = WrapRow(context, dpi(4f))
         val room = width - column.paddingLeft - column.paddingRight - dpi(32f)
         val tile = room.coerceAtLeast(1).let { r -> r / (r / sdpi(92f)).coerceAtLeast(2) - dpi(4f) }
         for (s in list) row.addView(suggestion(s, s.pick == inEffect, tile))
-        page.addView(row, LinearLayout.LayoutParams(-1, -2))
+        page.addView(row, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dpi(16f), 0, dpi(16f), 0) })
         page.addView(heading(R.string.chooser_browse))
         if (installed.isEmpty()) {
             page.addView(text(15f, t.colors.textSecondary, context.getString(R.string.chooser_no_packs)).apply { setPaddingRelative(dpi(24f), 0, dpi(24f), dpi(8f)) })
