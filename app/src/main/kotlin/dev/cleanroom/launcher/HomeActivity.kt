@@ -1207,6 +1207,12 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (lm.stackFromEnd != want) { lm.stackFromEnd = want; if (!want) favs.scrollToPosition(0) }
     }
 
+    /** With the first placement: [syncStack] only knows after a layout pass, and the rows were seen at the top for a frame, or longer on a busy start. */
+    private fun stackEarly(room: Int) {
+        val lm = favs.layoutManager as? LinearLayoutManager ?: return
+        if (favContentHeight() <= room) lm.stackFromEnd = true
+    }
+
     /**
      * Task 004 B4: the top area sits at the top of the usable area, the favourites start below it (just below the status bar
      * when it is empty) and scroll in the space that is left. A height the user set is kept; automatic is the content's.
@@ -1255,6 +1261,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val favTopTarget = if (low) dev.cleanroom.launcher.ui.LowPlacement.firstRowTop(padTarget, bottomLine, favContentHeight()) else padTarget // where the first row is expected to start
         val atTop = !favs.canScrollVertically(-1)
         val cardLp = notifHint.layoutParams as FrameLayout.LayoutParams
+        val topCur0 = topCur
         fun place(top: Int, pad: Int) {
             topCur = top; padCur = pad; favTopCur = favTopTarget
             val m = usableTop + top + dpi(12f)
@@ -1266,6 +1273,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             }
             topArea.visibility = if (top > 0) View.VISIBLE else View.GONE
             if (top > 0) topArea.fit(top)
+            if (topCur0 < 0 && low) stackEarly(h - pad - padBottomTarget)
             favs.setPadding(sideL, pad, sideR, padBottomTarget)
             val mlp = mediaSlot.layoutParams as FrameLayout.LayoutParams
             // QA r15 part 2: the card lines up with the favourite rows (same side margins); inside it, the strip's own touch area on
