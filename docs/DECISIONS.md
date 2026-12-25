@@ -555,7 +555,7 @@ Changed:
 - **Line art** takes 60 % of the plate, 56 % in a hexagon. A pack's own reach is measured once per version from 16 of its icons; the middle value sets one scale for the pack. Category icons are drawn for 84 % of their box.
 - **An app's monochrome layer** fills the plate as it fills an app icon's window; it isn't scaled further.
 - **A pack's line color** is measured icon by icon. A difference of more than 24 (of 255) between its channels makes it a color with a hue: it only moves in tone. White, black and gray lines that are the wrong ones come from the family's other variant or take the plate's line color; right ones that fall short of 3:1 take it too.
-- **With the plate None** lines are checked only where the theme covers the wallpaper; elsewhere the theme's shadow does its part (C2), and tinted lines get it.
+- **With the plate None** white, black and gray lines (for colored ones see answer 016 above) are checked only where the theme covers the wallpaper; elsewhere the theme's shadow does its part (C2), and tinted lines get it.
 - **Outline** counts as no plate for the choice of lines and for the shadow.
 - **Place of a row:** in search and in the action picker only app rows are counted, so tilts and patterned colors go round without gaps. The settings entry has its place like any row.
 - **A note's shadow** reaches over the edge of its row; lists don't cut their rows off while notes are in use.
@@ -604,7 +604,7 @@ Changed:
 - **A lower navigation bar counts only once it has stayed for 0.5 s:** when its dark mode changes, the system builds a 3-button bar anew and reports a lower one for a moment, which moved Home by 70 px and back.
 - **The media card is drawn only above the rows** while they make room for it, so it opens like a drawer and never crosses one.
 - **Icon chooser:** the icons for three quarters of a screen below the visible ones are drawn half a second after a list opens, so a scroll doesn't begin with empty cells.
-- **Home seen twice at a start:** after its process ended, the system may show its own last picture of Home (with the time and accent of then) before the launcher's first frame, with one frame of bare wallpaper between. Seen in 2 of 9 recorded starts. The launcher doesn't draw it. The platform's switch against such pictures puts a plain colored one in their place, which would be worse, so it is not used.
+- **Home seen twice at a start:** after its process ended, the system may show its own last picture of Home (with the time and accent of then) before the launcher's first frame, with one frame of bare wallpaper between. Seen in 2 of 9 recorded starts. The launcher doesn't draw it. The platform's switch against such pictures puts, by its documentation, a picture without content in their place; it was not tried.
 - **Kept:** Night's faint strip letters over light wallpapers (fixed colors of 008, 014 E2); three gray swatches in Night; focus going to the chosen option when a section opens (012 C); "Paper" as a note's name on dark themes (015 D2); the contacts question while searching (07 §2.1). Search results can show gray discs for a moment on the first start after an update: search doesn't wait for icons.
 
 ## QA round 24
