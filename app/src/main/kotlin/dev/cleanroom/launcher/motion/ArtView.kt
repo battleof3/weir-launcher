@@ -64,7 +64,9 @@ internal class ArtView(context: Context, val art: ArtRender.Art) : View(context)
             paint.color = p.color
             c.drawBitmap(p.bitmap, null, at, paint)
         }
-        if (art.pane != null) fringes(c)
+        val still = art.rest
+        if (still != null && fr == 0f && r == 0f) { paint.color = still.color; c.drawBitmap(still.bitmap, null, still.at, paint) }
+        else if (art.pane != null) fringes(c)
     }
 
     /** Glass's pane (016 D1): its two fringe copies, outside the square only; further apart with p and sideways with tilt. */

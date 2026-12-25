@@ -24,10 +24,12 @@ internal object ArtRender {
     class Picture(val group: Amounts.Group, val bitmap: Bitmap, /** Where it lies on screen at rest, px. */ val at: RectF, /** For [Bitmap.Config.ALPHA_8]. */ val color: Int)
 
     /** The layers for a screen of [width] x [height], base first. The fringes of Glass's [pane] move by themselves and are not in them. */
-    class Art(val wallpaper: Wallpaper, val width: Int, val height: Int, val pictures: List<Picture>, val pane: WallpapersCool.Square?) {
+    class Art(val wallpaper: Wallpaper, val width: Int, val height: Int, val pictures: List<Picture>, val pane: WallpapersCool.Square?,
+        /** The pane's fringes at rest as the renderer draws them; moved, they are drawn as shapes. */
+        val rest: Picture?) {
         val scale = Cover(width, height).scale
-        val bytes get() = pictures.sumOf { it.bitmap.allocationByteCount.toLong() }
-        fun free() { for (p in pictures) p.bitmap.recycle() }
+        val bytes get() = pictures.sumOf { it.bitmap.allocationByteCount.toLong() } + (rest?.bitmap?.allocationByteCount?.toLong() ?: 0L)
+        fun free() { for (p in pictures) p.bitmap.recycle(); rest?.bitmap?.recycle() }
     }
 
     /** The resolution a layer is kept at: smooth ones are stretched without a visible difference. */
@@ -52,7 +54,8 @@ internal object ArtRender {
             val my = if (base) 0f else ceil((abs(g.amount) * 1.35f + abs(g.tiltY)) * cover.scale) + 2f
             picture(g, layers, cover, width, height, mx, my, res, base)?.let { pictures += it }
         }
-        return Art(w, width, height, pictures, pane)
+        val rest = pane?.let { picture(Amounts.Group("fringes", 0..0, 0f, 0f, 0f), listOf(it.copy(color = NONE)), cover, width, height, 2f, 2f, 1f, false) }
+        return Art(w, width, height, pictures, pane, rest)
     }
 
     private fun picture(g: Amounts.Group, layers: List<Layer>, cover: Cover, width: Int, height: Int, mx: Float, my: Float, res: Float,
