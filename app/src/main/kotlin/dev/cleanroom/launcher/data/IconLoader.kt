@@ -351,7 +351,7 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
     }
 
     private companion object {
-        const val CACHE_BYTES = 40 * 1024 * 1024
+        const val CACHE_BYTES = 24 * 1024 * 1024
         const val WORKERS = 3
         const val STYLE_FILE = "style.txt"
         const val RECENT_MS = 1500L
