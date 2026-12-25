@@ -84,7 +84,7 @@ object FacePainter {
      * A note's shadow (015 A3) and a gloss panel's (016 B2) reach a little beyond their row: the list doesn't cut them off.
      * Otherwise lists draw as before.
      */
-    fun cuts(p: IconPlate) = p.note == null && dev.cleanroom.launcher.theme.ThemeManager.current.look.materials?.row !is dev.cleanroom.launcher.theme.GlossLook
+    fun cuts(p: IconPlate) = p.note == null && Fx.panelY == 0f && Fx.plateY == 0f && Fx.fringeY == 0f && dev.cleanroom.launcher.theme.ThemeManager.current.look.materials?.row !is dev.cleanroom.launcher.theme.GlossLook
     fun clip(list: ViewGroup, p: IconPlate) { val cut = cuts(p); if (list.clipChildren != cut) list.clipChildren = cut }
 
     /**

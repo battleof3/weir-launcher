@@ -90,6 +90,8 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
 
     /** Drawn diameter and touch size. */
     val faceSize get() = dpi(52f)
+    /** 017 A: the face's fringes have moved. */
+    fun redrawFace() = face.invalidate()
     val touchSize get() = dpi(56f)
     /** Inner radius of the halos: 85% of the button's radius (spec 05 §7). */
     val haloInnerRadius get() = 0.85f * (ThemeManager.current.look.materials?.button?.let { dp(it.aroundDp) } ?: (faceSize / 2f)) // 016 B1: of the smallest circle around the shape

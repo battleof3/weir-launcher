@@ -296,7 +296,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
         override fun redrawSurfaces() {
             for (rv in arrayOf<RecyclerView>(favs, listRv)) { for (i in 0 until rv.childCount) rv.getChildAt(i).invalidate(); rv.invalidate() }
             scrubber.invalidate()
-            dot.button.invalidate()
+            dot.button.redrawFace()
+            // Moved panels, plates and fringes reach beyond their rows.
+            for (rv in arrayOf<RecyclerView>(favs, listRv)) dev.cleanroom.launcher.ui.FacePainter.clip(rv, app.icons.plate)
         }
         override fun redrawCover() { for (v in arrayOf<View>(root, listLayer)) v.background?.invalidateSelf() }
         override fun panelRoom(spare: Float): Float = favoritesPanelRoom(spare)
