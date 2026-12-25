@@ -35,7 +35,7 @@ object ThemeKit {
         faces.getOrPut(f) {
             // Task 008 A1: a bundled font; a variable one is drawn at the spec's weight through its weight axis. Loaded only when a theme
             // that uses it is shown (Default never reaches this). Missing characters fall back to the platform font.
-            if (f.asset != null && c != null) bundled(c, f)?.let { return@getOrPut it }
+            if (f.asset != null && c != null) bundled(c, f)?.let { face -> note("loaded", f.asset, faces.keys.mapNotNull { it.asset } + f.asset); return@getOrPut face }
             val base = if (f.bundledRes != 0 && c != null) (try { c.resources.getFont(f.bundledRes) } catch (_: Exception) { null }) else null
             val fam = base ?: Typeface.create(f.family, Typeface.NORMAL)
             when {
@@ -49,6 +49,20 @@ object ThemeKit {
                 })
             }
         }
+    }
+
+    /** Task 016 B6: fonts held only while their theme is chosen or its preview is on screen. */
+    private val PASSING = listOf("fonts/Quicksand", "fonts/Nunito")
+
+    /** Lets go of [PASSING] fonts unless [t], the theme now shown, is drawn in them. Called when the theme changes or a preview goes. */
+    fun dropUnused(t: Theme) = synchronized(faces) {
+        fun passing(a: String?) = a != null && PASSING.any { a.startsWith(it) }
+        if (!passing(t.type.body.asset) && faces.keys.removeAll { passing(it.asset) }) note("dropped", "Cat café's fonts", faces.keys.mapNotNull { it.asset })
+    }
+
+    /** Debug builds' log ("WeirFonts"): which bundled fonts are held now. */
+    private fun note(what: String, which: String, held: List<String>) {
+        if (dev.cleanroom.launcher.BuildConfig.DEBUG) android.util.Log.d("WeirFonts", "$what $which; bundled fonts held: ${held.distinct().sorted()}")
     }
 
     private fun bundled(c: Context, f: FontSpec): Typeface? = try {

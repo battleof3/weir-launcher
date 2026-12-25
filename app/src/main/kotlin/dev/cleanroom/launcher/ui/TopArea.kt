@@ -337,7 +337,7 @@ class TopArea(context: Context) : FrameLayout(context) {
 
     /** Text of the time: pattern by locale and the system's 12/24-hour choice; the day period is a smaller span. */
     private fun timeText(now: Date, loc: Locale, is24: Boolean): CharSequence =
-        dev.cleanroom.launcher.ui.clock.ClockFormat.time(now, loc, is24, if (styled.look.colonAccent) styled.colonColor else null, DAY_PERIOD_SCALE)
+        dev.cleanroom.launcher.ui.clock.ClockFormat.time(now, loc, is24, if (styled.look.colonAccent) styled.colonColor else null, DAY_PERIOD_SCALE, dev.cleanroom.launcher.ui.clock.periodFace(context, styled))
 
     /** Sets time and date from the system clock now (12/24-hour setting, locale, time zone are read here, never cached). */
     fun refreshClock() {

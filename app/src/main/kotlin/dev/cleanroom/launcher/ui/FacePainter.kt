@@ -48,6 +48,8 @@ object FacePainter {
     fun draw(c: Canvas, f: IconFace, cx: Float, cy: Float, icon: Float, max: Float, place: Int, id: String, alpha: Int) {
         val w = side(f.plate, icon, max)
         rect.set(cx - w / 2f, cy - w / 2f, cx + w / 2f, cy + w / 2f)
+        // A picture with room for a plate's shadow is taller than wide: its square goes where the icon belongs.
+        if (f.bmp.height > f.bmp.width) rect.bottom = rect.top + w * f.bmp.height / f.bmp.width
         val look = f.plate.note
         if (look == null) { paint.alpha = alpha; c.drawBitmap(f.bmp, null, rect, paint); return }
         paint.alpha = 255

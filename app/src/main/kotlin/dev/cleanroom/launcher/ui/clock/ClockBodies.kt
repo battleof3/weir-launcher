@@ -170,20 +170,40 @@ class BigClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(c, 
         small.visibility = View.GONE
     }
 
+    /** Task 016 B3: the flip cards, in the themes that have them, instead of [time]. */
+    private var flip: FlipClockView? = null
+
+    private fun applyFlip(t: Theme) {
+        if (t.look.materials?.flip == null) {
+            flip?.let { head.removeView(it); flip = null; time.visibility = View.VISIBLE }
+            return
+        }
+        val f = flip ?: FlipClockView(c).also {
+            flip = it
+            clickable(it) { v -> act.openClock(v) }
+            head.addView(it, 0, LinearLayout.LayoutParams(-1, -2))
+            head.clipChildren = false; col.clipChildren = false; col.clipToPadding = false // the cards' shadows reach beside them
+            time.visibility = View.GONE
+        }
+        f.applyTheme(t)
+    }
+
     private var lastTime = ""; private var lastDate = ""
     override fun refresh(now: Date, loc: Locale, is24: Boolean): Boolean {
         val t = th ?: return false
-        val tx = ClockFormat.time(now, loc, is24, t.colonColor)
+        val tx = ClockFormat.time(now, loc, is24, t.colonColor, dayPeriodFace = periodFace(c, t))
         val dx = SpannableStringBuilder(ClockFormat.date(now, loc, "EEEEMMMMd", t.look.dateUpper, weekdayFace(c, t)))
         for (i in ClockFormat.gluedSpaces(dx.toString(), java.text.SimpleDateFormat("EEEE", loc).format(now))) dx.replace(i, i + 1, "\u00A0")
         var changed = false
         if (tx.toString() != lastTime) { time.text = tx; lastTime = tx.toString(); changed = true }
+        flip?.let { if (it.set(tx.toString(), if (is24) "" else java.text.SimpleDateFormat("a", loc).format(now))) changed = true }
         if (dx.toString() != lastDate) { date.text = dx; lastDate = dx.toString(); changed = true }
         return changed
     }
 
     override fun applyTheme(t: Theme) {
         th = t
+        applyFlip(t)
         homeText(time, t, t.type.clock, shadowDp = 8f); time.letterSpacing = t.look.clockTracking
         homeText(date, t, t.type.medium); date.letterSpacing = t.look.dateTracking
         bar.visibility = if (t.look.dateBar) View.VISIBLE else View.GONE
@@ -220,7 +240,7 @@ class OneLineClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody
     private var lastTime = ""; private var lastDate = ""
     override fun refresh(now: Date, loc: Locale, is24: Boolean): Boolean {
         val t = th ?: return false
-        val tx = ClockFormat.time(now, loc, is24, if (t.look.colonAccent) t.colonColor else null, 0.6f)
+        val tx = ClockFormat.time(now, loc, is24, if (t.look.colonAccent) t.colonColor else null, 0.6f, periodFace(c, t))
         val dx = ClockFormat.date(now, loc, "EEEdMMM", t.look.dateUpper, weekdayFace(c, t))
         var changed = false
         if (tx.toString() != lastTime) { time.text = tx; lastTime = tx.toString(); changed = true }
@@ -231,7 +251,7 @@ class OneLineClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody
 
     override fun applyTheme(t: Theme) {
         th = t
-        homeText(time, t, t.type.medium); time.letterSpacing = t.look.clockTracking
+        homeText(time, t, t.type.digits ?: t.type.medium); time.letterSpacing = t.look.clockTracking
         homeText(date, t, t.type.medium); date.letterSpacing = t.look.dateTracking
         alarm.applyTheme(t); battery.applyTheme(t); weatherBadge?.applyTheme(t); row.applyTheme(t)
         lastTime = ""; lastDate = ""
@@ -290,7 +310,7 @@ class AnalogClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(
         th = t
         face.applyTheme(t)
         homeText(weekday, t, if (t.look.dateWeekdayBold) t.type.bold else t.type.medium); weekday.letterSpacing = 0.12f
-        homeText(day, t, t.type.clock, shadowDp = 8f); day.letterSpacing = t.look.clockTracking
+        homeText(day, t, if (t.type.digits != null) t.type.medium else t.type.clock, shadowDp = 8f) // a date, not the clock's digits (016 B5); day.letterSpacing = t.look.clockTracking
         homeText(month, t, t.type.medium); month.letterSpacing = t.look.dateTracking
         alarm.applyTheme(t); battery.applyTheme(t); weatherBadge?.applyTheme(t)
         lastKey = ""
@@ -351,7 +371,7 @@ class GlanceClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(
     private var lastTime = ""; private var lastDate = ""
     override fun refresh(now: Date, loc: Locale, is24: Boolean): Boolean {
         val t = th ?: return false
-        val tx = ClockFormat.time(now, loc, is24, if (t.look.colonAccent) t.colonColor else null, 0.6f)
+        val tx = ClockFormat.time(now, loc, is24, if (t.look.colonAccent) t.colonColor else null, 0.6f, periodFace(c, t))
         val dx = ClockFormat.date(now, loc, "EEEEMMMMd", t.look.dateUpper, weekdayFace(c, t))
         var changed = false
         if (tx.toString() != lastTime) { time.text = tx; lastTime = tx.toString(); changed = true }

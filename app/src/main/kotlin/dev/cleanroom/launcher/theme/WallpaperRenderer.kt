@@ -59,6 +59,9 @@ object WallpaperRenderer {
     /** One pixel row being composed. [x] are the frame coordinates of the pixel centers. */
     internal class Row(val width: Int, cover: Cover) {
         val scale = cover.scale
+        /** Where the frame's origin lies, in pixels: for layers drawn in whole pixels (016 D3). */
+        val offX = cover.offX
+        val offY = cover.offY
         val x = FloatArray(width) { cover.frameX(it + 0.5f) }
         var y = 0f
         val r = FloatArray(width)
