@@ -19,6 +19,10 @@ class RootLayout(context: Context) : FrameLayout(context) {
     /** dir: +1 downward, -1 upward. Returns whether the content underneath allows the swipe to count. */
     var allowed: (Int) -> Boolean = { false }
     var onSwipe: (Int) -> Unit = {}
+    /** Task 018 C: asked when a finger goes down; true = the whole touch is the companion's, and goes to [claimed]. */
+    var claim: ((MotionEvent) -> Boolean)? = null
+    var claimed: ((MotionEvent) -> Unit)? = null
+    private var owned = false
 
     private val cfg = ViewConfiguration.get(context)
     private var tracker: VelocityTracker? = null
@@ -26,13 +30,20 @@ class RootLayout(context: Context) : FrameLayout(context) {
     private var downX = 0f
     private var downY = 0f
 
-    override fun onInterceptTouchEvent(e: MotionEvent): Boolean = track(e)
+    override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+            owned = claim?.invoke(e) == true
+            if (owned) { tracking = false; return true }
+        }
+        return if (owned) true else track(e)
+    }
 
     /** Ends the current gesture for swipe purposes (a long press already acted on it, spec 03 §6). */
     fun cancelGesture() { tracking = false }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (owned) { claimed?.invoke(e); return true }
         if (e.actionMasked == MotionEvent.ACTION_DOWN) { track(e); return enabled() }
         track(e)
         return true

@@ -43,6 +43,9 @@ class CatBrain(private val dp: Float, var random: () -> Float) {
     var steps = 0
         private set
 
+    /** Sleeps on in one picture, with nothing due. */
+    fun still() { picture = 0; nextAt = NEVER }
+
     fun sit(now: Long) {
         if (state != State.SITTING) satSince = now
         state = State.SITTING; target = Target.NONE; nextAt = NEVER

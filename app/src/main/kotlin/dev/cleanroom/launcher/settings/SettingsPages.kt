@@ -166,6 +166,7 @@ object SettingsPages {
             toggle("strip_scrub", ctx.str(R.string.setting_scrub_only), ctx.str(R.string.setting_scrub_only_note), s.scrubOnlySection, keywords = listOf("strip")) { on ->
                 ctx.store.update { it.copy(scrubOnlySection = on) }; true
             }
+            CompanionSettings.build(this, ctx)
         }
     }) { ctx ->
         val s = ctx.settings
