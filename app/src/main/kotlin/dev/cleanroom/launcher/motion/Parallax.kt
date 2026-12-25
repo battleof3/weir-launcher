@@ -219,7 +219,8 @@ class Parallax(private val context: Context, private val host: Host) : HomeFront
     /** C4: registers or unregisters the sensor by the six conditions. */
     private fun look(why: String) {
         val f = host.front
-        val on = tiltOn && listening && f.front && f.started && !f.saver && f.animations &&
+        // C4: nothing is asked and no sensor read on the way to the first frame.
+        val on = firstFrame && tiltOn && listening && f.front && f.started && !f.saver && f.animations &&
             context.getSystemService(PowerManager::class.java).isInteractive
         // "Something could move" asks the platform; only while everything else holds, and once per time they start to.
         if (!on) could = false else if (!could) could = theme?.let { Movable.any(context, it, plate) || art != null } == true
@@ -286,7 +287,11 @@ class Parallax(private val context: Context, private val host: Host) : HomeFront
 
     // ------------------------------------------------------------------ the art layer
 
-    fun firstFrame() { if (!firstFrame) { firstFrame = true; checkArt() } }
+    fun firstFrame() {
+        // A moment later: drawing the layers must not compete with the first frame on its way to the screen (T22).
+        main.postDelayed({ if (!firstFrame && !destroyed) { firstFrame = true; checkArt(); could = false; look("first frame") } }, AFTER_FIRST_MS)
+    }
+    private var destroyed = false
 
     fun start() {
         started = true
@@ -317,6 +322,7 @@ class Parallax(private val context: Context, private val host: Host) : HomeFront
     fun destroy() {
         loop.stop()
         if (sensorMade) sensor.unregister("destroyed")
+        destroyed = true
         if (live?.get() === this) live = null
         watchWallpaper(false)
         if (listening) { listening = false; host.front.remove(this) }
@@ -399,6 +405,7 @@ class Parallax(private val context: Context, private val host: Host) : HomeFront
         "P=$shownP s=$stretch r=$shownR q=$shownQ unit=$unit sensor=${sensorMade && sensor.registered} still=$still art=${art?.tag ?: "none"}"
 
     companion object {
+        private const val AFTER_FIRST_MS = 500L
         /** The controller of the Home now alive. */
         var live: java.lang.ref.WeakReference<Parallax>? = null
         const val FADE_MS = 200L
