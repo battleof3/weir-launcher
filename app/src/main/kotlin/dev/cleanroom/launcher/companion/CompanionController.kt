@@ -888,8 +888,10 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
         if (!follow || touchExploring() || !on(e.x, e.y)) return false
         gesture = true; dragging = false
         pointer = e.getPointerId(0); downX = e.x; downY = e.y; downAt = e.eventTime
-        val g = if (android.os.Build.VERSION.SDK_INT >= 29) root.rootWindowInsets?.systemGestureInsets else null
-        fromBackEdge = g != null && (g.left > 0 && e.x < g.left || g.right > 0 && e.x > root.width - g.right)
+        fromBackEdge = false
+        if (android.os.Build.VERSION.SDK_INT >= 29) root.rootWindowInsets?.systemGestureInsets?.let { g ->
+            fromBackEdge = g.left > 0 && e.x < g.left || g.right > 0 && e.x > root.width - g.right
+        }
         return true
     }
 
