@@ -53,12 +53,38 @@ internal object CoolPainters {
         return p
     }
 
-    /** The CSS linear gradient at [angle] over a box [w] by [h] whose top left is the origin. */
-    private fun cssGradient(angle: Float, w: Float, h: Float, stops: List<Tint>): LinearGradient {
-        val g = GradientLine(angle, 0f, 0f, w, h)
-        val half = g.length / 2f
-        return LinearGradient(w / 2f - g.dx * half, h / 2f - g.dy * half, w / 2f + g.dx * half, h / 2f + g.dy * half,
-            IntArray(stops.size) { stops[it].color }, FloatArray(stops.size) { stops[it].at }, Shader.TileMode.CLAMP)
+    /**
+     * B1's fill over a box [w] by [h] whose top left is the origin: one color whose opacity falls, stays and rises again along the
+     * CSS line at 115 degrees. It is laid down as the flat middle opacity and, on it, one two-color gradient at either end; they
+     * don't overlap, so together they are the same as one gradient of four stops. That one, on a rounded shape, crashes the Android
+     * emulator's software renderer (docs/DECISIONS.md).
+     */
+    private class PaneFill(private val stops: List<Tint>) {
+        private val flat = stops[1].color
+        private var start: Shader? = null
+        private var end: Shader? = null
+
+        fun size(w: Float, h: Float) {
+            val g = GradientLine(115f, 0f, 0f, w, h)
+            fun ramp(from: Tint, to: Tint): Shader {
+                val a = (from.at - 0.5f) * g.length; val b = (to.at - 0.5f) * g.length
+                return LinearGradient(w / 2f + g.dx * a, h / 2f + g.dy * a, w / 2f + g.dx * b, h / 2f + g.dy * b, over(from.color), over(to.color), Shader.TileMode.CLAMP)
+            }
+            start = ramp(stops[0], stops[1]); end = ramp(stops[2], stops[3])
+        }
+
+        /** What has to lie on the flat part for the two to have [color]'s opacity. */
+        private fun over(color: Int): Int {
+            val under = (flat ushr 24) / 255f
+            return Contrast.withAlpha(color, (255f * (1f - (1f - (color ushr 24) / 255f) / (1f - under))).roundToInt().coerceIn(0, 255))
+        }
+
+        inline fun draw(p: Paint, alpha: Int, shape: (Paint) -> Unit) {
+            p.shader = null; p.color = flat; p.alpha = (flat ushr 24) * alpha / 255; shape(p)
+            p.color = Contrast.OPAQUE_BLACK; p.alpha = alpha
+            p.shader = start; shape(p)
+            p.shader = end; shape(p)
+        }
     }
 
     // ------------------------------------------------------------------ B1: the pane
@@ -71,18 +97,18 @@ internal object CoolPainters {
         private var w = -1f
         private var h = -1f
         private var r = -1f
-        private var shader: Shader? = null
+        private val pane = PaneFill(look.fill)
         private val shape = Path()
         private var fringe1 = Path()
         private var fringe2 = Path()
         private var band: Band? = null
         /** The bent band's own: while the bulge grows, [draw] and [ribbon] take turns within a frame. */
-        private var bentShader: Shader? = null
+        private val bentPane = PaneFill(look.fill)
         private var bentW = -1f
         private var bentH = -1f
 
         private fun size(width: Float, height: Float, rad: Float) {
-            if (width != w || height != h) shader = cssGradient(115f, width, height, look.fill)
+            if (width != w || height != h) pane.size(width, height)
             if (width == w && height == h && rad == r) return
             w = width; h = height; r = rad
             roundPath(shape, 0f, 0f, w, h, r)
@@ -91,7 +117,6 @@ internal object CoolPainters {
         }
 
         private fun paints(alpha: Int) {
-            fill.color = Contrast.OPAQUE_BLACK; fill.alpha = alpha; fill.shader = shader
             edge.tone(look.edge, alpha)
         }
 
@@ -100,7 +125,7 @@ internal object CoolPainters {
             paints(alpha)
             c.save()
             c.translate(rect.left, rect.top)
-            c.drawRoundRect(0f, 0f, w, h, r, r, fill)
+            pane.draw(fill, alpha) { c.drawRoundRect(0f, 0f, w, h, r, r, it) }
             sliver.tone(look.fringe1, alpha); c.drawPath(fringe1, sliver)
             sliver.tone(look.fringe2, alpha); c.drawPath(fringe2, sliver)
             c.drawRoundRect(d / 2f, d / 2f, w - d / 2f, h - d / 2f, r - d / 2f, r - d / 2f, edge)
@@ -112,12 +137,11 @@ internal object CoolPainters {
             if (!b.set(path, width / 2f)) return
             val height = b.bottom - b.top
             val ox = b.left(b.top); val oy = b.top
-            if (width != bentW || height != bentH) { bentShader = cssGradient(115f, width, height, look.fill); bentW = width; bentH = height }
+            if (width != bentW || height != bentH) { bentPane.size(width, height); bentW = width; bentH = height }
             paints(alpha)
-            fill.shader = bentShader
             c.save()
             c.translate(ox, oy)
-            b.outline(0f, radius); b.path.offset(-ox, -oy); c.drawPath(b.path, fill)
+            b.outline(0f, radius); b.path.offset(-ox, -oy); bentPane.draw(fill, alpha) { c.drawPath(b.path, it) }
             for (dir in DIRECTIONS) {
                 b.outside(2f * d * dir, 2f * d * dir, -d, radius); b.path.offset(-ox, -oy)
                 sliver.tone(if (dir > 0) look.fringe1 else look.fringe2, alpha); c.drawPath(b.path, sliver)

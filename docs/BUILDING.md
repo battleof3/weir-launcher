@@ -118,6 +118,7 @@ Leave steps or screen time out of a build (permission and feature are then not i
 ```
 N="adb shell am broadcast -a dev.cleanroom.notifier.CMD -n dev.cleanroom.notifier/.CmdReceiver"
 $N --es cmd wallpaper --es kind white         # white, black, red, blue, busy
+$N --es cmd wallpaper --ez file true          # the picture in the helper's files/wallpaper.png (adb exec-in run-as dev.cleanroom.notifier)
 $N --es cmd alarm_set --ei minutes 90         # a next alarm in 90 minutes; alarm_clear removes it
 L="adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER"      # debug builds
 $L --es theme glass                           # daylight, night, pure_black, wallpaper_tint, paper, glass (Frosted glass), clear_glass (Glass), aero, skeuomorphic, hive, cat_cafe, default, test

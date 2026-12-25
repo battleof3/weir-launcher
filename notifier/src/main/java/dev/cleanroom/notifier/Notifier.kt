@@ -60,6 +60,10 @@ object Notifier {
             "wallpaper" -> {
                 // Task 008 C: --es kind white|black|red|blue|busy, the themes' test wallpapers.
                 e.getString("kind")?.let { TestWallpapers.set(c, it); return }
+                // Task 016: --ez file true, the picture in this app's files/wallpaper.png (a rendered matching wallpaper).
+                if (e.getBoolean("file", false)) {
+                    java.io.File(c.filesDir, "wallpaper.png").inputStream().use { android.app.WallpaperManager.getInstance(c).setStream(it) }; return
+                }
                 val top = android.graphics.Color.parseColor("#" + (e.getString("color") ?: "1E5BB8").removePrefix("#"))
                 val bottom = android.graphics.Color.parseColor("#" + (e.getString("color2") ?: "0B1A33").removePrefix("#"))
                 val bmp = android.graphics.Bitmap.createBitmap(540, 1200, android.graphics.Bitmap.Config.ARGB_8888)
