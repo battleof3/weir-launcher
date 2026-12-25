@@ -2008,6 +2008,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         topArea.start()
         media.onStart(settingsLoaded && settings.mediaOnHome)
         app.weather.onHomeStarted()
+        app.agenda.recheckPermission() // given in the system's settings meanwhile
         // Not on the start-up path: the listeners are registered once the first frames are out (cold start must not get slower).
         root.removeCallbacks(registerTime); root.postDelayed(registerTime, 350)
         refreshTimes()

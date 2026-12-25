@@ -142,6 +142,7 @@ STEPS = {"strip": strip, "app list": app_list, "launch": launch, "search": searc
     "movement": motion, "companion": companion, "companion 2": companion, "system": system, "lock": lock, **{f"settings: {c}": (lambda c=c: crawl(c)) for c in CATS}}
 if setup == "default":  # T17 with weather off: no Icons screen in this run, and Search's web row and weather stay alone
     for k in ("icons", "chooser", "settings: Appearance", "settings: Clock, weather and agenda"): STEPS.pop(k)
+    AVOID = re.compile(AVOID.pattern + "|icon|arcticons|weather")  # each of these leads to a screen that may ask the network
 if only: STEPS = {k: v for k, v in STEPS.items() if any(k.startswith(o) for o in only)}
 
 def pid(): return sh(f"pidof {P}").strip()
@@ -194,7 +195,7 @@ def main():
     sh("logcat -b all -c"); log = open(logname, "w"); reader = subprocess.Popen(["adb", "-s", serial, "logcat", "-v", "threadtime", "--uid", uid], stdout=log)
     tilt = subprocess.Popen([HERE + "/tilt_sensors.sh", str(int(minutes * 60))], env={**os.environ, "ANDROID_SERIAL": serial}) if setup == "everything" else None
     sh(f"cmd statusbar add-tile {P}/.tile.FlipTileService")
-    B.warm(2); home(); time.sleep(60); first = pss(); was = stored(); begin = time.time(); seen_pid[0] = pid(); rounds = 0
+    B.warm(2); home(); time.sleep(60); first = pss(); was = stored(); begin = time.time(); seen_pid[0] = pid(); rounds = 0; per_round = []
     while not rounds or time.time() - begin < minutes * 60:
         order = list(STEPS); R.shuffle(order); rounds += 1
         for s in order:
@@ -203,12 +204,15 @@ def main():
             try: STEPS[s]()
             except subprocess.TimeoutExpired: note("the device did not answer for a minute")
             check(); done.setdefault(s, []).append(time.time() - t)
+        else:  # after a whole round: the look of the start again, a minute at rest
+            now[0] = "after round"; as_at_start(was); home(); time.sleep(60); per_round.append(pss()); check()
     if tilt: tilt.terminate()
     home(); time.sleep(60); any_look = pss(); now[0] = "end"; check()
     other = as_at_start(was) if setup in LOOK else {}; home(); time.sleep(60); last = pss(); check()
     reader.terminate(); log.close()
     if setup == "catcafe": sh(f"settings put global debug.force_rtl 0; setprop debug.force_rtl 0; am force-stop {P}")
     print(f"{setup}: {(time.time() - begin) / 60:.1f} min, {rounds} rounds, {sum(map(len, done.values()))} steps, seed {seed}; memory {first:.1f} MB at the start, {last:.1f} MB after a minute at rest in the look of the start ({100 * (last / first - 1) if first else 0:+.1f} %); {any_look:.1f} MB in the look it ended in{f'; settings that still differ: {other}' if other else ''}")
+    print("memory after each whole round, same look, a minute at rest:", ", ".join(f"{m:.1f}" for m in per_round), "MB")
     print("steps:", ", ".join(f"{k} {len(v)}x" for k, v in sorted(done.items())))
     if missed: print("rows not found:", ", ".join(f"{a}: {b} {n}x" for (a, b), n in sorted(missed.items())))
     print("found:", len(found)); [print("  ", *f) for f in found]

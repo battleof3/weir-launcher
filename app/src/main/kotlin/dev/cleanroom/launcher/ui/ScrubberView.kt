@@ -194,12 +194,12 @@ class ScrubberView(context: Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val bubblePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     /**
-     * The size of item [i] at [scale]. While letters grow and shrink it goes in steps of half a pixel: the platform cuts and keeps every
+     * The size of item [i] at [scale]. While letters grow and shrink it goes in whole pixels: the platform cuts and keeps every
      * letter anew for each size it is drawn in, and a size of its own for every frame filled 20 MB and more (task 011 B1, T5).
      */
     private fun letterSize(i: Int, scale: Float): Float {
         val rest = restSizePx * (if (items[i] === StripItem.Favourites || items[i] === StripItem.Actions) 0.85f else 1f)
-        return if (scale == 1f) rest else Math.round(rest * scale * 2f) / 2f
+        return if (scale == 1f) rest else Math.round(rest * scale).toFloat()
     }
     private val bubbleText = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = context.dp(32f) }
 

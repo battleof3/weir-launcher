@@ -32,24 +32,21 @@ def part(m): return np.asarray(m.convert("RGB").resize((540, 1200)).crop(FAVS)).
 def recorded(name):
     """A cold start as a recording: the biggest difference of a frame with Home on from the last one, in percent."""
     d = f"{pics}/{name}.d"; shutil.rmtree(d, ignore_errors=True); os.makedirs(d); far = "/data/local/tmp/ft.mp4"
-    sh(f"am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 1; cmd activity force-stop {P}; (screenrecord --time-limit 5 --size 540x1200 --bit-rate 12000000 {far} &) ; sleep 0.8; {S.HOMECMD}; sleep 3; while pidof screenrecord >/dev/null; do sleep 0.2; done")
+    sh(f"am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 1; input motionevent DOWN 540 300; input motionevent CANCEL 540 300; cmd activity force-stop {P}; (screenrecord --time-limit 5 --size 540x1200 --bit-rate 12000000 {far} &) ; sleep 0.8; {S.HOMECMD}; sleep 3; while pidof screenrecord >/dev/null; do sleep 0.2; done")
     subprocess.run(["adb", "-s", serial, "pull", far, d + "/r.mp4"], capture_output=True)
     subprocess.run(["ffmpeg", "-v", "error", "-i", d + "/r.mp4", "-fps_mode", "passthrough", "-frame_pts", "1", d + "/%06d.png"], capture_output=True)
     fs = sorted(glob.glob(d + "/*.png"))
     if len(fs) < 3: shutil.rmtree(d); return None
     ps = [part(Image.open(f)) for f in fs]; end = ps[-1]; diff = [differs(p, end) for p in ps]
-    # The system's own way from settings to Home comes first (its page, a cross-fade); Home is on from the first frame that shows the end's
-    # favorites at all: nearly equal, or, if a fault is there, from the first frame that is no longer settings or a fade of it.
-    first = next((i for i, x in enumerate(diff) if x < 1.5), len(ps) - 1)
-    worst = max(diff[first:]); late = diff[first - 1] if first else 0
-    moving = [i for i in range(1, first) if differs(ps[i], ps[i - 1]) > 0.3]
-    held = first > 1 and len(moving) > 1 and 1.5 <= late < 25  # a picture close to the end but not equal, just before it
-    if worst < 1.5 and not held and end.std() > 6: shutil.rmtree(d); return 0.0
+    # The system slides the settings page down and away over Home: Home is all there from the first frame whose lowest part is the end's.
+    low = [np.asarray(Image.open(f).convert("RGB").resize((540, 1200)).crop((0, 1110, 440, 1190))).astype(int) for f in fs]
+    first = next((i for i, x in enumerate(low) if differs(x, low[-1]) < 1), len(ps) - 1); worst = max(diff[first:])
+    if worst < 1.5 and end.std() > 6: shutil.rmtree(d); return 0.0
     ks = [i for i in range(len(ps)) if i == 0 or differs(ps[i], ps[i - 1]) > 0.3][-9:]
     w = Image.new("RGB", (306 * len(ks), 667), "red")
     for n, i in enumerate(ks): w.paste(Image.open(fs[i]).convert("RGB").resize((300, 667)), (306 * n, 0))
     w.save(f"{pics}/{name}.png"); shutil.rmtree(d)
-    return max(worst, late if held else 0) or 100.0
+    return worst if worst >= 1.5 else 100.0
 
 def screen(): 
     import io
