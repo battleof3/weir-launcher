@@ -51,8 +51,9 @@ class ContrastInPicture(private val app: LauncherApp, private val home: Parallax
             piece("\"${s.take(28)}\" ${sp.toInt()}sp", paint.color, if (large) 3.0 else 4.5,
                 RectF(left, y + paint.ascent(), left + w, y + paint.descent())) { c, _ -> draw(c, plain.apply { color = color or (0xFF shl 24) }, 0f) }
             // The shadow alone: the glyphs are drawn far away and their shadow brought back.
-            val radius = paint.shadowLayerRadius
-            if (radius > 0f) {
+            // (Android 10 and later can be asked for a paint's shadow; the helper runs on the test emulator.)
+            val radius = if (android.os.Build.VERSION.SDK_INT >= 29) paint.shadowLayerRadius else 0f
+            if (android.os.Build.VERSION.SDK_INT >= 29 && radius > 0f) {
                 val only = Paint(paint).apply { setShadowLayer(radius, paint.shadowLayerDx - FAR, paint.shadowLayerDy, paint.shadowLayerColor) }
                 draw(this, only, FAR)
             }
