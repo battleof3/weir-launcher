@@ -37,6 +37,8 @@ class ScrubberView(context: Context) : View(context) {
     }
 
     var listener: Listener? = null
+    /** 017 A: this is Home's strip, whose panel moves with [Fx]; the action picker's doesn't. */
+    var moves = false
 
     /**
      * QA r13/r14 (rightward swipe from x 100-150 on a row opened the app list): a touch on the SECOND edge (not the strip's own
@@ -407,6 +409,11 @@ class ScrubberView(context: Context) : View(context) {
         val reach = StripGeometry.reach(p, p0, cap)
         if (ta > 0f) spreadFor(left)
         platePainter?.let { pp ->
+            // 017 A: the panel alone moves; the letters on it stay.
+            val px = if (moves) Fx.panelX else 0f; val py = if (moves) Fx.panelY else 0f
+            pp.fringe(if (moves) Fx.fringeX else 0f, if (moves) Fx.fringeY else 0f)
+            val shifted = c.save()
+            c.translate(px, py)
             val half = plateHalf
             val a = (vis * (if (plateFollows) 1f - ta else 1f) * 255).toInt()
             if (a > 2) {
@@ -431,6 +438,7 @@ class ScrubberView(context: Context) : View(context) {
                 }
                 pp.ribbon(c, ribbon, 2f * half, (255 * vis * ta).toInt())
             }
+            c.restoreToCount(shifted)
         }
         if (items.size > 2) dev.cleanroom.launcher.Perf.once("stripDrawn")
         if (ta > 0f) dev.cleanroom.launcher.Perf.once("bulgeDrawn")

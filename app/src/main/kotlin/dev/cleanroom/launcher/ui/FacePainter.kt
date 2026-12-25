@@ -11,6 +11,7 @@ import android.util.LruCache
 import android.view.ViewGroup
 import android.widget.ImageView
 import dev.cleanroom.launcher.data.IconFace
+import dev.cleanroom.launcher.theme.CoolPainters
 import dev.cleanroom.launcher.theme.IconPlate
 import dev.cleanroom.launcher.theme.NoteLook
 import dev.cleanroom.launcher.theme.PlateKind
@@ -37,6 +38,46 @@ object FacePainter {
     }
 
     /** A3: the side of the plate (or of a full-color icon beside plates) where an icon of [icon] pixels was, at most [max]. */
+    /** 017 A: plates drawn apart, one picture per look and size. */
+    private val plates = LruCache<String, Bitmap>(48)
+    private fun plate(p: IconPlate, size: Int, pad: Int): Bitmap {
+        val k = "${p.artKey}/$size"
+        return plates.get(k) ?: Bitmap.createBitmap(size + 2 * pad, size + 2 * pad, Bitmap.Config.ARGB_8888).also {
+            val c = Canvas(it)
+            c.translate(pad.toFloat(), pad.toFloat())
+            // The lens ring's fringes are left out: they are drawn by themselves, where they can move further.
+            PlatePainter.draw(c, if (p.kind == PlateKind.LENS) p.copy(fringe1 = 0, fringe2 = 0) else p, size.toFloat())
+            plates.put(k, it)
+        }
+    }
+
+    /**
+     * The plate under [f]'s picture, whose square is [rect] on screen. [moves]: a row of Home or the app list, where plates and
+     * fringes are moved by [Fx].
+     */
+    private fun under(c: Canvas, f: IconFace, alpha: Int, moves: Boolean) {
+        val p = f.under
+        val w = f.bmp.width
+        val m = PlatePainter.margin(p)
+        val size = if (f.bmp.height == w) w else Math.round(w / (1f + 2f * m))
+        val pad = Math.round(size * m)
+        val bmp = plate(p, size, pad)
+        val scale = rect.width() / size
+        val dx = if (moves) Fx.plateX else 0f; val dy = if (moves) Fx.plateY else 0f
+        paint.alpha = alpha
+        under.set(rect.left - pad * scale + dx, rect.top - pad * scale + dy, rect.right + pad * scale + dx, rect.bottom + pad * scale + dy)
+        c.drawBitmap(bmp, null, under, paint)
+        if (p.kind == PlateKind.LENS) {
+            val s = c.save()
+            c.translate(rect.left + dx, rect.top + dy)
+            CoolPainters.lensFringes(c, p.copy(fringe1 = fade(p.fringe1, alpha), fringe2 = fade(p.fringe2, alpha)), rect.width(),
+                if (moves) Fx.fringeX else 0f, if (moves) Fx.fringeY else 0f)
+            c.restoreToCount(s)
+        }
+    }
+    private val under = RectF()
+    private fun fade(color: Int, alpha: Int) = if (alpha >= 255) color else dev.cleanroom.launcher.theme.Contrast.withAlpha(color, (color ushr 24) * alpha / 255)
+
     fun side(p: IconPlate, icon: Float, max: Float): Float = if (p.kind == PlateKind.NONE) icon else min(icon * Plates.GROW, max)
 
     /**
@@ -50,11 +91,12 @@ object FacePainter {
      * Draws [f] centered at [cx], [cy], where an icon [icon] pixels wide belongs. [place] and [id]: the entry's place and identity,
      * for the tilt and the color of a note.
      */
-    fun draw(c: Canvas, f: IconFace, cx: Float, cy: Float, icon: Float, max: Float, place: Int, id: String, alpha: Int) {
+    fun draw(c: Canvas, f: IconFace, cx: Float, cy: Float, icon: Float, max: Float, place: Int, id: String, alpha: Int, moves: Boolean = false) {
         val w = side(f.plate, icon, max)
         rect.set(cx - w / 2f, cy - w / 2f, cx + w / 2f, cy + w / 2f)
         val look = f.plate.note
         if (look == null) {
+            if (f.plate.apart && f.plate.kind != PlateKind.NONE) under(c, f, alpha, moves)
             paint.alpha = alpha
             if (f.bmp.height == f.bmp.width) { c.drawBitmap(f.bmp, null, rect, paint); return }
             // 016 C1: a plate with room around it for what reaches beyond its square (PackIconSource.compose).
@@ -69,8 +111,13 @@ object FacePainter {
         val r = w * TAKE / 2f
         // A paused app's note fades as one with its icon.
         val s = if (alpha < 255) c.saveLayerAlpha(cx - r, cy - r, cx + r, cy + r, alpha) else c.save()
+        val dx = if (moves) Fx.plateX else 0f; val dy = if (moves) Fx.plateY else 0f
+        c.translate(dx, dy) // a note is a plate: it moves along the screen's axes, what is written on it stays (017 A2)
         c.rotate(Plates.tilt(place), cx, cy)
         c.drawBitmap(n, cx - n.width / 2f, cy - n.height / 2f, paint)
+        c.rotate(-Plates.tilt(place), cx, cy)
+        c.translate(-dx, -dy)
+        c.rotate(Plates.tilt(place), cx, cy)
         c.drawBitmap(f.bmp, null, rect, paint)
         if (f.badge != null) { c.rotate(-Plates.tilt(place), cx, cy); c.drawBitmap(f.badge, null, rect, paint) }
         c.restoreToCount(s)

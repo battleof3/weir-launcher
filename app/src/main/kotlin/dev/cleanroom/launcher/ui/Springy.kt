@@ -181,6 +181,8 @@ class Stretch(
         release(dir * abs(velocity) / density)
     }
 
+    /** Debug builds (017 E): the content held [px] from its end. */
+    fun debugHold(px: Float) { loop?.stop(); set(px) }
     /** The list closes under the finger: it fades from where it is (B1). */
     fun hold() { held = true; loop?.stop() }
     /** At rest at once (the list is shown again, or the setting was switched off). */
@@ -202,6 +204,7 @@ private class FlingEdge(context: Context, private val arrive: (Int) -> Unit) : E
 /** A RecyclerView with springy ends; with the setting off it is a plain one. */
 open class SpringyRecyclerView(context: Context) : RecyclerView(context) {
     val stretch = Stretch(this, { super.dispatchTouchEvent(it) }, { invalidate() }, shiftTouches = true)
+    fun debugHold(px: Float) = stretch.debugHold(px)
     private var platformMode = -1
     private var replaced = false
     private val plain = EdgeEffectFactory()

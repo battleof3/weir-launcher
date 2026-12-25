@@ -29,6 +29,7 @@ internal object CoolPainters {
     fun gloss(c: Context, l: GlossLook): PanelPainter = GlossPainter(l, ThemeKit.dp(c, 1f))
 
     private const val CLEAR = 0x00FFFFFF
+    private const val HALF_SQRT2 = 0.70710678f
     private const val WHITE = 0xFFFFFFFF.toInt()
     /** A Gaussian of standard deviation [sigma] px as BlurMaskFilter and setShadowLayer take it: a radius. */
     private fun blurRadius(sigma: Float) = ((sigma - 0.5f) / 0.57735f).coerceAtLeast(0.01f)
@@ -45,10 +46,12 @@ internal object CoolPainters {
     }
 
     /** A3: the fringe of the rounded rectangle: a copy 1 unit smaller, moved 2 units by [dir], only outside the shape. */
-    private fun fringe(shape: Path, left: Float, top: Float, right: Float, bottom: Float, radius: Float, d: Float, dir: Int): Path {
-        val move = 2f * d * dir
+    private fun fringe(shape: Path, left: Float, top: Float, right: Float, bottom: Float, radius: Float, d: Float, dir: Int,
+                       more: Float = 0f, down: Float = 0f): Path {
+        val move = (2f + more) * d * dir
+        val drop = (2f + down) * d * dir
         val p = Path()
-        roundPath(p, left + d + move, top + d + move, right - d + move, bottom - d + move, radius - d)
+        roundPath(p, left + d + move, top + d + drop, right - d + move, bottom - d + drop, radius - d)
         p.op(shape, Path.Op.DIFFERENCE)
         return p
     }
@@ -102,6 +105,13 @@ internal object CoolPainters {
         private var fringe1 = Path()
         private var fringe2 = Path()
         private var band: Band? = null
+        /** 017 A4: the further move of the two copies, and the one the paths were made with. */
+        private var moreX = 0f
+        private var moreY = 0f
+        private var madeX = 0f
+        private var madeY = 0f
+
+        override fun fringe(x: Float, y: Float) { moreX = x; moreY = y }
         /** The bent band's own: while the bulge grows, [draw] and [ribbon] take turns within a frame. */
         private val bentPane = PaneFill(look.fill)
         private var bentW = -1f
@@ -109,11 +119,12 @@ internal object CoolPainters {
 
         private fun size(width: Float, height: Float, rad: Float) {
             if (width != w || height != h) pane.size(width, height)
-            if (width == w && height == h && rad == r) return
+            if (width == w && height == h && rad == r && moreX == madeX && moreY == madeY) return
+            madeX = moreX; madeY = moreY
             w = width; h = height; r = rad
             roundPath(shape, 0f, 0f, w, h, r)
-            fringe1 = fringe(shape, 0f, 0f, w, h, r, d, 1)
-            fringe2 = fringe(shape, 0f, 0f, w, h, r, d, -1)
+            fringe1 = fringe(shape, 0f, 0f, w, h, r, d, 1, moreX, moreY)
+            fringe2 = fringe(shape, 0f, 0f, w, h, r, d, -1, moreX, moreY)
         }
 
         private fun paints(alpha: Int) {
@@ -143,7 +154,7 @@ internal object CoolPainters {
             c.translate(ox, oy)
             b.outline(0f, radius); b.path.offset(-ox, -oy); bentPane.draw(fill, alpha) { c.drawPath(b.path, it) }
             for (dir in DIRECTIONS) {
-                b.outside(2f * d * dir, 2f * d * dir, -d, radius); b.path.offset(-ox, -oy)
+                b.outside((2f + moreX) * d * dir, (2f + moreY) * d * dir, -d, radius); b.path.offset(-ox, -oy)
                 sliver.tone(if (dir > 0) look.fringe1 else look.fringe2, alpha); c.drawPath(b.path, sliver)
             }
             b.outline(d / 2f, radius); b.path.offset(-ox, -oy); c.drawPath(b.path, edge)
@@ -460,8 +471,13 @@ internal object CoolPainters {
         private var pane: PanePainter? = null
         private var unit = 0f
         private val rect = RectF()
+        private var moreX = 0f
+        private var moreY = 0f
+        // The pane is turned by 45 degrees: a move along the screen's axes is turned back into the pane's own.
+        override fun fringe(x: Float, y: Float) { moreX = (x + y) * HALF_SQRT2; moreY = (y - x) * HALF_SQRT2 }
         override fun draw(c: Canvas, cx: Float, cy: Float, d: Float) {
             if (d != unit) { unit = d; pane = PanePainter(l.pane, d); val h = l.sideDp * d / 2f; rect.set(-h, -h, h, h) }
+            pane!!.fringe(moreX, moreY)
             c.save()
             c.translate(cx, cy)
             c.rotate(45f)
@@ -585,14 +601,22 @@ internal object CoolPainters {
         val paint = fill()
         if (p.under > 0) { paint.color = Contrast.withAlpha(0, p.under); c.drawPath(shape, paint) }
         paint.color = p.fillA; c.drawPath(shape, paint)
-        for ((dir, color) in listOf(1 to p.fringe1, -1 to p.fringe2)) {
-            val copy = PlatePainter.path(p.shape, m + 2f * u * dir, m + 2f * u * dir, size - 2f * u)
-            copy.op(shape, Path.Op.DIFFERENCE)
-            paint.color = color; c.drawPath(copy, paint)
-        }
+        lensFringes(c, p, size)
         val width = p.edgeUnits * u
         val ring = line(width).apply { color = p.edge }
         c.drawPath(PlatePainter.path(p.shape, m, m, size - width), ring)
+    }
+
+    /** The lens ring's two fringes of a plate [size] wide at the origin, each copy moved [moreX], [moreY] plate units further. */
+    fun lensFringes(c: Canvas, p: IconPlate, size: Float, moreX: Float = 0f, moreY: Float = 0f) {
+        val u = size / 36f; val m = size / 2f
+        val shape = PlatePainter.path(p.shape, m, m, size)
+        val paint = fill()
+        for (dir in DIRECTIONS) {
+            val copy = PlatePainter.path(p.shape, m + (2f + moreX) * u * dir, m + (2f + moreY) * u * dir, size - 2f * u)
+            copy.op(shape, Path.Op.DIFFERENCE)
+            paint.color = if (dir > 0) p.fringe1 else p.fringe2; c.drawPath(copy, paint)
+        }
     }
 
     /** C1: the orb in the plate's two colors ([IconPlate.fillA] light, [IconPlate.fillB] deep), as [PlateTones.orb] describes it. */

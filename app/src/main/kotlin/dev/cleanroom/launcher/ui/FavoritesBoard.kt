@@ -87,6 +87,9 @@ class FavoritesBoard(private val look: LeatherLook, private val density: Float, 
     fun draw(c: Canvas, list: RowRecyclerView) {
         measure(list)
         if (panel.isEmpty) return
+        // 017 A: the leather, its stitching and grooves move together; the rows' places don't.
+        val moved = c.save()
+        c.translate(Fx.panelX, Fx.panelY)
         painter.draw(c, panel)
         val count = list.adapter?.itemCount ?: 0
         val from = panel.left + pad + GROOVE_SHORT * density; val to = panel.right - pad - GROOVE_SHORT * density
@@ -98,6 +101,7 @@ class FavoritesBoard(private val look: LeatherLook, private val density: Float, 
             val y = v.y + v.height
             if (y > panel.top + cut && y < panel.bottom - cut) painter.groove(c, from, to, y)
         }
+        c.restoreToCount(moved)
     }
 
     /** Cuts the rows at the stitch line while they scroll. */

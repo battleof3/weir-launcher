@@ -29,5 +29,14 @@
                 <action android:name="dev.cleanroom.launcher.DEBUG_TOUCH" />
             </intent-filter>
         </receiver>
+        <!-- Task 017 E: held values, the list of shifts, contrast in the picture, scripted tilt, frames (tools/parallax.sh). -->
+        <receiver
+            android:name=".motion.ParallaxDebugReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="dev.cleanroom.launcher.DEBUG_PARALLAX" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

@@ -347,7 +347,12 @@ class IconPackManager(private val app: LauncherApp, private val scope: Coroutine
         val s = settings.current
         val plain = packState?.pkg != s.pack && pickSet.picks.isEmpty()
         val full = previewStyle()
-        val style = if (plain) IconStyle.SYSTEM.copy(plate = full.plate, barePlate = full.barePlate) else full.copy(picked = pickSet)
+        var style = if (plain) IconStyle.SYSTEM.copy(plate = full.plate, barePlate = full.barePlate) else full.copy(picked = pickSet)
+        // Task 017 A: while parallax is on for the theme, a plate is drawn apart from what lies on it, so it can move by itself.
+        val k = style.plate.kind
+        val st = app.settings.current()
+        if (k != PlateKind.NONE && k != PlateKind.NOTE && (st.parallaxTilt || app.themes.shown(st).spec.modeKey in st.parallaxThemes))
+            style = style.copy(plate = style.plate.copy(apart = true))
         val prev = _style.value
         if (prev != null && prev.fullKey == style.fullKey && prev.plate == style.plate && prev.barePlate == style.barePlate) return
         source.style = style

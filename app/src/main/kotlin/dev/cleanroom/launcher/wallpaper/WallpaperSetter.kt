@@ -24,8 +24,8 @@ enum class WallpaperTarget(val flags: Int) {
 }
 
 /**
- * Task 012 A2, A4: renders a wallpaper at the screen's size and hands it to the platform. Only ever on the user's confirmation;
- * nothing remembers which one was set. Runs in the app's scope, so leaving or rebuilding the screen does not stop it.
+ * Task 012 A2, A4: renders a wallpaper at the screen's size and hands it to the platform. Only ever on the user's confirmation.
+ * Which one went behind Home is stored (017 A3). Runs in the app's scope, so leaving or rebuilding the screen does not stop it.
  */
 object WallpaperSetter {
     enum class Status { IDLE, WORKING, DONE, FAILED }
@@ -74,7 +74,10 @@ object WallpaperSetter {
         val bitmap = WallpaperRenderer.render(wallpaper, size.x, size.y)
         try {
             // The crop hint covers the whole image; no size is ever suggested to the platform (A2).
-            WallpaperManager.getInstance(c).setBitmap(bitmap, Rect(0, 0, size.x, size.y), true, target.flags) != 0
+            val id = WallpaperManager.getInstance(c).setBitmap(bitmap, Rect(0, 0, size.x, size.y), true, target.flags)
+            // 017 A3: what now lies behind Home, so it can be drawn by the launcher while parallax is on.
+            if (id != 0 && target.flags and WallpaperManager.FLAG_SYSTEM != 0) dev.cleanroom.launcher.motion.WallpaperOwn.save(c, wallpaper, id, size)
+            id != 0
         } finally { bitmap.recycle() }
     } catch (e: Throwable) { // also running out of memory: a message, not a crash
         Log.w("Wallpaper", "not set", e)

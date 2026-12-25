@@ -286,6 +286,7 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
         }
 
         override fun onDraw(c: Canvas) {
+            shape?.fringe(dev.cleanroom.launcher.ui.Fx.fringeX, dev.cleanroom.launcher.ui.Fx.fringeY) // 017 A2: in Glass only its fringes move
             val r = width / 2f
             if (shape != null) shape!!.draw(c, r, r, context.dp(1f))
             else if (rounded) {

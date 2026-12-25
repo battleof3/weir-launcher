@@ -82,11 +82,45 @@ object SettingsPages {
                 keywords = listOf("text", "icons", "large", "small")) { i -> ctx.store.update { it.copy(sizeStep = i) } }
         }
         dev.cleanroom.launcher.icons.IconSettingsRows.appearance(this, ctx) // task 010: Icons, Icon color, uncovered apps, updates
+        section("movement", ctx.str(R.string.sec_movement)) { movement(ctx) }
     }) { ctx ->
         val s = ctx.settings
         val base = ctx.str(R.string.sum_appearance, ctx.str((ctx.activity.application as dev.cleanroom.launcher.LauncherApp).themes.shown(s).spec.nameRes), ctx.str(sizeLabel(s.sizeStep)))
         // Answer 011 §8: the chosen icon pack after the theme and size; nothing with System icons.
         dev.cleanroom.launcher.icons.IconSettingsRows.packInUse(ctx)?.let { ctx.str(R.string.sum_appearance_pack, base, it) } ?: base
+    }
+
+    /** A note with the line that says why nothing moves while the system's animations are off. */
+    private fun withStill(ctx: SettingsContext, note: String) =
+        if (dev.cleanroom.launcher.ui.Motion.enabled(ctx.activity)) note else "$note ${ctx.str(R.string.setting_still_no_animations)}"
+
+    /** Task 017 A5, C1: the three parallax rows, disabled with the reason where nothing could move. */
+    private fun SectionBuilder.movement(ctx: SettingsContext) {
+        val s = ctx.settings
+        val app = ctx.activity.application as LauncherApp
+        val spec = app.themes.shown(s).spec
+        val could = dev.cleanroom.launcher.motion.Movable.any(ctx.activity, dev.cleanroom.launcher.theme.ThemeManager.current, app.icons.plate.kind)
+        val scrollNote = when {
+            !could -> ctx.str(R.string.setting_parallax_nothing)
+            dev.cleanroom.launcher.motion.WallpaperOwn.stored(ctx.activity) == null ->
+                "${ctx.str(R.string.setting_parallax_scroll_note)} ${ctx.str(R.string.setting_parallax_old_wallpaper)}"
+            else -> ctx.str(R.string.setting_parallax_scroll_note)
+        }
+        toggle("parallax_scroll", ctx.str(R.string.setting_parallax_scroll), withStill(ctx, scrollNote), spec.modeKey in s.parallaxThemes,
+            enabled = could, keywords = listOf("depth", "layers", "motion", "move")) { on ->
+            ctx.store.update { it.copy(parallaxThemes = if (on) it.parallaxThemes + spec.modeKey else it.parallaxThemes - spec.modeKey) }; true
+        }
+        val sensor = dev.cleanroom.launcher.motion.TiltSensor.sensor(ctx.activity) != null
+        val tiltNote = ctx.str(if (!sensor) R.string.setting_parallax_no_sensor else if (!could) R.string.setting_parallax_nothing else R.string.setting_parallax_tilt_note)
+        toggle("parallax_tilt", ctx.str(R.string.setting_parallax_tilt), withStill(ctx, tiltNote), s.parallaxTilt, enabled = sensor && could,
+            keywords = listOf("depth", "layers", "motion", "gyroscope", "sensor")) { on -> ctx.store.update { it.copy(parallaxTilt = on) }; true }
+        val strengthNote = if (!sensor) ctx.str(R.string.setting_parallax_no_sensor) else if (!could) ctx.str(R.string.setting_parallax_nothing)
+            else if (!s.parallaxTilt) ctx.str(R.string.setting_tilt_strength_off) else null
+        choice("tilt_strength", ctx.str(R.string.setting_tilt_strength), strengthNote,
+            listOf(ctx.str(R.string.setting_tilt_subtle), ctx.str(R.string.setting_tilt_full)), if (s.tiltFull) 1 else 0,
+            enabled = sensor && could && s.parallaxTilt, keywords = listOf("parallax", "depth", "motion")) { i ->
+            ctx.store.update { it.copy(tiltFull = i == 1) }
+        }
     }
 
     // == CATEGORY HOME ==
@@ -154,6 +188,10 @@ object SettingsPages {
             }
             toggle("applist_swipes", ctx.str(R.string.setting_applist_swipes), ctx.str(R.string.setting_applist_swipes_note), s.appListSwipes
                 ) { on -> ctx.store.update { it.copy(appListSwipes = on) }; true }
+            toggle("springy_ends", ctx.str(R.string.setting_springy), withStill(ctx, ctx.str(R.string.setting_springy_note)), s.springyEnds,
+                keywords = listOf("bounce", "overscroll", "stretch", "spring", "scroll", "parallax")) { on ->
+                ctx.store.update { it.copy(springyEnds = on) }; true
+            }
         }
         section("strip", ctx.str(R.string.sec_strip)) {
             choice("strip", ctx.str(R.string.setting_strip), null, listOf(ctx.str(R.string.setting_strip_shown), ctx.str(R.string.setting_strip_hidden)),
