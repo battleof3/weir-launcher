@@ -600,6 +600,25 @@ Changed:
 ### Plates
 - **Room for shadows and fringes:** what reaches beyond a plate's square (the lens ring's fringes, the orb's and the tile's shadow) is part of the icon's picture, which then is a little larger than the icon; the icon and the row keep their places.
 
+## Task 017: parallax and springy list ends
+
+### Springy ends
+- **A pull starts** at the platform's touch slop; the distance counts from where the finger went down. Favorites never stretch at the top, and at the bottom only while a swipe up there has no use of its own (B1).
+- **A tap while a list springs back** opens the row drawn under the finger. Only within about 30 ms of a fast flick's end does the platform still take a touch as stopping the fling.
+- **Pulling down at the top of search results closes search,** with springy ends on or off. 04 §9 asked for this and it had not been built.
+- **ScrollViews** move their one child, lists are drawn shifted; layout never changes. With the setting off the platform's own edge effect is put back.
+
+### Layers
+- **The art layer** draws each run of wallpaper layers that moves together as one cropped picture: soft layers at a quarter or an eighth of the size, layers in one color as coverage only. That keeps a frame to moving pictures and memory at 26 MB or less more. At rest it is within 3 of 255 levels of the renderer's own picture.
+- **It appears 500 ms after Home's first frame,** and the sensor isn't asked before that either, for cold start.
+- **It is checked again** after a change of configuration and once a set wallpaper's id is stored: the platform's "wallpaper changed" can come before the id.
+- **Default with another theme's matching wallpaper:** its art moves; the amounts come from the wallpaper's theme.
+- **Glass's pane:** at rest the renderer's own fringes, moved they are drawn as shapes, because the edges differ by up to 31 of 255.
+- **Plates** are drawn apart from the icons only while a parallax switch is on. Their shift is kept within 2 units, and Cat café's eared plate doesn't move: icon lines fell to 1.0 to 2.5:1 where a plate's edge came near them (T24).
+- **Strip panel and row panels** move only as far as they still enclose the letters, text and icons. Linen moves by whole pixels, never by a multiple of its thread spacing.
+- **Tilt** is smoothed critically damped, 18 a second while following and 12 on the way back.
+- **Frame-time limits missed (T19, T20):** any full-screen layer costs more than the limits allow with the emulator's software graphics; an opaque base alone added about 16 ms. Drawing without filtering gained 8 of 40 ms and looks worse. Nothing was simplified further; a real phone has to decide (T20a). Both switches are off by default.
+
 ## QA round 25
 - **A lower navigation bar counts only once it has stayed for 0.5 s:** when its dark mode changes, the system builds a 3-button bar anew and reports a lower one for a moment, which moved Home by 70 px and back.
 - **The media card is drawn only above the rows** while they make room for it, so it opens like a drawer and never crosses one.

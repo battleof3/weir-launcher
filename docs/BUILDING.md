@@ -207,6 +207,23 @@ $C --es op up                                              # or cancel; state on
 adb logcat -s WeirStrip                                    # d, P, the cap, reach, the indicator's and finger's places
 ```
 
+### A finger, parallax and tilt (tasks 017 and 018, debug builds only)
+
+```
+tools/touch.sh --es op down --es at 200,600          # a finger that can be held and moved; places in dp
+tools/touch.sh --es op move --es by 0,-192 --ef speed 400 ; tools/touch.sh --es op up
+tools/parallax.sh --es op set --ez scroll true --ez tilt true --ez full true --ez springy true    # the settings; scroll for the chosen theme
+tools/parallax.sh --es op hold --ef p 0.5 --ef s 48 --es end top --ef r 1 --ef q 0 ; tools/parallax.sh --es op release
+tools/parallax.sh --es op list | frames [--ez reset true] | wallpaper
+WAIT=6 tools/parallax.sh --es op matching --es id clear_glass-beam-dark     # sets a matching wallpaper as the wallpaper screen does
+tools/parallax.sh --es op tilt --es mode sine|fixed|off                     # scripted tilt
+tools/parallax.sh --es op contrast --ef p 1 --ef s 0 --ef r 0 --ef q 0      # contrast of every named text and icon in the picture
+tools/tilt_sensors.sh 60                                                    # moves the emulator's accelerometer for 60 s
+adb logcat -s WeirTilt WeirSpring                                           # sensor registered or not and why; the spring frame by frame
+```
+
+`tools/look.sh`, `touch.sh` and `parallax.sh` clear the log before each command.
+
 ### Network traffic observation (task 005 B4)
 
 `tools/net-traffic.sh` counts every packet the launcher's UID sends (iptables/ip6tables owner rules, needs `adb root`) and
