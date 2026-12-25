@@ -335,6 +335,70 @@ class HomeActivity : ComponentActivity(), SearchHost {
         parallax.configure(settings, app.themes.shown(settings).spec.modeKey, ThemeManager.current, app.icons.plate.kind)
     }
     private fun parallaxList() = parallax.onList(listShown, mode == Mode.SEARCH)
+    /** Task 018: the strip companion, built only while one is chosen, and after Home's first frames. */
+    private var companion: dev.cleanroom.launcher.companion.CompanionController? = null
+    private val makeCompanion = Runnable { createCompanion() }
+    private fun syncCompanion() {
+        if (settings.companion.isEmpty()) {
+            root.removeCallbacks(makeCompanion)
+            companion?.remove(forget = true); companion = null
+            root.claim = null; root.claimed = null
+        } else companion?.configure() ?: run {
+            if (revealedOnce) { root.removeCallbacks(makeCompanion); root.postDelayed(makeCompanion, COMPANION_DELAY_MS) }
+        }
+    }
+    private fun createCompanion() {
+        if (companion != null || settings.companion.isEmpty() || isDestroyed) return
+        companion = dev.cleanroom.launcher.companion.CompanionController(companionHost, root, scrubber, homeFront).also { c ->
+            root.claim = c::claim; root.claimed = c::claimed
+        }
+    }
+    private val companionHost = object : dev.cleanroom.launcher.companion.CompanionController.Host {
+        override val context get() = this@HomeActivity
+        override val settings get() = this@HomeActivity.settings
+        override val theme get() = appliedTheme
+        override fun surface() = ready && revealed && mode != Mode.SEARCH && !reorderShown && scrubber.visibility == View.VISIBLE
+        override fun listShown() = listShown
+        override val insetLeft get() = bars.left
+        override val insetTop get() = bars.top
+        override val insetRight get() = bars.right
+        override val insetBottom get() = bars.bottom
+        override fun buttonRect(out: android.graphics.RectF): Boolean {
+            val b = dot.button
+            if (!this@HomeActivity.settings.dotShown || b.width == 0) return false
+            out.set(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat())
+            return true
+        }
+        override fun topAreaBottom(x0: Float, x1: Float): Float {
+            if (listShown || topArea.visibility != View.VISIBLE || topArea.height == 0) return 0f
+            val from = topArea.left + topArea.paddingLeft; val to = topArea.right - topArea.paddingRight
+            return if (from < x1 && to > x0) topArea.bottom + topArea.translationY else 0f
+        }
+        override fun stripColumn(left: Boolean) = sideReserve(left).toFloat()
+        override fun emptySpot(x: Float, y: Float): Boolean {
+            if (!surface() || notifPanel.isOpen || agendaSheet.isOpen || dot.overlayOpen || choosingIcon || dot.hits(x, y) || scrubber.hits(x, y)) return false
+            if (snack.visibility == View.VISIBLE && takes(snack, x - snack.left - snack.translationX, y - snack.top - snack.translationY)) return false
+            val layer: ViewGroup = if (listShown) listLayer else homeLayer
+            for (i in 0 until layer.childCount) {
+                val v = layer.getChildAt(i)
+                if (takes(v, x - v.left - v.translationX, y - v.top - v.translationY)) return false
+            }
+            return true
+        }
+        override fun updateFront() = this@HomeActivity.updateFront()
+    }
+
+    /** Whether [v], or something in it, reacts to a tap or a long press at (x, y) in its own coordinates (task 018 B1). */
+    private fun takes(v: View, x: Float, y: Float): Boolean {
+        if (v.visibility != View.VISIBLE || v.alpha == 0f || x < 0 || y < 0 || x >= v.width || y >= v.height) return false
+        if (v.isClickable || v.isLongClickable) return true
+        if (v is ViewGroup) for (i in 0 until v.childCount) {
+            val c = v.getChildAt(i)
+            if (takes(c, x + v.scrollX - c.left - c.translationX, y + v.scrollY - c.top - c.translationY)) return true
+        }
+        return false
+    }
+
     private lateinit var searchCtl: SearchController
     private var permCallback: ((Boolean) -> Unit)? = null
     private val permRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { permCallback?.invoke(it) }
@@ -415,7 +479,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             applyInsets()
             WindowInsetsCompat.CONSUMED
         }
-        root.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, orr, ob -> if (b - t != ob - ot || r - l != orr - ol) layoutFavs() }
+        root.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, orr, ob -> if (b - t != ob - ot || r - l != orr - ol) { layoutFavs(); root.post { companion?.refresh() } } }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = onBack()
@@ -521,6 +585,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         dev.cleanroom.launcher.ui.OptionsSheet.applyTheme(t)
         dev.cleanroom.launcher.ui.HomeDialogs.applyTheme(t)
         configureParallax()
+        companion?.configure()
     }
 
     /**
@@ -856,6 +921,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         refreshDot()
         updateHint()
         warmList()
+        companion?.refresh() ?: run { if (revealedOnce && settings.companion.isNotEmpty()) syncCompanion() }
     }
 
     private var homeA11yVisible = false
@@ -1074,6 +1140,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         refreshListModel(snapshot = true)
         checkReady()
         configureParallax()
+        syncCompanion()
     }
 
     /**
@@ -1227,6 +1294,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         scrubber.reserveLeft = dotLeft
         scrubber.exclusionReserve = if (stripSharesDotEdge) dot.exclusionHeight else 0
         layoutFavs(animate)
+        if (companion != null) root.post { companion?.refresh() }
     }
 
     /** Task 016 B3: Skeuomorphic's leather panel behind the favorites. */
@@ -1540,6 +1608,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         scrubber.restVisible = true
         refreshDot()
         listLayer.animate().cancel(); homeLayer.animate().cancel()
+        companion?.refresh()
         listLayer.visibility = View.VISIBLE
         updateLoadingState()
         if (animate) {
@@ -1582,6 +1651,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         scrubber.restVisible = settings.stripShownOnHome
         scrubber.highlightIndex = 0
         refreshDot()
+        companion?.refresh()
         listLayer.animate().cancel(); homeLayer.animate().cancel()
         if (animate) {
             homeLayer.animate().alpha(1f).setDuration(150).start()
@@ -2000,6 +2070,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     override fun onDestroy() {
         app.onDotPackageTouched = null
         parallax.destroy()
+        companion?.remove(); companion = null
         super.onDestroy()
     }
 
@@ -2321,6 +2392,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // Task 012 H: while the status bar is hidden, a touch that starts where it would be stays the system's (it brings the bar back), as when the bar is shown.
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) edgeTouch = statusHidden && ev.y < statusHeight()
         if (edgeTouch) return true
+        companion?.anyTouch(ev)
         return super.dispatchTouchEvent(ev)
     }
 
@@ -2343,6 +2415,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         const val ICON_GRACE_MS = 2500L
         /** A lower navigation bar counts once it has stayed this long. */
         const val LOWER_BAR_MS = 500L
+        /** Task 018 B6: the companion is built this long after Home is revealed. */
+        const val COMPANION_DELAY_MS = 180L
         /** Answer 007 §3: the brief fade-in of the strip (and the hint) when the app list becomes known after a fresh install. */
         const val STRIP_FADE_MS = 220L
         /** Answer 007 §1: the low placement's bottom edge as a fraction of the full screen height. */

@@ -40,6 +40,70 @@ class ScrubberView(context: Context) : View(context) {
     /** 017 A: this is Home's strip, whose panel moves with [Fx]; the action picker's doesn't. */
     var moves = false
 
+    /** Task 018: told whenever the bulge, the finger or the items change, before the frame that shows it. Null: nobody asks. */
+    var onBulge: (() -> Unit)? = null
+    /** Task 018: what the companion beside the strip asks; all of it as drawn now. */
+    val held get() = touching
+    val grown get() = touchAnim
+    val drawnLeft get() = drawLeft
+    val touchX get() = fingerX
+    val touchY get() = fingerY
+    val selectedIndex get() = selected
+    /** The letters' center line, from either edge. */
+    val lineU get() = restOffset
+    /** The lower end of the edge's touch area. */
+    fun touchBottom(left: Boolean): Float {
+        val clear = if (left == reserveLeft) maxOf(extraBottom, buttonBottom) else 0
+        return minOf(bandBottom(left) + slot(left) / 2, height - insetBottom - clear.toFloat())
+    }
+    fun centerY(i: Int, left: Boolean): Float = bandTop(left) + (i + 0.5f) * slot(left)
+
+    /** The drawn bounds of item [i] at rest on the edge [left], as (u0, y0, u1, y1) with u from that edge. */
+    fun restBounds(i: Int, left: Boolean, out: android.graphics.RectF) {
+        size(i, 1f)
+        val half = paint.measureText(glyph(items[i])) / 2f
+        val cy = centerY(i, left)
+        out.set(restOffset - half, cy - paint.textSize * LETTER_HALF, restOffset + half, cy + paint.textSize * LETTER_HALF)
+    }
+
+    private fun size(i: Int, scale: Float) {
+        paint.textSize = restSizePx * scale * (if (items[i] === StripItem.Favourites || items[i] === StripItem.Actions) 0.85f else 1f)
+    }
+
+    /**
+     * Task 018: adds every letter drawn on the edge [left] and, in use, the separate indicator to [out]; [selectedOut] takes the
+     * selected letter's center (u, y). Allocates nothing.
+     */
+    fun obstacles(left: Boolean, out: dev.cleanroom.launcher.companion.Placement.Obstacles, selectedOut: FloatArray? = null) {
+        if (height == 0 || items.isEmpty()) return
+        val ta = if (left == drawLeft) touchAnim else 0f
+        val n = items.size
+        val s = slot(left)
+        val top = bandTop(left)
+        val cap = StripGeometry.cap(width.toFloat(), restOffset, p0)
+        val fingerU = fromEdge(fingerX, left)
+        val p = StripGeometry.peakOffset(StripGeometry.distance(fingerU, restOffset), p0, cap)
+        val reach = StripGeometry.reach(p, p0, cap)
+        if (ta > 0f) spreadFor(left)
+        for (i in 0 until n) {
+            val rest = top + (i + 0.5f) * s
+            val restSlots = (rest - fingerY) / s
+            val cy = if (ta > 0f) rest + spread.at(restSlots) * ta else rest
+            val scale = if (ta > 0f) 1f + (StripGeometry.scale(restSlots, spread.peak) - 1f) * ta else 1f
+            val u = restOffset + if (ta > 0f) StripGeometry.offset((cy - fingerY) / s, p, reach) * ta else 0f
+            size(i, scale)
+            paint.typeface = if (touching && i == selected) bold else regular
+            val half = paint.measureText(glyph(items[i])) / 2f
+            out.add(u - half, cy - paint.textSize * LETTER_HALF, u + half, cy + paint.textSize * LETTER_HALF)
+            if (i == selected && selectedOut != null) { selectedOut[0] = u; selectedOut[1] = cy }
+        }
+        if (ta > 0.01f) {
+            placeIndicator(spot, fingerU, fingerY, restOffset + p * ta, p * ta, reach * s)
+            val r = dp(28f) * (0.85f + 0.15f * ta)
+            out.add(spot.u - r, spot.y - r, spot.u + r, spot.y + r)
+        }
+    }
+
     /**
      * QA r13/r14 (rightward swipe from x 100-150 on a row opened the app list): a touch on the SECOND edge (not the strip's own
      * side) starts scrubbing only once it shows a vertical move, a hold of [SECOND_EDGE_HOLD_MS] or a release; a clearly
@@ -58,7 +122,7 @@ class ScrubberView(context: Context) : View(context) {
     var items: List<StripItem> = listOf(StripItem.Favourites, StripItem.More)
         set(v) {
             if (touching) { pendingItems = v; return } // applied after release (spec 02 §9)
-            field = v; invalidate()
+            field = v; invalidate(); onBulge?.invoke()
         }
     private var pendingItems: List<StripItem>? = null
 
@@ -216,6 +280,7 @@ class ScrubberView(context: Context) : View(context) {
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
         updateExclusion()
+        if (changed) onBulge?.invoke()
     }
 
     // ---- selection with hysteresis (15% of a slot)
@@ -248,12 +313,12 @@ class ScrubberView(context: Context) : View(context) {
         animator.duration = ms
         animator.interpolator = DecelerateInterpolator()
         animator.removeAllUpdateListeners()
-        animator.addUpdateListener { touchAnim = it.animatedValue as Float; invalidate() }
+        animator.addUpdateListener { touchAnim = it.animatedValue as Float; invalidate(); onBulge?.invoke() }
         animator.removeAllListeners()
         if (target == 0f) animator.addListener(object : android.animation.AnimatorListenerAdapter() {
             private var cancelled = false
             override fun onAnimationCancel(a: android.animation.Animator) { cancelled = true }
-            override fun onAnimationEnd(a: android.animation.Animator) { if (!cancelled && !touching) { drawLeft = leftSide; invalidate() } }
+            override fun onAnimationEnd(a: android.animation.Animator) { if (!cancelled && !touching) { drawLeft = leftSide; invalidate(); onBulge?.invoke() } }
         })
         animator.start()
     }
@@ -296,6 +361,7 @@ class ScrubberView(context: Context) : View(context) {
                     listener?.onScrubSelect(selected)
                 }
                 invalidate()
+                onBulge?.invoke()
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -318,6 +384,7 @@ class ScrubberView(context: Context) : View(context) {
                 pendingItems?.let { items = it; pendingItems = null }
                 listener?.onScrubEnd(selected.coerceAtMost(items.size - 1))
                 invalidate()
+                onBulge?.invoke()
                 return true
             }
         }
@@ -340,6 +407,7 @@ class ScrubberView(context: Context) : View(context) {
         lastTick = System.currentTimeMillis()
         listener?.onScrubStart(selected)
         invalidate()
+        onBulge?.invoke()
     }
 
     private fun handOver(e: MotionEvent) {
@@ -523,6 +591,8 @@ class ScrubberView(context: Context) : View(context) {
     }
 
     companion object {
+        /** Half a letter's drawn height in text sizes, with a little to spare. */
+        const val LETTER_HALF = 0.42f
         /** Debug builds only: the strips now in a window, for the debug strip command. */
         val live = ArrayList<ScrubberView>()
         /** Share of the earlier band's height that the band keeps (task 004 B2); its bottom stays where it was. */

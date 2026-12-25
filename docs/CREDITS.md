@@ -167,3 +167,9 @@ drawn for this project, GPL-3.0 like the rest. They are not taken from any icon 
 Apart from the color module above, everything is original work for this project (GPL-3.0): the second variants, the six new
 wallpapers (drawn in code from the task's description), the plates and sticky notes (drawn in code, no image files), the symbols of
 the flip action and the quick settings tile, and the new test pack icons.
+
+## Strip companions (task 018)
+The ten companions (bee, pencil, bubble, needle and thread, paw print, sun, cat, moon, kite, spark), every cat pose, their
+movements, the cat's timing and the code are original line art and original work of this project (GPL-3.0), made from the task's
+description only. Nothing is copied, traced or converted from any existing picture, sprite sheet or program. They are drawn as
+shapes in code (`companion/Art.kt`, `companion/CatArt.kt`); no image files are bundled.
