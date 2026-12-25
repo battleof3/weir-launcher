@@ -14,7 +14,7 @@ adb root >/dev/null 2>&1; adb wait-for-device
 for b in $(seq 0 $((B-1))); do for k in $(seq 0 $((n-1))); do
   IFS== read -r l a x <<<"${S[$(((b+k)%n))]}"
   adb shell am force-stop $P
-  [ "$a" != - ] && [ "$a" != "$LAST" ] && { adb install -r "$a" >/dev/null || exit 1; LAST=$a; }
+  [ "$a" != - ] && [ "$a" != "$LAST" ] && { adb install -r -d "$a" >/dev/null || exit 1; LAST=$a; }
   [ -n "$x" ] && { adb push "$x" /data/local/tmp/s.xml >/dev/null 2>&1; prefs; }
   start >/dev/null; sleep 1.5
   for r in $(seq 1 $R); do start >>"$OUT/$l"; done

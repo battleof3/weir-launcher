@@ -216,6 +216,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Round 24 size:** the release APK grows by 4 KB (0.1 %) for the package record, the listener refresh and the layout fixes. Accepted. Cold start and memory show no difference (STATUS).
 - **Round 25 size:** tasks 012 and 013 add about 148 KB to the release APK (3,776,184 to 3,924,648 bytes). Leaving out the libraries' texts in the roughly 80 languages the launcher doesn't have (`localeFilters`: en, en-GB, iw) takes off 263 KB, so the APK ends up smaller than before. 012 T9 allows 100 KB for task 012; the two tasks were not built separately, but the result is below the limit. Memory with Default is level; with Glass it reads about 1.7 MB (2 %) more in six readings each. The likely reason, not proven, is that app-list rows now have their own height and text size beside Home's, so a second plate picture and second set of letter shapes are kept. Accepted, as 012 H asks for the smaller rows.
 - **Round 26 size:** the release APK grew by 95,724 bytes: about 48 KB for the theme variants, the legibility rule and its color library, about 28 KB for the plates (015 E allows 50 KB; no image files), the rest for the settings, the tile and six wallpapers drawn in code.
+- **Round 27 size and memory:** the release APK grows by 491,710 bytes: 401,756 of it the two fonts task 016 asks for, 89,954 the five themes, five plates and ten wallpapers drawn in code (T21 allows 150 KB). Memory with Default reads 0.4 to 0.5 MB (0.5 %) more in three readings each, probably the added code and theme values. Accepted, as the task asks for them. The new themes keep panel and button pictures while they are shown; Skeuomorphic's leather is the largest (about 20 MB more than Default).
 - **Debug builds store their code uncompressed:** it was unpacked at every start, which made debug cold start grow with the code (393 to 417 ms; 382 against 403 ms after the change). The debug APK is therefore about 11 MB. Release is not changed.
 - **First full frame:** on the emulator the frame that shows Home takes 0.7 to 1.0 s, because the software GPU builds its drawing programs then. This was so before round 22 and does not appear in the "Displayed" time. Screenshots taken less than about 3 s after a cold start can show only the wallpaper.
 
@@ -572,6 +573,16 @@ Changed:
 - **Cat café, light:** text in the accent is `#8f432d` everywhere, also on sheets, so one accent serves all text; marks and controls are `#a8553d`.
 - **Saturation 140 % behind Aero's sheets is left out.** Android's blur behind a window has no saturation; the blur of 10 is there where the device can.
 - **Frosted icon plate borrowed by Skeuomorphic, dark:** one step of black (of 255) under it, as 015 C2 allows.
+
+### Glass and Aero
+- **Gradients of more than two colors on round shapes are never drawn straight to the screen.** They crash the Android emulator's software renderer (the whole emulator, exit 139; found by switching parts off one by one). Glass's fill is a flat opacity with a two-color gradient at either end, which adds up to the same picture; Aero's orb and the flip cards are drawn once into a picture. Real devices were not affected as far as known, but testers use emulators.
+- **Sheets and cards** are drawn 1 unit inside their bounds, so that fringes and outer line have room.
+- **Gloss on sheets** covers the top 48 units, on lower cards the top half.
+- **The strip's bent panel** has flat ends and the panel's corners. In Aero its shadow is five steps instead of a blur, and its inner highlight lies along the top only: both are rebuilt every frame while the finger moves.
+- **Aero's row shadow** reaches below the last favorite while the list doesn't scroll; a scrolling list cuts it at its ends. Paper's notes stay as they were (016 T3).
+- **Diamond button:** 48 dp a side. Its touch target is the 56 dp square every theme's button has; the outermost 4 dp of the four tips lie outside it.
+- **Beam's pane** has sharp corners, and its fringes turn with it.
+- **Orb icon pictures** take about 1.9 times the area of the plain ones, for the shadow around them.
 
 ### Skeuomorphic
 - **Leather panel:** from 12 units before the icons' plates (2 dp wider than the icons) to the rows' end, at least 8 from the screen's edge. Its lower padding shrinks (2 at the least) to stay clear of the dot button, the upper one below a media or notification card. Grooves end 4 units inside the padding. Pressed and focused marks have rounded corners inside the stitches.

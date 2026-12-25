@@ -9,7 +9,7 @@ import kotlin.math.min
  *
  * Task 014 A: every theme has a light and a dark variant (Daylight and Night are each other's); the second variants are made
  * by the functions ending in the variant's name. Which one shows is decided by [Variants]. Wallpaper tint takes its hue from
- * the wallpaper colours; the other five ignore them. Daylight, Night, Pure black and Glass take a chosen accent ([Accents]);
+ * the wallpaper colours; the other five ignore them. Daylight, Night, Pure black, Frosted glass and the five themes of task 016 take a chosen accent ([Accents]);
  * Paper and Wallpaper tint ignore it (A8).
  */
 object ThemeLooks {

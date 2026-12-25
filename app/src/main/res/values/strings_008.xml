@@ -21,7 +21,7 @@
     <!-- A8: accent color -->
     <string name="setting_accent">Accent color</string>
     <string name="setting_accent_note">Colors the strip\'s highlight, the dot button\'s mark, unread marks and switches</string>
-    <string name="setting_accent_default_note">The Default theme keeps its own accent; the setting applies to Daylight, Night, Pure black and Glass</string>
+    <string name="setting_accent_default_note">The Default theme keeps its own accent; the setting applies to Daylight, Night, Pure black, Frosted glass, Glass, Aero, Skeuomorphic, Hive and Cat café</string>
     <string name="setting_accent_paper_note">No effect while Paper is chosen: its accent is always the ink</string>
     <string name="setting_accent_tint_note">No effect while Wallpaper tint is chosen: its accent comes from the wallpaper</string>
     <string name="accent_wallpaper">From the wallpaper</string>
