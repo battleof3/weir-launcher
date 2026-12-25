@@ -44,10 +44,6 @@
     <string name="icons_var_black">Arcticons Black</string>
     <string name="icons_var_you">Arcticons Material You</string>
     <string name="icons_var_daynight">Arcticons Day &amp; Night</string>
-    <string name="icons_test_light">Test Lines Light</string>
-    <string name="icons_test_dark">Test Lines Dark</string>
-    <string name="icons_test_you">Test Adaptive Palette</string>
-    <string name="icons_test_daynight">Test Lines Day Night</string>
     <string name="icons_var_normal_desc">White line icons on a clear background, for dark themes</string>
     <string name="icons_var_black_desc">Black line icons on a clear background, for light themes</string>
     <string name="icons_var_you_desc">Two-tone shaped icons in your wallpaper\'s colors</string>

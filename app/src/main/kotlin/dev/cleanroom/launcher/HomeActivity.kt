@@ -521,7 +521,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
             }
         } }
         lifecycleScope.launch { app.agenda.state.collect { st ->
+            topArea.agendaMasked = keyguardLocked // task 011 C3: before the rows are there
             topArea.setAgenda(if (st.status == dev.cleanroom.launcher.agenda.AgendaState.Status.READY) st.events else emptyList())
+            if (topArea.agendaMasked) applyPreviews() // looks again until the keyguard is gone
         } }
         lifecycleScope.launch { app.notifications.revision.collect { notifPanel.refresh() } }
         // Home waits for the first look at the shade (within the grace time), so previews are there from the first frame.
@@ -2017,7 +2019,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         startActivity(i, ActivityOptions.makeScaleUpAnimation(from, 0, 0, from.width.coerceAtLeast(1), from.height.coerceAtLeast(1)).toBundle())
         awayFromHome = true
         true
-    } catch (e: Exception) { android.util.Log.w("TopArea", "tap intent failed", e); false }
+    } catch (e: Exception) { android.util.Log.w("TopArea", "tap intent failed: ${e.javaClass.simpleName}"); false }
 
     private fun openDotMenu() {
         sheet?.dismiss()
@@ -2289,6 +2291,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // keyguard (r5: no plain-then-jump). Only a return from the background shows the current state in one frame (§9.6).
         val calm = (previewAnimOk && revealedOnce) || (lastKeyguard && !kg)
         lastKeyguard = kg
+        topArea.agendaMasked = kg // task 011 C3: the agenda by the same rule and at the same time as the previews
         previewAnimNow = calm
         val changed = favAdapter.refreshPreviews()
         listAdapter.refreshPreviews()
@@ -2297,7 +2300,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // While the platform still reports the keyguard (unlock animation), look again soon: the end of it must show
         // the previews at once even if no broadcast reaches us (06 §10.2).
         root.removeCallbacks(keyguardPoll)
-        if (keyguardLocked && settings.notificationsOn) root.postDelayed(keyguardPoll, 150)
+        if (keyguardLocked && (settings.notificationsOn || (startedLifecycle && topArea.agendaShown))) root.postDelayed(keyguardPoll, 150)
     }
 
     /** Access revoked in system settings: the toggle turns off and held data goes (06 §1.6). */

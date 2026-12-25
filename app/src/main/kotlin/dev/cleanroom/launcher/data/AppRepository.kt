@@ -271,15 +271,8 @@ class AppRepository(
         val current = users.mapTo(HashSet()) { userManager.getSerialNumberForUser(it) }
         dev.cleanroom.launcher.Perf.span("profilesRead", t0)
         // Publishing runs on the IO thread, after the favourites and the other stores were read from disk (they are queued first).
-        debugDelay()
+        if (_entries.value == null) dev.cleanroom.launcher.DebugAids.loadDelay(context) // debug builds only
         publish(reads, current)
-    }
-
-    /** Test hook (debuggable builds only): files/debug-load-delay holds milliseconds to wait before the first publish, to see the loading state. */
-    private fun debugDelay() {
-        if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0 || _entries.value != null) return
-        val ms = try { java.io.File(context.filesDir, "debug-load-delay").readText().trim().toLong() } catch (e: Exception) { 0L }
-        if (ms > 0) Thread.sleep(ms)
     }
 
     private fun publish(reads: List<Read>, current: Set<Long>) {

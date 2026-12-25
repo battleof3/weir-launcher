@@ -16,19 +16,13 @@ object ReleaseRules {
      * over HTTPS. A debug build pointed at the stand-in (F2) may use plain HTTP to the stand-in's own host and port only.
      */
     fun allowed(url: String, standIn: String?): Boolean {
+        if (standIn != null) return IconDebug.allowedStandIn(url, standIn) // debug builds only (F2); release: never
         val u = try { URL(url) } catch (e: Exception) { return false }
         if (u.userInfo != null) return false
-        if (standIn != null) {
-            val s = try { URL(standIn) } catch (e: Exception) { return false }
-            if (s.host != "127.0.0.1" && s.host != "localhost" && s.host != "10.0.2.2") return false // F2: the local host only
-            return (u.protocol == "http" || u.protocol == "https") && u.host == s.host && port(u) == port(s)
-        }
         if (u.protocol != "https" || (u.port != -1 && u.port != 443)) return false
         val h = u.host.lowercase()
         return h == "github.com" || h == "api.github.com" || (h.endsWith(".githubusercontent.com") && h.length > ".githubusercontent.com".length)
     }
-
-    private fun port(u: URL) = if (u.port != -1) u.port else u.defaultPort
 
     /** `Arcticons-<version>-<key>-release.apk` for the four keys of A2; any other name is ignored. */
     fun assetName(version: String, key: String) = "Arcticons-$version-$key-release.apk"

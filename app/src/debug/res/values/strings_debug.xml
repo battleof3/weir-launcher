@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Task 011 C4: texts of the debug-only test theme and test icon packs; not in release builds. -->
+<resources>
+    <string name="theme_test" translatable="false">Test theme (debug)</string>
+    <string name="theme_desc_test" translatable="false">Debug builds: differs in every value</string>
+    <string translatable="false" name="icons_test_light">Test Lines Light</string>
+    <string translatable="false" name="icons_test_dark">Test Lines Dark</string>
+    <string translatable="false" name="icons_test_you">Test Adaptive Palette</string>
+    <string translatable="false" name="icons_test_daynight">Test Lines Day Night</string>
+</resources>

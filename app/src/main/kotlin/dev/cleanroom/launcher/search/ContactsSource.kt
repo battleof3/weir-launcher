@@ -105,7 +105,7 @@ class ContactPhotos(private val context: Context) {
     /** Blocking; run off the main thread. */
     fun load(uri: String): Bitmap? {
         cache.get(uri)?.let { return it }
-        val bmp = try {
+        val bmp = if (!ProviderAddress.isContentOf(uri, ContactsContract.AUTHORITY)) null else try {
             context.contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it) }
         } catch (e: Exception) { null }
         if (bmp != null) cache.put(uri, bmp) else synchronized(missing) { missing.add(uri) }

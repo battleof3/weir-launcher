@@ -17,6 +17,7 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import dev.cleanroom.launcher.LauncherApp
 import dev.cleanroom.launcher.net.Identity
+import dev.cleanroom.launcher.net.LogSafe
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONObject
@@ -91,7 +92,7 @@ class ArcticonsInstaller(private val app: LauncherApp) : PackInstaller {
         }, IntentFilter(ACTION_STATUS), ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
-    override fun variants(): List<Variant> = if (IconDebug.standIn() != null) Families.TEST else Families.ARCTICONS
+    override fun variants(): List<Variant> = if (IconDebug.standIn() != null) TestFamily.VARIANTS else Families.ARCTICONS
 
     override fun takeEvent(): InstallEvent? = _event.value.also { _event.value = null }
 
@@ -110,7 +111,7 @@ class ArcticonsInstaller(private val app: LauncherApp) : PackInstaller {
                 val l = try {
                     val (code, body) = getText(ReleaseRules.listingUrl(standIn), standIn)
                     if (code == 200) ReleaseRules.parse(body, variants().map { it.key }, standIn) else { Log.i(TAG, "listing answered $code"); null }
-                } catch (e: Exception) { Log.i(TAG, "listing failed: $e"); null }
+                } catch (e: Exception) { Log.i(TAG, "listing failed: ${e.javaClass.simpleName}"); null }
                 synchronized(lock) { listingThread = null }
                 if (l != null) {
                     prefs.edit().putString(K_LISTING_VERSION, l.version).putString(K_LISTING_FOR, standIn ?: "")
@@ -154,8 +155,8 @@ class ArcticonsInstaller(private val app: LauncherApp) : PackInstaller {
     private fun open(url: String, standIn: String?, accept: String, from: Long): HttpURLConnection {
         var u = url
         repeat(6) {
-            if (!ReleaseRules.allowed(u, standIn)) throw IOException("address not allowed: $u")
-            Log.i(TAG, "request $u" + if (from > 0) " from $from" else "")
+            if (!ReleaseRules.allowed(u, standIn)) throw IOException("address not allowed")
+            Log.i(TAG, "request to ${LogSafe.host(u)}" + if (from > 0) " from $from" else "")
             val c = URL(u).openConnection() as HttpURLConnection
             c.instanceFollowRedirects = false
             c.useCaches = false
@@ -178,9 +179,9 @@ class ArcticonsInstaller(private val app: LauncherApp) : PackInstaller {
     // ------------------------------------------------------------------ installed variants (D5)
 
     /** A file that is not what the listing promised (D3): deleted at once, the safety message is shown. */
-    private class UnsafeFile(m: String) : Exception(m)
+    private class UnsafeFile(val why: String) : Exception(why)
     /** The file is not there any more: deleted, "did not finish"; continuing would not help. */
-    private class GoneFile(m: String) : Exception(m)
+    private class GoneFile(val why: String) : Exception(why)
 
     private fun info(pkg: String, flags: Int = 0): PackageInfo? = try { app.packageManager.getPackageInfo(pkg, flags) } catch (e: Exception) { null }
 
@@ -332,14 +333,14 @@ class ArcticonsInstaller(private val app: LauncherApp) : PackInstaller {
                     if (!cancelRequested) install(r, part)
                 }
             } catch (e: UnsafeFile) {
-                Log.w(TAG, "safety check failed for ${r.name}: ${e.message}"); end = InstallEvent.SafetyFailed(r.key)
+                Log.w(TAG, "safety check failed for the ${r.key} variant: ${e.why}"); end = InstallEvent.SafetyFailed(r.key)
             } catch (e: GoneFile) {
-                Log.w(TAG, "download failed: ${e.message}"); end = InstallEvent.Failed(r.key)
+                Log.w(TAG, "download failed: ${e.why}"); end = InstallEvent.Failed(r.key)
             } catch (e: IOException) {
-                Log.i(TAG, "download stopped: $e")
+                Log.i(TAG, "download stopped: ${e.javaClass.simpleName}")
                 // A network failure can be continued; a failure once the file was complete (writing the session) cannot.
                 if (_job.value is InstallJob.Downloading) paused = true else end = InstallEvent.Failed(r.key)
-            } catch (e: Exception) { Log.w(TAG, "install failed: $e"); end = InstallEvent.Failed(r.key) }
+            } catch (e: Exception) { Log.w(TAG, "install failed: ${e.javaClass.simpleName}"); end = InstallEvent.Failed(r.key) }
             synchronized(lock) {
                 transfer = null; connection = null
                 when {
@@ -490,7 +491,7 @@ class ArcticonsInstaller(private val app: LauncherApp) : PackInstaller {
                 } else finishInstall(InstallEvent.Installed(r.pkg, false, ""))
             }
             PackageInstaller.STATUS_FAILURE_ABORTED -> finishInstall(InstallEvent.Declined)
-            else -> { Log.w(TAG, "install failed: $status ${i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}"); finishInstall(InstallEvent.Failed(r.key)) }
+            else -> { Log.w(TAG, "install failed: status $status"); finishInstall(InstallEvent.Failed(r.key)) }
         }
     }
 

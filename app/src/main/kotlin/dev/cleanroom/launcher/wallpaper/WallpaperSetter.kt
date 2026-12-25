@@ -84,7 +84,7 @@ object WallpaperSetter {
             id != 0
         } finally { bitmap.recycle() }
     } catch (e: Throwable) { // also running out of memory: a message, not a crash
-        Log.w("Wallpaper", "not set", e)
+        Log.w("Wallpaper", "not set: ${e.javaClass.simpleName}")
         false
     }
 }

@@ -34,8 +34,7 @@ object ThemeSettings {
         Themes.SKEUOMORPHIC_ID -> R.string.theme_desc_skeuomorphic
         Themes.HIVE_ID -> R.string.theme_desc_hive
         Themes.CAT_CAFE_ID -> R.string.theme_desc_cat_cafe
-        Themes.TEST_ID -> R.string.theme_desc_test
-        else -> R.string.theme_desc_default
+        else -> dev.cleanroom.launcher.theme.TestThemes.description(id) ?: R.string.theme_desc_default
     }
 
     /** The Theme row's note: the usual one, or for Wallpaper tint where its colors come from (A5). */

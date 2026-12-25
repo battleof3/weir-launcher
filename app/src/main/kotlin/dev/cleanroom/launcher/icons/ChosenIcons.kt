@@ -57,7 +57,7 @@ class ChosenIconStore(private val file: File) {
                 tmp.writeText(encode(next))
                 if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
             }
-        } catch (e: Exception) { android.util.Log.w(PackIndex.TAG, "chosen icons not saved: $e") }
+        } catch (e: Exception) { android.util.Log.w(PackIndex.TAG, "chosen icons not saved: ${e.javaClass.simpleName}") }
         return true
     }
 

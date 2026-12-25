@@ -14,7 +14,6 @@
     <string name="theme_desc_skeuomorphic">Leather, metal and a flip clock</string>
     <string name="theme_desc_hive">Muted plum and honey, with hexagons</string>
     <string name="theme_desc_cat_cafe">A warm café table with rounded type</string>
-    <string name="theme_desc_test" translatable="false">Debug builds: differs in every value</string>
     <string name="theme_preview_label">Messages</string>
     <string name="theme_preview_line">See you at noon</string>
 

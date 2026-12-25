@@ -247,7 +247,7 @@ class PackIconSource(private val context: Context, private val components: () ->
     private fun load(src: PickSource, r: List<Pair<Byte, String>>, s: IconStyle, night: Boolean, id: Int = 0): Drawable? {
         val res = res(src.pkg, src.stamp, s, night) ?: return null
         val rid = if (id != 0) id else resolve(res, src.pkg, r, s.day)
-        return if (rid == 0) null else try { res.getDrawable(rid, null) } catch (e: Exception) { null }
+        return if (rid == 0) null else PackPictures.load(res, rid)
     }
 
     /** One icon of a pack in the style [s]; null when the pack cannot draw it. */

@@ -659,3 +659,18 @@ Changed:
 - **Previews in right-to-left:** the dot button and the strip keep their screen edges, as on Home.
 - **Keyboard:** views that only swallow touches are no stops. One place in Home keeps the focus out of everything behind an open panel.
 - **Typed text** in every search field reads in its own order, at the start edge.
+
+## Security and privacy (task 011 C; details in SECURITY.md)
+
+- Debug-only aids live in `app/src/debug`; `app/src/release` has counterparts of constants and empty calls. Debug receivers,
+  also those registered at run time, require `android.permission.DUMP`.
+- Receivers registered at run time are `RECEIVER_NOT_EXPORTED`, for system broadcasts too. On Android 8 to 12 the platform
+  has no such flag: the filters of `HomeActivity`'s and the other plain registrations hold only protected broadcasts, which
+  no app can send.
+- A pack's picture: up to 2048 x 2048 decoded pixels as the platform loads it; larger, up to 8192 a side, decoded down to at
+  most 1024 a side; beyond that not used. An XML drawable that refers to a larger picture, or names a class, is not used.
+- The agenda on a locked device is made fully transparent and hidden from screen readers; the rows keep their room. It
+  looks again every 150 ms only while Home is started.
+- The device's rounded location is stored once, in the settings (`device_place`); `weather.json` holds no copy of it.
+- A contact photo is opened only if its address is `content://` with the contacts provider's authority.
+

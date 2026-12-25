@@ -8,9 +8,8 @@ import android.hardware.SensorManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.util.Log
 import android.view.Surface
-import dev.cleanroom.launcher.BuildConfig
+import dev.cleanroom.launcher.DebugAids
 
 /**
  * Task 017 C: the pose sensor, read about 20 times a second while registered. Readings are turned into r and q against the
@@ -29,7 +28,7 @@ class TiltSensor(private val context: Context, private val onPose: (r: Float, q:
         val s = sensor(context) ?: return
         neutral = null; last = 0L; stillness.reset()
         registered = manager.registerListener(this, s, PERIOD_US, 0)
-        if (BuildConfig.DEBUG) Log.i(TAG, "sensor registered at ${SystemClock.uptimeMillis()}: $reason")
+        DebugAids.log(TAG) { "sensor registered at ${SystemClock.uptimeMillis()}: $reason" }
         if (registered) fake?.let { startFake() }
     }
 
@@ -39,7 +38,7 @@ class TiltSensor(private val context: Context, private val onPose: (r: Float, q:
         registered = false
         handler.removeCallbacks(tick)
         neutral = null
-        if (BuildConfig.DEBUG) Log.i(TAG, "sensor unregistered at ${SystemClock.uptimeMillis()}: $reason")
+        DebugAids.log(TAG) { "sensor unregistered at ${SystemClock.uptimeMillis()}: $reason" }
     }
 
     override fun onSensorChanged(e: SensorEvent) {

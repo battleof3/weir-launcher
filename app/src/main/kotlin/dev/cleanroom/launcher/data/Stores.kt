@@ -395,7 +395,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         dayTimes = DayTimes.fromId(str(K_DAY_TIMES, null)),
         lightFrom = int(K_LIGHT_FROM, 7 * 60).takeIf { it in 0 until 1440 } ?: (7 * 60),
         darkFrom = int(K_DARK_FROM, 19 * 60).takeIf { it in 0 until 1440 } ?: (19 * 60),
-        devicePlace = str(K_DEVICE_PLACE, null)?.split(';')?.let { p -> (p.getOrNull(0)?.toDoubleOrNull() ?: return@let null) to (p.getOrNull(1)?.toDoubleOrNull() ?: return@let null) },
+        devicePlace = DevicePlace.decode(str(K_DEVICE_PLACE, null)),
         iconPlate = str(K_PLATE, "") ?: "", plateShape = str(K_PLATE_SHAPE, "") ?: "", noteColor = str(K_NOTE_COLOR, "") ?: "",
         notesRandom = bool(K_NOTES_RANDOM, false), noteSeed = int(K_NOTE_SEED, 0),
         parallaxThemes = (str(K_PARALLAX, "") ?: "").split(',').filter { it.isNotEmpty() }.toSet(),
@@ -461,7 +461,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
             .putString(K_DAY_TIMES, n.dayTimes?.id)
             .putInt(K_LIGHT_FROM, n.lightFrom)
             .putInt(K_DARK_FROM, n.darkFrom)
-            .putString(K_DEVICE_PLACE, n.devicePlace?.let { "${it.first};${it.second}" })
+            .putString(K_DEVICE_PLACE, n.devicePlace?.let(DevicePlace::encode))
             .putString(K_PLATE, n.iconPlate)
             .putString(K_PLATE_SHAPE, n.plateShape)
             .putString(K_NOTE_COLOR, n.noteColor)

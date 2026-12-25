@@ -10,7 +10,6 @@ import android.os.PowerManager
 import android.util.Log
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import dev.cleanroom.launcher.BuildConfig
 import dev.cleanroom.launcher.data.Settings
 import dev.cleanroom.launcher.theme.PlateKind
 import dev.cleanroom.launcher.theme.Theme
@@ -142,7 +141,7 @@ class Parallax(private val context: Context, private val host: Host) : HomeFront
     }
 
     override fun onFrontChanged() {
-        if (BuildConfig.DEBUG && tiltOn) Log.i(TiltSensor.TAG, "conditions at ${android.os.SystemClock.uptimeMillis()}: front=${host.front.front} saver=${host.front.saver} animations=${host.front.animations} started=${host.front.started}")
+        if (tiltOn) dev.cleanroom.launcher.DebugAids.log(TiltSensor.TAG) { "conditions at ${android.os.SystemClock.uptimeMillis()}: front=${host.front.front} saver=${host.front.saver} animations=${host.front.animations} started=${host.front.started}" }
         if (!animations) jumpToTargets()
         look("conditions")
         apply()
@@ -336,7 +335,7 @@ class Parallax(private val context: Context, private val host: Host) : HomeFront
         if (on && receiver == null) {
             receiver = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = checkArt() }
             @Suppress("DEPRECATION")
-            context.registerReceiver(receiver, IntentFilter(Intent.ACTION_WALLPAPER_CHANGED))
+            context.registerReceiver(receiver, IntentFilter(Intent.ACTION_WALLPAPER_CHANGED), Context.RECEIVER_NOT_EXPORTED)
         } else if (!on && receiver != null) {
             context.unregisterReceiver(receiver)
             receiver = null
@@ -366,7 +365,7 @@ class Parallax(private val context: Context, private val host: Host) : HomeFront
         if (art?.tag == key || rendering == key) return
         rendering = key
         renderer.execute {
-            val drawn = try { ArtRender.render(w, width, height) } catch (e: Throwable) { Log.w("Parallax", "art not drawn", e); null }
+            val drawn = try { ArtRender.render(w, width, height) } catch (e: Throwable) { Log.w("Parallax", "art not drawn: ${e.javaClass.simpleName}"); null }
             main.post { rendering = null; if (drawn != null) show(drawn, key) }
         }
     }

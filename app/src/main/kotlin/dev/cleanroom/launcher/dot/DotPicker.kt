@@ -658,7 +658,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         private var healed = false // once per bind: no layout loop
         override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
             super.onLayout(changed, l, t, r, b)
-            if (!healed && nameNeedsRemeasure(name)) { healed = true; android.util.Log.i("DotPicker", "name layout did not fit its view, measured again: " + name.text); post { name.forceLayout(); (name.parent as? View)?.forceLayout(); requestLayout() } }
+            if (!healed && nameNeedsRemeasure(name)) { healed = true; android.util.Log.i("DotPicker", "name layout did not fit its view, measured again"); post { name.forceLayout(); (name.parent as? View)?.forceLayout(); requestLayout() } }
         }
 
         fun bind(

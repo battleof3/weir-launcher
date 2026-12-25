@@ -80,7 +80,9 @@ class ThemeContrastTest {
             Themes.GLASS_ID, Themes.AERO_ID, Themes.SKEUOMORPHIC_ID, Themes.HIVE_ID, Themes.CAT_CAFE_ID),
             Themes.offered(false).map { it.id })
         assertEquals(Themes.DEFAULT_ID, Themes.byId(Themes.TEST_ID, debug = false).id)
-        assertEquals(Themes.TEST_ID, Themes.byId(Themes.TEST_ID, debug = true).id)
+        // Debug builds have the test theme; release builds do not have it at all (task 011 C4).
+        val expected = if (dev.cleanroom.launcher.BuildConfig.DEBUG) Themes.TEST_ID else Themes.DEFAULT_ID
+        assertEquals(expected, Themes.byId(Themes.TEST_ID, debug = true).id)
     }
 
     // ------------------------------------------------------------------ task 008 T7

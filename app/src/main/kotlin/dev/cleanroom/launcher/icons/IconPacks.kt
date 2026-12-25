@@ -70,15 +70,7 @@ object Families {
         Variant(KEY_DAYNIGHT, "com.donnnno.arcticons.daynight", R.string.icons_var_daynight, R.string.icons_var_daynight_desc, 29, Tone.FOLLOWS_NIGHT),
     )
 
-    /** Debug builds only: the test packs of F1 (testpacks module), one family, same keys as Arcticons. */
-    val TEST = listOf(
-        Variant(KEY_NORMAL, "dev.cleanroom.testpack.light", R.string.icons_test_light, R.string.icons_var_normal_desc, 26, Tone.LIGHT),
-        Variant(KEY_BLACK, "dev.cleanroom.testpack.dark", R.string.icons_test_dark, R.string.icons_var_black_desc, 26, Tone.DARK),
-        Variant(KEY_YOU, "dev.cleanroom.testpack.you", R.string.icons_test_you, R.string.icons_var_you_desc, 26, Tone.MULTI),
-        Variant(KEY_DAYNIGHT, "dev.cleanroom.testpack.daynight", R.string.icons_test_daynight, R.string.icons_var_daynight_desc, 29, Tone.FOLLOWS_NIGHT),
-    )
-
-    fun families(debug: Boolean = BuildConfig.DEBUG): List<List<Variant>> = if (debug) listOf(ARCTICONS, TEST) else listOf(ARCTICONS)
+    fun families(debug: Boolean = BuildConfig.DEBUG): List<List<Variant>> = if (debug && TestFamily.VARIANTS.isNotEmpty()) listOf(ARCTICONS, TestFamily.VARIANTS) else listOf(ARCTICONS)
 
     fun variant(pkg: String?, debug: Boolean = BuildConfig.DEBUG): Variant? =
         if (pkg == null) null else families(debug).firstNotNullOfOrNull { f -> f.firstOrNull { it.pkg == pkg } }
