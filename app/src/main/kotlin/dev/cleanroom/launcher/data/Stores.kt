@@ -6,6 +6,8 @@ import dev.cleanroom.launcher.list.DAY_MS
 import dev.cleanroom.launcher.model.AppEntry
 import dev.cleanroom.launcher.model.EntryKey
 import dev.cleanroom.launcher.search.SearchLaunch
+import dev.cleanroom.launcher.text.Clip
+import dev.cleanroom.launcher.text.clipped
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -170,7 +172,8 @@ data class WeatherPlace(val name: String, val lat: Double, val lon: Double) {
             val p = s.split(';', limit = 3)
             if (p.size < 3) return null
             val lat = p[0].toDoubleOrNull() ?: return null; val lon = p[1].toDoubleOrNull() ?: return null
-            return WeatherPlace(p[2], lat, lon)
+            if (!validPlace(lat, lon)) return null
+            return WeatherPlace(p[2].clipped(Clip.LABEL), lat, lon)
         }
     }
 }
@@ -337,9 +340,27 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
     }
 
     // QA r14 part 1: a stored value of the wrong type (hand-edited file, old build) falls back to the default instead of a crash loop.
-    private fun bool(k: String, d: Boolean) = try { prefs.getBoolean(k, d) } catch (e: ClassCastException) { d }
-    private fun int(k: String, d: Int) = try { prefs.getInt(k, d) } catch (e: ClassCastException) { d }
-    private fun str(k: String, d: String?) = try { prefs.getString(k, d) } catch (e: ClassCastException) { d }
+    private fun bool(k: String, d: Boolean) = prefs.boolOr(k, d)
+    private fun int(k: String, d: Int) = prefs.intOr(k, d)
+    private fun str(k: String, d: String?) = prefs.stringOr(k, d)
+
+    /** A5: fixed hours in minutes of the day. Out of range or equal (no day, or no night): the defaults. */
+    private fun fixedHours(): Pair<Int, Int> {
+        val day = 24 * 60
+        val light = int(K_LIGHT_FROM, LIGHT_FROM).takeIf { it in 0 until day } ?: LIGHT_FROM
+        val dark = int(K_DARK_FROM, DARK_FROM).takeIf { it in 0 until day } ?: DARK_FROM
+        return if (light == dark) LIGHT_FROM to DARK_FROM else light to dark
+    }
+
+    private fun devicePlace(): Pair<Double, Double>? {
+        val p = str(K_DEVICE_PLACE, null)?.split(';') ?: return null
+        val lat = p.getOrNull(0)?.toDoubleOrNull() ?: return null
+        val lon = p.getOrNull(1)?.toDoubleOrNull() ?: return null
+        return if (validPlace(lat, lon)) lat to lon else null
+    }
+
+    /** The position stored; the setting it replaced counts only while no position has ever been stored (012 G). */
+    private fun dotPosition() = DotPosition.fromId(str(K_DOT_POSITION, null), !prefs.contains(K_DOT_POSITION) && bool(K_DOT_WITH_STRIP, false))
 
     private var memoLoaded = false
     /** Task 014 D3: the worked-out colors the first frame needs come with the settings, before anyone sees them. A start with Default has none. */
@@ -348,13 +369,15 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         return readSettings()
     }
 
-    private fun readSettings() = Settings(
+    private fun readSettings(): Settings {
+        val (lightFrom, darkFrom) = fixedHours()
+        return Settings(
         bool(K_MOST_USED, false),
         bool(K_STRIP_SHOWN, true),
         if (str(K_SWIPE, "search") == "shade") SwipeDown.SHADE else SwipeDown.SEARCH,
         bool(K_LEFT, false),
         bool(K_DOT, true),
-        DotPosition.fromId(str(K_DOT_POSITION, null), bool(K_DOT_WITH_STRIP, false)),
+        dotPosition(),
         bool(K_NOTIF, false),
         bool(K_NOTIF_HIDE, false),
         bool(K_APPLIST_SWIPES, false),
@@ -371,9 +394,9 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         bool(K_LAST_MSGS, false),
         bool(K_BOTH_EDGES, true),
         TopContent.fromId(str(K_TOP_CONTENT, null)),
-        int(K_TOP_HEIGHT, Settings.TOP_HEIGHT_AUTO),
+        int(K_TOP_HEIGHT, Settings.TOP_HEIGHT_AUTO).takeIf { it in 0..MAX_TOP_HEIGHT_DP } ?: Settings.TOP_HEIGHT_AUTO,
         str(K_TOP_WIDGET_PROVIDER, "") ?: "",
-        int(K_TOP_WIDGET_ID, -1),
+        int(K_TOP_WIDGET_ID, -1).coerceAtLeast(-1),
         bool(K_HOME_SEARCH, true),
         sizeStepNow(),
         bool(K_SCRUB_ONLY, true),
@@ -393,19 +416,20 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         showScreenTime = bool(K_SHOW_SCREEN_TIME, false),
         lightDark = dev.cleanroom.launcher.theme.Variants.decode(str(K_LIGHT_DARK, null)),
         dayTimes = DayTimes.fromId(str(K_DAY_TIMES, null)),
-        lightFrom = int(K_LIGHT_FROM, 7 * 60).takeIf { it in 0 until 1440 } ?: (7 * 60),
-        darkFrom = int(K_DARK_FROM, 19 * 60).takeIf { it in 0 until 1440 } ?: (19 * 60),
-        devicePlace = str(K_DEVICE_PLACE, null)?.split(';')?.let { p -> (p.getOrNull(0)?.toDoubleOrNull() ?: return@let null) to (p.getOrNull(1)?.toDoubleOrNull() ?: return@let null) },
+        lightFrom = lightFrom,
+        darkFrom = darkFrom,
+        devicePlace = devicePlace(),
         iconPlate = str(K_PLATE, "") ?: "", plateShape = str(K_PLATE_SHAPE, "") ?: "", noteColor = str(K_NOTE_COLOR, "") ?: "",
         notesRandom = bool(K_NOTES_RANDOM, false), noteSeed = int(K_NOTE_SEED, 0),
         parallaxThemes = (str(K_PARALLAX, "") ?: "").split(',').filter { it.isNotEmpty() }.toSet(),
         springyEnds = bool(K_SPRINGY, true), parallaxTilt = bool(K_TILT, false), tiltFull = bool(K_TILT_FULL, false),
         companion = str(K_COMPANION, "") ?: "", companionAnimate = bool(K_COMPANION_ANIMATE, true), companionFollow = bool(K_COMPANION_FOLLOW, true),
-    )
+        )
+    }
 
     /** The size step, read straight from the prefs file: Home needs it to build its rows before the settings flow has delivered. */
     fun sizeStepNow(): Int = int(K_SIZE, dev.cleanroom.launcher.ui.UiScale.DEFAULT_STEP)
-        .coerceIn(0, dev.cleanroom.launcher.ui.UiScale.STEPS.size - 1)
+        .takeIf { it in dev.cleanroom.launcher.ui.UiScale.STEPS.indices } ?: dev.cleanroom.launcher.ui.UiScale.DEFAULT_STEP
 
     /** Synchronous read for the settings screen, which is allowed to wait for its own small prefs file. */
     fun current(): Settings = _state.value ?: read()
@@ -503,6 +527,9 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         set(v) { prefs.edit().putBoolean(K_PROMPT, v).apply() }
 
     private companion object {
+        const val LIGHT_FROM = 7 * 60
+        const val DARK_FROM = 19 * 60
+        const val MAX_TOP_HEIGHT_DP = 4000
         const val K_MOST_USED = "most_used_first"
         const val K_SCRUB_ONLY = "scrub_only_section"
         const val K_STRIP_SHOWN = "strip_shown_on_home"

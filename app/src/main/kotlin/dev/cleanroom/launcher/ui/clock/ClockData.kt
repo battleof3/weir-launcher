@@ -19,6 +19,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import dev.cleanroom.launcher.data.stringOr
 import dev.cleanroom.launcher.BuildConfig
 import java.util.Calendar
 
@@ -161,13 +162,15 @@ object StepSource {
         val l = object : SensorEventListener {
             var finished = false
             override fun onSensorChanged(e: SensorEvent) {
-                if (finished) return
+                // An empty or impossible reading is no reading; the timeout below answers then.
+                if (finished || e.values.isEmpty() || !(e.values[0] >= 0f && e.values[0] < 1e9f)) return
                 finished = true; sm.unregisterListener(this); h.removeCallbacksAndMessages(null)
                 done(today(c, e.values[0].toLong()))
             }
             override fun onAccuracyChanged(s: Sensor?, a: Int) {}
         }
-        if (!sm.registerListener(l, s, SensorManager.SENSOR_DELAY_NORMAL)) return done(null)
+        val on = try { sm.registerListener(l, s, SensorManager.SENSOR_DELAY_NORMAL) } catch (e: RuntimeException) { false }
+        if (!on) return done(null)
         h.postDelayed({ if (!l.finished) { l.finished = true; sm.unregisterListener(l); done(null) } }, 3000)
     }
 
@@ -175,8 +178,8 @@ object StepSource {
     private fun today(c: Context, counter: Long): Long {
         val p = c.getSharedPreferences("steps", Context.MODE_PRIVATE)
         val day = (startOfToday() / 86_400_000L).toString()
-        val stored = p.getString("steps_base", null)?.split(':')
-        val base = stored?.getOrNull(1)?.toLongOrNull()
+        val stored = p.stringOr("steps_base", null)?.split(':')
+        val base = stored?.getOrNull(1)?.toLongOrNull()?.takeIf { it >= 0 }
         // The counter runs from the device's start: when that was today, everything it counted is today's.
         val bootedToday = System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime() >= startOfToday()
         val (keep, b) = baseFor(day, stored?.getOrNull(0), base, counter, bootedToday && fake < 0)

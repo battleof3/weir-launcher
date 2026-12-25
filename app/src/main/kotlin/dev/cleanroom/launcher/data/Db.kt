@@ -8,25 +8,26 @@ import dev.cleanroom.launcher.model.EntryKey
 import dev.cleanroom.launcher.search.SearchLaunch
 
 /** All disk access for favourites and usage. Call only from the IO thread. */
-class Db(context: Context) : SQLiteOpenHelper(context, "launcher.db", null, 1) {
+class Db(private val context: Context) : SQLiteOpenHelper(context, FILE, null, 1) {
 
-    override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL("CREATE TABLE favourites (pos INTEGER NOT NULL, component TEXT NOT NULL, serial INTEGER NOT NULL, pkg TEXT NOT NULL, missing_since INTEGER)")
-        db.execSQL("CREATE TABLE launches (component TEXT NOT NULL, serial INTEGER NOT NULL, time INTEGER NOT NULL)")
-        db.execSQL("CREATE TABLE search_launches (component TEXT NOT NULL, serial INTEGER NOT NULL, time INTEGER NOT NULL)")
-    }
+    override fun onCreate(db: SQLiteDatabase) = TABLES.forEach { db.execSQL(it.create) }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
 
-    fun readFavourites(): List<Fav> = readableDatabase.rawQuery(
-        "SELECT component, serial, pkg, missing_since FROM favourites ORDER BY pos", null,
-    ).use { c ->
-        buildList {
-            while (c.moveToNext()) add(Fav(EntryKey(c.getString(0), c.getLong(1)), c.getString(2), if (c.isNull(3)) null else c.getLong(3)))
+    /** Going back from a later build: what it left is kept as far as this build can use it (see [safely]). */
+    override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+
+    private fun <T> safe(fallback: T, op: () -> T): T = safely(context, FILE, TABLES, fallback, op)
+
+    fun readFavourites(): List<Fav> = safe(emptyList()) {
+        readableDatabase.rawQuery("SELECT component, serial, pkg, missing_since FROM favourites ORDER BY pos", null).use { c ->
+            buildList {
+                c.eachRow { add(Fav(EntryKey(it.getString(0), it.getLong(1)), it.getString(2), if (it.isNull(3)) null else it.getLong(3))) }
+            }
         }
     }
 
-    fun replaceFavourites(list: List<Fav>) {
+    fun replaceFavourites(list: List<Fav>) = safe(Unit) {
         val db = writableDatabase
         db.beginTransaction()
         try {
@@ -41,18 +42,33 @@ class Db(context: Context) : SQLiteOpenHelper(context, "launcher.db", null, 1) {
         } finally { db.endTransaction() }
     }
 
-    fun readLaunches(table: String, since: Long): List<SearchLaunch> = readableDatabase.rawQuery(
-        "SELECT component, serial, time FROM $table WHERE time >= ? ORDER BY time", arrayOf(since.toString()),
-    ).use { c -> buildList { while (c.moveToNext()) add(SearchLaunch(EntryKey(c.getString(0), c.getLong(1)), c.getLong(2))) } }
+    fun readLaunches(table: String, since: Long): List<SearchLaunch> = safe(emptyList()) {
+        readableDatabase.rawQuery("SELECT component, serial, time FROM $table WHERE time >= ? ORDER BY time", arrayOf(since.toString())).use { c ->
+            buildList { c.eachRow { add(SearchLaunch(EntryKey(it.getString(0), it.getLong(1)), it.getLong(2))) } }
+        }
+    }
 
-    fun insertLaunch(table: String, key: EntryKey, time: Long) {
+    fun insertLaunch(table: String, key: EntryKey, time: Long) = safe(Unit) {
         writableDatabase.insert(table, null, ContentValues().apply {
             put("component", key.component); put("serial", key.serial); put("time", time)
         })
+        Unit
     }
 
-    fun prune(before: Long) {
+    fun prune(before: Long) = safe(Unit) {
         writableDatabase.delete("launches", "time < ?", arrayOf(before.toString()))
         writableDatabase.delete("search_launches", "time < ?", arrayOf(before.toString()))
+        Unit
+    }
+
+    internal companion object {
+        const val FILE = "launcher.db"
+        private fun launchTable(name: String) = TableSpec(name,
+            "CREATE TABLE $name (component TEXT NOT NULL, serial INTEGER NOT NULL, time INTEGER NOT NULL)", listOf("component", "serial", "time"))
+        val TABLES = listOf(
+            TableSpec("favourites", "CREATE TABLE favourites (pos INTEGER NOT NULL, component TEXT NOT NULL, serial INTEGER NOT NULL, pkg TEXT NOT NULL, missing_since INTEGER)",
+                listOf("pos", "component", "serial", "pkg", "missing_since")),
+            launchTable("launches"), launchTable("search_launches"),
+        )
     }
 }

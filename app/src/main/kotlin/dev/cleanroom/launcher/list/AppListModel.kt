@@ -88,6 +88,9 @@ object AppListBuilder {
     }
 }
 
+/** The letters of the strip as last saved: `#` and A-Z, each once; anything else in a damaged file is left out. */
+fun cachedStripLetters(text: String): List<String> = text.filter { it == '#' || it in 'A'..'Z' }.toList().distinct().map { it.toString() }
+
 /**
  * Where a strip touch made on a letter that the loaded list does not have leads: the first section after that letter (the strip
  * shown before the list had loaded may carry letters without apps), else the more marker. Strip order is `#`, A-Z.

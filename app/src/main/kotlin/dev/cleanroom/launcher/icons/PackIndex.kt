@@ -40,6 +40,7 @@ data class PackVersion(val code: Long, val updated: Long) {
 object PackIndex {
     private const val MAGIC = 0x57495058 // theme-ok: file magic number ("WIPX"), not a color
     private const val FORMAT = 1
+    private const val MAX_ROWS_PER_APP = 100
     const val TAG = "WeirIcons"
 
     fun dir(c: Context) = File(c.filesDir, "iconpacks")
@@ -80,9 +81,19 @@ object PackIndex {
 
     /**
      * Reads the appfilter of [pkg] and writes the index (off the main thread). Returns the profile, or null when the pack has
-     * no readable appfilter. Logs the time it took (STATUS: "reading the appfilter").
+     * no readable appfilter. Logs the time it took (STATUS: "reading the appfilter"). Never throws: the pack may be removed
+     * while it is read, its files may be damaged or far too large, the disk may be full.
      */
-    fun read(c: Context, pkg: String, v: PackVersion): PackProfile? {
+    @Synchronized
+    fun read(c: Context, pkg: String, v: PackVersion): PackProfile? = try {
+        readPack(c, pkg, v)
+    } catch (e: Throwable) { // also out of memory or a parser that recursed too deep
+        Log.w(TAG, "pack $pkg not read: ${e.javaClass.simpleName}")
+        File(dir(c), "$pkg.rows.tmp").delete(); File(dir(c), "$pkg.idx.tmp").delete()
+        null
+    }
+
+    private fun readPack(c: Context, pkg: String, v: PackVersion): PackProfile? {
         val t0 = SystemClock.elapsedRealtime()
         val res = resources(c, pkg, night = false)
         val dir = dir(c); dir.mkdirs()
@@ -111,7 +122,8 @@ object PackIndex {
         }
         val tRead = SystemClock.elapsedRealtime() - t0
         val known = Families.variant(pkg)
-        val judged = judge(c, pkg, res, sample)
+        // A drawable that can't be drawn leaves the pack taken as one of several colors.
+        val judged = try { judge(c, pkg, res, sample) } catch (e: Exception) { Tone.MULTI to false }
         val profile = PackProfile(known?.tone ?: judged.first, judged.second, calendar, rows)
         DataOutputStream(BufferedOutputStream(tmp.outputStream(), 1 shl 16)).use { o ->
             o.writeInt(MAGIC); o.writeInt(FORMAT); o.writeUTF(v.stamp); o.writeUTF(profile.encode()); o.writeInt(rows)
@@ -123,8 +135,18 @@ object PackIndex {
         return profile
     }
 
-    /** Rows of the given components (component -> rows in appfilter order), read from the index in one pass; null when it cannot be read. */
+    /**
+     * Rows of the given components (component -> rows in appfilter order), read from the index in one pass; null when it cannot
+     * be read. A damaged index (its head may still look right) is thrown away and the pack read again, once.
+     */
     fun scan(c: Context, pkg: String, want: Set<String>): Map<String, List<Pair<Byte, String>>>? {
+        scanOnce(c, pkg, want)?.let { return it }
+        file(c, pkg).delete()
+        val v = version(c, pkg) ?: return null
+        return if (read(c, pkg, v) == null) null else scanOnce(c, pkg, want)
+    }
+
+    private fun scanOnce(c: Context, pkg: String, want: Set<String>): Map<String, List<Pair<Byte, String>>>? {
         val out = HashMap<String, MutableList<Pair<Byte, String>>>()
         if (want.isEmpty()) return out
         val t0 = SystemClock.elapsedRealtime()
@@ -135,7 +157,7 @@ object PackIndex {
                 val n = i.readInt()
                 repeat(n) {
                     val comp = i.readUTF(); val kind = i.readByte(); val name = i.readUTF()
-                    if (comp in want) out.getOrPut(comp) { ArrayList(2) }.add(kind to name)
+                    if (comp in want) out.getOrPut(comp) { ArrayList(2) }.let { if (it.size < MAX_ROWS_PER_APP) it.add(kind to name) }
                 }
             }
         } catch (e: Exception) { Log.w(TAG, "index scan failed: $e"); return null }
@@ -178,7 +200,7 @@ object PackIndex {
             val tmp = File(dir(c), "$pkg.sel.tmp")
             DataOutputStream(BufferedOutputStream(tmp.outputStream(), 1 shl 14)).use { o ->
                 o.writeInt(MAGIC); o.writeInt(FORMAT); o.writeUTF(stamp); o.writeInt(rows.size)
-                for ((comp, r) in rows) { o.writeUTF(comp); o.writeByte(r.size.coerceAtMost(100)); for ((k, n) in r.take(100)) { o.writeByte(k.toInt()); o.writeUTF(n) } }
+                for ((comp, r) in rows) { o.writeUTF(comp); o.writeByte(r.size.coerceAtMost(MAX_ROWS_PER_APP)); for ((k, n) in r.take(MAX_ROWS_PER_APP)) { o.writeByte(k.toInt()); o.writeUTF(n) } }
             }
             tmp.renameTo(selectionFile(c, pkg))
         } catch (e: Exception) { Log.w(TAG, "selection not saved: $e") }

@@ -32,22 +32,26 @@ object AppFilter {
     /** A drawable name as packs write it: letters, digits and underscores only. */
     fun validName(n: String?): Boolean = !n.isNullOrEmpty() && n.length < 200 && n.all { it == '_' || it.isLetterOrDigit() }
 
+    /** Far beyond any real component name or pack (the largest have some ten thousand rows). */
+    const val MAX_COMPONENT = 500
+    const val MAX_ROWS = 100_000
+
     /** Streams every usable row of [p] to [row] (component, kind, drawable name or prefix). Returns the number of rows. */
     fun parse(p: XmlPullParser, row: (String, Byte, String) -> Unit): Int {
         var n = 0
         var ev = p.eventType
-        while (ev != XmlPullParser.END_DOCUMENT) {
+        while (ev != XmlPullParser.END_DOCUMENT && n < MAX_ROWS) {
             if (ev == XmlPullParser.START_TAG) {
                 when (p.name) {
                     "item" -> {
                         val c = component(p.getAttributeValue(null, "component"))
                         val d = p.getAttributeValue(null, "drawable")
-                        if (c != null && validName(d)) { row(c, ITEM, d!!); n++ }
+                        if (c != null && c.length <= MAX_COMPONENT && validName(d)) { row(c, ITEM, d!!); n++ }
                     }
                     "calendar" -> {
                         val c = component(p.getAttributeValue(null, "component"))
                         val pre = p.getAttributeValue(null, "prefix")
-                        if (c != null && validName(pre)) { row(c, CALENDAR, pre!!); n++ }
+                        if (c != null && c.length <= MAX_COMPONENT && validName(pre)) { row(c, CALENDAR, pre!!); n++ }
                     }
                 }
             }

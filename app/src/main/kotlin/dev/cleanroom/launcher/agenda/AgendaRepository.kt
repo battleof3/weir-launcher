@@ -17,6 +17,9 @@ import dev.cleanroom.launcher.LauncherApp
 import dev.cleanroom.launcher.data.CalendarChoices
 import dev.cleanroom.launcher.data.Settings
 import dev.cleanroom.launcher.data.TopContent
+import dev.cleanroom.launcher.data.boolOr
+import dev.cleanroom.launcher.text.Clip
+import dev.cleanroom.launcher.text.clipped
 import dev.cleanroom.launcher.dot.DotAction
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -84,7 +87,7 @@ class AgendaRepository(private val context: Context, private val scope: Coroutin
 
     /** Remembered across starts: the platform's "rationale" flag is false both before the first ask and after a permanent refusal. */
     private var askedBefore: Boolean
-        get() = context.getSharedPreferences("agenda", Context.MODE_PRIVATE).getBoolean("asked_refused", false)
+        get() = context.getSharedPreferences("agenda", Context.MODE_PRIVATE).boolOr("asked_refused", false)
         set(v) { context.getSharedPreferences("agenda", Context.MODE_PRIVATE).edit().putBoolean("asked_refused", v).apply() }
 
     /** The permission was refused and the system will not ask again (the user must use the app's system settings). */
@@ -126,7 +129,8 @@ class AgendaRepository(private val context: Context, private val scope: Coroutin
     private fun startLive() {
         if (live) return
         live = true
-        context.contentResolver.registerContentObserver(CalendarContract.CONTENT_URI, true, observer)
+        // Refused when the permission was taken away this very moment: the next change of the permission looks again.
+        try { context.contentResolver.registerContentObserver(CalendarContract.CONTENT_URI, true, observer) } catch (e: SecurityException) { }
         context.registerReceiver(receiver, IntentFilter().apply {
             addAction(Intent.ACTION_DATE_CHANGED); addAction(Intent.ACTION_TIME_CHANGED); addAction(Intent.ACTION_TIMEZONE_CHANGED)
         }, Context.RECEIVER_NOT_EXPORTED)
@@ -152,7 +156,11 @@ class AgendaRepository(private val context: Context, private val scope: Coroutin
             val now = System.currentTimeMillis()
             val st = try { withContext(io) { read(now, s.agendaRangeDays, s.calendars) } } catch (e: SecurityException) {
                 _state.value = AgendaState(AgendaState.Status.NO_PERMISSION); return@launch
-            } catch (e: Exception) { return@launch } // a provider that is busy or gone: the previous data stays
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
+            } catch (e: Exception) { // a provider that is busy or gone: the previous data stays; with none, no events rather than "loading" for good
+                if (_state.value.status == AgendaState.Status.LOADING) _state.value = AgendaState(AgendaState.Status.READY)
+                return@launch
+            }
             firstReadDone = true
             _state.value = st
             scheduleNext(st, now)
@@ -186,8 +194,8 @@ class AgendaRepository(private val context: Context, private val scope: Coroutin
                 if (!choices.shown(cal, c.getInt(8) != 0)) continue
                 val e = AgendaEvent(
                     eventId = c.getLong(0), begin = c.getLong(1), end = c.getLong(2), allDay = c.getInt(3) != 0,
-                    title = c.getString(4).orEmpty(), calendarId = cal, color = c.getInt(6).takeIf { it != 0 } ?: Color.WHITE, // theme-ok: fallback for an event colour the calendar does not give
-                    location = c.getString(7).orEmpty().trim(),
+                    title = c.getString(4).orEmpty().clipped(Clip.TITLE), calendarId = cal, color = c.getInt(6).takeIf { it != 0 } ?: Color.WHITE, // theme-ok: fallback for an event colour the calendar does not give
+                    location = c.getString(7).orEmpty().clipped(Clip.TITLE).trim(),
                 )
                 if (AgendaFormat.isCurrent(e, now)) out.add(e)
             }
@@ -206,7 +214,7 @@ class AgendaRepository(private val context: Context, private val scope: Coroutin
                 CalendarContract.Calendars._ID, CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, CalendarContract.Calendars.ACCOUNT_NAME,
                 CalendarContract.Calendars.CALENDAR_COLOR, CalendarContract.Calendars.VISIBLE,
             ), null, null, "${CalendarContract.Calendars.ACCOUNT_NAME} ASC, ${CalendarContract.Calendars.CALENDAR_DISPLAY_NAME} ASC")?.use { c ->
-                while (c.moveToNext()) out.add(CalendarInfo(c.getLong(0), c.getString(1).orEmpty(), c.getString(2).orEmpty(), c.getInt(3), c.getInt(4) != 0))
+                while (c.moveToNext()) out.add(CalendarInfo(c.getLong(0), c.getString(1).orEmpty().clipped(Clip.LABEL), c.getString(2).orEmpty().clipped(Clip.LABEL), c.getInt(3), c.getInt(4) != 0))
             }
         } catch (e: Exception) { }
         return out

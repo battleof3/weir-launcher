@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
+import dev.cleanroom.launcher.data.validPlace
 
 /**
  * Task 005 B2: the device's coarse location for the weather. Read only while Home (or the settings screen) is in the foreground,
@@ -20,6 +21,9 @@ object WeatherLocation {
     private const val TIMEOUT_MS = 8_000L
     /** Providers a coarse-only app may use, best first ("fused" exists from API 31 where Play services provide it). */
     private val PROVIDERS = listOf("fused", LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
+
+    /** An impossible reading is none (it would be rounded into a real place). */
+    private fun place(l: Location) = (l.latitude to l.longitude).takeIf { validPlace(it.first, it.second) }
 
     fun granted(c: Context) = c.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
 
@@ -36,7 +40,7 @@ object WeatherLocation {
                 val l = lm.getLastKnownLocation(n) ?: continue
                 if (best == null || l.time > best.time) best = l
             } catch (e: SecurityException) { } catch (e: Exception) { }
-            return best?.let { it.latitude to it.longitude }
+            return best?.let { place(it) }
         }
         if (Build.VERSION.SDK_INT < 30) { main.post { onResult(last()) }; return }
         val live = names.filter { it != LocationManager.PASSIVE_PROVIDER && try { lm.isProviderEnabled(it) } catch (e: Exception) { false } }
@@ -46,7 +50,7 @@ object WeatherLocation {
         fun finish(l: Location?) {
             if (done) return
             done = true
-            onResult(l?.let { it.latitude to it.longitude } ?: last())
+            onResult(l?.let { place(it) } ?: last())
         }
         // Providers are tried in turn: one that has no fix right now answers null and the next one is asked.
         fun ask(i: Int) {

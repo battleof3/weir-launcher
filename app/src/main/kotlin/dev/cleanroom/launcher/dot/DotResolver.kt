@@ -78,11 +78,12 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
         val f = faceFile(id)
         if (!f.exists()) null else java.io.DataInputStream(f.inputStream().buffered()).use { i ->
             val name = i.readUTF(); val spoken = i.readUTF(); val mono = i.readBoolean(); val listMono = i.readBoolean()
-            fun bmp(): Bitmap? { val n = i.readInt(); if (n == 0) return null; val d = ByteArray(n); i.readFully(d); return android.graphics.BitmapFactory.decodeByteArray(d, 0, n) }
+            fun bytes(n: Int): Bitmap? { val d = FaceBytes.read(i, n, f.length()); return android.graphics.BitmapFactory.decodeByteArray(d, 0, n) }
+            fun bmp(): Bitmap? { val n = i.readInt(); return if (n == 0) null else bytes(n) }
             val b = bmp()
             val l = bmp()
             val sn = i.readInt() // a face saved before task 010 ends here: read fails, the face is resolved again
-            val st = if (sn < 0) null else if (sn == 0) (l ?: b) else ByteArray(sn).let { d -> i.readFully(d); android.graphics.BitmapFactory.decodeByteArray(d, 0, sn) }
+            val st = if (sn < 0) null else if (sn == 0) (l ?: b) else bytes(sn)
             if (b == null) null else DotResolved(name, spoken, b, mono, l ?: b, listMono, st)
         }
     } catch (e: Exception) { null }
@@ -139,7 +140,7 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
         }
         is DotAction.Shortcut -> {
             val si = shortcuts.find(a.packageName, a.shortcutId, a.serial)
-            val name = si?.shortLabel?.toString() ?: a.shortcutId
+            val name = si?.shortLabel?.let { dev.cleanroom.launcher.text.Clip.of(it, dev.cleanroom.launcher.text.Clip.LABEL) } ?: a.shortcutId
             val host = entries.values.firstOrNull { it.packageName == a.packageName && it.key.serial == a.serial }
                 ?: app.repo.resolveHostDirect(a.packageName, a.serial)
             val own = si?.let { shortcuts.icon(it) }?.let { toBitmap(it, size) }

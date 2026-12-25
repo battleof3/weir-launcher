@@ -82,6 +82,20 @@ object Tilt {
     const val STILL_DEGREES = 1.5f
     const val STILL_SECONDS = 3f
 
+    /**
+     * The quaternion (x, y, z, w) of a rotation-vector reading, or null when the sensor sends nothing usable (too few values,
+     * not a number, infinite or far from a unit length): such a reading is dropped and the effect stays as it is.
+     */
+    fun quaternion(v: FloatArray): FloatArray? {
+        if (v.size < 3) return null
+        val x = v[0]; val y = v[1]; val z = v[2]
+        val rest = 1f - x * x - y * y - z * z
+        val w = if (v.size > 3) v[3] else sqrt(maxOf(0f, rest))
+        val n = x * x + y * y + z * z + w * w
+        // NaN and the infinities fail the range.
+        return if (n in 0.5f..1.5f) floatArrayOf(x, y, z, w) else null
+    }
+
     /** The turn from [from] to [to] as one rotation in [from]'s device axes: axis times angle, radians. */
     fun turn(from: FloatArray, to: FloatArray): FloatArray {
         // m = transpose(from) * to

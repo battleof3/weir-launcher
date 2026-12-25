@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import dev.cleanroom.launcher.BuildConfig
 import dev.cleanroom.launcher.R
+import dev.cleanroom.launcher.text.Clip
 
 /** An installed icon pack: its package and its own label. */
 data class PackInfo(val pkg: String, val label: String)
@@ -27,7 +28,7 @@ object IconPacks {
                 if (pkg == c.packageName || pkg in seen) continue
                 val app = ri.activityInfo.applicationInfo
                 if (app != null && !app.enabled) continue
-                val label = try { app?.loadLabel(pm)?.toString() } catch (e: Exception) { null } ?: pkg
+                val label = try { app?.loadLabel(pm)?.let { Clip.of(it, Clip.LABEL) } } catch (e: Exception) { null } ?: pkg
                 seen[pkg] = PackInfo(pkg, label)
             }
         }
@@ -41,7 +42,7 @@ object IconPacks {
 
     fun label(c: Context, pkg: String): String = try {
         val pm = c.packageManager
-        pm.getApplicationInfo(pkg, 0).loadLabel(pm).toString()
+        Clip.of(pm.getApplicationInfo(pkg, 0).loadLabel(pm), Clip.LABEL)
     } catch (e: Exception) { pkg }
 }
 

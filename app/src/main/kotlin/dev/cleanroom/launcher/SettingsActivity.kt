@@ -521,9 +521,9 @@ class SettingsActivity : ComponentActivity() {
         val pm = packageManager
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         if (infos.isEmpty()) box.addView(views.panelBox().apply { addView(views.panelText(getString(R.string.widget_none_available))) })
-        for (i in infos.sortedBy { it.loadLabel(pm).toString().lowercase() }) {
+        for (i in infos.sortedBy { dev.cleanroom.launcher.text.Clip.of(it.loadLabel(pm), dev.cleanroom.launcher.text.Clip.LABEL).lowercase() }) {
             val app = try { pm.getApplicationLabel(pm.getApplicationInfo(i.provider.packageName, 0)).toString() } catch (e: Exception) { i.provider.packageName }
-            box.addView(views.plainRow(i.loadLabel(pm).toString().trim(), app) { p.close(); startWidgetBind(i) }, LinearLayout.LayoutParams(-1, -2))
+            box.addView(views.plainRow(dev.cleanroom.launcher.text.Clip.of(i.loadLabel(pm), dev.cleanroom.launcher.text.Clip.LABEL).trim(), app) { p.close(); startWidgetBind(i) }, LinearLayout.LayoutParams(-1, -2))
         }
         return box
     }

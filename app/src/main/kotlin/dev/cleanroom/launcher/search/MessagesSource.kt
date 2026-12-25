@@ -8,6 +8,8 @@ import android.net.Uri
 import android.provider.ContactsContract
 import android.provider.Telephony
 import dev.cleanroom.launcher.BuildConfig
+import dev.cleanroom.launcher.text.Clip
+import dev.cleanroom.launcher.text.clipped
 
 /** SMS search (spec 07 §4). Only active in builds with the SMS permission (BuildConfig.SMS_SEARCH). */
 class MessagesSource(private val context: Context) {
@@ -15,6 +17,11 @@ class MessagesSource(private val context: Context) {
     /** Sender names looked up during the current search only (§4.4). */
     private val names = HashMap<String, String?>()
     fun newSearch() = synchronized(names) { names.clear() }
+
+    private companion object {
+        /** Far beyond any text message; a row's snippet is searched in this much. */
+        const val MAX_BODY = 20_000
+    }
 
     fun hasPermission() = BuildConfig.SMS_SEARCH &&
         context.checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
@@ -31,8 +38,8 @@ class MessagesSource(private val context: Context) {
                 SmsText.SELECTION, arrayOf(SmsText.selectionArg(q)), "date DESC",
             )?.use { c ->
                 while (c.moveToNext() && out.size < limit) {
-                    val body = c.getString(3) ?: continue
-                    out.add(MessageHit(c.getLong(0), c.getLong(1), c.getString(2).orEmpty(), body, c.getLong(4),
+                    val body = c.getString(3)?.clipped(MAX_BODY) ?: continue
+                    out.add(MessageHit(c.getLong(0), c.getLong(1), c.getString(2).orEmpty().clipped(Clip.LABEL), body, c.getLong(4),
                         sent = c.getInt(5) != Telephony.Sms.MESSAGE_TYPE_INBOX))
                 }
             }
@@ -49,7 +56,7 @@ class MessagesSource(private val context: Context) {
             try {
                 val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(address))
                 context.contentResolver.query(uri, arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null)?.use {
-                    if (it.moveToFirst()) name = it.getString(0)
+                    if (it.moveToFirst()) name = it.getString(0)?.clipped(Clip.LABEL)
                 }
             } catch (e: Exception) { /* raw address */ }
         }

@@ -41,7 +41,7 @@ object ReleaseRules {
      * allowed download address and a `sha256:` digest (D3 item 2: an asset without a digest is not offered).
      */
     fun parse(json: String, keys: List<String>, standIn: String?): Listing? {
-        val o = try { JSONObject(json) } catch (e: Exception) { return null }
+        val o = try { JSONObject(json) } catch (e: Exception) { return null } catch (e: StackOverflowError) { return null } // nonsense nested deep
         val version = o.optString("tag_name", "").trim()
         if (!VERSION.matches(version)) return null // it becomes part of a file name
         val arr = o.optJSONArray("assets") ?: return Listing(version, emptyMap())

@@ -26,6 +26,20 @@ object Http {
     /** QA r18: a manual request gives up sooner: connecting and reading together take at most this long. */
     const val MANUAL_TIMEOUT_MS = 6_000
 
+    /** The answers asked for are a few kilobytes; a huge one (also once unpacked) is refused. */
+    const val MAX_BODY_BYTES = 1 shl 20
+
+    fun readLimited(s: java.io.InputStream, max: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        while (true) {
+            val n = s.read(buf); if (n < 0) break
+            if (out.size() + n > max) throw IOException("answer too large")
+            out.write(buf, 0, n)
+        }
+        return out.toByteArray()
+    }
+
     @Throws(IOException::class)
     fun get(purpose: Purpose, url: String, headers: Map<String, String> = emptyMap(), connectMs: Int = TIMEOUT_MS, readMs: Int = TIMEOUT_MS): Response {
         if (!NetGate.allows(purpose)) throw IOException("network not allowed for $purpose")
@@ -44,7 +58,7 @@ object Http {
             val code = c.responseCode
             val stream = (if (code >= 400) c.errorStream else c.inputStream)
             val raw = stream?.let { if (c.contentEncoding.equals("gzip", true)) GZIPInputStream(it) else it }
-            val body = raw?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
+            val body = raw?.use { readLimited(it, MAX_BODY_BYTES).toString(Charsets.UTF_8) } ?: ""
             val h = HashMap<String, String>()
             for ((k, v) in c.headerFields) if (k != null && !v.isNullOrEmpty()) h[k.lowercase()] = v[0]
             return Response(code, body, h)

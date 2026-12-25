@@ -15,6 +15,7 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Build
 import android.os.SystemClock
+import dev.cleanroom.launcher.text.clipped
 import android.view.View
 import android.widget.FrameLayout
 import dev.cleanroom.launcher.net.DebugKnobs
@@ -228,13 +229,13 @@ class HomeMedia(
             ?: md?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
         val art = md?.getBitmap(MediaMetadata.METADATA_KEY_ART) ?: md?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
         val info = MediaInfo(
-            title = title?.takeIf { it.isNotBlank() } ?: context.getString(dev.cleanroom.launcher.R.string.media_untitled),
-            artist = artist?.takeIf { it.isNotBlank() },
+            title = title?.clipped(dev.cleanroom.launcher.text.Clip.TITLE)?.takeIf { it.isNotBlank() } ?: context.getString(dev.cleanroom.launcher.R.string.media_untitled),
+            artist = artist?.clipped(dev.cleanroom.launcher.text.Clip.TITLE)?.takeIf { it.isNotBlank() },
             art = art,
             playing = isPlaying(e.lastState),
             canPrev = acts and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L,
             canNext = acts and PlaybackState.ACTION_SKIP_TO_NEXT != 0L,
-            appLabel = label,
+            appLabel = label.clipped(dev.cleanroom.launcher.text.Clip.LABEL),
         )
         val anim = Motion.enabled(context)
         if (shown !== e) c.resetTrackMemory()

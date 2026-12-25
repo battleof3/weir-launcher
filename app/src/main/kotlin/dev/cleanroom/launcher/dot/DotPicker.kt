@@ -605,7 +605,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
                     val c = current
                     val si = it.info
                     (h.itemView as Row).bind(
-                        it.icon, if (it.icon == null) R.drawable.ic_dot_unset else 0, si.shortLabel?.toString() ?: si.id,
+                        it.icon, if (it.icon == null) R.drawable.ic_dot_unset else 0, si.shortLabel?.let { dev.cleanroom.launcher.text.Clip.of(it, dev.cleanroom.launcher.text.Clip.LABEL) } ?: si.id,
                         c is DotAction.Shortcut && c.shortcutId == si.id && c.packageName == si.`package` && c.serial == it.serial,
                         dpi(40f), false,
                     ) { onChoose(DotAction.Shortcut(si.`package`, si.id, it.serial)) }
