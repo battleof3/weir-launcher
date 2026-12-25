@@ -2,19 +2,80 @@
 
 ## Dependencies (all resolved through Gradle; versions pinned in the build files)
 
-| Component | Version | Licence |
-|---|---|---|
-| Kotlin standard library / compiler plugin | 2.2.20 | Apache-2.0 |
-| kotlinx-coroutines-android | 1.10.2 | Apache-2.0 |
-| androidx.core:core-ktx | 1.16.0 | Apache-2.0 |
-| androidx.activity:activity-ktx | 1.10.1 | Apache-2.0 |
-| androidx.recyclerview:recyclerview | 1.4.0 | Apache-2.0 |
-| androidx.lifecycle:lifecycle-runtime-ktx | 2.9.2 | Apache-2.0 |
-| Android Gradle Plugin (build only) | 8.13.0 | Apache-2.0 |
-| JUnit (tests only) | 4.13.2 | EPL-1.0 |
-| org.json:json (tests only) | 20240303 | Public domain (the 2024 releases of the reference implementation) |
+Everything in the release build's runtime classpath (`gradle :app:dependencies --configuration releaseRuntimeClasspath`,
+2026-12-25, task 011 C4). All are under the Apache License 2.0. The `-bom` rows only fix versions and hold no code.
 
-Apache-2.0 and EPL-1.0 (test-only, not distributed) are compatible with GPL-3.0 use here.
+| Component | Version | License |
+|---|---|---|
+| androidx.activity:activity-ktx | 1.10.1 | Apache-2.0 |
+| androidx.activity:activity | 1.10.1 | Apache-2.0 |
+| androidx.annotation:annotation-experimental | 1.4.1 | Apache-2.0 |
+| androidx.annotation:annotation-jvm | 1.9.1 | Apache-2.0 |
+| androidx.annotation:annotation | 1.9.1 | Apache-2.0 |
+| androidx.arch.core:core-common | 2.2.0 | Apache-2.0 |
+| androidx.arch.core:core-runtime | 2.2.0 | Apache-2.0 |
+| androidx.collection:collection-jvm | 1.4.2 | Apache-2.0 |
+| androidx.collection:collection | 1.4.2 | Apache-2.0 |
+| androidx.concurrent:concurrent-futures | 1.1.0 | Apache-2.0 |
+| androidx.core:core-ktx | 1.16.0 | Apache-2.0 |
+| androidx.core:core-viewtree | 1.0.0 | Apache-2.0 |
+| androidx.core:core | 1.16.0 | Apache-2.0 |
+| androidx.customview:customview-poolingcontainer | 1.0.0 | Apache-2.0 |
+| androidx.customview:customview | 1.0.0 | Apache-2.0 |
+| androidx.interpolator:interpolator | 1.0.0 | Apache-2.0 |
+| androidx.lifecycle:lifecycle-common-jvm | 2.9.2 | Apache-2.0 |
+| androidx.lifecycle:lifecycle-common | 2.9.2 | Apache-2.0 |
+| androidx.lifecycle:lifecycle-livedata-core | 2.9.2 | Apache-2.0 |
+| androidx.lifecycle:lifecycle-runtime-android | 2.9.2 | Apache-2.0 |
+| androidx.lifecycle:lifecycle-runtime-ktx-android | 2.9.2 | Apache-2.0 |
+| androidx.lifecycle:lifecycle-runtime-ktx | 2.9.2 | Apache-2.0 |
+| androidx.lifecycle:lifecycle-runtime | 2.9.2 | Apache-2.0 |
+| androidx.lifecycle:lifecycle-viewmodel-android | 2.9.2 | Apache-2.0 |
+| androidx.lifecycle:lifecycle-viewmodel-ktx | 2.9.2 | Apache-2.0 |
+| androidx.lifecycle:lifecycle-viewmodel-savedstate-android | 2.9.2 | Apache-2.0 |
+| androidx.lifecycle:lifecycle-viewmodel-savedstate | 2.9.2 | Apache-2.0 |
+| androidx.lifecycle:lifecycle-viewmodel | 2.9.2 | Apache-2.0 |
+| androidx.profileinstaller:profileinstaller | 1.4.0 | Apache-2.0 |
+| androidx.recyclerview:recyclerview | 1.4.0 | Apache-2.0 |
+| androidx.savedstate:savedstate-android | 1.3.1 | Apache-2.0 |
+| androidx.savedstate:savedstate-ktx | 1.3.1 | Apache-2.0 |
+| androidx.savedstate:savedstate | 1.3.1 | Apache-2.0 |
+| androidx.startup:startup-runtime | 1.1.1 | Apache-2.0 |
+| androidx.tracing:tracing | 1.2.0 | Apache-2.0 |
+| androidx.versionedparcelable:versionedparcelable | 1.1.1 | Apache-2.0 |
+| com.google.guava:listenablefuture | 1.0 | Apache-2.0 |
+| org.jetbrains.kotlin:kotlin-stdlib | 2.2.20 | Apache-2.0 |
+| org.jetbrains.kotlinx:kotlinx-coroutines-android | 1.10.2 | Apache-2.0 |
+| org.jetbrains.kotlinx:kotlinx-coroutines-bom | 1.10.2 | Apache-2.0 |
+| org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm | 1.10.2 | Apache-2.0 |
+| org.jetbrains.kotlinx:kotlinx-coroutines-core | 1.10.2 | Apache-2.0 |
+| org.jetbrains.kotlinx:kotlinx-serialization-bom | 1.7.3 | Apache-2.0 |
+| org.jetbrains.kotlinx:kotlinx-serialization-core-jvm | 1.7.3 | Apache-2.0 |
+| org.jetbrains.kotlinx:kotlinx-serialization-core | 1.7.3 | Apache-2.0 |
+| org.jetbrains:annotations | 23.0.0 | Apache-2.0 |
+| org.jspecify:jspecify | 1.0.0 | Apache-2.0 |
+| `:color` (part of Material Color Utilities, below) | commit 8c8ceee | Apache-2.0 |
+
+Build and tests only, not distributed:
+
+| Component | Version | License |
+|---|---|---|
+| Kotlin compiler plugin | 2.2.20 | Apache-2.0 |
+| Android Gradle Plugin | 8.13.0 | Apache-2.0 |
+| JUnit | 4.13.2 | EPL-1.0 |
+| org.json:json | 20240303 | Public domain |
+
+Apache-2.0 is compatible with GPL-3.0. No vulnerability database is reachable from the build environment, so these versions
+have not been checked for known vulnerabilities: that check is left to the spec team (SECURITY.md).
+
+**License texts in the app (release APK, `assets/`).** One per font (`fonts/inter_LICENSE.txt`, `fonts/dm_sans_OFL.txt`,
+`fonts/atkinson_OFL.txt`, `fonts/quicksand_OFL.txt`, `fonts/nunito_OFL.txt`), the color library's Apache-2.0
+(`licenses/material_color_utilities_LICENSE.txt`) and the settings index's (`settings_index/LICENSE`, `NOTICE`). Assets are not
+touched by code or resource shrinking.
+
+**Cut-down fonts.** Inter, DM Sans and Atkinson Hyperlegible are subsets (below). Their OFL headers declare no Reserved Font
+Name, so a modified copy may keep the name ("Inter" is a trademark of Rasmus Andersson; the font is used under its own name,
+unchanged in design). Quicksand's OFL does reserve its name; Quicksand and Nunito are shipped unmodified.
 
 ## Material Color Utilities (task 014)
 

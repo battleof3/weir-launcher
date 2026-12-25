@@ -90,7 +90,7 @@ class HomeSnack(context: Context) : TextView(context) {
         alpha = 0f; visibility = View.VISIBLE
         animate().alpha(1f).setDuration(150).start()
         announceForAccessibility(message)
-        if (dev.cleanroom.launcher.BuildConfig.DEBUG) android.util.Log.i("HomeSnack", "shown: $message") // test aid (launcher's own texts only)
+        dev.cleanroom.launcher.DebugAids.log("HomeSnack") { "a message is shown" } // not its words: they can name an app or a shortcut
         postDelayed(hide, 2500)
     }
 }

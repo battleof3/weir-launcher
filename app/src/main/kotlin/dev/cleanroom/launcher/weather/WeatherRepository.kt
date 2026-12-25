@@ -7,9 +7,10 @@ import android.content.IntentFilter
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
-import android.util.Log
 import dev.cleanroom.launcher.BuildConfig
+import dev.cleanroom.launcher.DebugAids
 import dev.cleanroom.launcher.R
+import dev.cleanroom.launcher.data.DevicePlace
 import dev.cleanroom.launcher.data.Settings
 import dev.cleanroom.launcher.data.WeatherWhere
 import dev.cleanroom.launcher.data.validPlace
@@ -52,8 +53,7 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
     /** What the top area shows (null: nothing). */
     val display: StateFlow<WeatherDisplay?> = _display
 
-    /** Everything stored: the last observation, MET Norway's cache, the last attempt and the last rounded device reading. */
-    /**
+        /**
      * Task 006 A: what a manual refresh request does, for the weather on Home: [ManualEvent.Started] when a request goes out (the
      * quiet "working" sign), then [ManualEvent.Finished] with the outcome; a request within the 5-minute limit gives Finished
      * with [ManualOutcome.LIMITED] at once. Automatic refreshes emit nothing.
@@ -61,6 +61,7 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
     private val _manual = MutableSharedFlow<ManualEvent>(extraBufferCapacity = 8)
     val manual: SharedFlow<ManualEvent> = _manual
 
+    /** What weather.json holds; [devLat] and [devLon] are kept in the settings only ([DevicePlace]). */
     internal class Stored(
         var obs: WeatherObs? = null, var met: MetNo.Cache? = null, var lastAttempt: Long = 0L, var lastManual: Long = 0L,
         var devLat: Double = Double.NaN, var devLon: Double = Double.NaN, var key: String = "",
@@ -92,10 +93,8 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
     }
 
     init {
-        if (BuildConfig.DEBUG) {
-            DebugKnobs.onChanged = { handler.post { publish(); scheduleNext(); scheduleDisplay() } }
-            DebugKnobs.onManual = { handler.post { requestManual() } }
-        }
+        // Debug builds only; empty in release builds.
+        DebugKnobs.hook({ handler.post { publish(); scheduleNext(); scheduleDisplay() } }, { handler.post { requestManual() } })
     }
 
     // ---- settings ----
@@ -137,7 +136,7 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
         writeAllowed = false
         if (s?.devicePlace != null) handler.post { (app as dev.cleanroom.launcher.LauncherApp).settings.update { if (it.weatherOn) it else it.copy(devicePlace = null) } } // the location goes with the rest
         scope.launch(Dispatchers.IO) { synchronized(fileLock) { file.delete(); File(file.path + ".tmp").delete() } }
-        dbg("weather off: stored data deleted")
+        dbg { "weather off: stored data deleted" }
     }
 
     // ---- Home lifecycle ----
@@ -217,7 +216,7 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
         val now = System.currentTimeMillis()
         if (manualPending) return // one at a time; the running one will answer
         if (!WeatherSchedule.manualAllowed(now, data.lastManual, manualLimit())) {
-            dbg("manual: within the limit, no request")
+            dbg { "manual: within the limit, no request" }
             _manual.tryEmit(ManualEvent.Finished(ManualOutcome.LIMITED)); return
         }
         manualBefore = data.lastManual
@@ -240,7 +239,7 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
         if (!manualPending) return
         manualPending = false
         if (o == ManualOutcome.FAILED) { data.lastManual = manualBefore; persist() }
-        dbg("manual: finished $o")
+        dbg { "manual: finished $o" }
         _manual.tryEmit(ManualEvent.Finished(o))
     }
 
@@ -264,13 +263,13 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
             val st2 = s
             if (g != gen || st2 == null || !st2.weatherOn || st2.weatherWhere != WeatherWhere.DEVICE) return@read
             lastLocationRead = System.currentTimeMillis()
-            dbg("location read: ${if (loc == null) "none" else "got a reading"}")
+            dbg { "location read: ${if (loc == null) "none" else "got a reading"}" }
             var f = force; var why = reason
             if (loc != null) {
                 // Only the rounded reading is ever kept or sent (task 005 B2).
                 val la = roundForPrivacy(loc.first); val lo = roundForPrivacy(loc.second)
                 if (!data.hasDev || data.devLat != la || data.devLon != lo) {
-                    data.devLat = la; data.devLon = lo; persist(); shareDevicePlace()
+                    data.devLat = la; data.devLon = lo; persist(); storeDevicePlace(la to lo)
                     if (!f) { f = true; why = "location" }
                 }
             }
@@ -293,7 +292,7 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
         data.lastAttempt = now
         data.key = placeKey(st)
         persist()
-        dbg("attempt reason=$reason where=${st.weatherWhere} interval=${interval()}")
+        dbg { "attempt reason=$reason where=${st.weatherWhere} interval=${interval()}" }
         val g = gen; val cache = data.met
         // A manual attempt asks the primary only (task 006 A1); one that rides on a running automatic attempt takes its answer.
         val primaryOnly = manual || reason == "manual"
@@ -304,10 +303,10 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
             if (s?.weatherOn != true) return@launch
             if (out != null) {
                 data.obs = out.obs; if (out.met != null) data.met = out.met
-                dbg("result ok source=${out.obs.source} tempC=${out.obs.tempC} condition=${out.obs.condition}")
+                dbg { "result ok source=${out.obs.source} tempC=${out.obs.tempC} condition=${out.obs.condition}" }
                 persist(); publish(); scheduleDisplay()
                 finishManual(ManualOutcome.NEW)
-            } else { dbg("result failed: showing the stored value"); finishManual(ManualOutcome.FAILED) }
+            } else { dbg { "result failed: showing the stored value" }; finishManual(ManualOutcome.FAILED) }
             scheduleNext()
         }
     }
@@ -318,15 +317,15 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
     private fun fetch(lat: Double, lon: Double, now: Long, cache: MetNo.Cache?, primaryOnly: Boolean = false): Outcome? {
         val daily = s?.clockLayout == dev.cleanroom.launcher.data.ClockLayout.GLANCE && s?.topContent?.hasClock == true
         try { openMeteo.forecast(lat, lon, now, primaryOnly, daily)?.let { return Outcome(it, null) } }
-        catch (e: Exception) { dbg("open-meteo failed: ${e.message}") }
-        if (primaryOnly) { dbg("manual: no fallback for a manual refresh"); return null }
+        catch (e: Exception) { dbg { "open-meteo failed: ${e.javaClass.simpleName}" } }
+        if (primaryOnly) { dbg { "manual: no fallback for a manual refresh" }; return null }
         if (!Identity.fallbackAllowed(BuildConfig.PROJECT_URL, BuildConfig.DEBUG, DebugKnobs.endpoints().metNo != WeatherEndpoints.REAL.metNo)) {
-            dbg("met.no unavailable: no project address set at build time"); return null
+            dbg { "met.no unavailable: no project address set at build time" }; return null
         }
         try {
             val r = metNo.forecast(lat, lon, now, cache)
             return r.obs?.let { Outcome(it, r.cache) }
-        } catch (e: Exception) { dbg("met.no failed: ${e.message}") }
+        } catch (e: Exception) { dbg { "met.no failed: ${e.javaClass.simpleName}" } }
         return null
     }
 
@@ -370,17 +369,28 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
             val st = withContext(Dispatchers.IO) { synchronized(fileLock) { read() } }
             if (s?.weatherOn != true || loaded) return@launch
             writeAllowed = true
-            data = if (st != null && st.key == key) st else Stored(devLat = st?.devLat ?: Double.NaN, devLon = st?.devLon ?: Double.NaN, key = key)
+            // The device reading's one stored copy is the settings' (task 011 C3); a file of an earlier version has one too, which is
+            // carried over and then taken out of the file.
+            val legacy = st?.let { DevicePlace.of(it.devLat, it.devLon) }
+            val place = s?.devicePlace ?: legacy
+            data = if (st != null && st.key == key) st else Stored(key = key)
+            data.devLat = place?.first ?: Double.NaN; data.devLon = place?.second ?: Double.NaN
+            data.met = data.met?.let { if (it.lat.isEmpty() && data.hasDev) it.copy(lat = coord(data.devLat, 4), lon = coord(data.devLon, 4)) else it }
             loaded = true
-            publish(); shareDevicePlace()
+            if (legacy != null) {
+                if (s?.devicePlace == null) storeDevicePlace(legacy)
+                persist() // written again without it
+            }
+            publish()
             if (started) startedWork()
         }
     }
 
-    /** Task 014 A5: Sunrise and sunset goes by the last (rounded) device location read here; it never reads one itself. */
-    private fun shareDevicePlace() {
-        if (!data.hasDev || s?.weatherWhere != WeatherWhere.DEVICE) return
-        val p = data.devLat to data.devLon
+    /**
+     * Keeps a device reading: in the settings and nowhere else. Sunrise and sunset goes by it too (task 014 A5) and never reads
+     * a location itself.
+     */
+    private fun storeDevicePlace(p: Pair<Double, Double>) {
         (app as dev.cleanroom.launcher.LauncherApp).settings.update { if (it.devicePlace == p) it else it.copy(devicePlace = p) }
     }
 
@@ -418,6 +428,17 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
             st
         } catch (e: Exception) { null } catch (e: StackOverflowError) { null }
 
+        /**
+         * The coordinates the fallback's cache is stored with. For the device's place (key "device") they would be a second copy
+         * of the location, so they are left empty (and filled in again from the one copy), or, when the cache is of another
+         * place than that copy, the cache is not stored (null).
+         */
+        internal fun storedMetPlace(key: String, lat: String, lon: String, device: Pair<Double, Double>?): Pair<String, String>? = when {
+            key != "device" -> lat to lon
+            device != null && lat == coord(device.first, 4) && lon == coord(device.second, 4) -> "" to ""
+            else -> null
+        }
+
         private fun obsTo(o: WeatherObs) = JSONObject().put("t", o.tempC).put("c", o.condition.name).put("d", o.isDay).put("at", o.fetchedAt).put("src", o.source.name)
             .apply { o.hiC?.let { put("hi", it) }; o.loC?.let { put("lo", it) } }
         private fun obsFrom(j: JSONObject): WeatherObs? {
@@ -437,9 +458,11 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
 
         private fun toJson(d: Stored): JSONObject {
             val j = JSONObject().put("last", d.lastAttempt).put("manual", d.lastManual).put("key", d.key)
-            if (d.hasDev) j.put("dev", JSONObject().put("lat", d.devLat).put("lon", d.devLon))
             d.obs?.let { j.put("obs", obsTo(it)) }
-            d.met?.let { m -> j.put("met", JSONObject().put("lat", m.lat).put("lon", m.lon).put("expires", m.expires).put("lm", m.lastModified).apply { m.obs?.let { put("obs", obsTo(it)) } }) }
+            d.met?.let { m ->
+                val at = storedMetPlace(d.key, m.lat, m.lon, DevicePlace.of(d.devLat, d.devLon)) ?: return@let
+                j.put("met", JSONObject().put("lat", at.first).put("lon", at.second).put("expires", m.expires).put("lm", m.lastModified).apply { m.obs?.let { put("obs", obsTo(it)) } })
+            }
             return j
         }
 
@@ -456,5 +479,5 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
         }
     }
 
-    private fun dbg(msg: String) { if (BuildConfig.DEBUG) Log.i("WeirNet", msg) }
+    private inline fun dbg(message: () -> String) = DebugAids.log("WeirNet", message)
 }

@@ -1,9 +1,11 @@
 package dev.cleanroom.launcher.icons
 
+import dev.cleanroom.launcher.BuildConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /** Task 010 D2/D5: hosts, the listing and the weekly check. */
@@ -27,7 +29,11 @@ class ReleaseRulesTest {
         assertFalse(ReleaseRules.allowed("https://github.com:8443/x", null))
         assertFalse(ReleaseRules.allowed("https://user@github.com/x", null))
         assertFalse(ReleaseRules.allowed("ftp://github.com/x", null))
-        // The stand-in (debug builds): its own host and port only.
+    }
+
+    /** F2, debug builds only: release builds have no stand-in (task 011 C4). */
+    @Test fun theStandInHasItsOwnHostAndPortOnly() {
+        assumeTrue(BuildConfig.DEBUG)
         val s = "http://127.0.0.1:8766"
         assertTrue(ReleaseRules.allowed("http://127.0.0.1:8766/files/a.apk", s))
         assertFalse(ReleaseRules.allowed("http://127.0.0.1:8765/files/a.apk", s))
@@ -88,6 +94,7 @@ class ReleaseRulesTest {
     }
 
     @Test fun theStandInIsOnTheLocalHostOnly() {
+        assumeTrue(BuildConfig.DEBUG)
         assertFalse(ReleaseRules.allowed("http://example.org:8766/x", "http://example.org:8766"))
         assertTrue(ReleaseRules.allowed("http://localhost:8766/x", "http://localhost:8766"))
     }

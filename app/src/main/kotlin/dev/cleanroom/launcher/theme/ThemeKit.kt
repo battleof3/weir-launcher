@@ -62,7 +62,7 @@ object ThemeKit {
 
     /** Debug builds' log ("WeirFonts"): which bundled fonts are held now. */
     private fun note(what: String, which: String, held: List<String>) {
-        if (dev.cleanroom.launcher.BuildConfig.DEBUG) android.util.Log.d("WeirFonts", "$what $which; bundled fonts held: ${held.distinct().sorted()}")
+        dev.cleanroom.launcher.DebugAids.log("WeirFonts") { "$what $which; bundled fonts held: ${held.distinct().sorted()}" }
     }
 
     private fun bundled(c: Context, f: FontSpec): Typeface? = try {

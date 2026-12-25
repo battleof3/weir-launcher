@@ -21,6 +21,7 @@ import android.os.Looper
 import android.os.Process
 import dev.cleanroom.launcher.data.stringOr
 import dev.cleanroom.launcher.BuildConfig
+import dev.cleanroom.launcher.DebugAids
 import java.util.Calendar
 
 /**
@@ -59,7 +60,7 @@ class ClockData(private val context: Context, private val onChange: () -> Unit) 
         val a = alarm && showing
         if (a && !alarmOn) {
             alarmOn = true
-            context.registerReceiver(alarmReceiver, IntentFilter(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED))
+            context.registerReceiver(alarmReceiver, IntentFilter(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED), Context.RECEIVER_NOT_EXPORTED)
             readAlarm()
         } else if (!a && alarmOn) { alarmOn = false; try { context.unregisterReceiver(alarmReceiver) } catch (_: Exception) { } }
         if (!alarm) alarmAt = null
@@ -67,7 +68,7 @@ class ClockData(private val context: Context, private val onChange: () -> Unit) 
         if (b && !batteryOn) {
             batteryOn = true
             // The battery broadcast is sticky: registering returns the current state; later changes arrive as the system sends them.
-            context.registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let { readBattery(it) }
+            context.registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED), Context.RECEIVER_NOT_EXPORTED)?.let { readBattery(it) }
         } else if (!b && batteryOn) { batteryOn = false; try { context.unregisterReceiver(batteryReceiver) } catch (_: Exception) { } }
         if (!battery) batteryLevel = -1
         if (!stepsTile) steps = null
@@ -93,7 +94,7 @@ class ClockData(private val context: Context, private val onChange: () -> Unit) 
     /** One reading of what is wanted, without listening: for measuring a layout that is not on the screen (the height's snap point). */
     fun readOnce() {
         if (wantAlarm) readAlarm()
-        if (wantBattery) context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let { readBattery(it) }
+        if (wantBattery) context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED), Context.RECEIVER_NOT_EXPORTED)?.let { readBattery(it) }
         if (wantScreen) screenMs = ScreenTime.todayMs(context)
         if (wantSteps && StepSource.state(context) == StepSource.State.OK) steps = 0 // the tile's height does not depend on the count
         onChange()
@@ -133,9 +134,6 @@ internal fun startOfToday(now: Long = System.currentTimeMillis()): Long = Calend
 object StepSource {
     enum class State { OK, LEFT_OUT, NO_SENSOR, NO_ACCESS }
 
-    /** Debug builds only: a simulated counter value (-1 = use the sensor). */
-    @Volatile var fake = -1L
-
     fun state(c: Context): State = when {
         !BuildConfig.STEPS -> State.LEFT_OUT
         !hasSensor(c) -> State.NO_SENSOR
@@ -143,7 +141,7 @@ object StepSource {
         else -> State.OK
     }
 
-    fun hasSensor(c: Context) = (BuildConfig.DEBUG && fake >= 0) ||
+    fun hasSensor(c: Context) = DebugAids.stepsFake >= 0 ||
         c.getSystemService(SensorManager::class.java)?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) != null
 
     const val PERMISSION = Manifest.permission.ACTIVITY_RECOGNITION
@@ -155,7 +153,7 @@ object StepSource {
     /** Reads the counter once (the sensor delivers its current value right after registering) and calls [done] with today's steps or null. */
     fun read(c: Context, done: (Long?) -> Unit) {
         if (state(c) != State.OK) { done(null); return }
-        if (BuildConfig.DEBUG && fake >= 0) { done(today(c, fake)); return }
+        if (DebugAids.stepsFake >= 0) { done(today(c, DebugAids.stepsFake)); return }
         val sm = c.getSystemService(SensorManager::class.java) ?: return done(null)
         val s = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) ?: return done(null)
         val h = Handler(Looper.getMainLooper())
@@ -182,7 +180,7 @@ object StepSource {
         val base = stored?.getOrNull(1)?.toLongOrNull()?.takeIf { it >= 0 }
         // The counter runs from the device's start: when that was today, everything it counted is today's.
         val bootedToday = System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime() >= startOfToday()
-        val (keep, b) = baseFor(day, stored?.getOrNull(0), base, counter, bootedToday && fake < 0)
+        val (keep, b) = baseFor(day, stored?.getOrNull(0), base, counter, bootedToday && DebugAids.stepsFake < 0)
         if (!keep) p.edit().putString("steps_base", "$day:$b").apply()
         return (counter - b).coerceAtLeast(0)
     }

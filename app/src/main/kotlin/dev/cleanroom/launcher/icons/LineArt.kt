@@ -97,7 +97,7 @@ data class PackArt(val extent: Float, val day: Int, val night: Int) {
                 val colors = ArrayList<Int>()
                 for (n in names) try {
                     val id = res.getIdentifier(n, "drawable", pkg); if (id == 0) continue
-                    var d = res.getDrawable(id, null) ?: continue
+                    var d = PackPictures.load(res, id) ?: continue
                     val b = Bitmap.createBitmap(PX, PX, Bitmap.Config.ARGB_8888)
                     if (d is AdaptiveIconDrawable) { d = d.foreground ?: continue; d.setBounds(-PX / 4, -PX / 4, PX * 5 / 4, PX * 5 / 4) } else d.setBounds(0, 0, PX, PX)
                     d.draw(Canvas(b))

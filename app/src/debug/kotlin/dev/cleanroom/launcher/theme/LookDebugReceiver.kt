@@ -8,6 +8,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.util.Log
+import dev.cleanroom.launcher.DebugAids
 import dev.cleanroom.launcher.LauncherApp
 import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.data.DayTimes
@@ -16,7 +17,6 @@ import dev.cleanroom.launcher.data.WeatherPlace
 import dev.cleanroom.launcher.data.WeatherWhere
 import dev.cleanroom.launcher.icons.CategoryIcons
 import dev.cleanroom.launcher.icons.IconStyle
-import dev.cleanroom.launcher.net.NetGate
 import dev.cleanroom.launcher.ui.FacePainter
 import java.io.File
 import java.time.Duration
@@ -59,25 +59,27 @@ class LookDebugReceiver : BroadcastReceiver() {
         i.getStringExtra("mixed")?.let { v -> st.update { it.copy(notesRandom = v == "random") } }
         if (i.getBooleanExtra("shuffle", false)) st.update { it.copy(noteSeed = kotlin.random.Random.nextInt()) }
         i.getStringExtra("clock")?.let { v ->
-            themes.clock = if (v == "real") null else {
+            DebugAids.clock = if (v == "real") null else {
                 val zone = ZoneId.of(v.substringAfter('@', ZoneId.systemDefault().id))
                 val off = Duration.between(ZonedDateTime.now(), LocalDateTime.parse(v.substringBefore('@')).atZone(zone));
                 { ZonedDateTime.now(zone).plus(off) }
             }
+            themes.timeChanged()
         }
         i.getStringExtra("place")?.let { v ->
-            NetGate.debugOff = true
+            DebugAids.netOff = true
             c.getSharedPreferences("debug_knobs", Context.MODE_PRIVATE).edit().putBoolean("net_off", true).apply()
             val p = v.split(',').mapNotNull { it.toDoubleOrNull() }
             st.update { it.copy(weatherWhere = WeatherWhere.PLACE, weatherPlace = if (p.size == 2) WeatherPlace("Test place", p[0], p[1]) else null) }
         }
-        i.getStringExtra("weather")?.let { v -> NetGate.debugOff = true; st.update { it.copy(weatherOn = v == "on") } }
+        i.getStringExtra("weather")?.let { v -> DebugAids.netOff = true; st.update { it.copy(weatherOn = v == "on") } }
         i.getStringExtra("times")?.let { v -> st.update { it.copy(dayTimes = DayTimes.fromId(v)) } }
         i.getStringExtra("hours")?.let { v -> val h = v.split(',').map { it.toInt() }; st.update { it.copy(lightFrom = h[0], darkFrom = h[1]) } }
         i.getStringExtra("colors")?.let { v ->
-            themes.standIn = when (v) { "real" -> null; "none" -> emptyList(); else -> v.split(',').map { Integer.parseUnsignedInt(it, 16) or (0xFF shl 24) } }
+            DebugAids.wallpaperColors = when (v) { "real" -> null; "none" -> emptyList(); else -> v.split(',').map { Integer.parseUnsignedInt(it, 16) or (0xFF shl 24) } }
+            themes.colorsChanged()
         }
-        i.getStringExtra("android80")?.let { themes.noColors = it == "on" }
+        i.getStringExtra("android80")?.let { DebugAids.noWallpaperColors = it == "on"; themes.colorsChanged() }
         // The settings reach the theme and the icons by their flows: answers are given a moment later.
         val wait = goAsync()
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({

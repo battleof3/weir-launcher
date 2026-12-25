@@ -227,12 +227,12 @@ class IconPackManager(private val app: LauncherApp, private val scope: Coroutine
                 val pkg = i.data?.schemeSpecificPart ?: return
                 onPackageEvent(pkg)
             }
-        }, pkgFilter, ContextCompat.RECEIVER_EXPORTED)
+        }, pkgFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
         // C5: calendar icons change at midnight and when the date, time or time zone is changed (no polling).
         ContextCompat.registerReceiver(app, object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) { recompute() }
         }, IntentFilter().apply { addAction(Intent.ACTION_DATE_CHANGED); addAction(Intent.ACTION_TIME_CHANGED); addAction(Intent.ACTION_TIMEZONE_CHANGED) },
-            ContextCompat.RECEIVER_EXPORTED)
+            ContextCompat.RECEIVER_NOT_EXPORTED)
         // C3: the system palette (Android 12 and later) arrives as a configuration change.
         app.registerComponentCallbacks(object : ComponentCallbacks {
             override fun onConfigurationChanged(c: Configuration) { main.post { recompute() } }

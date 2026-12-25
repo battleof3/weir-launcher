@@ -101,6 +101,11 @@ The same goes for the samples, the notifier and the test packs.
 
 ## Test helpers
 
+The launcher's debug commands (`DEBUG_WEATHER`, `DEBUG_ICONS`, `DEBUG_STRIP`, `DEBUG_TOUCH`, `DEBUG_LOOK`,
+`DEBUG_PARALLAX`, `DEBUG_COMPANION`) exist in debug builds only; their code is in `app/src/debug`, and release builds have the
+empty counterparts of `app/src/release`. They are accepted from the shell only (the sender must hold
+`android.permission.DUMP`, which `adb shell` and the system have and apps don't), so `adb shell am broadcast` works as before.
+
 * `:samples` builds tiny labelled apps (`gradle :samples:assembleDebug`) so the app list and strip look realistic.
 * `:notifier` is the debug test helper (notification scenarios, test widgets and, since task 005, a local test calendar;
   see its `CmdReceiver.kt` for the commands).

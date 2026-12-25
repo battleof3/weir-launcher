@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import dev.cleanroom.launcher.BuildConfig
+import dev.cleanroom.launcher.DebugAids
 import dev.cleanroom.launcher.data.Settings
 import dev.cleanroom.launcher.data.SettingsStore
 import kotlinx.coroutines.CoroutineScope
@@ -94,9 +95,9 @@ class ThemeManager(private val app: Application, scope: CoroutineScope, private 
     // ------------------------------------------------------------------ the theme
 
     /** The time A5 goes by; debug builds can set another one. */
-    fun now(): ZonedDateTime = clock?.invoke() ?: ZonedDateTime.now()
-    @Volatile var clock: (() -> ZonedDateTime)? = null
-        set(v) { field = v; main.post { resolve(); follow() } }
+    fun now(): ZonedDateTime = DebugAids.clock?.invoke() ?: ZonedDateTime.now()
+    /** The time, or a value standing in for it, changed (the debug commands). */
+    fun timeChanged() { main.post { resolve(); follow() } }
 
     fun shown(st: Settings = store.current()): Variants.Shown = Variants.shown(st, BuildConfig.DEBUG, systemDark, now())
 
@@ -164,7 +165,7 @@ class ThemeManager(private val app: Application, scope: CoroutineScope, private 
             main.postDelayed(byClock, DayNight.untilChange(st!!, now()).coerceIn(20, 900_000L))
             if (clockReceiver == null) clockReceiver = object : BroadcastReceiver() {
                 override fun onReceive(c: Context, i: Intent) { main.removeCallbacks(byClock); byClock.run() }
-            }.also { app.registerReceiver(it, IntentFilter().apply { addAction(Intent.ACTION_TIME_CHANGED); addAction(Intent.ACTION_TIMEZONE_CHANGED); addAction(Intent.ACTION_DATE_CHANGED) }) }
+            }.also { app.registerReceiver(it, IntentFilter().apply { addAction(Intent.ACTION_TIME_CHANGED); addAction(Intent.ACTION_TIMEZONE_CHANGED); addAction(Intent.ACTION_DATE_CHANGED) }, Context.RECEIVER_NOT_EXPORTED) }
         } else clockReceiver?.let { app.unregisterReceiver(it); clockReceiver = null }
     }
 
@@ -180,13 +181,10 @@ class ThemeManager(private val app: Application, scope: CoroutineScope, private 
     private var haveColors = false
     private var firstCheck = true
 
-    /** Debug: colors standing in for the platform's (empty = none reported), and the behavior of Android 8.0. */
-    var standIn: List<Int>? = null
-        set(v) { field = v; if (haveColors) report(read(), true) }
-    var noColors = false
-        set(v) { field = v; if (haveColors) report(read(), true); followWallpaper(false) }
+    /** The colors the platform reports, or what stands in for them, changed (the debug commands). */
+    fun colorsChanged() { if (haveColors) report(read(), true); followWallpaper(false) }
     /** Whether the platform reports wallpaper colors at all (Android 8.1). */
-    val colorsSupported get() = Build.VERSION.SDK_INT >= 27 && !noColors
+    val colorsSupported get() = Build.VERSION.SDK_INT >= 27 && !DebugAids.noWallpaperColors
 
     /** Why the launcher listens now, in D3's words; empty = it has no reason. */
     fun reasons(): List<String> {
@@ -210,7 +208,7 @@ class ThemeManager(private val app: Application, scope: CoroutineScope, private 
 
     private fun followWallpaper(cameBack: Boolean) {
         if (Build.VERSION.SDK_INT < 27 || s == null) return
-        val want = !noColors && reasons().isNotEmpty()
+        val want = !DebugAids.noWallpaperColors && reasons().isNotEmpty()
         val wm = WallpaperManager.getInstance(app)
         try {
             if (want && !listening) {
@@ -252,13 +250,13 @@ class ThemeManager(private val app: Application, scope: CoroutineScope, private 
     /** Made when first needed: Android 8.0 doesn't have this interface. */
     private val listener by lazy(LazyThreadSafetyMode.NONE) {
         WallpaperManager.OnColorsChangedListener { c, which ->
-            if (which and WallpaperManager.FLAG_SYSTEM != 0 && standIn == null) report(tones(c), true)
+            if (which and WallpaperManager.FLAG_SYSTEM != 0 && DebugAids.wallpaperColors == null) report(tones(c), true)
         }
     }
 
     private fun read(): WallpaperTones? {
-        if (Build.VERSION.SDK_INT < 27 || noColors) return null
-        standIn?.let { l -> return if (l.isEmpty()) null else WallpaperTones(l[0], l.getOrNull(1), l.getOrNull(2), false) }
+        if (Build.VERSION.SDK_INT < 27 || DebugAids.noWallpaperColors) return null
+        DebugAids.wallpaperColors?.let { l -> return if (l.isEmpty()) null else WallpaperTones(l[0], l.getOrNull(1), l.getOrNull(2), false) }
         return try { tones(WallpaperManager.getInstance(app).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)) } catch (_: Exception) { null }
     }
 
@@ -276,7 +274,7 @@ class ThemeManager(private val app: Application, scope: CoroutineScope, private 
     }
 
     private fun keepColors(c: WallpaperTones?) {
-        if (standIn != null || noColors) return
+        if (DebugAids.wallpaperColors != null || DebugAids.noWallpaperColors) return
         val text = if (c == null) "-" else listOfNotNull(c.primary, c.secondary, c.tertiary).joinToString(",") { Integer.toHexString(it) } + (if (c.darkText) "!" else "")
         if (store.wallpaperColors != text) store.wallpaperColors = text
     }

@@ -352,12 +352,6 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         return if (light == dark) LIGHT_FROM to DARK_FROM else light to dark
     }
 
-    private fun devicePlace(): Pair<Double, Double>? {
-        val p = str(K_DEVICE_PLACE, null)?.split(';') ?: return null
-        val lat = p.getOrNull(0)?.toDoubleOrNull() ?: return null
-        val lon = p.getOrNull(1)?.toDoubleOrNull() ?: return null
-        return if (validPlace(lat, lon)) lat to lon else null
-    }
 
     /** The position stored; the setting it replaced counts only while no position has ever been stored (012 G). */
     private fun dotPosition() = DotPosition.fromId(str(K_DOT_POSITION, null), !prefs.contains(K_DOT_POSITION) && bool(K_DOT_WITH_STRIP, false))
@@ -418,7 +412,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         dayTimes = DayTimes.fromId(str(K_DAY_TIMES, null)),
         lightFrom = lightFrom,
         darkFrom = darkFrom,
-        devicePlace = devicePlace(),
+        devicePlace = DevicePlace.decode(str(K_DEVICE_PLACE, null)),
         iconPlate = str(K_PLATE, "") ?: "", plateShape = str(K_PLATE_SHAPE, "") ?: "", noteColor = str(K_NOTE_COLOR, "") ?: "",
         notesRandom = bool(K_NOTES_RANDOM, false), noteSeed = int(K_NOTE_SEED, 0),
         parallaxThemes = (str(K_PARALLAX, "") ?: "").split(',').filter { it.isNotEmpty() }.toSet(),
@@ -485,7 +479,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
             .putString(K_DAY_TIMES, n.dayTimes?.id)
             .putInt(K_LIGHT_FROM, n.lightFrom)
             .putInt(K_DARK_FROM, n.darkFrom)
-            .putString(K_DEVICE_PLACE, n.devicePlace?.let { "${it.first};${it.second}" })
+            .putString(K_DEVICE_PLACE, n.devicePlace?.let(DevicePlace::encode))
             .putString(K_PLATE, n.iconPlate)
             .putString(K_PLATE_SHAPE, n.plateShape)
             .putString(K_NOTE_COLOR, n.noteColor)

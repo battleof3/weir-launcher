@@ -117,7 +117,7 @@ object PackIndex {
                 }
             }
         } catch (e: Exception) {
-            Log.w(TAG, "no readable appfilter in $pkg: $e")
+            Log.w(TAG, "no readable appfilter in $pkg: ${e.javaClass.simpleName}")
             bodyFile.delete(); return null
         }
         val tRead = SystemClock.elapsedRealtime() - t0
@@ -160,7 +160,7 @@ object PackIndex {
                     if (comp in want) out.getOrPut(comp) { ArrayList(2) }.let { if (it.size < MAX_ROWS_PER_APP) it.add(kind to name) }
                 }
             }
-        } catch (e: Exception) { Log.w(TAG, "index scan failed: $e"); return null }
+        } catch (e: Exception) { Log.w(TAG, "index scan failed: ${e.javaClass.simpleName}"); return null }
         Log.i(TAG, "scan of $pkg index for ${want.size} components: ${out.size} found, ${SystemClock.elapsedRealtime() - t0} ms")
         return out
     }
@@ -203,7 +203,7 @@ object PackIndex {
                 for ((comp, r) in rows) { o.writeUTF(comp); o.writeByte(r.size.coerceAtMost(MAX_ROWS_PER_APP)); for ((k, n) in r.take(MAX_ROWS_PER_APP)) { o.writeByte(k.toInt()); o.writeUTF(n) } }
             }
             tmp.renameTo(selectionFile(c, pkg))
-        } catch (e: Exception) { Log.w(TAG, "selection not saved: $e") }
+        } catch (e: Exception) { Log.w(TAG, "selection not saved: ${e.javaClass.simpleName}") }
     }
 
     fun delete(c: Context, pkg: String) { file(c, pkg).delete(); selectionFile(c, pkg).delete(); File(dir(c), "$pkg.art").delete() }
@@ -226,7 +226,7 @@ object PackIndex {
             val colors = ArrayList<Int>()
             for (n in picked) {
                 val id = res.getIdentifier(n, "drawable", pkg); if (id == 0) continue
-                val d = try { res.getDrawable(id, null) } catch (e: Exception) { null } ?: continue
+                val d = PackPictures.load(res, id) ?: continue
                 if (d is AdaptiveIconDrawable) { adaptive = true; return Tone.MULTI }
                 bmp.eraseColor(0); d.setBounds(0, 0, px, px); d.draw(canvas)
                 for (y in 0 until px) for (x in 0 until px) { val p = bmp.getPixel(x, y); if ((p ushr 24) >= 160) colors.add(p) }

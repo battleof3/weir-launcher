@@ -26,7 +26,7 @@ class ThemeBasicsTest {
         assertEquals(false, d.resolve(false, null).dark)
         assertEquals(0xFF1B1B1B.toInt(), d.resolve(false, null).colors.textPrimary)
         assertEquals(true, d.resolve(true, null).dark)
-        for (dark in listOf(false, true)) assertNotEquals(d.resolve(dark, null).colors.iconColor, Themes.TEST.resolve(dark, null).colors.iconColor)
+        for (test in TestThemes.ALL) for (dark in listOf(false, true)) assertNotEquals(d.resolve(dark, null).colors.iconColor, test.resolve(dark, null).colors.iconColor)
     }
 
     @Test fun tealFallbackTextMatchesTheAgreedValue() {

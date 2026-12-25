@@ -1,6 +1,7 @@
 package dev.cleanroom.launcher.net
 
 import dev.cleanroom.launcher.BuildConfig
+import dev.cleanroom.launcher.DebugAids
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -11,16 +12,13 @@ import java.util.zip.GZIPInputStream
  * third-party SDK, no cookies, no identifiers. Every request passes [NetGate] first, so with weather off nothing can leave.
  *
  * Release builds accept https only. Debug builds may also use http to the local stand-in (see DebugKnobs and
- * res/xml/net_debug.xml, which permits cleartext to the emulator's host address only).
+ * src/debug/res/xml/net_debug.xml, which permits cleartext to the emulator's host address only).
  */
 object Http {
     class Response(val code: Int, val body: String, val headers: Map<String, String>)
 
     /** What a request is for; [NetGate] decides per purpose. */
     enum class Purpose { FORECAST, PLACE_SEARCH }
-
-    /** Debug builds: every request (purpose and URL) is reported here, for logcat and tests. */
-    @Volatile var onRequest: ((Purpose, String) -> Unit)? = null
 
     const val TIMEOUT_MS = 10_000
     /** QA r18: a manual request gives up sooner: connecting and reading together take at most this long. */
@@ -44,8 +42,8 @@ object Http {
     fun get(purpose: Purpose, url: String, headers: Map<String, String> = emptyMap(), connectMs: Int = TIMEOUT_MS, readMs: Int = TIMEOUT_MS): Response {
         if (!NetGate.allows(purpose)) throw IOException("network not allowed for $purpose")
         val u = URL(url)
-        if (u.protocol != "https" && !(BuildConfig.DEBUG && u.protocol == "http")) throw IOException("https only")
-        onRequest?.invoke(purpose, url)
+        if (u.protocol != "https" && !DebugAids.cleartext(u.protocol)) throw IOException("https only")
+        DebugAids.request(purpose, url)
         val c = u.openConnection() as HttpURLConnection
         try {
             c.connectTimeout = connectMs; c.readTimeout = readMs
@@ -89,9 +87,7 @@ object Identity {
 object NetGate {
     @Volatile var weatherOn = false
     @Volatile var placeSearchOpen = false
-    /** Debug builds: a weather place can be set for day and night without any request (014 G). */
-    @Volatile var debugOff = false
-    fun allows(p: Http.Purpose) = !(BuildConfig.DEBUG && debugOff) && when (p) {
+    fun allows(p: Http.Purpose) = !DebugAids.netOff && when (p) {
         Http.Purpose.FORECAST -> weatherOn
         Http.Purpose.PLACE_SEARCH -> placeSearchOpen || weatherOn
     }

@@ -81,7 +81,7 @@ class PackCatalog(val sections: List<Section>, private val ids: Map<String, Int>
             try {
                 val id = res.getIdentifier("drawable", "xml", pkg)
                 if (id != 0) return res.getXml(id).use { parse(it) }.takeIf { it.isNotEmpty() }
-            } catch (e: Exception) { android.util.Log.w(PackIndex.TAG, "catalog of $pkg not readable: $e") }
+            } catch (e: Exception) { android.util.Log.w(PackIndex.TAG, "catalog of $pkg not readable: ${e.javaClass.simpleName}") }
             return try {
                 res.assets.open("drawable.xml").use { s -> val p = Xml.newPullParser(); p.setInput(s, null); parse(p) }.takeIf { it.isNotEmpty() }
             } catch (e: Exception) { null }

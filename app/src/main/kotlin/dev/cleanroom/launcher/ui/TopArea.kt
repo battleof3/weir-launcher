@@ -153,6 +153,17 @@ class TopArea(context: Context) : FrameLayout(context) {
         clock?.let { c -> val end = sdpi(if (centred) PAD_START_DP else PAD_END_DP); if (c.paddingEnd != end) c.setPaddingRelative(c.paddingStart, c.paddingTop, end, c.paddingBottom) }
     }
     private var agendaList: AgendaTopList? = null
+    /**
+     * Task 011 C3: the keyguard is up. The agenda's rows keep their room (nothing moves) and show nothing, to the eye and to
+     * screen readers, as notification previews do.
+     */
+    var agendaMasked = false
+        set(v) { if (field != v) { field = v; maskAgenda() } }
+    private fun maskAgenda() {
+        val al = agendaList ?: return
+        al.alpha = if (agendaMasked) 0f else 1f
+        al.importantForAccessibility = if (agendaMasked) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+    }
     private var weather: WeatherDisplay? = null
     private var agenda: List<AgendaEvent> = emptyList()
     private var timeView: TextView? = null
@@ -298,6 +309,7 @@ class TopArea(context: Context) : FrameLayout(context) {
             }
             col.addView(al, LinearLayout.LayoutParams(-1, -2))
             agendaList = al
+            maskAgenda()
             // QA r14 part 3: the agenda's tap area spans the top area's whole width at its height (also the column's side
             // padding, which is wide at large size steps), not only the list's own width.
             var downY = -1f
@@ -483,7 +495,7 @@ class TopArea(context: Context) : FrameLayout(context) {
             context.registerReceiver(clockReceiver, IntentFilter().apply {
                 addAction(Intent.ACTION_TIME_TICK); addAction(Intent.ACTION_TIME_CHANGED)
                 addAction(Intent.ACTION_TIMEZONE_CHANGED); addAction(Intent.ACTION_LOCALE_CHANGED)
-            })
+            }, Context.RECEIVER_NOT_EXPORTED)
             context.contentResolver.registerContentObserver(SysSettings.System.getUriFor(SysSettings.System.TIME_12_24), false, formatObserver)
             refreshClock()
         } else if (!want && clockLive) {

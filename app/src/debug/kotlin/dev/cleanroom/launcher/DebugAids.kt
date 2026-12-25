@@ -1,0 +1,38 @@
+package dev.cleanroom.launcher
+
+import android.content.Context
+import android.util.Log
+import dev.cleanroom.launcher.net.LogSafe
+import java.time.ZonedDateTime
+
+/**
+ * Task 011 C4: the values and logs of the debug-only aids. This is the debug builds' object; release builds have the one of
+ * src/release, where every value is a constant "not set" and every call is empty.
+ */
+object DebugAids {
+    /** DEBUG_LOOK `clock`: the time day and night go by. */
+    @Volatile var clock: (() -> ZonedDateTime)? = null
+    /** DEBUG_LOOK `colors`: wallpaper colors standing in for the platform's (empty = none reported). */
+    @Volatile var wallpaperColors: List<Int>? = null
+    /** DEBUG_LOOK `android80`: behave as if the platform reported no wallpaper colors at all. */
+    @Volatile var noWallpaperColors = false
+    /** DEBUG_WEATHER `steps_fake`: a step counter reading (-1: the sensor). */
+    @Volatile var stepsFake = -1L
+    /** DEBUG_LOOK `place`/`weather`: no request leaves. */
+    @Volatile var netOff = false
+
+    /** A debug-only log line. The message must follow the rules of every log: no label, name, typed text or full address. */
+    inline fun log(tag: String, message: () -> String) { Log.i(tag, message()) }
+
+    /** A weather request is about to go out: purpose and host only. */
+    fun request(purpose: Any, url: String) { Log.i("WeirNet", "request $purpose ${LogSafe.host(url)}") }
+
+    /** Plain http to the local stand-in (res/xml/net_debug.xml permits it to the emulator's host addresses only). */
+    fun cleartext(protocol: String) = protocol == "http"
+
+    /** Test hook: files/debug-load-delay holds milliseconds to wait before the first publish, to see the loading state. */
+    fun loadDelay(context: Context) {
+        val ms = try { java.io.File(context.filesDir, "debug-load-delay").readText().trim().toLong() } catch (e: Exception) { 0L }
+        if (ms > 0) Thread.sleep(ms)
+    }
+}
