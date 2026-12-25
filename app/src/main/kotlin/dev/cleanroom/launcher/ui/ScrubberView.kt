@@ -67,7 +67,7 @@ class ScrubberView(context: Context) : View(context) {
     }
 
     private fun size(i: Int, scale: Float) {
-        paint.textSize = restSizePx * scale * (if (items[i] === StripItem.Favourites || items[i] === StripItem.Actions) 0.85f else 1f)
+        paint.textSize = letterSize(i, scale)
     }
 
     /**
@@ -193,6 +193,14 @@ class ScrubberView(context: Context) : View(context) {
     private var th: Theme = ThemeManager.current
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val bubblePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    /**
+     * The size of item [i] at [scale]. While letters grow and shrink it goes in steps of half a pixel: the platform cuts and keeps every
+     * letter anew for each size it is drawn in, and a size of its own for every frame filled 20 MB and more (task 011 B1, T5).
+     */
+    private fun letterSize(i: Int, scale: Float): Float {
+        val rest = restSizePx * (if (items[i] === StripItem.Favourites || items[i] === StripItem.Actions) 0.85f else 1f)
+        return if (scale == 1f) rest else Math.round(rest * scale * 2f) / 2f
+    }
     private val bubbleText = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = context.dp(32f) }
 
     /** Task 008 A7: Glass's plate behind the strip, at rest and in use (it fades with the letters). */
@@ -530,7 +538,7 @@ class ScrubberView(context: Context) : View(context) {
             val x = ex + towardCentre * (restOffset + bulge)
             val isSel = touching && ta > 0f && i == selected
             val isHigh = !touching && i == highlightIndex
-            paint.textSize = restSizePx * scale * (if (items[i] === StripItem.Favourites || items[i] === StripItem.Actions) 0.85f else 1f)
+            paint.textSize = letterSize(i, scale)
             paint.typeface = if (isSel || isHigh) bold else regular
             val base = when {
                 isSel -> th.colors.stripTextActive
