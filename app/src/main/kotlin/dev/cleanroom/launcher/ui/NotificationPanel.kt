@@ -118,6 +118,8 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
         setBackgroundColor(t.colors.scrimNotifications)
         card.elevation = dp(t.effects.elevationDp * 1.5f)
         card.background = dev.cleanroom.launcher.theme.HomeKit.surface(context, t, t.colors.panelCard ?: t.colors.surface, dp(t.shapes.cardDp))
+        // The last entry keeps the space entries have between them from a stitch line (QA r26 p2).
+        card.setPadding(0, 0, 0, if (t.look.materials?.trim is dev.cleanroom.launcher.theme.StitchTrim) dpi(14f) else 0)
         title.setTextColor(t.colors.textPrimary); title.typeface = ThemeKit.typeface(context, t.type.bold)
         for (i in 0 until list.childCount) (list.getChildAt(i) as? PanelItemView)?.applyTheme(t)
         chooser?.let { c -> if (c.isShowing) ThemeKit.style(c, t) }

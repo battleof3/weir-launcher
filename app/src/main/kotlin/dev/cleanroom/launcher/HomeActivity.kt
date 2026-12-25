@@ -506,7 +506,6 @@ class HomeActivity : ComponentActivity(), SearchHost {
         lifecycleScope.launch { app.dot.icon.collect { dot.onIcon(it) } }
         app.onDotPackageTouched = { dot.onPackageTouched(it) }
         app.icons.onFirstKey = { if (!revealed) updateScrubberVisibility(); if (entriesLoaded) app.icons.keepOnDisk(visibleFavs) } // task 010 E2: the icon style is known now
-        if (intent.getBooleanExtra(Intents.EXTRA_OPEN_DOT_MENU, false)) openDotMenuFromIntent(intent)
         firstRunSession = !app.settings.homePromptShown
         lifecycleScope.launch { app.notifications.previews.collect { previewMap = it; applyPreviews() } }
         // Task 005: weather and the agenda's next events in the top area (served from memory; Home never waits for them).
@@ -1127,6 +1126,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         applyPreviews()
         root.removeCallbacks(enableAnim); root.postDelayed(enableAnim, 400)
         updateHint()
+        if (app.takeDotMenuAsk()) openDotMenu() // settings asked for it, and Home was made anew or came without an intent
         if (mode == Mode.SEARCH) searchCtl.refresh(searchPanel.field.text.toString())
         scrubber.leftSide = s.stripLeft
         scrubber.bothEdges = s.stripBothEdges
@@ -1984,7 +1984,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.getBooleanExtra(Intents.EXTRA_OPEN_DOT_MENU, false)) { openDotMenuFromIntent(intent); return }
+        if (app.takeDotMenuAsk()) { openDotMenu(); return }
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
             if (dot.menuPending) { settle(); return } // the system's own HOME intent as settings end, not a press
             // Back from the launcher's own settings: the system resumes Home with a HOME intent. Not a Home press: whatever
@@ -2019,8 +2019,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         true
     } catch (e: Exception) { android.util.Log.w("TopArea", "tap intent failed", e); false }
 
-    private fun openDotMenuFromIntent(i: Intent) {
-        i.removeExtra(Intents.EXTRA_OPEN_DOT_MENU)
+    private fun openDotMenu() {
         sheet?.dismiss()
         dot.openMenuFromSettings(settings.dotShown)
     }
@@ -2347,6 +2346,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         applyPreviews()
         root.removeCallbacks(enableAnim); root.postDelayed(enableAnim, 400)
         updateHint()
+        if (app.takeDotMenuAsk()) openDotMenu() // settings asked for it, and Home was made anew or came without an intent
         if (mode == Mode.SEARCH) searchCtl.onResume() // permission or settings may have changed meanwhile
         root.removeCallbacks(packCheck); root.postDelayed(packCheck, 2500) // well after Home's first frames
     }

@@ -86,10 +86,23 @@ object ThemeKit {
 
     /** Press feedback in the theme's ripple colour, bounded by the view (or by [maskRadiusPx] rounded corners). */
     fun ripple(color: Int, maskRadiusPx: Float = 0f): RippleDrawable =
-        RippleDrawable(ColorStateList.valueOf(color), null, if (maskRadiusPx > 0f) rounded(OPAQUE_MASK, maskRadiusPx) else ColorDrawable(OPAQUE_MASK))
+        feedback(color, if (maskRadiusPx > 0f) rounded(OPAQUE_MASK, maskRadiusPx) else ColorDrawable(OPAQUE_MASK)) { box, w, h ->
+            box.set(0f, 0f, w, h); minOf(if (maskRadiusPx > 0f) maskRadiusPx else 6f * density, minOf(w, h) / 2f) // theme-ok: the focus mark's corners on a square row
+        }
 
     /** Round press feedback (icon buttons). */
-    fun rippleOval(color: Int): RippleDrawable = RippleDrawable(ColorStateList.valueOf(color), null, oval(OPAQUE_MASK))
+    fun rippleOval(color: Int): RippleDrawable = feedback(color, oval(OPAQUE_MASK)) { box, w, h -> box.set(0f, 0f, w, h); minOf(w, h) / 2f }
+
+    private val density get() = android.content.res.Resources.getSystem().displayMetrics.density
+
+    /**
+     * Press feedback within [mask], and the keyboard focus mark ([FocusRing]) around the outline [place] gives. The platform's own
+     * fill of a focused ripple is left out: it is far too faint to be a mark (QA r26).
+     */
+    fun feedback(color: Int, mask: Drawable, place: (android.graphics.RectF, Float, Float) -> Float): RippleDrawable {
+        val states = arrayOf(intArrayOf(android.R.attr.state_pressed), intArrayOf(android.R.attr.state_focused), intArrayOf())
+        return RippleDrawable(ColorStateList(states, intArrayOf(color, color and 0xFFFFFF, color)), FocusRing(density, place), mask)
+    }
 
     /** Sheet colour honouring [Effects.translucent] (the solid fallback otherwise). */
     fun sheetColor(t: Theme): Int = if (t.effects.translucent) t.colors.sheet else t.colors.sheetSolid

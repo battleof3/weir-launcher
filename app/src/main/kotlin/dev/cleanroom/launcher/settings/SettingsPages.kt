@@ -242,7 +242,8 @@ object SettingsPages {
         section("gestures", ctx.str(R.string.sec_dot_gestures)) {
             action("dot_gestures", ctx.str(R.string.setting_dot_gestures), null,
                 ctx.str(if (s.dotShown) R.string.setting_dot_gestures_note else R.string.setting_dot_gestures_off), enabled = s.dotShown) {
-                ctx.activity.startActivity(Intents.home(ctx.activity).putExtra(Intents.EXTRA_OPEN_DOT_MENU, true))
+                (ctx.activity.application as LauncherApp).askDotMenu()
+                ctx.activity.startActivity(Intents.home(ctx.activity))
                 ctx.activity.finishAndRemoveTask()
             }
         }

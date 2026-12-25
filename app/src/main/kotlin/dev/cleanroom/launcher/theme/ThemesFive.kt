@@ -140,7 +140,7 @@ object FiveLooks {
                 veil = 0xFFEFE8DB.toInt(), veilOnDark = 0xB4, veilOnLight = 0x40, list = 0xD8, star = 0xFF452F1F.toInt(), shadow = rgb(0xEFE8DB, 85))
         return make(v, a, type(inter(600), inter(600), inter(400), inter(700)), shapes(22f, 22f, 11f),
             Look(label = inter(600)),
-            Materials(leather = leather, strip = groove, trim = StitchTrim(leather.highlight, leather.stitch), flip = flip,
+            Materials(leather = leather, strip = groove, trim = StitchTrim(leather.highlight, if (dark) leather.stitch else rgb(0x8F6B43, 90)), flip = flip,
                 button = MetalLook(0xFFFAFAFA.toInt(), 0xFFA3A3A3.toInt(), 0xFF5A5A5A.toInt(), edge = 0xFF1C1C1C.toInt(), highlight = rgb(WHITE, 90), shadow = rgb(BLACK, 65)),
                 text = if (dark) TextShade(rgb(BLACK, 65), -1f, 0f) else TextShade(rgb(WHITE, 45), 1f, 0f)),
             symbol = 0xFF2A2522.toInt(), own = PlateKind.TILE)

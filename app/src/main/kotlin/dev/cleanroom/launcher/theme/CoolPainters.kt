@@ -196,6 +196,37 @@ internal object CoolPainters {
         }
     }
 
+    /**
+     * B2's inner highlight, 1 unit below the hairline of a rounded box: what lies between the shape inside the hairline and the same
+     * shape 1 unit lower. Drawn as the space between two rounded rectangles, whose edges the GPU smooths, and reaching a little under
+     * the hairline: a path cut out by subtraction showed steps and a gap at the corners (QA r26 p1).
+     */
+    private class InnerLight(private val d: Float) {
+        private val outer = RectF()
+        private val inner = RectF()
+        private var ro = 0f
+        private var ri = 0f
+        private val cut = Path()
+
+        fun set(left: Float, top: Float, right: Float, bottom: Float, radius: Float) {
+            val o = d - UNDER
+            outer.set(left + o, top + o, right - o, bottom - o); ro = maxOf(0f, radius - o)
+            inner.set(left + o, top + 2f * d, right - o, bottom - o); ri = ro
+            if (android.os.Build.VERSION.SDK_INT < 29) {
+                roundPath(cut, outer.left, outer.top, outer.right, outer.bottom, ro)
+                val low = Path(); roundPath(low, inner.left, inner.top, inner.right, inner.bottom, ri)
+                cut.op(low, Path.Op.DIFFERENCE)
+            }
+        }
+
+        fun draw(c: Canvas, p: Paint) {
+            if (inner.height() <= 0f) return
+            if (android.os.Build.VERSION.SDK_INT >= 29) c.drawDoubleRoundRect(outer, ro, ro, inner, ri, ri, p) else c.drawPath(cut, p)
+        }
+
+        private companion object { const val UNDER = 0.5f }
+    }
+
     private class GlossPainter(private val look: GlossLook, private val d: Float) : PanelPainter {
         override val radius = look.radiusDp * d
         private val tint = fill()
@@ -211,7 +242,7 @@ internal object CoolPainters {
         private var r = -1f
         private var shader: Shader? = null
         private val half = Path()
-        private val highlight = Path()
+        private val highlight = InnerLight(d)
         private var shadow: Bitmap? = null
         private val pad = (SHADOW_DOWN + 2.5f * SHADOW_BLUR) * d
         private val dst = RectF()
@@ -232,9 +263,7 @@ internal object CoolPainters {
             radii.fill(0f); radii.fill(top, 0, 4)
             half.rewind(); half.addRoundRect(0f, 0f, w, h / 2f, radii, Path.Direction.CW)
             // The inner highlight: what the shape inside the hairline leaves uncovered when it is moved down by 1 unit.
-            roundPath(highlight, d, d, w - d, h - d, r - d)
-            val below = Path(); roundPath(below, d, 2f * d, w - d, h, r - d)
-            highlight.op(below, Path.Op.DIFFERENCE)
+            highlight.set(0f, 0f, w, h, r)
             shadow = shadowPicture(w.roundToInt().coerceAtLeast(1), h.roundToInt().coerceAtLeast(1), r, pad, SHADOW_BLUR * d, SHADOW_DOWN * d)
         }
 
@@ -256,8 +285,8 @@ internal object CoolPainters {
             c.drawRoundRect(-d / 2f, -d / 2f, w + d / 2f, h + d / 2f, r + d / 2f, r + d / 2f, outer)
             c.drawRoundRect(0f, 0f, w, h, r, r, tint)
             c.drawPath(half, gloss)
+            highlight.draw(c, high)
             c.drawRoundRect(d / 2f, d / 2f, w - d / 2f, h - d / 2f, r - d / 2f, r - d / 2f, hair)
-            c.drawPath(highlight, high)
             c.restore()
         }
 
@@ -540,7 +569,7 @@ internal object CoolPainters {
             private val high = fill()
             private val box = RectF()
             private val top = Path()
-            private val highlight = Path()
+            private val highlight = InnerLight(d)
             override fun build(box: RectF) {
                 this.box.set(box)
                 // The top 48 units; on a low card its top half, as on a panel.
@@ -549,9 +578,7 @@ internal object CoolPainters {
                 top.rewind()
                 top.addRoundRect(box.left, box.top, box.right, end, floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f), Path.Direction.CW)
                 gloss.shader = LinearGradient(0f, box.top, 0f, end, l.glossTop, l.glossMiddle, Shader.TileMode.CLAMP)
-                roundPath(highlight, box.left + d, box.top + d, box.right - d, box.bottom - d, radiusPx - d)
-                val below = Path(); roundPath(below, box.left + d, box.top + 2f * d, box.right - d, box.bottom, radiusPx - d)
-                highlight.op(below, Path.Op.DIFFERENCE)
+                highlight.set(box.left, box.top, box.right, box.bottom, radiusPx)
             }
             override fun draw(c: Canvas) {
                 val h = d / 2f
@@ -560,7 +587,7 @@ internal object CoolPainters {
                 base.draw(c)
                 gloss.color = Contrast.OPAQUE_BLACK; gloss.alpha = faded
                 c.drawPath(top, gloss)
-                high.tone(l.highlight, faded); c.drawPath(highlight, high)
+                high.tone(l.highlight, faded); highlight.draw(c, high)
             }
         }
 

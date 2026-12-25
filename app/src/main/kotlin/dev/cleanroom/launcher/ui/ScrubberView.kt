@@ -235,7 +235,12 @@ class ScrubberView(context: Context) : View(context) {
     /** Round 16 (QA r11 F1): the band is shortened above the button only on the edge the button is on ([reserveLeft]). */
     private fun extraFor(left: Boolean) = if (left == reserveLeft) extraBottom else 0
     private fun bandBottom(left: Boolean = drawLeft): Float = height - insetBottom - extraFor(left) - dp(24f)
-    private fun bandTop(left: Boolean = drawLeft): Float { val o = oldBandTop(); return o + (1f - BAND_SHARE) * (bandBottom(left) - o) }
+    private fun bandTop(left: Boolean = drawLeft): Float {
+        val o = oldBandTop(); val bottom = bandBottom(left)
+        // On a very short screen the band reaches as high as its letters need not to touch each other (QA r26 p3).
+        val needed = items.size * (StripGeometry.CAP_HEIGHT * restSizePx + dp(1.5f))
+        return minOf(o + (1f - BAND_SHARE) * (bottom - o), maxOf(insetTop + dp(12f), bottom - needed))
+    }
     private fun slot(left: Boolean = drawLeft): Float = (bandBottom(left) - bandTop(left)) / items.size
     private fun edgeX(left: Boolean): Float = if (left) 0f else width.toFloat()
 

@@ -352,11 +352,13 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
         dismissAll()
         home.resetToHome()
         // A Home that had to be made anew (the launcher was ended meanwhile) may need longer than one that was there.
-        var tries = 6
+        var tries = 40
         returnToMenu = object : Runnable {
             override fun run() {
                 if (!home.homeShowing() && --tries > 0) { handler.postDelayed(this, 250); return }
-                returnToMenu = null; menuPending = false; if (home.homeShowing()) openMenu()
+                returnToMenu = null; menuPending = false
+                app.settingsFinishedAt = SystemClock.uptimeMillis() // the system's own HOME intent may still come: it must not close the menu (QA r26 p1)
+                if (home.homeShowing()) openMenu()
             }
         }
         menuPending = true

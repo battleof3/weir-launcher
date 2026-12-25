@@ -21,11 +21,16 @@ enum class HaloStrength(val outerFactor: Float, val peakAlpha: Float, val durati
  * centre out to the inner radius, then a ring that grows with a decelerating curve while it fades out.
  */
 class DotEffectsView(context: Context) : View(context) {
-    private class Halo(val cx: Float, val cy: Float, val inner: Float, val strength: HaloStrength) { var p = 0f }
+    private class Halo(val cx: Float, val cy: Float, val inner: Float, val strength: HaloStrength) {
+        var p = 0f
+        var picture: android.graphics.Bitmap? = null
+    }
 
     private val halos = ArrayList<Halo>()
     private val running = ArrayList<android.animation.Animator>()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val show = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val at = android.graphics.RectF()
 
     init {
         isClickable = false; isFocusable = false
@@ -66,22 +71,35 @@ class DotEffectsView(context: Context) : View(context) {
             val outer = h.inner + (h.strength.outerFactor * h.inner - h.inner) * travel
             val alpha = h.strength.peakAlpha * (1f - h.p)
             val colour = ThemeManager.current.colors.dotHalo
-            val peak = ((alpha * 255).toInt() shl 24) or (colour and 0xFFFFFF)
-            val none = colour and 0xFFFFFF
             val f = (h.inner / outer).coerceIn(0f, 0.998f)
             // Round 13 (QA r9, 05 criterion 24): the ring keeps most of its opacity out to about 70 % of its width and only then
             // fades, so how far it has travelled can be seen: a soft and a bright halo at the same moment differ clearly in reach
             // (before, the linear fade made both look as if they ended close to the button's edge).
             val mid = f + (1f - f) * 0.7f
-            val shoulder = ((alpha * 0.55f * 255).toInt() shl 24) or (colour and 0xFFFFFF)
-            paint.shader = RadialGradient(h.cx, h.cy, outer, intArrayOf(none, none, peak, shoulder, none), floatArrayOf(0f, f, f, mid, 1f), Shader.TileMode.CLAMP)
-            c.drawCircle(h.cx, h.cy, outer, paint)
+            val rise = minOf(f + INNER_SOFT_DP * resources.displayMetrics.density / outer, (f + mid) / 2f)
+            val colors = intArrayOf(0, 0, (alpha * 255).toInt() shl 24, (alpha * 0.55f * 255).toInt() shl 24, 0)
+            // Drawn into a small picture first: a gradient of more than two colors on a round shape that goes straight to the
+            // screen crashes the Android emulator's software renderer in Glass (DECISIONS, "Glass and Aero"; QA r26 part 4).
+            val side = 2 * kotlin.math.ceil(h.inner * h.strength.outerFactor * SCALE).toInt()
+            val pic = h.picture ?: android.graphics.Bitmap.createBitmap(side, side, android.graphics.Bitmap.Config.ALPHA_8).also { h.picture = it }
+            pic.eraseColor(0)
+            paint.shader = RadialGradient(side / 2f, side / 2f, outer * SCALE, colors, floatArrayOf(0f, f, rise, mid, 1f), Shader.TileMode.CLAMP)
+            paint.color = 0xFF000000.toInt() // theme-ok: only the picture's opacity counts
+            Canvas(pic).drawCircle(side / 2f, side / 2f, outer * SCALE, paint)
+            val half = side / 2f / SCALE
+            at.set(h.cx - half, h.cy - half, h.cx + half, h.cy + half)
+            show.color = colour or (0xFF shl 24)
+            c.drawBitmap(pic, null, at, show)
         }
     }
 
     companion object {
         /** The halo appears already a third of the way out (spec 05 §7). */
         const val TRAVEL_START = 1f / 3f
+        /** Over how much the ring's inner edge comes in, so it is soft (05 §7). */
+        const val INNER_SOFT_DP = 5f
+        /** The picture's scale: a soft ring loses nothing at half size. */
+        const val SCALE = 0.5f
         val DECEL = DecelerateInterpolator(2f)
         val DECEL_FAST = DecelerateInterpolator(5f)
 

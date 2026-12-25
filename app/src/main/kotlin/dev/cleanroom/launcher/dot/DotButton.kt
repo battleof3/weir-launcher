@@ -99,6 +99,8 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
     init {
         clipChildren = false; clipToPadding = false
         isClickable = true; isFocusable = true
+        defaultFocusHighlightEnabled = false // the launcher's own focus mark
+        foreground = dev.cleanroom.launcher.theme.FocusRing(dp(1f)) { box, w, h -> box.set(0f, 0f, w, h); minOf(w, h) / 2f }
         addView(face, LayoutParams(faceSize, faceSize, android.view.Gravity.CENTER))
         contentDescription = context.getString(R.string.dot_label_unset)
     }
@@ -109,6 +111,12 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
         face.elevation = dp(ThemeManager.current.effects.elevationDp / 2f)
         requestLayout(); face.requestLayout(); face.invalidate()
     }
+
+    /**
+     * Fading is applied to each thing drawn, not to a layer of the button's own size: that layer cut off what a shape draws beyond
+     * it, the tips of Glass's diamond (QA r26 p3).
+     */
+    override fun hasOverlappingRendering() = false
 
     override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(touchSize, touchSize).also {
         face.measure(MeasureSpec.makeMeasureSpec(faceSize, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(faceSize, MeasureSpec.EXACTLY))
@@ -230,6 +238,8 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
     // ---- the drawn face
 
     private class Face(context: Context) : View(context) {
+        override fun hasOverlappingRendering() = false // as the button
+
         private val disc = Paint(Paint.ANTI_ALIAS_FLAG)
         private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = context.dp(1f) }
         private val bmp = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)

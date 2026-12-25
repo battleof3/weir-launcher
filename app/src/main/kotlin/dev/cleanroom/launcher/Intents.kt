@@ -5,8 +5,6 @@ import android.content.Intent
 
 /** Extras used between the settings screen and Home. */
 object Intents {
-    /** Settings → Home: show Home, then open the dot button's options menu (spec 05 §9). */
-    const val EXTRA_OPEN_DOT_MENU = "dev.cleanroom.launcher.OPEN_DOT_MENU"
     /** Home → Settings: open this category ([dev.cleanroom.launcher.settings.SettingsCategory.key]); absent: the first screen. */
     const val EXTRA_CATEGORY = "dev.cleanroom.launcher.SETTINGS_CATEGORY"
     /** Home → Settings: scroll to this item or section id of [EXTRA_CATEGORY]'s page (an item is marked briefly). */

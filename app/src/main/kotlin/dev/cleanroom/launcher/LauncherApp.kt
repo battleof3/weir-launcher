@@ -111,6 +111,19 @@ class LauncherApp : Application() {
      */
     @Volatile var settingsFinishedAt = 0L
 
+    /**
+     * Settings → Home: open the dot button's menu once Home shows (spec 05 §9). Kept in the process instead of an extra of Home's
+     * intent, which any app could send (task 011 C2).
+     */
+    private var dotMenuAskedAt = 0L
+    fun askDotMenu() { dotMenuAskedAt = android.os.SystemClock.uptimeMillis() }
+    /** Whether settings asked for the menu a moment ago; says so once. */
+    fun takeDotMenuAsk(): Boolean {
+        val asked = dotMenuAskedAt != 0L && android.os.SystemClock.uptimeMillis() - dotMenuAskedAt < 15_000
+        dotMenuAskedAt = 0L
+        return asked
+    }
+
     /** Set by Home while it exists, so that the dot button can refresh icons after package changes. */
     var onDotPackageTouched: ((String) -> Unit)? = null
 

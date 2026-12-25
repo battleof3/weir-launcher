@@ -227,9 +227,9 @@ class AppRowView(
         val onPlate = plate && platePainter != null
         // Task 016 E: on the leather, the pressed and focused mark stays inside it.
         val onLeather = plate && th.look.materials?.leather != null
-        foreground = if (onLeather) RippleDrawable(android.content.res.ColorStateList.valueOf(th.colors.ripple), null, LeatherMask())
+        foreground = if (onLeather) ThemeKit.feedback(th.colors.ripple, LeatherMask()) { box, _, _ -> placeLeather(box) }
             else if (!onPlate) ThemeKit.ripple(th.colors.ripple)
-            else RippleDrawable(android.content.res.ColorStateList.valueOf(th.colors.ripple), null, PlateMask())
+            else ThemeKit.feedback(th.colors.ripple, PlateMask()) { box, _, h -> placePlate(h); box.set(plateRect); plateRadius() }
     }
 
     /** The plate's rectangle at row height [h]. */
@@ -241,11 +241,19 @@ class AppRowView(
     }
     private fun plateRadius() = minOf(platePainter?.radius ?: 0f, plateRect.height() / 2f)
 
+    /** The marked part of a row on the leather, inside its stitches; returns the corners' radius. */
+    private fun placeLeather(box: android.graphics.RectF): Float {
+        val start = iconInset - dp(6f); val end = width - dp(8f)
+        box.set(if (rtl) width - end else start, dp(1f), if (rtl) width - start else end, height - dp(1f))
+        return dp(10f)
+    }
+
     private inner class LeatherMask : Drawable() {
+        private val box = android.graphics.RectF()
         private val solid = Paint(Paint.ANTI_ALIAS_FLAG)
         override fun draw(c: Canvas) {
-            val start = iconInset - dp(6f); val end = width - dp(8f); val r = dp(10f) // theme-ok: inside the leather's stitches
-            c.drawRoundRect(if (rtl) width - end else start, dp(1f), if (rtl) width - start else end, height - dp(1f), r, r, solid) // theme-ok: the same
+            val r = placeLeather(box)
+            c.drawRoundRect(box, r, r, solid) // theme-ok: inside the leather's stitches
         }
         override fun setAlpha(alpha: Int) {}
         override fun setColorFilter(cf: android.graphics.ColorFilter?) {}

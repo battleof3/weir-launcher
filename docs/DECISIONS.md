@@ -336,7 +336,10 @@ Changed:
 - **Glance's alarm tile** uses two lines ("Wed" over "8:32 PM") when one is too narrow, instead of a smaller text.
 - **Media title:** when two lines would cut it, it is drawn smaller, down to the smallest step's size, if that shows all of it. Longer titles are cut at full size.
 - **Unusable switches** are a little brighter than in round 23, still fainter than a switch that is off.
-- **Focus mark:** screens, panels and lists do not take the platform's focus veil, only controls do.
+- **Focus mark:** screens, panels and lists do not take the platform's focus veil, only controls do. The mark is a 2 dp line in the text color with a 1 dp line in the background color inside it (`FocusRing`), in every theme, along the surface's own shape; the ripple's faint fill is left out.
+- **Fading the dot button** fades each thing it draws, not a layer of its size, which cut off the tips of Glass's diamond.
+- **Very short screens:** the strip's band reaches higher when its letters would otherwise touch.
+- **The dot button's menu from settings** is asked for inside the process (`LauncherApp.askDotMenu`), not by an extra of Home's intent.
 - **Icons cards:** an update shows the installed version too. Each variant keeps its own failure line until its next attempt, also after the screen was closed; it is not stored, so it goes with the process.
 - **Theme previews** are mirrored in right-to-left layouts.
 
@@ -578,7 +581,7 @@ Changed:
 - **Frosted icon plate borrowed by Skeuomorphic, dark:** one step of black (of 255) under it, as 015 C2 allows.
 
 ### Glass and Aero
-- **Gradients of more than two colors on round shapes are never drawn straight to the screen.** They crash the Android emulator's software renderer (the whole emulator, exit 139; found by switching parts off one by one). Glass's fill is a flat opacity with a two-color gradient at either end, which adds up to the same picture; Aero's orb and the flip cards are drawn once into a picture. Real devices were not affected as far as known, but testers use emulators.
+- **Gradients of more than two colors on round shapes are never drawn straight to the screen.** They crash the Android emulator's software renderer (the whole emulator, exit 139; found by switching parts off one by one). Glass's fill is a flat opacity with a two-color gradient at either end, which adds up to the same picture; Aero's orb and the flip cards are drawn once into a picture, and the dot button's halo into a small one for each frame (QA r26 part 4: the halo's five-color gradient ended the emulator after 1 to 4 long presses). Real devices were not affected as far as known, but testers use emulators.
 - **Sheets and cards** are drawn 1 unit inside their bounds, so that fringes and outer line have room.
 - **Gloss on sheets** covers the top 48 units, on lower cards the top half.
 - **The strip's bent panel** has flat ends and the panel's corners. In Aero its shadow is five steps instead of a blur, and its inner highlight lies along the top only: both are rebuilt every frame while the finger moves.
