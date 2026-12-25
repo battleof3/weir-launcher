@@ -544,7 +544,10 @@ class SettingsActivity : ComponentActivity() {
     private fun afterBind() {
         val p = pendingWidget ?: return
         if (p.info.configure == null) { finishWidget(); return }
-        try { @Suppress("DEPRECATION") TopWidgets.host(this).startAppWidgetConfigureActivityForResult(this, p.id, 0, REQ_WIDGET_CONFIG, null) }
+        // From Android 14 on the system starts the widget's own setup screen only where the asking app says that it may use its place in front.
+        val options = if (android.os.Build.VERSION.SDK_INT < 34) null else android.app.ActivityOptions.makeBasic()
+            .setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle()
+        try { @Suppress("DEPRECATION") TopWidgets.host(this).startAppWidgetConfigureActivityForResult(this, p.id, 0, REQ_WIDGET_CONFIG, options) }
         catch (e: Exception) { dropPendingWidget(); failWidget() }
     }
 

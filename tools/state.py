@@ -10,7 +10,7 @@ Keys are the launcher's own setting names (data/Stores.kt); a key not given keep
     pick.<pkg>=pack:name   an icon chosen for that app (pick.<pkg>=own: its own icon)
     weather=1              a current stored reading for weather_place (or the device's place)
     keep=1                 start from the stored settings instead of the defaults
-The launcher is stopped; nothing is started. Presets are at the top of this file.
+The launcher is stopped, with the system's settings in front. Presets are at the top of this file.
 """
 import os, re, subprocess, sys
 from xml.sax.saxutils import escape
@@ -43,6 +43,8 @@ def main():
     fav = want.pop("fav", None)
     picks = {k[5:]: want.pop(k) for k in [k for k in want if k.startswith("pick.")]}
     weather = want.pop("weather", None)
+    # With Home in front the system would start it again at once, with the old state in its memory: another app goes in front first.
+    adb("shell", f"am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 0.7; am force-stop {P}")
     sh = [f"am force-stop {P}"]
 
     def xml(values, old=""):
@@ -92,6 +94,6 @@ def main():
     if dots or not keep:
         q = "DELETE FROM assignments;" + "".join(f"INSERT INTO assignments(gesture,kind,builtin) VALUES('{g}','builtin','{v}');" for g, v in dots.items() if v)
         sh.append(f'sqlite3 {D}/databases/dot.db "{q}"')
-    sys.stdout.write(adb("shell", "; ".join(sh)))
+    sys.stdout.write(adb("shell", "; ".join(sh + [f"am force-stop {P}"])))
 
 main()
