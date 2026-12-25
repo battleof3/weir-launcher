@@ -84,9 +84,13 @@ class ClockData(private val context: Context, private val onChange: () -> Unit) 
 
     private fun refreshTiles() {
         if (wantScreen) {
-            val before = screenMs
-            screenMs = ScreenTime.todayMs(context)
-            if (before != screenMs) onChange()
+            // The last reading at once, the new one from another thread (011 B3): the query goes through a day's events.
+            val app = context.applicationContext
+            if (screenMs != ScreenTime.last) { screenMs = ScreenTime.last; onChange() }
+            Thread({
+                ScreenTime.read(app)
+                main.post { if (wantScreen && screenMs != ScreenTime.last) { screenMs = ScreenTime.last; onChange() } }
+            }, "screen-time").start()
         }
         if (wantSteps) StepSource.read(context) { v -> if (steps != v) { steps = v; onChange() } }
     }
@@ -95,7 +99,7 @@ class ClockData(private val context: Context, private val onChange: () -> Unit) 
     fun readOnce() {
         if (wantAlarm) readAlarm()
         if (wantBattery) context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED), Context.RECEIVER_NOT_EXPORTED)?.let { readBattery(it) }
-        if (wantScreen) screenMs = ScreenTime.todayMs(context)
+        if (wantScreen && ScreenTime.state(context) == ScreenTime.State.OK) screenMs = ScreenTime.last ?: 0L // the tile's height does not depend on it
         if (wantSteps && StepSource.state(context) == StepSource.State.OK) steps = 0 // the tile's height does not depend on the count
         onChange()
     }
@@ -220,6 +224,12 @@ object ScreenTime {
         return if (mode == AppOpsManager.MODE_DEFAULT) c.checkSelfPermission(Manifest.permission.PACKAGE_USAGE_STATS) == PackageManager.PERMISSION_GRANTED
             else mode == AppOpsManager.MODE_ALLOWED
     }
+
+    /** The last reading of this process; null before one, and without access. */
+    @Volatile var last: Long? = null
+        private set
+    /** Reads today's time into [last]. Not on the main thread. */
+    fun read(c: Context) { last = todayMs(c) }
 
     /** Today's screen-on-and-unlocked time in ms, or null without access. */
     fun todayMs(c: Context): Long? {

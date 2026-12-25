@@ -49,9 +49,12 @@ class AppRepository(
     @Volatile private var perProfile: Map<Long, List<AppEntry>> = emptyMap()
     private val infos = ConcurrentHashMap<EntryKey, LauncherActivityInfo>()
     private var reloadJob: Job? = null
-    private val installTimes = InstallTimes(java.io.File(context.filesDir, "profile-packages.tsv"), java.io.File(context.filesDir, "install-times.tsv"))
+    // Each look at these two asks the file system whether the directory is there: once is enough.
+    private val filesDir = context.filesDir
+    private val cacheDir = context.cacheDir
+    private val installTimes = InstallTimes(java.io.File(filesDir, "profile-packages.tsv"), java.io.File(filesDir, "install-times.tsv"))
     private val labelCache = LabelCache(
-        java.io.File(context.filesDir, "label-cache.tsv"),
+        java.io.File(filesDir, "label-cache.tsv"),
         "v1 " + android.os.Build.VERSION.SDK_INT + " " + context.resources.configuration.locales.toLanguageTags() + " " + versionStamp(),
     )
     // Load threads: one coordinator (reloads are serialised), a small pool for the per-profile work and the first queries.
@@ -318,7 +321,7 @@ class AppRepository(
         if (iconSizePx > 0 && (pkgsTouchedOrFirst())) tidySoon()
     }
 
-    private val snapshotFile = HomeSnapshot(java.io.File(context.filesDir, "home.bin"))
+    private val snapshotFile = HomeSnapshot(java.io.File(filesDir, "home.bin"))
     private fun locales() = context.resources.configuration.locales.toLanguageTags()
     /** What [saveHome] wrote in an earlier process. IO thread. */
     fun readHome(): HomeSnapshot.Saved? = snapshotFile.read(locales())
@@ -364,7 +367,7 @@ class AppRepository(
     private var sweptOnce = false
     private fun pkgsTouchedOrFirst(): Boolean { val r = !sweptOnce || synchronized(touchedPkgs) { touchedPkgs.isNotEmpty() }; sweptOnce = true; return r }
     private val stampByKey = ConcurrentHashMap<EntryKey, String>()
-    private val iconDir = java.io.File(context.cacheDir, "icon-cache")
+    private val iconDir = java.io.File(cacheDir, "icon-cache")
     private val normMemo = ConcurrentHashMap<String, dev.cleanroom.launcher.text.NormalizedLabel>()
 
     /** Entries of one profile's query result. Labels come from the cache when the app's resources are unchanged. */
@@ -423,7 +426,7 @@ class AppRepository(
 
     // The platform lists nothing for a paused profile, so work entries are remembered on disk (labels here, icons in
     // IconLoader) to keep them in the list, dimmed, even after a restart while the profile is paused (spec 01 §6).
-    private val workFile = java.io.File(context.filesDir, "work-entries.tsv")
+    private val workFile = java.io.File(filesDir, "work-entries.tsv")
     private var savedWork = ""
 
     private fun saveWork() {
@@ -598,7 +601,7 @@ class AppRepository(
         val sk = if (styled) key() else ""
         val note = sk.endsWith(dev.cleanroom.launcher.icons.IconStyle.NOTE)
         // The system's icon of a work app, remembered for a paused profile (in every icon style: pack icons are drawn anew).
-        val file = if (e.isWork) java.io.File(java.io.File(context.cacheDir, "work-icons"), e.key.id.replace('/', '_') + ".png") else null
+        val file = if (e.isWork) java.io.File(java.io.File(cacheDir, "work-icons"), e.key.id.replace('/', '_') + ".png") else null
         // The same without the badge, which a sticky note needs apart.
         val plain = file?.let { java.io.File(it.path.removeSuffix(".png") + "~plain.png") }
         val stamp = stampByKey[e.key]

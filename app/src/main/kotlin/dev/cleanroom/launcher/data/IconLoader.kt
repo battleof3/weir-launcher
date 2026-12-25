@@ -174,12 +174,15 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
             if (verified.add(id)) {
                 val gen = generation
                 scope.launch {
-                    val fresh = withContext(Dispatchers.IO) { try { repo.loadIcon(e, sizePx) } catch (ex: Exception) { null } }
-                    if (fresh != null && gen == generation && !fresh.sameAs(cached.bmp)) {
+                    var same = false; var there = true
+                    val fresh = withContext(Dispatchers.IO) {
+                        (try { repo.loadIcon(e, sizePx) } catch (ex: Exception) { null })?.also { same = it.sameAs(cached.bmp); there = file.exists() }
+                    }
+                    if (fresh != null && gen == generation && !same) {
                         val f = face(e, fresh)
                         cache.put(id, f); pinned[id] = f; withContext(disk) { writePng(file, fresh) }
                         onChanged?.invoke()
-                    } else if (fresh != null && !file.exists()) withContext(disk) { writePng(file, cached.bmp) }
+                    } else if (fresh != null && !there) withContext(disk) { writePng(file, cached.bmp) }
                 }
             }
         }

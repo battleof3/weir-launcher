@@ -108,6 +108,7 @@ class LauncherApp : Application() {
         dot.load()
         scope.launch(io) {
             dot.get(dev.cleanroom.launcher.dot.Gesture.TAP)?.let { dotResolver.cached(it) } // its saved face
+            settings.state.value?.let { if (it.topContent.hasClock && it.showScreenTime) dev.cleanroom.launcher.ui.clock.ScreenTime.read(this@LauncherApp) } // on its first frame too
             homeRead.countDown(); Perf.once("homeRead")
         }
         notifications = dev.cleanroom.launcher.notif.NotificationStore(this)

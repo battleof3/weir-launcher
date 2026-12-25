@@ -706,8 +706,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         root.addView(homeLayer, FrameLayout.LayoutParams(-1, -1))
         media = dev.cleanroom.launcher.media.HomeMedia(this, mediaSlot, ::setMediaReserve) { awayFromHome = true }
         // The veil follows the favourites' real extent (rows added, previews growing, hint): checked before every draw, redrawn only when it moved.
-        homeLayer.viewTreeObserver.addOnPreDrawListener { updateScrim(); placeMediaSlot(); updateStatusBar(); updateFront(); true }
-        favs.viewTreeObserver.addOnGlobalLayoutListener { syncStack() }
+        watch(android.view.ViewTreeObserver.OnPreDrawListener { updateScrim(); placeMediaSlot(); updateStatusBar(); updateFront(); true })
+        watch(android.view.ViewTreeObserver.OnGlobalLayoutListener { syncStack() })
         topScrim = View(this).apply {
             background = topFade(ThemeManager.current)
             isClickable = false
@@ -811,7 +811,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         root.addView(scrubber, FrameLayout.LayoutParams(-1, -1)) // full width: the strip can be drawn on, and started from, either edge (B1)
         dot = DotController(dotHome, app)
         dot.attach(root)
-        root.viewTreeObserver.addOnGlobalLayoutListener { applyModalA11y() }
+        watch(android.view.ViewTreeObserver.OnGlobalLayoutListener { applyModalA11y() })
 
         notifPanel = NotificationPanel(this, app.notifications).apply {
             showLastMessages = { settings.showLastMessages }
@@ -1033,7 +1033,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             private var told = false
             override fun onDraw() {
                 Perf.once("revealDraw")
-                if (!told) { told = true; android.os.Handler(mainLooper).postAtFrontOfQueue { app.themes.homeDrawn() } } // 014 T18
+                if (!told) { told = true; val me = this; android.os.Handler(mainLooper).postAtFrontOfQueue { root.viewTreeObserver.removeOnDrawListener(me); app.themes.homeDrawn() } } // 014 T18
             }
         })
         previewAnimOk = true // a preview arriving after this point grows its row smoothly
@@ -2101,8 +2101,29 @@ class HomeActivity : ComponentActivity(), SearchHost {
         }
     }
 
+    /**
+     * Listeners that stay as long as this Home does. When Home is built again for a new font, size or display, the platform gives the
+     * next one the same window, listeners included, so they are taken off by hand: a Home that is gone would run on in every frame.
+     */
+    private val watching = ArrayList<Any>()
+    private fun watch(l: Any) {
+        watching += l
+        val o = root.viewTreeObserver
+        if (l is android.view.ViewTreeObserver.OnPreDrawListener) o.addOnPreDrawListener(l) else if (l is android.view.ViewTreeObserver.OnGlobalLayoutListener) o.addOnGlobalLayoutListener(l)
+    }
+    private fun unwatch() {
+        val o = root.viewTreeObserver
+        for (l in watching) if (l is android.view.ViewTreeObserver.OnPreDrawListener) o.removeOnPreDrawListener(l) else if (l is android.view.ViewTreeObserver.OnGlobalLayoutListener) o.removeOnGlobalLayoutListener(l)
+        watching.clear()
+    }
+
+    private val turn = ++turns
     override fun onDestroy() {
-        app.onDotPackageTouched = null
+        unwatch()
+        if (turn == turns) { // no newer Home has put its own there
+            app.onDotPackageTouched = null
+            app.icons.onChanged = null; app.icons.onRetry = null; app.icons.onFirstKey = null; app.repo.modelBuilder = null
+        }
         parallax.destroy()
         companion?.remove(); companion = null
         super.onDestroy()
@@ -2472,6 +2493,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private class Restore(val search: String?, val stripIndex: Int)
 
     private companion object {
+        private var turns = 0
         private var homeWasBuilt = false // in this process
         /** Task 012 H: extra room between a clock above the favorites and the first favorite. */
         const val BELOW_CLOCK_DP = 8f

@@ -60,7 +60,7 @@ class SearchController(
     private val photos = ContactPhotos(activity)
     private val web = WebOpener(activity)
     private val settingsSearch = SettingsSearch(activity, app.normalizer)
-    private val prefs = activity.getSharedPreferences("search_permissions", Context.MODE_PRIVATE)
+    private val prefs = activity.applicationContext.getSharedPreferences("search_permissions", Context.MODE_PRIVATE)
 
     private var jobs = HashMap<Section, Job>()
     private var lastApps: List<SearchItem.Result> = emptyList()

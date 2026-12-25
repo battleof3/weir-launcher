@@ -16,7 +16,7 @@ import dev.cleanroom.launcher.wallpaper.WallpaperSetter
 object WallpaperOwn {
     data class Stored(val theme: String, val wallpaper: String, val id: Int, val width: Int, val height: Int, val density: Int)
 
-    private fun prefs(c: Context) = c.getSharedPreferences("wallpaper_own", Context.MODE_PRIVATE)
+    private fun prefs(c: Context) = c.applicationContext.getSharedPreferences("wallpaper_own", Context.MODE_PRIVATE)
 
     fun save(c: Context, w: Wallpaper, id: Int, size: Point) {
         prefs(c).edit().putString("theme", w.themeId).putString("wallpaper", w.id).putInt("id", id).putInt("width", size.x)
