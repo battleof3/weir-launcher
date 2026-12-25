@@ -2,14 +2,13 @@ package dev.cleanroom.launcher.ui
 
 import android.content.Context
 import android.graphics.Canvas
-import androidx.recyclerview.widget.RecyclerView
 
 /**
  * The list of Home and of the app list: the side padding (letter strip, system bars) must not clip rows that slide
  * sideways (QA r8: the row was cut about 50 px before the screen edge), but the top and bottom padding still keep rows
  * clear of the status bar and the navigation area. So the padding clip is replaced by a clip on the vertical axis only.
  */
-class RowRecyclerView(context: Context) : RecyclerView(context) {
+class RowRecyclerView(context: Context) : SpringyRecyclerView(context) {
     /** Rows are cut at the top and bottom padding (what clipToPadding did); the sides are never cut. */
     var clipVertical = true
         set(v) { field = v; invalidate() }
@@ -31,14 +30,19 @@ class RowRecyclerView(context: Context) : RecyclerView(context) {
 
     override fun dispatchDraw(c: Canvas) {
         val b = board
-        b?.draw(c, this)
+        // Task 017 B: the panel and the line its rows are cut at go with the stretched content.
+        val pulled = stretch.s
+        if (b != null) { c.translate(0f, pulled); b.draw(c, this) }
         if (b != null && b.scrolling && !b.panel.isEmpty) {
             val save = c.save()
             b.clip(c, this)
+            c.translate(0f, -pulled)
             super.dispatchDraw(c)
             c.restoreToCount(save)
+            c.translate(0f, -pulled)
             return
         }
+        if (b != null) c.translate(0f, -pulled)
         if (!clipVertical) { super.dispatchDraw(c); return }
         val save = c.save()
         // 016 B2: gloss panels keep their drop shadow whole at the ends of a list that doesn't scroll.

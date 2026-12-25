@@ -94,7 +94,7 @@ class LauncherApp : Application() {
         dev.cleanroom.launcher.net.DebugKnobs.init(this)
         weather = dev.cleanroom.launcher.weather.WeatherRepository(this, scope, io)
         agenda = dev.cleanroom.launcher.agenda.AgendaRepository(this, scope, io)
-        scope.launch { settings.state.filterNotNull().collect { weather.onSettings(it); agenda.onSettings(it) } }
+        scope.launch { settings.state.filterNotNull().collect { weather.onSettings(it); agenda.onSettings(it); dev.cleanroom.launcher.ui.Springy.on = it.springyEnds } }
         favourites.load()
         scope.launch(io) { // runs right after the favourites are read, before the full load below
             favourites.state.value?.let { repo.loadQuick(it) }

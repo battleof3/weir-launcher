@@ -77,7 +77,7 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
     private val adapter = PanelAdapter()
     private val title = TextView(context)
     private val card = CappedLinearLayout(context)
-    private val list = RecyclerView(context).apply { defaultFocusHighlightEnabled = false }
+    private val list = SpringyRecyclerView(context).apply { defaultFocusHighlightEnabled = false }
 
     val isOpen get() = app != null
 
@@ -106,7 +106,7 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
             override fun onFocusSearchFailed(focused: View, focusDirection: Int, recycler: RecyclerView.Recycler, state: RecyclerView.State): View? = null
         }
         list.adapter = adapter
-        list.overScrollMode = OVER_SCROLL_NEVER
+        list.platformOverScroll(OVER_SCROLL_NEVER)
         list.itemAnimator = null // see above: structural changes are applied at once (the card resizes, a swipe already slid the entry out)
         card.addView(list, LinearLayout.LayoutParams(-1, -2))
         addView(card, LayoutParams(-1, -2))

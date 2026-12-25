@@ -33,10 +33,11 @@ class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayo
 
     private val items = ArrayList<AppEntry>()
     private var highlight: EntryKey? = null
-    internal val list = RecyclerView(context).apply { defaultFocusHighlightEnabled = false }
+    internal val list = SpringyRecyclerView(context).apply { defaultFocusHighlightEnabled = false }
     private val title = TextView(context)
     private val done = Button(context)
     private lateinit var touch: ItemTouchHelper
+    private var dragging = false
 
     private val adapter = object : RecyclerView.Adapter<RowHolder>() {
         override fun getItemCount() = items.size
@@ -115,6 +116,7 @@ class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayo
                 super.onSelectedChanged(h, actionState)
                 // The dragged row gets an opaque background so it does not blend with the row it passes over.
                 // Its note keeps its tilt and color until it is dropped (task 015 D1).
+                dragging = actionState == ItemTouchHelper.ACTION_STATE_DRAG
                 if (actionState == ItemTouchHelper.ACTION_STATE_DRAG) (h as? RowHolder)?.row?.holdPlace = true
                 if (actionState == ItemTouchHelper.ACTION_STATE_DRAG) h?.itemView?.setBackgroundColor(ThemeManager.current.colors.field)
             }
@@ -126,6 +128,8 @@ class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayo
             }
         })
         touch.attachToRecyclerView(list)
+        // Task 017 B1: a row being dragged to another place doesn't pull the list.
+        list.stretch.top = { !dragging }; list.stretch.bottom = { !dragging }
         addView(list)
         applyTheme(ThemeManager.current)
     }

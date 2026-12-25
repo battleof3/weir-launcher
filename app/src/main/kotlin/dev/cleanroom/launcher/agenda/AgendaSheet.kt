@@ -65,8 +65,8 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
     private val range = TextView(context)
     private val openCal = TextView(context)
     /** The list's viewport never ends on a day header whose first event is (almost) out of view (QA r12 visual 3). */
-    private val scroll = object : ScrollView(context) {
-        init { defaultFocusHighlightEnabled = false }
+    private val scroll = object : dev.cleanroom.launcher.ui.SpringyScrollView(context) {
+        init { defaultFocusHighlightEnabled = false; stretch.top = { false } } // task 017 B1: the sheet is dragged down to close
         override fun onMeasure(w: Int, h: Int) {
             super.onMeasure(w, h)
             val c = getChildAt(0) as? ViewGroup ?: return
@@ -136,7 +136,7 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
         scroll.isVerticalScrollBarEnabled = false
         scroll.isFocusable = false // the keyboard goes from entry to entry, and the list scrolls along
         scroll.isVerticalFadingEdgeEnabled = true; scroll.setFadingEdgeLength(dpi(20f))
-        scroll.overScrollMode = View.OVER_SCROLL_NEVER
+        scroll.platformOverScroll(View.OVER_SCROLL_NEVER)
         scroll.addView(body, FrameLayout.LayoutParams(-1, -2))
         card.addView(scroll, LinearLayout.LayoutParams(-1, -2))
         card.scroll = scroll

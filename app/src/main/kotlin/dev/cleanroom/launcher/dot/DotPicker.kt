@@ -134,7 +134,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
 
     private val title = TextView(context)
     private val field = EditText(context)
-    private val list = RecyclerView(context).apply { defaultFocusHighlightEnabled = false }
+    private val list = dev.cleanroom.launcher.ui.SpringyRecyclerView(context).apply { defaultFocusHighlightEnabled = false }
     private val scrubber = ScrubberView(context)
     private var stripLeft = false
     private var stripBoth = true

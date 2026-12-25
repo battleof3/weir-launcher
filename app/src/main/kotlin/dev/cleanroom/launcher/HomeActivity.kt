@@ -147,7 +147,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private lateinit var homeLayer: FrameLayout
     private lateinit var topScrim: View
     private lateinit var homeScrim: dev.cleanroom.launcher.ui.HomeScrim
-    private lateinit var favs: RecyclerView
+    private lateinit var favs: dev.cleanroom.launcher.ui.RowRecyclerView
     private lateinit var topArea: TopArea
     /**
      * Task 006 B2: the slot for the media element. It sits directly above the first favourite row (below the top area, the
@@ -445,6 +445,31 @@ class HomeActivity : ComponentActivity(), SearchHost {
         dev.cleanroom.launcher.ui.HomeDialogs.applyTheme(t)
     }
 
+    /**
+     * Design choice (01 §5, 04 §9): pulling down at a list's top closes it, after an eighth of [span] of finger movement. The
+     * finger's own place on the screen counts (017 B1: a stretched list sees less movement than the finger makes).
+     */
+    private fun pullToClose(span: () -> Int, allowed: () -> Boolean, close: () -> Unit) = object : RecyclerView.SimpleOnItemTouchListener() {
+        private var startY = 0f
+        private var atTop = false
+        override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { startY = e.rawY; atTop = !rv.canScrollVertically(-1) }
+                MotionEvent.ACTION_MOVE -> if (atTop && allowed() && e.rawY - startY > span() / 8f) {
+                    atTop = false
+                    close()
+                }
+                // QA r19 p1: a quick flick down (released within PULL_FLICK_MS, a sixteenth of the height or more) returns as
+                // well, however few move events the drag delivered.
+                MotionEvent.ACTION_UP -> if (atTop && allowed() && e.rawY - startY > span() / 16f && e.eventTime - e.downTime < PULL_FLICK_MS) {
+                    atTop = false
+                    close()
+                }
+            }
+            return false
+        }
+    }
+
     private fun loadCachedStrip() {
         val letters = try { if (stripFile.exists()) stripFile.readText().trim() else "" } catch (e: Exception) { "" }
         if (letters.isEmpty()) return
@@ -495,6 +520,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
             })
         }
         favs.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> noteFavTop() }
+        // Task 017 B1: a downward swipe on Home has its own use; an upward one too where it opens search.
+        favs.stretch.top = { false }
+        favs.stretch.bottom = { settings.swipeDown != SwipeDown.SHADE }
         hint = TextView(this).apply {
             setText(R.string.favourites_hint)
             textSize = 16f
@@ -550,26 +578,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
                 }
             })
             // Design choice: pulling down at the top of the list returns to Home.
-            addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
-                private var startY = 0f
-                private var atTop = false
-                override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
-                    when (e.actionMasked) {
-                        MotionEvent.ACTION_DOWN -> { startY = e.y; atTop = !rv.canScrollVertically(-1) }
-                        MotionEvent.ACTION_MOVE -> if (atTop && !scrubbing && e.y - startY > rv.height / 8f) {
-                            atTop = false
-                            hideList(true)
-                        }
-                        // QA r19 p1: a quick flick down (released within PULL_FLICK_MS, a sixteenth of the list's height or
-                        // more) returns as well, however few move events the drag delivered.
-                        MotionEvent.ACTION_UP -> if (atTop && !scrubbing && e.y - startY > rv.height / 16f && e.eventTime - e.downTime < PULL_FLICK_MS) {
-                            atTop = false
-                            hideList(true)
-                        }
-                    }
-                    return false
-                }
-            })
+            addOnItemTouchListener(pullToClose({ height }, { !scrubbing }) { stretch.hold(); hideList(true) })
         }
         listLayer = object : FrameLayout(this) {
             /** While the list is only being drawn once invisibly (warm-up), touches pass through to Home behind it (round 8). */
@@ -597,6 +606,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
             onMore = { startActivity(Intents.settings(this@HomeActivity, dev.cleanroom.launcher.settings.SettingsCategory.SEARCH)) }
         }
         searchCtl.attach(searchAdapter, searchPanel)
+        // 04 §9: pulled down at the top of the results (017 T12).
+        searchPanel.results.addOnItemTouchListener(pullToClose({ root.height }, { mode == Mode.SEARCH }) { searchPanel.results.stretch.hold(); closeSearch(true) })
         root.addView(searchPanel, FrameLayout.LayoutParams(-1, -1))
 
         reorderPanel = ReorderPanel(this, app.icons).apply {
@@ -1401,6 +1412,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (listShown) return
         listShown = true
         warming = false
+        listRv.stretch.drop()
         mode = Mode.LIST
         Perf.once("showList")
         listLayer.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
@@ -1683,6 +1695,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     // ------------------------------------------------------------------ search
 
     private fun openSearch(initial: String = "") {
+        searchPanel.results.stretch.drop()
         if (mode == Mode.SEARCH || !ready) return
         closeReorder()
         if (listShown) hideList(false)
@@ -1835,6 +1848,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         super.onStop()
         lookFade.unregister()
         startedNow = false; startedLifecycle = false
+        favs.stretch.drop(); listRv.stretch.drop()
         homeFront.started = false
         topArea.stop()
         topArea.cancelWeatherAnim()

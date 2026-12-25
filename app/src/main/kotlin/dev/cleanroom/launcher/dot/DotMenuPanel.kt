@@ -224,7 +224,9 @@ class DotMenuPanel(
     }
 
     /** Scroll view that never grows beyond about two thirds of the screen, so that small screens can still reach every row. */
-    private class MaxHeightScroll(context: Context) : ScrollView(context) {
+    private class MaxHeightScroll(context: Context) : dev.cleanroom.launcher.ui.SpringyScrollView(context) {
+        init { stretch.top = { false } } // task 017 B1: a pull down at its top drags the panel closed
+
         override fun onMeasure(w: Int, h: Int) {
             val max = (resources.displayMetrics.heightPixels * 0.62f).toInt()
             super.onMeasure(w, MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST))

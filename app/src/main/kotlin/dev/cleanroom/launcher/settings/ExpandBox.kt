@@ -71,7 +71,7 @@ class ExpandBox(c: Context) : ViewGroup(c) {
 }
 
 /** The settings screens' scroller: [follow] runs after every layout pass, so a section that grows stays in view while it opens. */
-class SettingsScroll(c: Context) : ScrollView(c) {
+class SettingsScroll(c: Context) : dev.cleanroom.launcher.ui.SpringyScrollView(c) {
     var follow: (() -> Unit)? = null
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) { super.onLayout(changed, l, t, r, b); follow?.invoke() }
 
