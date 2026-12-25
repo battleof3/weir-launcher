@@ -170,6 +170,7 @@ class Stretch(
             time += dt
             val v = Pull.spring(from, speed, time)
             set(v * density)
+            if (dev.cleanroom.launcher.BuildConfig.DEBUG) android.util.Log.d("WeirSpring", "at=${android.os.SystemClock.uptimeMillis()} t=${(time * 1000).toInt()} s=$v")
             v != 0f || (from == 0f && time < 0.02f)
         }.also { loop = it }).wake()
     }

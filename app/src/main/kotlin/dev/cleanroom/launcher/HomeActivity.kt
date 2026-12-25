@@ -2000,6 +2000,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         searchPanel.field.hint = getString(R.string.search_hint)
         dot.onConfigurationChanged()
         layoutFavs()
+        root.post { parallax.checkArt() } // 017 A3: a new resolution takes the art layer away
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {

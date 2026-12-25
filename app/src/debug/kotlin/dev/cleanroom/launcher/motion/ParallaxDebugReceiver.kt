@@ -65,6 +65,7 @@ class ParallaxDebugReceiver : BroadcastReceiver() {
                     if (i.hasExtra("tilt")) n = n.copy(parallaxTilt = i.getBooleanExtra("tilt", false))
                     if (i.hasExtra("full")) n = n.copy(tiltFull = i.getBooleanExtra("full", false))
                     if (i.hasExtra("springy")) n = n.copy(springyEnds = i.getBooleanExtra("springy", true))
+                    if (i.hasExtra("only")) n = n.copy(scrubOnlySection = i.getBooleanExtra("only", true))
                     n
                 }
                 say("set for $key")
