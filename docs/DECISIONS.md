@@ -217,6 +217,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Round 25 size:** tasks 012 and 013 add about 148 KB to the release APK (3,776,184 to 3,924,648 bytes). Leaving out the libraries' texts in the roughly 80 languages the launcher doesn't have (`localeFilters`: en, en-GB, iw) takes off 263 KB, so the APK ends up smaller than before. 012 T9 allows 100 KB for task 012; the two tasks were not built separately, but the result is below the limit. Memory with Default is level; with Glass it reads about 1.7 MB (2 %) more in six readings each. The likely reason, not proven, is that app-list rows now have their own height and text size beside Home's, so a second plate picture and second set of letter shapes are kept. Accepted, as 012 H asks for the smaller rows.
 - **Round 26 size:** the release APK grew by 95,724 bytes: about 48 KB for the theme variants, the legibility rule and its color library, about 28 KB for the plates (015 E allows 50 KB; no image files), the rest for the settings, the tile and six wallpapers drawn in code.
 - **Round 27 size and memory:** the release APK grows by 491,710 bytes: 401,756 of it the two fonts task 016 asks for, 89,954 the five themes, five plates and ten wallpapers drawn in code (T21 allows 150 KB). Memory with Default reads 0.4 to 0.5 MB (0.5 %) more in three readings each, probably the added code and theme values. Accepted, as the task asks for them. The new themes keep panel and button pictures while they are shown; Skeuomorphic's leather is the largest (about 20 MB more than Default).
+- **Round 28 size:** the release APK grows by 116,828 bytes: about 50 KB for the springy ends and the parallax, 62 KB for the ten companions, all drawn in code, and 5 KB for answer 016 and the QA fixes. Each task may add 100 KB. Memory with Default reads at most 0.4 MB more, within what readings of one build differ by; cold start is level.
 - **Debug builds store their code uncompressed:** it was unpacked at every start, which made debug cold start grow with the code (393 to 417 ms; 382 against 403 ms after the change). The debug APK is therefore about 11 MB. Release is not changed.
 - **First full frame:** on the emulator the frame that shows Home takes 0.7 to 1.0 s, because the software GPU builds its drawing programs then. This was so before round 22 and does not appear in the "Displayed" time. Screenshots taken less than about 3 s after a cold start can show only the wallpaper.
 
@@ -618,6 +619,20 @@ Changed:
 - **Strip panel and row panels** move only as far as they still enclose the letters, text and icons. Linen moves by whole pixels, never by a multiple of its thread spacing.
 - **Tilt** is smoothed critically damped, 18 a second while following and 12 on the way back.
 - **Frame-time limits missed (T19, T20):** any full-screen layer costs more than the limits allow with the emulator's software graphics; an opaque base alone added about 16 ms. Drawing without filtering gained 8 of 40 ms and looks worse. Nothing was simplified further; a real phone has to decide (T20a). Both switches are off by default.
+
+## Task 018: strip companions
+
+- **At the strip:** 8 dp from the letters or the indicator, pushed aside at 6 dp, and at least 24 dp from the finger after 200 ms. At rest 7 dp above the favorites marker, 32 dp high (24 at the least).
+- **The Pencil** rests 36 dp below the last letter, beside it, or above the marker where neither fits; with the dot button on the other edge or off there is no room below on a 1080 x 2400 screen. It can be picked up from 12 dp of height outside the strip's touch area, not 16: with the gesture bar only 24 dp lie between the letters and the bottom.
+- **Picking up and letting go:** snaps to a finger within 72 dp and leaves at 88; its lower edge is 28 dp above the finger; dragged it is 34 dp aside and 38 up. A companion lying over a row is not picked up there: the row gets the touch.
+- **A drag that began in the system's back area** and is taken by the system puts it back where it was. No area is excluded from the system's gestures.
+- **Top edge:** the status bar's height counts even while Home hides it. A touch there is the system's, so a companion there could not be picked up again.
+- **Movement:** follows with a time constant of 75 ms. The Pencil falls to 44 dp above the bottom, or higher for the navigation bar; the Bubble rises to 70 dp below the top.
+- **The Cat** walks 14 dp every 130 ms, arrives at 44 dp and starts again at 56; it is startled for 400 ms after a rest of 1 s and sleeps after 15 to 25 s.
+- **Colors** keep 3:1 on every theme's grounds; one that falls short moves in tone (on Default dark the Bee and the Paw print). No edge had to be added.
+- **Not drawn** in search, while reordering or under sheets. It is built 180 ms after Home is revealed, and nothing is built while the setting is off.
+- **With the parallax** it stays where it is, like the letters: neither tilt, scrolling nor a pull moves it.
+- **The Pencil's scribble** is drawn in 15 groups with flat ends; one call for each piece cost 8 ms a frame.
 
 ## QA round 25
 - **A lower navigation bar counts only once it has stayed for 0.5 s:** when its dark mode changes, the system builds a 3-button bar anew and reports a lower one for a moment, which moved Home by 70 px and back.

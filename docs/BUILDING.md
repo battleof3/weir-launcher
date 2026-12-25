@@ -222,7 +222,17 @@ tools/tilt_sensors.sh 60                                                    # mo
 adb logcat -s WeirTilt WeirSpring                                           # sensor registered or not and why; the spring frame by frame
 ```
 
-`tools/look.sh`, `touch.sh` and `parallax.sh` clear the log before each command.
+```
+tools/companion.sh --es set bee --es animate on --es follow on        # or off, own, a companion's id
+tools/companion.sh --es at 200,450                                    # detached there
+tools/companion.sh --es act react|idle|yawn|scratch|edge|sit ; tools/companion.sh --es random off | --ei seed 7 --el quiet 70000 | --ei hold 300
+tools/companion.sh --es op drag --es to 200,300                       # then tools/touch.sh --es op move|up
+tools/companion.sh --es op state | spot
+tools/companion.sh --es sheet all                                     # files/companion/<theme>-<variant>.png
+```
+
+`tools/look.sh`, `touch.sh`, `parallax.sh` and `companion.sh` clear the log before each command. A path with spaces needs its own
+quotes: `--es path "'10,20 30,40'"`. An accessibility service with touch exploration, such as `a11yprobe`, stops all drags.
 
 ### Network traffic observation (task 005 B4)
 
