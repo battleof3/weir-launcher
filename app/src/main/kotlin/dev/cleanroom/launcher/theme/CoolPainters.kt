@@ -76,6 +76,10 @@ internal object CoolPainters {
         private var fringe1 = Path()
         private var fringe2 = Path()
         private var band: Band? = null
+        /** The bent band's own: while the bulge grows, [draw] and [ribbon] take turns within a frame. */
+        private var bentShader: Shader? = null
+        private var bentW = -1f
+        private var bentH = -1f
 
         private fun size(width: Float, height: Float, rad: Float) {
             if (width != w || height != h) shader = cssGradient(115f, width, height, look.fill)
@@ -108,8 +112,9 @@ internal object CoolPainters {
             if (!b.set(path, width / 2f)) return
             val height = b.bottom - b.top
             val ox = b.left(b.top); val oy = b.top
-            if (width != w || height != h) { shader = cssGradient(115f, width, height, look.fill); w = width; h = height; r = -1f }
+            if (width != bentW || height != bentH) { bentShader = cssGradient(115f, width, height, look.fill); bentW = width; bentH = height }
             paints(alpha)
+            fill.shader = bentShader
             c.save()
             c.translate(ox, oy)
             b.outline(0f, radius); b.path.offset(-ox, -oy); c.drawPath(b.path, fill)
@@ -177,6 +182,10 @@ internal object CoolPainters {
         private val dst = RectF()
         private val radii = FloatArray(8)
         private var band: Band? = null
+        /** As the pane's: the bent band keeps its own. */
+        private var bentShader: Shader? = null
+        private var bentW = -1f
+        private var bentH = -1f
 
         private fun glossShader(height: Float) = LinearGradient(0f, 0f, 0f, height / 2f, look.glossTop, look.glossMiddle, Shader.TileMode.CLAMP)
 
@@ -222,8 +231,9 @@ internal object CoolPainters {
             if (!b.set(path, width / 2f)) return
             val height = b.bottom - b.top
             val ox = b.left(b.top); val oy = b.top
-            if (width != w || height != h) { shader = glossShader(height); w = width; h = height; r = -1f }
+            if (width != bentW || height != bentH) { bentShader = glossShader(height); bentW = width; bentH = height }
             paints(alpha)
+            gloss.shader = bentShader
             c.save()
             c.translate(ox, oy)
             // The same shadow in steps: copies moved down and grown, each adding its share of the Gaussian's fall.
@@ -337,11 +347,14 @@ internal object CoolPainters {
         /** The heights to draw between [from] and [to], closer near the ends of a shape [a]..[b] with corners [r]. */
         private fun heights(from: Float, to: Float, a: Float, b: Float, r: Float): Int {
             var n = 0
-            fun add(y: Float) { if (y > from && y < to && n < ys.size - 1) ys[n++] = y }
             ys[n++] = from
-            for (i in CORNER.indices) { add(a + r * CORNER[i]); add(b - r * CORNER[i]) }
+            for (i in CORNER.indices) {
+                val low = a + r * CORNER[i]; val high = b - r * CORNER[i]
+                if (low > from && low < to) ys[n++] = low
+                if (high > from && high < to) ys[n++] = high
+            }
             var y = from + step
-            while (y < to && n < ys.size - 1) { if (y > a + r && y < b - r) add(y); y += step }
+            while (y < to && n < ys.size - 1) { if (y > a + r && y < b - r) ys[n++] = y; y += step }
             ys[n++] = to
             java.util.Arrays.sort(ys, 0, n)
             return n
