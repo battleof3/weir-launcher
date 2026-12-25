@@ -26,8 +26,8 @@ spec = importlib.util.spec_from_file_location("start_bench", HERE + "/start_benc
 P, sh = B.P, B.sh
 R = random.Random(seed)
 left = setup == "catcafe"
-STRIP = 40 if left else 1040; DOT = (960, 2150)
-found = []; done = {}; now = ["start"]
+STRIP = 40 if left else 1040; DOT = (975, 2296)
+found = []; missed = {}; done = {}; now = ["start"]
 def note(what): found.append((time.strftime("%H:%M:%S"), now[0], what)); print("  !!", *found[-1], flush=True)
 
 HOMECMD = "cmd activity start-activity -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1"
@@ -42,9 +42,10 @@ def mid(b): return (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
 def press(name, scrolls=5, w=0.7):
     """Taps the row with this text (the last one of the same name: headings come first), scrolling down for it."""
     for _ in range(scrolls + 1):
-        hit = [b for t, p, b in nodes() if t == name and b[3] < 2330]
+        hit = [b for t, p, b in nodes() if t == name and mid(b)[1] < 2380]
         if hit: tap(*mid(hit[-1]), w); return True
         swipe(540, 1800, 540, 1000, 250, 0.4)
+    missed[(now[0], name)] = missed.get((now[0], name), 0) + 1
     return False
 AVOID = re.compile(r"(?i)download|install|f-droid|uninstall|app info|github|http|remove all|clear|call|open settings|open system|allow|system settings|source code|licen[sc]e")
 def front(): return sh("dumpsys window | grep mCurrentFocus")
@@ -118,7 +119,7 @@ def notes(): crawl("Appearance", 10)
 def wallpaper():
     settings("Appearance"); press("Matching wallpaper"); time.sleep(1); tap(300, 800, 1.0); key(4)
     B.wall[0] = None; B.wallpaper(R.choice(("busy", "white", "black"))); home()
-def shuffle(): settings("Appearance"); press("Icon plate"); press("Sticky note"); press("Note color"); press("Mixed"); [press("Shuffle", 1, 0.3) for _ in range(3)]; home()
+def shuffle(): settings("Appearance"); press("Icon plate"); press("Sticky note"); press("Note color"); press("Mixed"); [press("Shuffle", 2, 0.3) for _ in range(3)]; home()
 def icons():
     settings("Appearance"); press("Icons"); time.sleep(1); swipe(540, 1700, 540, 700); swipe(540, 700, 540, 1700)
     rows = [(t, b) for t, p, b in nodes() if t.startswith("Test ") or t == "System icons"]
@@ -126,11 +127,12 @@ def icons():
     home()
 def chooser(): home(); swipe(400, 1800, 400, 1800, 900, 0.6); press("Change icon", 1); time.sleep(1); [swipe(540, 1800, 540, 600, 100, 0.3) for _ in range(4)]; tap(540, 1000); key(4); key(4)
 def motion():
-    settings("Appearance"); press("Movement") or press("Motion"); [swipe(540, 1700, 540, 900, 300) for _ in range(2)]; app_list()
+    settings("Appearance"); press(R.choice(("Parallax while scrolling", "Parallax with tilt"))); app_list()
 COMP = ["Bee", "Pencil", "Bubble", "Cat", "The theme's own", "Off"]; comp = [0]
 def companion():
     n = COMP[comp[0] % len(COMP)]; comp[0] += 1
     settings("App list and letter strip"); press("Strip companion"); press(n); home(); time.sleep(1.5)
+    swipe(70 if left else 1010, 975, 400, 1300, 900); tap(400, 1300); swipe(400, 1300, 700, 700, 700)  # a new one waits at the strip's top
     swipe(STRIP, 500, STRIP, 1800, 1200); tap(STRIP, 1200); swipe(STRIP, 1200, 540, 900, 900); swipe(540, 900, 300, 1200, 600); tap(STRIP, 700); key(4)
 def system(): sh("cmd uimode night yes"); time.sleep(1); sh("cmd uimode night no"); home(); sh("cmd power set-mode 1"); time.sleep(0.7); swipe(STRIP, 600, STRIP, 1500, 600); sh("cmd power set-mode 0; settings put global animator_duration_scale 0"); strip(); sh("settings put global animator_duration_scale 1")
 def lock(): key(223, 1.0); key(224, 0.6); sh("wm dismiss-keyguard"); time.sleep(0.8)
@@ -156,24 +158,26 @@ def check():
     elif seen_pid[0] and p != seen_pid[0]: note(f"the process changed ({'; '.join(l[-120:] for l in ev.splitlines() if ('am_kill' in l or 'am_proc_died' in l) and P in l) or 'no reason in the log'})")
     seen_pid[0] = p or seen_pid[0]
     f = front()
+    if "Resolver" in f: note("the system asks which Home app to use (it does after a crash)"); sh(f"input keyevent 4; cmd role add-role-holder android.app.role.HOME {P}")
     if "Not Responding" in f: note("isn't responding: " + f.strip()[-120:]); key(4)
     elif "mCurrentFocus=null" in f:
         time.sleep(1.5)
         if "mCurrentFocus=null" in front(): note("no focused window for 1.5 s")
 
 def main():
-    sh("settings put system screen_off_timeout 1800000; svc power stayon true; input keyevent WAKEUP; wm dismiss-keyguard")
+    sh(f"settings put system screen_off_timeout 1800000; svc power stayon true; input keyevent WAKEUP; wm dismiss-keyguard; cmd role add-role-holder android.app.role.HOME {P}")
     if setup == "default": B.access(False); B.wallpaper("busy"); B.state("fav=9", "dot.swipe_up=flip_light_dark")
     elif setup == "everything": B.access(True); B.everything(); B.state("keep=1", "dot.swipe_up=flip_light_dark", "dot.long_press=open_agenda")
     elif setup == "catcafe":
         B.access(True); B.wallpaper("busy"); B.state("theme=cat_cafe", "light_dark=cat_cafe=light", "strip_left=true", "notifications_on=true", "top_content=clock", "fav=9", "dot.swipe_up=flip_light_dark", *B.LP)
         sh(f"settings put global debug.force_rtl 1; setprop debug.force_rtl 1; am force-stop {P}")
     home(); time.sleep(5)
-    uid = re.search(r"userId=(\d+)", sh(f"dumpsys package {P}"))[1]
+    uid = sh(f"stat -c %u /data/data/{P}").strip()
     sh("logcat -b all -c"); log = open(logname, "w"); reader = subprocess.Popen(["adb", "-s", serial, "logcat", "-v", "threadtime", "--uid", uid], stdout=log)
     tilt = subprocess.Popen([HERE + "/tilt_sensors.sh", str(int(minutes * 60))], env={**os.environ, "ANDROID_SERIAL": serial}) if setup == "everything" else None
-    begin = time.time(); time.sleep(10); first = pss(); seen_pid[0] = pid(); rounds = 0
-    while time.time() - begin < minutes * 60:
+    sh(f"cmd statusbar add-tile {P}/.tile.FlipTileService")
+    B.warm(2); home(); time.sleep(60); first = pss(); begin = time.time(); seen_pid[0] = pid(); rounds = 0
+    while not rounds or time.time() - begin < minutes * 60:
         order = list(STEPS); R.shuffle(order); rounds += 1
         for s in order:
             if time.time() - begin > minutes * 60 and rounds > 1: break
@@ -187,5 +191,6 @@ def main():
     if setup == "catcafe": sh(f"settings put global debug.force_rtl 0; setprop debug.force_rtl 0; am force-stop {P}")
     print(f"{setup}: {(time.time() - begin) / 60:.1f} min, {rounds} rounds, {sum(map(len, done.values()))} steps, seed {seed}; memory {first:.1f} MB at the start, {last:.1f} MB after a minute at rest ({100 * (last / first - 1) if first else 0:+.1f} %)")
     print("steps:", ", ".join(f"{k} {len(v)}x" for k, v in sorted(done.items())))
+    if missed: print("rows not found:", ", ".join(f"{a}: {b} {n}x" for (a, b), n in sorted(missed.items())))
     print("found:", len(found)); [print("  ", *f) for f in found]
-main()
+if __name__ == "__main__": main()

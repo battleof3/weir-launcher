@@ -51,9 +51,12 @@ object OptionsSheet {
             /** Task 004 D2: leaves with a short slide down and a fade; at once with animations off. Idempotent. */
             override fun dismiss() {
                 if (leaving) return
-                if (!isShowing || !Motion.enabled(context) || !root.isAttachedToWindow) { super.dismiss(); return }
+                val owner = context as? android.app.Activity
+                // Home is going (a new font or display size while the sheet is open): its windows go with it, before the slide could end.
+                val going = owner != null && (owner.isFinishing || owner.isDestroyed || owner.isChangingConfigurations)
+                if (!isShowing || going || !Motion.enabled(context) || !root.isAttachedToWindow) { super.dismiss(); return }
                 leaving = true
-                Motion.slideFadeOut(root, root.height * 0.5f) { super.dismiss() }
+                Motion.slideFadeOut(root, root.height * 0.5f) { if (root.isAttachedToWindow) super.dismiss() }
                 animateDim(window, SurfaceKit.dim(ThemeManager.current), 0f, Motion.EXIT)
             }
             override fun onStart() { super.onStart(); fade = dev.cleanroom.launcher.theme.LookFade(window!!, frame ?: root, seeThrough = true).also { it.register() } }

@@ -198,6 +198,9 @@ start. They need the samples, the test packs `light`, `big` and `huge`, and the 
 | `tools/speed_bench.py` | part A2: reaction times and missed frames, two builds interleaved |
 | `tools/mem_bench.py` | part A3: memory 15 s after Home, two builds interleaved |
 | `tools/session.py` | part B1: the 30-minute session over every surface, repeatable by its seed |
+| `tools/monkey.sh` | part B1: random input for the launcher only, by seed |
+| `tools/kill_check.py` | part B2: every surface while the process is killed, and while the system's font, display size, language, light or dark, wallpaper, battery saver and animations change |
+| `tools/security_check.sh` | part C2: what another app can do to the launcher (tries made by the a11yprobe helper) |
 | `tools/bad_data.py` | part B4: broken files, settings and databases |
 | `tools/heap_count.py` | part B3: live objects of the launcher's screens and controllers in a heap dump |
 
