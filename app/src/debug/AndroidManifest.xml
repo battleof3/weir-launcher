@@ -20,5 +20,14 @@
                 <action android:name="dev.cleanroom.launcher.DEBUG_LOOK" />
             </intent-filter>
         </receiver>
+        <!-- Tasks 017 E and 018 I: a finger held anywhere on Home or in the app list (tools/touch.sh). -->
+        <receiver
+            android:name=".ui.TouchDebugReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="dev.cleanroom.launcher.DEBUG_TOUCH" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

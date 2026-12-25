@@ -295,8 +295,26 @@ data class Settings(
     /** D2: Mixed notes at random instead of patterned, and the number the colors are drawn from (Shuffle changes it). */
     val notesRandom: Boolean = false,
     val noteSeed: Int = 0,
+    // Task 017
+    /** A5: "Parallax while scrolling" per theme: the [dev.cleanroom.launcher.theme.ThemeSpec.modeKey]s it is on for (Daylight and Night share one). */
+    val parallaxThemes: Set<String> = emptySet(),
+    /** B1: lists stretch past their ends and spring back; off = the platform's edge effect. */
+    val springyEnds: Boolean = true,
+    /** C1 */
+    val parallaxTilt: Boolean = false,
+    /** C1: Tilt strength Full; false = Subtle. */
+    val tiltFull: Boolean = false,
+    // Task 018
+    /** A: "" = off, [COMPANION_OWN] = the theme's own, else a companion's id. */
+    val companion: String = "",
+    val companionAnimate: Boolean = true,
+    val companionFollow: Boolean = true,
 ) {
-    companion object { const val TOP_HEIGHT_AUTO = -1 }
+    companion object {
+        const val TOP_HEIGHT_AUTO = -1
+        /** [companion]: the theme's own. */
+        const val COMPANION_OWN = "own"
+    }
 }
 
 /** State logic of the one-time Home hint (06 §1.5): once the feature has been on, by whatever route, the hint never returns. */
@@ -380,6 +398,9 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         devicePlace = str(K_DEVICE_PLACE, null)?.split(';')?.let { p -> (p.getOrNull(0)?.toDoubleOrNull() ?: return@let null) to (p.getOrNull(1)?.toDoubleOrNull() ?: return@let null) },
         iconPlate = str(K_PLATE, "") ?: "", plateShape = str(K_PLATE_SHAPE, "") ?: "", noteColor = str(K_NOTE_COLOR, "") ?: "",
         notesRandom = bool(K_NOTES_RANDOM, false), noteSeed = int(K_NOTE_SEED, 0),
+        parallaxThemes = (str(K_PARALLAX, "") ?: "").split(',').filter { it.isNotEmpty() }.toSet(),
+        springyEnds = bool(K_SPRINGY, true), parallaxTilt = bool(K_TILT, false), tiltFull = bool(K_TILT_FULL, false),
+        companion = str(K_COMPANION, "") ?: "", companionAnimate = bool(K_COMPANION_ANIMATE, true), companionFollow = bool(K_COMPANION_FOLLOW, true),
     )
 
     /** The size step, read straight from the prefs file: Home needs it to build its rows before the settings flow has delivered. */
@@ -446,6 +467,13 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
             .putString(K_NOTE_COLOR, n.noteColor)
             .putBoolean(K_NOTES_RANDOM, n.notesRandom)
             .putInt(K_NOTE_SEED, n.noteSeed)
+            .putString(K_PARALLAX, n.parallaxThemes.sorted().joinToString(","))
+            .putBoolean(K_SPRINGY, n.springyEnds)
+            .putBoolean(K_TILT, n.parallaxTilt)
+            .putBoolean(K_TILT_FULL, n.tiltFull)
+            .putString(K_COMPANION, n.companion)
+            .putBoolean(K_COMPANION_ANIMATE, n.companionAnimate)
+            .putBoolean(K_COMPANION_FOLLOW, n.companionFollow)
             .apply()
     }
 
@@ -534,5 +562,12 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         const val K_NOTE_COLOR = "note_color"
         const val K_NOTES_RANDOM = "notes_random"
         const val K_NOTE_SEED = "note_seed"
+        const val K_PARALLAX = "parallax_scroll_themes"
+        const val K_SPRINGY = "springy_list_ends"
+        const val K_TILT = "parallax_tilt"
+        const val K_TILT_FULL = "parallax_tilt_full"
+        const val K_COMPANION = "strip_companion"
+        const val K_COMPANION_ANIMATE = "strip_companion_animate"
+        const val K_COMPANION_FOLLOW = "strip_companion_follow"
     }
 }

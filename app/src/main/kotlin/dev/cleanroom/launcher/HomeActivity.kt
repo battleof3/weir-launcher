@@ -264,6 +264,15 @@ class HomeActivity : ComponentActivity(), SearchHost {
         layoutFavs(animate = true)
         topChangeHandled = false
     }
+    /** Tasks 017, 018: whether Home or the app list is in front, for what moves by itself. */
+    private val homeFront by lazy { dev.cleanroom.launcher.ui.HomeFront(this) }
+    private var resumedNow = false
+    /** Runs before every draw and when the focus or the activity's state changes: whatever opens over Home draws a frame. */
+    private fun updateFront() {
+        if (!homeFront.used) return
+        homeFront.front = resumedNow && hasWindowFocus() && ready && revealed && mode != Mode.SEARCH && !reorderShown && !notifPanel.isOpen && !agendaSheet.isOpen &&
+            !dot.overlayOpen && !choosingIcon && sheet?.isShowing != true && !HomeDialogs.anyShowing
+    }
     private lateinit var searchCtl: SearchController
     private var permCallback: ((Boolean) -> Unit)? = null
     private val permRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { permCallback?.invoke(it) }
@@ -514,7 +523,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         root.addView(homeLayer, FrameLayout.LayoutParams(-1, -1))
         media = dev.cleanroom.launcher.media.HomeMedia(this, mediaSlot, ::setMediaReserve) { awayFromHome = true }
         // The veil follows the favourites' real extent (rows added, previews growing, hint): checked before every draw, redrawn only when it moved.
-        homeLayer.viewTreeObserver.addOnPreDrawListener { updateScrim(); placeMediaSlot(); updateStatusBar(); true }
+        homeLayer.viewTreeObserver.addOnPreDrawListener { updateScrim(); placeMediaSlot(); updateStatusBar(); updateFront(); true }
         favs.viewTreeObserver.addOnGlobalLayoutListener { syncStack() }
         topScrim = View(this).apply {
             background = topFade(ThemeManager.current)
@@ -1755,6 +1764,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         super.onStart()
         lookFade.register()
         startedNow = true; startedLifecycle = true
+        homeFront.started = true
         if (pendingHome) { holdUntil = android.os.SystemClock.uptimeMillis() + HOME_BACK_DELAY_MS + 250; root.removeCallbacks(flushPending); root.postDelayed(flushPending, HOME_BACK_DELAY_MS + 260) }
         registerReceiver(screenReceiver, IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT) },
             Context.RECEIVER_NOT_EXPORTED)
@@ -1825,6 +1835,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         super.onStop()
         lookFade.unregister()
         startedNow = false; startedLifecycle = false
+        homeFront.started = false
         topArea.stop()
         topArea.cancelWeatherAnim()
         media.onStop()
@@ -1856,6 +1867,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        if (::homeLayer.isInitialized) updateFront()
         if (::homeLayer.isInitialized) updateStatusBar() // a sheet or card in a window of its own came or went (QA r24 p2, 012 T16)
         if (hasFocus) {
             settle(); applyPreviews()
@@ -2107,8 +2119,16 @@ class HomeActivity : ComponentActivity(), SearchHost {
     /** Task 010 D5: Home is in front: the weekly check for icon pack updates (its conditions are in the installer). */
     private val packCheck = Runnable { if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) app.packInstaller?.onHomeResumed() }
 
+    override fun onPause() {
+        super.onPause()
+        resumedNow = false
+        updateFront()
+    }
+
     override fun onResume() {
         super.onResume()
+        resumedNow = true
+        updateFront()
         topArea.refreshClock() // 12/24-hour or locale may have changed while away
         settle()
         verifyAccess()
