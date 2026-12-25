@@ -217,6 +217,7 @@ internal class Trails(context: Context) : View(context) {
             into[n++] = s.x[b] - dy / d * wb; into[n++] = s.y[b] + dx / d * wb
             counts[g] = n
         }
+        line.strokeCap = Paint.Cap.BUTT
         for (g in groups.indices) {
             if (counts[g] == 0) continue
             val left = (g / WEIGHTS + 1f) / SHADES
@@ -224,6 +225,7 @@ internal class Trails(context: Context) : View(context) {
             line.strokeWidth = 2f * dp * (0.85f + 0.25f * ((g % WEIGHTS) * 2f / (WEIGHTS - 1) - 1f)) * (0.4f + 0.6f * left)
             c.drawLines(groups[g], 0, counts[g], line)
         }
+        line.strokeCap = Paint.Cap.ROUND
     }
 
     private fun waver(i: Int) = 1.5f * dp * sin(i * 0.9f) * sin(i * 0.37f + 1f)
