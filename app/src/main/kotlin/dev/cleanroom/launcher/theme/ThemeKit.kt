@@ -221,7 +221,9 @@ object ThemeKit {
         // Themes without shadows (Night, Pure black, Paper) take the platform dialog's own shadow away too.
         if (t.effects.elevationDp == 0f) w.setElevation(0f)
         SurfaceKit.bars(w, t)
-        w.setDimAmount(((t.colors.scrimSheet ushr 24) and 0xFF) / 255f)
+        val host = base as? Activity
+        if (!t.dark && host != null) DialogScrim.show(d, host, t.colors.scrimSheet)
+        else { DialogScrim.drop(d); w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND); w.setDimAmount(((t.colors.scrimSheet ushr 24) and 0xFF) / 255f) }
         recolour(w.decorView, t)
         for (which in intArrayOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL)) {
             d.getButton(which)?.let { b -> b.setTextColor(t.colors.accent); b.typeface = typeface(c, t.type.medium); b.background = ripple(t.colors.ripple, dp(c, t.shapes.buttonDp)) }
@@ -264,6 +266,7 @@ object ThemeKit {
     /** Opaque screens (settings, picker): window background and bar icon colours for the theme's light or dark variant. */
     fun applyWindow(a: Activity, t: Theme) {
         a.window.setBackgroundDrawable(ColorDrawable(t.colors.background))
+        if (Build.VERSION.SDK_INT >= 29) a.window.isNavigationBarContrastEnforced = false // the page's own color goes on under the bar (QA r25 p3)
         val ctl = WindowCompat.getInsetsController(a.window, a.window.decorView)
         ctl.isAppearanceLightStatusBars = !t.dark
         ctl.isAppearanceLightNavigationBars = !t.dark

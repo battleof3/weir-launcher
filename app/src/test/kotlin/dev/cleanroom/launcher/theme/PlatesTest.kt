@@ -29,6 +29,36 @@ class PlatesTest {
         }
     }
 
+    /**
+     * Answer 016 §3: lines with a hue of their own and nothing filled behind them, over an uncovered wallpaper: 3:1 against each of the
+     * theme's own grounds, or the best tone there is (listed in DECISIONS), and the hue stays.
+     */
+    @Test fun coloredLinesReadWithoutAPlate() {
+        val short = java.util.TreeMap<String, String>(); var n = 0
+        // The system palette's first accent (system_accent1_800, _100, _200) of a red, a blue and a gray wallpaper, and 015 F's line.
+        val lines = listOf("red" to 0xFFC62828, "blue" to 0xFF1E4FC2, "gray" to 0xFF1B6EF3).flatMap { (w, c) -> // the platform takes its blue for a gray one
+            listOf(20.0, 90.0, 80.0).map { "$w $it" to Tones.tone(Tones.hct(c.toInt())[0], 36.0, it) } } + ("the colored line" to 0xFF6FA0E0.toInt())
+        for ((name, t) in looks()) {
+            val grounds = Plates.lineGrounds(t)
+            if (t.look.cover != null) { assertTrue(name, grounds.isEmpty()); continue }
+            for (g in listOf(t.colors.background, t.colors.sheetSolid, t.colors.surface)) assertTrue(name, (g or (0xFF shl 24)) in grounds)
+            for (k in listOf("none", "outline")) assertEquals("$name $k", grounds, Plates.of(t, k, "", "", false, 0).colored)
+            for (k in listOf("disc", "frosted", "note")) assertTrue("$name $k", Plates.of(t, k, "", "", false, 0).colored.isEmpty())
+            for ((l, c) in lines) {
+                val r = Legibility.fitLines("test", c, grounds); n++
+                val what = "$name, $l: ${Integer.toHexString(c)} -> ${Integer.toHexString(r)}"
+                if (Legibility.passes(c, grounds, 3.0)) assertEquals(what, c, r)
+                val a = Tones.hct(c); val b = Tones.hct(r)
+                if (a[1] > 10 && b[1] > 10) assertTrue("$what hue", kotlin.math.abs(a[0] - b[0]).let { minOf(it, 360 - it) } <= 5.0)
+                val worst = grounds.minOf { Contrast.ratio(r, it) }
+                if (worst < 3.0) short["$name, $l"] = "%.2f on %s".format(worst, grounds.joinToString { Integer.toHexString(it) })
+            }
+        }
+        assertTrue("$n pairs", n > 300)
+        println("short of 3:1: $short")
+        assertEquals("cases to record in DECISIONS", emptySet<String>(), short.keys.map { it.substringBefore('/') }.toSet())
+    }
+
     /** C2: the layer under a see-through plate is the lowest that lets the theme's own icon color pass. */
     @Test fun theLayersUnderAreTheLowest() {
         val bad = ArrayList<String>()

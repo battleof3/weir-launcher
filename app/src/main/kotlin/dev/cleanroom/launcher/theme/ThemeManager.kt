@@ -224,12 +224,30 @@ class ThemeManager(private val app: Application, scope: CoroutineScope, private 
         } catch (_: Exception) { /* without colors every theme has its fallback */ }
     }
 
-    /** Asks the platform once, off the main thread; at a process start only after Home's first frame, and then ahead of the start's other work. */
+    /** Asks the platform once, off the main thread; at a process start the answer is used right after Home's first frame, ahead of the start's other work. */
     private fun check() {
-        val wait = if (firstCheck) FIRST_CHECK_MS else 0L
+        val first = firstCheck
         firstCheck = false
-        main.postDelayed({ Thread({ val c = read(); main.postAtFrontOfQueue { if (listening) { dev.cleanroom.launcher.Perf.once("wallpaperChecked"); report(c, true) } } }, "wallpaper-colors").start() }, wait)
+        val st = s; val sh = st?.let { shown(it) }
+        Thread({
+            val c = read()
+            // The new look is worked out here, so that the main thread, busy at a start, only has to put it on (QA r25 p2, 014 T18).
+            if (c != _colors.value && st != null && sh != null) try {
+                val place = WallpaperAccent.place(st.accentId)
+                val accent = if (sh.spec.accentRule != AccentRule.FOLLOWS) null else if (place >= 0) WallpaperAccent.color(c, sh.dark, place) else accentFor(st.accentId, sh.dark)
+                val t = sh.spec.resolve(sh.dark, if (sh.spec.usesWallpaper) c else null, accent)
+                Plates.of(t, st.iconPlate, st.plateShape, st.noteColor, st.notesRandom, st.noteSeed)
+            } catch (_: Exception) { }
+            val use = Runnable { if (listening) { dev.cleanroom.launcher.Perf.once("wallpaperChecked"); report(c, true) } }
+            main.postAtFrontOfQueue { if (first && !homeSeen) { afterHome = use; main.postDelayed(::homeDrawn, FIRST_CHECK_MS) } else use.run() }
+        }, "wallpaper-colors").start()
     }
+
+    /** At a process start: the first look at the wallpaper is answered early, but waits here until Home has been drawn with the kept colors. */
+    private var afterHome: Runnable? = null
+    private var homeSeen = false
+    /** Home's content has been on the screen for a frame. */
+    fun homeDrawn() { homeSeen = true; afterHome?.let { afterHome = null; it.run() } }
 
     /** Made when first needed: Android 8.0 doesn't have this interface. */
     private val listener by lazy(LazyThreadSafetyMode.NONE) {
@@ -282,8 +300,8 @@ class ThemeManager(private val app: Application, scope: CoroutineScope, private 
     }
 
     companion object {
-        /** At a process start the wallpaper is looked at this long after Home's start: its first frame has the kept colors. */
-        private const val FIRST_CHECK_MS = 350L
+        /** The longest a changed wallpaper's color waits for Home's first frame (none comes while settings are in front). */
+        private const val FIRST_CHECK_MS = 700L
 
         /** The current theme for code that draws or builds views. Default until the settings have been read. */
         @Volatile var current: Theme = Themes.defaultResolved

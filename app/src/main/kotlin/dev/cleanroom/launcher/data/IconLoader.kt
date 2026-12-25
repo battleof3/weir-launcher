@@ -293,6 +293,9 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
         }
     }
 
+    /** The last attempt failed and none is under way. Main thread. */
+    fun failedNow(e: AppEntry) = e.key.id in failed
+
     /** Forget failures so that rows still showing a placeholder try again on their next draw. */
     fun retryFailed() { failed.clear(); retries = 0 }
 

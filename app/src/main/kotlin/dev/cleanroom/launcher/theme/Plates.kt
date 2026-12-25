@@ -99,6 +99,11 @@ data class IconPlate(
     val fringe2: Int = 0,
     /** 016 C2: the fill goes by the app's category: [forCategory] gives the plate to draw. [fillA] and [fillB] are gray's. */
     val byCategory: Boolean = false,
+    /**
+     * Answer 016: with nothing filled behind the lines and the wallpaper uncovered, what lines with a hue of their own are checked
+     * against ([Plates.lineGrounds]); empty: [grounds] says it. White, black and gray lines don't look at it.
+     */
+    val colored: List<Int> = emptyList(),
 ) {
     /** The plate of an app that declares [category] to the platform. */
     fun forCategory(category: Int): IconPlate = if (!byCategory) this else {
@@ -108,9 +113,9 @@ data class IconPlate(
 
     /** What the drawn icons depend on: a note is drawn under them later, so only its lines count. */
     val artKey: String = when (kind) {
-        PlateKind.NONE -> "L" + hex(line) + (if (light) "l" else "d") + grounds.joinToString("") { hex(it) }
+        PlateKind.NONE -> "L" + hex(line) + (if (light) "l" else "d") + grounds.joinToString("") { hex(it) } + coloredKey()
         PlateKind.NOTE -> "N" + hex(line) + (if (light) "l" else "d") + (if (shape == PlateShape.HEXAGON) "h" else "") + grounds.joinToString("") { hex(it) }
-        else -> kind.id + "." + shape.id + (if (byCategory) ".cat" else "") + (if (fringe1 != 0) "," + hex(fringe1) + "," + hex(fringe2) else "") + listOf(line, fillA, fillB, edge, under).joinToString("") { "," + hex(it) } + grounds.joinToString("") { hex(it) }
+        else -> kind.id + "." + shape.id + (if (byCategory) ".cat" else "") + (if (fringe1 != 0) "," + hex(fringe1) + "," + hex(fringe2) else "") + listOf(line, fillA, fillB, edge, under).joinToString("") { "," + hex(it) } + grounds.joinToString("") { hex(it) } + coloredKey()
     }
     /** What is added when they are put on screen. "" without a plate. */
     val layerKey: String = when (kind) {
@@ -119,6 +124,7 @@ data class IconPlate(
         else -> "|plate"
     }
     private fun hex(c: Int) = Integer.toHexString(c)
+    private fun coloredKey() = if (colored.isEmpty()) "" else colored.joinToString("", ";h") { hex(it) }
 }
 
 /** Task 015 D: how the notes look: [colors] in the pattern's order (one for Paper and Yellow), [plain] for the fold, [seed] for Random. */
@@ -194,6 +200,13 @@ object Plates {
     /** [fill] with [under] of black below it, over each of [below]. */
     fun ground(fill: Int, under: Int, below: List<Int>): List<Int> = below.map { Contrast.over(fill, Contrast.over(Contrast.withAlpha(0, under), it)) }.distinct()
 
+    /**
+     * Answer 016 §1: the grounds of lines with a hue of their own where nothing but the page or a row's panel is behind them: the theme's
+     * screen, sheet and raised surface, opaque, and in Skeuomorphic its leather. Empty where the theme covers the wallpaper.
+     */
+    fun lineGrounds(t: Theme): List<Int> = if (t.look.cover != null) emptyList() else
+        (listOf(t.colors.background, t.colors.sheetSolid, t.colors.surface).map { it or (0xFF shl 24) } + t.look.materials?.leather?.grounds().orEmpty()).distinct()
+
     /** The plate with the theme's icon color on nothing: with None, and for the dot button (A2). */
     fun none(t: Theme): IconPlate {
         val grounds = listOfNotNull(t.look.cover)
@@ -205,7 +218,7 @@ object Plates {
     /** The plate for a theme and the settings' values: [plate] and [shape] as stored ("" = the theme's own). */
     fun of(t: Theme, plate: String, shape: String, noteColor: String, random: Boolean, seed: Int): IconPlate {
         val kind = kind(t, plate)
-        if (kind == PlateKind.NONE) return none(t)
+        if (kind == PlateKind.NONE) return none(t).copy(colored = lineGrounds(t))
         val chosen = PlateShape.fromId(shape)
         // A sticky note keeps its sharp corners as a square (B2).
         val s = if (chosen == null || (kind == PlateKind.NOTE && chosen == PlateShape.SQUARE)) kind.shape else chosen
@@ -217,7 +230,7 @@ object Plates {
                 val l = line("icon lines on the disc", p.discLine ?: icon, g)
                 IconPlate(kind, s, l, lighter(l, g), g, p.discFill, p.discFill, p.discEdge, 1f, p.discUnder)
             }
-            PlateKind.OUTLINE -> none(t).copy(kind = kind, shape = s, edge = p.outline, edgeUnits = 1.5f)
+            PlateKind.OUTLINE -> none(t).copy(kind = kind, shape = s, edge = p.outline, edgeUnits = 1.5f, colored = lineGrounds(t))
             PlateKind.FROSTED -> {
                 val b = below(t)
                 val g = (ground(p.frostA, p.frostUnder, b) + ground(p.frostB, p.frostUnder, b)).distinct()

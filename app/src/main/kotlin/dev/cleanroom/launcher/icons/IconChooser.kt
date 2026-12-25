@@ -75,9 +75,13 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
     private val iconPx = sdpi(ICON_DP)
     private val bitmaps = object : LruCache<String, Bitmap>(CACHE_BYTES) { override fun sizeOf(k: String, v: Bitmap) = v.allocationByteCount }
     /** Draws the newest request first: that is what is on screen. Its threads end when nothing is asked for. */
-    private val drawer = ThreadPoolExecutor(2, 2, 2, TimeUnit.SECONDS, object : LinkedBlockingDeque<Runnable>() {
+    private val drawer: ThreadPoolExecutor = ThreadPoolExecutor(2, 2, 2, TimeUnit.SECONDS, object : LinkedBlockingDeque<Runnable>() {
         override fun offer(e: Runnable) = super.offerFirst(e)
     }) { Thread(it, "icon-previews").apply { priority = Thread.NORM_PRIORITY - 1 } }.apply { allowCoreThreadTimeOut(true) }
+
+    /** QA r25 p3: once the icons on screen are drawn, those of the next part below are too, so a scroll doesn't begin with empty cells. */
+    private var ahead = 0
+    private val lookAhead = Runnable { if (ahead == 0 && pack != null) { ahead = grid.height * 3 / 4; grid.requestLayout() } }
 
     // ---- views
     private val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -131,13 +135,16 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
         grid.itemAnimator = null
         grid.setHasFixedSize(true)
         grid.adapter = cells
-        grid.layoutManager = GridLayoutManager(context, 5).apply {
+        grid.layoutManager = object : GridLayoutManager(context, 5) {
+            override fun calculateExtraLayoutSpace(state: RecyclerView.State, extra: IntArray) { extra[0] = 0; extra[1] = ahead }
+        }.apply {
             spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
                 override fun getSpanSize(p: Int) = if (cells.isHeading(p)) spanCount else 1
             }.apply { isSpanIndexCacheEnabled = true }
         }
         grid.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrollStateChanged(rv: RecyclerView, s: Int) { if (s == RecyclerView.SCROLL_STATE_DRAGGING) hideKeyboard() }
+            override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) { if (dy != 0) lookAhead.run() }
         })
         pages.addView(first, LayoutParams(-1, -1)); pages.addView(grid, LayoutParams(-1, -1))
         empty.apply { textSize = 15f * UiScale.factor; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dpi(32f), dpi(32f), dpi(32f), 0); accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
@@ -383,6 +390,7 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
             if (q.isBlank()) for (s in c.sections) { s.title?.let { list.add(Heading(it)) }; list.addAll(s.icons) } else list.addAll(c.search(q))
         }
         cells.set(list)
+        ahead = 0; grid.removeCallbacks(lookAhead); grid.postDelayed(lookAhead, 500)
         if (!keep) grid.scrollToPosition(0)
         // Nothing is said while the pack is still being read.
         empty.visibility = if (list.isEmpty() && packRead) View.VISIBLE else View.GONE

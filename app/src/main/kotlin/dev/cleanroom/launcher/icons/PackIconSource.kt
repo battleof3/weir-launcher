@@ -117,8 +117,8 @@ data class IconStyle(
     companion object {
         /** Marks the keys of icons drawn for a sticky note: smaller, and without the work badge, which is drawn upright on top. */
         const val NOTE = "|note"
-        private val SYSTEM_PLATE: IconPlate = Plates.none(Themes.defaultResolved)
-        val SYSTEM = IconStyle(null)
+        private val SYSTEM_PLATE: IconPlate = Plates.of(Themes.defaultResolved, PlateKind.NONE.id, "", "", false, 0)
+        val SYSTEM = IconStyle(null, barePlate = Plates.none(Themes.defaultResolved))
     }
 }
 
@@ -273,7 +273,7 @@ class PackIconSource(private val context: Context, private val components: () ->
         var art = layer(d, size, scale)
         if (s.match) return compose(art, plate.line, s, size)
         val suits = Families.suits(src.tone, plate.light)
-        if (suits && plate.grounds.isEmpty()) return compose(art, null, s, size)
+        if (suits && plate.grounds.isEmpty() && plate.colored.isEmpty()) return compose(art, null, s, size)
         var lines = LineArt.color(art)
         if (!LineArt.hued(lines) && !suits) {
             val sib = s.sibling(src)
@@ -293,7 +293,7 @@ class PackIconSource(private val context: Context, private val components: () ->
     private fun lineColor(name: String, lines: Int, right: Boolean, plate: IconPlate): Int? {
         val g = plate.grounds
         if (LineArt.hued(lines)) {
-            if (g.isEmpty()) return null
+            if (g.isEmpty()) return if (plate.colored.isEmpty()) null else Legibility.fitLines(name, lines, plate.colored).takeIf { it != lines } // answer 016
             return Legibility.fit(name, lines, g, Legibility.MARK).takeIf { it != lines }
         }
         if (!right || (g.isNotEmpty() && !Legibility.passes(lines, g, Legibility.MARK))) return plate.line
@@ -312,7 +312,7 @@ class PackIconSource(private val context: Context, private val components: () ->
             val grounds = d.background?.let { LineArt.grounds(layer(it, size, 1.5f)) } ?: emptyList()
             val lines = LineArt.color(art)
             if (!single) { Legibility.note(name, lines, lines, grounds, Legibility.MARK, "several colors, drawn as its pack draws it"); return null }
-            val c = (if (s.match && src.singleColor) plate.line else if (grounds.isEmpty()) lines else Legibility.fit(name, lines, grounds, Legibility.MARK))
+            val c = (if (s.match && src.singleColor) plate.line else if (grounds.isEmpty()) (if (LineArt.hued(lines) && plate.colored.isNotEmpty()) Legibility.fitLines(name, lines, plate.colored) else lines) else Legibility.fit(name, lines, grounds, Legibility.MARK))
             if (c == lines) return null // as the pack draws it, in the device's shape
             val moved = fg.constantState?.newDrawable()?.mutate() ?: fg.mutate()
             moved.colorFilter = PorterDuffColorFilter(c, PorterDuff.Mode.SRC_IN)

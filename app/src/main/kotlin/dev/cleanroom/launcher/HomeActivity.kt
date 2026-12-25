@@ -335,7 +335,19 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             // Task 012 H: the bars' room is the same whether the status bar is hidden or shown, so nothing moves with it.
-            bars = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val next = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            // QA r25 p1 V1: when the system changes its dark mode it builds its navigation bar anew, and for a moment reports a lower
+            // one: Home must not move down and up again. A lower bar is believed once it stays.
+            root.removeCallbacks(lowerBar)
+            if (next.bottom < bars.bottom && startedLifecycle && revealedOnce && !barLower) {
+                root.postDelayed(lowerBar, LOWER_BAR_MS)
+                bars = Insets.of(next.left, next.top, next.right, bars.bottom)
+                imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+                applyInsets()
+                return@setOnApplyWindowInsetsListener WindowInsetsCompat.CONSUMED
+            }
+            barLower = false
+            bars = next
             navButtons = bars.bottom > 0 && insets.getInsets(WindowInsetsCompat.Type.tappableElement()).bottom >= bars.bottom
             imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
             applyInsets()
@@ -360,7 +372,10 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // The system UI's heads-up dimensions are read off the main thread; the layout uses the fallbacks (the same values on the emulator image) until then.
         root.postDelayed({ dev.cleanroom.launcher.ui.HeadsUp.preload(this) { runOnUiThread { if (!isDestroyed) layoutFavs() } } }, 1500)
         // One build-up step: favourites and strip appear together; after the grace time whatever is ready is shown.
-        root.postDelayed({ revealed = true; updateScrubberVisibility() }, REVEAL_GRACE_MS)
+        // Icons still being drawn (the first start after an update or a change of look) are waited for a little longer, so that no row
+        // appears with a blank disc (QA r25 p3 F1).
+        root.postDelayed({ graceOver = true; updateScrubberVisibility() }, REVEAL_GRACE_MS)
+        root.postDelayed({ revealed = true; updateScrubberVisibility() }, ICON_GRACE_MS)
         lifecycleScope.launch { app.dot.state.filterNotNull().collect { dot.onAssignments(it) } }
         lifecycleScope.launch { app.dot.icon.collect { dot.onIcon(it) } }
         app.onDotPackageTouched = { dot.onPackageTouched(it) }
@@ -734,7 +749,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // Home's content is fully hidden under search and reorder. The strip needs its letters (cached from an earlier run, or the
         // loaded list); on a fresh install Home does not wait for them (see [freshFade]).
         val stripKnown = entriesLoaded || cachedStrip != null
-        revealed = revealed || (ready && favIconsReady() && (!settings.notificationsOn || snapshotSeen))
+        revealed = revealed || (ready && (favIconsReady() || (graceOver && favIconsSettled())) && (graceOver || !settings.notificationsOn || snapshotSeen))
         val showStrip = ready && revealed && stripKnown && mode != Mode.SEARCH && !reorderShown
         val stripWas = scrubber.visibility == View.VISIBLE
         scrubber.visibility = if (showStrip) View.VISIBLE else View.GONE
@@ -848,7 +863,11 @@ class HomeActivity : ComponentActivity(), SearchHost {
             override fun onPreDraw(): Boolean { Perf.once("revealPreDraw"); root.viewTreeObserver.removeOnPreDrawListener(this); return true }
         })
         root.viewTreeObserver.addOnDrawListener(object : android.view.ViewTreeObserver.OnDrawListener {
-            override fun onDraw() { Perf.once("revealDraw") }
+            private var told = false
+            override fun onDraw() {
+                Perf.once("revealDraw")
+                if (!told) { told = true; android.os.Handler(mainLooper).postAtFrontOfQueue { app.themes.homeDrawn() } } // 014 T18
+            }
         })
         revealing = true
         previewAnimOk = true // a preview arriving after this point grows its row smoothly
@@ -1018,6 +1037,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     /** Home is revealed with the favourites' real icons (persisted from the last run); the grace time covers a failure. */
     private fun favIconsReady() = visibleFavs.all { app.icons.cached(it) != null }
+    private var graceOver = false
+    /** Nothing more to wait for: every icon is there or could not be drawn. */
+    private fun favIconsSettled() = visibleFavs.all { app.icons.cached(it) != null || app.icons.failedNow(it) }
 
     private fun refreshFavourites(animate: Boolean = false) {
         val byKey = (if (entriesLoaded) entries else quick ?: emptyList()).associateBy { it.key }
@@ -1145,6 +1167,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
         homeScrim.navHeight = if (navButtons && ThemeManager.current.look.veilOnDark < 0 && ThemeManager.current.look.cover == null) bars.bottom else 0
         homeScrim.contentBottom = if (ThemeManager.current.look.veilOnDark < 0) content.coerceAtMost(limit) else root.height
     }
+
+    private var barLower = false
+    private val lowerBar = Runnable { barLower = true; ViewCompat.requestApplyInsets(root) }
 
     /** The navigation bar has buttons (3-button navigation). */
     private var navButtons = false
@@ -1340,6 +1365,11 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val rowsTop = favs.top + favs.translationY + (first?.top ?: favs.paddingTop) // first row scrolled away: the list's top
         val y = if (favAdapter.itemCount == 0) mediaUpper.toFloat() else max(mediaUpper.toFloat(), rowsTop - mediaGap - mediaSlotH)
         if (mediaSlot.translationY != y) mediaSlot.translationY = y
+        // QA r25 p1 V2: while the rows make room for the card (or take it back) it is only drawn above them, never over one.
+        val rows = if (favAdapter.itemCount == 0) Float.MAX_VALUE else favs.top + favs.translationY + max(first?.top ?: 0, favs.paddingTop)
+        val over = mediaSlot.top + y + mediaSlotH - rows
+        val clip = if (over > 0.5f) Rect(-dpi(32f), -dpi(32f), mediaSlot.width + dpi(32f), (mediaSlotH - over).toInt().coerceAtLeast(-dpi(32f))) else null
+        if (mediaSlot.clipBounds != clip) mediaSlot.clipBounds = clip
     }
 
     // ------------------------------------------------------------------ strip <-> list
@@ -2197,6 +2227,10 @@ class HomeActivity : ComponentActivity(), SearchHost {
         const val STATE_SEARCH = "search_query"
         const val SUGGESTED_FAVOURITES = 9
         const val REVEAL_GRACE_MS = 600L
+        /** The longest wait for favorites' icons that are being drawn anew. */
+        const val ICON_GRACE_MS = 2500L
+        /** A lower navigation bar counts once it has stayed this long. */
+        const val LOWER_BAR_MS = 500L
         /** Answer 007 §3: the brief fade-in of the strip (and the hint) when the app list becomes known after a fresh install. */
         const val STRIP_FADE_MS = 220L
         /** Answer 007 §1: the low placement's bottom edge as a fraction of the full screen height. */

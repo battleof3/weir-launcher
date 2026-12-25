@@ -64,6 +64,18 @@ object Legibility {
         return r
     }
 
+    /**
+     * Answer 016 §1: [fitOrNull], or the tone of the same hue whose lowest contrast is the highest when none reaches the target.
+     * Recorded once for every ground.
+     */
+    fun fitLines(name: String, color: Int, grounds: List<Int>, target: Double = MARK): Int {
+        val c = color or (0xFF shl 24)
+        val r = fitOrNull(c, grounds, target)
+            ?: ColorMemo.get(grounds.joinToString(",", "best:" + hex(c) + "@") { hex(it) }) { Tones.best(c, grounds) }
+        for (g in grounds) note(name, c, r, listOf(g), target)
+        return r
+    }
+
     /** [surface] (see-through or opaque) as it looks over each of [below]. */
     fun over(surface: Int, below: List<Int>): List<Int> = below.map { Contrast.over(surface, it) }.distinct()
 
@@ -116,6 +128,12 @@ internal object Tones {
         var f = d - 0.9
         while (f < d - 0.05 && !passes(at(f))) f += 0.1
         return at(f)
+    }
+
+    /** [c] at the tone whose lowest contrast against [grounds] is the highest. */
+    fun best(c: Int, grounds: List<Int>): Int {
+        val from = Hct.fromInt(c)
+        return (0..200).map { tone(from.hue, from.chroma, it / 2.0) }.maxByOrNull { x -> grounds.minOf { Contrast.ratio(x, it) } }!!
     }
 
     private fun gap(a: Double, b: Double): Double = kotlin.math.abs(a - b).let { if (it > 180) 360 - it else it }
