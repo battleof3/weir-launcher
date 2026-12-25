@@ -310,7 +310,8 @@ class AnalogClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(
         th = t
         face.applyTheme(t)
         homeText(weekday, t, if (t.look.dateWeekdayBold) t.type.bold else t.type.medium); weekday.letterSpacing = 0.12f
-        homeText(day, t, if (t.type.digits != null) t.type.medium else t.type.clock, shadowDp = 8f) // a date, not the clock's digits (016 B5); day.letterSpacing = t.look.clockTracking
+        // The day is a date, not the clock's digits (016 B5).
+        homeText(day, t, if (t.type.digits != null) t.type.medium else t.type.clock, shadowDp = 8f); day.letterSpacing = t.look.clockTracking
         homeText(month, t, t.type.medium); month.letterSpacing = t.look.dateTracking
         alarm.applyTheme(t); battery.applyTheme(t); weatherBadge?.applyTheme(t)
         lastKey = ""
