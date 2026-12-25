@@ -279,7 +279,8 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
                 restyleListeners.forEach { it() }
                 done()
                 // Old icons nobody asked for are let go after a while; a row drawn later asks for its icon as usual.
-                mainHandler.postDelayed({ if (seq == restyleSeq) stale.clear() }, STALE_MS)
+                // The list's icons are then drawn ahead in the new style, as at the start.
+                mainHandler.postDelayed({ if (seq == restyleSeq) { stale.clear(); prefetch(ahead) } }, STALE_MS)
             }
         }, "launcher-restyle").apply { priority = Thread.NORM_PRIORITY }.start()
     }
@@ -319,12 +320,15 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
 
     /** Warms the cache in the background, in the order given, as far as the cache has room (the rows ask for their own first). */
     fun prefetch(list: List<AppEntry>) {
+        ahead = list
         var room = (cache.maxSize() - cache.size()) / (sizePx * sizePx * 4).coerceAtLeast(1)
         for (e in list) {
             if (room <= 0) break
             if (cached(e) == null) { enqueue(e, urgent = false); room-- }
         }
     }
+
+    private var ahead: List<AppEntry> = emptyList()
 
     /** The last attempt failed and none is under way. Main thread. */
     fun failedNow(e: AppEntry) = e.key.id in failed

@@ -19,7 +19,6 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.content.res.Resources
-import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings as SysSettings
@@ -484,9 +483,7 @@ class TopArea(context: Context) : FrameLayout(context) {
     private val clockReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) { refreshClock() }
     }
-    private val formatObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
-        override fun onChange(selfChange: Boolean) { refreshClock() }
-    }
+    private val formatWatch = SettingWatch(SysSettings.System.getUriFor(SysSettings.System.TIME_12_24)) { refreshClock() }
     private var clockLive = false
     private fun updateClockLive() {
         val want = listening && content.hasClock
@@ -496,12 +493,12 @@ class TopArea(context: Context) : FrameLayout(context) {
                 addAction(Intent.ACTION_TIME_TICK); addAction(Intent.ACTION_TIME_CHANGED)
                 addAction(Intent.ACTION_TIMEZONE_CHANGED); addAction(Intent.ACTION_LOCALE_CHANGED)
             }, Context.RECEIVER_NOT_EXPORTED)
-            context.contentResolver.registerContentObserver(SysSettings.System.getUriFor(SysSettings.System.TIME_12_24), false, formatObserver)
+            formatWatch.start(context.contentResolver)
             refreshClock()
         } else if (!want && clockLive) {
             clockLive = false
             try { context.unregisterReceiver(clockReceiver) } catch (e: Exception) { }
-            context.contentResolver.unregisterContentObserver(formatObserver)
+            formatWatch.stop(context.contentResolver)
             tickHandler.removeCallbacks(tick)
         }
     }

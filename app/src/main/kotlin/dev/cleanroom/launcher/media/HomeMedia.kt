@@ -73,16 +73,14 @@ class HomeMedia(
      * sessions again. The list of allowed notification listeners is watched while Home is started, so both directions
      * take effect without a resume.
      */
-    private val accessObserver = object : android.database.ContentObserver(handler) {
-        override fun onChange(selfChange: Boolean) { recheck() }
-    }
+    private val accessWatch = dev.cleanroom.launcher.ui.SettingWatch(android.provider.Settings.Secure.getUriFor(ENABLED_LISTENERS)) { recheck() }
     private var observing = false
     private fun observeAccess(on: Boolean) {
         if (on == observing) return
         observing = on
         try {
-            if (on) context.contentResolver.registerContentObserver(android.provider.Settings.Secure.getUriFor(ENABLED_LISTENERS), false, accessObserver)
-            else context.contentResolver.unregisterContentObserver(accessObserver)
+            if (on) accessWatch.start(context.contentResolver)
+            else accessWatch.stop(context.contentResolver)
         } catch (_: Exception) { }
     }
 

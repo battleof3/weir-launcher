@@ -1206,8 +1206,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         for (rv in listOf(favs, listRv, searchPanel.results)) for (i in 0 until rv.childCount) rv.getChildAt(i).invalidate()
         app.icons.onChanged = { for (i in 0 until favs.childCount) favs.getChildAt(i).invalidate() }
         app.icons.onRetry = { for (rv in listOf(favs, listRv, searchPanel.results, reorderPanel.list)) for (i in 0 until rv.childCount) rv.getChildAt(i).invalidate() }
-        app.icons.prefetch(visibleFavs)
-        app.icons.prefetch(model.rows.mapNotNull { (it as? AppRow)?.entry })
+        app.icons.prefetch(visibleFavs + model.rows.mapNotNull { (it as? AppRow)?.entry })
     }
 
     /** Home is revealed with the favourites' real icons (persisted from the last run); the grace time covers a failure. */
@@ -2091,7 +2090,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (timeListening) {
             timeListening = false
             try { unregisterReceiver(timeReceiver) } catch (_: Exception) { }
-            contentResolver.unregisterContentObserver(timeObserver)
+            timeWatch.stop(contentResolver)
         }
         root.removeCallbacks(enableAnim); root.removeCallbacks(keyguardPoll)
         previewAnimOk = false
@@ -2277,15 +2276,13 @@ class HomeActivity : ComponentActivity(), SearchHost {
             addAction(Intent.ACTION_TIME_TICK); addAction(Intent.ACTION_TIME_CHANGED)
             addAction(Intent.ACTION_TIMEZONE_CHANGED); addAction(Intent.ACTION_LOCALE_CHANGED)
         }, Context.RECEIVER_NOT_EXPORTED)
-        contentResolver.registerContentObserver(android.provider.Settings.System.getUriFor(android.provider.Settings.System.TIME_12_24), false, timeObserver)
+        timeWatch.start(contentResolver)
         refreshTimes() // anything that changed before the listeners were on
     }
     private val timeReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) = refreshTimes()
     }
-    private val timeObserver = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
-        override fun onChange(selfChange: Boolean) = refreshTimes()
-    }
+    private val timeWatch = dev.cleanroom.launcher.ui.SettingWatch(android.provider.Settings.System.getUriFor(android.provider.Settings.System.TIME_12_24)) { refreshTimes() }
 
     private fun refreshTimes() {
         if (!::favs.isInitialized) return

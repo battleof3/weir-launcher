@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reaction times and missed frames of task 011 A2 on release builds, two builds interleaved.
 
-    tools/speed_bench.py [-s serial] [-n repeats] [-o out.json] [-w times|frames] old.apk new.apk [setup ...]
+    tools/speed_bench.py [-s serial] [-n repeats] [-o out.json] [-w times|frames] [-b blocks] [-p regex of names] old.apk new.apk [setup ...]
 
 Setups: default, skeuomorphic (with a line-icon pack; frames only), everything (with the moving-sensor script for the frames).
 Times: from the touch (or the end of it, where the lift opens something), as the system's input queue dates it, to the end of the first
@@ -12,12 +12,14 @@ Builds alternate; both must be signed with the same key. Needs what start_bench.
 import json, os, re, statistics as st, subprocess, sys, time
 import importlib.util
 HERE = os.path.dirname(os.path.abspath(__file__))
-args = sys.argv[1:]; serial = os.environ.get("ANDROID_SERIAL", "emulator-5554"); reps = 5; out = None; what = "times frames"
-while args and args[0] in ("-s", "-n", "-o", "-w"):
+args = sys.argv[1:]; serial = os.environ.get("ANDROID_SERIAL", "emulator-5554"); reps = 5; out = None; what = "times frames"; blocks = 2; pick = ""
+while args and args[0] in ("-s", "-n", "-o", "-w", "-b", "-p"):
     k, v, args = args[0], args[1], args[2:]
     if k == "-s": serial = v
     elif k == "-n": reps = int(v)
     elif k == "-w": what = v
+    elif k == "-b": blocks = int(v)
+    elif k == "-p": pick = v
     else: out = v
 old, new, setups = args[0], args[1], args[2:] or ["default", "skeuomorphic", "everything"]
 sys.argv = ["start_bench.py", "-s", serial]; sys.dont_write_bytecode = True
@@ -27,7 +29,10 @@ HOME = "cmd activity start-activity -a android.intent.action.MAIN -c android.int
 STRIP = 1040  # x of the letter strip
 
 def nodes():
-    sh("uiautomator dump /data/local/tmp/sb.xml >/dev/null 2>&1"); x = sh("cat /data/local/tmp/sb.xml")
+    for _ in range(4):
+        x = sh("rm -f /data/local/tmp/sb.xml; uiautomator dump /data/local/tmp/sb.xml >/dev/null 2>&1; cat /data/local/tmp/sb.xml 2>/dev/null")
+        if P in x: break
+        time.sleep(1)
     return [(m[1] or m[2], [int(v) for v in m.groups()[2:]]) for m in re.finditer(r'text="([^"]*)"[^>]*?content-desc="([^"]*)"[^>]*?bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', x)]
 def at(name, tries=6):
     """The middle of the row called [name], scrolled to when it is further down."""
@@ -37,20 +42,20 @@ def at(name, tries=6):
         sh("input swipe 540 1700 540 1000 250"); time.sleep(0.5)
     raise SystemExit(f"{name} is not on the screen")
 
-def react(cmd, act, wait=0.9):
-    """ms from the last [act] event (DOWN or UP) of [cmd] to the end of the next frame of the launcher."""
+def react(cmd, act, wait=0.9, after=0):
+    """ms from the last [act] event (DOWN or UP) of [cmd] to the end of the next frame of the launcher ([after] ms later at the earliest: the wait for a long press)."""
     log = sh(f"dumpsys gfxinfo {P} reset >/dev/null; {cmd}; sleep {wait}; dumpsys input | grep -E 'action=({act}|{'0' if act == 'DOWN' else '1'})[,)]' ; echo ====; dumpsys gfxinfo {P} framestats")
     ev, _, fr = log.partition("====")
     t = [int(m) for m in re.findall(r"eventTime=(\d+)", ev)]
     if not t: return None
-    t = max(t); best = None
+    t = max(t); t0 = t; t += int(after * 1e6); best = None
     for block in re.findall(r"---PROFILEDATA---\s*\n(.*?)---PROFILEDATA---", fr, re.S):
         rows = [r.split(",") for r in block.strip().splitlines()]
         if not rows or "IntendedVsync" not in rows[0]: continue
         h = rows[0]; iv, done = h.index("IntendedVsync"), h.index("FrameCompleted")
         for r in rows[1:]:
             if len(r) >= len(h) - 1 and int(r[done]) > t and int(r[iv]) > t - 16_700_000: best = min(best or 1 << 62, int(r[done]))
-    return (best - t) / 1e6 if best else None
+    return (best - t0) / 1e6 if best else None
 
 def shares(cmd):
     r = sh(f"dumpsys gfxinfo {P} reset >/dev/null; {cmd}; dumpsys gfxinfo {P}", 90)
@@ -61,9 +66,9 @@ def times(setup, spot):
     x, y = spot["row"]; dx, dy = spot["dot"]
     return {
         "return to Home": lambda: (sh("am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 0.9"), react("input keyevent HOME", "UP"))[1],
-        "app list from the strip": lambda: (front(), react(f"input swipe {STRIP} 1030 {STRIP} 1030 400", "DOWN"))[1],
+        "app list from the strip": lambda: (front(), react(f"input motionevent DOWN {STRIP} 1030", "DOWN"), sh(f"input motionevent UP {STRIP} 1030"))[1],
         "search": lambda: (front(), react("input swipe 540 700 540 1300 120", "UP"))[1],
-        "options sheet": lambda: (front(), react(f"input swipe {x} {y} {x} {y} 900", "DOWN", 0.4))[1],
+        "options sheet": lambda: (front(), react(f"input motionevent DOWN {x} {y}", "DOWN", 1.3, 390), sh(f"input motionevent UP {x} {y}"))[1],
         "action picker": lambda: (front(), react(f"input tap {dx} {dy}", "UP"))[1],
         "notification panel": lambda: (front(), react(f"input swipe 200 {spot['note'][1]} 800 {spot['note'][1]} 120", "UP"))[1] if spot.get("note") else None,
         "variant flip": lambda: (front(), react(f"input swipe {dx} {dy} {dx} {dy - 500} 120", "UP"))[1],
@@ -89,25 +94,27 @@ FRAMES = {
 res = {}
 for setup in setups:
     got = {"old": {}, "new": {}}
-    for block in range(2):
-        for which, apk in (("old", old), ("new", new)) if block == 0 else (("new", new), ("old", old)):
+    for block in range(blocks):
+        for which, apk in (("old", old), ("new", new)) if block % 2 == 0 else (("new", new), ("old", old)):
             r = subprocess.run(["adb", "-s", serial, "install", "-r", "-d", "-g", apk], capture_output=True, text=True)
             if "Success" not in r.stdout: sys.exit(r.stdout + r.stderr)
             put(setup); g = got[which]
             if "times" in what and setup != "skeuomorphic":
                 front(); size = [t for t in nodes()]
-                rows = [(t, b) for t, b in size if t and b[0] > 100 and b[2] - b[0] > 60 and 900 < b[1] < 2100]
+                rows = [(t, b) for t, b in size if t and b[0] < 500 and b[2] - b[0] > 60 and 900 < b[1] < 2100]
                 dot = next(((b[0] + b[2]) // 2, (b[1] + b[3]) // 2) for t, b in size if b[1] > 2000 and b[0] > 800 and t)
                 note = next((((b[0] + b[2]) // 2, (b[1] + b[3]) // 2) for t, b in size if "Preview" in t), None)
                 spot = {"row": ((rows[0][1][0] + rows[0][1][2]) // 2, (rows[0][1][1] + rows[0][1][3]) // 2), "dot": dot, "note": note}
                 open_settings(); spot["cat"] = at("Home"); sh(f"input tap {spot['cat'][0]} {spot['cat'][1]}; sleep 1"); spot["sec"] = at("Top area")
                 for name, f in times(setup, spot).items():
+                    if not re.search(pick, name): continue
                     for _ in range(reps):
-                        B.quiet(); v = f()
+                        B.quiet(); t0 = time.time(); v = f(); print(f"   {which} {name}: {v and round(v)} ms ({time.time() - t0:.1f} s)", file=sys.stderr, flush=True)
                         if v is not None: g.setdefault(name, []).append(v)
             if "frames" in what:
                 tilt = subprocess.Popen([HERE + "/tilt_sensors.sh", "120"], env={**os.environ, "ANDROID_SERIAL": serial}) if setup == "everything" else None
                 for name, f in FRAMES.items():
+                    if not re.search(pick, name): continue
                     B.quiet(); n, j = f(); a = g.setdefault("frames: " + name, [0, 0]); a[0] += n; a[1] += j
                 if tilt: tilt.terminate(); tilt.wait()
             B.previews(False); B.media(False)

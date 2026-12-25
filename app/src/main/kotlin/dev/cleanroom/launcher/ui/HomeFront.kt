@@ -4,9 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.database.ContentObserver
-import android.os.Handler
-import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 
@@ -37,7 +34,7 @@ class HomeFront(private val context: Context) {
 
     private var following = false
     private val receiver = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = look() }
-    private val observer = object : ContentObserver(Handler(Looper.getMainLooper())) { override fun onChange(selfChange: Boolean) = look() }
+    private val watch = SettingWatch(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE)) { look() }
 
     private fun follow() {
         val want = started && listeners.isNotEmpty()
@@ -45,11 +42,11 @@ class HomeFront(private val context: Context) {
         following = want
         if (want) {
             context.registerReceiver(receiver, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), Context.RECEIVER_NOT_EXPORTED)
-            context.contentResolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, observer)
+            watch.start(context.contentResolver)
             look()
         } else {
             context.unregisterReceiver(receiver)
-            context.contentResolver.unregisterContentObserver(observer)
+            watch.stop(context.contentResolver)
         }
     }
 

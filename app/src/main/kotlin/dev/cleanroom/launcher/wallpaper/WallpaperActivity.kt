@@ -108,8 +108,14 @@ class WallpaperActivity : ComponentActivity() {
 
     /** Task 014 D3: the cross-fade after a wallpaper change. */
     private val lookFade by lazy { dev.cleanroom.launcher.theme.LookFade(window, root, seeThrough = false) }
-    override fun onStart() { super.onStart(); lookFade.register() }
-    override fun onStop() { super.onStop(); lookFade.unregister() }
+    override fun onStart() { super.onStart(); lookFade.register(); if (letGo) { letGo = false; rebuild() } }
+    /** Task 011 B3: the previews take tens of megabytes, so a screen nobody sees doesn't hold them; they are drawn again when it is back. */
+    override fun onStop() {
+        super.onStop(); lookFade.unregister()
+        if (!isChangingConfigurations) { letGo = true; drawingNow?.cancel(); drawingNow = null; images.clear(); for (v in previews.values) v.image = null }
+    }
+    private var letGo = false
+    private var drawingNow: kotlinx.coroutines.Job? = null
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean { (application as LauncherApp).themes.onTouch(ev); return super.dispatchTouchEvent(ev) }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -196,9 +202,11 @@ class WallpaperActivity : ComponentActivity() {
 
     /** One after the other, off the main thread. */
     private fun draw(w: Wallpaper, view: WallpaperPreviewView, width: Int, height: Int) {
+        if (letGo) return // not on screen: drawn when it is back
         val key = w.themeId + "-" + w.id
         images[key]?.let { view.image = it; return }
-        lifecycleScope.launch {
+        val all = drawingNow ?: kotlinx.coroutines.SupervisorJob(lifecycleScope.coroutineContext[kotlinx.coroutines.Job]).also { drawingNow = it }
+        lifecycleScope.launch(all) {
             view.image = drawing.withLock { images[key] ?: withContext(Dispatchers.Default) { WallpaperRenderer.render(w, width, height) }.also { images[key] = it } }
         }
     }
