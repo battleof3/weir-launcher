@@ -280,7 +280,7 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
                 done()
                 // Old icons nobody asked for are let go after a while; a row drawn later asks for its icon as usual.
                 // The list's icons are then drawn ahead in the new style, as at the start.
-                mainHandler.postDelayed({ if (seq == restyleSeq) { stale.clear(); prefetch(ahead) } }, STALE_MS)
+                mainHandler.postDelayed({ if (seq == restyleSeq) { stale.clear(); prefetch(ahead); onStaleGone?.invoke() } }, STALE_MS)
             }
         }, "launcher-restyle").apply { priority = Thread.NORM_PRIORITY }.start()
     }
@@ -329,6 +329,8 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
     }
 
     private var ahead: List<AppEntry> = emptyList()
+    /** The previous style's icons are no longer held. Main thread. */
+    var onStaleGone: (() -> Unit)? = null
 
     /** The last attempt failed and none is under way. Main thread. */
     fun failedNow(e: AppEntry) = e.key.id in failed

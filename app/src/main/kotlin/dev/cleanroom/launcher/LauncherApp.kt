@@ -57,6 +57,22 @@ class LauncherApp : Application() {
         super.attachBaseContext(base)
     }
 
+    /**
+     * Task 011 B1: pictures that are no longer used are native memory, which the runtime only gives back when it collects, and an idle
+     * Home gives it no reason to. So it is asked once, off the main thread, a few seconds after a screen was left or the icons changed.
+     */
+    fun tidyMemory() { tidier.removeCallbacksAndMessages(null); tidier.postDelayed({ Thread({ Runtime.getRuntime().gc() }, "launcher-tidy").start() }, TIDY_MS) }
+    private val tidier by lazy { android.os.Handler(mainLooper) }
+    private val leaving = object : ActivityLifecycleCallbacks {
+        override fun onActivityStopped(a: android.app.Activity) { if (a !is HomeActivity) tidyMemory() }
+        override fun onActivityDestroyed(a: android.app.Activity) { tidyMemory() }
+        override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) { }
+        override fun onActivityStarted(a: android.app.Activity) { }
+        override fun onActivityResumed(a: android.app.Activity) { }
+        override fun onActivityPaused(a: android.app.Activity) { }
+        override fun onActivitySaveInstanceState(a: android.app.Activity, b: android.os.Bundle) { }
+    }
+
     override fun onCreate() {
         super.onCreate()
         Perf.once("appCreate")
@@ -81,9 +97,10 @@ class LauncherApp : Application() {
         iconPacks.onFirstKey = { icons.setFirstKey(it.fullKey, it.plate) }
         iconPacks.onStyle = { st ->
             val first = icons.styleKey == null // process start: nothing has been drawn in another style
-            icons.restyle(st.fullKey, st.plate) { iconPacks.styleApplied(); if (!first) { dotResolver.invalidate("*"); onDotPackageTouched?.invoke("*") } }
+            icons.restyle(st.fullKey, st.plate) { iconPacks.styleApplied(); tidyMemory(); if (!first) { dotResolver.invalidate("*"); onDotPackageTouched?.invoke("*") } }
             if (!first) repo.tidySoon()
         }
+        icons.onStaleGone = { tidyMemory() }
         iconPacks.start()
         dev.cleanroom.launcher.icons.IconDebug.init(this)
         // What Home's first frame shows (task 011 A1), in one go and before everything else on this thread; see [prepareHome].
@@ -129,6 +146,7 @@ class LauncherApp : Application() {
         if (started) return
         started = true
         dev.cleanroom.launcher.ui.RenderWarmUp.done()
+        registerActivityLifecycleCallbacks(leaving)
         warmIcu?.start(); warmIcu = null
         scope.launch(io) { repo.homeDrawn() }
         usage.load(System.currentTimeMillis())
@@ -186,7 +204,7 @@ class LauncherApp : Application() {
     /** Set by Home while it exists, so that the dot button can refresh icons after package changes. */
     var onDotPackageTouched: ((String) -> Unit)? = null
 
-    private companion object { const val HOME_WAIT_MS = 500L }
+    private companion object { const val HOME_WAIT_MS = 500L; const val TIDY_MS = 4000L }
 
     /** ICU "Any-Latin", created lazily on first use (which happens on the IO thread while labels load). */
     private var warmIcu: Thread? = null
