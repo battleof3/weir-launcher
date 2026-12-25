@@ -112,7 +112,7 @@ Emulator `phone` (Android 14, 1080x2400, 400 dpi), debug build unless said. Pict
 | Status bar shown at rest once after a start | 012 T16 | seen once, before the hide was asked again with the focus; cause not proven |
 
 ## Latest measurements
-Before = 0e75ebf, after = this round's code. One emulator on a quiet machine, release builds as installed, ten favorites, light-line pack,
+Before = 0e75ebf, after = this round's code. One emulator on a quiet machine, release builds as installed, nine favorites, light-line pack,
 Standard clock, animations on, 3-button navigation, Glass's Beam wallpaper; `tools/cold_compare.sh`, order rotated, 24 starts each.
 Compare only within a series.
 
