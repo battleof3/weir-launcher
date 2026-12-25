@@ -45,6 +45,7 @@ import java.security.MessageDigest
 class ArcticonsInstaller(private val app: LauncherApp) : PackInstaller {
     private val prefs = app.getSharedPreferences("pack_installer", Context.MODE_PRIVATE)
     private val dir = File(app.cacheDir, "packdl")
+    private val MAX_RECORD = 64L * 1024
     private val recordFile = File(dir, "job.json")
     private val _listing = MutableStateFlow<ListingState>(ListingState.Idle)
     override val listing: StateFlow<ListingState> = _listing
@@ -71,7 +72,7 @@ class ArcticonsInstaller(private val app: LauncherApp) : PackInstaller {
                 val o = JSONObject(s)
                 Record(o.getString("key"), o.getString("pkg"), o.getString("name"), o.getLong("size"), o.getString("url"), o.getString("sha256"),
                     o.getString("version"), o.getBoolean("update"), o.optString("standIn", "").ifEmpty { null }).takeIf { it.size > 0 }
-            } catch (e: Exception) { null }
+            } catch (e: Exception) { null } catch (e: StackOverflowError) { null } // the JSON reader recurses
         }
     }
     @Volatile private var record: Record? = null
@@ -81,7 +82,7 @@ class ArcticonsInstaller(private val app: LauncherApp) : PackInstaller {
         Thread({
             try {
                 prefs.intOr(K_SESSION, -1).takeIf { it >= 0 }?.let { abandon(it) } // a session the process died in while filling it
-                val r = try { if (recordFile.exists()) Record.decode(recordFile.readText()) else null } catch (e: Exception) { null }
+                val r = try { if (recordFile.length() in 1..MAX_RECORD) Record.decode(recordFile.readText()) else null } catch (e: Exception) { null }
                 val part = r?.let { partFile(it) }
                 synchronized(lock) {
                     if (r != null && part != null && part.exists() && r.standIn == IconDebug.standIn()) {

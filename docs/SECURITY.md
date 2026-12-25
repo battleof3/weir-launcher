@@ -104,6 +104,7 @@ All in the app's private storage. Backups and device transfer: none of it.
 | `databases/launcher.db` | favorites; which apps were started and when | no |
 | `databases/dot.db` | what the dot button does (apps, shortcut ids), its symbol | no |
 | `files/weather.json` | last weather value, attempt times, the fallback's cache (for the device's place without coordinates); for a chosen place its coordinates | no |
+| `files/home.bin`, `top-height.txt` | the favorites as last shown (labels, package names, when installed), so that Home's first frame is complete; how high the top area was | no |
 | `files/label-cache.tsv`, `strip-letters.txt`, `fav-icons/`, `cache/icon-cache/`, `cache/dot-faces/` | installed apps' labels and icons, favorites', shortcut icons on the dot button | no |
 | `files/work-entries.tsv`, `cache/work-icons/`, `files/profile-packages.tsv`, `install-times.tsv` | apps of other profiles (labels, icons, package names, when installed) | no |
 

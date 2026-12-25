@@ -21,6 +21,7 @@ class HomeSnapshot(private val file: File) {
     private var written: ByteArray? = null
 
     fun read(locales: String): Saved? = try {
+        require(file.length() in 1..MAX_BYTES)
         val d = file.readBytes()
         decode(d, locales)?.also { written = d }
     } catch (e: Exception) { null }
@@ -37,8 +38,9 @@ class HomeSnapshot(private val file: File) {
     }
 
     companion object {
-        private const val FORMAT = 1
+        private const val FORMAT = 2
         private const val MAX = 500
+        private const val MAX_BYTES = 1L shl 20
 
         fun encode(s: Saved, locales: String): ByteArray {
             val out = ByteArrayOutputStream()
@@ -53,12 +55,18 @@ class HomeSnapshot(private val file: File) {
                     val n = e.norm
                     o.writeUTF(n.sortKey); o.writeUTF(n.matchKey); o.writeUTF(n.rawKey); o.writeInt(n.wordStarts.size); n.wordStarts.forEach(o::writeInt); o.writeChar(n.indexLetter.code)
                 }
-                o.writeInt(FORMAT) // the end mark: a file that was cut off is not used
             }
-            return out.toByteArray()
+            val d = out.toByteArray()
+            return d + sum(d) // a file that was cut off or damaged is not used
+        }
+
+        private fun sum(d: ByteArray, size: Int = d.size): ByteArray {
+            val v = java.util.zip.CRC32().apply { update(d, 0, size) }.value.toInt()
+            return ByteArray(4) { (v shr (24 - 8 * it)).toByte() }
         }
 
         fun decode(d: ByteArray, locales: String): Saved? = try {
+            require(d.size > 4 && sum(d, d.size - 4).contentEquals(d.copyOfRange(d.size - 4, d.size)))
             DataInputStream(ByteArrayInputStream(d)).use { i ->
                 if (i.readInt() != FORMAT || i.readUTF() != locales) return null
                 fun count(max: Int) = i.readInt().also { require(it in 0..max) }
@@ -71,7 +79,6 @@ class HomeSnapshot(private val file: File) {
                     val norm = NormalizedLabel(i.readUTF(), i.readUTF(), i.readUTF(), IntArray(count(d.size)) { i.readInt() }, i.readChar())
                     AppEntry(k, pkg, label, work, time, dimmed, uninstall, norm, category)
                 }
-                require(i.readInt() == FORMAT)
                 Saved(known, entries, stamps)
             }
         } catch (e: Exception) { null }

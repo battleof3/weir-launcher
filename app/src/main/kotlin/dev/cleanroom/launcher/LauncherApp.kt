@@ -90,9 +90,9 @@ class LauncherApp : Application() {
         var saved: dev.cleanroom.launcher.data.HomeSnapshot.Saved? = null
         scope.launch(io) {
             saved = repo.readHome()
-            stripLetters = try { stripFile.readText().trim() } catch (e: Exception) { "" }
+            stripLetters = try { if (stripFile.length() < 10_000) stripFile.readText().trim() else "" } catch (e: Exception) { "" }
             gpuPrograms = dev.cleanroom.launcher.ui.RenderWarmUp.hasPrograms(this@LauncherApp)
-            topHeight = try { topFile.readText() } catch (e: Exception) { "" }
+            topHeight = try { if (topFile.length() < 1000) topFile.readText() else "" } catch (e: Exception) { "" }
             icons.preloadPersisted(java.io.File(filesDir, "fav-icons")); Perf.once("iconsPreloaded")
         }
         dot = DotAssignmentsStore(DotDb(this), scope, io)
