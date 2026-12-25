@@ -344,8 +344,12 @@ class PackIconSource(private val context: Context, private val components: () ->
         // Without a filled plate the lines may lie over the wallpaper: tinted ones keep the theme's shadow (11 §B7).
         val lines = if (color == null) art else tinted(art, color, if (k == PlateKind.NONE || k == PlateKind.OUTLINE) s.shadow else 0, size)
         if (k == PlateKind.NONE || k == PlateKind.NOTE) return lines
-        val out = Bitmap.createBitmap(size, size + Math.round(size * Plates.below(s.plate)), Bitmap.Config.ARGB_8888)
+        // 016 C1: fringes and shadows reach beyond the plate's square: such a bitmap is wider by [pad] on every side, and one row
+        // taller than wide, by which FacePainter knows it (the persisted pictures keep that).
+        val pad = Math.round(size * PlatePainter.margin(s.plate))
+        val out = if (pad == 0) newBitmap(size) else Bitmap.createBitmap(size + 2 * pad, size + 2 * pad + 1, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
+        c.translate(pad.toFloat(), pad.toFloat())
         PlatePainter.draw(c, s.plate, size.toFloat())
         // 016 C1: on the beveled tile light lines throw a hard shadow, black at 50%, 1 down.
         if (k == PlateKind.TILE && s.plate.light) c.drawBitmap(lines, 0f, size / 36f, Paint(Paint.FILTER_BITMAP_FLAG).apply {
@@ -433,11 +437,11 @@ class PackIconSource(private val context: Context, private val components: () ->
 
     /** C5: the system's work badge on top, as on system icons. */
     fun badge(b: Bitmap, user: UserHandle, size: Int): Bitmap {
-        val tall = b.height > size // a shadow below the plate's square (Plates.below): it stays, the badge goes on the square
-        val square = if (tall) Bitmap.createBitmap(b, 0, 0, size, size) else b
+        val pad = (b.width - size) / 2 // the room a plate has around its square (compose): it stays, the badge goes on the square
+        val square = if (pad > 0) Bitmap.createBitmap(b, pad, pad, size, size) else b
         val d = try { context.packageManager.getUserBadgedIcon(BitmapDrawable(context.resources, square), user) } catch (e: Exception) { return b }
-        val out = if (tall) b.copy(Bitmap.Config.ARGB_8888, true) else newBitmap(size)
-        d.setBounds(0, 0, size, size); d.draw(Canvas(out))
+        val out = if (pad > 0) b.copy(Bitmap.Config.ARGB_8888, true) else newBitmap(size)
+        d.setBounds(pad, pad, pad + size, pad + size); d.draw(Canvas(out))
         return out
     }
 

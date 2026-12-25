@@ -479,13 +479,16 @@ internal object WarmPainters {
 
     // ------------------------------------------------------------------ C1: the plates
 
+    /** The room the beveled tile's shadow needs, as a share of the plate's width: 2 down with blur 1.5. */
+    const val TILE_MARGIN = 4f / 36f
+
     fun beveledTile(c: Canvas, p: IconPlate, size: Float) {
         val u = size / 36f
         val m = size / 2f
         val shape = PlatePainter.path(p.shape, m, m, size)
         val inner = PlatePainter.path(p.shape, m, m, size - 2f * u)
         val paint = paint()
-        // The shadow below; it reaches beyond the square, into the room the picture has under it (Plates.below).
+        // The shadow below; it reaches beyond the square, into the room the picture has around it (PlatePainter.margin).
         paint.color = fade(BLACK, 0x8C); paint.maskFilter = blurred(1.5f * u)
         // (A unit narrower at each side, so that it fades out inside the picture instead of being cut at its edges.)
         c.drawPath(PlatePainter.path(p.shape, m, m + 3f * u, size - 2f * u), paint)

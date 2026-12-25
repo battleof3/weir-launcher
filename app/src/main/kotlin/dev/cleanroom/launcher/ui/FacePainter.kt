@@ -25,6 +25,7 @@ import kotlin.math.min
  */
 object FacePainter {
     private val rect = RectF()
+    private val source = android.graphics.Rect()
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private const val TAKE = 1.6f // the box around a note that its shadows and tilt stay within
 
@@ -38,8 +39,12 @@ object FacePainter {
     /** A3: the side of the plate (or of a full-color icon beside plates) where an icon of [icon] pixels was, at most [max]. */
     fun side(p: IconPlate, icon: Float, max: Float): Float = if (p.kind == PlateKind.NONE) icon else min(icon * Plates.GROW, max)
 
-    /** A note's shadow reaches a little beyond its row: the list doesn't cut it off (A3). Without notes lists draw as before. */
-    fun clip(list: ViewGroup, p: IconPlate) { val cut = p.note == null; if (list.clipChildren != cut) list.clipChildren = cut }
+    /**
+     * A note's shadow (015 A3) and a gloss panel's (016 B2) reach a little beyond their row: the list doesn't cut them off.
+     * Otherwise lists draw as before.
+     */
+    fun cuts(p: IconPlate) = p.note == null && dev.cleanroom.launcher.theme.ThemeManager.current.look.materials?.row !is dev.cleanroom.launcher.theme.GlossLook
+    fun clip(list: ViewGroup, p: IconPlate) { val cut = cuts(p); if (list.clipChildren != cut) list.clipChildren = cut }
 
     /**
      * Draws [f] centered at [cx], [cy], where an icon [icon] pixels wide belongs. [place] and [id]: the entry's place and identity,
@@ -48,10 +53,17 @@ object FacePainter {
     fun draw(c: Canvas, f: IconFace, cx: Float, cy: Float, icon: Float, max: Float, place: Int, id: String, alpha: Int) {
         val w = side(f.plate, icon, max)
         rect.set(cx - w / 2f, cy - w / 2f, cx + w / 2f, cy + w / 2f)
-        // A picture with room for a plate's shadow is taller than wide: its square goes where the icon belongs.
-        if (f.bmp.height > f.bmp.width) rect.bottom = rect.top + w * f.bmp.height / f.bmp.width
         val look = f.plate.note
-        if (look == null) { paint.alpha = alpha; c.drawBitmap(f.bmp, null, rect, paint); return }
+        if (look == null) {
+            paint.alpha = alpha
+            if (f.bmp.height == f.bmp.width) { c.drawBitmap(f.bmp, null, rect, paint); return }
+            // 016 C1: a plate with room around it for what reaches beyond its square (PackIconSource.compose).
+            val more = w * PlatePainter.margin(f.plate)
+            rect.inset(-more, -more)
+            source.set(0, 0, f.bmp.width, f.bmp.width)
+            c.drawBitmap(f.bmp, source, rect, paint)
+            return
+        }
         paint.alpha = 255
         val n = note(look, look.color(place, id), f.plate.shape, w.toInt().coerceAtLeast(1))
         val r = w * TAKE / 2f
