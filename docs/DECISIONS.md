@@ -66,7 +66,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Taps after a swipe:** a row ignores an UP far from its DOWN with no MOVE between, unless it ends a clearly sideways swipe on a row with a preview; Home's root recognises such a DOWN-UP pair by its travel. Touches pass through while the list warms up invisibly.
 - **Home messages** use the launcher's own pill (`HomeSnack`, 2.5 s). On Home it is centred in the dot button's band below the last favourite row, keeping the button's column free on the button's side only and centered in the remaining width (QA r19 part 1: a two-line message grew upward over the last favorite); a message still taller than the band first gets smaller text (14 sp down to 12 sp), and only then grows upward. The tenth-favorite message is shorter ("Over 9 favorites may need scrolling"), so it fits on one line. With the keyboard up it sits above the search field. Search and the notification panel use the same pill (task 007: no system toasts on the launcher's own surfaces).
 - **Home prompt:** shown once, only if the launcher lacks the home role; `RoleManager` (API 29+) or `ACTION_HOME_SETTINGS`. Touches are swallowed for 400 ms after its dialog closes.
-- **Cold-start reveal:** favourites, strip and dot button are revealed together with one 150 ms fade once ready; after the 600 ms grace whatever is ready is shown. With notifications on the reveal also waits for the first notification snapshot (within the same grace). The favourites list has no item animator until the reveal has finished.
+- **Cold-start reveal:** favourites, strip and dot button are revealed together with one 150 ms fade once ready; With notifications on the reveal also waits for the first notification snapshot. After a 600 ms grace the icons alone are waited for, up to 2.5 s in all, while any favorite's icon is still being drawn (the first start after an update or a change of look): Home comes a little later, but no row shows a blank disc (QA r25 p3 F1). An icon that can't be drawn is not waited for. The rows' low place is worked out with the first placement; before round 28 the first frame of every start had them at the top. The favourites list has no item animator until the reveal has finished.
 - **Swipe down (task 004, spec 04):** setting search (default) or notification shade. Search triggers on a drag of more than 1/8 of the screen height or a fling above the platform minimum (after 2x touch slop), anywhere except the strip, and on the favourites only when the list is at its top. Shade uses reflection on the status-bar service (`EXPAND_STATUS_BAR`, toast on failure); in shade mode swipe up on Home opens search (when favourites cannot scroll further). Setting "Home opens search by typing" (`homeOpensSearch`, on); the hardware search key and hardware-keyboard typing also open search.
 - **Display size / look:** see "Size, look and motion".
 - **Home press closes every dialog (QA r10 part 4 FAIL):** dialogs Home shows (number picker, contact menu, panel chooser, dot explanations, weather card) are registered in `HomeDialogs`; a Home press dismisses them all, and a number lookup that finishes after the press shows nothing.
@@ -395,7 +395,7 @@ Changed:
 - **Strip letters** in Night, Wallpaper tint and Daylight have a denser shadow (halo in Daylight) for busy wallpapers. Default is unchanged (T2).
 - **Switches:** Paper has one color, so its switch is drawn by the launcher (`ThemeKit.inkSwitch`): on = filled track with a paper knob, off = outline with an ink knob. In every theme a switch that can't be used is fainter than one that is off.
 - **Paper:** dots every 18 dp, 1.6 dp wide, ink at 18 %; edges 2 dp; the time in previews is ink; the charging bolt is cut out of the battery symbol because there is no second color.
-- **System bars:** dark status and navigation icons in every light variant, on Home, sheets, dialogs and settings.
+- **System bars:** dark status and navigation icons in every light variant, on Home, sheets, dialogs and settings. A small dialog that dims or blurs makes the system draw the navigation icons white, whatever the windows ask for; so in light variants an empty panel window over the whole screen, below the dialog, dims and blurs instead (`DialogScrim`, QA r25 p1). The system's own light band behind a 3-button bar is switched off: the page's color goes on under the bar.
 - **Accent palette:** blue `#3D7BD9`, teal `#139C93`, green `#4CA64C`, amber `#E8A33A`, orange `#EF6C33`, red `#E5484D`, pink `#E8559A`, purple `#9B6AE8`. The setting shows the adjusted color. Default, Paper and Wallpaper tint ignore it and the setting says so.
 
 ### Fonts
@@ -532,12 +532,14 @@ Changed:
 - **Grounds:** see-through surfaces are laid straight over a white and a black wallpaper, which is stricter than over the veil; texts on Home over the veil at the strength used for that wallpaper.
 - **No tone passes on both:** this happened in no theme for texts and marks; only the plate of 015 below needed a layer.
 - **Results are remembered** (up to 400, stored with the settings), so a start neither searches nor loads the library. With Default's dark variant it is never loaded.
+- **Colored lines without a plate (answer 016):** the grounds are the theme's screen, sheet and raised surface, opaque, and in Skeuomorphic the ends of its leather's gradient (`Plates.lineGrounds`). In every theme and variant a tone passes against all of them, so there is no exception to record. The dot button's symbols keep the look they had. After the update these icons are drawn once more.
 - **Pack icons:** a foreground in one color is moved against the darkest and lightest of its own background; one in several colors is drawn as it is and noted in the list.
 
 ### Accents from the wallpaper
 - **Candidates:** the colors the platform reports, chroma at least 12 and hue at least 20 degrees from an earlier one. The palette's chroma is raised to 40 so that a pale wallpaper still gives an accent. Tone 40 on light, 80 on dark variants, then the rule.
 - **Their mark** is a small landscape on the swatch.
-- **After a start** the new color, when the wallpaper changed meanwhile, goes ahead of the start's other work; Home's first frame has the kept one.
+- **After a start** the wallpaper is read at once on a spare thread, and the new look is worked out there. It is put on right after Home's first frame, which has the kept color, or after 0.7 s if no Home comes (014 T18). With Default's dark variant nothing is read.
+- **Wallpaper tint's own colors over the busy wallpaper** are moved by the rule: strip letters `#d3b1b8` to `#d7b5bc`, the accent on Home and in lists `#5fbaf2` to `#6ec7ff`.
 
 ### Settings, flip and tile
 - **The two hours** are set with Hour and Minute buttons in place, five minutes a step; a step that would make the two times equal is refused with the reason. With Sunrise and sunset the section shows today's two times.
@@ -597,6 +599,13 @@ Changed:
 
 ### Plates
 - **Room for shadows and fringes:** what reaches beyond a plate's square (the lens ring's fringes, the orb's and the tile's shadow) is part of the icon's picture, which then is a little larger than the icon; the icon and the row keep their places.
+
+## QA round 25
+- **A lower navigation bar counts only once it has stayed for 0.5 s:** when its dark mode changes, the system builds a 3-button bar anew and reports a lower one for a moment, which moved Home by 70 px and back.
+- **The media card is drawn only above the rows** while they make room for it, so it opens like a drawer and never crosses one.
+- **Icon chooser:** the icons for three quarters of a screen below the visible ones are drawn half a second after a list opens, so a scroll doesn't begin with empty cells.
+- **Home seen twice at a start:** after its process ended, the system may show its own last picture of Home (with the time and accent of then) before the launcher's first frame, with one frame of bare wallpaper between. Seen in 2 of 9 recorded starts. The launcher doesn't draw it. The platform's switch against such pictures puts a plain colored one in their place, which would be worse, so it is not used.
+- **Kept:** Night's faint strip letters over light wallpapers (fixed colors of 008, 014 E2); three gray swatches in Night; focus going to the chosen option when a section opens (012 C); "Paper" as a note's name on dark themes (015 D2); the contacts question while searching (07 §2.1). Search results can show gray discs for a moment on the first start after an update: search doesn't wait for icons.
 
 ## QA round 24
 - **Home from settings** is started without the component's name. Only then does the platform treat a Home that isn't running as the home task; by name it became a task of its own and stayed in the recent apps (012 T12). A Home that has to be made anew gets up to 1.9 s before the dot button's menu is given up.
