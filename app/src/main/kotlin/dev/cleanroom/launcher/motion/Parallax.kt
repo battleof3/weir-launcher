@@ -264,8 +264,11 @@ class Parallax(private val context: Context, private val host: Host) : HomeFront
         }
         val px = quarter(Amounts.PANEL_TILT * tr * u)
         val py = quarter(panelY)
-        val qx = quarter(Amounts.PLATE_TILT * tr * u)
-        val qy = quarter(Amounts.PLATE * pk * u)
+        val plateX = Amounts.PLATE_TILT * tr * u
+        val plateY = Amounts.PLATE * pk * u
+        val keep = Amounts.plateKeep(plateX / u, plateY / u, plate == PlateKind.EARED) // contrast (017 D)
+        val qx = quarter(plateX * keep)
+        val qy = quarter(plateY * keep)
         val fx = tenth(Amounts.FRINGE_TILT * tr)
         val fy = tenth(Amounts.FRINGE * fk)
         if (px != Fx.panelX || py != Fx.panelY || qx != Fx.plateX || qy != Fx.plateY || fx != Fx.fringeX || fy != Fx.fringeY) {

@@ -120,4 +120,10 @@ class Motion017Test {
     @Test fun linenNeverMovesByWholeThreadSpacings() {
         assertTrue(Amounts.linenPixels(-45f, 9) % 9 != 0)
     }
+
+    @Test fun platesStayClearOfTheIcon() {
+        assertEquals(1f, Amounts.plateKeep(0f, -2f, false), 0.001f)
+        assertEquals(2f / 3.5f, Amounts.plateKeep(1.5f, -2f, false), 0.001f)
+        assertEquals(0f, Amounts.plateKeep(0f, -1f, true), 0.001f)
+    }
 }

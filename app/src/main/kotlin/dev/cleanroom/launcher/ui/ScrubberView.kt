@@ -410,7 +410,10 @@ class ScrubberView(context: Context) : View(context) {
         if (ta > 0f) spreadFor(left)
         platePainter?.let { pp ->
             // 017 A: the panel alone moves; the letters on it stay.
-            val px = if (moves) Fx.panelX else 0f; val py = if (moves) Fx.panelY else 0f
+            val px = if (moves) Fx.panelX else 0f
+            // The panel reaches 6 dp past the end letters' places; it keeps 2 units of that to spare (a stretch moves it furthest).
+            val room = dp(6f) + (s - dp(8f)) / 2f - dp(2.3f)
+            val py = if (moves) Fx.panelY.coerceIn(-room, room) else 0f
             pp.fringe(if (moves) Fx.fringeX else 0f, if (moves) Fx.fringeY else 0f)
             val shifted = c.save()
             c.translate(px, py)

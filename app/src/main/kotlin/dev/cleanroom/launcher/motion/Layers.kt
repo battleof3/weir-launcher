@@ -47,6 +47,16 @@ object Amounts {
         else -> -4f
     }
     const val PLATE = -2f
+    /**
+     * 017 D: the share of a plate's shift ([x], [y], units) that is kept, so that its edge stays clear of the icon's lines. Straight
+     * up and down it may go 2 units (the scroll amount), and less the more it also goes sideways, the icons' corners being where
+     * the edge is nearest: |x| + |y| stays within 2 however scroll, stretch and tilt add up. Nothing for the eared tile, whose
+     * outline lies close around the icon.
+     */
+    fun plateKeep(x: Float, y: Float, eared: Boolean): Float {
+        val way = kotlin.math.abs(x) + kotlin.math.abs(y)
+        return if (eared) 0f else if (way <= -PLATE) 1f else -PLATE / way
+    }
     /** A4: copy 1 of a fringe moves this far down at p = 1, copy 2 as far up; in the units 016 A3 gives the fringes. */
     const val FRINGE = 4f
     const val PANEL_TILT = 4f

@@ -152,8 +152,14 @@ class ParallaxDebugReceiver : BroadcastReceiver() {
             "contrast" -> {
                 val h = home ?: return say("no Home")
                 h.held = Parallax.Held(f("p"), f("s"), f("r"), f("q"))
+                rows(h).forEach { it.debugHold(f("s") * c.resources.displayMetrics.density) }
                 // A frame later the rows have drawn with the held values.
-                h.debugRoot.postDelayed({ ContrastInPicture(app, h).run(i.getStringExtra("test") == "low").forEach { say(it) }; h.held = null }, 150)
+                val brief = i.getBooleanExtra("brief", false)
+                h.debugRoot.postDelayed({
+                    ContrastInPicture(app, h).run(i.getStringExtra("test") == "low").distinct()
+                        .filter { !brief || !it.startsWith("ok") }.forEach { say(it) }
+                    h.held = null; rows(h).forEach { it.debugHold(0f) }
+                }, 150)
             }
             else -> say("unknown op $op")
         }
