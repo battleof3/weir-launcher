@@ -4,6 +4,8 @@ import android.app.Notification
 import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import dev.cleanroom.launcher.text.Clip
+import dev.cleanroom.launcher.text.clipped
 
 /** Copies the platform fields of a notification into the pure [NotifData] (spec 06 §3, §4). */
 object NotifConverter {
@@ -56,15 +58,15 @@ object NotifConverter {
         }
 
         val title = (ex.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE) ?: ex.getCharSequence(Notification.EXTRA_TITLE_BIG)
-            ?: ex.getCharSequence(Notification.EXTRA_TITLE))?.toString()
-        var text = ex.getCharSequence(Notification.EXTRA_TEXT)?.toString()
-        val long = ex.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
+            ?: ex.getCharSequence(Notification.EXTRA_TITLE))?.clipped(Clip.TITLE)
+        var text = ex.getCharSequence(Notification.EXTRA_TEXT)?.clipped(Clip.TEXT)
+        val long = ex.getCharSequence(Notification.EXTRA_BIG_TEXT)?.clipped(Clip.LONG_TEXT)
 
         val msgs = ArrayList<Msg>()
         if (messaging) {
             try {
                 val st = androidx.core.app.NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n)
-                for (m in st?.messages ?: emptyList()) msgs.add(Msg(m.person?.name?.toString(), m.text?.toString() ?: ""))
+                for (m in (st?.messages ?: emptyList()).takeLast(5)) msgs.add(Msg(m.person?.name?.clipped(Clip.LABEL), m.text?.clipped(Clip.TEXT) ?: ""))
             } catch (_: Exception) { }
             msgs.lastOrNull()?.let { last ->
                 // Latest message, with its sender when that adds information (not already the title).
@@ -91,7 +93,7 @@ object NotifConverter {
             channelId = n.channelId,
             autoGrouped = sbn.overrideGroupKey != null,
             actions = actionsOf(n).map { (i, a) ->
-                ActionInfo(i, a.title.toString(), a.remoteInputs?.any { it.allowFreeFormInput } == true)
+                ActionInfo(i, a.title.clipped(Clip.LABEL), a.remoteInputs?.any { it.allowFreeFormInput } == true)
             },
             progressMax = ex.getInt(Notification.EXTRA_PROGRESS_MAX, 0),
             progressValue = ex.getInt(Notification.EXTRA_PROGRESS, 0),

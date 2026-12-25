@@ -1,6 +1,9 @@
 package dev.cleanroom.launcher.weather
 
+import dev.cleanroom.launcher.data.validPlace
 import dev.cleanroom.launcher.net.Http
+import dev.cleanroom.launcher.text.Clip
+import dev.cleanroom.launcher.text.clipped
 import org.json.JSONObject
 import java.io.IOException
 import java.net.URLEncoder
@@ -22,6 +25,9 @@ data class WeatherEndpoints(val openMeteo: String, val openMeteoGeo: String, val
 /** Coordinates as sent: plain decimal, at most [decimals] places, dot separator whatever the locale. */
 internal fun coord(v: Double, decimals: Int): String =
     java.math.BigDecimal(v).setScale(decimals, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+
+/** A temperature the earth could have, in °C: anything else in an answer or a stored reading is nonsense (011 B4). */
+fun validTemp(t: Double) = t in -100.0..70.0
 
 /** Task 005 B2: device coordinates are rounded to one decimal (about 10 km) before any request. */
 fun roundForPrivacy(v: Double): Double = Math.round(v * 10.0) / 10.0
@@ -62,9 +68,10 @@ class OpenMeteo(private val ep: () -> WeatherEndpoints) {
             else {
                 // Task 008 B: {"daily":{"temperature_2m_max":[14.1],"temperature_2m_min":[5.2]}} when asked for.
                 val d = JSONObject(body).optJSONObject("daily")
-                fun first(k: String) = d?.optJSONArray(k)?.takeIf { it.length() > 0 && !it.isNull(0) }?.optDouble(0)?.takeIf { !it.isNaN() }
-                WeatherObs(
-                    tempC = c.getDouble("temperature_2m"),
+                fun first(k: String) = d?.optJSONArray(k)?.takeIf { it.length() > 0 && !it.isNull(0) }?.optDouble(0)?.takeIf(::validTemp)
+                val temp = c.getDouble("temperature_2m")
+                if (!validTemp(temp)) null else WeatherObs(
+                    tempC = temp,
                     condition = WeatherCondition.fromWmo(c.optInt("weather_code", -1)),
                     isDay = c.optInt("is_day", 1) == 1,
                     fetchedAt = now,
@@ -72,18 +79,19 @@ class OpenMeteo(private val ep: () -> WeatherEndpoints) {
                     hiC = first("temperature_2m_max"), loC = first("temperature_2m_min"),
                 )
             }
-        } catch (e: Exception) { null }
+        } catch (e: Exception) { null } catch (e: StackOverflowError) { null } // the JSON reader recurses: nonsense nested deep
 
         /** `{"results":[{"name":..,"latitude":..,"longitude":..,"admin1":..,"country":..}]}`; no "results" = no match. */
         fun parseSearch(body: String): List<PlaceMatch> = try {
             val a = JSONObject(body).optJSONArray("results")
-            if (a == null) emptyList() else (0 until a.length()).mapNotNull { i ->
-                val o = a.getJSONObject(i)
-                if (!o.has("latitude") || !o.has("longitude")) return@mapNotNull null
+            if (a == null) emptyList() else (0 until minOf(a.length(), SEARCH_COUNT)).mapNotNull { i ->
+                val o = a.optJSONObject(i) ?: return@mapNotNull null
+                val lat = o.optDouble("latitude"); val lon = o.optDouble("longitude")
+                if (!validPlace(lat, lon)) return@mapNotNull null
                 val detail = listOf(o.optString("admin1"), o.optString("country")).filter { it.isNotBlank() }.joinToString(", ")
-                PlaceMatch(o.optString("name"), detail, o.getDouble("latitude"), o.getDouble("longitude"))
+                PlaceMatch(o.optString("name").clipped(Clip.LABEL), detail.clipped(Clip.LABEL), lat, lon)
             }
-        } catch (e: Exception) { emptyList() }
+        } catch (e: Exception) { emptyList() } catch (e: StackOverflowError) { emptyList() }
     }
 }
 
@@ -106,7 +114,8 @@ class MetNo(private val ep: () -> WeatherEndpoints) {
     fun forecast(lat: Double, lon: Double, now: Long, cache: Cache?): Result {
         val la = coord(lat, 4); val lo = coord(lon, 4)
         val same = cache != null && cache.lat == la && cache.lon == lo
-        if (same && cache!!.obs != null && now < cache.expires) return Result(cache.obs!!.copy(fetchedAt = now), cache)
+        // An expiry far ahead (a damaged record, a clock set back) is not honoured: it would stop all requests.
+        if (same && cache!!.obs != null && now < cache.expires && cache.expires - now <= MAX_EXPIRES_MS) return Result(cache.obs!!.copy(fetchedAt = now), cache)
         val h = if (same && cache!!.lastModified.isNotEmpty()) mapOf("If-Modified-Since" to cache.lastModified) else emptyMap()
         val r = Http.get(Http.Purpose.FORECAST, url(lat, lon), h)
         val expires = parseHttpDate(r.headers["expires"]) ?: (now + 30 * 60_000L)
@@ -122,6 +131,8 @@ class MetNo(private val ep: () -> WeatherEndpoints) {
     }
 
     companion object {
+        const val MAX_EXPIRES_MS = 24 * 60 * 60_000L
+
         /** properties.timeseries[0]: data.instant.details.air_temperature and next_1_hours (or next_6_hours) summary.symbol_code. */
         fun parse(body: String, now: Long): WeatherObs? = try {
             val ts = JSONObject(body).getJSONObject("properties").getJSONArray("timeseries")
@@ -130,9 +141,9 @@ class MetNo(private val ep: () -> WeatherEndpoints) {
                 val t = d.getJSONObject("instant").getJSONObject("details").getDouble("air_temperature")
                 val sym = (d.optJSONObject("next_1_hours") ?: d.optJSONObject("next_6_hours"))
                     ?.optJSONObject("summary")?.optString("symbol_code").orEmpty()
-                WeatherObs(t, WeatherCondition.fromMetSymbol(sym), !sym.endsWith("_night"), now, WeatherSource.MET_NORWAY)
+                if (!validTemp(t)) null else WeatherObs(t, WeatherCondition.fromMetSymbol(sym), !sym.endsWith("_night"), now, WeatherSource.MET_NORWAY)
             }
-        } catch (e: Exception) { null }
+        } catch (e: Exception) { null } catch (e: StackOverflowError) { null }
 
         fun parseHttpDate(s: String?): Long? = try {
             if (s == null) null else java.text.SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", Locale.US).parse(s)?.time

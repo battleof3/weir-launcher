@@ -12,6 +12,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * file without its end mark (written in place by an earlier version) counts as missing and is made again.
  */
 object IconFiles {
+    private const val MAX_BYTES = 8L * 1024 * 1024
     private val seq = AtomicInteger()
     private val IEND = byteArrayOf(0x49, 0x45, 0x4E, 0x44)
 
@@ -25,8 +26,11 @@ object IconFiles {
     }
 
     fun read(f: File): Bitmap? = try {
-        val d = f.readBytes()
-        if (complete(d)) BitmapFactory.decodeByteArray(d, 0, d.size) else { f.delete(); null }
+        // No saved icon comes near this size; a file that does is not one.
+        val d = if (f.length() <= MAX_BYTES) f.readBytes() else ByteArray(0)
+        val b = if (complete(d)) BitmapFactory.decodeByteArray(d, 0, d.size) else null
+        if (b == null && f.exists()) f.delete()
+        b
     } catch (e: Exception) { null }
 
     /** A PNG ends with an empty IEND chunk: its name and four bytes of checksum. */

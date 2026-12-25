@@ -11,6 +11,8 @@ import android.os.UserManager
 import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.util.LruCache
+import dev.cleanroom.launcher.text.Clip
+import dev.cleanroom.launcher.text.clipped
 
 /** Contact search through the contacts provider's own name filter (spec 07 §2). */
 class ContactsSource(private val context: Context) {
@@ -52,7 +54,7 @@ class ContactsSource(private val context: Context) {
                 var name = c.getString(2).orEmpty()
                 val hasNumber = c.getInt(4) > 0
                 if (name.isBlank()) name = fallbackName(id, work) ?: ""
-                out.add(ContactHit(id, lookup, name, c.getString(3), work, hasNumber))
+                out.add(ContactHit(id, lookup, name.clipped(Clip.LABEL), c.getString(3), work, hasNumber))
             }
         }
         return out
@@ -80,8 +82,8 @@ class ContactsSource(private val context: Context) {
         try {
             context.contentResolver.query(base, proj, Phone.CONTACT_ID + "=?", arrayOf(id.toString()), null)?.use { c ->
                 while (c.moveToNext()) {
-                    val n = c.getString(0) ?: continue
-                    val label = Phone.getTypeLabel(context.resources, c.getInt(1), c.getString(2)).toString()
+                    val n = c.getString(0)?.clipped(Clip.LABEL) ?: continue
+                    val label = Phone.getTypeLabel(context.resources, c.getInt(1), c.getString(2)).clipped(Clip.LABEL)
                     out.add(PhoneNumber(n, label, c.getInt(3) > 0))
                 }
             }

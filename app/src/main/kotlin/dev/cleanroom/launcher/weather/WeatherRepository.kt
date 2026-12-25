@@ -12,7 +12,9 @@ import dev.cleanroom.launcher.BuildConfig
 import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.data.Settings
 import dev.cleanroom.launcher.data.WeatherWhere
+import dev.cleanroom.launcher.data.validPlace
 import dev.cleanroom.launcher.net.DebugKnobs
+import dev.cleanroom.launcher.net.Http
 import dev.cleanroom.launcher.net.Identity
 import dev.cleanroom.launcher.net.NetGate
 import kotlinx.coroutines.CoroutineDispatcher
@@ -59,7 +61,7 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
     private val _manual = MutableSharedFlow<ManualEvent>(extraBufferCapacity = 8)
     val manual: SharedFlow<ManualEvent> = _manual
 
-    private class Stored(
+    internal class Stored(
         var obs: WeatherObs? = null, var met: MetNo.Cache? = null, var lastAttempt: Long = 0L, var lastManual: Long = 0L,
         var devLat: Double = Double.NaN, var devLon: Double = Double.NaN, var key: String = "",
     ) {
@@ -166,7 +168,8 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
         if (!started || s?.weatherOn != true || !loaded) return
         if (!interactive()) return // the screen-on receiver restarts it
         val interval = interval()
-        val d = (data.lastAttempt + interval - System.currentTimeMillis()).let { if (it <= 0) interval else it }
+        // A last attempt in the future (clock set back, damaged record) must not put the timer off.
+        val d = (data.lastAttempt + interval - System.currentTimeMillis()).let { if (it <= 0 || it > interval) interval else it }
         handler.postDelayed(refreshTimer, d)
     }
 
@@ -393,29 +396,39 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
     }
 
     private fun read(): Stored? = try {
-        if (!file.exists()) null else {
-            val j = JSONObject(file.readText())
-            val st = Stored(lastAttempt = j.optLong("last"), lastManual = j.optLong("manual"), key = j.optString("key"))
-            j.optJSONObject("dev")?.let { st.devLat = it.getDouble("lat"); st.devLon = it.getDouble("lon") }
-            st.obs = j.optJSONObject("obs")?.let { obsFrom(it) }
-            st.met = j.optJSONObject("met")?.let { m ->
-                MetNo.Cache(m.getString("lat"), m.getString("lon"), m.getLong("expires"), m.optString("lm"), m.optJSONObject("obs")?.let { obsFrom(it) })
-            }
-            st
-        }
+        if (!file.exists() || file.length() > Http.MAX_BODY_BYTES) null else parseStored(file.readText())
     } catch (e: Exception) { null }
 
     companion object {
         /** A device reading younger than this is reused instead of asking the location service again. */
         const val LOCATION_REUSE_MS = 5 * 60_000L
 
+        /** The stored record; a damaged part is left out and the others stay (011 B4). Null when it is not a record at all. */
+        internal fun parseStored(text: String): Stored? = try {
+            val j = JSONObject(text)
+            val st = Stored(lastAttempt = j.optLong("last"), lastManual = j.optLong("manual"), key = j.optString("key"))
+            j.optJSONObject("dev")?.let {
+                val lat = it.optDouble("lat"); val lon = it.optDouble("lon")
+                if (validPlace(lat, lon)) { st.devLat = lat; st.devLon = lon }
+            }
+            st.obs = j.optJSONObject("obs")?.let { obsFrom(it) }
+            st.met = j.optJSONObject("met")?.let { m ->
+                runCatching { MetNo.Cache(m.getString("lat"), m.getString("lon"), m.getLong("expires"), m.optString("lm"), m.optJSONObject("obs")?.let { obsFrom(it) }) }.getOrNull()
+            }
+            st
+        } catch (e: Exception) { null } catch (e: StackOverflowError) { null }
+
         private fun obsTo(o: WeatherObs) = JSONObject().put("t", o.tempC).put("c", o.condition.name).put("d", o.isDay).put("at", o.fetchedAt).put("src", o.source.name)
             .apply { o.hiC?.let { put("hi", it) }; o.loC?.let { put("lo", it) } }
-        private fun obsFrom(j: JSONObject) = WeatherObs(
-            j.getDouble("t"), runCatching { WeatherCondition.valueOf(j.getString("c")) }.getOrDefault(WeatherCondition.UNKNOWN),
-            j.optBoolean("d", true), j.getLong("at"), runCatching { WeatherSource.valueOf(j.getString("src")) }.getOrDefault(WeatherSource.OPEN_METEO),
-            if (j.has("hi")) j.optDouble("hi") else null, if (j.has("lo")) j.optDouble("lo") else null,
-        )
+        private fun obsFrom(j: JSONObject): WeatherObs? {
+            val t = j.optDouble("t"); val at = j.optLong("at")
+            if (!validTemp(t) || at <= 0) return null
+            return WeatherObs(
+                t, runCatching { WeatherCondition.valueOf(j.getString("c")) }.getOrDefault(WeatherCondition.UNKNOWN),
+                j.optBoolean("d", true), at, runCatching { WeatherSource.valueOf(j.getString("src")) }.getOrDefault(WeatherSource.OPEN_METEO),
+                j.optDouble("hi").takeIf(::validTemp), j.optDouble("lo").takeIf(::validTemp),
+            )
+        }
 
         private fun sameDay(a: Long, b: Long): Boolean {
             val ca = java.util.Calendar.getInstance().apply { timeInMillis = a }; val cb = java.util.Calendar.getInstance().apply { timeInMillis = b }

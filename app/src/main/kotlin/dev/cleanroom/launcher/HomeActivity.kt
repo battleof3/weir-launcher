@@ -624,9 +624,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
     }
 
     private fun loadCachedStrip() {
-        val letters = app.stripLetters
+        val letters = dev.cleanroom.launcher.list.cachedStripLetters(app.stripLetters)
         if (letters.isEmpty()) return
-        val items = listOf<StripItem>(StripItem.Favourites) + letters.map { StripItem.Letter(it.toString()) } + StripItem.More
+        val items = listOf<StripItem>(StripItem.Favourites) + letters.map { StripItem.Letter(it) } + StripItem.More
         cachedStrip = items
         scrubber.items = items
     }

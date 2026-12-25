@@ -4,6 +4,9 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import dev.cleanroom.launcher.data.TableSpec
+import dev.cleanroom.launcher.data.eachRow
+import dev.cleanroom.launcher.data.safely
 import dev.cleanroom.launcher.data.MISSING_KEEP_DAYS
 import dev.cleanroom.launcher.list.DAY_MS
 import dev.cleanroom.launcher.model.AppEntry
@@ -110,47 +113,54 @@ object DotLogic {
 }
 
 /** Disk access for the assignments, in its own small database so that the favourites database is untouched. IO thread only. */
-class DotDb(context: Context) : SQLiteOpenHelper(context, "dot.db", null, 2) {
-    override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL(
-            "CREATE TABLE assignments (gesture TEXT PRIMARY KEY NOT NULL, kind TEXT NOT NULL, component TEXT, pkg TEXT, " +
-                "shortcut_id TEXT, serial INTEGER, builtin TEXT, missing_since INTEGER)",
-        )
-        createMeta(db)
-    }
+class DotDb(private val context: Context) : SQLiteOpenHelper(context, FILE, null, 2) {
+    override fun onCreate(db: SQLiteDatabase) = TABLES.forEach { db.execSQL(it.create) }
 
-    private fun createMeta(db: SQLiteDatabase) = db.execSQL("CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY NOT NULL, v TEXT)")
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) { if (oldVersion < 2) db.execSQL(META.create) }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) { if (oldVersion < 2) createMeta(db) }
+    /** Going back from a later build: what it left is kept as far as this build can use it (see [safely]). */
+    override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+
+    private fun <T> safe(fallback: T, op: () -> T): T = safely(context, FILE, TABLES, fallback, op)
 
     /** The button icon choice (003 A05.4): a symbol id, or null for "follow the tap action". */
-    fun readIcon(): String? = readableDatabase.rawQuery("SELECT v FROM meta WHERE k = 'icon'", null).use { if (it.moveToFirst()) it.getString(0) else null }
+    fun readIcon(): String? = safe(null) {
+        readableDatabase.rawQuery("SELECT v FROM meta WHERE k = 'icon'", null).use { c ->
+            var v: String? = null
+            if (c.moveToFirst()) v = try { c.getString(0) } catch (e: RuntimeException) { null }
+            v
+        }
+    }
 
-    fun writeIcon(id: String?) {
+    fun writeIcon(id: String?) = safe(Unit) {
         val db = writableDatabase
         if (id == null) db.delete("meta", "k = 'icon'", null)
         else db.insertWithOnConflict("meta", null, ContentValues().apply { put("k", "icon"); put("v", id) }, SQLiteDatabase.CONFLICT_REPLACE)
+        Unit
     }
 
-    fun read(): DotMap = readableDatabase.rawQuery(
-        "SELECT gesture, kind, component, pkg, shortcut_id, serial, builtin, missing_since FROM assignments", null,
-    ).use { c ->
-        val m = LinkedHashMap<Gesture, DotAssignment>()
-        while (c.moveToNext()) {
-            val g = Gesture.fromId(c.getString(0)) ?: continue
-            val action: DotAction = when (c.getString(1)) {
-                "app" -> DotAction.App(c.getString(2), c.getLong(5))
-                "shortcut" -> DotAction.Shortcut(c.getString(3), c.getString(4), c.getLong(5))
-                "builtin" -> DotAction.Builtin(c.getString(6))
-                else -> continue
+    fun read(): DotMap = safe(emptyMap()) {
+        readableDatabase.rawQuery(
+            "SELECT gesture, kind, component, pkg, shortcut_id, serial, builtin, missing_since FROM assignments", null,
+        ).use { c ->
+            val m = LinkedHashMap<Gesture, DotAssignment>()
+            c.eachRow { r ->
+                val g = Gesture.fromId(r.getString(0))
+                val action: DotAction? = when (r.getString(1)) {
+                    "app" -> DotAction.App(r.getString(2), r.getLong(5))
+                    "shortcut" -> DotAction.Shortcut(r.getString(3), r.getString(4), r.getLong(5))
+                    "builtin" -> DotAction.Builtin(r.getString(6))
+                    else -> null
+                }
+                if (g != null && action != null) m[g] = DotAssignment(action, if (r.isNull(7)) null else r.getLong(7))
             }
-            m[g] = DotAssignment(action, if (c.isNull(7)) null else c.getLong(7))
+            m
         }
-        m
     }
 
-    fun write(g: Gesture, a: DotAssignment?) {
-        val db = writableDatabase
+    fun write(g: Gesture, a: DotAssignment?) = safe(Unit) { put(writableDatabase, g, a) }
+
+    private fun put(db: SQLiteDatabase, g: Gesture, a: DotAssignment?) {
         if (a == null) { db.delete("assignments", "gesture = ?", arrayOf(g.id)); return }
         val v = ContentValues().apply {
             put("gesture", g.id)
@@ -164,14 +174,25 @@ class DotDb(context: Context) : SQLiteOpenHelper(context, "dot.db", null, 2) {
         db.insertWithOnConflict("assignments", null, v, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
-    fun replaceAll(m: DotMap) {
+    fun replaceAll(m: DotMap) = safe(Unit) {
         val db = writableDatabase
         db.beginTransaction()
         try {
             db.delete("assignments", null, null)
-            m.forEach { (g, a) -> write(g, a) }
+            m.forEach { (g, a) -> put(db, g, a) }
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
+    }
+
+    internal companion object {
+        const val FILE = "dot.db"
+        private val META = TableSpec("meta", "CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY NOT NULL, v TEXT)", listOf("k", "v"), listOf("k"))
+        val TABLES = listOf(
+            TableSpec("assignments", "CREATE TABLE assignments (gesture TEXT PRIMARY KEY NOT NULL, kind TEXT NOT NULL, component TEXT, pkg TEXT, " +
+                "shortcut_id TEXT, serial INTEGER, builtin TEXT, missing_since INTEGER)",
+                listOf("gesture", "kind", "component", "pkg", "shortcut_id", "serial", "builtin", "missing_since"), listOf("gesture")),
+            META,
+        )
     }
 }
 

@@ -3,6 +3,8 @@ package dev.cleanroom.launcher.motion
 import android.app.WallpaperManager
 import android.content.Context
 import android.graphics.Point
+import dev.cleanroom.launcher.data.intOr
+import dev.cleanroom.launcher.data.stringOr
 import dev.cleanroom.launcher.theme.Wallpaper
 import dev.cleanroom.launcher.theme.Wallpapers
 import dev.cleanroom.launcher.wallpaper.WallpaperSetter
@@ -23,8 +25,8 @@ object WallpaperOwn {
 
     fun stored(c: Context): Stored? {
         val p = prefs(c)
-        val theme = p.getString("theme", null) ?: return null
-        return Stored(theme, p.getString("wallpaper", "").orEmpty(), p.getInt("id", -1), p.getInt("width", 0), p.getInt("height", 0), p.getInt("density", 0))
+        val theme = p.stringOr("theme", null) ?: return null
+        return Stored(theme, p.stringOr("wallpaper", "").orEmpty(), p.intOr("id", -1), p.intOr("width", 0), p.intOr("height", 0), p.intOr("density", 0))
     }
 
     /** The platform's id of the current Home wallpaper. Not on the main thread. */

@@ -85,7 +85,8 @@ data class PackArt(val extent: Float, val day: Int, val night: Int) {
 
         private fun read(c: Context, pkg: String, stamp: String): PackArt? = try {
             file(c, pkg).takeIf { it.exists() }?.readText()?.split(';')?.takeIf { it.size == 5 && it[0] == FORMAT && it[1] == stamp }
-                ?.let { PackArt(it[2].toFloat(), Integer.parseUnsignedInt(it[3], 16), Integer.parseUnsignedInt(it[4], 16)) }
+                // An extent that is not one (NaN, zero, huge) would scale the icons away: measured again.
+                ?.let { s -> s[2].toFloat().takeIf { it in 0.4f..1f }?.let { PackArt(it, Integer.parseUnsignedInt(s[3], 16), Integer.parseUnsignedInt(s[4], 16)) } }
         } catch (e: Exception) { null }
 
         private fun measure(c: Context, pkg: String, stamp: String): PackArt {

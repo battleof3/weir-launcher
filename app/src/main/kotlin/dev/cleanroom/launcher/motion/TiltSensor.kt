@@ -28,7 +28,7 @@ class TiltSensor(private val context: Context, private val onPose: (r: Float, q:
         if (registered) return
         val s = sensor(context) ?: return
         neutral = null; last = 0L; stillness.reset()
-        registered = manager.registerListener(this, s, PERIOD_US, 0)
+        registered = try { manager.registerListener(this, s, PERIOD_US, 0) } catch (e: RuntimeException) { false }
         if (BuildConfig.DEBUG) Log.i(TAG, "sensor registered at ${SystemClock.uptimeMillis()}: $reason")
         if (registered) fake?.let { startFake() }
     }
@@ -49,9 +49,8 @@ class TiltSensor(private val context: Context, private val onPose: (r: Float, q:
         val now = e.timestamp
         if (last != 0L && now - last < MIN_GAP_NS) return
         last = now
-        val v = e.values
-        val w = if (v.size > 3) v[3] else kotlin.math.sqrt(maxOf(0f, 1f - v[0] * v[0] - v[1] * v[1] - v[2] * v[2]))
-        reading(Tilt.matrix(v[0], v[1], v[2], w), now / 1e9f)
+        val v = Tilt.quaternion(e.values) ?: return
+        reading(Tilt.matrix(v[0], v[1], v[2], v[3]), now / 1e9f)
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
@@ -97,7 +96,8 @@ class TiltSensor(private val context: Context, private val onPose: (r: Float, q:
         private const val MIN_GAP_NS = 40_000_000L
 
         /** A sensor that needs no permission and gives the whole pose; null when the device has none. */
-        fun sensor(c: Context): Sensor? = c.getSystemService(SensorManager::class.java)
-            .let { it.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR) ?: it.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) }
+        fun sensor(c: Context): Sensor? = try {
+            c.getSystemService(SensorManager::class.java)?.let { it.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR) ?: it.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) }
+        } catch (e: RuntimeException) { null }
     }
 }

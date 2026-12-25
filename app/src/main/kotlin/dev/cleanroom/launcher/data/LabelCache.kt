@@ -1,5 +1,6 @@
 package dev.cleanroom.launcher.data
 
+import dev.cleanroom.launcher.text.Clip
 import dev.cleanroom.launcher.text.NormalizedLabel
 import java.io.File
 
@@ -13,6 +14,11 @@ import java.io.File
  * header (locales + launcher build). Packages the platform reports as touched are dropped ([dropPackage]); a locale change clears all.
  */
 class LabelCache(private val file: File, private val header: String) {
+    private companion object {
+        /** A normalized form is longer than its label (transliteration), but not by this much. */
+        const val MAX_KEY = 8 * Clip.LABEL
+    }
+
     class Cached(val label: String, val norm: NormalizedLabel?)
     private class Item(val stamp: String, val label: String, val norm: NormalizedLabel?)
     private val items = java.util.concurrent.ConcurrentHashMap<String, Item>()
@@ -30,7 +36,8 @@ class LabelCache(private val file: File, private val header: String) {
                 while (true) {
                     val l = r.readLine() ?: break
                     val p = l.split('\t')
-                    if (p.size >= 3) items[p[0]] = Item(p[1], p[2], if (p.size == 8 && p[7].length == 1) NormalizedLabel(p[3], p[4], p[5], parseStarts(p[6]), p[7][0]) else null)
+                    // A damaged line is left out, or read without its normalized form, which is then worked out again.
+                    if (p.size >= 3 && p[2].isNotBlank() && p[2].length <= Clip.LABEL) items[p[0]] = Item(p[1], p[2], normOf(p))
                 }
             }
         } catch (e: Exception) { items.clear() }
@@ -47,7 +54,14 @@ class LabelCache(private val file: File, private val header: String) {
         items[component] = Item(stamp, label, n); dirty = true
     }
 
-    private fun parseStarts(s: String): IntArray = if (s.isEmpty()) IntArray(0) else s.split(',').map { it.toInt() }.toIntArray()
+    private fun normOf(p: List<String>): NormalizedLabel? {
+        if (p.size != 8 || p[7].length != 1 || (p[7][0] !in 'A'..'Z' && p[7][0] != '#')) return null
+        if (p[3].length > MAX_KEY || p[4].length > MAX_KEY || p[5].length > MAX_KEY) return null
+        val starts = if (p[6].isEmpty()) IntArray(0) else p[6].split(',').map { it.toIntOrNull() ?: return null }.toIntArray()
+        var last = -1
+        for (s in starts) { if (s <= last || s >= p[4].length) return null; last = s }
+        return NormalizedLabel(p[3], p[4], p[5], starts, p[7][0])
+    }
 
     @Synchronized
     fun dropPackage(pkg: String) {

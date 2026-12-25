@@ -16,6 +16,10 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
 import dev.cleanroom.launcher.LauncherApp
+import dev.cleanroom.launcher.data.stringsOr
+import dev.cleanroom.launcher.data.longOr
+import dev.cleanroom.launcher.data.stringOr
+import dev.cleanroom.launcher.data.intOr
 import dev.cleanroom.launcher.net.Identity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -65,7 +69,7 @@ class ArcticonsInstaller(private val app: LauncherApp) : PackInstaller {
             fun decode(s: String): Record? = try {
                 val o = JSONObject(s)
                 Record(o.getString("key"), o.getString("pkg"), o.getString("name"), o.getLong("size"), o.getString("url"), o.getString("sha256"),
-                    o.getString("version"), o.getBoolean("update"), o.optString("standIn", "").ifEmpty { null })
+                    o.getString("version"), o.getBoolean("update"), o.optString("standIn", "").ifEmpty { null }).takeIf { it.size > 0 }
             } catch (e: Exception) { null }
         }
     }
@@ -75,7 +79,7 @@ class ArcticonsInstaller(private val app: LauncherApp) : PackInstaller {
         // A download interrupted by the end of the process: shown as stopped, continued on the Icons screen (D4).
         Thread({
             try {
-                prefs.getInt(K_SESSION, -1).takeIf { it >= 0 }?.let { abandon(it) } // a session the process died in while filling it
+                prefs.intOr(K_SESSION, -1).takeIf { it >= 0 }?.let { abandon(it) } // a session the process died in while filling it
                 val r = try { if (recordFile.exists()) Record.decode(recordFile.readText()) else null } catch (e: Exception) { null }
                 val part = r?.let { partFile(it) }
                 synchronized(lock) {
@@ -128,7 +132,7 @@ class ArcticonsInstaller(private val app: LauncherApp) : PackInstaller {
         val v = variants().firstOrNull { it.key in l.assets && updateFor(it, l.version) }
         if (v == null) { main.post { if (app.iconPacks.ready) app.iconPacks.clearNotice(IconNotice.Kind.UPDATE) }; return } // updated or gone meanwhile
         val stamp = l.version + "|" + v.pkg
-        if (prefs.getString(K_NOTIFIED, null) == stamp) return
+        if (prefs.stringOr(K_NOTIFIED, null) == stamp) return
         prefs.edit().putString(K_NOTIFIED, stamp).apply()
         main.post { if (app.iconPacks.ready) app.iconPacks.addNotice(IconNotice(IconNotice.Kind.UPDATE, IconPacks.label(app, v.pkg))) }
     }
@@ -218,8 +222,8 @@ class ArcticonsInstaller(private val app: LauncherApp) : PackInstaller {
 
     override fun anyUpdateKnown(): Boolean {
         val l = (_listing.value as? ListingState.Ready)?.listing
-        val version = l?.version ?: prefs.getString(K_LISTING_VERSION, null)?.takeIf { prefs.getString(K_LISTING_FOR, "") == (IconDebug.standIn() ?: "") } ?: return false
-        val keys = l?.assets?.keys ?: prefs.getStringSet(K_LISTING_KEYS, null).orEmpty()
+        val version = l?.version ?: prefs.stringOr(K_LISTING_VERSION, null)?.takeIf { prefs.stringOr(K_LISTING_FOR, "") == (IconDebug.standIn() ?: "") } ?: return false
+        val keys = l?.assets?.keys ?: prefs.stringsOr(K_LISTING_KEYS)
         return variants().any { it.key in keys && updateFor(it, version) }
     }
 
@@ -233,7 +237,7 @@ class ArcticonsInstaller(private val app: LauncherApp) : PackInstaller {
         if (lastCheck in 1..now && now - lastCheck < interval) return // the usual case: nothing to do, no thread
         Thread({
             synchronized(checkLock) {
-                val last = prefs.getLong(K_LAST_CHECK, 0); lastCheck = last
+                val last = prefs.longOr(K_LAST_CHECK, 0); lastCheck = last
                 if (last in 1..now && now - last < interval) return@Thread
                 val anyUpdatable = variants().any { info(it.pkg) != null && updatable(it.pkg) }
                 if (!ReleaseRules.weeklyCheckDue(true, anyUpdatable, isMetered(), connected(), now, last, interval)) return@Thread

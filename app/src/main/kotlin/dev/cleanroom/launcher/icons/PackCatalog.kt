@@ -3,6 +3,8 @@ package dev.cleanroom.launcher.icons
 import android.content.Context
 import android.content.res.Resources
 import android.util.Xml
+import dev.cleanroom.launcher.text.Clip
+import dev.cleanroom.launcher.text.clipped
 import org.xmlpull.v1.XmlPullParser
 
 /**
@@ -37,12 +39,13 @@ class PackCatalog(val sections: List<Section>, private val ids: Map<String, Int>
             val out = ArrayList<Section>()
             var title: String? = null
             var icons = LinkedHashSet<String>()
+            var count = 0
             fun close() { if (icons.isNotEmpty()) out.add(Section(title, icons.toList())); icons = LinkedHashSet() }
             var ev = p.eventType
             while (ev != XmlPullParser.END_DOCUMENT) {
                 if (ev == XmlPullParser.START_TAG) when (p.name) {
-                    "category" -> { close(); title = p.getAttributeValue(null, "title")?.trim()?.takeIf { it.isNotEmpty() } }
-                    "item" -> p.getAttributeValue(null, "drawable")?.let { if (AppFilter.validName(it)) icons.add(it) }
+                    "category" -> { close(); title = p.getAttributeValue(null, "title")?.clipped(Clip.LABEL)?.trim()?.takeIf { it.isNotEmpty() } }
+                    "item" -> p.getAttributeValue(null, "drawable")?.let { if (count < AppFilter.MAX_ROWS && AppFilter.validName(it) && icons.add(it)) count++ }
                 }
                 ev = p.next()
             }
@@ -54,7 +57,14 @@ class PackCatalog(val sections: List<Section>, private val ids: Map<String, Int>
          * Null when the pack can't be read at all. A big pack's rows are handed to [early] before it is known which of them exist
          * (that takes about as long as reading them), so its first icons show at once; names that don't exist go a moment later.
          */
-        fun read(c: Context, pkg: String, early: (PackCatalog) -> Unit = {}): PackCatalog? {
+        fun read(c: Context, pkg: String, early: (PackCatalog) -> Unit = {}): PackCatalog? = try {
+            readPack(c, pkg, early)
+        } catch (e: Throwable) { // the pack was removed meanwhile, or is damaged or far too large
+            android.util.Log.w(PackIndex.TAG, "catalog of $pkg not read: ${e.javaClass.simpleName}")
+            null
+        }
+
+        private fun readPack(c: Context, pkg: String, early: (PackCatalog) -> Unit): PackCatalog? {
             val t0 = android.os.SystemClock.elapsedRealtime()
             val res = try { PackIndex.resources(c, pkg, night = false) } catch (e: Exception) { return null }
             val rows = catalogRows(res, pkg)

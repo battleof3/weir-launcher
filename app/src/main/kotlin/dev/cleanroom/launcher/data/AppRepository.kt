@@ -21,7 +21,9 @@ import androidx.core.content.ContextCompat
 import dev.cleanroom.launcher.HomeActivity
 import dev.cleanroom.launcher.model.AppEntry
 import dev.cleanroom.launcher.model.EntryKey
+import dev.cleanroom.launcher.text.Clip
 import dev.cleanroom.launcher.text.LabelNormalizer
+import dev.cleanroom.launcher.text.clipped
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -454,10 +456,9 @@ class AppRepository(
 
     private fun readSavedWork(serial: Long): List<AppEntry> = try {
         if (!workFile.exists()) emptyList() else workFile.readLines().mapNotNull { line ->
-            val p = line.split('\t')
-            if (p.size < 5 || p[0].toLongOrNull() != serial) return@mapNotNull null
-            val cn = ComponentName.unflattenFromString(p[1]) ?: return@mapNotNull null
-            AppEntry(EntryKey(p[1], serial), cn.packageName, p[2], true, installTimes.timeFor(serial, cn.packageName, 0L, false), true, p[4] == "1", normalizer.normalize(p[2]), p.getOrNull(5)?.toIntOrNull() ?: AppEntry.NO_CATEGORY)
+            val w = WorkLine.parse(line)?.takeIf { it.serial == serial } ?: return@mapNotNull null
+            val cn = ComponentName.unflattenFromString(w.component) ?: return@mapNotNull null
+            AppEntry(EntryKey(w.component, serial), cn.packageName, w.label, true, installTimes.timeFor(serial, cn.packageName, 0L, false), true, w.canUninstall, normalizer.normalize(w.label), w.category)
         }
     } catch (e: Exception) { emptyList() }
 
@@ -494,7 +495,7 @@ class AppRepository(
         val stamp = stampOf(app, stamps)
         stampByKey[key] = stamp
         val cached = labelCache.get(flat, stamp)
-        val label = cached?.label ?: (info.label?.toString().orEmpty().ifBlank { cn.packageName })
+        val label = cached?.label ?: (info.label?.clipped(Clip.LABEL).orEmpty().ifBlank { cn.packageName })
         val norm = cached?.norm ?: normMemo.getOrPut(label) { normalizer.normalize(label) }
         if (cached?.norm == null) labelCache.put(flat, stamp, label, norm)
         val time = installTimes.timeFor(serial, cn.packageName, info.firstInstallTime, !isWork)
@@ -537,7 +538,7 @@ class AppRepository(
         val cn = info.componentName
         val key = EntryKey(cn.flattenToString(), serial)
         infos.putIfAbsent(key, info)
-        val label = info.label?.toString().orEmpty().ifBlank { cn.packageName }
+        val label = info.label?.clipped(Clip.LABEL).orEmpty().ifBlank { cn.packageName }
         return AppEntry(key, cn.packageName, label, isWork, installTimes.timeFor(serial, cn.packageName, info.firstInstallTime, !isWork), dimmed,
             canUninstall = app.flags and ApplicationInfo.FLAG_SYSTEM == 0, norm = normalizer.normalize(label), category = app.category)
     }

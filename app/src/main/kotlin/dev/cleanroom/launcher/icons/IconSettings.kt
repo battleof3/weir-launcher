@@ -2,6 +2,9 @@ package dev.cleanroom.launcher.icons
 
 import android.content.Context
 import android.content.SharedPreferences
+import dev.cleanroom.launcher.data.boolOr
+import dev.cleanroom.launcher.data.longOr
+import dev.cleanroom.launcher.data.stringOr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -44,11 +47,12 @@ class IconSettingsStore(context: Context) {
         e.apply()
     }
 
-    private fun read() = try {
+    /** Each value falls back by itself (011 B4): one of the wrong kind leaves the others. */
+    private fun read(): IconSettings {
         convertOnce()
-        IconSettings(prefs.getString(K_PACK, "") ?: "", prefs.getBoolean(K_MATCH, false), Uncovered.fromId(prefs.getString(K_UNCOVERED, null)),
-            prefs.getBoolean(K_CHECK, true), prefs.getBoolean(K_SHOW_ARCTICONS, false))
-    } catch (e: ClassCastException) { IconSettings() }
+        return IconSettings(str(K_PACK) ?: "", prefs.boolOr(K_MATCH, false), Uncovered.fromId(str(K_UNCOVERED)),
+            prefs.boolOr(K_CHECK, true), prefs.boolOr(K_SHOW_ARCTICONS, false))
+    }
 
     fun update(f: (IconSettings) -> IconSettings) {
         val n = f(_state.value)
@@ -59,9 +63,9 @@ class IconSettingsStore(context: Context) {
     }
 
     /** Small persistent values of the icon code (profiles, notices, check times). */
-    fun str(k: String): String? = try { prefs.getString(k, null) } catch (e: ClassCastException) { null }
+    fun str(k: String): String? = prefs.stringOr(k, null)
     fun putStr(k: String, v: String?) { prefs.edit().apply { if (v == null) remove(k) else putString(k, v) }.apply() }
-    fun long(k: String): Long = try { prefs.getLong(k, 0L) } catch (e: ClassCastException) { 0L }
+    fun long(k: String): Long = prefs.longOr(k, 0L)
     fun putLong(k: String, v: Long) { prefs.edit().putLong(k, v).apply() }
 
     companion object {

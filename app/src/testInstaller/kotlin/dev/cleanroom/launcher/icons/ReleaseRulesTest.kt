@@ -8,6 +8,13 @@ import org.junit.Test
 
 /** Task 010 D2/D5: hosts, the listing and the weekly check. */
 class ReleaseRulesTest {
+    /** Task 011 B4: a listing that is empty, cut off, of the wrong kind or nested endlessly is no listing, or one without files. */
+    @Test fun brokenListings() {
+        for (b in listOf("", "{", "[]", "<html>", "{\"tag_name\":5,", "[".repeat(200_000), "{\"a\":" + "[".repeat(200_000)))
+            assertNull(ReleaseRules.parse(b, listOf("normal"), null))
+        assertTrue(ReleaseRules.parse("{\"tag_name\":\"1.0\",\"assets\":[1,null,{\"name\":7,\"size\":\"x\"}]}", listOf("normal"), null)!!.assets.isEmpty())
+    }
+
     @Test fun onlyGithubHostsOverHttps() {
         assertTrue(ReleaseRules.allowed("https://api.github.com/repos/Arcticons-Team/Arcticons/releases/latest", null))
         assertTrue(ReleaseRules.allowed("https://github.com/Arcticons-Team/Arcticons/releases/download/1/a.apk", null))
