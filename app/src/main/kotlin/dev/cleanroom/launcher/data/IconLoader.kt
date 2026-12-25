@@ -110,6 +110,8 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
     // Icons of the favourites are kept on disk (PNG, the same bitmaps the rows draw), so a cold start can draw Home with real
     // icons at once instead of after the platform has been asked for each one.
     private var diskDir: java.io.File? = null
+    /** One after the other: the style's name and the icons drawn in it belong together. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class) private val disk = Dispatchers.IO.limitedParallelism(1)
     private fun diskFile(id: String) = java.io.File(diskDir, android.util.Base64.encodeToString(id.toByteArray(), android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING) + ".png")
 
     /** Reads the persisted favourite icons into the cache. IO thread, once, right at process start. */
@@ -154,25 +156,30 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
         val dir = diskDir ?: return
         val key = styleKey ?: return
         favEntries = list
-        if (pinnedKey != key) { pinned.clear(); pinnedKey = key; val d = dir; scope.launch(Dispatchers.IO) { writeStyle(d, key) } }
+        if (pinnedKey != key) {
+            pinned.clear(); pinnedKey = key
+            // The files there show another style: they go before the new style's name is written, and the icons known already follow it.
+            val known = list.mapNotNull { e -> cache.get(e.key.id)?.let { diskFile(e.key.id) to it.bmp } }
+            scope.launch(disk) { dir.listFiles().orEmpty().forEach { it.delete() }; writeStyle(dir, key); for ((f, bmp) in known) writePng(f, bmp) }
+        }
         val keep = list.map { diskFile(it.key.id).name }.toSet() + STYLE_FILE
         pinned.keys.retainAll(list.mapTo(HashSet()) { it.key.id })
         for (e in list) cache.get(e.key.id)?.let { pinned[e.key.id] = it }
-        scope.launch(Dispatchers.IO) { dir.listFiles().orEmpty().filter { it.name !in keep && !it.name.endsWith(".tmp") }.forEach { it.delete() } }
+        scope.launch(disk) { dir.listFiles().orEmpty().filter { it.name !in keep && !it.name.endsWith(".tmp") }.forEach { it.delete() } }
         for (e in list) {
             val id = e.key.id
             val file = diskFile(id)
             val cached = (if (pinnedKey == key) pinned[id] else null) ?: cache.get(id)
-            if (cached == null) { load(e) { cache.get(id)?.let { b -> pinned[id] = b; scope.launch(Dispatchers.IO) { writePng(file, b.bmp) } } }; continue }
+            if (cached == null) { load(e) { cache.get(id)?.let { b -> pinned[id] = b; scope.launch(disk) { writePng(file, b.bmp) } } }; continue }
             if (verified.add(id)) {
                 val gen = generation
                 scope.launch {
                     val fresh = withContext(Dispatchers.IO) { try { repo.loadIcon(e, sizePx) } catch (ex: Exception) { null } }
                     if (fresh != null && gen == generation && !fresh.sameAs(cached.bmp)) {
                         val f = face(e, fresh)
-                        cache.put(id, f); pinned[id] = f; withContext(Dispatchers.IO) { writePng(file, fresh) }
+                        cache.put(id, f); pinned[id] = f; withContext(disk) { writePng(file, fresh) }
                         onChanged?.invoke()
-                    } else if (fresh != null && !file.exists()) withContext(Dispatchers.IO) { writePng(file, cached.bmp) }
+                    } else if (fresh != null && !file.exists()) withContext(disk) { writePng(file, cached.bmp) }
                 }
             }
         }
@@ -259,7 +266,7 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
                 for (e in favEntries) faces[e.key.id]?.let { pinned[e.key.id] = it }
                 diskDir?.let { dir ->
                     val favs = favEntries.mapNotNull { e -> fresh[e.key.id]?.let { e.key.id to it } }
-                    scope.launch(Dispatchers.IO) {
+                    scope.launch(disk) {
                         dir.listFiles().orEmpty().forEach { it.delete() }
                         writeStyle(dir, key) // first: a crash before the icons are written leaves fewer files, never wrong ones
                         for ((id, b) in favs) writePng(diskFile(id), b)

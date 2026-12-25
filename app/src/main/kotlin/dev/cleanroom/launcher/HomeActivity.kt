@@ -2388,6 +2388,18 @@ class HomeActivity : ComponentActivity(), SearchHost {
     }
 
     /**
+     * A view that asked for a layout during the pass just done: outside a window nobody passes that on, so its parents are marked here.
+     * Whether there was one.
+     */
+    private fun askAgain(v: View): Boolean {
+        if (v.visibility == View.GONE) return false
+        var any = v.isLayoutRequested
+        if (v is ViewGroup) for (i in 0 until v.childCount) if (askAgain(v.getChildAt(i))) any = true
+        if (any) v.forceLayout()
+        return any
+    }
+
+    /**
      * Task 011 A1: where the first frame is a picture, Home is laid out and drawn into it before its window exists, with the size and the
      * bars the platform names already: the GPU is being connected meanwhile, and the main thread would only wait for it afterwards.
      */
@@ -2396,11 +2408,11 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val m = windowManager.currentWindowMetrics
         ViewCompat.dispatchApplyWindowInsets(root, WindowInsetsCompat.toWindowInsetsCompat(m.windowInsets))
         val w = m.bounds.width(); val h = m.bounds.height()
-        for (i in 0 until 3) {
+        for (i in 0 until 6) {
             root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
             root.layout(0, 0, w, h)
             syncStack()
-            if (!root.isLayoutRequested) break
+            if (!askAgain(root)) break
         }
         updateScrim(); placeMediaSlot()
         root.takePicture()
