@@ -471,45 +471,30 @@ internal object CoolPainters {
     }
 
     /** B2's gloss orb button. */
-    fun orb(l: OrbLook): ButtonPainter = object : ButtonPainter {
-        private var unit = 0f
-        private val body = fill()
-        private val shine = fill()
-        /** Not dithered: dithering left specks along the rim of the fully faded circle. */
-        private val shadow = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val rim = line(1f)
-        private val r get() = l.aroundDp * unit
-
-        private fun build(d: Float) {
-            unit = d
-            val r = r
-            // Centered 50% across and 115% down; 40% of the way to the farthest corner (a top one).
-            val gy = -r + 2.3f * r
-            val far = kotlin.math.hypot(r, 2.3f * r)
-            body.shader = RadialGradient(0f, gy, far, intArrayOf(l.light, l.deep, l.deep), floatArrayOf(0f, 0.4f, 1f), Shader.TileMode.CLAMP)
-            shine.shader = LinearGradient(0f, -r, 0f, -r / 2f, l.shine, l.shine and CLEAR, Shader.TileMode.CLAMP)
-            // A disc's shadow with a blur of 6, as a radial fall: half the strength at the disc's edge.
+    fun orb(l: OrbLook): ButtonPainter = object : WarmPainters.Cached(l.aroundDp + 20f) {
+        override fun paint(c: Canvas, m: Float, d: Float) {
+            val r = l.aroundDp * d
+            // A disc's shadow with a blur of 6, as a radial fall: half the strength at the disc's edge, faded out two deviations
+            // past it. Not dithered: dithering left specks along the rim of the fully faded circle.
             val sigma = 6f * d
-            // Faded out two deviations past the edge, well inside the gradient's own end and the circle drawn.
             val end = r + 2.5f * sigma
             val a = l.shadow ushr 24
             fun at(share: Float) = Contrast.withAlpha(l.shadow, (a * share).roundToInt())
+            val shadow = Paint(Paint.ANTI_ALIAS_FLAG)
             shadow.shader = RadialGradient(0f, 5f * d, end, intArrayOf(at(0.98f), at(0.84f), at(0.5f), at(0.16f), at(0f), at(0f)),
                 floatArrayOf(0f, (r - sigma) / end, r / end, (r + sigma) / end, (r + 2f * sigma) / end, 1f), Shader.TileMode.CLAMP)
-            rim.strokeWidth = d
-        }
-
-        override fun draw(c: Canvas, cx: Float, cy: Float, d: Float) {
-            if (d != unit) build(d)
-            val r = r
-            c.save()
-            c.translate(cx, cy)
+            // The body: centered 50% across and 115% down; 40% of the way to the farthest corner (a top one).
+            val body = fill()
+            body.shader = RadialGradient(0f, -r + 2.3f * r, kotlin.math.hypot(r, 2.3f * r), intArrayOf(l.light, l.deep, l.deep), floatArrayOf(0f, 0.4f, 1f), Shader.TileMode.CLAMP)
+            val shine = fill()
+            shine.shader = LinearGradient(0f, -r, 0f, -r / 2f, l.shine, l.shine and CLEAR, Shader.TileMode.CLAMP)
+            val rim = line(d)
+            c.translate(m, m)
             c.drawCircle(0f, 5f * d, r + 14f * d, shadow)
             rim.color = l.outer; c.drawCircle(0f, 0f, r + d / 2f, rim)
             c.drawCircle(0f, 0f, r, body)
             c.drawCircle(0f, 0f, r, shine)
             rim.color = l.hairline; c.drawCircle(0f, 0f, r - d / 2f, rim)
-            c.restore()
         }
     }
 

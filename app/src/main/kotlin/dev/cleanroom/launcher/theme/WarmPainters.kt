@@ -164,8 +164,11 @@ internal object WarmPainters {
 
     // ------------------------------------------------------------------ B3 to B5: the dot button
 
-    /** A button drawn once per scale into a picture with [margin] dp of room around the shape for its shadow. */
-    private abstract class Cached(private val halfDp: Float) : ButtonPainter {
+    /**
+     * A button drawn once per scale into a picture reaching [halfDp] dp from its middle, room for its shadow included. Drawn straight
+     * to the screen, gradients of more than two colors on round shapes crash the Android emulator's renderer (docs/DECISIONS.md).
+     */
+    internal abstract class Cached(private val halfDp: Float) : ButtonPainter {
         private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
         private var bitmap: Bitmap? = null
         private var scale = 0f
@@ -326,7 +329,9 @@ internal object WarmPainters {
 
     /** The cards and colon dots of the Big clock, in units of a card [WIDTH] wide and [HEIGHT] high, drawn at [s] pixels per unit. */
     class Flip(val look: FlipLook, private val s: Float, typeface: android.graphics.Typeface) {
-        private val fill = paint()
+        private val fill = Paint(Paint.FILTER_BITMAP_FLAG)
+        /** The card's face, drawn once (as [Cached] says). */
+        private val faceOf: Bitmap
         private val edge = paint().apply { style = Paint.Style.STROKE; color = look.edge }
         private val light = paint().apply { color = look.highlight }
         private val dotPaint = paint().apply { color = look.digit }
@@ -341,9 +346,10 @@ internal object WarmPainters {
         init {
             val w = WIDTH * s; val h = HEIGHT * s; val r = RADIUS * s; val u = s
             card = roundRect(0f, 0f, w, h, r)
-            fill.color = BLACK
-            fill.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(look.top, look.beforeFold, look.afterFold, look.bottom),
+            val face = paint(); face.color = BLACK
+            face.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(look.top, look.beforeFold, look.afterFold, look.bottom),
                 floatArrayOf(0f, 0.49f, 0.50f, 1f), Shader.TileMode.CLAMP)
+            faceOf = Bitmap.createBitmap(ceil(w).toInt().coerceAtLeast(1), ceil(h).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888).also { Canvas(it).drawPath(card, face) }
             edge.strokeWidth = u
             shine = crescent(roundRect(u, u, w - u, h - u, r - u), u)
             val box = Rect().also { digit.getTextBounds("0", 0, 1, it) }
@@ -356,7 +362,7 @@ internal object WarmPainters {
             shadow.draw(c, moved)
             val save = c.save()
             c.translate(left, top)
-            c.drawPath(card, fill)
+            c.drawBitmap(faceOf, 0f, 0f, fill)
             c.drawRoundRect(s / 2f, s / 2f, w - s / 2f, h - s / 2f, RADIUS * s - s / 2f, RADIUS * s - s / 2f, edge)
             c.drawPath(shine, light)
             c.drawText(value, w / 2f, baseline, digit)

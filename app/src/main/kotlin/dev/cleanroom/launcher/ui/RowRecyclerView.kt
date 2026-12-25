@@ -41,8 +41,16 @@ class RowRecyclerView(context: Context) : RecyclerView(context) {
         }
         if (!clipVertical) { super.dispatchDraw(c); return }
         val save = c.save()
-        c.clipRect(0, paddingTop, width, height - paddingBottom)
+        // 016 B2: gloss panels keep their drop shadow whole at the ends of a list that doesn't scroll.
+        val gloss = dev.cleanroom.launcher.theme.ThemeManager.current.look.materials?.row is dev.cleanroom.launcher.theme.GlossLook
+        val room = if (!gloss || clipChildren || canScrollVertically(-1) || canScrollVertically(1)) 0 else (SHADOW_ROOM * resources.displayMetrics.density).toInt()
+        c.clipRect(0, paddingTop - room, width, height - paddingBottom + room)
         super.dispatchDraw(c)
         c.restoreToCount(save)
+    }
+
+    private companion object {
+        /** How far a gloss panel's shadow reaches, dp. */
+        const val SHADOW_ROOM = 28f
     }
 }
