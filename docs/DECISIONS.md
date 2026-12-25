@@ -573,6 +573,20 @@ Changed:
 - **Saturation 140 % behind Aero's sheets is left out.** Android's blur behind a window has no saturation; the blur of 10 is there where the device can.
 - **Frosted icon plate borrowed by Skeuomorphic, dark:** one step of black (of 255) under it, as 015 C2 allows.
 
+### Skeuomorphic
+- **Leather panel:** from 12 units before the icons' plates (2 dp wider than the icons) to the rows' end, at least 8 from the screen's edge. Its lower padding shrinks (2 at the least) to stay clear of the dot button, the upper one below a media or notification card. Grooves end 4 units inside the padding. Pressed and focused marks have rounded corners inside the stitches.
+- **Stitches:** dashes and gaps 6 to 4, fitted so that the seam is even all around. On a bottom sheet the seam runs off the screen's lower edge. Surfaces under 96 dp have none.
+- **No favorites:** the hint stands on a card in this theme; in the others it stays plain text over the veil.
+- **Flip clock:** the cards fill the width, so three are larger than four, up to 2.2 dp a unit. AM or PM stands small beside the last card. The clock is one spoken text.
+
+### Hive and Cat café
+- **Ears of the eared tile** on a chosen shape: the shape is 80 % of the plate, its middle at 59 % of the height; the ears are those of C1, joined to it as one outline.
+- **Analog in Cat café:** the date's number on the dial is Quicksand; the hour numbers count as the clock's digits.
+- **Fonts:** Quicksand and Nunito are read when Cat café or its preview is shown and let go when it leaves the screen. Debug builds log both under `WeirFonts`.
+
+### Plates
+- **Room for shadows and fringes:** what reaches beyond a plate's square (the lens ring's fringes, the orb's and the tile's shadow) is part of the icon's picture, which then is a little larger than the icon; the icon and the row keep their places.
+
 ## QA round 24
 - **Home from settings** is started without the component's name. Only then does the platform treat a Home that isn't running as the home task; by name it became a task of its own and stayed in the recent apps (012 T12). A Home that has to be made anew gets up to 1.9 s before the dot button's menu is given up.
 - **3-button navigation in Default:** over a light wallpaper the bar has a short dark veil of its own (up to 47 %), about 3:1 for the white buttons on white. Over a dark wallpaper and with gestures nothing is drawn. This is the one change to Default's look in this round (T3), made for QA r24 p1 visual 2.
