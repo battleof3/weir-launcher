@@ -279,7 +279,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun syncCompanion() {
         if (settings.companion.isEmpty()) {
             root.removeCallbacks(makeCompanion)
-            companion?.remove(); companion = null
+            companion?.remove(forget = true); companion = null
+            root.claim = null; root.claimed = null
         } else companion?.configure() ?: run {
             if (revealedOnce) { root.removeCallbacks(makeCompanion); root.postDelayed(makeCompanion, COMPANION_DELAY_MS) }
         }

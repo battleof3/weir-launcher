@@ -161,12 +161,14 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
         configure(initial = true)
         scrubber.onBulge = ::onBulge
         front.add(this)
-        host.updateFront()
+        if (front.front) onFrontChanged() else host.updateFront()
         if (BuildConfig.DEBUG) live = this
     }
 
-    fun remove() {
+    /** [forget]: the companion was turned off, so it starts attached when turned on again (B5). */
+    fun remove(forget: Boolean = false) {
         halt()
+        if (forget) Memory.detached = false
         handler.removeCallbacks(due)
         front.remove(this)
         scrubber.onBulge = null
@@ -381,7 +383,7 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
     fun refresh() {
         if (view.pictures == null || root.width == 0 || scrubber.height == 0 || scrubber.width == 0) return
         if (mode == Mode.DRAG && !host.surface()) release(false)
-        if (mode != Mode.SCRUB && !scrubber.held) left = scrubber.leftSide
+        if (mode != Mode.SCRUB && !scrubber.held && !fadingOut) left = scrubber.leftSide
         if (mode == Mode.FREE && !follow) mode = Mode.REST
         val wasY = ty
         retarget()
@@ -596,9 +598,8 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
 
         if (abs(tx - x) > 0.4f && !falling || abs(ty - y) > 0.4f && !falling || size != tsize || angle != want || speed > 6 * dp) alive = true
         // A target that the letters keep it from is reached as far as it will be.
-        if (alive && a == null && !falling && bobbing < 0f && abs(x - oldX) + abs(y - oldY) < 0.05f && angle == want && bob == 0f && tail == 0f &&
+        if (alive && a == null && !falling && bobbing < 0f && size == tsize && abs(x - oldX) + abs(y - oldY) < 0.05f && angle == want && bob == 0f && tail == 0f &&
             fade == 1f && trails == null && pressFor <= 0f) alive = false
-        if (noRoom && !fadingOut && fade == 1f) alive = trails != null
         apply()
         if (!alive) settled()
         return alive
@@ -641,7 +642,7 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
                 trails().bubble(x - vx / speed * d, y - vy / speed * d, now, ink().line)
             }
             CompanionKind.SUN -> {
-                val strength = if (mode == Mode.SCRUB && !escaped) scrubber.grown else if (trails != null) min(scrubber.grown, if (escaped) 0f else 1f) else 0f
+                val strength = if ((mode == Mode.SCRUB || mode == Mode.REST) && !escaped) scrubber.grown else 0f
                 if (strength > 0.01f || trails != null) {
                     val t = if (strength > 0.01f) trails() else trails!!
                     t.flare(strength, x, y, px(selected[0]), selected[1], CompanionColors.flare(host.theme.dark), now)
@@ -917,7 +918,7 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
         dragging = true
         originMode = mode; originX = tx; originY = ty
         dragAttached = mode == Mode.REST
-        mode = Mode.DRAG; falling = false; act = null; bobbing = -1f
+        mode = Mode.DRAG; falling = false; act = null; bobbing = -1f; attachedAt = SystemClock.uptimeMillis()
         Memory.detached = false
         if (walks) { cat.x = x; cat.y = y; cat.pickup(SystemClock.uptimeMillis()); slept = false; apply(); arm() }
     }
@@ -1011,6 +1012,8 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
         Memory.keep(kind.id, tx / dp, ty / dp)
         arm()
     }
+
+    fun debugEmpty(px: Float, py: Float) = host.emptySpot(px, py)
 
     /** The center, in dp, for a test finger to start a drag on. */
     fun debugCenter(): Pair<Float, Float> = (if (walks) cat.x else x) / dp to (if (walks) cat.y else y) / dp
