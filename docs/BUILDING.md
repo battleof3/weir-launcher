@@ -25,8 +25,8 @@ Requirements: JDK 21, the Android SDK with platform `android-36` and build-tools
 2. Build: `./gradlew assembleDebug` (or `gradle assembleDebug` with a local Gradle 8.14.3) (the APK is `app/build/outputs/apk/debug/app-debug.apk`).
    After one online run the build also works offline: `./gradlew --offline assembleDebug`.
 3. Unit tests: `./gradlew test`. Lint: `./gradlew lint`.
-   Debug builds store their code uncompressed (about 11 MB): they run straight from the APK, and unpacking it at every start would slow cold start. Release builds are unaffected.
-4. Release build: `./gradlew assembleRelease`. Release builds always talk to the real weather services;
+   Debug builds store their code uncompressed (about 11 MB): they run straight from the APK, and unpacking it at every start would slow cold start. 
+4. Release build: `./gradlew assembleRelease` (shrunk and optimized; unsigned without a key, see "Signing"). Release builds always talk to the real weather services;
    only debug builds can be pointed at the local stand-in (see "Test helpers" below).
 
 5. Leaving features out. Two Gradle properties leave a feature and its permissions out of any build; they can be combined, and
@@ -69,9 +69,35 @@ no launcher-icon entry of its own: it is started by the Home button, or with
 
 ## Signing
 
-Every module (launcher, `:samples`, `:notifier`; the `:testpacks` have their own keys, see below) and every build type is signed with the committed throwaway
-development key `keystore/debug.keystore` (password `android`, alias `androiddebugkey`). It is not a secret and not a
-release key; it only makes each new APK install over the previous one (`adb install -r`).
+No signing key and no password is in the repository, and `.gitignore` keeps keystores out.
+
+**Debug builds and the test helpers** are signed with a development key that the build makes on your machine when none is there yet.
+It is kept in `~/.weir-dev-keys` (another place: `-PdevKeys=<dir>`) with its random password beside it, and used for every later build
+of the launcher, `:samples`, `:notifier` and `:a11yprobe`, so that each APK installs over the one before. The test packs have two keys
+of their own there: `testpack`, whose certificate the build gives to the debug launcher to accept, and `testpack-other`, which nothing
+accepts. A build signed with a development key proves nothing about who made it. Delete the folder to get new keys; devices then need
+the old builds removed first.
+
+**Release builds** are never signed with a development key. Without a key of yours, `gradle assembleRelease` makes
+`app/build/outputs/apk/release/app-release-unsigned.apk`. To sign, give the build your key the same way as `projectUrl`, best in
+`~/.gradle/gradle.properties`, where it stays out of the shell's history:
+
+```
+releaseStoreFile=/path/to/your.keystore
+releaseStorePassword=...
+releaseKeyAlias=...
+releaseKeyPassword=...
+```
+
+The result is `app/build/outputs/apk/release/app-release.apk`. Keep that key: Android installs an update only over a build with the
+same one.
+
+**Measuring** needs an installable release build: `tools/sign-measure.sh in.apk out.apk` signs one with a throwaway key it makes in
+`~/.weir-measure-key`, apart from the development key. Never publish such an APK.
+
+**Coming from a build before 0.6.0.** Those were signed with a key that was in the repository. A device that has one needs it removed
+once (`adb uninstall dev.cleanroom.launcher`) before a build with another key installs, which also clears the launcher's data there.
+The same goes for the samples, the notifier and the test packs.
 
 ## Test helpers
 
@@ -154,6 +180,22 @@ The User-Agent sent to the weather services names the app and the project's addr
 holds the placeholder `https://example.org/weir` the app never contacts the real MET Norway service (the fallback counts as
 failed); the primary source is unaffected. Debug builds pointed at the stand-in may still use the fallback.
 
+### Start-up, speed, memory and long sessions (task 011)
+
+All of these work on release builds, on a rooted emulator with nothing else running, and wait for a quiet moment of the host before each
+start. They need the samples, the test packs `light`, `big` and `huge`, and the notifier with four copies of it
+(`gradle :notifier:assembleDebug -PnotifierSuffix=n1`, and so on to `n4`; copy each APK away before the next build).
+
+| Script | What it does |
+|---|---|
+| `tools/state.py` | puts the launcher into a state (settings, favorites, icons chosen, dot button) by writing its files; `everything` is the task's "everything on" |
+| `tools/start_bench.py` | cold starts in every state of part A1 |
+| `tools/speed_bench.py` | part A2: reaction times and missed frames, two builds interleaved |
+| `tools/mem_bench.py` | part A3: memory 15 s after Home, two builds interleaved |
+| `tools/session.py` | part B1: the 30-minute session over every surface, repeatable by its seed |
+| `tools/bad_data.py` | part B4: broken files, settings and databases |
+| `tools/heap_count.py` | part B3: live objects of the launcher's screens and controllers in a heap dump |
+
 ### Icon packs (task 010 F, debug builds only)
 
 `:testpacks` builds small icon packs with original line art (generated by `tools/gen-testpack-art.py`): `gradle :testpacks:assembleDebug`.
@@ -176,8 +218,8 @@ Mail and Clock are under two headings, and `ic_not_in_this_pack` names no drawab
 
 They cover the samples Alarm, Calendar, Camera, Clock, Gallery, Mail, Notes and Taxi; Ölmühle has the malformed row, Übersicht the missing drawable,
 and `:samples:assembleMonoDebug` ("Monogram") is an uncovered app with a monochrome layer. `light`, `dark`, `you` and `daynight` form one family in debug
-builds. The packs are signed with `keystore/testpack.keystore` (accepted by debug builds of the launcher only) or
-`keystore/testpack-other.keystore` (never accepted). Both are throwaway keys: password `android`, aliases `testpack` and `other`.
+builds. The packs are signed with the keys described under "Signing": `testpack` (accepted by debug builds of the launcher on the same
+machine only) or `testpack-other` (`lightOtherKey`; never accepted).
 
 `tools/arcticons-standin.py` answers like GitHub's release listing and serves the test packs as its assets:
 

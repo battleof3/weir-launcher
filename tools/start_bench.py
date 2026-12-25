@@ -160,19 +160,22 @@ def measure(name, apk):
         if name.startswith(("4", "5b Glass")): media(False); previews(False)
     return got, bad
 
-if args[:1] == ["list"]: print("\n".join(ALL)); sys.exit()
-apk = args[0]; want = args[1:]
-names = [n for n in (S if not want else ALL) if not want or any(n.startswith(w) for w in want)]
-if apk != "-":
-    r = subprocess.run(["adb", "-s", serial, "install", "-r", "-d", "-g", apk], capture_output=True, text=True)
-    if "Success" not in r.stdout: sys.exit(r.stdout + r.stderr)
-sh(f"settings put system screen_off_timeout 1800000; svc power stayon true; cmd role add-role-holder android.app.role.HOME {P}; appops set {P} GET_USAGE_STATS allow; am start -n {P}/.HomeActivity >/dev/null; sleep 2")
-res = json.load(open(out)) if out and os.path.exists(out) else {}
-print(f"host load {os.getloadavg()[0]:.1f}, {sh('getprop ro.boot.hardware.egl').strip() or 'software GPU'}", flush=True)
-for n in names:
-    noise.clear(); got, bad = measure(n, apk); busy = st.median(noise) if noise else 0
-    d = [g[0] for g in got]; h = [g[1] for g in got if g[1] is not None]
-    if d: print(f"{n:32} Displayed {st.median(d):6.0f} ({min(d):.0f}-{max(d):.0f})   Home {st.median(h) if h else float('nan'):6.0f} ({min(h, default=0):.0f}-{max(h, default=0):.0f})   n={len(d)} repeated {bad} load {os.getloadavg()[0]:.1f} pressure {busy:.0f} %", flush=True)
-    else: print(f"{n:32} no valid run, {bad} tried", flush=True)
-    res[n] = {"displayed": d, "home": h, "repeated": bad, "load": os.getloadavg()[0], "pressure": busy}
-    if out: json.dump(res, open(out, "w"))
+if args[:1] == ["list"] and __name__ == "__main__": print("\n".join(ALL)); sys.exit()
+def main():
+    apk = args[0]; want = args[1:]
+    names = [n for n in (S if not want else ALL) if not want or any(n.startswith(w) for w in want)]
+    if apk != "-":
+        r = subprocess.run(["adb", "-s", serial, "install", "-r", "-d", "-g", apk], capture_output=True, text=True)
+        if "Success" not in r.stdout: sys.exit(r.stdout + r.stderr)
+    sh(f"settings put system screen_off_timeout 1800000; svc power stayon true; cmd role add-role-holder android.app.role.HOME {P}; appops set {P} GET_USAGE_STATS allow; am start -n {P}/.HomeActivity >/dev/null; sleep 2")
+    res = json.load(open(out)) if out and os.path.exists(out) else {}
+    print(f"host load {os.getloadavg()[0]:.1f}, {sh('getprop ro.boot.hardware.egl').strip() or 'software GPU'}", flush=True)
+    for n in names:
+        noise.clear(); got, bad = measure(n, apk); busy = st.median(noise) if noise else 0
+        d = [g[0] for g in got]; h = [g[1] for g in got if g[1] is not None]
+        if d: print(f"{n:32} Displayed {st.median(d):6.0f} ({min(d):.0f}-{max(d):.0f})   Home {st.median(h) if h else float('nan'):6.0f} ({min(h, default=0):.0f}-{max(h, default=0):.0f})   n={len(d)} repeated {bad} load {os.getloadavg()[0]:.1f} pressure {busy:.0f} %", flush=True)
+        else: print(f"{n:32} no valid run, {bad} tried", flush=True)
+        res[n] = {"displayed": d, "home": h, "repeated": bad, "load": os.getloadavg()[0], "pressure": busy}
+        if out: json.dump(res, open(out, "w"))
+
+if __name__ == "__main__": main()

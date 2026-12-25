@@ -186,6 +186,9 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
     // ---- visibility
 
     /** Fades the button in or out (about 150 ms, spec 05 §1). */
+    /** Before Home's first frame: the button is in it, without a fade (task 011 A1). */
+    var atOnce = false
+
     fun setShown(show: Boolean) {
         wantShown = show
         if (show && !tapFaceReady()) return // appears with the right face (see onAssignments / refreshButton)
@@ -197,7 +200,7 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
             refreshButton(animate = false)
             if (button.visibility != View.VISIBLE) button.alpha = 0f
             button.visibility = View.VISIBLE
-            button.animate().alpha(1f).setDuration(FADE_MS).start()
+            if (atOnce) button.alpha = 1f else button.animate().alpha(1f).setDuration(FADE_MS).start()
         } else {
             button.resetTouch()
             button.animate().alpha(0f).setDuration(FADE_MS).withEndAction { if (!shown) button.visibility = View.GONE }.start()

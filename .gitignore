@@ -6,3 +6,8 @@ build/
 .kotlin/
 .worktrees/
 __pycache__/
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.password

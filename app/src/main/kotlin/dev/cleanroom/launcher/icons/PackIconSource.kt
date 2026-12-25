@@ -147,7 +147,8 @@ class PackIconSource(private val context: Context, private val components: () ->
      */
     fun entryKey(key: EntryKey, bare: Boolean = false): String = entryKey(key, if (bare) style.bare else style)
 
-    private fun entryKey(key: EntryKey, s: IconStyle): String =
+    /** [given]: the full style the icon is drawn in, which need not be the current one. */
+    fun entryKey(key: EntryKey, s: IconStyle): String =
         s.entryKey(key, s.pack != null && table.rows[key.component]?.any { it.first == AppFilter.CALENDAR } == true)
 
     /** Whether the current pack's rows for [component] have been read. */
@@ -204,8 +205,8 @@ class PackIconSource(private val context: Context, private val components: () ->
      * monochrome layer). [info] is null while a paused profile does not answer: a pack icon can still be drawn then. [bare]: for
      * the dot button (015 A2).
      */
-    fun render(e: AppEntry, info: LauncherActivityInfo?, user: UserHandle?, size: Int, bare: Boolean = false): Styled? {
-        var st = style
+    fun render(e: AppEntry, info: LauncherActivityInfo?, user: UserHandle?, size: Int, bare: Boolean = false, given: IconStyle? = null): Styled? {
+        var st = given ?: style
         fun of(x: IconStyle) = if (bare) x.bare else x
         var s = of(st)
         fun done(b: Bitmap) = if (e.isWork && user != null && s.plate.kind != PlateKind.NOTE) badge(b, user, size) else b
@@ -215,7 +216,7 @@ class PackIconSource(private val context: Context, private val components: () ->
             drawPick(src, p, s.forCategory(e.category), size)?.let { return Styled(done(it), entryKey(e.key, s)) }
         }
         var rows = if (s.pack == null) null else rowsFor(s, e.key.component)
-        while (rows == null && st !== style) { st = style; s = of(st); rows = if (s.pack == null) null else rowsFor(s, e.key.component) } // changed meanwhile
+        while (given == null && rows == null && st !== style) { st = style; s = of(st); rows = if (s.pack == null) null else rowsFor(s, e.key.component) } // changed meanwhile
         val pkg = s.pack ?: return null
         val known = rows != null
         val r = rows ?: emptyList()

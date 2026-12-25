@@ -52,9 +52,15 @@ class LauncherApp : Application() {
     lateinit var weather: dev.cleanroom.launcher.weather.WeatherRepository
     lateinit var agenda: dev.cleanroom.launcher.agenda.AgendaRepository
 
+    override fun attachBaseContext(base: android.content.Context) {
+        dev.cleanroom.launcher.ui.RenderWarmUp.start()
+        super.attachBaseContext(base)
+    }
+
     override fun onCreate() {
         super.onCreate()
         Perf.once("appCreate")
+        StrictChecks.start()
         val db = Db(this)
         settings = SettingsStore(this, scope, io)
         themes = dev.cleanroom.launcher.theme.ThemeManager(this, scope, settings)
@@ -63,22 +69,32 @@ class LauncherApp : Application() {
         normalizer = LabelNormalizer(if (Build.VERSION.SDK_INT >= 29) icuTransliterator() else null)
         search = SearchEngine(normalizer)
         repo = AppRepository(this, scope, io, normalizer, favourites)
-        repo.prime()
         icons = IconLoader(repo, scope, (resources.displayMetrics.density * 48).toInt())
         repo.iconSizePx = icons.sizePx
         iconPacks = dev.cleanroom.launcher.icons.IconPackManager(this, scope)
         repo.iconStyleKey = { k, bare -> icons.awaitFirstKey(); iconPacks.source.entryKey(k, bare) }
         repo.styledIcon = iconPacks.source::render
+        repo.givenKey = iconPacks.source::entryKey
+        repo.otherStyle = iconPacks::otherStyle
         repo.uncoveredKnown = iconPacks.source::known
         icons.ownIcon = { res, size -> getDrawable(res)?.let { iconPacks.source.own(it, dev.cleanroom.launcher.icons.CategoryIcons.EXTENT, iconPacks.source.style, size) } }
         iconPacks.onFirstKey = { icons.setFirstKey(it.fullKey, it.plate) }
         iconPacks.onStyle = { st ->
             val first = icons.styleKey == null // process start: nothing has been drawn in another style
             icons.restyle(st.fullKey, st.plate) { iconPacks.styleApplied(); if (!first) { dotResolver.invalidate("*"); onDotPackageTouched?.invoke("*") } }
+            if (!first) repo.tidySoon()
         }
         iconPacks.start()
         dev.cleanroom.launcher.icons.IconDebug.init(this)
-        scope.launch(io) { icons.preloadPersisted(java.io.File(filesDir, "fav-icons")); Perf.once("iconsPreloaded") } // before the favourites resolve
+        // What Home's first frame shows (task 011 A1), in one go and before everything else on this thread; see [prepareHome].
+        var saved: dev.cleanroom.launcher.data.HomeSnapshot.Saved? = null
+        scope.launch(io) {
+            saved = repo.readHome()
+            stripLetters = try { stripFile.readText().trim() } catch (e: Exception) { "" }
+            gpuPrograms = dev.cleanroom.launcher.ui.RenderWarmUp.hasPrograms(this@LauncherApp)
+            topHeight = try { topFile.readText() } catch (e: Exception) { "" }
+            icons.preloadPersisted(java.io.File(filesDir, "fav-icons")); Perf.once("iconsPreloaded")
+        }
         dot = DotAssignmentsStore(DotDb(this), scope, io)
         dotShortcuts = DotShortcuts(this)
         dotResolver = DotResolver(this, this, dotShortcuts)
@@ -87,7 +103,13 @@ class LauncherApp : Application() {
             iconPacks.reconcilePicks(entries, ok) // task 013 A3
             dot.reconcile(entries, ok, now, repo::packageGone, dotShortcuts::isGone, existing)
         }
+        favourites.load()
+        scope.launch(io) { favourites.state.value?.let { repo.loadQuick(it, saved) } }
         dot.load()
+        scope.launch(io) {
+            dot.get(dev.cleanroom.launcher.dot.Gesture.TAP)?.let { dotResolver.cached(it) } // its saved face
+            homeRead.countDown(); Perf.once("homeRead")
+        }
         notifications = dev.cleanroom.launcher.notif.NotificationStore(this)
         repo.onProfileRemoved = { scope.launch { notifications.onProfileRemoved() } }
         scope.launch { settings.state.filterNotNull().collect { notifications.setOptions(it.showCallProgress, it.groupPreview); notifications.setEnabled(it.notificationsOn) } }
@@ -95,13 +117,49 @@ class LauncherApp : Application() {
         weather = dev.cleanroom.launcher.weather.WeatherRepository(this, scope, io)
         agenda = dev.cleanroom.launcher.agenda.AgendaRepository(this, scope, io)
         scope.launch { settings.state.filterNotNull().collect { weather.onSettings(it); agenda.onSettings(it); dev.cleanroom.launcher.ui.Springy.on = it.springyEnds } }
-        favourites.load()
-        scope.launch(io) { // runs right after the favourites are read, before the full load below
-            favourites.state.value?.let { repo.loadQuick(it) }
-        }
+        // Nothing below is part of Home's first frame, and it would take processor time from it (011 A1).
+        android.os.Handler(mainLooper).postDelayed({ homeDrawn() }, HOME_WAIT_MS * 3) // a process started without Home (the tile, the listener)
+        Perf.once("appCreated")
+    }
+
+    private var started = false
+    /** Home's first frame is out, or there is no Home: the rest of the start. Main thread. */
+    fun homeDrawn() {
+        if (started) return
+        started = true
+        dev.cleanroom.launcher.ui.RenderWarmUp.done()
+        warmIcu?.start(); warmIcu = null
+        scope.launch(io) { repo.homeDrawn() }
         usage.load(System.currentTimeMillis())
         repo.start()
-        Perf.once("appCreated")
+    }
+
+    private val homeRead = java.util.concurrent.CountDownLatch(1)
+    private val stripFile by lazy { java.io.File(filesDir, "strip-letters.txt") }
+    private val topFile by lazy { java.io.File(filesDir, "top-height.txt") }
+    /** The strip's letters of the last run ("" = none). */
+    @Volatile var stripLetters = ""
+        private set
+    fun saveStrip(letters: String) { stripLetters = letters; scope.launch(io) { try { stripFile.writeText(letters) } catch (e: Exception) { /* best effort */ } } }
+    @Volatile var gpuPrograms = true
+        private set
+    /** How high the top area last was with everything in it, and what for (its layout, width and text size): "<what>\t<px>". */
+    @Volatile var topHeight = ""
+        private set
+    fun saveTopHeight(v: String) { if (v != topHeight) { topHeight = v; scope.launch(io) { try { topFile.writeText(v) } catch (e: Exception) { /* best effort */ } } } }
+
+    /**
+     * Task 011 A1: Home's first frame is Home as the user left it. Called on the main thread once Home's views are built: what it shows
+     * was being read meanwhile, so there is next to nothing to wait for; the limits are for a device whose storage does not answer.
+     */
+    fun prepareHome() {
+        try { homeRead.await(HOME_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (e: InterruptedException) { return }
+        iconPacks.awaitStyle(HOME_WAIT_MS)
+        repo.quickFavourites.value?.let { q ->
+            val byKey = q.associateBy { it.key }
+            icons.loadNow(favourites.state.value.orEmpty().mapNotNull { byKey[it.key] }, HOME_WAIT_MS)
+        }
+        Perf.once("homePrepared")
     }
 
     /**
@@ -127,14 +185,17 @@ class LauncherApp : Application() {
     /** Set by Home while it exists, so that the dot button can refresh icons after package changes. */
     var onDotPackageTouched: ((String) -> Unit)? = null
 
+    private companion object { const val HOME_WAIT_MS = 500L }
+
     /** ICU "Any-Latin", created lazily on first use (which happens on the IO thread while labels load). */
+    private var warmIcu: Thread? = null
     @RequiresApi(29)
     private fun icuTransliterator(): Transliterator? {
         val icu: android.icu.text.Transliterator? by lazy {
             try { android.icu.text.Transliterator.getInstance("Any-Latin") } catch (e: Exception) { null }
         }
-        // Created on a spare thread right away: the first non-Latin label would otherwise wait for it on the label-loading thread.
-        Thread({ try { icu } catch (e: Exception) { } }, "icu-warm").start()
+        // Created on a spare thread right after Home's first frame: the first non-Latin label would otherwise wait for it on the label-loading thread.
+        warmIcu = Thread({ try { icu } catch (e: Exception) { } }, "icu-warm")
         // ICU transliterators are not thread safe; labels (IO thread) and queries (main thread) share this one.
         return Transliterator { s ->
             val t = icu ?: throw IllegalStateException("transliteration unavailable")

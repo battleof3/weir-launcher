@@ -288,6 +288,25 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
         enqueue(e, urgent = true)
     }
 
+    /**
+     * Task 011 A1: the icons of [list] that are not in memory are read (or drawn) now, side by side. Main thread, before Home's first
+     * frame; what is not there after [ms] is waited for as usual.
+     */
+    fun loadNow(list: List<AppEntry>, ms: Long) {
+        if (styleKey == null) return
+        val want = list.filter { cached(it) == null }
+        if (want.isEmpty()) return
+        val gen = generation
+        val got = java.util.concurrent.ConcurrentHashMap<String, IconFace>()
+        val left = java.util.concurrent.CountDownLatch(want.size)
+        val next = java.util.concurrent.atomic.AtomicInteger()
+        repeat(minOf(WORKERS + 1, want.size)) {
+            Thread({ while (true) { val e = want.getOrNull(next.getAndIncrement()) ?: break; try { repo.loadIcon(e, sizePx)?.let { got[e.key.id] = face(e, it) } } catch (ex: Exception) { } finally { left.countDown() } } }, "launcher-icons-now").start()
+        }
+        try { left.await(ms, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (e: InterruptedException) { }
+        if (gen == generation) for ((k, v) in got) cache.put(k, v)
+    }
+
     /** Warms the cache in the background, in the order given, as far as the cache has room (the rows ask for their own first). */
     fun prefetch(list: List<AppEntry>) {
         var room = (cache.maxSize() - cache.size()) / (sizePx * sizePx * 4).coerceAtLeast(1)

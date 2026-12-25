@@ -1,3 +1,6 @@
+import java.security.KeyStore
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -5,6 +8,8 @@ plugins {
 
 // Application id and app name each live in exactly one place: here and res/values/strings.xml.
 val appId = "dev.cleanroom.launcher"
+
+@Suppress("UNCHECKED_CAST") val devKey = rootProject.extra["devKey"] as (String) -> Pair<File, String>
 
 android {
     // The launcher's own languages. The libraries' texts in 80 others would only take room, more with every new string.
@@ -17,8 +22,8 @@ android {
         applicationId = appId
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.5.0"
+        versionCode = 5
+        versionName = "0.6.0"
         // Message search (READ_SMS) can be left out: ./gradlew assembleDebug -PnoSms. The setting is then hidden.
         val sms = !project.hasProperty("noSms")
         buildConfigField("boolean", "SMS_SEARCH", sms.toString())
@@ -34,16 +39,34 @@ android {
     }
     buildFeatures { buildConfig = true }
     signingConfigs {
-        // One throwaway development key for every build of every module, so each APK installs over the previous one.
+        // The development key of this machine (root build.gradle.kts), shared by every module, so each APK installs over the previous one.
         create("shared") {
-            storeFile = rootProject.file("keystore/debug.keystore")
-            storePassword = "android"; keyAlias = "androiddebugkey"; keyPassword = "android"
+            val (store, word) = devKey("shared")
+            storeFile = store; storePassword = word; keyAlias = "shared"; keyPassword = word
+        }
+        // Task 011 C4: the owner's key, given at build time (docs/BUILDING.md, "Signing"). Without it a release build is not signed.
+        (project.findProperty("releaseStoreFile") as String?)?.let { path ->
+            val f = rootProject.file(path)
+            fun need(k: String) = project.findProperty(k) as String? ?: throw GradleException("$k is missing: the release key needs releaseStoreFile, releaseStorePassword, releaseKeyAlias and releaseKeyPassword")
+            val dev = rootProject.extra["devKeyDir"] as File
+            if (f.canonicalFile.startsWith(dev.canonicalFile)) throw GradleException("a release build is never signed with a development key")
+            create("owner") { storeFile = f; storePassword = need("releaseStorePassword"); keyAlias = need("releaseKeyAlias"); keyPassword = need("releaseKeyPassword") }
         }
     }
     buildTypes {
         // Debug builds may reach the local weather stand-in over http (res/xml/net_debug.xml); release builds: https only.
-        debug { signingConfig = signingConfigs.getByName("shared"); manifestPlaceholders["netConfig"] = "@xml/net_debug" }
-        release { isMinifyEnabled = false; signingConfig = signingConfigs.getByName("shared"); manifestPlaceholders["netConfig"] = "@xml/net_release" }
+        debug { signingConfig = signingConfigs.getByName("shared"); manifestPlaceholders["netConfig"] = "@xml/net_debug"
+            // Task 010 D3/F1: the certificate of the test packs made on this machine; release builds don't have the field.
+            buildConfigField("String", "TEST_PACK_CERT", "\"" + devKey("testpack").let { (store, word) ->
+                val cert = KeyStore.getInstance(store, word.toCharArray()).getCertificate("testpack")
+                MessageDigest.getInstance("SHA-256").digest(cert.encoded).joinToString("") { "%02x".format(it) }
+            } + "\"") }
+        release {
+            // Task 011 C4: shrunk and optimized. Names are kept, so that a stack trace in a report can be read.
+            isMinifyEnabled = true; isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("owner"); manifestPlaceholders["netConfig"] = "@xml/net_release"
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

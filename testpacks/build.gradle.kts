@@ -82,21 +82,23 @@ val bigAppfilter = tasks.register<BigAppfilter>("bigAppfilter") {
     rows.set(51_000)
 }
 
+@Suppress("UNCHECKED_CAST") val devKey = rootProject.extra["devKey"] as (String) -> Pair<File, String>
+
 android {
     namespace = "dev.cleanroom.testpack"
     compileSdk = 36
     buildToolsVersion = "37.0.0"
     defaultConfig { applicationId = testId; minSdk = 26; targetSdk = 34; versionCode = 1; versionName = "1" }
     signingConfigs {
-        // The test key: debug builds of the launcher accept its certificate in the install checks (010 D3), release builds do not.
+        // The test keys are made on this machine (root build.gradle.kts). Debug builds of the launcher accept its certificate in the install checks (010 D3), release builds do not.
         create("testpack") {
-            storeFile = rootProject.file("keystore/testpack.keystore")
-            storePassword = "android"; keyAlias = "testpack"; keyPassword = "android"
+            val (store, word) = devKey("testpack")
+            storeFile = store; storePassword = word; keyAlias = "testpack"; keyPassword = word
         }
         // A second test key that is never accepted (D3 item 4; the store-signed case of D5).
         create("other") {
-            storeFile = rootProject.file("keystore/testpack-other.keystore")
-            storePassword = "android"; keyAlias = "other"; keyPassword = "android"
+            val (store, word) = devKey("testpack-other")
+            storeFile = store; storePassword = word; keyAlias = "testpack-other"; keyPassword = word
         }
     }
     flavorDimensions += "pack"
@@ -131,6 +133,7 @@ android {
 android.productFlavors.configureEach { if (signingConfig == null) signingConfig = android.signingConfigs.getByName("testpack") }
 
 androidComponents {
+    beforeVariants(selector().withBuildType("release")) { it.enable = false } // helpers: never released, and no release is signed with a development key
     onVariants(selector().withFlavor("pack" to "big")) { v ->
         v.sources.res?.addGeneratedSourceDirectory(bigAppfilter, BigAppfilter::outDir)
     }

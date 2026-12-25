@@ -83,10 +83,9 @@ class AppRepository(
     /** Platform activity record for an entry (icon layers for the dot button). */
     fun infoFor(key: EntryKey): LauncherActivityInfo? = infos[key]
 
-    /** Reads the label cache on a pool thread; called first thing at process start. */
-    fun prime() {
-        // nothing yet: the label cache is read once the favourites' queries are running (see loadQuick), so it does not compete with the first frame
-    }
+    private var quickWasSaved = false
+    /** Home's first frame is out: the full list may be read now (at a start with the favorites of the last run nothing was asked before). IO thread. */
+    fun homeDrawn() { if (quickWasSaved) { quickWasSaved = false; pool.execute { labelCache.load() }; primeQueries() } }
 
     private val primeStarted = java.util.concurrent.CountDownLatch(1)
 
@@ -142,6 +141,7 @@ class AppRepository(
             }
         }, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         reload(immediate = true)
+        scope.launch(io) { favourites.state.collect { _entries.value?.let(::saveHome) } }
     }
 
     // Icon-cache invalidations are applied together with the next published list, so rows never reload a stale icon
@@ -260,7 +260,7 @@ class AppRepository(
 
     private fun loadAll() {
         val t0 = System.nanoTime()
-        if (_entries.value == null) primeStarted.await(1500, java.util.concurrent.TimeUnit.MILLISECONDS)
+        if (_entries.value == null) { primeStarted.await(1500, java.util.concurrent.TimeUnit.MILLISECONDS); labelCache.load() }
         val users = launcherApps.profiles
         val prev = perProfile
         // Profiles are read in parallel (the first one on this thread).
@@ -317,10 +317,49 @@ class AppRepository(
         installTimes.save()
         watchRemovedProfiles(current)
         saveWork()
+        saveHome(all)
         if (reads.all { it.list != null }) labelCache.retainOnly(all.mapTo(HashSet()) { it.key.component })
         labelCache.save()
-        if (iconSizePx > 0 && (pkgsTouchedOrFirst())) { val snap = HashMap(stampByKey); pool.execute { sweepIcons(iconSizePx, snap) } }
+        if (iconSizePx > 0 && (pkgsTouchedOrFirst())) tidySoon()
     }
+
+    private val snapshotFile = HomeSnapshot(java.io.File(context.filesDir, "home.bin"))
+    private fun locales() = context.resources.configuration.locales.toLanguageTags()
+    /** What [saveHome] wrote in an earlier process. IO thread. */
+    fun readHome(): HomeSnapshot.Saved? = snapshotFile.read(locales())
+    /** Keeps the favorites as they are now for the next start's first frame. IO thread. */
+    private fun saveHome(all: List<AppEntry>) {
+        val known = favourites.state.value?.mapTo(LinkedHashSet()) { it.key } ?: return
+        val shown = all.filter { it.key in known }
+        val stamps = HashMap<EntryKey, String>()
+        for (e in shown) stampByKey[e.key]?.let { stamps[e.key] = it }
+        snapshotFile.write(HomeSnapshot.Saved(known, shown, stamps), locales())
+    }
+
+    private var tidyJob: Job? = null
+    /** The icon style of the theme's other variant, or null when it is the same (main thread). */
+    var otherStyle: (() -> dev.cleanroom.launcher.icons.IconStyle?)? = null
+    /**
+     * A while after a load or a change of look, once: the favorites' icons are drawn for the theme's other variant too, so that a start
+     * after the variant changed has them (011 A1, state 5c), and icon files nothing uses any more are deleted. Main thread or IO thread.
+     */
+    fun tidySoon() {
+        scope.launch {
+            tidyJob?.cancel()
+            tidyJob = scope.launch {
+                delay(TIDY_MS)
+                val other = otherStyle?.invoke()
+                val snap = HashMap(stampByKey)
+                val favs = favourites.state.value.orEmpty().mapTo(HashSet()) { it.key }
+                val list = _entries.value.orEmpty().filter { it.key in favs }
+                kotlinx.coroutines.withContext(tidy) {
+                    if (other != null) for (e in list) try { loadIcon(e, iconSizePx, given = other, keep = false) } catch (ex: Exception) { /* drawn when it is needed */ }
+                    sweepIcons(iconSizePx, snap, other, list)
+                }
+            }
+        }
+    }
+    private val tidy = kotlinx.coroutines.Dispatchers.IO.limitedParallelism(1)
 
     /** Set by Home: builds what it derives from the entries (the app-list model) so that it is ready when they are published. */
     @Volatile var modelBuilder: ((List<AppEntry>) -> Any?)? = null
@@ -355,8 +394,14 @@ class AppRepository(
      * Resolves just the favourites, from the first profile queries (shared with the full load: one query per profile instead of one
      * per favourite) so Home can draw before [entries]. IO thread.
      */
-    fun loadQuick(favs: List<Fav>) {
+    fun loadQuick(favs: List<Fav>, saved: HomeSnapshot.Saved? = null) {
         dev.cleanroom.launcher.Perf.once("quickStart")
+        if (saved != null && favs.all { it.key in saved.known }) { // task 011 A1: as they were at the last run, without asking anyone
+            for ((k, st) in saved.stamps) stampByKey.putIfAbsent(k, st)
+            _quick.value = saved.entries
+            quickWasSaved = true
+            return
+        }
         val stamps = java.util.concurrent.ConcurrentHashMap<String, String>()
         // One query per distinct (profile, package), all at once on the pool threads.
         val jobs = ArrayList<java.util.concurrent.Future<List<AppEntry>>>()
@@ -528,10 +573,11 @@ class AppRepository(
     }
 
     /** Deletes persisted icons that no entry can use any more. IO thread; cheap enough to run after each load that changed something. */
-    private fun sweepIcons(sizePx: Int, stamps: Map<EntryKey, String>) {
+    private fun sweepIcons(sizePx: Int, stamps: Map<EntryKey, String>, other: dev.cleanroom.launcher.icons.IconStyle?, favs: List<AppEntry>) {
         val files = iconDir.listFiles() ?: return
         val keep = HashSet<String>()
         for ((k, st) in stamps) keep.add(iconFile(k, st + iconStyleKey(k, false), sizePx).name)
+        if (other != null) for (e in favs) stamps[e.key]?.let { keep.add(iconFile(e.key, it + givenKey(e.key, other), sizePx).name) }
         for (f in files) if (f.name !in keep) f.delete()
     }
 
@@ -544,26 +590,29 @@ class AppRepository(
     @Volatile var iconStyleKey: (EntryKey, Boolean) -> String = { _, _ -> "" }
     /** Whether the chosen pack's rows for a component have been read (a system icon may then be saved as that pack's look of the app). */
     @Volatile var uncoveredKnown: (String) -> Boolean = { true }
-    @Volatile var styledIcon: ((AppEntry, LauncherActivityInfo?, UserHandle?, Int, Boolean) -> dev.cleanroom.launcher.icons.PackIconSource.Styled?)? = null
+    @Volatile var givenKey: (EntryKey, dev.cleanroom.launcher.icons.IconStyle) -> String = { _, _ -> "" }
+    @Volatile var styledIcon: ((AppEntry, LauncherActivityInfo?, UserHandle?, Int, Boolean, dev.cleanroom.launcher.icons.IconStyle?) -> dev.cleanroom.launcher.icons.PackIconSource.Styled?)? = null
 
     /**
      * Badged icon (work badge for work entries) drawn into a bitmap, in the current icon style unless [styled] is false (the
      * system's own icon, for the dot button's gesture previews). [bare]: without a plate (task 015 A2, the dot button's icon). An
      * icon for a sticky note is smaller and has no badge: [workBadge] is drawn upright on top. Call off the main thread.
+     * [given]: in this style instead of the current one; [keep] false: only its file is wanted, null when it is there already.
      */
-    fun loadIcon(e: AppEntry, sizePx: Int, styled: Boolean = true, bare: Boolean = false): Bitmap? {
-        val sk = if (styled) iconStyleKey(e.key, bare) else ""
+    fun loadIcon(e: AppEntry, sizePx: Int, styled: Boolean = true, bare: Boolean = false, given: dev.cleanroom.launcher.icons.IconStyle? = null, keep: Boolean = true): Bitmap? {
+        fun key() = if (given != null) givenKey(e.key, given) else iconStyleKey(e.key, bare)
+        val sk = if (styled) key() else ""
         val note = sk.endsWith(dev.cleanroom.launcher.icons.IconStyle.NOTE)
         // The system's icon of a work app, remembered for a paused profile (in every icon style: pack icons are drawn anew).
         val file = if (e.isWork) java.io.File(java.io.File(context.cacheDir, "work-icons"), e.key.id.replace('/', '_') + ".png") else null
         // The same without the badge, which a sticky note needs apart.
         val plain = file?.let { java.io.File(it.path.removeSuffix(".png") + "~plain.png") }
-        val info = infos[e.key]
         val stamp = stampByKey[e.key]
-        val cf = if (info != null && stamp != null) iconFile(e.key, stamp + sk, sizePx) else null
-        if (cf != null && cf.exists()) IconFiles.read(cf)?.let { return it }
+        val cf = if (stamp != null) iconFile(e.key, stamp + sk, sizePx) else null
+        if (cf != null && cf.exists()) { if (!keep) return null; IconFiles.read(cf)?.let { return it } }
+        val info = infos[e.key] ?: if (_entries.value == null) askInfo(e.key) else null
         if (sk.isNotEmpty()) {
-            val drawn = try { styledIcon?.invoke(e, info, if (e.isWork) userFor(e.key.serial) else null, sizePx, bare) } catch (ex: Exception) { null }
+            val drawn = try { styledIcon?.invoke(e, info, if (e.isWork) userFor(e.key.serial) else null, sizePx, bare, given) } catch (ex: Exception) { null }
             if (drawn != null) {
                 // Saved under the style it was really drawn in, which may have changed since [sk] was read.
                 val target = if (stamp != null && info != null && drawn.key != null) iconFile(e.key, stamp + drawn.key, sizePx) else null
@@ -585,10 +634,16 @@ class AppRepository(
         }
         val shown = if (note) onNote(info.getIcon(0) ?: d, sizePx) else bmp
         // Under a pack's key only while that is still the style and the pack's rows are known (else a covered app could stay uncovered).
-        val save = cf?.takeIf { sk.isEmpty() || (sk == iconStyleKey(e.key, bare) && uncoveredKnown(e.key.component)) }
+        val save = cf?.takeIf { sk.isEmpty() || (sk == key() && uncoveredKnown(e.key.component)) }
         if (save != null) IconFiles.write(save, shown)
         return shown
     }
+
+    /** The platform's record of one activity while the list has not been read (a start with the favorites of the last run, but not all their icons). */
+    private fun askInfo(key: EntryKey): LauncherActivityInfo? = try {
+        val cn = ComponentName.unflattenFromString(key.component); val user = userFor(key.serial)
+        if (cn == null || user == null) null else launcherApps.getActivityList(cn.packageName, user).firstOrNull { it.componentName == cn }?.also { infos.putIfAbsent(key, it) }
+    } catch (ex: Exception) { null }
 
     /** Task 015 A1: a full-color icon at its size on a note. */
     fun onNote(d: android.graphics.drawable.Drawable, sizePx: Int): Bitmap {
@@ -612,5 +667,6 @@ class AppRepository(
         val LEFT_REPORTS_MS = longArrayOf(0, 2_500, 8_000)
         /** How long the end of a removal is waited for; after that each reload looks once. */
         const val LEFT_WAIT_MS = 180_000L
+        const val TIDY_MS = 4_000L
     }
 }

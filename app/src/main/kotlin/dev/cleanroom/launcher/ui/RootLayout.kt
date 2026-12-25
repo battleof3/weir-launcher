@@ -24,6 +24,44 @@ class RootLayout(context: Context) : FrameLayout(context) {
     var claimed: ((MotionEvent) -> Unit)? = null
     private var owned = false
 
+    // ---- task 011 A1: the first frame
+
+    private var firstPicture: android.graphics.Bitmap? = null
+    private var pictureFirst = false
+
+    /**
+     * Home's first frame is drawn by the processor, as one picture of the views as they are at that moment; from the next frame on the
+     * GPU draws them as always. For a process start at which the GPU programs Home needs would have to be made first (RenderWarmUp.hasPrograms).
+     */
+    fun drawFirstAsPicture() { pictureFirst = true }
+
+    val picturing get() = pictureFirst
+    /** Draws the picture now, before the window is there; [root] is laid out as it will be. */
+    fun takePicture() {
+        if (!pictureFirst || width == 0 || height == 0) return
+        val b = try { android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888) } catch (e: OutOfMemoryError) { pictureFirst = false; return }
+        firstPicture = b
+        super.draw(android.graphics.Canvas(b))
+    }
+    /** The window turned out different: the picture is drawn again with the frame. */
+    fun dropPicture() { firstPicture = null }
+
+    /** The first frame is out. */
+    fun firstFrameDone() {
+        pictureFirst = false
+        if (firstPicture != null) { firstPicture = null; invalidate() }
+    }
+
+    private fun picture(c: android.graphics.Canvas): Boolean {
+        if (!pictureFirst || !c.isHardwareAccelerated) return false
+        if (firstPicture.let { it == null || it.width != width || it.height != height }) takePicture()
+        c.drawBitmap(firstPicture ?: return false, 0f, 0f, null)
+        return true
+    }
+
+    override fun draw(c: android.graphics.Canvas) { if (!picture(c)) super.draw(c) }
+    override fun dispatchDraw(c: android.graphics.Canvas) { if (!picture(c)) super.dispatchDraw(c) }
+
     private val cfg = ViewConfiguration.get(context)
     private var tracker: VelocityTracker? = null
     private var tracking = false

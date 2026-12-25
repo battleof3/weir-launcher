@@ -122,9 +122,10 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private var quick: List<AppEntry>? = null
     private var stripPinned = false // strip keeps the user's own letter emphasised until the list is scrolled by hand
     private var cachedStrip: List<StripItem>? = null // letters of the last run: the strip can be drawn before the entries are read
-    private val stripFile by lazy { java.io.File(filesDir, "strip-letters.txt") }
     private var revealed = false // Home's content (favourites and strip) may be shown: both are ready, or the grace time ran out
     private var revealedOnce = false
+    /** Completed once Home's first frame is on its way: work that only adds to it waits until then (011 A1). */
+    private val firstFrame = kotlinx.coroutines.CompletableDeferred<Unit>()
     private var revealing = false
     private var favItemAnimator: RecyclerView.ItemAnimator? = null
     private var lastDensity = 0
@@ -452,11 +453,23 @@ class HomeActivity : ComponentActivity(), SearchHost {
         app.themes.homeCreated() // task 014: the variant and the kept colors are known before anything is built
         appliedTheme = ThemeManager.current
         buildViews()
+        Perf.once("viewsBuilt")
+        app.prepareHome()
+        dot.atOnce = true
+        if (!app.gpuPrograms && !homeWasBuilt) root.drawFirstAsPicture()
+        homeWasBuilt = true
         loadCachedStrip()
         setContentView(root)
         syncLayoutDirection(resources.configuration)
         root.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
-            override fun onPreDraw(): Boolean { Perf.once("firstDraw"); root.viewTreeObserver.removeOnPreDrawListener(this); root.post { parallax.firstFrame() }; return true }
+            // Task 011 A1: nothing is drawn before Home is whole (the grace times below end the wait).
+            override fun onPreDraw(): Boolean {
+                if (!revealedOnce && !graceOver) return false
+                if (picturedBars != null && picturedBars != bars) root.dropPicture()
+                Perf.once("firstDraw"); root.viewTreeObserver.removeOnPreDrawListener(this)
+                root.post { app.homeDrawn(); root.firstFrameDone(); dot.atOnce = false; firstFrame.complete(Unit); parallax.firstFrame() }
+                return true
+            }
         })
 
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
@@ -492,7 +505,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         lifecycleScope.launch { app.themes.theme.collect { if (it !== appliedTheme) applyTheme(it) } }
         lifecycleScope.launch { app.favourites.state.filterNotNull().collect { storedFavs = it; favsLoaded = true; refreshFavourites(); checkReady() } }
         lifecycleScope.launch { app.repo.quickFavourites.filterNotNull().collect { Perf.once("quickLoaded"); quick = it; refreshFavourites(); checkReady() } }
-        lifecycleScope.launch { app.repo.entries.filterNotNull().collect { onEntriesPublished(it) } }
+        lifecycleScope.launch { firstFrame.await(); app.repo.entries.filterNotNull().collect { onEntriesPublished(it) } }
         lifecycleScope.launch { app.iconPacks.hiddenTick.drop(1).collect { if (entriesLoaded) { modelEntries = null; refreshListModel(snapshot = false); dot.onOrderChanged() } } }
         initWallpaperHint()
         // The system UI's heads-up dimensions are read off the main thread; the layout uses the fallbacks (the same values on the emulator image) until then.
@@ -524,8 +537,6 @@ class HomeActivity : ComponentActivity(), SearchHost {
             topArea.setAgenda(if (st.status == dev.cleanroom.launcher.agenda.AgendaState.Status.READY) st.events else emptyList())
         } }
         lifecycleScope.launch { app.notifications.revision.collect { notifPanel.refresh() } }
-        // Home waits for the first look at the shade (within the grace time), so previews are there from the first frame.
-        lifecycleScope.launch { app.notifications.synced.collect { if (it) { snapshotSeen = true; updateScrubberVisibility() } } }
     }
 
     private fun topFade(t: dev.cleanroom.launcher.theme.Theme) = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
@@ -613,7 +624,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     }
 
     private fun loadCachedStrip() {
-        val letters = try { if (stripFile.exists()) stripFile.readText().trim() else "" } catch (e: Exception) { "" }
+        val letters = app.stripLetters
         if (letters.isEmpty()) return
         val items = listOf<StripItem>(StripItem.Favourites) + letters.map { StripItem.Letter(it.toString()) } + StripItem.More
         cachedStrip = items
@@ -624,7 +635,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val letters = items.filterIsInstance<StripItem.Letter>().joinToString("") { it.letter }
         if (letters.isEmpty() || cachedStrip?.filterIsInstance<StripItem.Letter>()?.joinToString("") { it.letter } == letters) return
         cachedStrip = items
-        try { stripFile.writeText(letters) } catch (e: Exception) { /* best effort */ }
+        app.saveStrip(letters)
     }
 
     private fun buildViews() {
@@ -902,7 +913,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // Home's content is fully hidden under search and reorder. The strip needs its letters (cached from an earlier run, or the
         // loaded list); on a fresh install Home does not wait for them (see [freshFade]).
         val stripKnown = entriesLoaded || cachedStrip != null
-        revealed = revealed || (ready && (favIconsReady() || (graceOver && favIconsSettled())) && (graceOver || !settings.notificationsOn || snapshotSeen))
+        revealed = revealed || (ready && (favIconsReady() || (graceOver && favIconsSettled())))
         val showStrip = ready && revealed && stripKnown && mode != Mode.SEARCH && !reorderShown
         val stripWas = scrubber.visibility == View.VISIBLE
         scrubber.visibility = if (showStrip) View.VISIBLE else View.GONE
@@ -1023,8 +1034,13 @@ class HomeActivity : ComponentActivity(), SearchHost {
                 if (!told) { told = true; android.os.Handler(mainLooper).postAtFrontOfQueue { app.themes.homeDrawn() } } // 014 T18
             }
         })
-        revealing = true
         previewAnimOk = true // a preview arriving after this point grows its row smoothly
+        if (!firstFrame.isCompleted) { // a start: Home is in the first frame (011 A1)
+            homeLayer.alpha = 1f; scrubber.alpha = 1f
+            root.post { favs.itemAnimator = favItemAnimator }
+            return
+        }
+        revealing = true
         homeLayer.alpha = 0f; scrubber.alpha = 0f
         scrubber.animate().alpha(1f).setDuration(REVEAL_FADE_MS).start()
         homeLayer.animate().alpha(1f).setDuration(REVEAL_FADE_MS).withEndAction { revealing = false; favs.itemAnimator = favItemAnimator }.start()
@@ -1214,6 +1230,21 @@ class HomeActivity : ComponentActivity(), SearchHost {
         layoutFavs(animate)
     }
 
+    /**
+     * Task 011 A1, T2: after a start the agenda's lines and the weather come later than the first frame, and must not move the favorites.
+     * The top area has the height it last had with everything in it until Home has been out of sight once; from then on it follows.
+     */
+    private var topHeld = true
+    private fun heldTop(natural: Int, width: Int): Int {
+        if (!settings.topContent.hasClock) return natural
+        val s = settings; val c = resources.configuration
+        val what = listOf(s.topContent, s.clockLayout, s.sizeStep, s.weatherOn, s.showAlarm, s.showBattery, s.showSteps, s.showScreenTime, width, c.densityDpi, c.fontScale, c.locales.toLanguageTags(),
+            appliedTheme.id).joinToString(" ")
+        if (topHeld) app.topHeight.split('\t').let { p -> if (p.size == 2 && p[0] == what) p[1].toIntOrNull()?.takeIf { it in 1..root.height }?.let { return it } }
+        if (natural > 0) app.saveTopHeight("$what\t$natural")
+        return natural
+    }
+
     private var modelEntries: List<AppEntry>? = null
     private var modelMostUsed = false
     private var modelExpires = 0L // when the first app now in the "new" section ages out
@@ -1393,7 +1424,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val topR = if (clockTop) min(sideL, sideR) else sideR
         val topW = root.width - topL - topR
         (application as LauncherApp).topAreaWidthPx = topW
-        val auto = topArea.autoHeight(topW)
+        val auto = heldTop(topArea.autoHeight(topW), topW)
         var want = if (settings.topHeightDp >= 0) dpi(settings.topHeightDp.toFloat()) else auto
         // A height the user set is kept (004 B4); the clock shrinks to it and is hidden when it cannot fit (DECISIONS r13-home).
         val topTarget = want.coerceIn(0, maxTop.coerceAtLeast(0))
@@ -1979,6 +2010,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // Not on the start-up path: the listeners are registered once the first frames are out (cold start must not get slower).
         root.removeCallbacks(registerTime); root.postDelayed(registerTime, 350)
         refreshTimes()
+        if (!topHeld) layoutFavs()
         favs.scrollToPosition(0) // whenever Home is shown again, favourites rest at the top so a swipe down opens search
     }
 
@@ -2039,6 +2071,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         super.onStop()
         lookFade.unregister()
         startedNow = false; startedLifecycle = false
+        topHeld = false
         favs.stretch.drop(); listRv.stretch.drop()
         homeFront.started = false
         parallax.stop()
@@ -2279,7 +2312,6 @@ class HomeActivity : ComponentActivity(), SearchHost {
      * The first published set of notifications of this process (cold start) and the end of the keyguard are not
      * "a preview arriving while the user looks": rows then appear at full height in one frame (QA r4, N1/N2).
      */
-    private var snapshotSeen = false
     private var lastKeyguard = false
 
     private fun applyPreviews() {
@@ -2349,7 +2381,30 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (app.takeDotMenuAsk()) openDotMenu() // settings asked for it, and Home was made anew or came without an intent
         if (mode == Mode.SEARCH) searchCtl.onResume() // permission or settings may have changed meanwhile
         root.removeCallbacks(packCheck); root.postDelayed(packCheck, 2500) // well after Home's first frames
+        if (root.picturing && revealedOnce && !firstFrame.isCompleted) layOutAhead()
     }
+
+    /**
+     * Task 011 A1: where the first frame is a picture, Home is laid out and drawn into it before its window exists, with the size and the
+     * bars the platform names already: the GPU is being connected meanwhile, and the main thread would only wait for it afterwards.
+     */
+    private fun layOutAhead() {
+        if (Build.VERSION.SDK_INT < 30) return
+        val m = windowManager.currentWindowMetrics
+        ViewCompat.dispatchApplyWindowInsets(root, WindowInsetsCompat.toWindowInsetsCompat(m.windowInsets))
+        val w = m.bounds.width(); val h = m.bounds.height()
+        for (i in 0 until 3) {
+            root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+            root.layout(0, 0, w, h)
+            syncStack()
+            if (!root.isLayoutRequested) break
+        }
+        updateScrim(); placeMediaSlot()
+        root.takePicture()
+        picturedBars = bars
+        Perf.once("pictureDrawn")
+    }
+    private var picturedBars: Insets? = null
 
     // ------------------------------------------------------------------ default home prompt
 
@@ -2402,6 +2457,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private class Restore(val search: String?, val stripIndex: Int)
 
     private companion object {
+        private var homeWasBuilt = false // in this process
         /** Task 012 H: extra room between a clock above the favorites and the first favorite. */
         const val BELOW_CLOCK_DP = 8f
         /** A HOME intent this soon after the settings screen finished itself is its return, not a Home press. */

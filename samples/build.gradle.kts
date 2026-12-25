@@ -11,6 +11,8 @@ val labels = listOf(
 
 val palette = listOf("#E57373", "#64B5F6", "#81C784", "#FFB74D", "#BA68C8", "#4DB6AC", "#F06292", "#A1887F")
 
+@Suppress("UNCHECKED_CAST") val devKey = rootProject.extra["devKey"] as (String) -> Pair<File, String>
+
 android {
     namespace = "dev.cleanroom.sample"
     compileSdk = 36
@@ -59,15 +61,14 @@ android {
             .forEach { (category, flavor) -> getByName(flavor).manifest.srcFile("src/category/$category.xml") }
     }
     signingConfigs {
-        // One throwaway development key for every build of every module, so each APK installs over the previous one.
+        // The development key of this machine (root build.gradle.kts), shared by every module, so each APK installs over the previous one.
         create("shared") {
-            storeFile = rootProject.file("keystore/debug.keystore")
-            storePassword = "android"; keyAlias = "androiddebugkey"; keyPassword = "android"
+            val (store, word) = devKey("shared")
+            storeFile = store; storePassword = word; keyAlias = "shared"; keyPassword = word
         }
     }
     buildTypes {
         debug { signingConfig = signingConfigs.getByName("shared") }
-        release { signingConfig = signingConfigs.getByName("shared") }
     }
     buildFeatures { resValues = true }
     lint { abortOnError = false }

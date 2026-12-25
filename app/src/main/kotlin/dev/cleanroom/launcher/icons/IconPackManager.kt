@@ -91,12 +91,19 @@ class IconPackManager(private val app: LauncherApp, private val scope: Coroutine
             val pkg = settings.current.pack
             chosenStore.load(); usePicks()
             if (pkg.isEmpty()) publishFirstSystem() else loadPackState(pkg, start = true)
+            loaded.countDown()
             withContext(kotlinx.coroutines.Dispatchers.Main) { recompute() } // the theme may be there already
             listen()
         }
     }
 
     val ready get() = store != null
+    private val loaded = java.util.concurrent.CountDownLatch(1)
+    /** Main thread, on the way to Home's first frame (011 A1): the style is known when this returns, unless the pack takes longer than [ms]. */
+    fun awaitStyle(ms: Long) {
+        try { loaded.await(ms, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (e: InterruptedException) { return }
+        if (loaded.count == 0L) recompute()
+    }
 
     /** System icons at a start: known at once, unless chosen icons or a plate follow the theme, which [recompute] waits for. */
     private fun publishFirstSystem() { if (pickSet.picks.isEmpty() && noPlate(app.settings.current())) publishFirst(IconStyle.SYSTEM) }
@@ -344,15 +351,7 @@ class IconPackManager(private val app: LauncherApp, private val scope: Coroutine
     /** Main thread: makes the style from the current inputs and hands it on when anything changed. */
     fun recompute() {
         if (!ready || !themeReady()) return
-        val s = settings.current
-        val plain = packState?.pkg != s.pack && pickSet.picks.isEmpty()
-        val full = previewStyle()
-        var style = if (plain) IconStyle.SYSTEM.copy(plate = full.plate, barePlate = full.barePlate) else full.copy(picked = pickSet)
-        // Task 017 A: while parallax is on for the theme, a plate is drawn apart from what lies on it, so it can move by itself.
-        val k = style.plate.kind
-        val st = app.settings.current()
-        if (k != PlateKind.NONE && k != PlateKind.NOTE && (st.parallaxTilt || app.themes.shown(st).spec.modeKey in st.parallaxThemes))
-            style = style.copy(plate = style.plate.copy(apart = true))
+        val style = styleFor(ThemeManager.current)
         val prev = _style.value
         if (prev != null && prev.fullKey == style.fullKey && prev.plate == style.plate && prev.barePlate == style.barePlate) return
         source.style = style
@@ -361,11 +360,34 @@ class IconPackManager(private val app: LauncherApp, private val scope: Coroutine
         app.themes.keepMemo()
     }
 
+    /** The style of the current theme's other variant; null when its icons are the same. Main thread. */
+    fun otherStyle(): IconStyle? {
+        val now = _style.value ?: return null
+        val sh = app.themes.shown()
+        val dark = !sh.dark
+        val spec = if (sh.spec.only == null) sh.spec else if (dark) Themes.NIGHT else Themes.DAYLIGHT
+        val st = styleFor(app.themes.variant(spec, dark, if (spec.accentRule == dev.cleanroom.launcher.theme.AccentRule.FOLLOWS) app.settings.current().accentId else ""))
+        app.themes.keepMemo()
+        return st.takeIf { it.fullKey != now.fullKey }
+    }
+
+    private fun styleFor(t: dev.cleanroom.launcher.theme.Theme): IconStyle {
+        val s = settings.current
+        val plain = packState?.pkg != s.pack && pickSet.picks.isEmpty()
+        val full = previewStyle(t)
+        var style = if (plain) IconStyle.SYSTEM.copy(plate = full.plate, barePlate = full.barePlate) else full.copy(picked = pickSet)
+        // Task 017 A: while parallax is on for the theme, a plate is drawn apart from what lies on it, so it can move by itself.
+        val k = style.plate.kind
+        val st = app.settings.current()
+        if (k != PlateKind.NONE && k != PlateKind.NOTE && (st.parallaxTilt || app.themes.shown(st).spec.modeKey in st.parallaxThemes))
+            style = style.copy(plate = style.plate.copy(apart = true))
+        return style
+    }
+
     /** The look of icons with the current theme and settings, without the chosen icons (the chooser draws its previews with it). */
-    fun previewStyle(): IconStyle {
+    fun previewStyle(t: dev.cleanroom.launcher.theme.Theme = ThemeManager.current): IconStyle {
         val s = settings.current
         val ps = packState?.takeIf { it.pkg == s.pack }
-        val t = ThemeManager.current
         val st = app.settings.state.value ?: app.settings.current()
         return IconStyle(ps?.pkg, ps?.version?.stamp ?: "", ps?.profile, t.dark, match = s.matchTheme && ps?.profile?.singleColor == true,
             uncovered = s.uncovered, shadow = t.colors.homeShadow, palette = palette(), day = today(),
