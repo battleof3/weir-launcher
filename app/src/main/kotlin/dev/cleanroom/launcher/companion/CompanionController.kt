@@ -165,9 +165,13 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
         if (BuildConfig.DEBUG) live = this
     }
 
+    /** Taken off Home for good: nothing may set it going again. */
+    private var gone = false
+
     /** [forget]: the companion was turned off, so it starts attached when turned on again (B5). */
     fun remove(forget: Boolean = false) {
         halt()
+        gone = true
         if (forget) Memory.detached = false
         handler.removeCallbacks(due)
         front.remove(this)
@@ -505,6 +509,7 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
     // ------------------------------------------------------------------ frames
 
     private fun step(dt0: Float): Boolean {
+        if (gone) return false
         var dt = dt0
         if (holdAt >= 0f) { if (moved >= holdAt) return false; dt = min(dt, holdAt - moved) }
         moved += dt
@@ -723,6 +728,7 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
 
     /** At most one message is pending: the cat's next step or picture, the next idle act, or the cat's bedtime. */
     private fun arm() {
+        if (gone) return
         val at = if (!acting) IdleSchedule.NEVER else minOf(if (walks) cat.nextAt else IdleSchedule.NEVER, idleAt(), sleepAt())
         if (at == armedFor && at != IdleSchedule.NEVER && handler.hasCallbacks28()) return
         handler.removeCallbacks(due)
@@ -991,7 +997,7 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
         val e = extent(size, angle)
         val pending = armedFor != IdleSchedule.NEVER
         val cx = if (walks) cat.x else x; val cy = if (walks) cat.y else y
-        return "kind=${kind.id} ${if (mode == Mode.FREE || mode == Mode.DRAG && !dragAttached) "detached" else "attached"} mode=$mode " +
+        return "animate=$animate follow=$follow kind=${kind.id} ${if (mode == Mode.FREE || mode == Mode.DRAG && !dragAttached) "detached" else "attached"} mode=$mode " +
             "${if (loop.running) "moving" else "resting"} at=${fmt(cx / dp)},${fmt(cy / dp)} target=${fmt(tx / dp)},${fmt(ty / dp)} " +
             "bounds=${fmt((cx - if (left) e.edge else e.center) / dp)},${fmt((cy - e.top) / dp)},${fmt(e.width / dp)}x${fmt(e.height / dp)} " +
             "size=${fmt(size * kind.fullDp)} angle=${fmt(if (walks) cat.turn else angle)} side=${if (left) "left" else "right"} " +

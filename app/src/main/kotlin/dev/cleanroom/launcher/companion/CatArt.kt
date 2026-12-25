@@ -112,7 +112,7 @@ internal object CatArt {
             head(16f, 11.5f + up, Eyes.NONE)
             body(oval(16f, 21.5f + up, 14f, 12f))
             val s = if (step == 0) 1f else -1f
-            limb(Path().apply { moveTo(16f, 24f + up); cubicTo(16f, 18f + up, 16f + 8f * s, 20f + up, 16f + 7f * s, 12f + up) }, 3f)
+            limb(Path().apply { moveTo(16f, 25f + up); quadTo(16f + 9f * s, 24f + up, 16f + 9f * s, 15f + up) }, 3f)
         }
 
         /** Curled low, the head resting at the left end. */

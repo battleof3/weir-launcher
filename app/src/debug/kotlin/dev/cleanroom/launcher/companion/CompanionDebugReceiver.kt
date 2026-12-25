@@ -29,11 +29,12 @@ class CompanionDebugReceiver : BroadcastReceiver() {
         val app = c.applicationContext as LauncherApp
         val st = app.settings
         fun say(s: String) { Log.i("WeirCompanion", s) }
-        val live = CompanionController.live
         i.getStringExtra("set")?.let { v -> st.update { it.copy(companion = if (v == "off") "" else v) } }
         i.getStringExtra("animate")?.let { v -> st.update { it.copy(companionAnimate = v == "on") } }
         i.getStringExtra("follow")?.let { v -> st.update { it.copy(companionFollow = v == "on") } }
         i.getStringExtra("sheet")?.let { CompanionSheet.write(app, it, ::say) }
+        // Read after the settings above: they may have removed the one there was.
+        val live = CompanionController.live
         if (live == null) {
             if (i.getStringExtra("op") == "state") say("off: nothing is prepared, no timer, no frames")
             return
