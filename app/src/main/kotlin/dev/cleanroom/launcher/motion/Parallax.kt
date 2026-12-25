@@ -48,7 +48,7 @@ class Parallax(private val context: Context, private val host: Host) : HomeFront
     /** Held values (debug builds): p, the stretch in dp (positive: at the top), r and q; k counts as 1. */
     class Held(val p: Float, val s: Float, val r: Float, val q: Float)
 
-    init { if (BuildConfig.DEBUG) live = java.lang.ref.WeakReference(this) }
+    init { live = java.lang.ref.WeakReference(this) }
     /** Debug builds: Home's views, for the debug commands. */
     val debugRoot get() = host.root
 
@@ -396,7 +396,7 @@ class Parallax(private val context: Context, private val host: Host) : HomeFront
         "P=$shownP s=$stretch r=$shownR q=$shownQ unit=$unit sensor=${sensorMade && sensor.registered} still=$still art=${art?.tag ?: "none"}"
 
     companion object {
-        /** Debug builds only: the controller of the Home now alive. */
+        /** The controller of the Home now alive. */
         var live: java.lang.ref.WeakReference<Parallax>? = null
         const val FADE_MS = 200L
         private const val OMEGA_FOLLOW = 18f

@@ -76,7 +76,11 @@ object WallpaperSetter {
             // The crop hint covers the whole image; no size is ever suggested to the platform (A2).
             val id = WallpaperManager.getInstance(c).setBitmap(bitmap, Rect(0, 0, size.x, size.y), true, target.flags)
             // 017 A3: what now lies behind Home, so it can be drawn by the launcher while parallax is on.
-            if (id != 0 && target.flags and WallpaperManager.FLAG_SYSTEM != 0) dev.cleanroom.launcher.motion.WallpaperOwn.save(c, wallpaper, id, size)
+            if (id != 0 && target.flags and WallpaperManager.FLAG_SYSTEM != 0) {
+                dev.cleanroom.launcher.motion.WallpaperOwn.save(c, wallpaper, id, size)
+                // The platform's "wallpaper changed" can arrive before the id is stored: look again now that it is.
+                android.os.Handler(c.mainLooper).post { dev.cleanroom.launcher.motion.Parallax.live?.get()?.checkArt() }
+            }
             id != 0
         } finally { bitmap.recycle() }
     } catch (e: Throwable) { // also running out of memory: a message, not a crash
