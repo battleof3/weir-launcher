@@ -48,6 +48,8 @@ internal class Trails(context: Context) : View(context) {
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
     private val dashed = Paint(line).apply { strokeWidth = 2f * dp; pathEffect = DashPathEffect(floatArrayOf(5f * dp, 5f * dp), 0f) }
     private val path = Path()
+    private val groups by lazy { Array(SHADES * WEIGHTS) { FloatArray(Line.N * 4) } }
+    private val counts = IntArray(SHADES * WEIGHTS)
     private var scribbleColor = 0
     private var threadColor = 0
 
@@ -163,20 +165,7 @@ internal class Trails(context: Context) : View(context) {
                 }
             }
         }
-        val s = scribble
-        for (k in 1 until s.n) {
-            val a = s.i(k - 1); val b = s.i(k)
-            if (s.cut[b]) continue
-            val age = now - s.at[b]
-            val left = if (age <= STAYS) 1f else 1f - min(1f, (age - STAYS) / FADES.toFloat())
-            if (left <= 0f) continue
-            // Wavering up to 1.5 dp to each side, with an uneven weight, like soft graphite.
-            line.color = scribbleColor; line.alpha = (255 * 0.45f * left).toInt()
-            line.strokeWidth = 2f * dp * (0.85f + 0.25f * sin(b * 1.7f)) * (0.4f + 0.6f * left)
-            val wa = waver(a); val wb = waver(b)
-            val dx = s.x[b] - s.x[a]; val dy = s.y[b] - s.y[a]; val d = max(1f, hypot(dx, dy))
-            c.drawLine(s.x[a] - dy / d * wa, s.y[a] + dx / d * wa, s.x[b] - dy / d * wb, s.y[b] + dx / d * wb, line)
-        }
+        drawScribble(c)
         val t = thread
         if (t.n > 1) {
             path.rewind()
@@ -203,6 +192,40 @@ internal class Trails(context: Context) : View(context) {
         }
     }
 
+    /**
+     * The scribble's segments, gathered by paleness and weight and drawn a group at a time: one call for each segment costs a
+     * scrub several milliseconds a frame.
+     */
+    private fun drawScribble(c: Canvas) {
+        val s = scribble
+        if (s.n < 2) return
+        counts.fill(0)
+        for (k in 1 until s.n) {
+            val a = s.i(k - 1); val b = s.i(k)
+            if (s.cut[b]) continue
+            val age = now - s.at[b]
+            val left = if (age <= STAYS) 1f else 1f - min(1f, (age - STAYS) / FADES.toFloat())
+            if (left <= 0f) continue
+            val shade = min(SHADES - 1, (left * SHADES).toInt())
+            // Wavering up to 1.5 dp to each side, with an uneven weight, like soft graphite.
+            val weight = min(WEIGHTS - 1, ((sin(b * 1.7f) + 1f) / 2f * WEIGHTS).toInt())
+            val g = shade * WEIGHTS + weight
+            val wa = waver(a); val wb = waver(b)
+            val dx = s.x[b] - s.x[a]; val dy = s.y[b] - s.y[a]; val d = max(1f, hypot(dx, dy))
+            val into = groups[g]; var n = counts[g]
+            into[n++] = s.x[a] - dy / d * wa; into[n++] = s.y[a] + dx / d * wa
+            into[n++] = s.x[b] - dy / d * wb; into[n++] = s.y[b] + dx / d * wb
+            counts[g] = n
+        }
+        for (g in groups.indices) {
+            if (counts[g] == 0) continue
+            val left = (g / WEIGHTS + 1f) / SHADES
+            line.color = scribbleColor; line.alpha = (255 * 0.45f * left).toInt()
+            line.strokeWidth = 2f * dp * (0.85f + 0.25f * ((g % WEIGHTS) * 2f / (WEIGHTS - 1) - 1f)) * (0.4f + 0.6f * left)
+            c.drawLines(groups[g], 0, counts[g], line)
+        }
+    }
+
     private fun waver(i: Int) = 1.5f * dp * sin(i * 0.9f) * sin(i * 0.37f + 1f)
 
     companion object {
@@ -211,5 +234,7 @@ internal class Trails(context: Context) : View(context) {
         const val PRINT_MS = 800L
         const val BUBBLE_MS = 550L
         const val LONGEST = 320f
+        private const val SHADES = 5
+        private const val WEIGHTS = 3
     }
 }
