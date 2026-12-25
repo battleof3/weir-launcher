@@ -208,6 +208,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
      * search), it now waits until Home shows again and appears in the dot button's band there, clear of every row.
      */
     private var favHintPending = false
+    private var hintCard: android.graphics.drawable.Drawable? = null
     private val showFavHint = Runnable {
         if (!favHintPending || homeCovered()) return@Runnable
         favHintPending = false
@@ -383,8 +384,11 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     /** The hint under the favourites (a plain text view over the wallpaper). */
     private fun applyHomeText(t: dev.cleanroom.launcher.theme.Theme) {
-        hint.setTextColor(t.colors.homeText)
-        hint.setShadowLayer(dp(4f), 0f, dp(1f), t.colors.homeShadow)
+        // Task 016 B3: with the leather panel gone the hint stands on a card, as other cards look in that theme.
+        hintCard = if (t.look.materials?.leather == null) null else dev.cleanroom.launcher.theme.HomeKit.surface(this, t, t.colors.hintCard, dp(t.shapes.hintDp))
+        hint.setTextColor(if (hintCard != null) t.colors.textPrimary else t.colors.homeText)
+        if (hintCard != null) hint.setShadowLayer(0f, 0f, 0f, 0) else hint.setShadowLayer(dp(4f), 0f, dp(1f), t.colors.homeShadow)
+        if (hintCard == null) hint.background = null
         hint.typeface = ThemeKit.typeface(this, t.type.body)
     }
 
@@ -1299,7 +1303,10 @@ class HomeActivity : ComponentActivity(), SearchHost {
             }
         }
         val hintRtl = window.decorView.layoutDirection == View.LAYOUT_DIRECTION_RTL
-        hint.setPadding(sideL + dpi(if (hintRtl) 16f else 28f), 0, sideR + dpi(if (hintRtl) 28f else 16f), 0)
+        val hintL = sideL + dpi(if (hintRtl) 16f else 28f); val hintR = sideR + dpi(if (hintRtl) 28f else 16f)
+        hintCard?.let { hint.background = android.graphics.drawable.InsetDrawable(it, hintL - dpi(12f), 0, hintR - dpi(12f), 0) } // before the padding: a background brings its own
+        val hintV = if (hintCard != null) dpi(12f) else 0
+        hint.setPadding(hintL, hintV, hintR, hintV)
         if (!hintAnimating || !animActive) hint.translationY = (padTarget + dpi(16f)).toFloat() // empty state: just below the top area (or the status bar)
     }
 

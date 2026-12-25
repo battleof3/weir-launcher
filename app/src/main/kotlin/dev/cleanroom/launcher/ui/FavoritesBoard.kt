@@ -54,8 +54,10 @@ class FavoritesBoard(private val look: LeatherLook, private val density: Float, 
         val edge = EDGE * density
         val rtl = first.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
         // From the icons' line outward on the start side; to the rows' end on the other, where their text ends a padding short of it.
-        val left = if (rtl) max(first.left.toFloat(), edge) else max(first.left + first.iconInset - pad, edge)
-        val right = if (rtl) min(first.right - first.iconInset + pad, list.width - edge) else min(first.right.toFloat(), list.width - edge)
+        // An icon's plate is a little wider than the icon: the padding counts from the plate.
+        val out = pad + PLATE * density
+        val left = if (rtl) max(first.left.toFloat(), edge) else max(first.left + first.iconInset - out, edge)
+        val right = if (rtl) min(first.right - first.iconInset + out, list.width - edge) else min(first.right.toFloat(), list.width - edge)
         val above = max(top - pad, min(top, room.top + MIN_PAD * density))
         val below = lowestBottom(left, right, bottom)
         mark = mark * 31 + java.lang.Float.floatToIntBits(left) * 7L + java.lang.Float.floatToIntBits(right) * 13L +
@@ -107,6 +109,7 @@ class FavoritesBoard(private val look: LeatherLook, private val density: Float, 
     private companion object {
         /** Units kept to the screen's sides, between the button and the panel, and the least padding below. */
         const val EDGE = 8f
+        const val PLATE = 2f
         const val CLEAR = 2f
         const val MIN_PAD = 2f
         const val GROOVE_SHORT = 4f
