@@ -2442,11 +2442,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     // ------------------------------------------------------------------ default home prompt
 
 
-    private fun isDefaultHome(): Boolean {
-        if (Build.VERSION.SDK_INT >= 29) return getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_HOME)
-        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-        return packageManager.resolveActivity(i, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == packageName
-    }
+    private fun isDefaultHome() = Intents.isHomeApp(this)
 
     /** A single, dismissible offer to become the default home app (first launch only). */
     private fun maybePromptHome() {

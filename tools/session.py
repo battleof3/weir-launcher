@@ -8,7 +8,7 @@ notifications and a moving sensor. catcafe: Cat cafe light, strip on the left, r
 Steps run in rounds, shuffled by the seed; each round has every step once. After every step the script looks for a crash, an "isn't
 responding" report or window, a missing focused window and a launcher that is gone, and it stops the count of none of them silently: they
 are printed with the step they came in. The launcher's own log goes to the log file, for the privacy check. Memory is read at the start and
-after a minute of rest on Home at the end. Needs a rooted emulator with what tools/start_bench.py needs; nothing is installed or removed.
+after a minute of rest on Home at the end, in the look the session ended in and once more in the look it began with. Needs a rooted emulator with what tools/start_bench.py needs; nothing is installed or removed.
 """
 import os, random, re, statistics as st, subprocess, sys, time
 import importlib.util
@@ -164,6 +164,24 @@ def check():
         time.sleep(1.5)
         if "mCurrentFocus=null" in front(): note("no focused window for 1.5 s")
 
+LOOK = {"default": ("Default", None, "Nothing", "Standard", "Off", "busy"), "everything": ("Glass", "Day and night", "Clock, date and agenda", "Glance", "Cat", "clear_glass:beam"), "catcafe": ("Cat café", "Light", "Clock and date", "Standard", "Off", "busy")}
+def stored():  # what decides how much memory a look takes
+    x = sh(f"cat /data/data/{P}/shared_prefs/settings.xml")
+    return {k: (re.search(rf'name="{k}"(?: value="|>)([^<"]*)', x) or ["", "-"])[1] for k in ("theme", "size_step", "top_content", "clock_layout", "strip_companion", "parallax_tilt", "parallax_scroll_themes")}
+def as_at_start(was):
+    """The look of the start again, by the settings screens in the running process: memory is compared like with like."""
+    theme_, mode, top_, clock, comp_, wp = LOOK[setup]
+    settings("Appearance"); press("Theme"); press(theme_)
+    if mode: light_dark(mode)
+    settings("Appearance"); press("Size"); press("Default")
+    if setup == "default": top_ = {"clock": "Clock and date", "nothing": "Nothing"}.get(was["top_content"], "Clock and date")
+    settings("Home"); press("Top area"); press("Clock and date"); settings("Clock, weather and agenda"); press("Clock layout"); press(clock); settings("Home"); press("Top area"); press(top_)
+    settings("App list and letter strip"); press("Strip companion"); press(comp_)
+    for k, row in (("parallax_tilt", "Parallax with tilt"), ("parallax_scroll_themes", "Parallax while scrolling")):
+        if stored()[k] != was[k]: settings("Appearance"); press(row)
+    B.wall[0] = None; B.wallpaper(wp); B.media(setup == "everything"); B.previews(setup == "everything"); key(4); key(4)
+    now_ = stored(); return {k: (was[k], now_[k]) for k in was if was[k] != now_[k] and "-" not in (was[k], now_[k])}
+
 def main():
     sh(f"settings put system screen_off_timeout 1800000; svc power stayon true; input keyevent WAKEUP; wm dismiss-keyguard; cmd role add-role-holder android.app.role.HOME {P}")
     if setup == "default": B.access(False); B.wallpaper("busy"); B.state("fav=9", "dot.swipe_up=flip_light_dark")
@@ -176,7 +194,7 @@ def main():
     sh("logcat -b all -c"); log = open(logname, "w"); reader = subprocess.Popen(["adb", "-s", serial, "logcat", "-v", "threadtime", "--uid", uid], stdout=log)
     tilt = subprocess.Popen([HERE + "/tilt_sensors.sh", str(int(minutes * 60))], env={**os.environ, "ANDROID_SERIAL": serial}) if setup == "everything" else None
     sh(f"cmd statusbar add-tile {P}/.tile.FlipTileService")
-    B.warm(2); home(); time.sleep(60); first = pss(); begin = time.time(); seen_pid[0] = pid(); rounds = 0
+    B.warm(2); home(); time.sleep(60); first = pss(); was = stored(); begin = time.time(); seen_pid[0] = pid(); rounds = 0
     while not rounds or time.time() - begin < minutes * 60:
         order = list(STEPS); R.shuffle(order); rounds += 1
         for s in order:
@@ -186,10 +204,11 @@ def main():
             except subprocess.TimeoutExpired: note("the device did not answer for a minute")
             check(); done.setdefault(s, []).append(time.time() - t)
     if tilt: tilt.terminate()
-    home(); time.sleep(60); last = pss(); now[0] = "end"; check()
+    home(); time.sleep(60); any_look = pss(); now[0] = "end"; check()
+    other = as_at_start(was) if setup in LOOK else {}; home(); time.sleep(60); last = pss(); check()
     reader.terminate(); log.close()
     if setup == "catcafe": sh(f"settings put global debug.force_rtl 0; setprop debug.force_rtl 0; am force-stop {P}")
-    print(f"{setup}: {(time.time() - begin) / 60:.1f} min, {rounds} rounds, {sum(map(len, done.values()))} steps, seed {seed}; memory {first:.1f} MB at the start, {last:.1f} MB after a minute at rest ({100 * (last / first - 1) if first else 0:+.1f} %)")
+    print(f"{setup}: {(time.time() - begin) / 60:.1f} min, {rounds} rounds, {sum(map(len, done.values()))} steps, seed {seed}; memory {first:.1f} MB at the start, {last:.1f} MB after a minute at rest in the look of the start ({100 * (last / first - 1) if first else 0:+.1f} %); {any_look:.1f} MB in the look it ended in{f'; settings that still differ: {other}' if other else ''}")
     print("steps:", ", ".join(f"{k} {len(v)}x" for k, v in sorted(done.items())))
     if missed: print("rows not found:", ", ".join(f"{a}: {b} {n}x" for (a, b), n in sorted(missed.items())))
     print("found:", len(found)); [print("  ", *f) for f in found]

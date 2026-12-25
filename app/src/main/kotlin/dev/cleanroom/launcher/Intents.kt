@@ -1,7 +1,10 @@
 package dev.cleanroom.launcher
 
+import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 
 /** Extras used between the settings screen and Home. */
 object Intents {
@@ -13,10 +16,18 @@ object Intents {
     const val EXTRA_NOTIF_FLOW = "dev.cleanroom.launcher.NOTIF_FLOW"
 
     /**
-     * Shows Home. Without the component's name: only then does the platform start a Home that is not running as the home task;
-     * started by name it became a task of its own, which stayed in the recent apps (QA r24 p1, 012 T12).
+     * Shows Home, asking exactly as the system does when this is the Home app. With the component's name, a Home that was not running
+     * became a task of its own, which stayed in the recent apps (QA r24 p1, 012 T12); with the package's name, the platform took it for
+     * another Home and made a second one beside the first (task 011 B3). The package is named only where another app is the Home app.
      */
-    fun home(c: Context): Intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(c.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    fun home(c: Context): Intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        .apply { if (!isHomeApp(c)) setPackage(c.packageName) }
+
+    fun isHomeApp(c: Context): Boolean {
+        if (Build.VERSION.SDK_INT >= 29) return c.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_HOME)
+        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        return c.packageManager.resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == c.packageName
+    }
 
     /**
      * The intent that opens the settings screen. Settings are a task of their own (task 012 D: own affinity, single task), listed
