@@ -173,6 +173,8 @@ class AppRowView(
     private var plateGap = 0f
     private val plateRect = RectF()
     /** Set by the favourites' adapter: this row is drawn on the theme's plate where it has one (Glass). App-list rows are not. */
+    /** 017 A: this row is on Home or in the app list, where its panel and plate move with [Fx]. */
+    var moves = false
     var plate = false
         set(v) { if (field != v) { field = v; if (th.look.materials?.text != null) applyTheme(th) else feedback() } }
     /** The theme these paints were last set from (task 007 B: a row re-reads the theme when it is bound after a change). */
@@ -460,13 +462,35 @@ class AppRowView(
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { relayoutText() }
 
+    /**
+     * 017 A4 "panels and their text": half the height of what this row's panel holds, the icon's art and the text, centered in
+     * the row. [artShare] gives how much of its box an icon's picture fills.
+     */
+    fun contentHalf(artShare: (android.graphics.Bitmap) -> Float): Float {
+        val face = entry?.let { icons?.cached(it) }
+        val art = iconSize * if (face != null) artShare(face.bmp) else 1f
+        val text = if (rp != null) (textLayout?.height ?: 0) + titlePaint.textSize * 1.4f else labelPaint.textSize * 1.25f
+        return maxOf(art, text) / 2f
+    }
+
+    /** Half the height of this row's panel; 0 without one. */
+    fun panelHalf(): Float = if (plate && platePainter != null) (height - plateGap) / 2f else 0f
+
     override fun onDraw(c: Canvas) {
         val h = height.toFloat()
         applyAlign()
         platePainter?.takeIf { plate }?.let { pp ->
             // The plate changes the row's look only: it sits inside the row's own height, half the gap above and below.
             placePlate(h)
-            pp.draw(c, plateRect, plateRadius())
+            if (moves && !Fx.still) {
+                pp.fringe(Fx.fringeX, Fx.fringeY)
+                plateRect.offset(Fx.panelX, Fx.panelY)
+                pp.draw(c, plateRect, plateRadius())
+                plateRect.offset(-Fx.panelX, -Fx.panelY)
+            } else {
+                pp.fringe(0f, 0f)
+                pp.draw(c, plateRect, plateRadius())
+            }
         }
         if (markerText != null) c.drawText(markerText!!, mx(padStart + markerW / 2f), h / 2f + markerPaint.textSize * 0.35f, markerPaint)
         val ix = if (rtl) (width - padStart - markerW - iconSize).toFloat() else (padStart + markerW).toFloat()
@@ -478,7 +502,7 @@ class AppRowView(
         if (face != null) {
             (parent as? android.view.ViewGroup)?.let { l -> if (l.clipChildren != FacePainter.cuts(face.plate)) l.post { FacePainter.clip(l, face.plate); l.invalidate() } }
             // Task 015 A3: a plate reaches at most 4 dp short of the row's own height and 8 dp from the label.
-            FacePainter.draw(c, face, ix + iconSize / 2f, h / 2f, iconSize.toFloat(), minOf(rowH - dp(4f), iconSize + 2f * (gap - dp(8f))), place, e?.key?.id ?: "own", alpha)
+            FacePainter.draw(c, face, ix + iconSize / 2f, h / 2f, iconSize.toFloat(), minOf(rowH - dp(4f), iconSize + 2f * (gap - dp(8f))), place, e?.key?.id ?: "own", alpha, moves)
         } else if (e != null) {
             // No icon yet (first bind, cache invalidated, failed attempt): ask again, never stay on the placeholder.
             icons?.let { ensureIcon(e, it) }

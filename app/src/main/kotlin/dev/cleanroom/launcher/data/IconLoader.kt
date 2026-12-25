@@ -13,7 +13,9 @@ import kotlinx.coroutines.withContext
  * An icon as it is put on screen: its bitmap and the plate it was made for (task 015). A plain, outlined or frosted plate is part
  * of [bmp]; a sticky note is drawn under it by [dev.cleanroom.launcher.ui.FacePainter], with the work [badge] upright on top.
  */
-class IconFace(val bmp: Bitmap, val plate: IconPlate, val badge: Bitmap? = null)
+class IconFace(val bmp: Bitmap, val plate: IconPlate, val badge: Bitmap? = null,
+               /** 017 A: the plate to draw under [bmp] when [IconPlate.apart]: the app's own where the fill goes by category. */
+               val under: IconPlate = plate)
 
 /**
  * Asynchronous icon loading with an in-memory cache; rows draw a placeholder until the bitmap arrives.
@@ -39,7 +41,9 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
         private set
 
     /** Any thread. */
-    private fun face(e: AppEntry, b: Bitmap) = IconFace(b, plate, if (e.isWork && plate.note != null) repo.workBadge(e.key.serial, sizePx) else null)
+    private fun face(e: AppEntry, b: Bitmap) = plate.let { p ->
+        IconFace(b, p, if (e.isWork && p.note != null) repo.workBadge(e.key.serial, sizePx) else null, if (p.apart) p.forCategory(e.category) else p)
+    }
     /** Style of the bitmaps in [pinned] (the favourites, persisted on disk with their style). */
     @Volatile private var pinnedKey: String? = null
     /** Icons of the previous style, shown only until each one's new icon is ready (never a blank frame). Main thread only. */
@@ -184,7 +188,7 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
         val key = styleKey
         var b = (if (key != null && pinnedKey == key) pinned[id] else null) ?: cache.get(id)
         // The favorites' icons of the last run were read before the plate was known.
-        if (b != null && (b.plate !== plate || (b.badge == null && e.isWork && plate.note != null))) { b = face(e, b.bmp); if (pinned.containsKey(id)) pinned[id] = b else cache.put(id, b) }
+        if (b != null && (b.plate !== plate || (b.badge == null && e.isWork && plate.note != null) || (plate.apart && plate.byCategory && b.under === b.plate))) { b = face(e, b.bmp); if (pinned.containsKey(id)) pinned[id] = b else cache.put(id, b) }
         if (android.os.Looper.myLooper() === android.os.Looper.getMainLooper()) {
             recent[id] = e to android.os.SystemClock.uptimeMillis()
             if (recent.size > 200) recent.remove(recent.keys.first())

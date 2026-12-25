@@ -147,7 +147,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private lateinit var homeLayer: FrameLayout
     private lateinit var topScrim: View
     private lateinit var homeScrim: dev.cleanroom.launcher.ui.HomeScrim
-    private lateinit var favs: RecyclerView
+    private lateinit var favs: dev.cleanroom.launcher.ui.RowRecyclerView
     private lateinit var topArea: TopArea
     /**
      * Task 006 B2: the slot for the media element. It sits directly above the first favourite row (below the top area, the
@@ -273,6 +273,68 @@ class HomeActivity : ComponentActivity(), SearchHost {
         homeFront.front = resumedNow && hasWindowFocus() && ready && revealed && mode != Mode.SEARCH && !reorderShown && !notifPanel.isOpen && !agendaSheet.isOpen &&
             !dot.overlayOpen && !choosingIcon && sheet?.isShowing != true && !HomeDialogs.anyShowing
     }
+    // ---- task 017 A, C: parallax
+    private var listMetrics: IntArray? = null // where each row of the app list starts, and after them the whole height
+    private val parallax by lazy { dev.cleanroom.launcher.motion.Parallax(this, parallaxHost) }
+    private val parallaxHost = object : dev.cleanroom.launcher.motion.Parallax.Host {
+        override val root: android.view.ViewGroup get() = this@HomeActivity.root
+        override val front get() = homeFront
+        override fun updateFront() = this@HomeActivity.updateFront()
+        override fun listPosition(): FloatArray? {
+            val area = listArea()
+            if (area <= 0) return null
+            val starts = listMetrics ?: listAdapter.rowMetrics(this@HomeActivity, sectionGap).let { (h, g) ->
+                IntArray(h.size + 1).also { for (i in h.indices) it[i + 1] = it[i] + g[i] + h[i] }
+            }.also { listMetrics = it }
+            val max = (starts.last() - area).coerceAtLeast(0).toFloat()
+            val lm = listRv.layoutManager as LinearLayoutManager
+            val first = lm.findFirstVisibleItemPosition()
+            val v = if (first >= 0) lm.findViewByPosition(first) else null
+            val offset = if (v != null && first < starts.size) (starts[first] - (lm.getDecoratedTop(v) - listRv.paddingTop)).toFloat() else 0f
+            return floatArrayOf(offset, max, area.toFloat(), if (listRv.canScrollVertically(-1)) 1f else 0f, if (listRv.canScrollVertically(1)) 1f else 0f)
+        }
+        override fun redrawSurfaces() {
+            for (rv in arrayOf<RecyclerView>(favs, listRv)) { for (i in 0 until rv.childCount) rv.getChildAt(i).invalidate(); rv.invalidate() }
+            scrubber.invalidate()
+            dot.button.redrawFace()
+            // Moved panels, plates and fringes reach beyond their rows.
+            for (rv in arrayOf<RecyclerView>(favs, listRv)) dev.cleanroom.launcher.ui.FacePainter.clip(rv, app.icons.plate)
+        }
+        override fun redrawCover() { for (v in arrayOf<View>(root, listLayer)) v.background?.invalidateSelf() }
+        override fun panelRoom(spare: Float): Float = favoritesPanelRoom(spare)
+    }
+    /** 017 A4: the favorites' panels move together and keep every row's text and icon inside with [spare] to spare. */
+    private fun favoritesPanelRoom(spare: Float): Float {
+        var room = Float.MAX_VALUE
+        val board = favs.board
+        for (i in 0 until favs.childCount) {
+            val row = favs.getChildAt(i) as? dev.cleanroom.launcher.ui.AppRowView ?: continue
+            val half = row.contentHalf(::artShare)
+            if (board == null) { if (row.panelHalf() > 0f) room = minOf(room, row.panelHalf() - half - spare) }
+            else if (!board.scrolling && !board.panel.isEmpty) {
+                val middle = row.y + row.height / 2f
+                room = minOf(room, middle - half - board.panel.top - spare, board.panel.bottom - middle - half - spare)
+            }
+        }
+        return room.coerceAtLeast(0f)
+    }
+    private val artShares = java.util.WeakHashMap<android.graphics.Bitmap, Float>()
+    /** How much of its box's height an icon's picture fills, about the middle. */
+    private fun artShare(b: android.graphics.Bitmap): Float = artShares.getOrPut(b) {
+        val w = b.width; val h = w.coerceAtMost(b.height)
+        val line = IntArray(w)
+        var reach = 0
+        for (y in 0 until h) {
+            b.getPixels(line, 0, w, 0, y, w, 1)
+            if (line.any { it ushr 24 > 64 }) reach = maxOf(reach, maxOf(h / 2 - y, y + 1 - h / 2))
+        }
+        (2f * reach / h).coerceAtMost(1f)
+    }
+    private fun configureParallax() {
+        if (!settingsLoaded) return
+        parallax.configure(settings, app.themes.shown(settings).spec.modeKey, ThemeManager.current, app.icons.plate.kind)
+    }
+    private fun parallaxList() = parallax.onList(listShown, mode == Mode.SEARCH)
     private lateinit var searchCtl: SearchController
     private var permCallback: ((Boolean) -> Unit)? = null
     private val permRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { permCallback?.invoke(it) }
@@ -330,7 +392,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         setContentView(root)
         syncLayoutDirection(resources.configuration)
         root.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
-            override fun onPreDraw(): Boolean { Perf.once("firstDraw"); root.viewTreeObserver.removeOnPreDrawListener(this); return true }
+            override fun onPreDraw(): Boolean { Perf.once("firstDraw"); root.viewTreeObserver.removeOnPreDrawListener(this); root.post { parallax.firstFrame() }; return true }
         })
 
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
@@ -458,6 +520,32 @@ class HomeActivity : ComponentActivity(), SearchHost {
         snack.applyTheme(t)
         dev.cleanroom.launcher.ui.OptionsSheet.applyTheme(t)
         dev.cleanroom.launcher.ui.HomeDialogs.applyTheme(t)
+        configureParallax()
+    }
+
+    /**
+     * Design choice (01 §5, 04 §9): pulling down at a list's top closes it, after an eighth of [span] of finger movement. The
+     * finger's own place on the screen counts (017 B1: a stretched list sees less movement than the finger makes).
+     */
+    private fun pullToClose(span: () -> Int, allowed: () -> Boolean, close: () -> Unit) = object : RecyclerView.SimpleOnItemTouchListener() {
+        private var startY = 0f
+        private var atTop = false
+        override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { startY = e.rawY; atTop = !rv.canScrollVertically(-1) }
+                MotionEvent.ACTION_MOVE -> if (atTop && allowed() && e.rawY - startY > span() / 8f) {
+                    atTop = false
+                    close()
+                }
+                // QA r19 p1: a quick flick down (released within PULL_FLICK_MS, a sixteenth of the height or more) returns as
+                // well, however few move events the drag delivered.
+                MotionEvent.ACTION_UP -> if (atTop && allowed() && e.rawY - startY > span() / 16f && e.eventTime - e.downTime < PULL_FLICK_MS) {
+                    atTop = false
+                    close()
+                }
+            }
+            return false
+        }
     }
 
     private fun loadCachedStrip() {
@@ -510,6 +598,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
             })
         }
         favs.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> noteFavTop() }
+        // Task 017 B1: a downward swipe on Home has its own use; an upward one too where it opens search.
+        favs.stretch.top = { false }
+        favs.stretch.bottom = { settings.swipeDown != SwipeDown.SHADE }
         hint = TextView(this).apply {
             setText(R.string.favourites_hint)
             textSize = 16f
@@ -559,33 +650,26 @@ class HomeActivity : ComponentActivity(), SearchHost {
                 }
             })
             addOnScrollListener(object : RecyclerView.OnScrollListener() {
-                override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) = updateHighlightFromScroll()
+                override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
+                    updateHighlightFromScroll()
+                    if (dy != 0) parallax.onListScroll(byHand = rv.scrollState != RecyclerView.SCROLL_STATE_IDLE) else parallax.onListChanged()
+                }
                 override fun onScrollStateChanged(rv: RecyclerView, state: Int) {
                     if (state == RecyclerView.SCROLL_STATE_DRAGGING) { stripPinned = false; updateHighlightFromScroll() }
                 }
             })
             // Design choice: pulling down at the top of the list returns to Home.
-            addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
-                private var startY = 0f
-                private var atTop = false
-                override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
-                    when (e.actionMasked) {
-                        MotionEvent.ACTION_DOWN -> { startY = e.y; atTop = !rv.canScrollVertically(-1) }
-                        MotionEvent.ACTION_MOVE -> if (atTop && !scrubbing && e.y - startY > rv.height / 8f) {
-                            atTop = false
-                            hideList(true)
-                        }
-                        // QA r19 p1: a quick flick down (released within PULL_FLICK_MS, a sixteenth of the list's height or
-                        // more) returns as well, however few move events the drag delivered.
-                        MotionEvent.ACTION_UP -> if (atTop && !scrubbing && e.y - startY > rv.height / 16f && e.eventTime - e.downTime < PULL_FLICK_MS) {
-                            atTop = false
-                            hideList(true)
-                        }
-                    }
-                    return false
-                }
-            })
+            addOnItemTouchListener(pullToClose({ height }, { !scrubbing }) { stretch.hold(); hideList(true) })
+            stretch.onStretch = { parallax.onStretch(it / resources.displayMetrics.density) }
+            addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> listMetrics = null; parallax.onListChanged() }
         }
+        listAdapter.registerAdapterDataObserver(object : RecyclerView.AdapterDataObserver() {
+            override fun onChanged() { listMetrics = null }
+            override fun onItemRangeChanged(positionStart: Int, itemCount: Int) { listMetrics = null }
+            override fun onItemRangeInserted(positionStart: Int, itemCount: Int) { listMetrics = null }
+            override fun onItemRangeRemoved(positionStart: Int, itemCount: Int) { listMetrics = null }
+            override fun onItemRangeMoved(fromPosition: Int, toPosition: Int, itemCount: Int) { listMetrics = null }
+        })
         listLayer = object : FrameLayout(this) {
             /** While the list is only being drawn once invisibly (warm-up), touches pass through to Home behind it (round 8). */
             override fun dispatchTouchEvent(ev: MotionEvent): Boolean = if (warming) false else super.dispatchTouchEvent(ev)
@@ -612,6 +696,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
             onMore = { startActivity(Intents.settings(this@HomeActivity, dev.cleanroom.launcher.settings.SettingsCategory.SEARCH)) }
         }
         searchCtl.attach(searchAdapter, searchPanel)
+        // 04 §9: pulled down at the top of the results (017 T12).
+        searchPanel.results.addOnItemTouchListener(pullToClose({ root.height }, { mode == Mode.SEARCH }) { searchPanel.results.stretch.hold(); closeSearch(true) })
         root.addView(searchPanel, FrameLayout.LayoutParams(-1, -1))
 
         reorderPanel = ReorderPanel(this, app.icons).apply {
@@ -622,15 +708,17 @@ class HomeActivity : ComponentActivity(), SearchHost {
         root.addView(reorderPanel, FrameLayout.LayoutParams(-1, -1))
 
         scrubber = ScrubberView(this).apply {
+            moves = true
             visibility = View.GONE
             listener = object : ScrubberView.Listener {
                 override fun onScrubStart(index: Int) {
                     scrubbing = true; refreshDot(); listRv.stopScroll()
                     listAdapter.cancelSpotFade()
                     spotActive = settings.scrubOnlySection
+                    parallax.onScrub(index, items.size) // before the list jumps: only the selected item counts
                     onSelect(index)
                 }
-                override fun onScrubSelect(index: Int) = onSelect(index)
+                override fun onScrubSelect(index: Int) { parallax.onScrub(index, items.size); onSelect(index) }
                 override fun onScrubEnd(rawIndex: Int) {
                     val index = releaseIndex(rawIndex)
                     scrubbing = false
@@ -639,6 +727,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
                     endSpotlight()
                     if (!spot) applyHeldModel()
                     if (index > 0 && listShown) { stripPinned = true; scrubber.highlightIndex = index } else scrubber.highlightIndex = 0
+                    parallax.onScrub(-1, items.size)
                 }
             }
         }
@@ -984,6 +1073,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         applyInsets(animate = true)
         refreshListModel(snapshot = true)
         checkReady()
+        configureParallax()
     }
 
     /**
@@ -1439,6 +1529,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (listShown) return
         listShown = true
         warming = false
+        listRv.stretch.drop()
         mode = Mode.LIST
         Perf.once("showList")
         listLayer.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
@@ -1458,6 +1549,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         } else {
             listLayer.alpha = 1f; homeLayer.alpha = 0f
         }
+        parallaxList()
     }
 
     /**
@@ -1499,6 +1591,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         } else {
             homeLayer.alpha = 1f; listLayer.alpha = 0f; listLayer.visibility = View.INVISIBLE
         }
+        parallaxList()
     }
 
     private fun openListAt(stripIndex: Int) {
@@ -1721,6 +1814,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     // ------------------------------------------------------------------ search
 
     private fun openSearch(initial: String = "") {
+        searchPanel.results.stretch.drop()
         if (mode == Mode.SEARCH || !ready) return
         closeReorder()
         if (listShown) hideList(false)
@@ -1735,6 +1829,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         searchCtl.onOpen()
         searchPanel.open(initial, window)
         refreshSearch(initial)
+        parallaxList()
     }
 
     private fun closeSearch(animate: Boolean) {
@@ -1753,6 +1848,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             searchPanel.visibility = View.GONE
         }
         updateScrubberVisibility()
+        parallaxList()
     }
 
     private fun refreshSearch(text: String) {
@@ -1803,6 +1899,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         lookFade.register()
         startedNow = true; startedLifecycle = true
         homeFront.started = true
+        parallax.start()
         if (pendingHome) { holdUntil = android.os.SystemClock.uptimeMillis() + HOME_BACK_DELAY_MS + 250; root.removeCallbacks(flushPending); root.postDelayed(flushPending, HOME_BACK_DELAY_MS + 260) }
         registerReceiver(screenReceiver, IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT) },
             Context.RECEIVER_NOT_EXPORTED)
@@ -1873,7 +1970,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
         super.onStop()
         lookFade.unregister()
         startedNow = false; startedLifecycle = false
+        favs.stretch.drop(); listRv.stretch.drop()
         homeFront.started = false
+        parallax.stop()
         topArea.stop()
         topArea.cancelWeatherAnim()
         media.onStop()
@@ -1900,8 +1999,11 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     override fun onDestroy() {
         app.onDotPackageTouched = null
+        parallax.destroy()
         super.onDestroy()
     }
+
+    override fun onTrimMemory(level: Int) { super.onTrimMemory(level); parallax.trim() }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
@@ -1936,6 +2038,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         searchPanel.field.hint = getString(R.string.search_hint)
         dot.onConfigurationChanged()
         layoutFavs()
+        root.post { parallax.checkArt() } // 017 A3: a new resolution takes the art layer away
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
@@ -2213,6 +2316,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         app.themes.onTouch(ev)
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) parallax.touched()
         if (ev.actionMasked == MotionEvent.ACTION_DOWN && ev.eventTime < ignoreTouchUntil) return true
         // Task 012 H: while the status bar is hidden, a touch that starts where it would be stays the system's (it brings the bar back), as when the bar is shown.
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) edgeTouch = statusHidden && ev.y < statusHeight()

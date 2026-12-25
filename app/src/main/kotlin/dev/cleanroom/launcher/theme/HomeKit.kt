@@ -18,6 +18,11 @@ import android.graphics.drawable.GradientDrawable
  */
 object HomeKit {
     /** Paper's dots / Pure black's plain black over the whole surface (Home, app list, search). */
+    /** 017 A: the moving dots' picture, one for every cover on screen; freed with the other layers. */
+    private var dots: android.graphics.Bitmap? = null
+    private var dotsKey = ""
+    fun freeDots() { dots = null }
+
     class CoverDrawable(private val color: Int, private val dot: Int, private val stepPx: Float, private val dotPx: Float) : Drawable() {
         private val fill = Paint().apply { this.color = this@CoverDrawable.color }
         private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = dot }
@@ -25,6 +30,11 @@ object HomeKit {
             val b = bounds
             c.drawRect(b, fill)
             if (dot == 0 || stepPx <= 0f) return
+            val dx = dev.cleanroom.launcher.ui.Fx.dotsX; val dy = dev.cleanroom.launcher.ui.Fx.dotsY
+            if (dx != 0f || dy != 0f) { // 017 A4: the dots move; drawn once into a picture that is only moved
+                c.drawBitmap(field(b.width(), b.height()), b.left - pad() + dx, b.top - pad() + dy, ink)
+                return
+            }
             // A regular grid, every other row shifted by half a step (reads as a quiet paper texture, not a grid of lines).
             var row = 0
             var y = b.top + stepPx / 2f
@@ -34,6 +44,27 @@ object HomeKit {
                 y += stepPx; row++
             }
         }
+        /** The room around the picture of the dots, beyond the largest shift. */
+        private fun pad() = 6f * stepPx
+        private fun field(w: Int, h: Int): android.graphics.Bitmap {
+            val key = "$w,$h,$stepPx,$dotPx"
+            dots?.let { if (dotsKey == key) return it }
+            val pad = pad()
+            val bmp = android.graphics.Bitmap.createBitmap(w + 2 * pad.toInt(), h + 2 * pad.toInt(), android.graphics.Bitmap.Config.ALPHA_8)
+            val into = Canvas(bmp)
+            val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            // The same grid as at rest, carried on past every edge (six steps are three rows of each shift).
+            var row = -6
+            var y = stepPx / 2f - 6 * stepPx + pad
+            while (y < bmp.height) {
+                var x = (if (Math.floorMod(row, 2) == 0) stepPx / 2f else stepPx) - 6 * stepPx + pad
+                while (x < bmp.width) { into.drawCircle(x, y, dotPx / 2f, p); x += stepPx }
+                y += stepPx; row++
+            }
+            dots = bmp; dotsKey = key
+            return bmp
+        }
+
         override fun setAlpha(alpha: Int) {}
         override fun setColorFilter(cf: ColorFilter?) {}
         @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.OPAQUE

@@ -350,7 +350,7 @@ class PackIconSource(private val context: Context, private val components: () ->
         val out = if (pad == 0) newBitmap(size) else Bitmap.createBitmap(size + 2 * pad, size + 2 * pad + 1, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
         c.translate(pad.toFloat(), pad.toFloat())
-        PlatePainter.draw(c, s.plate, size.toFloat())
+        if (!s.plate.apart) PlatePainter.draw(c, s.plate, size.toFloat())
         // 016 C1: on the beveled tile light lines throw a hard shadow, black at 50%, 1 down.
         if (k == PlateKind.TILE && s.plate.light) c.drawBitmap(lines, 0f, size / 36f, Paint(Paint.FILTER_BITMAP_FLAG).apply {
             colorFilter = PorterDuffColorFilter(Contrast.OPAQUE_BLACK, PorterDuff.Mode.SRC_IN); alpha = 0x80 })

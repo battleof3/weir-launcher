@@ -57,20 +57,23 @@ object WallpaperRenderer {
     internal fun painters(w: Wallpaper) = w.layers.map { painter(it) }
 
     /** One pixel row being composed. [x] are the frame coordinates of the pixel centers. */
-    internal class Row(val width: Int, cover: Cover) {
-        val scale = cover.scale
-        /** Where the frame's origin lies, in pixels: for layers drawn in whole pixels (016 D3). */
-        val offX = cover.offX
-        val offY = cover.offY
-        val x = FloatArray(width) { cover.frameX(it + 0.5f) }
+    internal class Row(val width: Int, val scale: Float, /** Where the frame's origin lies, in pixels: for layers drawn in whole pixels (016 D3). */ val offX: Float, val offY: Float) {
+        constructor(width: Int, cover: Cover) : this(width, cover.scale, cover.offX, cover.offY)
+
+        val x = FloatArray(width) { (it + 0.5f - offX) / scale }
         var y = 0f
+        /** 017 A3: for a layer on its own, how much of each pixel is covered; [r], [g], [b] are then premultiplied. */
+        var cover: FloatArray? = null
         val r = FloatArray(width)
         val g = FloatArray(width)
         val b = FloatArray(width)
 
         fun over(i: Int, red: Float, green: Float, blue: Float, a: Float) {
             r[i] += (red - r[i]) * a; g[i] += (green - g[i]) * a; b[i] += (blue - b[i]) * a
+            cover?.let { it[i] += (1f - it[i]) * a }
         }
+
+        fun clear() { r.fill(0f); g.fill(0f); b.fill(0f); cover?.fill(0f) }
         fun over(i: Int, c: Rgba, coverage: Float = 1f) = over(i, c.r, c.g, c.b, c.a * coverage)
 
         /** The pixels whose centers lie between the frame coordinates [left] and [right]. */
@@ -162,13 +165,13 @@ object WallpaperRenderer {
                 }
             }
         }
-        is Layer.Dots -> Painter { row ->
-            val dy = row.y - (layer.start + Math.round((row.y - layer.start) / layer.step).coerceAtLeast(0) * layer.step)
+        is Layer.Dots -> Painter { row -> // the grid goes on past the frame's edges (017 A3: a shift brings them in)
+            val dy = row.y - (layer.start + Math.round((row.y - layer.start) / layer.step) * layer.step)
             val soft = max(layer.soft, 1f / row.scale)
             val reach = layer.radius + soft / 2f
             if (dy * dy < reach * reach) {
                 for (i in 0 until row.width) {
-                    val dx = row.x[i] - (layer.start + Math.round((row.x[i] - layer.start) / layer.step).coerceAtLeast(0) * layer.step)
+                    val dx = row.x[i] - (layer.start + Math.round((row.x[i] - layer.start) / layer.step) * layer.step)
                     val cov = ((reach - sqrt(dx * dx + dy * dy)) / soft).coerceIn(0f, 1f)
                     if (cov > 0f) row.over(i, layer.color, cov)
                 }

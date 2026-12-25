@@ -104,6 +104,8 @@ data class IconPlate(
      * against ([Plates.lineGrounds]); empty: [grounds] says it. White, black and gray lines don't look at it.
      */
     val colored: List<Int> = emptyList(),
+    /** Task 017 A: the plate is not baked into the icons' pictures; it is drawn under them, where it can move by itself. */
+    val apart: Boolean = false,
 ) {
     /** The plate of an app that declares [category] to the platform. */
     fun forCategory(category: Int): IconPlate = if (!byCategory) this else {
@@ -112,7 +114,7 @@ data class IconPlate(
     }
 
     /** What the drawn icons depend on: a note is drawn under them later, so only its lines count. */
-    val artKey: String = when (kind) {
+    val artKey: String = (if (apart) "ap." else "") + when (kind) {
         PlateKind.NONE -> "L" + hex(line) + (if (light) "l" else "d") + grounds.joinToString("") { hex(it) } + coloredKey()
         PlateKind.NOTE -> "N" + hex(line) + (if (light) "l" else "d") + (if (shape == PlateShape.HEXAGON) "h" else "") + grounds.joinToString("") { hex(it) }
         else -> kind.id + "." + shape.id + (if (byCategory) ".cat" else "") + (if (fringe1 != 0) "," + hex(fringe1) + "," + hex(fringe2) else "") + listOf(line, fillA, fillB, edge, under).joinToString("") { "," + hex(it) } + grounds.joinToString("") { hex(it) } + coloredKey()

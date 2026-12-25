@@ -12,6 +12,8 @@ import android.graphics.drawable.GradientDrawable
 interface PanelPainter {
     /** Corner radius in px. */
     val radius: Float
+    /** 017 A4: what is added to the fringes' places (copy 1; copy 2 the opposite), in dp, along the painter's own axes. */
+    fun fringe(x: Float, y: Float) {}
     fun draw(c: Canvas, rect: RectF, rad: Float = radius, alpha: Int = 255)
     /** The strip's panel while the letters bulge: a band [width] px wide along [path], bent with them. */
     fun ribbon(c: Canvas, path: Path, width: Float, alpha: Int)
@@ -21,6 +23,8 @@ interface PanelPainter {
 interface ButtonPainter {
     /** Centered at [cx], [cy]; [d] is how many pixels one dp is (previews draw it smaller). */
     fun draw(c: Canvas, cx: Float, cy: Float, d: Float)
+    /** 017 A4: as [PanelPainter.fringe], along the screen's axes. */
+    fun fringe(x: Float, y: Float) {}
 }
 
 /** Task 016: which painter draws which of [Materials]. The painters are in CoolPainters.kt (Glass, Aero) and WarmPainters.kt (the other three). */

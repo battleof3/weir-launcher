@@ -90,8 +90,8 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
     private val subtitle = TextView(context)
     private val field = EditText(context)
     private val pages = FrameLayout(context)
-    private val first = ScrollView(context).apply { defaultFocusHighlightEnabled = false; isFillViewport = true }
-    private val grid = RecyclerView(context).apply { defaultFocusHighlightEnabled = false }
+    private val first = dev.cleanroom.launcher.ui.SpringyScrollView(context).apply { defaultFocusHighlightEnabled = false; isFillViewport = true }
+    private val grid = dev.cleanroom.launcher.ui.SpringyRecyclerView(context).apply { defaultFocusHighlightEnabled = false }
     private val empty = TextView(context)
     private val wait = ProgressBar(context)
 

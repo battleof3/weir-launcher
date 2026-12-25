@@ -281,6 +281,7 @@ class AppListAdapter(
 
     override fun getItemCount() = rows.size
     override fun onCreateViewHolder(p: ViewGroup, t: Int) = RowHolder(AppRowView(p.context, CompactRows.ROW, markerColumn = true, previews = true, compact = true).apply {
+        moves = true
         layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     })
 
@@ -376,6 +377,7 @@ class FavouritesAdapter(
     override fun getItemCount() = items.size
     override fun onCreateViewHolder(p: ViewGroup, t: Int) = RowHolder(AppRowView(p.context, 44f, markerColumn = true, previews = true).apply { // markerColumn: B3, the app list's (empty) letter column
         plate = true // task 008 A7: favourites sit on Glass's plates
+        moves = true
         layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     })
 

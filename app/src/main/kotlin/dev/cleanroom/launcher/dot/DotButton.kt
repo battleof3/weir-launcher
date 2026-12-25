@@ -90,6 +90,8 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
 
     /** Drawn diameter and touch size. */
     val faceSize get() = dpi(52f)
+    /** 017 A: the face's fringes have moved. */
+    fun redrawFace() = face.invalidate()
     val touchSize get() = dpi(56f)
     /** Inner radius of the halos: 85% of the button's radius (spec 05 §7). */
     val haloInnerRadius get() = 0.85f * (ThemeManager.current.look.materials?.button?.let { dp(it.aroundDp) } ?: (faceSize / 2f)) // 016 B1: of the smallest circle around the shape
@@ -286,6 +288,7 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
         }
 
         override fun onDraw(c: Canvas) {
+            shape?.fringe(dev.cleanroom.launcher.ui.Fx.fringeX, dev.cleanroom.launcher.ui.Fx.fringeY) // 017 A2: in Glass only its fringes move
             val r = width / 2f
             if (shape != null) shape!!.draw(c, r, r, context.dp(1f))
             else if (rounded) {
