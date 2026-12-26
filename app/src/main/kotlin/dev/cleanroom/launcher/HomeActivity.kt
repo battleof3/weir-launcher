@@ -1308,6 +1308,12 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val sideL = l + sideReserve(true)
         val sideR = r + sideReserve(false)
         listRv.setPadding(sideL, bars.top, sideR, bars.bottom + listEndExtra)
+        for (rv in listOf(favs, listRv)) {
+            val shown = rv === listRv || settings.stripShownOnHome
+            // The second edge (B1) shows no letters at rest: nothing is cut there.
+            rv.stripLeft = shown && settings.stripLeft
+            rv.stripRight = shown && !settings.stripLeft
+        }
         listRv.clipVertical = listEndExtra == 0
         listSkeleton.setPadding(sideL, bars.top, sideR, bars.bottom)
         listAdapter.endInset = endInsetFor(sideL, sideR)

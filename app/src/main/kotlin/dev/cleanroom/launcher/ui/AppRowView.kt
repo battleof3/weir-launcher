@@ -98,6 +98,7 @@ class AppRowView(
         onOpen = { onExpand?.invoke() },
         onProgress = { dx, committed ->
             swipeDx = dx; setCommitted(committed)
+            keepOffStrip(dx)
             if (abs(dx) > sdp(8f)) swipeSide = if (dx > 0) 1f else -1f else if (dx == 0f) swipeSide = 0f
             invalidate()
         },
@@ -108,6 +109,11 @@ class AppRowView(
      * notification's text, time and chevron stay hidden until the preview changes (or 1.5 s have passed).
      */
     private var dismissedKeys: List<String>? = null
+    /** The moved row is cut at the strip's column: it never lies over the letters. */
+    private fun keepOffStrip(dx: Float) {
+        val list = parent as? RowRecyclerView
+        clipBounds = stripClip(dx, width, height, list?.stripLeft == true, list?.stripRight == true)
+    }
     private fun dismissed(keys: List<String>) {
         dismissedKeys = keys
         onSwipeDismiss?.invoke(keys)
@@ -739,4 +745,17 @@ class AppRowView(
         }
         return super.onTouchEvent(ev)
     }
+}
+
+/**
+ * A row [width] wide moved sideways by [dx] px, with the letter strip beside its resting left and/or right edge: the part of
+ * the row (its own coordinates) that may be drawn, or null for all of it. Above, below and on the other side there is room for
+ * the indicator and the plates' shadows.
+ */
+internal fun stripClip(dx: Float, width: Int, height: Int, stripLeft: Boolean, stripRight: Boolean): android.graphics.Rect? {
+    val cutLeft = stripLeft && dx < 0f
+    val cutRight = stripRight && dx > 0f
+    if (!cutLeft && !cutRight) return null
+    val shift = kotlin.math.round(dx).toInt()
+    return android.graphics.Rect(if (cutLeft) -shift else -width, -height, if (cutRight) width - shift else 2 * width, 2 * height)
 }

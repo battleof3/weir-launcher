@@ -15,6 +15,10 @@ class RowRecyclerView(context: Context) : SpringyRecyclerView(context) {
 
     init { clipToPadding = false }
 
+    /** The letter strip's letters stand beside the rows' resting left or right edge: a row swiped that way stops short of them. */
+    var stripLeft = false
+    var stripRight = false
+
     /** Task 016 B3: the leather panel behind the favorites' rows; null in every other theme and in the app list. */
     var board: FavoritesBoard? = null
         set(v) {
