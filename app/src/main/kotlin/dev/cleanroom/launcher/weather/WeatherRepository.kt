@@ -364,7 +364,11 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
     // ---- storage ----
 
     /** Main thread, before Home's first frame: the weather is there at once if [readAhead] has it, so the clock doesn't move aside later (QA r28 p4b). */
-    fun showAhead(st: Settings) { if (s == null && ahead != null) onSettings(st) }
+    fun showAhead(st: Settings) {
+        val a = ahead ?: return
+        // The settings may have come here first, before the file was read: then a second reading of it is under way, which finds this one done.
+        if (s == null) onSettings(st) else if (!loaded) { ahead = null; adopt(a.stored, s?.let { placeKey(it) } ?: "") }
+    }
 
     private fun loadStored() {
         val key = s?.let { placeKey(it) } ?: ""
