@@ -1128,7 +1128,17 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
             "size=${fmt(size * kind.fullDp)} angle=${fmt(if (walks) cat.turn else angle)} side=${if (left) "left" else "right"} " +
             "visible=${view.visibility == View.VISIBLE} alpha=${fmt(view.alpha)} " +
             (if (walks) "cat=${cat.state}/${cat.pose}${cat.picture}${if (cat.mirrored) " mirrored" else ""} steps=${cat.steps} " else "") +
-            "act=${act ?: "-"} timer=${if (pending) "${armedFor - SystemClock.uptimeMillis()}ms" else "none"} frames=$frames painted=${view.pictures?.painted}"
+            "act=${act ?: "-"} strip=${stripState()} timer=${if (pending) "${armedFor - SystemClock.uptimeMillis()}ms" else "none"} frames=$frames painted=${view.pictures?.painted}"
+    }
+
+    /** For the measurements of 018 T6 and T10, in dp: first item top, last item bottom and side, the panel's upper and lower end and side (0 0 0: no panel). */
+    private fun stripState(): String {
+        val last = scrubber.items.size - 1
+        if (last < 0) return "none"
+        scrubber.restBounds(0, left, rect); val first = rect.top
+        scrubber.restBounds(last, left, rect)
+        val over = scrubber.panelBeyond(0, left); val under = scrubber.panelBeyond(last, left)
+        return listOf(first, rect.bottom, rect.right, if (over > 0f) first - over else 0f, if (under > 0f) rect.bottom + under else 0f, scrubber.panelSide()).joinToString(",") { fmt(it / dp) }
     }
 
     private fun fmt(v: Float) = String.format(java.util.Locale.US, "%.1f", v)
