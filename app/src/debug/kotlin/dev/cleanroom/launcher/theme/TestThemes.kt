@@ -7,7 +7,8 @@ import dev.cleanroom.launcher.R
  * Default in every value and uses both the light/dark variants and the wallpaper colors.
  */
 object TestThemes {
-    val ALL: List<ThemeSpec> get() = listOf(ThemeSpec(Themes.TEST_ID, R.string.theme_test, true, LightDark.SYSTEM, true, ::testTheme))
+    // One object, as every other theme: settings finds the chosen theme's row by it (QA r28 p4b, 007 T3).
+    val ALL: List<ThemeSpec> = listOf(ThemeSpec(Themes.TEST_ID, R.string.theme_test, true, LightDark.SYSTEM, true, ::testTheme))
 
     /** The test theme's line under its name in settings; null for every other theme. */
     fun description(id: String): Int? = if (id == Themes.TEST_ID) R.string.theme_desc_test else null
