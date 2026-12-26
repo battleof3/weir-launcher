@@ -42,8 +42,8 @@ def at(name, tries=6):
         sh("input swipe 540 1700 540 1000 250"); time.sleep(0.5)
     raise SystemExit(f"{name} is not on the screen")
 
-def react(cmd, act, wait=0.9, after=0):
-    """ms from the last [act] event (DOWN or UP) of [cmd] to the end of the next frame of the launcher ([after] ms later at the earliest: the wait for a long press)."""
+def react(cmd, act, wait=0.9, after=0, begun=False):
+    """ms from the last [act] event (DOWN or UP) of [cmd] to the end of the next frame of the launcher ([after] ms later at the earliest: the wait for a long press; [begun]: only frames begun after the event, not one already on its way)."""
     log = sh(f"dumpsys gfxinfo {P} reset >/dev/null; {cmd}; sleep {wait}; dumpsys input | grep -E 'action=({act}|{'0' if act == 'DOWN' else '1'})[,)]' ; echo ====; dumpsys gfxinfo {P} framestats")
     ev, _, fr = log.partition("====")
     t = [int(m) for m in re.findall(r"eventTime=(\d+)", ev)]
@@ -54,7 +54,7 @@ def react(cmd, act, wait=0.9, after=0):
         if not rows or "IntendedVsync" not in rows[0]: continue
         h = rows[0]; iv, done = h.index("IntendedVsync"), h.index("FrameCompleted")
         for r in rows[1:]:
-            if len(r) >= len(h) - 1 and int(r[done]) > t and int(r[iv]) > t - 16_700_000: best = min(best or 1 << 62, int(r[done]))
+            if len(r) >= len(h) - 1 and int(r[done]) > t and int(r[iv]) > t - (0 if begun else 16_700_000): best = min(best or 1 << 62, int(r[done]))
     return (best - t0) / 1e6 if best else None
 
 def shares(cmd):
@@ -67,11 +67,11 @@ def times(setup, spot):
     return {
         "return to Home": lambda: (sh("am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 0.9"), react("input keyevent HOME", "UP"))[1],
         "app list from the strip": lambda: (front(), react(f"input motionevent DOWN {STRIP} 1030", "DOWN"), sh(f"input motionevent UP {STRIP} 1030"))[1],
-        "search": lambda: (front(), react("input swipe 540 700 540 1300 120", "UP"))[1],
+        "search": lambda: (front(), react("input swipe 540 700 540 1300 120", "DOWN"))[1],  # it opens during the pull
         "options sheet": lambda: (front(), react(f"input motionevent DOWN {x} {y}", "DOWN", 1.3, 390), sh(f"input motionevent UP {x} {y}"))[1],
         "action picker": lambda: (front(), react(f"input tap {dx} {dy}", "UP"))[1],
         "notification panel": lambda: (front(), react(f"input swipe 200 {spot['note'][1]} 800 {spot['note'][1]} 120", "UP"))[1] if spot.get("note") else None,
-        "variant flip": lambda: (front(), react(f"input swipe {dx} {dy} {dx} {dy - 500} 120", "UP"))[1],
+        "variant flip": lambda: (front(), react(f"input swipe {dx} {dy} {dx} {dy - 500} 120", "UP", begun=True))[1],
         "settings category": lambda: (sh(f"am force-stop com.android.settings; {HOME}; sleep 0.8"), open_settings(), react(f"input tap {spot['cat'][0]} {spot['cat'][1]}", "UP"))[2],
         "section in a category": lambda: react(f"input tap {spot['sec'][0]} {spot['sec'][1]}", "UP"),
     }

@@ -113,10 +113,28 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
     }
 
     /**
-     * Fading is applied to each thing drawn, not to a layer of the button's own size: that layer cut off what a shape draws beyond
-     * it, the tips of Glass's diamond (QA r26 p3).
+     * A layer of the button's own size would cut off what a shape draws beyond it while it fades, the tips of Glass's diamond
+     * (QA r26 p3), so the platform makes none here. Fading every shape of the face by itself is slow, though: they were all drawn again in
+     * each frame, and the first fade waited for a GPU program of its own (011 A2). So the face fades as one picture of
+     * its own, [ROOM_DP] larger on every side. Android 9 and earlier can't do that and fade the shapes.
      */
     override fun hasOverlappingRendering() = false
+
+    private val whole = if (Build.VERSION.SDK_INT >= 29) android.graphics.RenderNode("dot button").apply { clipToBounds = false } else null
+
+    override fun onSetAlpha(alpha: Int): Boolean { // called for animated alpha too
+        if (Build.VERSION.SDK_INT >= 29) whole?.setUseCompositingLayer(alpha in 1..254, null)
+        return false
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        if (Build.VERSION.SDK_INT < 29 || whole == null || !canvas.isHardwareAccelerated) { super.dispatchDraw(canvas); return }
+        val o = dpi(ROOM_DP)
+        whole.setPosition(-o, -o, width + o, height + o)
+        val c = whole.beginRecording()
+        try { c.translate(o.toFloat(), o.toFloat()); super.dispatchDraw(c) } finally { whole.endRecording() }
+        canvas.drawRenderNode(whole)
+    }
 
     override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(touchSize, touchSize).also {
         face.measure(MeasureSpec.makeMeasureSpec(faceSize, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(faceSize, MeasureSpec.EXACTLY))
@@ -340,6 +358,7 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
     }
 
     companion object {
+        private const val ROOM_DP = 24f
         const val CROSSFADE_MS = 140L
         const val SHAKE_MS = 380L
         val SHAKE_SWINGS = listOf(0.12f, 0.09f, 0.045f)
