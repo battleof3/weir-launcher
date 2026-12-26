@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.util.Log
 import androidx.core.content.ContextCompat
+import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.net.LogSafe
 import java.net.URL
 
@@ -30,6 +31,8 @@ object IconDebug {
 
     /** The stand-in's address, or null for GitHub. */
     fun standIn(): String? { read(); return base.ifEmpty { null } }
+    /** The line under "Get Arcticons" while the variants come from the stand-in. */
+    fun standInNote(): Int? = if (standIn() != null) R.string.icons_get_test else null
     fun checkIntervalOverride(): Long { read(); return checkMs }
     /** true/false when pretending, null for the real state. */
     fun meteredOverride(): Boolean? { read(); return when (metered) { "yes" -> true; "no" -> false; else -> null } }

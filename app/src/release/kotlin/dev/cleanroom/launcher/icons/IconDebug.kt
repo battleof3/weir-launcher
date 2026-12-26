@@ -6,6 +6,7 @@ import android.content.Context
 @Suppress("UNUSED_PARAMETER")
 object IconDebug {
     fun standIn(): String? = null
+    fun standInNote(): Int? = null
     fun checkIntervalOverride(): Long = 0L
     fun meteredOverride(): Boolean? = null
     fun allowedStandIn(url: String, standIn: String): Boolean = false

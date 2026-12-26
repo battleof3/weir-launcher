@@ -360,8 +360,9 @@ class IconsActivity : ComponentActivity() {
             setPaddingRelative(dp(24f), dp(4f), dp(24f), dp(8f))
         })
         val variants = ins?.variants() ?: Families.ARCTICONS
-        if (ins != null && variants.firstOrNull()?.pkg?.startsWith("dev.cleanroom.") == true) {
-            content.addView(text(t.type.captionSp, t.colors.textSecondary, getString(R.string.icons_get_test)).apply { setPaddingRelative(dp(24f), 0, dp(24f), dp(8f)) })
+        // Debug builds that are pointed at the stand-in say so (release builds have no such text).
+        IconDebug.standInNote()?.takeIf { ins != null }?.let { note ->
+            content.addView(text(t.type.captionSp, t.colors.textSecondary, getString(note)).apply { setPaddingRelative(dp(24f), 0, dp(24f), dp(8f)) })
         }
         var listing: Listing? = null
         if (ins != null) when (val l = ins.listing.value) {

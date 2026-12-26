@@ -39,7 +39,6 @@
     <string name="icons_sec_get">Get Arcticons</string>
     <string name="icons_get_intro">Arcticons is a free, open-source line-icon pack. The launcher can download a variant from the project\'s releases on GitHub and install it.</string>
     <string name="icons_get_intro_fdroid">Arcticons is a free, open-source line-icon pack. Each variant opens its page on F-Droid; once installed it is listed above.</string>
-    <string name="icons_get_test">Debug build: the variants below come from the local stand-in and install the test packs.</string>
     <string name="icons_var_normal">Arcticons</string>
     <string name="icons_var_black">Arcticons Black</string>
     <string name="icons_var_you">Arcticons Material You</string>
