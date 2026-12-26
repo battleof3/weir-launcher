@@ -374,7 +374,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
         override fun topAreaBottom(x0: Float, x1: Float): Float {
             if (listShown || topArea.visibility != View.VISIBLE || topArea.height == 0) return 0f
             val from = topArea.left + topArea.paddingLeft; val to = topArea.right - topArea.paddingRight
-            return if (from < x1 && to > x0) topArea.bottom + topArea.translationY else 0f
+            // At its own height the clock and the agenda end in an empty margin; a companion may use the last 8 dp of it.
+            val blank = if (settings.topContent.hasClock && settings.topHeightDp < 0) dpi(8f) else 0
+            return if (from < x1 && to > x0) topArea.bottom - blank + topArea.translationY else 0f
         }
         override fun stripColumn(left: Boolean) = sideReserve(left).toFloat()
         override fun emptySpot(x: Float, y: Float): Boolean {

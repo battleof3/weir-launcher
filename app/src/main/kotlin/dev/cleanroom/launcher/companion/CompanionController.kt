@@ -276,10 +276,13 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
         val share = kind.restDp / kind.fullDp
         if (kind == CompanionKind.PENCIL && animate && pencilPlace()) return pencilShare
         scrubber.restBounds(0, left, rect)
-        val gap = max(REST_GAP * dp, scrubber.panelBeyond(0, left) + PANEL_GAP * dp)
+        val beyond = scrubber.panelBeyond(0, left)
+        var gap = max(REST_GAP * dp, beyond + PANEL_GAP * dp)
         val top = max(host.insetTop.toFloat(), host.topAreaBottom(min(px(0f), px(host.stripColumn(left))), max(px(0f), px(host.stripColumn(left))))) + 2 * dp
         val e = extent(share, 0f)
-        val s = Placement.restScale(e, rect.top - gap - top, SMALLEST / kind.restDp)
+        var s = Placement.restScale(e, rect.top - gap - top, SMALLEST / kind.restDp)
+        // Little room below an agenda: closer to the strip's panel, still clear of it, rather than not at all.
+        if (s == 0f && beyond > 0f) { gap = max(REST_GAP * dp, beyond + 0.5f * dp); s = Placement.restScale(e, rect.top - gap - top, SMALLEST / kind.restDp) }
         if (s == 0f) { spot.set(scrubber.lineU, rect.top - gap); return 0f }
         extent(share * s, 0f)
         spot.set(Placement.onLine(ext, scrubber.lineU), rect.top - gap - ext.bottom)

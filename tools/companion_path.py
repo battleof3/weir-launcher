@@ -6,7 +6,7 @@
 side: snapped to the strip, the finger goes up past the strip's top and back down, three times. rest, free: picked up at its resting
 place, or from a free spot, and dragged off. For every place drawn it takes the step since the last one, less the finger's own movement
 while snapped, and prints the longest steps up or down and sideways, and how near it came to the finger later than 200 ms after it
-attached. The strip is on the right. -r records the screen too.
+attached. The strip is on the right; with LEFT=1 the paths are mirrored for a strip on the left (432 dp wide screen). -r records the screen too.
 """
 import os, re, subprocess, sys, time
 a = sys.argv[1:]; serial = os.environ.get("ANDROID_SERIAL", "emulator-5554"); rec = None
@@ -25,6 +25,7 @@ def touch(x, wait=None):
     for _ in range(200 if wait else 0):
         if wait in sh("logcat -d -s WeirTouch:I"): return
         time.sleep(0.1)
+def mirror(path): return " ".join(f"{432 - float(p.split(',')[0]):g},{p.split(',')[1]}" for p in path.split()) if os.environ.get("LEFT") else path
 def center():
     sh("logcat -c"); comp("--es op state"); time.sleep(0.5)
     m = re.search(r" at=([\d.]+),([\d.]+)", sh("logcat -d -s WeirCompanion:I")); return float(m[1]), float(m[2])
@@ -32,8 +33,8 @@ comp("--es set off"); time.sleep(0.4)
 comp(f"--es set {kind} --es animate on --es follow on --es random off"); time.sleep(1.2)
 if what == "side":
     comp("--es at 200,450"); time.sleep(1.5); x, y = center()
-    touch(f"--es op down --es at {x},{y}"); touch("--es op move --es path '370,560' --ef speed 300", "moved"); time.sleep(1)
-    path = "370,370 370,530 370,370 370,530 370,370 370,530"
+    touch(f"--es op down --es at {x},{y}"); touch(f"--es op move --es path '{mirror('370,560')}' --ef speed 300", "moved"); time.sleep(1)
+    path = mirror("370,370 370,530 370,370 370,530 370,370 370,530")
 elif what == "free": comp("--es at 200,450"); time.sleep(1.5); x, y = center(); path = f"{x},{y+30} {x-60},{y+120}"
 else: x, y = center(); path = f"{x},{y+60} {x-150},{y+160}" if y < 600 else f"{x},{y-60} {x-150},{y-160}"
 r = subprocess.Popen(["adb", "-s", serial, "shell", "screenrecord --bit-rate 12000000 --time-limit 25 /sdcard/path.mp4"]) if rec else None
