@@ -1431,11 +1431,11 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val usableBottom = h - bars.bottom
         // The top area never reaches the dot button's band; the favorites always keep at least a row.
         val maxTop = ((usableBottom - usableTop) * 0.85f).toInt().coerceAtMost(usableBottom - usableTop - (if (settings.dotShown) dot.bandReserve else 0) - rowH)
-        // Answer 009 §1: the clock uses the width, with equal sides, so that centered content is centered on the screen. The strip's band and
+        // Answer 009 §1: the clock (and a widget) uses the width, with equal sides, so that centered content is centered on the screen. The strip's band and
         // the dot button are below the top area, so their columns take nothing from it, on whichever edges they are (QA r27 p1 V3).
         val clockTop = settings.topContent.hasClock
-        val topL = if (clockTop) max(bars.left, bars.right) else sideL
-        val topR = if (clockTop) topL else sideR
+        val topL = max(bars.left, bars.right) // a widget too (QA r28 p4a, a calendar off center)
+        val topR = topL
         val topW = root.width - topL - topR
         (application as LauncherApp).topAreaWidthPx = topW
         val auto = heldTop(topArea.autoHeight(topW), topW)
