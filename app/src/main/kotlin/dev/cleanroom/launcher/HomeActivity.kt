@@ -1241,11 +1241,20 @@ class HomeActivity : ComponentActivity(), SearchHost {
     /** Nothing more to wait for: every icon is there or could not be drawn. */
     private fun favIconsSettled() = visibleFavs.all { app.icons.cached(it) != null || app.icons.failedNow(it) }
 
+    /** The rows go to their new places by themselves in the coming layout, so the list as a whole does not slide. */
+    private var rowsMove = false
     private fun refreshFavorites(animate: Boolean = false) {
         val byKey = (if (entriesLoaded) entries else quick ?: emptyList()).associateBy { it.key }
         visibleFavs = storedFavs.mapNotNull { byKey[it.key] }
         if (homeCovered() && visibleFavs.map { it.key } != favAdapter.items.map { it.key }) { pendingHome = true; return }
         if (!revealed) for (e in visibleFavs) if (app.icons.cached(e) == null) app.icons.load(e) { if (!revealed) updateScrubberVisibility() }
+        // Home is back with other favorites: the rows' own animation and the list's slide to its new place would both make up for the same
+        // way, and the rows would first go a row too far (QA r28 p4b). With rows only added below, the list slides; else the rows do.
+        rowsMove = false
+        if (animate && Motion.enabled(this)) {
+            val was = favAdapter.items.map { it.key }; val now = visibleFavs.map { it.key }
+            if (was != now && was.isNotEmpty()) { if (now.size > was.size && now.subList(0, was.size) == was) favAdapter.previewsChanging() else rowsMove = true }
+        }
         favAdapter.submit(visibleFavs)
         if (entriesLoaded) app.icons.keepOnDisk(visibleFavs)
         // Shown when no favorite is on Home: none saved, or all saved ones are temporarily unavailable (DECISIONS r2 #5).
@@ -1524,7 +1533,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // picture (ghostTop) and the new one fades in.
         val running = animActive
         if (!(running && topTarget == animTop && padTarget == animPad)) {
-            val offFav0 = if (topCur >= 0) (favTopCur + favs.translationY - favTopTarget) else 0f
+            val offFav0 = if (topCur >= 0 && !rowsMove) (favTopCur + favs.translationY - favTopTarget) else 0f
+            rowsMove = false
             val offCard0 = if (topCur >= 0) (cardLp.topMargin + notifHint.translationY - (usableTop + topTarget + dpi(12f))) else 0f
             val t0 = topCur
             favPadAnim?.cancel(); favPadAnim = null; animActive = false
@@ -1599,11 +1609,12 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (!::mediaSlot.isInitialized || mediaSlot.visibility == View.GONE || mediaSlotH == 0) return
         val lm = favs.layoutManager as LinearLayoutManager
         val first = lm.findViewByPosition(0)
-        val rowsTop = favs.top + favs.translationY + (first?.top ?: favs.paddingTop) // first row scrolled away: the list's top
+        // First row scrolled away: the list's top. A row on its way to its place counts where it is drawn (QA r28 p4b, the card lay over it).
+        val rowsTop = favs.top + favs.translationY + (first?.let { it.top + it.translationY } ?: favs.paddingTop.toFloat())
         val y = if (favAdapter.itemCount == 0) mediaUpper.toFloat() else max(mediaUpper.toFloat(), rowsTop - mediaGap - mediaSlotH)
         if (mediaSlot.translationY != y) mediaSlot.translationY = y
         // QA r25 p1 V2: while the rows make room for the card (or take it back) it is only drawn above them, never over one.
-        val rows = if (favAdapter.itemCount == 0) Float.MAX_VALUE else favs.top + favs.translationY + max(first?.top ?: 0, favs.paddingTop)
+        val rows = if (favAdapter.itemCount == 0) Float.MAX_VALUE else max(rowsTop, favs.top + favs.translationY + favs.paddingTop)
         val over = mediaSlot.top + y + mediaSlotH - rows
         val clip = if (over > 0.5f) Rect(-dpi(32f), -dpi(32f), mediaSlot.width + dpi(32f), (mediaSlotH - over).toInt().coerceAtLeast(-dpi(32f))) else null
         if (mediaSlot.clipBounds != clip) mediaSlot.clipBounds = clip

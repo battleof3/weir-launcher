@@ -346,6 +346,8 @@ class FavoritesAdapter(
     private val host = PreviewHost()
     override fun onAttachedToRecyclerView(recyclerView: RecyclerView) = host.attach(recyclerView)
     override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) = host.detach(recyclerView)
+    /** The coming layout moves the rows at once: the list as a whole slides instead. */
+    fun previewsChanging() = host.previewsChanging()
 
     /** Px kept free at each row's end for the letter strip's touch area (06 §6.5). */
     var endInset = 0
