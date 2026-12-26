@@ -215,11 +215,10 @@ class BatteryGlyph(private val density: Float) : Drawable() {
  * B2: a small symbol and text over the wallpaper (next alarm, battery) on the clock's small line; [stacked]: the symbol above the
  * text, which shrinks to the width it gets (Glance's tiles).
  */
-class Chip(context: Context, iconRes: Int = 0, sizeSp: Float = 14f, stacked: Boolean = false, lines: Int = 1) : LinearLayout(context) {
+class Chip(context: Context, iconRes: Int = 0, sizeSp: Float = 14f, stacked: Boolean = false) : LinearLayout(context) {
     val icon = ImageView(context)
-    /** With two lines ("Wed" over "8:32 PM") a longer value keeps the size of the short ones beside it (QA r22 p2). */
-    val text: TextView = if (lines > 1) FitLinesView(context, sizeSp * UiScale.factor, lines, 9f).apply { gravity = Gravity.CENTER_HORIZONTAL }
-        else dev.cleanroom.launcher.ui.FitTextView(context).apply { maxSp = sizeSp * UiScale.factor; minSp = 9f }
+    /** Always one line, smaller where it has to be (QA r28 p4b: an alarm's "Sun 7:01 am" stood on two in Glance's tile). */
+    val text: TextView = dev.cleanroom.launcher.ui.FitTextView(context).apply { maxSp = sizeSp * UiScale.factor; minSp = 9f }
     val battery: BatteryGlyph? = if (iconRes == 0) BatteryGlyph(context.resources.displayMetrics.density) else null
 
     init {
@@ -228,7 +227,7 @@ class Chip(context: Context, iconRes: Int = 0, sizeSp: Float = 14f, stacked: Boo
         val s = (dp(if (stacked) 20f else sizeSp + 3f) * UiScale.factor).toInt()
         val gap = (dp(4f) * UiScale.factor).toInt()
         addView(icon, LayoutParams(s, s).apply { if (stacked) bottomMargin = gap else marginEnd = gap })
-        text.maxLines = lines; text.includeFontPadding = false
+        text.maxLines = 1; text.includeFontPadding = false
         text.textDirection = TEXT_DIRECTION_LOCALE
         addView(text, LayoutParams(-2, -2))
     }
@@ -253,8 +252,8 @@ class Chip(context: Context, iconRes: Int = 0, sizeSp: Float = 14f, stacked: Boo
 }
 
 /** B3/B: a Glance tile: a symbol above a short value (or the weather badge), on the theme's card surface. Tiles share the row's width. */
-class Tile(context: Context, iconRes: Int, content: View? = null, lines: Int = 1) : LinearLayout(context) {
-    val chip: Chip? = if (content == null) Chip(context, iconRes, 14f, stacked = true, lines = lines) else null
+class Tile(context: Context, iconRes: Int, content: View? = null) : LinearLayout(context) {
+    val chip: Chip? = if (content == null) Chip(context, iconRes, 14f, stacked = true) else null
 
     init {
         orientation = VERTICAL; gravity = Gravity.CENTER

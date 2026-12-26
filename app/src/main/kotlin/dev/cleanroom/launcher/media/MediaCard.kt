@@ -51,9 +51,18 @@ class MediaCard(context: Context) : LinearLayout(context) {
      * QA r19 p3: at the two largest size steps one row leaves the title about a fifth of the card's width, so the card has
      * two rows there: artwork and texts across the full width, the controls below at the end side. About 1.9 favorite rows
      * tall at those steps (09 §1: at most about two).
+     *
+     * QA r28 p1: a narrow screen (a large display size) leaves them as little room in one row, at every size step, so the card
+     * takes two rows there too. The artist then stays under the title at every step, and the controls have the lower row to
+     * themselves.
+     * Display size changes recreate Home, so the card is built again.
      */
-    private val twoRow = dev.cleanroom.launcher.ui.UiScale.factor >= TWO_ROW_FROM
-    private val artSize = if (twoRow) context.sdpi(40f) else context.sdpi(70f) - 2 * pad
+    private val narrow = context.resources.configuration.screenWidthDp < ONE_ROW_WIDTH_DP
+    /** At the large steps on a wider screen the artist sits beside the controls, so the title can have two lines. */
+    private val artistWithControls = !narrow && dev.cleanroom.launcher.ui.UiScale.factor >= TWO_ROW_FROM
+    private val twoRow = stacked(context.resources.configuration.screenWidthDp, dev.cleanroom.launcher.ui.UiScale.factor)
+    /** On a narrow screen the artwork stops growing at 48 dp, which holds both lines of text at the largest step. */
+    private val artSize = when { narrow -> minOf(context.sdpi(40f), context.dpi(48f)); twoRow -> context.sdpi(40f); else -> context.sdpi(70f) - 2 * pad }
     private val cardH = if (twoRow) pad + artSize + context.dpi(48f) + pad / 2 else context.sdpi(70f)
     private val art = ImageView(context).apply {
         scaleType = ImageView.ScaleType.CENTER_CROP
@@ -92,10 +101,10 @@ class MediaCard(context: Context) : LinearLayout(context) {
         setOnClickListener { onOpen?.invoke() }
         content.orientation = HORIZONTAL
         content.gravity = Gravity.CENTER_VERTICAL
-        content.addView(art, LayoutParams(artSize, artSize).apply { marginEnd = pad })
+        content.addView(art, LayoutParams(artSize, artSize).apply { marginEnd = if (narrow) context.dpi(8f) else pad })
         texts.addView(title, LayoutParams(-1, -2))
         // QA r20 p1 O1: in the two-row card the artist sits on the controls row, so the title has two lines beside the artwork.
-        if (!twoRow) texts.addView(artist, LayoutParams(-1, -2))
+        if (!artistWithControls) texts.addView(artist, LayoutParams(-1, -2))
         content.addView(texts, LayoutParams(0, -2, 1f))
         // Transport: fixed left-to-right order, as on every media control.
         val group = LinearLayout(context).apply { orientation = HORIZONTAL; layoutDirection = LAYOUT_DIRECTION_LTR; gravity = Gravity.CENTER_VERTICAL }
@@ -106,7 +115,7 @@ class MediaCard(context: Context) : LinearLayout(context) {
             gravity = Gravity.NO_GRAVITY
             addView(content, LayoutParams(-1, artSize))
             val lower = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            lower.addView(artist, LayoutParams(0, -2, 1f))
+            lower.addView(if (artistWithControls) artist else View(context), LayoutParams(0, -2, 1f))
             lower.addView(group, LayoutParams(-2, b))
             addView(lower, LayoutParams(-1, b))
         } else {
@@ -155,18 +164,18 @@ class MediaCard(context: Context) : LinearLayout(context) {
         // QA r20 p1 O2: from the font, not from the measured height. After a two-line title the artist had been measured in the
         // little room left, so the same track got one or two lines depending on the track before it.
         val fm = artist.paint.fontMetricsInt
-        val artistH = if (artist.visibility == VISIBLE && !twoRow) fm.descent - fm.ascent else 0
+        val artistH = if (artist.visibility == VISIBLE && !artistWithControls) fm.descent - fm.ascent else 0
         val fits2 = 2 * title.lineHeight + artistH <= (if (twoRow) artSize else cardH - context.sdpi(8f))
         val want = if (!one && fits2) 2 else 1
         // Under a two-line title the artist gives up its font padding, so both fit; the one-line look is unchanged.
-        val padded = want == 1 || twoRow
+        val padded = want == 1 || artistWithControls
         if (title.maxLines != want || artist.includeFontPadding != padded) {
             title.maxLines = want; artist.includeFontPadding = padded
             super.onMeasure(widthMeasureSpec, heightMeasureSpec)
         }
         // QA r22 p2: a title that two lines cut only because of the size step is drawn smaller, down to the smallest step's size;
-        // longer ones are cut at the full size.
-        if (want == 2 && cut()) {
+        // longer ones are cut at the full size. So is the one line of a narrow card (QA r28 p1).
+        if ((want == 2 || narrow) && cut()) {
             var px = titlePx
             val min = titlePx * dev.cleanroom.launcher.ui.UiScale.STEPS[0] / dev.cleanroom.launcher.ui.UiScale.factor
             while (cut() && px > min) {
@@ -226,7 +235,7 @@ class MediaCard(context: Context) : LinearLayout(context) {
 
     private fun setNewAlpha(a: Float) {
         newAlpha = a; content.alpha = a
-        if (twoRow) artist.alpha = a // in one row the artist is part of [content]
+        if (artistWithControls) artist.alpha = a // otherwise the artist is part of [content]
         invalidate()
     }
 
@@ -274,7 +283,8 @@ class MediaCard(context: Context) : LinearLayout(context) {
         if (lastArt !== i.art || art.drawable == null && i.art != null) art.setImageBitmap(i.art)
         lastArt = i.art
         art.visibility = if (i.art != null) VISIBLE else GONE // no artwork: no image slot, the text starts at the edge
-        content.setPaddingRelative(0, 0, 0, 0)
+        // The card has no padding of its own at the end side (the buttons bring theirs): on a narrow screen the texts run up to there.
+        content.setPaddingRelative(0, 0, if (narrow) pad else 0, 0)
     }
 
     private fun applyControls(i: MediaInfo) {
@@ -295,9 +305,16 @@ class MediaCard(context: Context) : LinearLayout(context) {
         play.contentDescription = null
     }
 
-    private companion object {
+    companion object {
         /** From this size factor (step 3, 1.30) the card uses two rows. */
-        const val TWO_ROW_FROM = 1.3f
+        private const val TWO_ROW_FROM = 1.3f
+        /**
+         * Below this screen width it does at every step: beside artwork and three 48 dp controls, one row has about the width
+         * less 315 dp for the texts, which is under 85 dp there.
+         */
+        private const val ONE_ROW_WIDTH_DP = 400
+
+        internal fun stacked(screenWidthDp: Int, factor: Float) = factor >= TWO_ROW_FROM || screenWidthDp < ONE_ROW_WIDTH_DP
     }
 
     fun resetTrackMemory() { lastKey = null; lastArt = null; art.setImageDrawable(null) }

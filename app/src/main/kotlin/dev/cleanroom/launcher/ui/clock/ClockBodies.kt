@@ -330,7 +330,7 @@ class GlanceClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(
     private val date = FitLinesView(c, 24f * UiScale.factor, 2)
     private val time = timeDirection(text(18f))
     private val wxTile: Tile
-    private val alarmTile = Tile(c, R.drawable.ic_clk_alarm, lines = 2).apply { visibility = View.GONE }
+    private val alarmTile = Tile(c, R.drawable.ic_clk_alarm).apply { visibility = View.GONE }
     private val batteryTile = Tile(c, 0).apply { visibility = View.GONE }
     private val stepsTile = Tile(c, R.drawable.ic_clk_steps).apply { visibility = View.GONE }
     private val screenTile = Tile(c, R.drawable.ic_clk_screen).apply { visibility = View.GONE }

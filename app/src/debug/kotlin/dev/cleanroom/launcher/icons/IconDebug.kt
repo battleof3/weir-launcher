@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.util.Log
 import androidx.core.content.ContextCompat
+import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.net.LogSafe
 import java.net.URL
 
@@ -23,12 +24,18 @@ object IconDebug {
     @Volatile private var base = ""
     @Volatile private var checkMs = 0L
     @Volatile private var metered = "real"
+    /** The thread that reads the stored values at the start; whoever asks for one before it is done waits for it. */
+    @Volatile private var reading: Thread? = null
+
+    private fun read() { reading?.join() }
 
     /** The stand-in's address, or null for GitHub. */
-    fun standIn(): String? = base.ifEmpty { null }
-    fun checkIntervalOverride(): Long = checkMs
+    fun standIn(): String? { read(); return base.ifEmpty { null } }
+    /** The line under "Get Arcticons" while the variants come from the stand-in. */
+    fun standInNote(): Int? = if (standIn() != null) R.string.icons_get_test else null
+    fun checkIntervalOverride(): Long { read(); return checkMs }
     /** true/false when pretending, null for the real state. */
-    fun meteredOverride(): Boolean? = when (metered) { "yes" -> true; "no" -> false; else -> null }
+    fun meteredOverride(): Boolean? { read(); return when (metered) { "yes" -> true; "no" -> false; else -> null } }
 
     /** F2: with a stand-in, requests go to its own host and port only, and it must be the local host; plain HTTP is allowed. */
     fun allowedStandIn(url: String, standIn: String): Boolean {
@@ -40,7 +47,12 @@ object IconDebug {
         return (u.protocol == "http" || u.protocol == "https") && u.host == s.host && port(u) == port(s)
     }
 
+    /** Reads its small prefs file on a spare thread, so the main thread does no disk read (task 011 T11). */
     fun init(c: Context) {
+        reading = Thread({ initNow(c) }, "debug-icons").apply { start() }
+    }
+
+    private fun initNow(c: Context) {
         val p = c.getSharedPreferences("debug_icons", Context.MODE_PRIVATE)
         fun load() { base = p.getString("base", "") ?: ""; checkMs = p.getLong("check_ms", 0); metered = p.getString("metered", "real") ?: "real" }
         load()

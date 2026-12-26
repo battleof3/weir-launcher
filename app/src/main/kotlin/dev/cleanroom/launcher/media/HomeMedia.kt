@@ -54,6 +54,8 @@ class HomeMedia(
     private var screenOff = false
     private var receiverOn = false
     private var seq = 0L
+    /** When each paused session was paused, kept while Home is away: for sessions that don't say themselves. */
+    private val pausedTimes = HashMap<MediaSession.Token, Long>()
     private var everStarted = false
 
     private val listener = MediaSessionManager.OnActiveSessionsChangedListener { list -> sync(list ?: emptyList()) }
@@ -162,6 +164,7 @@ class HomeMedia(
             entries[t] = e
             track(e, c.playbackState, now - idx)
         }
+        pausedTimes.keys.retainAll(keep)
         val gone = entries.keys.filter { it !in keep }
         for (t in gone) entries.remove(t)?.let { e -> e.callback?.let { e.controller.unregisterCallback(it) } }
         evaluate()
@@ -171,7 +174,12 @@ class HomeMedia(
         val s = state?.state ?: PlaybackState.STATE_NONE
         val wasPlaying = isPlaying(e.lastState)
         if (isPlaying(s)) { if (!wasPlaying) e.playingSince = at }
-        else if (s == PlaybackState.STATE_PAUSED) { if (e.lastState != PlaybackState.STATE_PAUSED) e.pausedAt = SystemClock.elapsedRealtime() }
+        else if (s == PlaybackState.STATE_PAUSED && e.lastState != PlaybackState.STATE_PAUSED) {
+            val token = e.controller.sessionToken
+            e.pausedAt = pausedSince(e.lastState == PlaybackState.STATE_NONE, state?.lastPositionUpdateTime ?: 0L, pausedTimes[token], SystemClock.elapsedRealtime())
+            pausedTimes[token] = e.pausedAt
+        }
+        if (s != PlaybackState.STATE_PAUSED && s != PlaybackState.STATE_NONE) pausedTimes.remove(e.controller.sessionToken)
         e.lastState = s
     }
 
@@ -293,6 +301,18 @@ class HomeMedia(
     companion object {
         /** How long the element stays, with play shown, after the session pauses (DECISIONS). */
         const val GRACE_MS = 10 * 60 * 1000L
+        /**
+         * QA r28 p4a: the time counts from the pause, not from when the launcher saw the session again. A pause that happens
+         * while the launcher watches is now. A session [found] paused says when by the time of its last position update
+         * ([reported], elapsed realtime); one that says nothing usable (0, or a time to come) keeps the time [remembered] for
+         * it, or counts from now.
+         */
+        internal fun pausedSince(found: Boolean, reported: Long, remembered: Long?, now: Long): Long = when {
+            !found -> now
+            reported in 1..now -> reported
+            else -> remembered ?: now
+        }
+
         private const val ENABLED_LISTENERS = "enabled_notification_listeners" // Settings.Secure key (hidden constant)
     }
 }

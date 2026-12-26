@@ -7,4 +7,5 @@
     <string translatable="false" name="icons_test_dark">Test Lines Dark</string>
     <string translatable="false" name="icons_test_you">Test Adaptive Palette</string>
     <string translatable="false" name="icons_test_daynight">Test Lines Day Night</string>
+    <string name="icons_get_test" translatable="false">Debug build: the variants below come from the local stand-in and install the test packs.</string>
 </resources>

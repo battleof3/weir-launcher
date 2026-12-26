@@ -12,6 +12,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.core.view.OneShotPreDrawListener
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -70,6 +71,7 @@ class WallpaperActivity : ComponentActivity() {
     /** Drawn previews, kept while the screen lives (a theme change only redraws what is on top of them). */
     private val images = HashMap<String, Bitmap>()
     private val drawing = Mutex()
+    /** The scroll position to return to, until the page has been laid out with it (QA r28 p1: a second [rebuild] before that lost it). */
     private var restoreY = 0
     private var supported = true
 
@@ -122,7 +124,7 @@ class WallpaperActivity : ComponentActivity() {
         super.onSaveInstanceState(outState)
         outState.putString(S_PICKED, picked)
         outState.putString(S_TARGET, target?.name)
-        outState.putInt(S_SCROLL, scroll.scrollY)
+        outState.putInt(S_SCROLL, if (restoreY > 0) restoreY else scroll.scrollY)
     }
 
     private fun dp(v: Float) = (v * resources.displayMetrics.density).toInt()
@@ -147,8 +149,7 @@ class WallpaperActivity : ComponentActivity() {
         val darkShown = app.themes.shown(s).dark
         val list = Wallpapers.shownFirst(Themes.byId(s.themeId, BuildConfig.DEBUG).id, darkShown)
         if (list.isEmpty()) { finish(); return } // Default has none (A3)
-        val y = if (restoreY > 0) restoreY else scroll.scrollY
-        restoreY = 0
+        if (restoreY == 0) restoreY = scroll.scrollY
         if (list.none { it.id == picked }) { picked = null; target = null }
         supported = WallpaperSetter.supported(this)
         t = ThemeManager.current
@@ -197,7 +198,8 @@ class WallpaperActivity : ComponentActivity() {
         }
         closeOnBack.isEnabled = box != null
         focused?.let { previews[it]?.requestFocus() }
-        scroll.post { scroll.scrollTo(0, y) }
+        // Before a frame is drawn and after the layout: a position set earlier is cut to what the page has room for by then.
+        OneShotPreDrawListener.add(scroll) { if (restoreY > 0) { scroll.scrollTo(0, restoreY); restoreY = 0 } }
     }
 
     /** One after the other, off the main thread. */
