@@ -8,6 +8,9 @@ import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Shader
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.min
 
 /**
  * The list of Home and of the app list: the side padding (letter strip, system bars) must not clip rows that slide
@@ -98,12 +101,15 @@ class RowRecyclerView(context: Context) : SpringyRecyclerView(context) {
         val below = if (softEnds) hiddenBelow(fadeLength) else 0f
         if (above < 1f && below < 1f) super.dispatchDraw(c)
         else {
-            val layer = c.saveLayer(0f, paddingTop.toFloat(), width.toFloat(), (height - paddingBottom).toFloat(), null)
-            super.dispatchDraw(c)
-            // The band grows with what is hidden, so that it neither appears nor goes in one step.
-            fade(c, paddingTop.toFloat(), above, down = true)
-            fade(c, (height - paddingBottom).toFloat(), below, down = false)
-            c.restoreToCount(layer)
+            // Only the two bands need a picture of their own to be faded in: one of the whole list on every frame is slow and ended
+            // the emulator's graphics. So the rows are drawn once between the bands and once in each.
+            val top = paddingTop.toFloat(); val end = (height - paddingBottom).toFloat(); val w = width.toFloat()
+            // The bands grow with what is hidden, so that they neither appear nor go in one step.
+            val half = floor((end - top) / 2)
+            val a = if (above < 1f) 0f else min(ceil(above), half); val b = if (below < 1f) 0f else min(ceil(below), half)
+            val middle = c.save(); c.clipRect(0f, top + a, w, end - b); super.dispatchDraw(c); c.restoreToCount(middle)
+            if (a > 0f) { val l = c.saveLayer(0f, top, w, top + a, null); super.dispatchDraw(c); fade(c, top, a, down = true); c.restoreToCount(l) }
+            if (b > 0f) { val l = c.saveLayer(0f, end - b, w, end, null); super.dispatchDraw(c); fade(c, end, b, down = false); c.restoreToCount(l) }
         }
         c.restoreToCount(save)
     }
