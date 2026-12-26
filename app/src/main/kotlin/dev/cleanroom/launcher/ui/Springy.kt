@@ -211,15 +211,31 @@ private class FlingEdge(context: Context, private val arrive: (Int) -> Unit) : E
     override fun isFinished() = true
 }
 
+/**
+ * The platform's edge effect, for springy ends switched off. While a finger holds the pull still, the platform's asks for one frame after
+ * another that all look the same (QA r27 p2: about 1000 in 30 s with a finger resting on Home). Every movement asks for its own frame.
+ */
+internal class RestingEdge(context: Context) : EdgeEffect(context) {
+    private var held = false
+    override fun onPull(deltaDistance: Float) { held = true; super.onPull(deltaDistance) }
+    override fun onPull(deltaDistance: Float, displacement: Float) { held = true; super.onPull(deltaDistance, displacement) }
+    @androidx.annotation.RequiresApi(31) override fun onPullDistance(deltaDistance: Float, displacement: Float): Float { held = true; return super.onPullDistance(deltaDistance, displacement) }
+    override fun onRelease() { held = false; super.onRelease() }
+    override fun onAbsorb(velocity: Int) { held = false; super.onAbsorb(velocity) }
+    /** Before Android 12 the pulled glow fades by itself after a moment: it needs its frames. */
+    override fun draw(canvas: Canvas) = super.draw(canvas) && !(held && android.os.Build.VERSION.SDK_INT >= 31)
+}
+
 /** A RecyclerView with springy ends; with the setting off it is a plain one. */
 open class SpringyRecyclerView(context: Context) : RecyclerView(context) {
     val stretch = Stretch(this, { super.dispatchTouchEvent(it) }, { invalidate() }, shiftTouches = true)
     fun debugHold(px: Float) = stretch.debugHold(px)
     private var platformMode = -1
     private var replaced = false
-    private val plain = EdgeEffectFactory()
+    private val plain = object : EdgeEffectFactory() { override fun createEdgeEffect(view: RecyclerView, direction: Int): EdgeEffect = RestingEdge(view.context) }
 
     init {
+        edgeEffectFactory = plain
         follow()
         addOnScrollListener(object : OnScrollListener() {
             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) { stretch.scrolled += dy }
