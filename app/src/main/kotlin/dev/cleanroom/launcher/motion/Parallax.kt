@@ -40,7 +40,7 @@ class Parallax(private val context: Context, private val host: Host) : HomeFront
         fun redrawSurfaces()
         /** The theme's cover draws again. */
         fun redrawCover()
-        /** How far, in px, the row panels may move up or down and still hold their text and icons with [spare] to spare, and their plates, moved by [plate] the same way (A4). */
+        /** How far, in px, the row panels may move up or down and still hold their text, icons and plates, those moved by [plate] the same way, with [spare] to spare (A4). */
         fun panelRoom(spare: Float, plate: Float): Float
         /** Glass's wallpaper is drawn here, at its real size, its pane behind the top area (or it goes, over [fadeMs]). */
         fun paneShown(on: Boolean, fadeMs: Long)

@@ -305,13 +305,13 @@ class HomeActivity : ComponentActivity(), SearchHost {
         override fun panelRoom(spare: Float, plate: Float): Float = favoritesPanelRoom(spare, plate)
         override fun paneShown(on: Boolean, fadeMs: Long) { if (::homeScrim.isInitialized) homeScrim.shadeTop(on, fadeMs) }
     }
-    /** 017 A4: the favorites' panels move together and keep every row's text and icon inside with [spare] to spare; a plate, moved by [plate] the same way, stays inside too. */
+    /** 017 A4: the favorites' panels move together and keep every row's text, icon and plate (moved by [plate] the same way) inside with [spare] to spare. */
     private fun favoritesPanelRoom(spare: Float, plate: Float): Float {
         var room = Float.MAX_VALUE
         val board = favs.board
         for (i in 0 until favs.childCount) {
             val row = favs.getChildAt(i) as? dev.cleanroom.launcher.ui.AppRowView ?: continue
-            val half = maxOf(row.contentHalf(::artShare) + spare, row.plateHalf() - plate)
+            val half = maxOf(row.contentHalf(::artShare), row.plateHalf() - plate) + spare
             if (board == null) { if (row.panelHalf() > 0f) room = minOf(room, row.panelHalf() - half) }
             else if (!board.scrolling && !board.panel.isEmpty) {
                 val middle = row.y + row.height / 2f
@@ -1422,11 +1422,11 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val usableBottom = h - bars.bottom
         // The top area never reaches the dot button's band; the favourites always keep at least a row.
         val maxTop = ((usableBottom - usableTop) * 0.85f).toInt().coerceAtMost(usableBottom - usableTop - (if (settings.dotShown) dot.bandReserve else 0) - rowH)
-        // Answer 009 §1: the clock uses the width: equal side margins (the smaller one; the strip's band starts below the top
-        // area's content), so the time and the weather spread across it and centred content is centred on the screen.
+        // Answer 009 §1: the clock uses the width, with equal sides, so that centered content is centered on the screen. The strip's band and
+        // the dot button are below the top area, so their columns take nothing from it, on whichever edges they are (QA r27 p1 V3).
         val clockTop = settings.topContent.hasClock
-        val topL = if (clockTop) min(sideL, sideR) else sideL
-        val topR = if (clockTop) min(sideL, sideR) else sideR
+        val topL = if (clockTop) max(bars.left, bars.right) else sideL
+        val topR = if (clockTop) topL else sideR
         val topW = root.width - topL - topR
         (application as LauncherApp).topAreaWidthPx = topW
         val auto = heldTop(topArea.autoHeight(topW), topW)
