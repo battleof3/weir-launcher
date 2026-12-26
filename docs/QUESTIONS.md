@@ -3,8 +3,7 @@
 Open questions only. Answered ones are in `docs/history/QUESTIONS-answered-r1-r14.md`. Choices the build has made without
 a question are in DECISIONS.md; unverified items are in STATUS.md.
 
-1. **018 B3, the resting place in Glass, Frosted glass and Aero.** QA r27 (part 3, V2) found the companion touching the strip's panel. It now rests
-   2 dp above the panel's edge, about 11 dp from the favorites marker, where B3 says 4 to 8 dp. Both can't be had: the panel begins about 9 dp above
-   the marker. Is this right for B3?
-2. **Frames while a finger rests on Home (QA r27 part 2, usability 3).** 8 holds with 0.6.1 and 11 with 0.5.0 from just above the strip to the left drew
-   nothing. What were the exact points of the touch commands, and what was on Home (favorites, wallpaper, screen before)?
+1. **Accent swatches that look alike (012 B, 014 E1).** In Frosted glass's light variant Gray, Graphite and Black resolve to nearly one gray (`#9f9f9f`,
+   `#a09f9e`, `#a19f9e`), and Clay and Umber to two close browns (`#ca9379`, `#c2967a`), because every accent is moved until it keeps 014 E1's contrast.
+   012 B asks for the adjusted color in the swatch. Telling them apart needs a lower contrast there, a swatch that shows the unadjusted color, or fewer
+   swatches in that theme. Which one?

@@ -300,7 +300,7 @@ def check():
         time.sleep(1.5)
         if "mCurrentFocus=null" in front(): note("no focused window for 1.5 s")
 
-WALL = {"everything": "clear_glass:beam"}
+WALL = {"everything": "clear_glass:beam-dark"}
 SKIP = {"default": ("match_theme", "uncovered")}.get(setup, ())  # rows beside the Icons row, never touched in that session
 def stored():
     """Every setting that a step or a random tap can change."""

@@ -56,7 +56,7 @@ samples = [f"dev.cleanroom.sample.s{i:02d}" for i in range(20, 30)]
 def picks(n, pack=LINE): 
     names = ["ic_alarm", "ic_browser", "ic_clock", "ic_gallery", "ic_gear", "ic_mail", "ic_notes", "ic_phone", "ic_taxi", "ic_alarm"]
     return [f"pick.{samples[i]}={pack}:{names[i]}" for i in range(n)]
-def everything(): wallpaper("clear_glass:beam"); state("everything", "fav=9", *hours(True), *PLACE); media(True); previews(True)
+def everything(): wallpaper("clear_glass:beam-dark"); state("everything", "fav=9", *hours(True), *PLACE); media(True); previews(True)
 S = {
     "1 default, untouched": lambda: (wallpaper("busy"), state()),
     "2 20 favorites": lambda: state("fav=20", "top_content=clock"),

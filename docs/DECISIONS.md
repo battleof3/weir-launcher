@@ -72,7 +72,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Settings from Home:** long press on the top area; with nothing + automatic there is no area (use the list's settings row or the dot menu). No edit mode.
 - **Reorder screen:** an overlay inside Home (so Home and Back leave it correctly); rises 24 dp and fades in with Home fading under it; takes no touches while leaving; opens at the top, or three and a half rows above the chosen favorite if it would be off screen; a row that moves more than 1.5 rows fades in at its new place. Leaving it puts the list back at its top.
 - **Plain Home** = started, window focused, mode Home, nothing else open ("started", not "resumed"). Home resets to plain Home when it stops after launching something and on a Home press.
-- **Legibility:** a soft black veil (`HomeScrim`) behind the status-bar zone, top area and favorites (to the last row, then fading over 56 dp; strength 25-55 % from the brightest of the wallpaper's three main colors, `WallpaperTone.scrimAlpha`); status-bar icons stay white; labels have a wide soft halo under two dense shadows.
+- **Legibility:** a soft black veil (`HomeScrim`) behind the status-bar zone, top area and favorites (to the last row, then ending along a soft curve over 160 dp, without a visible edge; strength 25-55 % from the brightest of the wallpaper's three main colors, `WallpaperTone.scrimAlpha`); status-bar icons stay white; labels have a wide soft halo under two dense shadows.
 - **Taps after a swipe:** a row ignores an UP far from its DOWN with no MOVE between, unless it ends a clearly sideways swipe on a row with a preview; Home's root recognizes such a DOWN-UP pair by its travel. Touches pass through while the list warms up invisibly.
 - **Home messages** use the launcher's own pill (`HomeSnack`, 2.5 s). On Home it is centered in the dot button's band below the last favorite row, keeping the button's column free on the button's side only and centered in the remaining width (QA r19 part 1: a two-line message grew upward over the last favorite); a message still taller than the band first gets smaller text (14 sp down to 12 sp), and only then grows upward. The tenth-favorite message is shorter ("Over 9 favorites may need scrolling"), so it fits on one line. With the keyboard up it sits above the search field. Search and the notification panel use the same pill (task 007: no system toasts on the launcher's own surfaces).
 - **Home prompt:** shown once, only if the launcher lacks the home role; `RoleManager` (API 29+) or `ACTION_HOME_SETTINGS`. Touches are swallowed for 400 ms after its dialog closes.
@@ -360,7 +360,7 @@ Kept as they are:
 - **"Match the theme" orange on cream:** the test theme exists in debug builds only.
 Changed:
 - **Side space of Big, Analog and Glance** stops growing at the standard size step, so their small texts grow with every step. Big's small line may shrink to stay on one line, but not below its size at the standard step.
-- **Glance's alarm tile** uses two lines ("Wed" over "8:32 PM") when one is too narrow, instead of a smaller text.
+- **Glance's alarm tile** stays on one line and its text gets smaller where it has to, down to 9 sp (QA r28 p4b).
 - **Media title:** when two lines would cut it, it is drawn smaller, down to the smallest step's size, if that shows all of it. Longer titles are cut at full size.
 - **Unusable switches** are a little brighter than in round 23, still fainter than a switch that is off.
 - **Focus mark:** screens, panels and lists do not take the platform's focus veil, only controls do. The mark is a 2 dp line in the text color with a 1 dp line in the background color inside it (`FocusRing`), in every theme, along the surface's own shape; the ripple's faint fill is left out.
@@ -458,7 +458,7 @@ Changed:
 ### Reading a pack
 - **Index:** a pack's appfilter is read once per pack version into `files/iconpacks/<package>.idx`, and the rows of the installed apps into a small `.sel` file beside it, so later starts do not scan the index. Files of packs that are gone are deleted. Malformed rows and rows that name a missing drawable count as "not covered". Calendar rows win over item rows.
 - **Pack state at process start:** only "installed and enabled" is asked, because Home's first frame waits for the answer.
-- **Single color or not:** up to 24 of the pack's drawables are drawn at 24 px with day and with night resources. More than 3 % of pixels off the main color by more than 48 (of 255) means many colors; an adaptive icon also means many colors. Only single-color packs get the Icon color row.
+- **Single color or not:** up to 24 of the pack's drawables are drawn at 24 px with day and with night resources. More than 3 % of pixels off the main color by more than 48 (of 255) makes an icon many-colored, as an adaptive one is. The pack is judged icon by icon: up to one in eight of the drawables looked at may be many-colored in a single-color pack, so one odd icon doesn't take the Icon color row away (QA r28 p4). A pack judged by the older rule is judged again once after the update.
 - **Light or dark:** mean luminance of the same samples, light from 0.5; "follows the theme" when day and night samples differ in this. What happens to the wrong lines is under task 015.
 
 ### Drawing
@@ -520,7 +520,7 @@ Changed:
 - Key `dot_position`; without it the old `dot_with_strip` decides (on: follows the strip, off: right). Right and left are the screen's edges, not mirrored.
 
 ### H. Layout
-- **Status bar:** hidden while Home is at rest and its favorites are at their top (`HomeActivity.updateStatusBar`, checked before each draw). Insets are read "ignoring visibility", so nothing moves. While the bar is hidden, a touch that starts in its strip is left to the system: the first swipe from the top edge brings the bar back, the second opens the shade. (Without this, Home took the swipe and opened search.) The hide is asked again when the window gets the focus: once, a start in a test series showed the bar at rest; not seen in 35 later starts. The dot button's menu and picker, the panel, sheets, the list, search and the icon chooser show the bar.
+- **Status bar:** hidden while Home is at rest and its favorites are at their top (`HomeActivity.updateStatusBar`, checked before each draw). Insets are read "ignoring visibility", so nothing moves. While the bar is hidden, a touch that starts in its strip is left to the system: the first swipe from the top edge brings the bar back, the second opens the shade. (Without this, Home took the swipe and opened search.) The hide is asked again when the window gets the focus: once, a start in a test series showed the bar at rest; not seen in 75 later starts (35, and 40 in round 32, half of them with every processor busy). The dot button's menu and picker, the panel, sheets, the list, search and the icon chooser show the bar.
 - **Below the clock:** 8 dp more between any clock layout and the first favorite, at automatic and set heights.
 
 ## Task 013: icons for single apps, the reaching strip
@@ -637,6 +637,7 @@ Changed:
 - **A pull starts** at the platform's touch slop; the distance counts from where the finger went down. Favorites never stretch at the top, and at the bottom only while a swipe up there has no use of its own (B1).
 - **A tap while a list springs back** opens the row drawn under the finger. Only within about 30 ms of a fast flick's end does the platform still take a touch as stopping the fling.
 - **Pulling down at the top of search results closes search,** with springy ends on or off. 04 §9 asked for this and it had not been built.
+- **A finger held on a pulled list** (QA r27 p2, answer 018 §2): with springy ends off the platform's edge effect asks for a frame for as long as the finger holds a pull, about 1,000 in 30 s. `RestingEdge` lets it ask only when the pull has changed: 0 frames. The settings screens' ScrollViews keep the platform's effect.
 - **ScrollViews** move their one child, lists are drawn shifted; layout never changes. With the setting off the platform's own edge effect is put back.
 - **A pull that catches a list on its way back:** the stretch takes the whole movement, so the list would see a still finger, and a tap when it leaves. Once the finger has moved past the touch slop the list is shown it a slop farther out, where there is nothing to scroll, and takes it as a drag.
 
@@ -654,8 +655,8 @@ Changed:
 
 ## Task 018: strip companions
 
-- **At the strip:** 8 dp from the letters or the indicator, pushed aside at 6 dp, and at least 24 dp from the finger after 200 ms. At rest 7 dp above the favorites marker, or 2 dp above the strip's panel where the theme has one (about 11 dp from the marker: B3's 4 to 8 dp would put it on the panel's edge, QA r27 p3 V2; half a dp where an agenda leaves little room; the last 8 dp of the empty margin below the clock or agenda count as room), 32 dp high (24 at the least).
-- **The Pencil** rests 36 dp below the last letter, beside it, or above the marker where neither fits; with the dot button on the other edge or off there is no room below on a 1080 x 2400 screen. It can be picked up from 12 dp of height outside the strip's touch area, not 16: with the gesture bar only 24 dp lie between the letters and the bottom.
+- **At the strip:** 8 dp from the letters or the indicator, pushed aside at 6 dp, and at least 24 dp from the finger after 200 ms. At rest 7 dp above the favorites marker, or 2 dp above the strip's panel where the theme has one (about 11 dp from the marker: B3's 4 to 8 dp would put it on the panel's edge, QA r27 p3 V2; half a dp where an agenda leaves little room; answer 018 §1; the last 8 dp of the empty margin below the clock or agenda count as room), 32 dp high (24 at the least).
+- **The Pencil** rests 8 dp below the last letter, beside it, or above the marker where neither fits. With a panel it keeps 2 dp below its end and 1.5 dp clear of its side (answer 018 §1); where that would put it more than 12 dp from the letter, as in Glass, Frosted glass and Aero, the place beside doesn't fit. It goes to the bottom only with movement on; with the dot button on the other edge or off there is no room below on a 1080 x 2400 screen. It can be picked up from 12 dp of height outside the strip's touch area, not 16: with the gesture bar only 24 dp lie between the letters and the bottom.
 - **Picking up and letting go:** snaps to a finger within 72 dp and leaves at 88; its lower edge is 28 dp above the finger; dragged it is 34 dp aside and 38 up. A companion lying over a row is not picked up there: the row gets the touch.
 - **The way round the finger (T5):** where the companion changes from above the finger to below it, it goes aside, past the finger and back within 0.36 s, at least 24 dp clear of it. It changes back only 6 dp later, so a finger at the limit doesn't make it flicker. When it is picked up it eases to the finger with at most 24 dp a frame. The Cat takes its own steps round. B2's push, sideways and in the same frame, stays.
 - **A drag that began in the system's back area** and is taken by the system puts it back where it was. No area is excluded from the system's gestures.
@@ -669,6 +670,21 @@ Changed:
 - **The Needle** shows its own short thread only at rest; while the dashed thread is behind it there is one thread (QA r27 p3 V1).
 - **No idle acts** while the strip, and with it the companion, is hidden on Home.
 - **The Pencil's scribble** is a smooth curve through the tip's places, in pieces of about 4 dp whose waver and weight depend on the distance drawn, not on the frame rate (T11). It is drawn in 15 groups with flat ends; one call for each piece cost 8 ms a frame.
+
+## QA round 28 and 29 (round 32)
+- **Windows are held weakly by a list that is made for it (011 T8):** `WeakSet` keeps the open dialogs and the icon users. The crash was Kotlin's `toList()` on a weak set: with one element it looks at the size and then takes the first element, and the collector can remove it in between. `snapshot()` asks before every step.
+- **Weather off asks nobody (011 T17):** with weather off the place can't be searched for; its row is disabled and says why. What was typed before the switch went off is not sent.
+- **The Cat, snapped, goes on to its place** beside the letters also while the finger rests: its walk is asked for by the clock, not by the finger's next movement (018 T5).
+- **Home's first frame has the top area's height of last time:** the height is stored with what it was measured for, and stored weather is read before the settings ask for it. Agenda lines come a moment later, in space already held.
+- **The top area fades in only after the frame that laid it out,** so the fade is seen and not skipped.
+- **Rows and media card move with one animation** when a favorite is added or removed: with rows only added below, the list slides; else the rows do.
+- **Favorites that don't fit** fade out over 48 dp at the end instead of being cut. Skeuomorphic still ends at its leather panel's stitching.
+- **The media card** puts its controls in a second row on screens narrower than 400 dp, where the title had no room. A paused player's ten minutes count from the pause, also over a restart: from the player's last position update where it gives one.
+- **The dot button's menu and the icon chooser** are solid in every theme but the see-through ones, for legible texts.
+- **Animations of rows ask `Motion.enabled`** and end at the resting size, so no row can stay enlarged with system animations off (004 T29).
+- **Touch areas without a name:** `TouchShield` views only swallow touches and are hidden from screen readers; with touch exploration Home has a button "Open app list" (`ListOpener`), because a swipe on the strip is not theirs then.
+- **Android's debug knobs and `IconDebug`** are read on a thread (three strict-mode lines at a debug start before).
+- **Kept:** the settings' app picker without letter headings (no text asks for them); Glass's pane outline crossing the date (QA r29 visual 2: the pane belongs to the wallpaper, 016 B1, and the veil behind the area is T24's remedy); the weather card without a temperature (it stands on Home beside it); accent swatches that resolve to nearly the same color in Frosted glass and Clay (in QUESTIONS).
 
 ## QA round 27
 - **The clock's width (V3):** clock, date, weather and agenda use the whole width between the insets on whichever edges the strip and the dot button are, because both are below the top area. Before, the strip on one edge and the button on the other took 40 dp from both sides.
