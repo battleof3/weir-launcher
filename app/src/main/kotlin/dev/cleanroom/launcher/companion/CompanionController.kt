@@ -350,7 +350,8 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
             snapU = right + GAP * dp + e.edge
             val first = scrubber.centerY(0, left)
             above = Placement.above(above, fy, e, first, LIFT * dp, TURN_BACK * dp)
-            if (!animate || !riding && originAtRest) side = if (above) 1f else 0f
+            // The cat takes no smooth turn: its place changes sides at once, and [catWay] leads it there.
+            if (!animate || walks || !riding && originAtRest) side = if (above) 1f else 0f
             originAtRest = false
             // Halfway round it passes the finger on the side toward the screen's center, clear of it at any angle it may have there.
             Placement.snapped(spot, snapU, max(snapU, fu + (CLEAR + 2f) * dp + reach()), fy, e, screen(), LIFT * dp, side)
@@ -376,21 +377,38 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
 
     /**
      * The cat goes round the finger in its own steps: out of the letters' column, beside the finger, past it, and to its place. The
-     * next point of that way, into [spot]; true while it is still in the column, where it keeps its resting size.
+     * next point of that way, into [spot], with [onWay] telling that it isn't the place itself; true while it is still in the column,
+     * where it keeps its resting size.
      */
     private fun catWay(): Boolean {
         val e = extent(size, 0f)
         val fu = u(fx); val cu = u(cat.x); val y0 = cat.y
         val goal = Placement.Spot(spot.u, spot.y)
         val beside = max(snapU, fu + (CLEAR + 2f) * dp + e.edge)
+        onWay = true
         // Out of the letters' column first: letters below or above it would push it aside in one move.
         val out = max(snapU, if (abs(fy - y0) < e.bottom + e.top + CLEAR * dp) min(beside, screen().maxU - e.center) else snapU)
         if (cu < snapU - CatBrain.PLACE_NEAR * dp) { spot.set(out + CatBrain.PLACE_NEAR * dp, y0); return true }
         val clear = if (above) y0 + e.bottom <= fy - (CLEAR - 1f) * dp else y0 - e.top >= fy + (CLEAR - 1f) * dp
-        if (clear) return false
+        if (clear) { onWay = false; return false }
         if (cu - e.edge < fu + CLEAR * dp) spot.set(beside + CatBrain.PLACE_NEAR * dp, y0) // aside
-        else spot.set(max(cu, beside), goal.y + (if (above) -1f else 1f) * CatBrain.PLACE_NEAR * dp) // past it
+        else spot.set(beside, goal.y + (if (above) -1f else 1f) * CatBrain.PLACE_NEAR * dp) // past it
         return false
+    }
+    private var onWay = false
+
+    /**
+     * On to (tx, ty). Reaching a point of its way it would sit down, and with the finger at rest nothing would call it again (QA r29 F1):
+     * it goes on to the next one instead, until it runs or is at its place.
+     */
+    private fun leadCat(now: Long) {
+        cat.chase(CatBrain.Target.PLACE, tx, ty, now)
+        var points = 0
+        while (mode == Mode.DRAG && dragAttached && onWay && cat.state == CatBrain.State.SITTING && points++ < 4) {
+            x = cat.x; y = cat.y
+            retarget()
+            cat.chase(CatBrain.Target.PLACE, tx, ty, now)
+        }
     }
 
     private fun restAngle(): Float =
@@ -474,7 +492,7 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
     }
 
     private fun lead(t: CatBrain.Target, x1: Float, y1: Float) {
-        cat.chase(t, x1, y1, SystemClock.uptimeMillis())
+        if (t == CatBrain.Target.PLACE && mode == Mode.DRAG) leadCat(SystemClock.uptimeMillis()) else cat.chase(t, x1, y1, SystemClock.uptimeMillis())
         x = cat.x; y = cat.y
         if (cat.state == CatBrain.State.SITTING) size = tsize
         arm()
@@ -837,12 +855,14 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
         val now = SystemClock.uptimeMillis()
         if (walks && now >= cat.nextAt) {
             if (holdAt >= 0f && moved >= holdAt) return
-            if (mode == Mode.DRAG && dragAttached) { retarget(); cat.chase(CatBrain.Target.PLACE, tx, ty, now) } // the next point of its way round the finger
+            val snapped = mode == Mode.DRAG && dragAttached
+            if (snapped) { retarget(); leadCat(now) } // the next point of its way round the finger
             moved += CatBrain.STEP_MS / 1000f
             val was = cat.state
             if (cat.tick(now)) {
                 frames++
                 x = cat.x; y = cat.y
+                if (snapped && cat.state == CatBrain.State.SITTING) { retarget(); leadCat(now); x = cat.x; y = cat.y }
                 size += (tsize - size) * 0.45f
                 if (cat.state == CatBrain.State.SITTING) { size = tsize; if (was != CatBrain.State.SITTING) catSat(now) }
                 keepCatOnScreen()
