@@ -136,8 +136,33 @@ Debug-only aids are in `app/src/debug` only. A few test accessors remain as memb
 release build calls (`debug*` functions, the tilt sensor's scripted poses, frame counters, `live` references); they are for
 the shrinker to remove. Signing: see BUILDING.md; a build signed with a development key proves nothing about who made it.
 
-Dependencies with versions and licenses: CREDITS.md. **No vulnerability database is reachable from the build environment:
-the check of those exact versions is left to the spec team.**
+Dependencies with licenses: CREDITS.md. **No vulnerability database is reachable from the build environment: the check of
+the exact versions below is left to the spec team.** On 2026-12-26 QA looked these 47 versions up in the OSV database; no
+known vulnerability was returned.
+
+The 47 runtime dependencies of the release build (`gradle :app:dependencies --configuration releaseRuntimeClasspath`; the
+color library is the module `:color` of this repository, see CREDITS.md):
+
+- `androidx.activity`: activity 1.10.1, activity-ktx 1.10.1
+- `androidx.annotation`: annotation 1.9.1, annotation-experimental 1.4.1, annotation-jvm 1.9.1
+- `androidx.arch.core`: core-common 2.2.0, core-runtime 2.2.0
+- `androidx.collection`: collection 1.4.2, collection-jvm 1.4.2
+- `androidx.concurrent`: concurrent-futures 1.1.0
+- `androidx.core`: core 1.16.0, core-ktx 1.16.0, core-viewtree 1.0.0
+- `androidx.customview`: customview 1.0.0, customview-poolingcontainer 1.0.0
+- `androidx.interpolator`: interpolator 1.0.0
+- `androidx.lifecycle`: lifecycle-common 2.9.2, lifecycle-common-jvm 2.9.2, lifecycle-livedata-core 2.9.2, lifecycle-runtime 2.9.2, lifecycle-runtime-android 2.9.2, lifecycle-runtime-ktx 2.9.2, lifecycle-runtime-ktx-android 2.9.2, lifecycle-viewmodel 2.9.2, lifecycle-viewmodel-android 2.9.2, lifecycle-viewmodel-ktx 2.9.2, lifecycle-viewmodel-savedstate 2.9.2, lifecycle-viewmodel-savedstate-android 2.9.2
+- `androidx.profileinstaller`: profileinstaller 1.4.0
+- `androidx.recyclerview`: recyclerview 1.4.0
+- `androidx.savedstate`: savedstate 1.3.1, savedstate-android 1.3.1, savedstate-ktx 1.3.1
+- `androidx.startup`: startup-runtime 1.1.1
+- `androidx.tracing`: tracing 1.2.0
+- `androidx.versionedparcelable`: versionedparcelable 1.1.1
+- `com.google.guava`: listenablefuture 1.0
+- `org.jetbrains.kotlin`: kotlin-stdlib 2.2.20
+- `org.jetbrains.kotlinx`: kotlinx-coroutines-android 1.10.2, kotlinx-coroutines-bom 1.10.2, kotlinx-coroutines-core 1.10.2, kotlinx-coroutines-core-jvm 1.10.2, kotlinx-serialization-bom 1.7.3, kotlinx-serialization-core 1.7.3, kotlinx-serialization-core-jvm 1.7.3
+- `org.jetbrains`: annotations 23.0.0
+- `org.jspecify`: jspecify 1.0.0
 
 ## Left as it is
 
