@@ -67,9 +67,9 @@ object TestThemes {
             dotHalo = 0xFFFF5C9A.toInt(),
             buttonFill = 0xFF5A3D8A.toInt(),
             iconColor = 0xFFFFB86B.toInt(), // 010 C4: clearly unlike Default's white
-            dotDisc = 0xE6FFB86B.toInt(),
-            dotRing = 0xFF2A1A47.toInt(),
-            dotSymbol = 0xFF2A1A47.toInt(),
+            dotDisc = 0xE62A1A47.toInt(), // dark: an icon pack's lines in iconColor stand on it (QA r28 p4b)
+            dotRing = 0xFFFFB86B.toInt(),
+            dotSymbol = 0xFFFFB86B.toInt(),
         ) else Palette(
             background = 0xFFF6EFE2.toInt(),
             sheet = 0xF2FFF8EC.toInt(),
@@ -90,7 +90,7 @@ object TestThemes {
             homeTextSecondary = 0xE6FFE7B8.toInt(),
             homeShadow = 0xF03B1F00.toInt(),
             homeVeil = 0xFF3B1F00.toInt(),
-            stripText = 0xE6FFE7B8.toInt(),
+            stripText = 0xFFC86400.toInt(), // a middle tone: read on Home's dark veil and on the picker's cream (QA r28 p4b)
             scrimList = 0xB33B1F00.toInt(),
             scrimPanel = 0xD93B1F00.toInt(),
             scrimSheet = 0x803B1F00.toInt(),
@@ -109,7 +109,7 @@ object TestThemes {
             indicatorFill = 0xD9FFF8EC.toInt(),
             indicatorRing = 0xFF9C3D00.toInt(),
             indicatorStroke = 0xFF9C3D00.toInt(),
-            stripTextActive = 0xFFFFFFFF.toInt(),
+            stripTextActive = 0xFFE04800.toInt(),
             bubbleText = 0xFF2A1E12.toInt(),
             bubbleShadow = 0x993B1F00.toInt(),
             scrimAgenda = 0xB33B1F00.toInt(),
@@ -122,9 +122,9 @@ object TestThemes {
             dotHalo = 0xFFD81B60.toInt(),
             buttonFill = 0xFFE0CFAE.toInt(),
             iconColor = 0xFFFFC27A.toInt(), // 010 C4: clearly unlike Default's white (light variant: Home stays on a dark veil)
-            dotDisc = 0xF0FFF8EC.toInt(),
-            dotRing = 0xFF9C3D00.toInt(),
-            dotSymbol = 0xFF9C3D00.toInt(),
+            dotDisc = 0xF03B1F00.toInt(), // as the dark variant's
+            dotRing = 0xFFFFC27A.toInt(),
+            dotSymbol = 0xFFFFC27A.toInt(),
         )
         // Task 007 B4: wallpaper colors tint the accent and the veil; the accent is moved until it reads on the sheet.
         val grounds = listOf(base.background, base.sheet, base.sheetSolid, base.surface, base.card, base.hintCard, base.field).flatMap { Legibility.over(it, Legibility.WALLPAPERS) }.distinct()
@@ -136,17 +136,19 @@ object TestThemes {
             val home = listOf(veil, Contrast.OPAQUE_BLACK)
             val homeAccent = Legibility.fit("accent on Home and in lists", Contrast.blend(Contrast.withAlpha(wp.primary, 0xFF), Contrast.OPAQUE_WHITE, 0.35f), home)
             val soft = Legibility.fit("strip letters", Contrast.blend(homeAccent, Contrast.OPAQUE_WHITE, 0.45f), home)
-            val disc = if (dark) homeAccent else base.dotDisc
+            val disc = Contrast.withAlpha(Contrast.blend(Contrast.withAlpha(wp.primary, 0xFF), Contrast.OPAQUE_BLACK, 0.75f), 0xF0) // dark under the icon color, in the wallpaper's hue
+            val letters = if (dark) Contrast.withAlpha(soft, 0xCC)
+                else Legibility.fit("strip letters and the picker's", wp.primary, listOf(Contrast.OPAQUE_BLACK, base.pickerBackground), 3.8) // about the most one tone has against both
             base.copy(
                 accent = accent,
                 homeAccent = homeAccent,
                 // QA r17: the strip letters, the highlighted letter, the row sublines and the dot button's fill stayed orange too.
-                stripText = Contrast.withAlpha(soft, 0xCC),
+                stripText = letters,
                 stripTextActive = if (dark) homeAccent else base.stripTextActive,
                 homePreview = Contrast.withAlpha(soft, 0xE6),
                 homePlaceholder = Contrast.withAlpha(homeAccent, 0x55),
                 dotDisc = disc,
-                dotSymbol = if (dark) Legibility.fit("dot button symbol", base.dotSymbol, Legibility.over(disc, Legibility.WALLPAPERS)) else base.dotSymbol,
+                dotSymbol = Legibility.fit("dot button symbol", base.dotSymbol, Legibility.over(disc, Legibility.WALLPAPERS)),
                 homeVeil = veil,
                 dotRing = accent,
             )
