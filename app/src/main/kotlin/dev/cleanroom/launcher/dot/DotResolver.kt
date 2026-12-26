@@ -52,7 +52,7 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
     fun invalidate(pkg: String) {
         // The old look stays on the button until the re-resolve replaces it (never a flash of the not-set-up symbol).
         if (pkg == "*") { fresh.clear(); return }
-        for (k in cache.keys.toList()) if (k.contains("/$pkg/")) fresh.remove(k) // ids: app:serial/pkg/Class, shortcut:serial/pkg/id
+        for (k in cache.keys) if (k.contains("/$pkg/")) fresh.remove(k) // ids: app:serial/pkg/Class, shortcut:serial/pkg/id. No copy: another thread may empty the map meanwhile
     }
 
     // Task 010 E3: the saved face belongs to one icon style too (the pack's look of the tap app).

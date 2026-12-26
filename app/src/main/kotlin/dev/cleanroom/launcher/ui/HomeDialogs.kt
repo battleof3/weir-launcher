@@ -4,8 +4,6 @@ import android.app.AlertDialog
 import android.app.Dialog
 import dev.cleanroom.launcher.theme.Theme
 import dev.cleanroom.launcher.theme.ThemeKit
-import java.util.Collections
-import java.util.WeakHashMap
 
 /**
  * Spec 00 "Pressing the system Home button from any state returns to plain Home": every small dialog Home shows (the
@@ -16,9 +14,9 @@ import java.util.WeakHashMap
  * that the epoch it started in is still current, so a dialog never appears after the Home press that should have closed it.
  */
 object HomeDialogs {
-    private val open: MutableSet<Dialog> = Collections.newSetFromMap(WeakHashMap())
+    private val open = WeakSet<Dialog>()
     /** Every launcher dialog shown from Home, styled with the theme (task 007 B): restyled when the theme changes while it is open. */
-    private val themed: MutableSet<AlertDialog> = Collections.newSetFromMap(WeakHashMap())
+    private val themed = WeakSet<AlertDialog>()
     @Volatile var epoch = 0
         private set
 
@@ -34,15 +32,15 @@ object HomeDialogs {
     fun styled(d: AlertDialog): AlertDialog { ThemeKit.style(d); themed.add(d); return d }
 
     /** A theme change: open launcher dialogs get the new look at once. */
-    fun applyTheme(t: Theme) { for (d in themed.toList()) if (d.isShowing) ThemeKit.style(d, t) }
+    fun applyTheme(t: Theme) { for (d in themed.snapshot()) if (d.isShowing) ThemeKit.style(d, t) }
 
     fun dismissAll() {
         epoch++
-        for (d in open.toList()) try { if (d.isShowing) d.dismiss() } catch (e: Exception) { }
+        for (d in open.snapshot()) try { if (d.isShowing) d.dismiss() } catch (e: Exception) { }
         open.clear()
     }
 
-    val anyShowing get() = open.any { it.isShowing }
+    val anyShowing get() = open.snapshot().any { it.isShowing }
 }
 
 /** Shows the dialog and registers it with [HomeDialogs]. */
