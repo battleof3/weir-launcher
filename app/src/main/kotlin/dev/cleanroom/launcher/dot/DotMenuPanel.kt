@@ -94,7 +94,7 @@ class DotMenuPanel(
         sheet.removeAllViews()
         scroll.removeAllViews()
         sheet.translationY = 0f
-        sheet.background = ThemeManager.current.sheetBackground(context)
+        sheet.background = ThemeManager.current.sheetBackground(context, unblurred = true)
         // The bottom corner where the button sits stays clear of rows: a stray tap there must not hide the button.
         sheet.setPadding(0, dpi(8f), 0, bottomInset + spotHeight)
         sheet.addView(header())

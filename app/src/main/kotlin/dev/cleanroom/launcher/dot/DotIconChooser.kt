@@ -84,7 +84,7 @@ class DotIconChooser(context: Context) : FrameLayout(context) {
         shownCurrent = current
         val th = ThemeManager.current
         sheet.removeAllViews()
-        sheet.background = th.sheetBackground(context)
+        sheet.background = th.sheetBackground(context, unblurred = true)
         sheet.setPadding(0, dpi(8f), 0, bottomInset + spotHeight)
         sheet.addView(TextView(context).apply {
             setText(R.string.dot_icon_title); textSize = 20f; setTextColor(th.colors.textPrimary); typeface = ThemeKit.typeface(context, th.type.body); textDirection = View.TEXT_DIRECTION_LOCALE
