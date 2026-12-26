@@ -6,7 +6,7 @@ Emulator note: the lead's emulator held the `phone` AVD without `-read-only`, so
 - Changed: `media/HomeMedia.kt`, `media/MediaCard.kt`. On ACTION_SCREEN_OFF the card is hidden at once (no animation) and `MediaCard.clearContent()` drops title, artist, artwork, content description and the play button's description (also on every other hide). While the keyguard is locked, sessions are not registered or read (only the screen receiver is on); after unlock the registration happens at once (USER_PRESENT, or a 250 ms retry when the unlock had already finished before Home restarted). A later onStart registers after 30 ms instead of 450 ms (first start of the process keeps 450 ms).
 - Verified: PIN 1234, session A playing. `uiautomator dump` cannot run on this lock screen ("could not get idle state", 4 of 4 tries, animated lock screen), so the `:a11yprobe` service dump was used: unlocked, the launcher's card nodes are present (title, "Alpha Song Title, The Artist Name, playing in Notifier"); locked (screen off, on), the dump holds only SystemUI nodes (SystemUI's own lock-screen media widget), no launcher node. 1 run. Not compared with the old build (I did not run the old build while locked).
 - Delay after unlock: card in the first screenshot taken about 1.5 s after the ENTER command (adb round trip about 0.4 s of that); the previous screenshot (before) had no card. Before the change the card did not come back at all in one run (found while testing, race between the unlock and Home's restart), fixed by the retry. Screenshot: `docs/screenshots/r18/qa-keyguard-locked.png` (lock screen).
-- PIN removed afterwards (`locksettings clear`).
+- PIN removed afterward (`locksettings clear`).
 
 ## 2. Set height 400 dp, card shown
 - Changed: `HomeActivity.kt` (the list's bottom padding gets the dot button's band when the height is set, the card is shown and the dot is shown; limited so one row still fits).
@@ -21,7 +21,7 @@ Emulator note: the lead's emulator held the `phone` AVD without `-read-only`, so
 - Result: modest. "Alpha Song Title" still ends in an ellipsis at steps 2 and 4 because the card's width is mostly the three 48 dp controls (144 dp) plus the strip clearance on the strip's side; the card description still carries the full title and artist (checked in the probe dump). Screenshots `qa-mediatitle-step2.png`, `qa-mediatitle-step4.png`. A bigger gain would need a second text line or hiding the artwork; not done (one line with ellipsis was the brief).
 
 ## 5. Force-RTL step 0 weather gap
-- Not reproduced: with clock, date and weather at step 0 in force-RTL the gap between the weather and the time is about 55 px, the same as at step 1 (about 55 px). No change. `qa-rtl-step0-weather.png` (top step 0, bottom step 1). Force-RTL set back to 0 afterwards.
+- Not reproduced: with clock, date and weather at step 0 in force-RTL the gap between the weather and the time is about 55 px, the same as at step 1 (about 55 px). No change. `qa-rtl-step0-weather.png` (top step 0, bottom step 1). Force-RTL set back to 0 afterward.
 
 ## Proposed DECISIONS lines
 - Media card: content is cleared (not only hidden) at screen off; sessions are neither registered nor read while the keyguard is locked.

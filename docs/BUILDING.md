@@ -1,13 +1,13 @@
 # Building Weir
 
 Weir is an open-source Android home-screen launcher built around one idea: opening an app should take one thumb
-and a second. Home shows a short list of favourite apps; every other app is one gesture away through a
+and a second. Home shows a short list of favorite apps; every other app is one gesture away through a
 letter strip on the screen edge, and a search panel that matches as you type covers the rest. No pages,
 no icon grids, no app-drawer button.
 
-This is a clean-room implementation written from a behavioural specification only.
+This is a clean-room implementation written from a behavioral specification only.
 
-## Licence
+## License
 
 GPL-3.0-or-later. See [LICENSE](../LICENSE). Third-party components and data sources are listed in [CREDITS.md](CREDITS.md).
 
@@ -64,7 +64,7 @@ no launcher-icon entry of its own: it is started by the Home button, or with
 * **Letter strip** (right edge): touch or slide along it to jump through the app list; the top marker (★)
   returns to Home, the bottom marker (…) goes to the end of the list, which holds the settings entry and
   recently installed apps.
-* **Long-press** any app for details, uninstall and favourite actions.
+* **Long-press** any app for details, uninstall and favorite actions.
 * **Swipe down on Home** opens search (changeable in settings to the notification shade).
 
 ## Signing
@@ -106,7 +106,7 @@ The launcher's debug commands (`DEBUG_WEATHER`, `DEBUG_ICONS`, `DEBUG_STRIP`, `D
 empty counterparts of `app/src/release`. They are accepted from the shell only (the sender must hold
 `android.permission.DUMP`, which `adb shell` and the system have and apps don't), so `adb shell am broadcast` works as before.
 
-* `:samples` builds tiny labelled apps (`gradle :samples:assembleDebug`) so the app list and strip look realistic.
+* `:samples` builds tiny labeled apps (`gradle :samples:assembleDebug`) so the app list and strip look realistic.
 * `:notifier` is the debug test helper (notification scenarios, test widgets and, since task 005, a local test calendar;
   see its `CmdReceiver.kt` for the commands).
 * `:a11yprobe` is a debug accessibility-service probe (`am broadcast -a dev.cleanroom.a11yprobe.CMD --es cmd dump`, tag

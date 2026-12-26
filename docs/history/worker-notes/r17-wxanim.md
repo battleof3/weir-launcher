@@ -6,4 +6,4 @@
   sun: rotates +-28 deg and swells 8 %; moon: tilts +-12 deg, swells 6 %; clouds/fog/partly: drift 14 % of the symbol width out and back (symmetric, RTL-safe);
   rain/drizzle: three drops fall below the cloud and fade, cloud sways a little; snow: three flakes drift down with a sway; thunder: two flashes (glow disc) and a decaying shake; unknown: 14 % scale pulse.
 - Animations off (animator scale 0): no working sign, no animation. Failure: `HomeSnack` message (also with animations off).
-- Cancelled in `onStop` and when the badge detaches. Overlay drawn inside the symbol's box; the badge has clipChildren off for the small transform overdraw.
+- Canceled in `onStop` and when the badge detaches. Overlay drawn inside the symbol's box; the badge has clipChildren off for the small transform overdraw.

@@ -11,9 +11,9 @@ Branch work/r6-notif, emulator 5558 (Android 14, 1080x2400, 3-button navigation 
    exactly "click, long click, focus, select"). To be robust either way: Dismiss is now the STANDARD `ACTION_DISMISS` (label "Dismiss", node `isDismissable`) in addition to the
    custom Channel settings and Snooze actions (the old duplicate custom Dismiss id was removed so it is not announced twice). Verified: probe dump of all entries (rows
    `Dismiss, Channel settings, Snooze`), `perform ... --es label Snooze` opened the snooze chooser (`a11y-snooze-action-opens-chooser.png`), `perform ... Dismiss` removed the
-   notification from the shade (`cmd notification list`) and from the panel; the favourite/app-list row actions ("Open notifications", "Dismiss notification") untouched.
+   notification from the shade (`cmd notification list`) and from the panel; the favorite/app-list row actions ("Open notifications", "Dismiss notification") untouched.
    **If QA still sees nothing, ask them which API their probe uses** (see QUESTIONS proposal below).
-2. **3-button navigation.** Could not reproduce a panel under the bar with the base code: a 7-entry panel opened from the first favourite ends at y=2260 (bar 2280), and
+2. **3-button navigation.** Could not reproduce a panel under the bar with the base code: a 7-entry panel opened from the first favorite ends at y=2260 (bar 2280), and
    scrolls to its end clear of the bar (`3btn-panel-scrolled-to-end.png`). Actual change: the panel now also keeps clear of the dot button (it used to cover it): the bottom limit is
    `insetBottom + dot.bandReserve` when the dot is shown (`bottomReserve` in NotificationPanel, set from HomeActivity). Panel ends y=2088, dot button y=2115. Opened from an app-list row near
    the bottom (`3btn-applist-bottom-row-panel.png`): the panel opens above the row. Keyboard case (IME inset includes the bar) already above the keyboard (`rtl-reply.png`, keyboard up).

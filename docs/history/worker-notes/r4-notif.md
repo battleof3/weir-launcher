@@ -1,7 +1,7 @@
 # Worker r4-notif (round 4, spec 06). Branch work/r4-notif
 
 Screenshots: docs/screenshots/r4-notif-*.png. Emulator-5558. Helper: Notifier got two extra launcher aliases "Twin Alpha" and "Twin Beta"
-(manifest only) so that three favourites show the same preview, like QA's Twin app. Frame analysis: `screenrecord` + ffmpeg, per-frame layout signature.
+(manifest only) so that three favorites show the same preview, like QA's Twin app. Frame analysis: `screenrecord` + ffmpeg, per-frame layout signature.
 
 ## 1. FAIL 5, cold-start crash
 - Reproduced first: `am start Notifier; am force-stop launcher; Home key`, 2.2 s apart, notifications on, Notifier + Twin Alpha + Twin Beta previews. Previous build (master APK): 7 crashes in 70
@@ -11,7 +11,7 @@ Screenshots: docs/screenshots/r4-notif-*.png. Emulator-5558. Helper: Notifier go
   Disabling predictive layout did not help (9 in 50); with no item animator 0 in 50. So: payload change while the insert animation runs.
 - Fix (Adapters.kt): `PreviewHost.update` updates on-screen rows in place (no adapter notification); fallback to `notifyItemChanged` otherwise. `PreviewItemAnimator`
   (change animations off, no move animation for fallback changes). `endInset` no longer uses notifyDataSetChanged.
-- Verification with final code, notifications on, Notifier + Twin favourites with previews: 80 cold starts gesture navigation (16 x [install, 5 starts]), 40 cold starts 3-button navigation
+- Verification with final code, notifications on, Notifier + Twin favorites with previews: 80 cold starts gesture navigation (16 x [install, 5 starts]), 40 cold starts 3-button navigation
   plain loop + 40 after reinstalls, 40 cold starts 3-button with a managed work profile running (user 10, Notifier installed there, work notification posted). 0 crashes in 200.
   Not done: crash loop with the TalkBack service on.
 
@@ -31,7 +31,7 @@ Screenshots: docs/screenshots/r4-notif-*.png. Emulator-5558. Helper: Notifier go
 - Frame-by-frame (screenrecord, per-frame layout signature): cold start 10 runs (force-stop+Home): first launcher frames plain or already full height, then one jump, no squeezed/clipped/overlapping frame in
   any run (r4-notif-coldstart-*.png). PIN unlock 10 runs: plain rows while the keyguard leaves, then one frame to full height, never squeezed (runs 3 and 8 repeated with a longer recording).
   Criterion 37 setup (Settings in front, post 3, cancel 2, Home) 10 runs: the first launcher frame is already the final layout in 10/10. Live arrival with Home in front still grows smoothly with rows in lockstep (r4-notif-live-arrival-growing-row.png).
-- Not mine: grey placeholder icons and the 4th (non-notification) row appearing a frame later on cold start belong to the core worker's reveal work.
+- Not mine: gray placeholder icons and the 4th (non-notification) row appearing a frame later on cold start belong to the core worker's reveal work.
 
 ## 4. Last-messages setting (answer 004 item 3)
 - `Settings.showLastMessages` (default false), switch in the notifications group, `PanelText.body(n, showLast)`; unit tests PanelTextTest (both modes, ordering unchanged).

@@ -2,31 +2,31 @@
 
 ## Cold start before (base build 4360763 plus log markers only)
 
-Method: emulator `phone` (swiftshader, 53 sample apps, 7 favourites, no work profile). Per run: open system Settings,
+Method: emulator `phone` (swiftshader, 53 sample apps, 7 favorites, no work profile). Per run: open system Settings,
 `am force-stop dev.cleanroom.launcher`, `logcat -c`, `input keyevent HOME`, wait 7 s, read logcat with `-v epoch`.
 T0 = the ActivityTaskManager "START u0 {act=MAIN cat=[HOME] cmp=dev.cleanroom.launcher/.HomeActivity}" line (the Home press
 as the system sees it). Markers (tag `LauncherPerf`, new `Perf.kt`, each logged once per process): `firstDraw` (first
-frame of our window = Home window visible), `favsReveal` (favourites fade starts), `stripDrawn` (first onDraw of the strip
+frame of our window = Home window visible), `favsReveal` (favorites fade starts), `stripDrawn` (first onDraw of the strip
 with its letters), `entriesLoaded`, `quickLoaded`. `Displayed` from the system was +748 ms in the one run I looked at.
 The script is in /tmp only (r3cold.sh); the numbers are milliseconds after T0, 6 runs:
 
 | marker | median | range |
 |---|---|---|
 | Home window visible (firstDraw) | 359 | 316 to 475 |
-| favourites visible (favsReveal) | 567 | 475 to 904 |
+| favorites visible (favsReveal) | 567 | 475 to 904 |
 | strip visible (stripDrawn) | 1201 | 965 to 1430 |
 
-So the strip came 0.5 to 0.9 s after the favourites (QA saw 2.2 s on its emulator; the delay was random, see cause).
+So the strip came 0.5 to 0.9 s after the favorites (QA saw 2.2 s on its emulator; the delay was random, see cause).
 
 ## Cold start after (same method, 8 runs, same device state)
 
 | marker | median | range |
 |---|---|---|
 | Home window visible (firstDraw) | 340 | 317 to 350 |
-| favourites visible (favsReveal) | 477 | 448 to 490 |
+| favorites visible (favsReveal) | 477 | 448 to 490 |
 | strip visible (stripDrawn) | 503 | 473 to 537 |
 
-The strip is drawn in the same frame as the favourites (revealDraw and stripDrawn are 3 to 9 ms apart).
+The strip is drawn in the same frame as the favorites (revealDraw and stripDrawn are 3 to 9 ms apart).
 The first strip touch after a cold start: the frame after the first bulge draw took 180 to 217 ms before (list and bulge
 visible about 0.27 s after the touch, matching QA); after the pre-warm it takes 100 to 150 ms (later touches 30 to 80 ms).
 Measured as: force-stop, Home, wait 6 s, `input swipe x y x y 800` on the strip, markers `stripTouch`, `showList`,
@@ -35,15 +35,15 @@ Measured as: force-stop, Home, wait 6 s, `input swipe x y x y 800` on the strip,
 ### Cause
 1. `updateScrubberVisibility()` computed the strip's visibility before it updated `revealed`, so on the call that revealed
    Home the strip stayed GONE and only appeared on the next unrelated call (any settings, dot or notification update, or the
-   600 ms grace timer). That is the random 0.5 to 2+ s gap after the favourites.
+   600 ms grace timer). That is the random 0.5 to 2+ s gap after the favorites.
 2. The strip also waited for the full entry list (needs the whole launcher-apps read, ICU transliteration etc.).
-3. First touch: first rasterisation of the enlarged strip glyphs and shadows, the bubble, and the first draw of the list
+3. First touch: first rasterization of the enlarged strip glyphs and shadows, the bubble, and the first draw of the list
    layer (plus a full `notifyDataSetChanged` of the list on every open, even when nothing had changed).
 
 ### Fix
 1. Order fixed (reveal computed first).
 2. The strip letters of the last run are cached in `files/strip-letters.txt`; Home builds the strip from them at once and
-   reveals favourites and strip together as soon as the favourites resolve (`quickLoaded`), not when all entries are in.
+   reveals favorites and strip together as soon as the favorites resolve (`quickLoaded`), not when all entries are in.
    The cache is rewritten when the real letters differ. A touch on the strip before the entries arrive is remembered and
    applied as soon as they do (`pendingSelect`). First ever run (no cache): same as before, waits for the entries.
 3. Pre-warm: 0.7 s after Home is revealed and the entries are in, the list layer is drawn once at alpha 0.004 and the strip is
@@ -66,9 +66,9 @@ Measured as: force-stop, Home, wait 6 s, `input swipe x y x y 800` on the strip,
    `SearchStack.order()` turns the top-down section list into adapter order (apps first, best result at the bottom next to the
    field; each other section reversed so it reads top-down with its header above its rows; the web block moves first when
    no app matched, because then it is the Enter target). `SearchController.go()` still uses adapter position 0.
-4. Hint when favourites are saved but all unavailable: "Your favourites are unavailable right now. They come back as soon as
-   their apps do." (string `favourites_unavailable_hint`); "No favourites yet" text only when none are saved.
-5. Legibility over a light wallpaper: favourite and list labels get one extra wide soft halo pass (10 dp radius, 80 % black)
+4. Hint when favorites are saved but all unavailable: "Your favorites are unavailable right now. They come back as soon as
+   their apps do." (string `favorites_unavailable_hint`); "No favorites yet" text only when none are saved.
+5. Legibility over a light wallpaper: favorite and list labels get one extra wide soft halo pass (10 dp radius, 80 % black)
    under the existing two dense shadow passes. Nothing else changed.
 6. Perf markers (`Perf.once`, logcat tag LauncherPerf) stay in the code; they are cheap.
 
@@ -90,6 +90,6 @@ New: Perf.kt, data/FirstSeenStore.kt, search/SearchStack.kt, test R3CoreTest.kt.
   pause the profile; it is not in the commit).
 - r3-core-search-stack.png, r3-core-search-few.png: results above the field, first result (Notes, "Press Go to open") next to it.
 - r3-core-3btn-home/list/search.png: three-button navigation (real bar after `adb root`, `setprop qemu.hw.mainkeys 0`,
-  `stop; start`), no overlaps: last favourite and the list end above the bar, the dot button above it, search field above
+  `stop; start`), no overlaps: last favorite and the list end above the bar, the dot button above it, search field above
   keyboard and bar.
 - r3-core-hint-unavailable.png, r3-core-home.png.

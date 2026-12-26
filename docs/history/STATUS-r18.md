@@ -47,7 +47,7 @@ All criteria in the three parts passed in QA; these are the visual, layout and u
 
 | Item | State | Evidence / notes |
 |---|---|---|
-| P1: falling drops and flakes lighter than the resting ones | fixed | drawn in the symbol's own colors and stroke (faded: its grey filter); `r18/qa-rain-drops-blue-frames.png` |
+| P1: falling drops and flakes lighter than the resting ones | fixed | drawn in the symbol's own colors and stroke (faded: its gray filter); `r18/qa-rain-drops-blue-frames.png` |
 | P1: Home message pill over the lowest favorite row | fixed | centered in the dot button's band; `r18/qa-snack-in-dot-band-ltr-rtl.png`. The dot button's own messages had the same fault and now sit there too: `r18/qa-dot-message-in-band-before-after.png` |
 | P1: force-RTL step 0, weather about 20 px from the time | not reproduced | answer 009 layout: about 55 px at steps 0 and 1 (`r18/qa-rtl-step0-weather.png`) |
 | P1: force-RTL, time and date block stays at the left | fixed | text follows the layout direction; `009/L3-force-rtl-mirrored.png` |

@@ -7,7 +7,7 @@
 - C07.4 contacts first-use request: `SearchController.refresh` (once, `SettingsStore.contactsPermissionAsked`), re-run on grant.
 - C07.5 store row setting, C07.6 density caps (layout, `SettingsSearch.search(q, limit)`, `MessagesSource.search(q, limit)`), C07.7 `AddressDetector.kt` and address row deleted.
 - FAIL 7: see below. Visual: "No apps match" is now a normal `AppRowView` row (blank icon column, title column, 150 px high).
-- Test helper: `:samples` flavours `webA`, `webB` (test browsers handling https and the web-search action; signed with the shared key).
+- Test helper: `:samples` flavors `webA`, `webB` (test browsers handling https and the web-search action; signed with the shared key).
 - Tests: `SearchSourcesTest.kt` (layout, enter target, density caps, store row, web plan, permission rule); removed address and engine tests.
 
 ## FAIL 7 root cause and fix
@@ -54,8 +54,8 @@ No new dependencies or assets.
 - Web search: no search engine or URL of our own; `ACTION_WEB_SEARCH` with `SearchManager.QUERY` (trimmed). Default browser found with the https view probe (browsable, default activities); restricted to it only if it handles the web-search action; Google app target restricted to its package when installed and handling the action, else same as the browser path. Row hidden when no activity handles the action (`<queries>` already lists the action). Row subtitle: target app label ("Web" when unrestricted).
 - Enter with no app results: the hint sits on the first Contact, Setting, Message or Web row in display order and Enter performs that row's tap; computed from the rows on screen at the time of the press (never waits).
 - Permission memory: per permission "asked" flag (prefs `search_permissions`, key `asked/<permission>`); permanent refusal = asked and no rationale. Contacts/messages rows: request, and a denial that returns within 700 ms (`INSTANT_MS`) without rationale opens App info in the same tap. Call button: permanent refusal goes to the dialer without asking. Flags are dropped on grant and once per process end with reason PERMISSION_CHANGE (API 30+). App info is opened with CLEAR_TASK.
-- First-use contacts request: when the query reaches 2 characters, contact search is on, permission missing and `contactsPermissionAsked` false: set the flag, request; on grant the search re-runs with the current text; the permission row is shown meanwhile and afterwards.
+- First-use contacts request: when the query reaches 2 characters, contact search is on, permission missing and `contactsPermissionAsked` false: set the flag, request; on grant the search re-runs with the current text; the permission row is shown meanwhile and afterward.
 - "No apps match" is a regular row with an empty icon column (same 150 px height, title column).
-- Hint on contact, setting and message rows is a second text line "Press Go to open" in the accent colour; contact rows grow by one line when carrying it.
+- Hint on contact, setting and message rows is a second text line "Press Go to open" in the accent color; contact rows grow by one line when carrying it.
 
 DECISIONS.md edit made in place: the line 'Permission "refused permanently": an instant answer without rationale goes to app details; else the next tap does.' replaced by a pointer to the new rule. Entry 16's "optional extra app-store row ... not shown" is unchanged (the store-row setting concerns the row at the end of the apps area for no-match; with matches the row is still not shown, see T58 apps-match shot).

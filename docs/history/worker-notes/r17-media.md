@@ -8,8 +8,8 @@ Choices for DECISIONS (media):
   memory. A session first seen while playing is ranked by the platform's order (most recent first).
 - Pause grace: 10 minutes after a session pauses, play shown. Debug knob: `--el media_grace_ms N` on the DEBUG_WEATHER broadcast.
   Stopped, errored, none or destroyed sessions: gone at once.
-- Place: the slot directly above the first favourite row (answer 007 §1 rule as in the lead's groundwork). Not in the app list or search.
-- Card: 70 dp x size factor (about 1.6 favourite rows of 44 dp), rounded dark card 0xF2262B32, artwork square at the start (no artwork:
+- Place: the slot directly above the first favorite row (answer 007 §1 rule as in the lead's groundwork). Not in the app list or search.
+- Card: 70 dp x size factor (about 1.6 favorite rows of 44 dp), rounded dark card 0xF2262B32, artwork square at the start (no artwork:
   no image slot), title bold one line, artist one line (hidden when absent), previous / play-pause / next as 48 dp targets
   (not scaled up beyond 54 dp so the title keeps room at the largest size). Previous/next only when PlaybackState actions allow.
 - RTL: card content (artwork, text) mirrors; the transport group keeps the usual order previous, play, next left to right, icons unmirrored.

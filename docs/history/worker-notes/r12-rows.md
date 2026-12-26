@@ -1,7 +1,7 @@
 # Round 12, worker r12-rows (branch work/r12-rows)
 
-Emulator 5554 (Android 14, 1080x2400). Scripts (all in tools/): r12_setup.sh (favourites Notifier/Twin Alpha/Twin Beta + 2 samples, feature on),
-r12_cold.sh (cold start + first swipe on the favourite), r12_cold2.sh (first swipe on a panel entry / app-list row), r12_drag.sh (staged drag),
+Emulator 5554 (Android 14, 1080x2400). Scripts (all in tools/): r12_setup.sh (favorites Notifier/Twin Alpha/Twin Beta + 2 samples, feature on),
+r12_cold.sh (cold start + first swipe on the favorite), r12_cold2.sh (first swipe on a panel entry / app-list row), r12_drag.sh (staged drag),
 r12_a11y_stress.sh + r12_ui.py (long-run row-actions stress). Raw logs: docs/worker-notes/r12-rows-logs/. Screenshots: docs/screenshots/r12/rows/.
 Counting note: the cold-start scripts judged success from temporary `RESULT open/dismiss` log lines in the commit/dismiss callbacks (removed again
 before the commit; the shipped build differs from the tested one only by those log lines and by the removed ROWTIME/PANELTIME lines used for item 5)
@@ -34,7 +34,7 @@ clear after a disconnect is delayed 1.2 s unless the listener reconnects first (
 | final, 3-button navigation | right / left 200 ms | 6/6, 6/6 |
 | final, animations off | right / left 200 ms | 6/6, 6/6 |
 | final, panel entry (open the panel with a 900 ms swipe, then a 200 ms left swipe on the entry as first fast swipe) | | 12 of 12 |
-| final, app-list row (Notifier, letter N, 200 ms right / left) | | 46 of 47 right (9/10, 15/15, 22/22; the one miss at wait 8 s was not characterised: no event log was kept), 12 of 12 left |
+| final, app-list row (Notifier, letter N, 200 ms right / left) | | 46 of 47 right (9/10, 15/15, 22/22; the one miss at wait 8 s was not characterized: no event log was kept), 12 of 12 left |
 Not covered: Hebrew as system language cold-swipe counts (layout mirrored; the gesture code is screen-direction based and was exercised in RTL by earlier rounds).
 
 ## 2. Screen-reader actions on app-list rows
@@ -48,7 +48,7 @@ view's own per-item delegate bookkeeping (it installs/clears an item delegate on
 the row set itself); the panel entries had the same symptom in round 8 and the same remedy.
 **Change.** Actions are overrides on the row view (`onInitializeAccessibilityNodeInfo`, `performAccessibilityAction`), computed from the current preview at every
 query; when the action set changes (none / open / open+dismiss) and a service is on, the row calls `notifySubtreeAccessibilityStateChanged`. Applies to
-favourites too. Settings (Use the favorites' swipes, App-list preview style, Hide notification text) were part of the stress (sS, sP, sH) but not the cause by themselves.
+favorites too. Settings (Use the favorites' swipes, App-list preview style, Hide notification text) were part of the stress (sS, sP, sH) but not the cause by themselves.
 Not re-driven on the final build: performing the actions through the probe (the probe stopped answering after the framework restart for 3-button mode); the
 action code paths are unchanged apart from where they are declared. The 20+ minute background run was not done separately (the 32-rep run lasted about 35 minutes in one process).
 
@@ -63,14 +63,14 @@ on screen (unchanged).
 ## 4. Indicator flicker
 **Cause:** the emphasis animation overshoots (OvershootInterpolator, emphasis up to about 1.04); `blend()` produced a channel of 256+, the alpha byte wrapped to a near-zero
 value (disc and symbol vanish), and the ring alpha `(1 - emphasis)` went to 0: ring-only frames. Reproduced on the unfixed build in a staged drag
-(`input motionevent`, tools/r12_drag.sh; item4-indicator-before-ring-only-frame8.png frame 8). **Change:** colours and alphas use emphasis clamped to 0..1,
+(`input motionevent`, tools/r12_drag.sh; item4-indicator-before-ring-only-frame8.png frame 8). **Change:** colors and alphas use emphasis clamped to 0..1,
 blend() clamps channels. **Evidence:** 3 staged drags across the commit point twice each on the final build, frame sheets item4-indicator-after*.png: every frame has the symbol.
 
 ## 5. Relative times
 (a) **Cause:** rows refreshed only on the system minute tick (wall clock :00) showing the text of that moment; the panel computed its text when opened: up to a minute
 apart. **Change:** `RelativeTime.nextChange` (next whole minute of the notification's age, else midnight) and one timer in `HomeActivity` set for the earliest change of
 everything on screen (rows of Home and list, panel entries), re-set after refreshTimes, applyPreviews, panel open; stopped in onStop; the TIME_TICK receiver stays.
-**Evidence:** notification posted 06:24:45, panel opened from the row and kept open, row (favourite x3) and panel logged every change: 7 boundaries (1m..7m), each at post time + N x 60 s +
+**Evidence:** notification posted 06:24:45, panel opened from the row and kept open, row (favorite x3) and panel logged every change: 7 boundaries (1m..7m), each at post time + N x 60 s +
 85-95 ms, row and panel within 2 ms; app-list row (list open) at the 8m boundary within 1 ms (logs/times-row-vs-panel.txt; app-list row screenshot item5-applist-row-7m.png).
 (b) **Hebrew:** `values-iw/strings.xml`: "עכשיו", "‏N דק׳", "‏N י׳" (RLM before the digits). The app has no other translations; everything else falls back as before.
 Hours do not occur (after an hour the clock form is used). **Verified:** app language Hebrew (row "8 דק׳", panel "עכשיו"), system language Hebrew with no app language (row and
@@ -81,5 +81,5 @@ Spoken descriptions of rows do not include the time; the panel entry description
 Re-checked, no change (DECISIONS Round 8 item 5 stays; Round 12 entry added).
 
 ## Other
-Cold start (tools/coldstart.sh, 8 runs each, 7 favourites): firstDraw 200-233 ms before / after, dot_stable 194 / 190: no change (coldstart-before/after in logs/).
+Cold start (tools/coldstart.sh, 8 runs each, 7 favorites): firstDraw 200-233 ms before / after, dot_stable 194 / 190: no change (coldstart-before/after in logs/).
 Emulator left with animations on (1), 3-button navigation (framework restart; the AVD is read-only so it reverts on restart), system language Hebrew as it was found.

@@ -23,7 +23,7 @@ Screenshots: docs/screenshots/r3-search-*.png. Audit log: docs/worker-notes/r3-s
    Settings app uses). Verified: the page scrolls to the end and the row is highlighted (r3-search-autorotate-highlight.png).
    Tried first without effect: keys auto_rotate_entry, smart_auto_rotate, auto_rotate_settings, accelerometer_rotation,
    auto_rotate_switch (adb extras only carry the plain-string form).
-3. Contact pictures are 30 dp like every other row icon (were 40 dp), start padding 28 dp, title margin 12 dp: icon centre 43 dp,
+3. Contact pictures are 30 dp like every other row icon (were 40 dp), start padding 28 dp, title margin 12 dp: icon center 43 dp,
    title at 70 dp (ContactRow in ui/SearchAdapter.kt). Same ContactRow is used in the expanded list and for the work badge
    (getUserBadgedIcon keeps the bitmap size). Screenshot r3-search-contact-icon-size.png.
 4. Return to search after launcher settings. The normal path (state kept in the live Activity) already worked. The missing case is

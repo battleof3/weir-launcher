@@ -10,7 +10,7 @@ V = verified on emulator, U = unit test (GestureRecognizerTest, DotLogicTest), N
 |---|---|---|
 | 1 | V | c01-*: button bottom-right above nav bar; strip band ends above its touch area (bandReserve). Touch on the lowest strip item ("...") opens the list, does not trigger the button; touching the button never moves the strip (button consumes its touch; Home's `inStrip` also treats button bounds as "not Home gesture"). |
 | 2 | V | c02-*: off removes button, strip extends to full length, gestures entry disabled with note. On again restores assignments (c33). Fixed a bug: the toggle did not re-render the settings screen. |
-| 3 | V | c01-c03 (fresh, not set up), c03-many-favourites/-scrolled: 18 favourites, list scrolls, rows stop at the widened side column. |
+| 3 | V | c01-c03 (fresh, not set up), c03-many-favorites/-scrolled: 18 favorites, list scrolls, rows stop at the widened side column. |
 | 4 | V | c04-*: no button in app list; fades out while strip touched, back after list closed on Home. |
 | 5 | V | c05: not-set-up symbol, tap opens picker for tap; after choosing returns to plain Home (not from menu). |
 | 6 | V (animation by code) | c06: icon becomes the app's; tap launches. Launch uses ActivityOptions scale-up from the button; the 250 ms before a screenshot is too slow to catch the animation frame, so that part is verified by code only. |
@@ -44,7 +44,7 @@ V = verified on emulator, U = unit test (GestureRecognizerTest, DotLogicTest), N
 | 34 | V | c34: force-stop, `adb reboot` and `install -r` of a new build all keep assignments (after the resolver fix below). |
 | 35 | V | c35 |
 | 36 | V | c36: work and personal 1Password assigned to different gestures; the work one started in user 10 (dumpsys `u10`). |
-| 37 | V halo / N haptic | c37: halo still shown with `haptic_feedback_enabled=0`. Haptics use `performHapticFeedback(CLOCK_TICK)`, which honours the setting; no haptic output exists on the emulator to observe. |
+| 37 | V halo / N haptic | c37: halo still shown with `haptic_feedback_enabled=0`. Haptics use `performHapticFeedback(CLOCK_TICK)`, which honors the setting; no haptic output exists on the emulator to observe. |
 | 38 | N / partly | TalkBack exists on the image, but its custom-action menu could not be driven reliably over adb. `uiautomator dump` shows the button as `android.widget.Button` with content-desc "Dot button, not set up. ...". Custom actions (id-based, one per assigned non-tap gesture, plus the menu) are code reviewed only (DotButton.onInitializeAccessibilityNodeInfo/performAccessibilityAction). |
 
 ## Fixes made in this session
@@ -53,7 +53,7 @@ V = verified on emulator, U = unit test (GestureRecognizerTest, DotLogicTest), N
 - Picker background made opaque.
 
 ## Design decisions (also for DECISIONS.md)
-- Button 52 dp drawn, 56 dp touch size, 12 dp from the edge/insets; dark disc (#EB262B33) with a 1 dp light ring; the button's own icon colour is white (monochrome symbols, previews). Icon is 28 dp (mono) or 36 dp (colour).
+- Button 52 dp drawn, 56 dp touch size, 12 dp from the edge/insets; dark disc (#EB262B33) with a 1 dp light ring; the button's own icon color is white (monochrome symbols, previews). Icon is 28 dp (mono) or 36 dp (color).
 - Halo: blue ring, soft 2x/80%/520 ms, bright 3x/85%/680 ms, appears at one third of its travel; inner radius 85% of the face radius.
 - Shake: 3 swings 12%, 9%, 4.5% of the diameter, 380 ms, drawing only.
 - Fade 150 ms; icon cross-fade 140 ms; flash 450 ms; hold after release 350 ms. All timing thresholds (150/300/1300 ms, 1.5/1/3 slops, 400 ms suppression) as in the spec; no changes.
@@ -62,7 +62,7 @@ V = verified on emulator, U = unit test (GestureRecognizerTest, DotLogicTest), N
 - Menu has a "Hide the button" row (sets the setting off, shows a note on how to bring it back).
 - Gesture exclusion: the button's whole touch area; the strip's rect ends above the button's share (height of the button) and is limited to 200 dp minus that.
 - Tap on an unassigned button opens the picker for tap and returns to plain Home; from the menu the picker returns to the menu (250 ms, once, within 5 minutes). Settings entry opens the menu after 400 ms.
-- Assignments live in their own SQLite table (DotDb), written off the main thread; 14-day clean-up through `reconcile` as for favourites.
+- Assignments live in their own SQLite table (DotDb), written off the main thread; 14-day clean-up through `reconcile` as for favorites.
 
 ## Questions for the spec team
 1. Spec 05 §7 says the shake and bright halo play when the menu opens, but the menu panel (a sheet like 01 §5) covers the bottom right corner, so the shaking button is hidden behind the dimmed panel. Should the button be drawn above the panel while it is open, or is the halo alone enough?

@@ -8,11 +8,11 @@ notifier, a11yprobe, samples) is signed with the committed debug keystore. Build
 The previous report is `docs/history/STATUS-r16.md`.
 
 ## What the build does
-- **Home:** favourites list, reached by a Home press; legibility veil; with the defaults the favourites sit low (last row at 90 % of the screen height) and grow upward; a set top-area height places them below the top area.
+- **Home:** favorites list, reached by a Home press; legibility veil; with the defaults the favorites sit low (last row at 90 % of the screen height) and grow upward; a set top-area height places them below the top area.
 - **Top area:** nothing, clock and date, clock + date + agenda (next 3 events), or one widget; automatic or set height with a snap point.
-- **Weather (off by default):** Open-Meteo (MET Norway fallback, only with a build-time `projectUrl`) for a named place or the coarse device location; at most one automatic refresh per 30 min while Home is in front; faded after 1 h (grey symbol, light number), hidden after 6 h. **New (006 A):** the weather card has "Refresh": one primary-only request at most every 5 minutes, otherwise no request; a short per-condition animation of the symbol when it answers (clear, clouds, rain, snow, thunder, night, unknown), a quiet pulse while it works, a Home message when it fails. Automatic refreshes don't animate; animations off: the value simply updates.
-- **Media controls (new, 006 B):** while an app plays (and notification access is granted), a slim card above the favourites with artwork, title, artist and previous / play-pause / next (previous and next only when supported); tap elsewhere opens the app; stays 10 min after a pause; the most recently started session wins. Setting "Media controls on Home" (on) in the Notifications group.
-- **Agenda, letter strip, app list, favourites, search, dot button, notifications, settings, look and motion, accessibility:** as in round 16 (see DECISIONS), plus this round's fixes below.
+- **Weather (off by default):** Open-Meteo (MET Norway fallback, only with a build-time `projectUrl`) for a named place or the coarse device location; at most one automatic refresh per 30 min while Home is in front; faded after 1 h (gray symbol, light number), hidden after 6 h. **New (006 A):** the weather card has "Refresh": one primary-only request at most every 5 minutes, otherwise no request; a short per-condition animation of the symbol when it answers (clear, clouds, rain, snow, thunder, night, unknown), a quiet pulse while it works, a Home message when it fails. Automatic refreshes don't animate; animations off: the value simply updates.
+- **Media controls (new, 006 B):** while an app plays (and notification access is granted), a slim card above the favorites with artwork, title, artist and previous / play-pause / next (previous and next only when supported); tap elsewhere opens the app; stays 10 min after a pause; the most recently started session wins. Setting "Media controls on Home" (on) in the Notifications group.
+- **Agenda, letter strip, app list, favorites, search, dot button, notifications, settings, look and motion, accessibility:** as in round 16 (see DECISIONS), plus this round's fixes below.
 - **Tools:** `:samples`, debug `:notifier` (notifications, test calendar, test widgets, **media sessions A/B**), `:a11yprobe`, the weather stand-in, the traffic observer, scripts in `tools/`, unit tests.
 
 ## This round's items
@@ -24,13 +24,13 @@ Emulator: Android 14, 1080x2400, 400 dpi, gesture navigation unless stated. Evid
 |---|---|---|
 | T1 manual refresh: one primary request, no fallback, animation; second within 5 min: no request, animation | pass | stand-in log: 1 `openmeteo`, 0 `metno`; `WeirNet` "manual: within the limit, no request" on the second, animation in both (frames in `wx-anim-groups-sheet.png`, first row) |
 | T2 four or more condition groups | pass | clear, rain, snow, cloudy, thunder from the stand-in (codes 0, 61, 71, 3, 95), each moves differently: `wx-anim-groups-sheet.png` (one row per group, 6 fps frames from 4 s recordings kept in /tmp) |
-| T3 primary blocked: no fallback, sign, value kept, Home usable | pass | stand-in log 1 `openmeteo` only, `wx-T3-primary-failed-snack.png`; a tap on a favourite during it launched the app |
-| T4 animations off: no animation; touch during animation acts at once | pass | animator scales 0 (and force-RTL): 2 changed frames in a 3 s recording (the value update); with animations on a tap 0.3 s after the request launched the favourite |
+| T3 primary blocked: no fallback, sign, value kept, Home usable | pass | stand-in log 1 `openmeteo` only, `wx-T3-primary-failed-snack.png`; a tap on a favorite during it launched the app |
+| T4 animations off: no animation; touch during animation acts at once | pass | animator scales 0 (and force-RTL): 2 changed frames in a 3 s recording (the value update); with animations on a tap 0.3 s after the request launched the favorite |
 | T5 automatic attempts unchanged | pass | refresh 30 s, Home shown every 14 s for 130 s: 5 requests at 30 s spacing (first + one per interval) |
 | T6 element, controls reach the helper, tap opens it | pass (worker run) | `media-playing.png`; `NotifierMedia` log shows prev, pause, next, play; icon swaps; card tap opened the helper |
 | T7 pause keeps it for the recorded time, stop removes it, track change updates | pass (worker run) | grace shortened to 12 s with the debug knob; `media-paused.png` |
 | T8 no prev/next, no artwork/artist | pass (worker run) | `media-minimal.png` |
-| T9 placement, nine favourites, automatic and set height | pass | `media-clock-auto-off.png` / `-on.png` (bottom edge unchanged), `media-height200-on.png` (favourites move down); my run with clock + weather + nine favourites: rows identical before/after |
+| T9 placement, nine favorites, automatic and set height | pass | `media-clock-auto-off.png` / `-on.png` (bottom edge unchanged), `media-height200-on.png` (favorites move down); my run with clock + weather + nine favorites: rows identical before/after |
 | T10 no media preview, setting live, access revoked | pass (worker run) | `media-notif-no-preview.png`, `media-settings-on.png`, `media-settings-noaccess.png` |
 | T11 two sessions: latest started shown | pass (worker run) | `media-two-sessions.png`; after stopping B, A came back |
 | T12 RTL, 3-button, animations off, size steps | pass, 3-button by the worker only | `media-rtl-animoff-weather.png` (force-RTL + animations off, card and weather), `media-rtl.png`, `media-size0.png`, `media-size4.png`, `media-3button-noanim.png`; in my run the 3-button overlay did not appear without a framework restart |
@@ -53,7 +53,7 @@ frame sheet in the repository is made from them.
 |---|---|---|
 | Right swipe from x 100-150 on a row opened the app list | fixed | second edge waits for intent; `qa-second-edge-right-swipe-x100-x150-panel-x40-nothing.png` (x 100 and 150 open the panel); vertical drag and tap at x 40 still open the list (checked) |
 | Agenda sheet ends on a half-cut row (3-button, large sizes) | fixed, gesture navigation checked | `qa-agenda-sheet-whole-rows-step4.png` (step 4: ends on a whole row with a fade); 3-button not driven |
-| Faded weather too much like fresh | fixed | grey symbol, light number, alpha 0.5 (code; not photographed in the faded state) |
+| Faded weather too much like fresh | fixed | gray symbol, light number, alpha 0.5 (code; not photographed in the faded state) |
 | Hint over keyboard / system style | fixed | see 001 38 (it is the launcher's own pill) |
 | Picker narrow column, "Messag/es" | changed, not re-photographed | rows gain about 125 px (estimate from the paddings; second edge 44 dp and 24 dp extra room in the picker) |
 | Picker hint in English in Hebrew | fixed (code) | hint set at every opening; not re-run in Hebrew |
@@ -95,7 +95,7 @@ debug.force_rtl 1` alone did not take effect on this image), then set back.
 | Not built | specs | by choice | swipe-down-to-close on search, extra store row with matches, suggested replies, picture thumbnails, custom dot text |
 
 ## Latest measurements (round 17)
-Emulator `phone`, 5 favourites, top area "Nothing", weather off, nothing playing, notification access granted (media setting
+Emulator `phone`, 5 favorites, top area "Nothing", weather off, nothing playing, notification access granted (media setting
 on by default). Before = 465a291, after = this round; debug APKs, interleaved.
 
 | | before | after |
@@ -103,7 +103,7 @@ on by default). Before = 465a291, after = this round; debug APKs, interleaved.
 | "Displayed" (ms, 20 runs each, 4 blocks of 5 alternating): median (min-max) | 325 (310-343) | 331.5 (323-345) |
 | same, second pair of blocks only | 330 | 328.5 |
 | `tools/r14_cold.sh` 3 cycles x 5: first draw, per-cycle medians | 218 / 232 / 226 | 235 / 235 / 226 |
-| favourites, strip and dot in final look, per-cycle medians | 596 / 577 / 566 | 589 / 563 / 573 |
+| favorites, strip and dot in final look, per-cycle medians | 596 / 577 / 566 | 589 / 563 / 573 |
 
 - **Memory (TOTAL PSS 15 s after Home, 3 samples):** before 194.7 / 116.7 / 116.1 MB, after 178.4 / 116.3 / 119.6 MB (first sample after install is an outlier in both): equal.
 - **APK size:** release 2,903,582 bytes (465a291: 2,869,742; +33.8 KB for task 006, reason in DECISIONS); debug 4,241,613 bytes (incremental build).

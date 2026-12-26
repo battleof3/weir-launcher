@@ -17,7 +17,7 @@ The old file c27-sms-rows.png showed no SMS rows and was removed; c01-c27-c28-c2
 | 1 | E | c01-c27-c28-c29-all-sections.png (contacts, settings, messages, web, each with header) |
 | 2 | E+U | c02-c34-web-last-settings-section.png, SearchSourcesTest.oneCharacterShowsOnlyAppsAndWeb |
 | 3 | E+U | c13-no-number-no-buttons.png (only contacts+web headers), emptySectionsTakeNoSpace |
-| 4 | U | staleResultsDiscarded, contactsDroppedOnNewQueryButPermissionRowKept. App rows are computed synchronously in refresh(); other sources run in cancelled-per-keystroke coroutines with a generation check. Not shot (timing) |
+| 4 | U | staleResultsDiscarded, contactsDroppedOnNewQueryButPermissionRowKept. App rows are computed synchronously in refresh(); other sources run in canceled-per-keystroke coroutines with a generation check. Not shot (timing) |
 | 5 | E | c05-contacts-off.png |
 | 6 | E | c06-contacts-permission-dialog.png (earlier worker); permission row replaced on grant: code path onPermission -> refresh |
 | 7 | E | c07-permission-row-opens-app-details.png |
@@ -69,7 +69,7 @@ Fix made: removed tracked tools/settings-index/__pycache__ and ignored it.
   (commit a4b92abd2a4741d586468b5b487eeb3f17653028), strings from frameworks/base at the same tag; output
   checked in at app/src/main/assets/settings_index/settings_index.json (76 screens, 739 items). Rebuild
   steps are in tools/settings-index/README.md.
-- 07 §3.2 licence: Apache-2.0 LICENSE and the repository NOTICE sit next to the data in the source tree
+- 07 §3.2 license: Apache-2.0 LICENSE and the repository NOTICE sit next to the data in the source tree
   (app/src/main/assets/settings_index/) and are packaged in the APK at assets/settings_index/ (checked with unzip -l).
 - 07 §3.2 sub-screens: BFS up the link graph at most 3 levels, highlight key = link key (shown working in c18).
 - 07 §3.6: an entry matching only through its summary (tier E) is shown; e.g. "test" finds "6 GHz" (summary "Fastest speeds").
@@ -88,7 +88,7 @@ Fix made: removed tracked tools/settings-index/__pycache__ and ignored it.
 "Device settings search index: generated from the Android Open Source Project Settings app
 (https://android.googlesource.com/platform/packages/apps/Settings, tag android-14.0.0_r75) and strings from
 platform/frameworks/base (same tag). Copyright The Android Open Source Project, licensed under the Apache License 2.0.
-The licence text and NOTICE ship in app/src/main/assets/settings_index/ and inside the app package."
+The license text and NOTICE ship in app/src/main/assets/settings_index/ and inside the app package."
 
 ## Known gaps
 

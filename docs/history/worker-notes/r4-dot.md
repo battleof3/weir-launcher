@@ -6,7 +6,7 @@
   assigned activity through LauncherApps; `DotController.execute` uses it when the list has not loaded; the button is shown
   only when assignments are read and the tap face is known (never the not-set-up symbol while assigned).
   Verification: force-stop (and `kill -9` for 9 runs) + Home, then tap / swipe up (Calendar) / swipe left (work Clock) at
-  0.5..2.5 s after Home, with and without 10 favourites; about 100 runs in total. Temporary logging showed the button shown at
+  0.5..2.5 s after Home, with and without 10 favorites; about 100 runs in total. Temporary logging showed the button shown at
   +470..600 ms after process start with the right face (screenshot at 0.5 s: assigned icon). Every touch that reached the
   launcher window (first DOWN at +840..+2900 ms after process start, about 60 of them) ran its action. Runs with no touch
   logged were injected before the launcher window existed (harness timing, not the app). Not done: a full reboot.

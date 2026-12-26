@@ -77,7 +77,7 @@ Re-check on the merged build (master 089fb6b plus the fixes on this branch), And
 ### Found and fixed in the re-check
 - **Old icons after a pack update (T11, T14, E3):** when the launcher had already drawn from a pack, an update kept showing the old version's icons, also after a cold start (0 of 5 updates right; 5 of 5 with the fix). The platform's kept package object went on reading the old APK, and the pictures were saved under the new version. Pack resources are now opened from the installed APK. Android 8 to 11 take another code path for this, which was not run on a device.
 - **Half-written icon files:** pictures were written in place, so a reader (or the next start, after the process ended while writing) could get a cut-off picture, and it stayed. Shown by cutting files on the device; with the fix they are made again. One favorite without its icon was seen before the fix; 0 of 72 theme switches after it. That this was the cause is likely, not proven.
-- **Icons of the previous theme after a switch,** seen once (Daylight with Glass's white icons, 1.5 s after the switch). Not reproduced. Two possible causes found by reading are closed. Afterwards 0 of 24 quick switches there and back, 0 of 10 repeats of the same steps. Not proven that one of them was the cause.
+- **Icons of the previous theme after a switch,** seen once (Daylight with Glass's white icons, 1.5 s after the switch). Not reproduced. Two possible causes found by reading are closed. Afterward 0 of 24 quick switches there and back, 0 of 10 repeats of the same steps. Not proven that one of them was the cause.
 - **Icons screen:** cards had no edge in Paper; a download started from the note ran below the visible part of the screen.
 
 ### Not proven

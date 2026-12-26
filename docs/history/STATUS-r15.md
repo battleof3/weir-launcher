@@ -7,16 +7,16 @@ the full check (use the installed `gradle`; the wrapper cannot fetch Gradle in t
 notifier, a11yprobe, samples) is signed with the committed debug keystore. Building: `docs/BUILDING.md`.
 
 ## What the build does
-- **Home:** favourites list (rows with icon and label), reached by a Home press; wallpaper legibility veil; status-bar icons stay white. With the defaults (top content "Nothing", height automatic) the favourites sit low: the last row's bottom edge at 90 % of the screen height (or just above the dot button's band), growing upward, with room above for heads-up notifications. A set height places them directly below the top area.
+- **Home:** favorites list (rows with icon and label), reached by a Home press; wallpaper legibility veil; status-bar icons stay white. With the defaults (top content "Nothing", height automatic) the favorites sit low: the last row's bottom edge at 90 % of the screen height (or just above the dot button's band), growing upward, with room above for heads-up notifications. A set height places them directly below the top area.
 - **Top area:** nothing, clock and date, clock + date + agenda (next 3 events), or one widget. The clock has padding on all sides that grows with the size step. Weather (optional) sits beside the time, or after the date or on its own line when the time would otherwise shrink. Automatic or set height (slider in 1 dp steps, snap to the content's full height within +-10 dp); at a smaller set height agenda rows drop out first, then the clock shrinks; changes animate when Home is back.
 - **Weather (off by default):** temperature and condition symbol from Open-Meteo (MET Norway as fallback) for a named place or the coarse device location (rounded to 0.1°). At most one refresh per 30 min, only with Home in front and the screen on. Data is faded after 1 h and hidden after 6 h; the unit is automatic, °C or °F. A tap opens a card with the source and update time. These are the only network requests the app makes, and none while weather is off.
 - **Agenda:** built-in agenda sheet (dot-button action "Open agenda", or a tap on the top area's events) over Home or the app list, grouped by day, from the calendar provider kept ready in memory; range and calendars-shown settings; tap opens the event in the calendar app.
 - **Letter strip:** drawn from saved letters on the edge chosen (right by default), optionally on both edges; scrubbing magnifies letters with a round indicator and haptic ticks; releasing opens the app list at that section; only the selected section is shown while scrubbing (setting). Fresh install: no strip until the apps are known, then a 220 ms fade-in.
-- **App list:** alphabetical (or most-used first) with ICU transliteration and accent folding, `#` section, 24 dp gaps between sections, extra section (launcher settings + up to 10 newly installed apps), work-profile apps with badges and dimming when paused, options sheet (favourite, app info, uninstall), pull-down returns to Home.
-- **Favourites:** add/remove from the list, search and sheet; reorder overlay; 14-day memory for unavailable apps; soft limit hint at 10.
+- **App list:** alphabetical (or most-used first) with ICU transliteration and accent folding, `#` section, 24 dp gaps between sections, extra section (launcher settings + up to 10 newly installed apps), work-profile apps with badges and dimming when paused, options sheet (favorite, app info, uninstall), pull-down returns to Home.
+- **Favorites:** add/remove from the list, search and sheet; reorder overlay; 14-day memory for unavailable apps; soft limit hint at 10.
 - **Search:** opened by swipe down (or shade mode + swipe up), typing on a hardware keyboard or the search key; sections top to bottom: apps (typo-tolerant tiers), contacts (with call button), device settings (index from AOSP Settings android-14.0.0_r75), messages (optional, SMS can be compiled out), web (default browser or Google app), app-store row when no app matches.
 - **Dot button:** corner button (52 dp) with tap, long-press, swipe and hold-for-menu gestures, each assignable to an app, shortcut or built-in action (app list, search, agenda, settings, camera, shade, quick settings, lock, flashlight, work-profile pause/resume); picker with letter strip and shortcuts; icon chooser; hide from the menu.
-- **Notifications (optional, off by default):** previews on favourites and app-list rows, swipe right opens a panel, swipe left dismisses, group preview setting, actions and inline reply, snooze and channel settings on long press, keyguard-aware, listener health row; screen-reader actions on rows.
+- **Notifications (optional, off by default):** previews on favorites and app-list rows, swipe right opens a panel, swipe left dismisses, group preview setting, actions and inline reply, snooze and channel settings on long press, keyguard-aware, listener health row; screen-reader actions on rows.
 - **Settings:** single scrollable screen (Home and app list, Weather and agenda, Dot button, Notifications, Search), dark fixed style; size steps 0.90 to 1.50 (default 1.15).
 - **Look and motion:** shared motion values (140/200/220/150 ms) scaled by the system animation scale (off = instant); Views follow the layout direction except the strip, the dot button and swipe directions; English (US/GB) and complete Hebrew strings.
 - **Accessibility:** modal panels hide what lies below them from screen readers; actions on rows and panel entries; spoken labels on the dot menu.
@@ -39,7 +39,7 @@ Evidence: `docs/screenshots/005/lead/`, `005/weather/`, `005/agenda/`. Emulator:
 | 005 T6 device location | pass (mock provider) | request `latitude=52.5&longitude=13.4`; no background location permission; real location sources not verifiable here |
 | 005 T7 refresh limit | pass | 60 s interval: 4 attempts in ~5 min of repeated Home; screen off 240 s: 0; 30 min floor unit-tested |
 | 005 T8 units, RTL | pass | `weather/t8-*.png`: en-US °F, de-DE °C, override without restart, de-DE with the Fahrenheit regional preference, Hebrew "-3°" |
-| 005 T9 weather off | pass | `files/weather.json` deleted; no packets afterwards |
+| 005 T9 weather off | pass | `files/weather.json` deleted; no packets afterward |
 | 005 T10 agenda action, permission once | pass | `agenda/t10-*.png`; no other activity resumed |
 | 005 T11 sheet never empty from cold start | pass (sampled) | `agenda/t11-sheet-over-app-list.png`; a screencap series at ~2 fps from a cold start (kept out of the tree as a frame dump) showed only plain Home or the sheet with its events, never an empty sheet; screenrecord disturbed the gesture on this emulator; the code fills the sheet before showing it |
 | 005 T12 open event, live changes | pass | `agenda/t12-*.png` (test helper as calendar app) |
@@ -68,7 +68,7 @@ Evidence: `docs/screenshots/005/lead/`, `005/weather/`, `005/agenda/`. Emulator:
 | Heads-up room on other system UIs and font scales | 007 §1 (U2) | unverified | emulator image only; QUESTIONS 9 |
 | Expand chevron as its own accessibility node | QA r10 usability 3 | open by choice | QUESTIONS 10 |
 | Cut name "Pull down" in the picker | QA r9 | not proven fixed | did not reproduce; guard added |
-| Grey icons after pausing the work profile | QA r9 | not proven fixed | did not reproduce; guard added |
+| Gray icons after pausing the work profile | QA r9 | not proven fixed | did not reproduce; guard added |
 | Widget empty once in 12 runs | 004 T14 | not proven gone | not seen in 25 later runs; 3-button widget flow not run |
 | Gesture-exclusion rectangles | 02, 05 | not verifiable | cannot be dumped on this image |
 | 3-button navigation for notification panel parts, dot menu corner | 06, 05 | partly | image needs `qemu.hw.mainkeys=0` + framework restart for a bar; earlier rounds were code-read only |
@@ -82,7 +82,7 @@ Evidence: `docs/screenshots/005/lead/`, `005/weather/`, `005/agenda/`. Emulator:
 | Not built: swipe-down-to-close on search, extra store row with matches, suggested replies, picture thumbnails, custom dot text | specs | by choice | see DECISIONS |
 
 ## Latest measurements (round 15)
-Emulator `phone` (read-only instance), 7 favourites, weather and agenda off (defaults). Before = 718b5b4 (round 14 final),
+Emulator `phone` (read-only instance), 7 favorites, weather and agenda off (defaults). Before = 718b5b4 (round 14 final),
 after = this round. `tools/r14_cold.sh`, interleaved, ms after the Home press, pooled medians.
 
 Final round (after = the final code with the debug knobs read off the main thread), 3 cycles x 5 runs per build:
@@ -92,13 +92,13 @@ Final round (after = the final code with the debug knobs read off the main threa
 | firstDraw | 430 | 428 |
 | favsReveal | 596 | 594 |
 | stripDrawn | 618 | 609 |
-| favourites in final look (per cycle) | 775 / 759 / 811 | 734 / 799 / 779 |
+| favorites in final look (per cycle) | 775 / 759 / 811 | 734 / 799 / 779 |
 | entriesLoaded (full app list, off screen) | 668 (slow mode in 7 of 15 runs) | 630 (slow mode in 5 of 15) |
 
 The full app list arrives either at ~0.63 s or at ~1.33 s in both builds (a race with the transliterator's warm-up thread on
 this emulator). An earlier measurement of the round's build (25 runs per build) showed the slow mode in 15 of 25 runs against 8
 of 25; that build read the debug knobs' prefs file on the main thread at start, which was then moved to a spare thread. Visible
-start-up (first draw, favourites, strip) was equal in every batch.
+start-up (first draw, favorites, strip) was equal in every batch.
 
 - **Memory (TOTAL PSS 15 s after Home, 3 interleaved samples each):** before 181.9 / 193.1 / 198.2 MB, after 181.0 / 198.4 / 185.5 MB; median 193.1 → 185.5 MB, within the run-to-run spread.
 - **APK size:** debug 3,691,970 → 3,861,451 bytes (+169 KB: weather and agenda code, Hebrew strings, symbols; clean builds of both); release 2,863,934 bytes (no earlier release figure recorded). Debug builds made incrementally carry unused space in the zip (up to +0.5 MB); compare clean builds only.

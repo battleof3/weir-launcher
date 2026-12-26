@@ -24,7 +24,7 @@ Screenshots: docs/screenshots/r3-notif-*.png. All checks on emulator-5556, 3-but
   the feature is on (the unlock animation can end without any broadcast reaching a stopped activity). `addKeyguardLockedStateListener`
   was tried and rejected: it needs a signature permission (SecurityException).
 - **Return to Home (06 §9.6).** Preview height changes animate only after Home has been resumed for 400 ms (`previewAnimOk`); while stopped
-  or just resumed, text and row height change in the same frame. Padding animation of the favourites follows the same flag.
+  or just resumed, text and row height change in the same frame. Padding animation of the favorites follows the same flag.
 - **Dot menu row description (05 §6, §11).** "<gesture>, <assignment>"; "Not set" only when unassigned. The default text is now set
   before the resolver is asked (the resolver can answer synchronously from cache and its answer was overwritten: that was the regression).
 - **Picker (05 §11).** The shortcuts control says "Hide shortcuts" when open, "Show shortcuts" when closed, has a state description
@@ -36,15 +36,15 @@ Screenshots: docs/screenshots/r3-notif-*.png. All checks on emulator-5556, 3-but
 4. NotificationAccess.kt, SettingsActivity.kt (result launcher for the detail screen).
 5. NotificationPanel.show: used `resources.displayMetrics.heightPixels` (excludes the navigation bar) as parent height when the panel had never
    been laid out (first open after start), which put the card 120 px too low with 3-button navigation; now uses the parent's real height.
-6. SettingsActivity: every row uses a plain grey `RippleDrawable` (no `list_selector_background`, no focus highlight).
+6. SettingsActivity: every row uses a plain gray `RippleDrawable` (no `list_selector_background`, no focus highlight).
 7. Adapters.kt (`animatePreviews` callback), HomeActivity (`previewAnimOk`).
 8. DotMenuPanel.kt (+ DotRowDescriptionTest). 9. DotPicker.kt, strings.xml.
 
 ## Verification
 
 - 1: PIN set, sleep, wake, unlock: lock screen without launcher, then Home with previews at once (r3-notif-keyguard-locked-pin-unlocked-sequence.png).
-- 5: force-stop, Home, expand control of the last favourite: first panel above its row (r3-notif-3button-first-panel-home-above-row.png), same in the app list (…-list-above-row.png).
-- 6: long press frame of the toggle row: grey highlight (r3-notif-settings-toggle-grey-press.png).
+- 5: force-stop, Home, expand control of the last favorite: first panel above its row (r3-notif-3button-first-panel-home-above-row.png), same in the app list (…-list-above-row.png).
+- 6: long press frame of the toggle row: gray highlight (r3-notif-settings-toggle-gray-press.png).
 - 7: 12 consecutive screencaps after Home press: first Home frame already full height with preview (r3-notif-return-to-home-first-frames.png).
 - 8: uiautomator dump content-desc: seven assigned ("Swipe up, Open Calendar", ...) and seven unassigned ("Tap, Not set", ...); r3-notif-dot-menu-assigned.png.
 - 9: dump shows "Hide shortcuts" on the open row, "Show shortcuts" on the others (r3-notif-dot-picker-hide-shortcuts-expanded.png).
@@ -53,7 +53,7 @@ Screenshots: docs/screenshots/r3-notif-*.png. All checks on emulator-5556, 3-but
 ## Not verified / caveats
 
 - After a `pm disable` / `pm enable` cycle of the listener component the emulator's system stopped delivering user-0 notifications to the
-  listener (active list held only system ones) until the launcher was uninstalled and installed again. Platform behaviour in that artificial
+  listener (active list held only system ones) until the launcher was uninstalled and installed again. Platform behavior in that artificial
   state; unrelated to the launcher's code. Note for QA: do not reuse an emulator after the disable test without reinstalling.
 - The keyguard bug was not reproduced before the fix (no baseline run); the fix was verified after.
 - Work-profile PIN case not run.

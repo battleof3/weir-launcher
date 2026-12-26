@@ -21,10 +21,10 @@ Numbered; answered questions are kept and marked. Questions 1–5 and 6–10 wer
 3. **Status: answered (answer 001).** Best tier applies (word start). "map" in "Google Maps" fits both tier 3 (word start) and tier 4 (substring). Current choice:
    the best tier applies (3), as spec 04 §3 says.
 4. **Status: answered (answer 001).** Drop at once if the package is definitely not installed in that profile; keep 14 days only when present-but-unavailable. Implemented. Spec 01 §6: if an app is uninstalled while the launcher is not running, the launcher cannot
-   tell that from "temporarily unavailable". Current choice: its favourite slot is kept for 14 days like any
+   tell that from "temporarily unavailable". Current choice: its favorite slot is kept for 14 days like any
    unavailable app (it is not shown). Should uninstalls detected at start be dropped at once?
-5. **Status: answered (answer 001).** Swipe up accepted, provided it does not fight favourites scrolling (already the case: only when the favourites list is at its end). Spec 04 §1 asks for a way to open search when the swipe-down setting is "notification shade".
-   Chosen: swipe up on Home (see DECISIONS). Is that acceptable next to the favourites list's own scrolling?
+5. **Status: answered (answer 001).** Swipe up accepted, provided it does not fight favorites scrolling (already the case: only when the favorites list is at its end). Spec 04 §1 asks for a way to open search when the swipe-down setting is "notification shade".
+   Chosen: swipe up on Home (see DECISIONS). Is that acceptable next to the favorites list's own scrolling?
 
 ## Task 002
 
@@ -35,7 +35,7 @@ Numbered; answered questions are kept and marked. Questions 1–5 and 6–10 wer
    match" is shown. Intended?
 9. **Status: answered (answer 002: not needed this milestone; listed as optional in STATUS).** **06:** the optional panel thumbnails and last-messages list are not built; wanted for this milestone?
 10. **Status: answered (answer 002: yes, re-check access at the moment of the tap; if granted, switch on, show previews, no dialog).** **06 §1:** after granting access, tapping "Turn on" on the Home hint once showed the explanation dialog although access was
-    granted (not reproduced). Is re-checking access at tap time the right behaviour?
+    granted (not reproduced). Is re-checking access at tap time the right behavior?
 
 Questions 6–10 were answered in `handoff/answers/002-questions-6-10.md` (marked above). The same answer file confirms that the Cyrillic index letter (QA r2 part 1) stands as covered by answer 001 item 1.
 
@@ -60,7 +60,7 @@ C07.2 rules out. (The far-distance rule of A05.8 is withdrawn by task 004 A3; ho
 None open. Choices left to us are in DECISIONS "Round 7".
 
 ## Round 8
-No blocking questions. For the owner/spec team, FYI: (1) a heads-up notification covers the first favourite when the top area is "Nothing"; it is system UI and T12 forbids a top gap, so it is documented, not changed (DECISIONS "Round 8 (home)"). (2) The "newly installed" rule now treats a package that appears in a profile's list after being absent as new again (01 §6 "became available"), identically for both profiles; say if the older "never from availability" rule was intended.
+No blocking questions. For the owner/spec team, FYI: (1) a heads-up notification covers the first favorite when the top area is "Nothing"; it is system UI and T12 forbids a top gap, so it is documented, not changed (DECISIONS "Round 8 (home)"). (2) The "newly installed" rule now treats a package that appears in a profile's list after being absent as new again (01 §6 "became available"), identically for both profiles; say if the older "never from availability" rule was intended.
 
 ## Round 11
 No blocking questions. FYI: the provisional strip on a fresh install shows letters that may have no apps for 1-3 s (02 says the strip lists letters with apps); (Superseded in round 13: the provisional strip is now touchable from the moment it is drawn; see DECISIONS "Round 13 (list)".)
@@ -77,12 +77,12 @@ No blocking questions. For the owner/spec team, FYI:
 1. *(Obsolete since round 14: there is no provisional strip any more, answer 007 §3.)* A touch on the provisional strip (fresh install, list not yet loaded) on a letter without apps goes to the next section that has apps (02 §1 says letters without apps are not shown; the provisional strip lists every letter until the entries are known). Say if you would rather keep the strip undrawn until the letters are known.
 2. 05 criterion 24: at normal speed the options menu covers the bright halo after 100-150 ms (answer 002 item 6 allows it); the halo gradient was made to reach further so the two sizes are visible in the frames before that.
 3. Hebrew-script labels are transliterated for sorting (spec 01), so the Camera app with a Hebrew label is listed under M; unchanged.
-4. Two items could not be proven fixed here because they did not reproduce: the one-off cut name "Pull down" in the picker, and the one-off grey icons after pausing the work profile (guards added, see STATUS).
+4. Two items could not be proven fixed here because they did not reproduce: the one-off cut name "Pull down" in the picker, and the one-off gray icons after pausing the work profile (guards added, see STATUS).
 
 ## Round 14
 No blocking questions. For the owner/spec team, FYI (choices in DECISIONS "Round 14"):
-1. Unticking "Automatic" in the top-area height dialog keeps the height the content had by itself and switches to the placement directly below the top area (answer 007 §1 "Leaving automatic"). With "Nothing" that height is 0, so the favourites move up to just below the status bar at that moment. Say if the control should start from something else (for example the current distance of the favourites from the top).
-2. The heads-up room is derived from the system UI's own two dimensions plus an 8 dp margin; it is verified on the emulator image only. On a device whose system UI draws a taller card (bigger system font, other vendor skin) the card may reach the first favourite's row; the font-scale allowance is an estimate and was not checked at other font scales here.
+1. Unticking "Automatic" in the top-area height dialog keeps the height the content had by itself and switches to the placement directly below the top area (answer 007 §1 "Leaving automatic"). With "Nothing" that height is 0, so the favorites move up to just below the status bar at that moment. Say if the control should start from something else (for example the current distance of the favorites from the top).
+2. The heads-up room is derived from the system UI's own two dimensions plus an 8 dp margin; it is verified on the emulator image only. On a device whose system UI draws a taller card (bigger system font, other vendor skin) the card may reach the first favorite's row; the font-scale allowance is an estimate and was not checked at other font scales here.
 3. The expand chevron of an app-list row is still not its own node for a screen reader (QA r10 part 3, usability 3); its function is the row's "Open notifications" action. Tell us if a separate node is wanted.
 4. Snap range of the height slider: 10 dp each side of the clock's height (the slider moves in 1 dp steps).
 

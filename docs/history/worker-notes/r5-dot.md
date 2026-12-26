@@ -4,7 +4,7 @@ Branch work/r5-dot. Emulator 5554 (Android 14, 1080x2400 @400 dpi, flash unit pr
 `pm create-user --profileOf 0 --managed work`, 3-button navigation via overlay + `qemu.hw.mainkeys 0` + framework restart as root).
 
 ## What was built
-* **FAIL 16 (quick tap right after a start is an early long press).** Root cause: the recogniser compared `uptimeMillis()` at
+* **FAIL 16 (quick tap right after a start is an early long press).** Root cause: the recognizer compared `uptimeMillis()` at
   the moment the main thread *processed* DOWN and UP. A stall between the two (start-up work: class loading, first layout,
   icon decode; measured UP processing lag up to 400 ms, DOWN lag up to 460 ms) made a 60 ms tap look 150+ ms long.
   Fix (`dot/DotGestures.kt`, `DotButton.kt`): `onDown/onMove/onUp` take the MotionEvent's `eventTime`; every "how long was it held"
@@ -23,7 +23,7 @@ Branch work/r5-dot. Emulator 5554 (Android 14, 1080x2400 @400 dpi, flash unit pr
   ScrollView (max 62% of the screen height) so small screens can still reach them.
 * **A05.1** picker note (`DotPicker.Item.Tip`), shown when the picker opens from the unassigned-tap path (also the screen-reader
   click), never from the menu.
-* **A05.2** `HomeActivity.dotLeft` = `dotWithStrip && stripLeft`; `dotWithStripEdge`; `sideReserve(left)` keeps favourites and list
+* **A05.2** `HomeActivity.dotLeft` = `dotWithStrip && stripLeft`; `dotWithStripEdge`; `sideReserve(left)` keeps favorites and list
   columns clear of strip and button; strip band reserve and exclusion sharing only on the same edge.
 * **A05.3** button on Home and the app list (not search/reorder) via `refreshDot`; fades while the strip is touched; menu/picker
   return goes back to the view the menu was opened from (`DotView`); on the opposite edge the list gets bottom padding
@@ -35,7 +35,7 @@ Branch work/r5-dot. Emulator 5554 (Android 14, 1080x2400 @400 dpi, flash unit pr
   unit, lock on API 28+, work action only with a managed profile and API 29+. Lock assignment shows the explanation dialog
   (what it is for, restricted-settings note, buttons "Open Accessibility", "App info", "Not now"). Missing access at gesture
   time: message with "Open settings" (`DotSnack`).
-* **A05.7/A05.8** recogniser: plain long press plays tick+shake+bright halo; far distance 5 slops; see DECISIONS.
+* **A05.7/A05.8** recognizer: plain long press plays tick+shake+bright halo; far distance 5 slops; see DECISIONS.
 * Built-in actions that open the current view run from it: see DECISIONS.
 
 ## Verification (emulator-5554 unless noted; screenshots in docs/screenshots/003 and docs/screenshots/r5)
@@ -87,10 +87,10 @@ No dependency. 14 original vector drawables (`ic_sym_*` x10, `ic_dot_flashlight`
 3. **Hold-for-menu beyond the far distance:** the menu does not open if the finger is beyond the far distance at the 1300 ms threshold
    (and the touch stays a slide); within it, the menu opens as before. Reason: sliding away is the cancel gesture, so it must never end in a menu.
 4. **Plain long press (A05.7):** tick, shake and bright halo at the platform long-press timeout, then the menu.
-5. **Button side (A05.2):** `dotLeft = dotWithStrip && stripLeft`. Favourites keep a side column clear of the button on the button's edge
+5. **Button side (A05.2):** `dotLeft = dotWithStrip && stripLeft`. Favorites keep a side column clear of the button on the button's edge
    (68 dp = 12 dp margin + 56 dp touch) and of the strip on the strip's edge (40 dp), both over the full height. Strip band shortening and the
    shared exclusion allowance apply only when both are on the same edge.
-6. **App list (A05.3):** same corner and fade as Home. Same edge: list side column widened like favourites. Opposite edge: the list keeps its width
+6. **App list (A05.3):** same corner and fade as Home. Same edge: list side column widened like favorites. Opposite edge: the list keeps its width
    and gets bottom padding of button column + 4 dp (list not clipped to the padding) so the last row can be scrolled clear of the button.
    Menu/picker return reopens the menu in the view it was opened from (Home or app list) only if that view is showing.
    Built-in actions run from the current view: open app list while in the list scrolls it to the top; open search closes the list and opens search;
@@ -98,7 +98,7 @@ No dependency. 14 original vector drawables (`ic_sym_*` x10, `ic_dot_flashlight`
 7. **Menu layout (QA r5 visual):** extra rows after the gesture rows in the order change icon, open settings, hide the button; the band of the
    button (margin + touch + 8 dp above the inset) is free of rows. Hide closes the menu and shows a message (6 s with an action, 3.5 s without).
 8. **Icon chooser (A05.4):** "Follow the tap action" (default) plus 10 symbols: dot, ring, plus, star, heart, bolt, diamond, moon, sun, drop
-   (vector drawables, white strokes/fills tinted by the button's icon colour). Stored in `dot.db` table `meta` (key `icon`), survives restarts and updates
+   (vector drawables, white strokes/fills tinted by the button's icon color). Stored in `dot.db` table `meta` (key `icon`), survives restarts and updates
    (db v1 to v2). After choosing or Back the menu returns after 250 ms like after the picker. Label stays the tap action's.
 9. **Flashlight (A05.5):** camera with a flash unit (back facing preferred); `CameraManager.TorchCallback` on the main handler, started when the
    action is assigned or Home sees it assigned; a gesture sets the opposite of the reported state; unavailable torch: message "The flashlight isn't

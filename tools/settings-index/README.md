@@ -19,4 +19,4 @@ python3 -I tools/settings-index/generate.py /tmp/aosp-settings app/src/main/asse
 
 Set `GEN_VERBOSE=1` to list the unreachable (dropped) screens. `LICENSE` and `NOTICE` in the output
 directory are the Apache-2.0 text and the NOTICE file of the Settings repository (it has no separate LICENSE
-file; its NOTICE contains the licence text). They are not overwritten by the generator.
+file; its NOTICE contains the license text). They are not overwritten by the generator.

@@ -49,9 +49,9 @@ Default's value is the look the field replaced (build 6dfef8b); both test-theme 
 
 | Field | Used by |
 |---|---|
-| `Palette.homeShadowLabel`, `homeShadowClock` | shadow under favourite labels / under clock, date, weather, agenda lines |
+| `Palette.homeShadowLabel`, `homeShadowClock` | shadow under favorite labels / under clock, date, weather, agenda lines |
 | `homeAccent` | accent over the wallpaper and dark scrims: row sublines, section markers, strip highlight and bubble, search headers and hints, reorder flash |
-| `homePreviewTitle`, `homePreview`, `homePlaceholder` | notification preview lines under a favourite; icon placeholder disc |
+| `homePreviewTitle`, `homePreview`, `homePlaceholder` | notification preview lines under a favorite; icon placeholder disc |
 | `indicatorFill`, `indicatorRing`, `indicatorStroke` | the swipe indicator on rows |
 | `stripTextActive`, `bubbleText`, `bubbleShadow` | the letter under the finger, the bubble's letter and shadow |
 | `scrimAgenda`, `scrimNotifications` | dim behind the agenda sheet / behind the panel's card |

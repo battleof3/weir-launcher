@@ -8,11 +8,11 @@
   diff-animated when it is filled for the first time.
 - Faster entry loading: `LabelNormalizer` no longer uses Regex for white-space (hand-written `squeeze`), ICU "Any-Latin" is created on
   a spare thread at start (`LauncherApp`). Profile (logcat `LauncherPerf ... span`, ~1,300 rows, work profile, loaded host):
-  toEntries 1.3 s of which normalise 0.95 s, label lookup 0.1-0.2 s, query 0.07-0.2 s per profile, reconcile 5 ms. After: normalise
+  toEntries 1.3 s of which normalize 0.95 s, label lookup 0.1-0.2 s, query 0.07-0.2 s per profile, reconcile 5 ms. After: normalize
   0.4-0.5 s, whole load 0.9-1.3 s. Perf.span markers stay in (cheap, once per process).
 - Not done, by decision: on-disk cache of the entry list (icons and `LauncherActivityInfo` need the live platform data; stale
   entries would be wrong after package changes). Item 3 (wallpaper-only time) and item 4 (placeholder icons): not changed;
-  Home reveal is bound by process start + favourites query (quickLoaded ~0.6 s), already one step with cached icons; prefetch of all
+  Home reveal is bound by process start + favorites query (quickLoaded ~0.6 s), already one step with cached icons; prefetch of all
   icons already starts when the entries arrive (`IconLoader.prefetch`).
 - Item 5: "Weir" appears only in `strings.xml` app_name (manifest labels use @string/app_name) and the README heading. No other
   occurrence in code, file names, tests, tools or docs. The launcher label in system settings was not looked at (resolve-activity ok).
@@ -45,5 +45,5 @@ entriesLoaded (work profile, 10 runs each, builds alternated, load ~16-18): befo
 ## DECISIONS (new)
 - A strip touch before the entries are loaded opens the list layer immediately (empty) and scrolls to the touched section
   (matched by letter, not index; letter gone: list end) when the entries arrive; a quick tap leaves the list open there.
-- Entry list is not cached on disk (stale data and live activity infos needed); load time reduced by cheaper normalisation.
+- Entry list is not cached on disk (stale data and live activity infos needed); load time reduced by cheaper normalization.
 ## Questions: none. New dependency/asset: none.
