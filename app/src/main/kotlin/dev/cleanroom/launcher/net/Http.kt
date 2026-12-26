@@ -82,13 +82,14 @@ object Identity {
 
 /**
  * Task 005 B3 "When weather is off, the launcher makes no network requests". The weather code sets [weatherOn] from the
- * setting and opens [placeSearchOpen] only while the user types in the place search.
+ * setting. The one search before that is part of turning weather on: the switch asks for a place first, and [turningOn] is set
+ * while that question is on screen (QA r28 p2 F1: the place's own row searched with weather off).
  */
 object NetGate {
     @Volatile var weatherOn = false
-    @Volatile var placeSearchOpen = false
+    @Volatile var turningOn = false
     fun allows(p: Http.Purpose) = !DebugAids.netOff && when (p) {
         Http.Purpose.FORECAST -> weatherOn
-        Http.Purpose.PLACE_SEARCH -> placeSearchOpen || weatherOn
+        Http.Purpose.PLACE_SEARCH -> weatherOn || turningOn
     }
 }

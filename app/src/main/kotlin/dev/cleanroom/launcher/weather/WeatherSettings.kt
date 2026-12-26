@@ -8,9 +8,6 @@ import dev.cleanroom.launcher.settings.SettingsContext
 
 /** Task 005 B settings rows: show weather, weather location (place search / device location), units, credit. Task 007: described as items of the Clock, weather and agenda category. */
 object WeatherSettings {
-    /** The place search was opened by the weather switch: choosing a place turns the weather on. */
-    private var turnOn = false
-
     fun build(b: SectionBuilder, ctx: SettingsContext) {
         val s = ctx.settings
         b.toggle("weather_show", ctx.str(R.string.weather_show), ctx.str(R.string.weather_show_note), s.weatherOn,
@@ -27,9 +24,11 @@ object WeatherSettings {
         }
         if (s.weatherWhere == WeatherWhere.PLACE) {
             val name = s.weatherPlace?.name
-            b.panel("weather_place", ctx.str(R.string.weather_place), name ?: ctx.str(R.string.weather_place_none), null, keywords = listOf("city", "town"),
-                ready = { turnOn = false; true }) { scope ->
-                PlaceSearch.panel(scope) { p -> val on = turnOn; turnOn = false; ctx.store.update { it.copy(weatherPlace = p, weatherOn = it.weatherOn || on) }; ctx.render() }
+            // The search uses the internet, so with weather off the row can't be opened; only the switch above does that then, and choosing
+            // a place turns weather on.
+            b.panel("weather_place", ctx.str(R.string.weather_place), name ?: ctx.str(R.string.weather_place_none), if (s.weatherOn) null else ctx.str(R.string.weather_place_off),
+                enabled = s.weatherOn || ctx.expanded("weather_place"), keywords = listOf("city", "town"), ready = { ctx.store.current().weatherOn }) { scope ->
+                PlaceSearch.panel(scope, turningOn = !ctx.store.current().weatherOn) { p -> ctx.store.update { it.copy(weatherPlace = p, weatherOn = true) }; ctx.render() }
             }
         }
         b.choice("weather_unit", ctx.str(R.string.weather_unit), if (s.tempUnit == TempUnit.AUTO) ctx.str(R.string.weather_unit_note) else null,
@@ -45,7 +44,7 @@ object WeatherSettings {
     /** The switch: off at once; on only when there is somewhere to ask about (a place, or the device location with permission). */
     private fun turn(ctx: SettingsContext, on: Boolean): Boolean {
         val s = ctx.store.current()
-        if (!on) { ctx.store.update { it.copy(weatherOn = false) }; return true }
+        if (!on) { if (ctx.expanded("weather_place")) ctx.expand(null); ctx.store.update { it.copy(weatherOn = false) }; return true }
         if (s.weatherWhere == WeatherWhere.DEVICE) {
             if (WeatherLocation.granted(ctx.activity)) { ctx.store.update { it.copy(weatherOn = true) }; return true }
             ctx.requestPermission(WeatherLocation.PERMISSION) { ok ->
@@ -55,7 +54,6 @@ object WeatherSettings {
         }
         if (s.weatherPlace != null) { ctx.store.update { it.copy(weatherOn = true) }; return true }
         // No place yet: ask for one first; weather turns on only after it is chosen.
-        turnOn = true
         ctx.expand("weather_place")
         return false
     }

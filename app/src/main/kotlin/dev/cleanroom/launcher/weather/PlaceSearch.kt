@@ -28,14 +28,14 @@ import java.util.Locale
 /**
  * Task 005 B2: the place search. A text field; while the user types (after ~400 ms of quiet, from 2 characters) the typed text
  * goes to Open-Meteo's geocoding and the matches are listed as "name, detail". The network is open to this purpose only while
- * the section is open ([NetGate.placeSearchOpen]). A failed search is a quiet line, never an error dialog.
+ * weather is on, or the section is the question the weather switch asked ([NetGate.turningOn]). A failed search is a quiet line, never an error dialog.
  */
 object PlaceSearch {
     const val DEBOUNCE_MS = 400L
     const val MIN_CHARS = 2
 
-    /** The search as the content of an expanded settings section (task 012 C); [onChosen] gets the picked place. */
-    fun panel(p: PanelScope, onChosen: (WeatherPlace) -> Unit): View {
+    /** The search as the content of an expanded settings section (task 012 C); [onChosen] gets the picked place. [turningOn]: the weather switch asked for it. */
+    fun panel(p: PanelScope, turningOn: Boolean, onChosen: (WeatherPlace) -> Unit): View {
         val activity = p.activity
         val h = Handler(Looper.getMainLooper())
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -92,11 +92,11 @@ object PlaceSearch {
         })
         body.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {
-                NetGate.placeSearchOpen = true
+                NetGate.turningOn = turningOn
                 body.post { if (field.isAttachedToWindow && field.requestFocus()) activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.showSoftInput(field, 0) }
             }
             override fun onViewDetachedFromWindow(v: View) {
-                NetGate.placeSearchOpen = false
+                NetGate.turningOn = false
                 pending?.let { h.removeCallbacks(it) }
                 scope.cancel()
             }

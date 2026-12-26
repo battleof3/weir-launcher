@@ -8,6 +8,7 @@
     <string name="weather_where_device_note">Approximate position, read only while Home is open</string>
     <string name="weather_place">Place</string>
     <string name="weather_place_none">Not chosen</string>
+    <string name="weather_place_off">Turn on Show weather to choose a place</string>
     <string name="weather_place_title">Choose a place</string>
     <string name="weather_place_hint">Type a place name</string>
     <string name="weather_search_short">Type at least 2 letters</string>
