@@ -70,7 +70,7 @@ def times(setup, spot):
         "search": lambda: (front(), react("input swipe 540 700 540 1300 120", "DOWN"))[1],  # it opens during the pull
         "options sheet": lambda: (front(), react(f"input motionevent DOWN {x} {y}", "DOWN", 1.3, 390), sh(f"input motionevent UP {x} {y}"))[1],
         "action picker": lambda: (front(), react(f"input tap {dx} {dy}", "UP"))[1],
-        "notification panel": lambda: (front(), react(f"input swipe 200 {spot['note'][1]} 800 {spot['note'][1]} 120", "UP"))[1] if spot.get("note") else None,
+        "notification panel": lambda: (front(), react(f"input swipe 200 {spot['note'][1]} 800 {spot['note'][1]} 120", "DOWN"))[1] if spot.get("note") else None,
         "variant flip": lambda: (front(), react(f"input swipe {dx} {dy} {dx} {dy - 500} 120", "UP", begun=True))[1],
         "settings category": lambda: (sh(f"am force-stop com.android.settings; {HOME}; sleep 0.8"), open_settings(), react(f"input tap {spot['cat'][0]} {spot['cat'][1]}", "UP"))[2],
         "section in a category": lambda: react(f"input tap {spot['sec'][0]} {spot['sec'][1]}", "UP"),
