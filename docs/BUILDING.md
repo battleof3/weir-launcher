@@ -204,6 +204,11 @@ start. They need the samples, the test packs `light`, `big` and `huge`, and the 
 | `tools/security_check.sh` | part C2: what another app can do to the launcher (tries made by the a11yprobe helper) |
 | `tools/bad_data.py` | part B4: broken files, settings and databases |
 | `tools/heap_count.py` | part B3: live objects of the launcher's screens and controllers in a heap dump |
+| `tools/permission_check.sh` | part C3: every permission taken away while the launcher runs, and all refused from the start |
+| `tools/fault_tries.py` | part B: the faults seen once or twice, each repeated with frames recorded (start, look, switch, focus) |
+| `tools/log_check.py` | part C5: looks for the test data's own texts in a log |
+| `tools/end_pulls.py` | 017 B: pulls that start while a list is still springing back must not open anything |
+| `tools/focus_ratio.py` | 016 E: contrast of the keyboard focus mark against what is around it, per theme and wallpaper |
 
 ### Icon packs (task 010 F, debug builds only)
 

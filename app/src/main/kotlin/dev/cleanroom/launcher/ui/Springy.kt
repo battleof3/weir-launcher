@@ -59,6 +59,8 @@ class Stretch(
     private var vertical = false
     private var sideways = false
     private var held = false
+    /** The finger came down on a list still springing back, and the list has not been shown yet that it is being dragged. */
+    private var caught = false
 
     private var loop: FrameLoop? = null
     private var from = 0f
@@ -81,6 +83,7 @@ class Stretch(
                 downX = ev.rawX; downY = ev.rawY; lastY = ev.rawY
                 finger = Pull.finger(s / density) * density
                 vertical = s != 0f; sideways = false
+                caught = s != 0f
                 eaten = if (shiftTouches) s else 0f
                 return forward(ev)
             }
@@ -107,6 +110,12 @@ class Stretch(
                 if (!vertical && !sideways) {
                     val tx = abs(ev.rawX - downX); val ty = abs(y - downY)
                     if (ty > slop && ty >= tx) { vertical = true; recognised = true } else if (tx > slop) sideways = true
+                }
+                if (caught && abs(y - downY) > slop) {
+                    // The stretch takes the whole move, so the list would see a still finger: a tap when it leaves, a long press when it
+                    // stays. The list is shown a finger a little farther out, past its own slop, where it has nothing to scroll.
+                    caught = false
+                    if (finger != 0f) eaten -= sign(finger) * (slop + 1f)
                 }
                 if (finger != 0f) {
                     val next = finger + dy

@@ -41,8 +41,11 @@ def nodes():
 def mid(b): return (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
 def press(name, scrolls=5, w=0.7):
     """Taps the row with this text (the last one of the same name: headings come first), scrolling down for it."""
-    for _ in range(scrolls + 1):
+    for _ in range(scrolls + 3):
         hit = [b for t, p, b in nodes() if t == name and mid(b)[1] < 2380]
+        if hit and setup == "default":  # a list still unfolding: the tap must not land on the row that was there (the Icons screen asks the network)
+            again = [b for t, p, b in nodes() if t == name and mid(b)[1] < 2380]
+            if again != hit: continue
         if hit: tap(*mid(hit[-1]), w); return True
         swipe(540, 1800, 540, 1000, 250, 0.4)
     missed[(now[0], name)] = missed.get((now[0], name), 0) + 1
@@ -75,16 +78,16 @@ def theme():
     """The next theme, in both variants, looked at on Home and in the list."""
     n = THEMES[turn[0] % len(THEMES)]; turn[0] += 1
     settings("Appearance"); press("Theme"); press(n)
-    for v in ("Light", "Dark"): light_dark(v); home(); swipe(STRIP, 700, STRIP, 1500, 700); swipe(540, 1700, 540, 700, 120)
+    for v in ("Light", "Dark"): light_dark(v); home(); swipe(STRIP, 1100, STRIP, 1900, 700); swipe(540, 1700, 540, 700, 120)
 def flips():
     home(); swipe(DOT[0], DOT[1], DOT[0], DOT[1] - 500, 120); swipe(DOT[0], DOT[1], DOT[0], DOT[1] - 500, 120)
     sh("cmd statusbar expand-settings"); time.sleep(0.8); sh(f"cmd statusbar click-tile {P}/.tile.FlipTileService"); time.sleep(0.8); sh("cmd statusbar collapse"); time.sleep(0.4)
     sh(f"cmd statusbar click-tile {P}/.tile.FlipTileService")
 def by_time(): light_dark("Day and night"); home(); sh("cmd alarm set-time $(( ($(date +%s) + 43200) * 1000 ))"); time.sleep(1.5); sh("cmd alarm set-time $(( ($(date +%s) - 43200) * 1000 ))"); time.sleep(1)
-def strip(): home(); [swipe(STRIP, R.randint(450, 1900), STRIP + R.choice((-60, 0, 0)), R.randint(450, 1900), R.randint(100, 1500), 0.3) for _ in range(6)]
+def strip(): home(); [swipe(STRIP, R.randint(1100, 1950), STRIP + R.choice((-60, 0, 0)), R.randint(450, 1950), R.randint(100, 1500), 0.3) for _ in range(6)]
 def app_list():
-    home(); tap(STRIP, R.randint(500, 1800)); [swipe(540, 1800, 540, 500, R.choice((80, 150, 300)), 0.4) for _ in range(5)]; swipe(540, 1700, 540, 700, 500); [swipe(540, 700, 540, 1900, 100, 0.4) for _ in range(3)]
-def launch(): home(); tap(STRIP, R.randint(600, 1700)); tap(400, R.randint(600, 1600), 1.0); home(); tap(400, R.randint(1400, 2000), 1.0)
+    home(); tap(STRIP, R.randint(1150, 1950)); [swipe(540, 1800, 540, 500, R.choice((80, 150, 300)), 0.4) for _ in range(5)]; swipe(540, 1700, 540, 700, 500); [swipe(540, 700, 540, 1900, 100, 0.4) for _ in range(3)]
+def launch(): home(); tap(STRIP, R.randint(1150, 1950)); tap(400, R.randint(600, 1600), 1.0); home(); tap(400, R.randint(1400, 2000), 1.0)
 def search():
     home(); swipe(540, 700, 540, 1300, 120)
     for w in R.sample(["alarm", "wifi", "ma", "no%stes", "zzz", "display", "1", "ann", "berlin"], 3):
@@ -96,7 +99,7 @@ def panel():
     swipe(200, y, 800, y, 120, 0.8); tap(500, 900); key(4); swipe(200, y, 800, y, 120); key(4); swipe(800, y, 200, y, 120); B.previews(False)
 def sheets():
     home(); swipe(400, 1800, 400, 1800, 900, 0.6); swipe(540, 1200, 540, 1900, 200); key(4)
-    tap(STRIP, 1000); swipe(400, 1000, 400, 1000, 900, 0.6); key(4); key(4)
+    tap(STRIP, 1300); swipe(400, 1000, 400, 1000, 900, 0.6); key(4); key(4)
 def sheet_action():
     home(); swipe(400, 1700, 400, 1700, 900, 0.6); rows = [(t, b) for t, p, b in nodes() if p == P and t and b[1] > 900 and not AVOID.search(t)]
     if rows: tap(*mid(R.choice(rows)[1]))
@@ -133,8 +136,8 @@ def companion():
     n = COMP[comp[0] % len(COMP)]; comp[0] += 1
     settings("App list and letter strip"); press("Strip companion"); press(n); home(); time.sleep(1.5)
     swipe(70 if left else 1010, 975, 400, 1300, 900); tap(400, 1300); swipe(400, 1300, 700, 700, 700)  # a new one waits at the strip's top
-    swipe(STRIP, 500, STRIP, 1800, 1200); tap(STRIP, 1200); swipe(STRIP, 1200, 540, 900, 900); swipe(540, 900, 300, 1200, 600); tap(STRIP, 700); key(4)
-def system(): sh("cmd uimode night yes"); time.sleep(1); sh("cmd uimode night no"); home(); sh("cmd power set-mode 1"); time.sleep(0.7); swipe(STRIP, 600, STRIP, 1500, 600); sh("cmd power set-mode 0; settings put global animator_duration_scale 0"); strip(); sh("settings put global animator_duration_scale 1")
+    swipe(STRIP, 1100, STRIP, 1950, 1200); tap(STRIP, 1200); swipe(STRIP, 1200, 540, 900, 900); swipe(540, 900, 300, 1200, 600); tap(STRIP, 1300); key(4)
+def system(): sh("cmd uimode night yes"); time.sleep(1); sh("cmd uimode night no"); home(); sh("cmd power set-mode 1"); time.sleep(0.7); swipe(STRIP, 1100, STRIP, 1900, 600); sh("cmd power set-mode 0; settings put global animator_duration_scale 0"); strip(); sh("settings put global animator_duration_scale 1")
 def lock(): key(223, 1.0); key(224, 0.6); sh("wm dismiss-keyguard"); time.sleep(0.8)
 CATS = ["Appearance", "Home", "Clock, weather and agenda", "App list and letter strip", "Dot button", "Notifications", "Search", "About"]
 STEPS = {"strip": strip, "app list": app_list, "launch": launch, "search": search, "panel": panel, "sheets": sheets, "sheet action": sheet_action, "dot": dot, "picker": picker, "top area": top,

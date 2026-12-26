@@ -85,9 +85,9 @@ def put(setup):
     B.state("keep=1", "dot.swipe_up=flip_light_dark"); B.warm(1)
 
 FRAMES = {
-    "scrubbing": lambda: shares(f"for i in 1 2 3; do input swipe {STRIP} 500 {STRIP} 1900 1500; input swipe {STRIP} 1900 {STRIP} 500 1500; done"),
-    "scrolling the app list": lambda: (sh(f"{HOME}; sleep 0.6; input tap {STRIP} 700; sleep 0.8"), shares("for i in 1 2 3 4 5; do input swipe 540 1900 540 500 150; sleep 0.7; done; for i in 1 2 3 4 5; do input swipe 540 700 540 1900 150; sleep 0.7; done"))[1],
-    "past the end": lambda: (sh(f"{HOME}; sleep 0.6; input tap {STRIP} 1950; sleep 0.6; for i in 1 2 3; do input swipe 540 1900 540 300 100; done; sleep 1"), shares("for i in 1 2 3 4 5; do input swipe 540 1700 540 900 400; sleep 0.8; done"))[1],
+    "scrubbing": lambda: (front(), shares(f"for i in 1 2 3; do input swipe {STRIP} 1100 {STRIP} 1900 1500; input swipe {STRIP} 1900 {STRIP} 1100 1500; done"))[1],
+    "scrolling the app list": lambda: (sh(f"{HOME}; sleep 0.6; input tap {STRIP} 1150; sleep 0.8"), shares("for i in 1 2 3 4 5; do input swipe 540 1900 540 500 150; sleep 0.7; done; for i in 1 2 3 4 5; do input swipe 540 700 540 1900 150; sleep 0.7; done"))[1],
+    "past the end": lambda: (sh(f"{HOME}; sleep 0.6; input tap {STRIP} 1950; sleep 0.6; for i in 1 2 3 4 5 6; do input swipe 540 1900 540 300 250; sleep 0.4; done; sleep 1"), shares("for i in 1 2 3 4 5; do input swipe 540 1700 540 900 400; sleep 0.8; done"))[1],
     "typing in search": lambda: (sh(f"{HOME}; sleep 0.6; input swipe 540 700 540 1300 120; sleep 1"), shares("for c in a l a r m; do input text $c; sleep 0.15; done; for i in 1 2 3 4 5; do input keyevent 67; sleep 0.15; done"), sh("input keyevent BACK; input keyevent BACK"))[1],
 }
 
@@ -112,10 +112,17 @@ for setup in setups:
                         B.quiet(); t0 = time.time(); v = f(); print(f"   {which} {name}: {v and round(v)} ms ({time.time() - t0:.1f} s)", file=sys.stderr, flush=True)
                         if v is not None: g.setdefault(name, []).append(v)
             if "frames" in what:
-                tilt = subprocess.Popen([HERE + "/tilt_sensors.sh", "120"], env={**os.environ, "ANDROID_SERIAL": serial}) if setup == "everything" else None
-                for name, f in FRAMES.items():
+                tilt = subprocess.Popen([HERE + "/tilt_sensors.sh", "900"], env={**os.environ, "ANDROID_SERIAL": serial}) if setup == "everything" else None
+                for name, f in list(FRAMES.items()) * (reps if what == "frames" else 1):
                     if not re.search(pick, name): continue
-                    B.quiet(); n, j = f(); a = g.setdefault("frames: " + name, [0, 0]); a[0] += n; a[1] += j
+                    
+                    for _ in range(3):  # a swipe injected while the emulator stalls can arrive as a tap and open an app: such a run doesn't count
+                        B.quiet(); n, j = f()
+                        if P in sh("dumpsys window | grep mCurrentFocus") and n > 20: break
+                        print(f"   {which} {name}: discarded ({n} frames)", file=sys.stderr, flush=True)
+                    else: continue
+                    print(f"   {which} {name}: {j} of {n} frames", file=sys.stderr, flush=True)
+                    a = g.setdefault("frames: " + name, [0, 0]); a[0] += n; a[1] += j
                 if tilt: tilt.terminate(); tilt.wait()
             B.previews(False); B.media(False)
     print(f"== {setup} (load {os.getloadavg()[0]:.1f})", flush=True)

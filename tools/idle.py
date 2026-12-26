@@ -36,7 +36,9 @@ hz = int(sh("getconf CLK_TCK") or 100)
 used = sorted(((v[1] - a.get(k, ("", 0))[1]) * 1000 // hz, v[0]) for k, v in b.items())
 total = sum(u for u, _ in used)
 print(f"{setup}, screen {screen}, {n / 60:.1f} min: {f1 - f0} frames, {total} ms of processor time: " + ", ".join(f"{n} {u} ms" for u, n in reversed(used) if u))
-print("  sensors: " + (" | ".join(l.strip() for l in sh("dumpsys sensorservice | sed -n '/active connections/,/^$/p;/Active sensors/,/^$/p'").splitlines() if P in l) or "none of the launcher"))
+told = [l.strip() for l in sh("dumpsys sensorservice").splitlines() if P in l]
+now_ = [l for l in told if not re.match(r"\d\d:\d\d:\d\d [+-]", l)]; last = next((l[:10] for l in told if re.match(r"\d\d:\d\d:\d\d [+-]", l)), "never")  # newest first
+print(f"  sensors: {' | '.join(now_) or 'none of the launcher'}; last one registered (+) or let go (-): {last}; now {sh('date +%H:%M:%S').strip()}")
 print("  wake locks: " + (" | ".join(l.strip()[:100] for l in sh("dumpsys power | grep -E 'WAKE_LOCK'").splitlines() if P in l or f"uid={uid}" in l) or "none"))
 print("  alarms: " + str(sum(P in l for l in sh("dumpsys alarm | grep -E 'RTC|ELAPSED'").splitlines())))
 print("  its log: " + (" | ".join(sorted({l[33:130].strip() for l in sh(f"logcat -d --pid {pid}").splitlines() if not l.startswith('---')}))[:900] or "nothing"))

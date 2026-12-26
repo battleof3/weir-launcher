@@ -146,8 +146,18 @@ the check of those exact versions is left to the spec team.**
 - The recent-apps picture of the settings screens is taken by the system, not the launcher (not examined here).
 - A pack's own application icon (shown in the Icons screen) is loaded like any app's icon.
 
-## Device checks not done in this pass
+## Checked on the device
 
-Sending malformed intents and bind attempts from another app (T14, T14a), refusing and withdrawing each permission (T15), the
-log of the scripted session (T16), the lock and unlock recording with an agenda (T16b), traffic observation (T17), and the
-debug commands from shell (T18).
+Emulator, Android 14, version 0.6.0.
+
+| Check | Result |
+|---|---|
+| Other apps (T14) | a helper app sent every reachable component empty, malformed and odd intents and tried the closed ones (`tools/security_check.sh`): refused, no crash, no setting changed |
+| Quick settings tile on a locked screen (T14a) | 3 taps flip light and dark; the lock screen stays and nothing opens |
+| Permissions (T15) | each taken away while the launcher ran, and all refused from the start (`tools/permission_check.sh`): no crash, each feature shows its refused state. Found by this: calendar access given in the system's settings did not reach Home until a restart; fixed |
+| Logs (T16) | `tools/log_check.py` finds none of the test data's names, messages, events, searches or places in the logs of three release sessions and one debug session |
+| Agenda while locked (T16b) | frame by frame, no row before the unlock is complete; a screen reader finds none while locked |
+| Traffic (T17) | weather off: no packet and no connection in 30 observed minutes. Weather on, with the stand-in: weather requests only. With an updatable icon pack: the weekly check only. Nothing identifies the user or the device in the requests |
+| Debug commands (T18) | not in the release APK; in debug builds they need a permission that only the shell and the system hold |
+
+Not checked here: the real weather services and GitHub (the emulator can't reach them), and Android versions other than 14.
