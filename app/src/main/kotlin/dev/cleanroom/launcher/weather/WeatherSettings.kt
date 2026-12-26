@@ -13,7 +13,7 @@ object WeatherSettings {
         b.toggle("weather_show", ctx.str(R.string.weather_show), ctx.str(R.string.weather_show_note), s.weatherOn,
             keywords = listOf("forecast", "temperature")) { on -> turn(ctx, on) }
         b.choice("weather_where", ctx.str(R.string.weather_where),
-            if (s.weatherWhere == WeatherWhere.DEVICE) ctx.str(R.string.weather_where_device_note) else null,
+            whereNote(s.weatherWhere, WeatherLocation.granted(ctx.activity))?.let { ctx.str(it) },
             listOf(ctx.str(R.string.weather_where_place), ctx.str(R.string.weather_where_device)), s.weatherWhere.ordinal,
             keywords = listOf("location")) { i ->
             if (i == WeatherWhere.PLACE.ordinal) ctx.store.update { it.copy(weatherWhere = WeatherWhere.PLACE) }
@@ -39,6 +39,13 @@ object WeatherSettings {
         b.action("weather_link_om", ctx.str(R.string.weather_link_om), null, ctx.str(R.string.weather_link_note), link = true) { WeatherLinks.open(ctx.activity, WeatherLinks.OPEN_METEO, none) }
         b.action("weather_link_met", ctx.str(R.string.weather_link_met), null, ctx.str(R.string.weather_link_note), link = true) { WeatherLinks.open(ctx.activity, WeatherLinks.MET_NORWAY, none) }
         b.action("weather_link_license", ctx.str(R.string.weather_link_license), null, ctx.str(R.string.weather_link_note), link = true) { WeatherLinks.open(ctx.activity, WeatherLinks.LICENSE, none) }
+    }
+
+    /** The note under "Weather location": what the device location means, or that the permission for it is missing (QA r28 p2 O2). */
+    internal fun whereNote(where: WeatherWhere, granted: Boolean): Int? = when {
+        where != WeatherWhere.DEVICE -> null
+        granted -> R.string.weather_where_device_note
+        else -> R.string.weather_where_device_no_access
     }
 
     /** The switch: off at once; on only when there is somewhere to ask about (a place, or the device location with permission). */
