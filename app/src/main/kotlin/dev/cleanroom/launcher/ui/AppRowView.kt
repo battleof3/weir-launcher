@@ -274,6 +274,15 @@ class AppRowView(
         @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
     }
 
+    /**
+     * QA r28 p4a: a theme change reaches the attached rows and empties the pool, but a row the list keeps aside (cached or
+     * fetched ahead) comes back without being bound again. It looks here.
+     */
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (th !== ThemeManager.current) applyTheme(ThemeManager.current)
+    }
+
     init {
         applyTheme(th)
         isClickable = true
