@@ -476,6 +476,14 @@ class TopArea(context: Context) : FrameLayout(context) {
         col.scaleX = k; col.scaleY = k
     }
     private var naturalClockHeight = 0
+
+    /** What the content needs without the agenda's lines, as [autoHeight] measured it last. */
+    fun clockHeight(): Int {
+        val col = clock ?: return naturalClockHeight
+        val al = agendaList
+        if (al == null || al.visibility != View.VISIBLE) return naturalClockHeight
+        return body?.clockHeight() ?: (col.paddingTop + (head?.measuredHeight ?: 0) + (dateLine?.measuredHeight ?: 0) + col.paddingBottom)
+    }
     private var dateHeight = 0
 
 

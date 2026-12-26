@@ -45,7 +45,7 @@ import java.util.Locale
 class WeatherRepository(private val context: Context, private val scope: CoroutineScope, @Suppress("unused") private val io: CoroutineDispatcher) {
     private val app = context.applicationContext
     private val handler = Handler(Looper.getMainLooper())
-    private val file = File(app.filesDir, "weather.json")
+    private val file = File(app.filesDir, FILE)
     private val fileLock = Any()
     @Volatile private var writeAllowed = false
 
@@ -363,27 +363,33 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
 
     // ---- storage ----
 
+    /** Main thread, before Home's first frame: the weather is there at once if [readAhead] has it, so the clock doesn't move aside later (QA r28 p4b). */
+    fun showAhead(st: Settings) { if (s == null && ahead != null) onSettings(st) }
+
     private fun loadStored() {
         val key = s?.let { placeKey(it) } ?: ""
-        scope.launch {
-            val st = withContext(Dispatchers.IO) { synchronized(fileLock) { read() } }
-            if (s?.weatherOn != true || loaded) return@launch
-            writeAllowed = true
-            // The device reading's one stored copy is the settings' (task 011 C3); a file of an earlier version has one too, which is
-            // carried over and then taken out of the file.
-            val legacy = st?.let { DevicePlace.of(it.devLat, it.devLon) }
-            val place = s?.devicePlace ?: legacy
-            data = if (st != null && st.key == key) st else Stored(key = key)
-            data.devLat = place?.first ?: Double.NaN; data.devLon = place?.second ?: Double.NaN
-            data.met = data.met?.let { if (it.lat.isEmpty() && data.hasDev) it.copy(lat = coord(data.devLat, 4), lon = coord(data.devLon, 4)) else it }
-            loaded = true
-            if (legacy != null) {
-                if (s?.devicePlace == null) storeDevicePlace(legacy)
-                persist() // written again without it
-            }
-            publish()
-            if (started) startedWork()
+        ahead?.let { ahead = null; adopt(it.stored, key); return }
+        scope.launch { adopt(withContext(Dispatchers.IO) { synchronized(fileLock) { read() } }, key) }
+    }
+
+    /** What was stored for the place with this [key], or nothing. */
+    private fun adopt(st: Stored?, key: String) {
+        if (s?.weatherOn != true || loaded) return
+        writeAllowed = true
+        // The device reading's one stored copy is the settings' (task 011 C3); a file of an earlier version has one too, which is
+        // carried over and then taken out of the file.
+        val legacy = st?.let { DevicePlace.of(it.devLat, it.devLon) }
+        val place = s?.devicePlace ?: legacy
+        data = if (st != null && st.key == key) st else Stored(key = key)
+        data.devLat = place?.first ?: Double.NaN; data.devLon = place?.second ?: Double.NaN
+        data.met = data.met?.let { if (it.lat.isEmpty() && data.hasDev) it.copy(lat = coord(data.devLat, 4), lon = coord(data.devLon, 4)) else it }
+        loaded = true
+        if (legacy != null) {
+            if (s?.devicePlace == null) storeDevicePlace(legacy)
+            persist() // written again without it
         }
+        publish()
+        if (started) startedWork()
     }
 
     /**
@@ -405,11 +411,20 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
         }
     }
 
-    private fun read(): Stored? = try {
-        if (!file.exists() || file.length() > Http.MAX_BODY_BYTES) null else parseStored(file.readText())
-    } catch (e: Exception) { null }
+    private fun read() = read(file)
 
     companion object {
+        private const val FILE = "weather.json"
+        private fun read(file: File): Stored? = try {
+            if (!file.exists() || file.length() > Http.MAX_BODY_BYTES) null else parseStored(file.readText())
+        } catch (e: Exception) { null }
+
+        private class Ahead(val stored: Stored?)
+        @Volatile private var ahead: Ahead? = null
+
+        /** Any thread but the main one, at the start of the process, when there may be no repository yet: reads what the first frame shows (task 011 A1). */
+        fun readAhead(c: Context) { ahead = Ahead(read(File(c.filesDir, FILE))) }
+
         /** A device reading younger than this is reused instead of asking the location service again. */
         const val LOCATION_REUSE_MS = 5 * 60_000L
 

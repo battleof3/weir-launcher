@@ -36,6 +36,15 @@ class R14PlacementTest {
         assertEquals(320, LowPlacement.upperLimit(60, 0, 320))
     }
 
+    /** QA r28 p2 F3, QA r29 p1 usability 6: until Home was left once, what comes late neither moves the favorites nor makes the clock smaller. */
+    @Test fun theTopAreaGrowsWhileItIsHeldOnlyWhereNoRowMoves() {
+        assertEquals("nothing known of last time", 400, LowPlacement.heldHeight(400, 400, null, 300))
+        assertEquals("less than last time", 500, LowPlacement.heldHeight(400, 400, 500, 900))
+        assertEquals("agenda lines with room above the rows", 700, LowPlacement.heldHeight(700, 500, 500, 900))
+        assertEquals("agenda lines without it wait", 500, LowPlacement.heldHeight(700, 500, 500, 600))
+        assertEquals("tiles that came late are part of the clock", 460, LowPlacement.heldHeight(460, 460, 400, 300))
+    }
+
     @Test fun snapPullsHeightsInsideTheRangeToThePoint() {
         assertEquals(106, HeightSnap.apply(106 + HeightSnap.RANGE_DP, 106))
         assertEquals(106, HeightSnap.apply(106 - HeightSnap.RANGE_DP, 106))

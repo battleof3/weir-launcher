@@ -125,7 +125,8 @@ class LauncherApp : Application() {
         dot.load()
         scope.launch(io) {
             dot.get(dev.cleanroom.launcher.dot.Gesture.TAP)?.let { dotResolver.cached(it) } // its saved face
-            settings.state.value?.let { if (it.topContent.hasClock && it.showScreenTime) dev.cleanroom.launcher.ui.clock.ScreenTime.read(this@LauncherApp) } // on its first frame too
+            settings.state.value?.let { if (it.topContent.hasClock && it.showScreenTime) dev.cleanroom.launcher.ui.clock.ScreenTime.read(this@LauncherApp) // on its first frame too
+                if (it.topContent.hasClock && it.weatherOn) dev.cleanroom.launcher.weather.WeatherRepository.readAhead(this@LauncherApp) }
             homeRead.countDown(); Perf.once("homeRead")
         }
         notifications = dev.cleanroom.launcher.notif.NotificationStore(this)
@@ -178,6 +179,7 @@ class LauncherApp : Application() {
             val byKey = q.associateBy { it.key }
             icons.loadNow(favorites.state.value.orEmpty().mapNotNull { byKey[it.key] }, HOME_WAIT_MS)
         }
+        settings.state.value?.let { weather.showAhead(it) }
         Perf.once("homePrepared")
     }
 

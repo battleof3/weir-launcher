@@ -709,7 +709,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         root.addView(homeLayer, FrameLayout.LayoutParams(-1, -1))
         media = dev.cleanroom.launcher.media.HomeMedia(this, mediaSlot, ::setMediaReserve) { awayFromHome = true }
         // The veil follows the favorites' real extent (rows added, previews growing, hint): checked before every draw, redrawn only when it moved.
-        watch(android.view.ViewTreeObserver.OnPreDrawListener { updateScrim(); placeMediaSlot(); updateStatusBar(); updateFront(); true })
+        watch(android.view.ViewTreeObserver.OnPreDrawListener { updateScrim(); placeMediaSlot(); updateStatusBar(); updateFront(); if (timeListening) listOpener.place(); true })
         watch(android.view.ViewTreeObserver.OnGlobalLayoutListener { syncStack() })
         topScrim = View(this).apply {
             background = topFade(ThemeManager.current)
@@ -1238,17 +1238,19 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     /**
      * Task 011 A1, T2: after a start the agenda's lines and the weather come later than the first frame, and must not move the favorites.
-     * The top area has the height it last had with everything in it until Home has been out of sight once; from then on it follows.
+     * The top area has the height it last had with everything in it until Home has been out of sight once, or more where that moves no
+     * row (up to [free]); from then on it follows.
      */
     private var topHeld = true
-    private fun heldTop(natural: Int, width: Int): Int {
+    private fun heldTop(natural: Int, width: Int, free: Int): Int {
         if (!settings.topContent.hasClock) return natural
         val s = settings; val c = resources.configuration
         val what = listOf(s.topContent, s.clockLayout, s.sizeStep, s.weatherOn, s.showAlarm, s.showBattery, s.showSteps, s.showScreenTime, width, c.densityDpi, c.fontScale, c.locales.toLanguageTags(),
             appliedTheme.id).joinToString(" ")
-        if (topHeld) app.topHeight.split('\t').let { p -> if (p.size == 2 && p[0] == what) p[1].toIntOrNull()?.takeIf { it in 1..root.height }?.let { return it } }
-        if (natural > 0) app.saveTopHeight("$what\t$natural")
-        return natural
+        val held = if (topHeld) app.topHeight.split('\t').let { p -> if (p.size == 2 && p[0] == what) p[1].toIntOrNull()?.takeIf { it in 1..root.height } else null } else null
+        val top = dev.cleanroom.launcher.ui.LowPlacement.heldHeight(natural, topArea.clockHeight(), held, free)
+        if (top > 0) app.saveTopHeight("$what\t$top")
+        return top
     }
 
     private var modelEntries: List<AppEntry>? = null
@@ -1431,12 +1433,16 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val topR = if (clockTop) topL else sideR
         val topW = root.width - topL - topR
         (application as LauncherApp).topAreaWidthPx = topW
-        val auto = heldTop(topArea.autoHeight(topW), topW)
+        // Answer 007 §1: on automatic the favorites sit low (bottom edge at 90 % of the screen height, growing upward, DECISIONS r14).
+        val low = settings.topHeightDp == Settings.TOP_HEIGHT_AUTO
+        val belowTop = max(if (clockTop) dpi(BELOW_CLOCK_DP) else 0, if (notifHint.visibility == View.VISIBLE) dpi(20f) + (if (notifHint.height > 0) notifHint.height else dpi(64f)) else 0) +
+            (if (mediaReserve > 0) mediaReserve + mediaGap else 0)
+        val free = dev.cleanroom.launcher.ui.LowPlacement.bottomLine(h, LOW_BOTTOM_FRACTION, usableBottom, if (settings.dotShown) dot.bandReserve else 0, 0, rowH) -
+            favContentHeight() - belowTop - usableTop
+        val auto = heldTop(topArea.autoHeight(topW), topW, free)
         var want = if (settings.topHeightDp >= 0) dpi(settings.topHeightDp.toFloat()) else auto
         // A height the user set is kept (004 B4); the clock shrinks to it and is hidden when it cannot fit (DECISIONS r13-home).
         val topTarget = want.coerceIn(0, maxTop.coerceAtLeast(0))
-        // Answer 007 §1: on automatic the favorites sit low (bottom edge at 90 % of the screen height, growing upward, DECISIONS r14).
-        val low = settings.topHeightDp == Settings.TOP_HEIGHT_AUTO
         val upper = if (low) dev.cleanroom.launcher.ui.LowPlacement.upperLimit(usableTop, topTarget, dev.cleanroom.launcher.ui.HeadsUp.bottomPx(this, bars.top))
             else usableTop + topTarget
         // Task 012 H: a little more room between a clock and the first favorite.
@@ -1700,6 +1706,14 @@ class HomeActivity : ComponentActivity(), SearchHost {
             homeLayer.alpha = 1f; listLayer.alpha = 0f; listLayer.visibility = View.INVISIBLE
         }
         parallaxList()
+    }
+
+    /** 02 §10: with a screen reader on, a button in the strip's place opens the list and the reader goes on at its first row. */
+    private val listOpener by lazy {
+        dev.cleanroom.launcher.ui.ListOpener(homeLayer, scrubber) {
+            openListAt(1)
+            listRv.postDelayed({ listRv.layoutManager?.findViewByPosition(0)?.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null) }, 250) // after the fade
+        }
     }
 
     private fun openListAt(stripIndex: Int) {
@@ -2096,6 +2110,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         root.removeCallbacks(registerTime); root.removeCallbacks(timeTimer)
         if (timeListening) {
             timeListening = false
+            listOpener.stop()
             try { unregisterReceiver(timeReceiver) } catch (_: Exception) { }
             timeWatch.stop(contentResolver)
         }
@@ -2284,6 +2299,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             addAction(Intent.ACTION_TIMEZONE_CHANGED); addAction(Intent.ACTION_LOCALE_CHANGED)
         }, Context.RECEIVER_NOT_EXPORTED)
         timeWatch.start(contentResolver)
+        listOpener.start()
         refreshTimes() // anything that changed before the listeners were on
     }
     private val timeReceiver = object : BroadcastReceiver() {
