@@ -89,7 +89,7 @@ def main():
     if weather:
         now = int(adb("shell", "date +%s")) * 1000
         lat, lon = want.get("weather_place", "0;0;").split(";")[:2]
-        key = "device" if want.get("weather_where") == "device" else f"p:{float(lat):.4f},{float(lon):.4f}"
+        key = "device" if want.get("weather_where") == "device" else f"p:{float(lat)},{float(lon)}"
         file("weather.json", '{"last":%d,"manual":0,"key":"%s","obs":{"t":12.4,"c":"RAIN","d":true,"at":%d,"src":"OPEN_METEO","hi":15.8,"lo":7.3}}' % (now, key, now))
     if dots or not keep:
         q = "DELETE FROM assignments;" + "".join(f"INSERT INTO assignments(gesture,kind,builtin) VALUES('{g}','builtin','{v}');" for g, v in dots.items() if v)
