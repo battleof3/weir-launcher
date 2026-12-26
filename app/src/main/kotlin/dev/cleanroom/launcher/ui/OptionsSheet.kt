@@ -26,7 +26,7 @@ class SheetActions(
     val onDetails: () -> Unit,
     val onUninstall: () -> Unit,
     /** Null: not offered (an entry hidden from the app list is no candidate for the favorites, task 012 E). */
-    val onToggleFavourite: (() -> Unit)?,
+    val onToggleFavorite: (() -> Unit)?,
     val onReorder: (() -> Unit)?,
     /** Task 013 A1. */
     val onIcon: () -> Unit,
@@ -39,7 +39,7 @@ object OptionsSheet {
 
     fun applyTheme(t: Theme) { restyleOpen?.invoke(t) }
 
-    fun show(context: Context, entry: AppEntry, isFavourite: Boolean, bottomInset: Int, actions: SheetActions): Dialog {
+    fun show(context: Context, entry: AppEntry, isFavorite: Boolean, bottomInset: Int, actions: SheetActions): Dialog {
         val app = context.applicationContext as LauncherApp
         lateinit var root: SheetLayout
         val th = ThemeManager.current
@@ -124,7 +124,7 @@ object OptionsSheet {
         action(R.string.sheet_app_info) { actions.onDetails() }
         if (entry.canUninstall) action(R.string.sheet_uninstall) { actions.onUninstall() }
         else action(R.string.sheet_uninstall, R.string.sheet_uninstall_system, enabled = false) {}
-        actions.onToggleFavourite?.let { f -> action(if (isFavourite) R.string.sheet_remove_favourite else R.string.sheet_add_favourite) { f() } }
+        actions.onToggleFavorite?.let { f -> action(if (isFavorite) R.string.sheet_remove_favorite else R.string.sheet_add_favorite) { f() } }
         actions.onReorder?.let { r -> action(R.string.sheet_reorder) { r() } }
         action(R.string.sheet_change_icon) { actions.onIcon() }
 

@@ -9,7 +9,7 @@ const val MISSING_KEEP_DAYS = 14L
 /** A stored favourite. [missingSince] is set while its app is temporarily unavailable. */
 data class Fav(val key: EntryKey, val packageName: String, val missingSince: Long? = null)
 
-object FavouritesLogic {
+object FavoritesLogic {
     /**
      * Applies spec 01 §6 / 03 §8 after the app list changed. Only profiles in [okSerials] (those whose
      * list was read successfully) are touched; others are left as they are.

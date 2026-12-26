@@ -2,8 +2,8 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="app_name">Weir</string>
 
-    <string name="favourites_unavailable_hint">Your favorites are unavailable right now.\nThey come back as soon as their apps do.</string>
-    <string name="favourites_hint">No favorites yet.\nOpen the app list with the letter strip, then long-press an app and choose “Add to favorites”.</string>
+    <string name="favorites_unavailable_hint">Your favorites are unavailable right now.\nThey come back as soon as their apps do.</string>
+    <string name="favorites_hint">No favorites yet.\nOpen the app list with the letter strip, then long-press an app and choose “Add to favorites”.</string>
     <string name="strip_description">Letter strip</string>
 
     <string name="settings_entry">Launcher settings</string>
@@ -12,12 +12,12 @@
     <string name="sheet_app_info">App info</string>
     <string name="sheet_uninstall">Uninstall</string>
     <string name="sheet_uninstall_system">System apps can’t be uninstalled</string>
-    <string name="sheet_add_favourite">Add to favorites</string>
-    <string name="sheet_remove_favourite">Remove from favorites</string>
+    <string name="sheet_add_favorite">Add to favorites</string>
+    <string name="sheet_remove_favorite">Remove from favorites</string>
     <string name="sheet_reorder">Reorder favorites</string>
     <string name="work_suffix">work profile</string>
 
-    <string name="too_many_favourites">Over 9 favorites may need scrolling</string>
+    <string name="too_many_favorites">Over 9 favorites may need scrolling</string>
     <string name="launch_failed">Couldn’t open that app</string>
     <string name="action_failed">That action isn’t available</string>
 

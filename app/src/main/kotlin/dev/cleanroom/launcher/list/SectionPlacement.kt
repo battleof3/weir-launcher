@@ -17,19 +17,19 @@ object SectionPlacement {
     /** Answer 009 §2: the first entry's top is placed at this share of the visible area's height, from its top (the placement line). */
     const val LINE_FRACTION = 1f / 3f
 
-    /** The placement line in an area [area] px high (plus [centreExtra], see [firstEntryTop]), from the area's top. */
-    fun line(area: Int, centreExtra: Int = 0): Int = ((area + centreExtra) * LINE_FRACTION).toInt()
+    /** The placement line in an area [area] px high (plus [centerExtra], see [firstEntryTop]), from the area's top. */
+    fun line(area: Int, centerExtra: Int = 0): Int = ((area + centerExtra) * LINE_FRACTION).toInt()
 
     /**
      * Distance from the top of the visible area to the top of row [row] (the first entry of the section, without its gap)
      * when the section is placed as 02 §4 says, amended by answer 009 §2: the first entry's top at the placement line ([line],
      * one third of [area] from its top); where the list
      * cannot scroll that far (the section is near its start or its end), the list stays at its top or at its end.
-     * [centreExtra] is room at the end of the area that only exists to keep the last row clear of the dot button on the other edge
+     * [centerExtra] is room at the end of the area that only exists to keep the last row clear of the dot button on the other edge
      * (003 A05.3): sections are placed in the area including it, so they sit where they would with the strip on either edge.
      */
     fun firstEntryTop(
-        heights: IntArray, gaps: IntArray, row: Int, area: Int, toEnd: Boolean = false, centreExtra: Int = 0,
+        heights: IntArray, gaps: IntArray, row: Int, area: Int, toEnd: Boolean = false, centerExtra: Int = 0,
         stayTop: Boolean = false, alphaEnd: Int = -1,
     ): Int {
         if (heights.isEmpty()) return 0
@@ -39,7 +39,7 @@ object SectionPlacement {
         val entryTop = above + gaps[r]                 // content coordinate of the first entry's top
         var total = 0L
         for (i in heights.indices) total += heights[i] + gaps[i]
-        val wanted = line(area, centreExtra).toLong()                  // where the first entry's top should be in the area
+        val wanted = line(area, centerExtra).toLong()                  // where the first entry's top should be in the area
         val maxScroll = maxOf(0L, total - area)
         // The more marker (answer 006 §2) always means the list at its end, even when the extra section is long enough to reach the line.
         // Answer 009 L4: the first letter leaves the list at its top; the last letters (everything from the section to the end of
@@ -64,10 +64,10 @@ object SectionPlacement {
 
     /** The layout manager's offset for scrollToPositionWithOffset: it positions the decorated row, i.e. including the gap above it. */
     fun layoutOffset(
-        heights: IntArray, gaps: IntArray, row: Int, area: Int, toEnd: Boolean = false, centreExtra: Int = 0,
+        heights: IntArray, gaps: IntArray, row: Int, area: Int, toEnd: Boolean = false, centerExtra: Int = 0,
         stayTop: Boolean = false, alphaEnd: Int = -1,
     ): Int =
-        firstEntryTop(heights, gaps, row, area, toEnd, centreExtra, stayTop, alphaEnd) - gaps[row.coerceIn(0, gaps.size - 1)]
+        firstEntryTop(heights, gaps, row, area, toEnd, centerExtra, stayTop, alphaEnd) - gaps[row.coerceIn(0, gaps.size - 1)]
 
     /** Row range [start, end) of the section whose first row is [firstRow]; [starts] are all section starts in ascending order, [rowCount] ends the last. */
     fun sectionRange(starts: List<Int>, rowCount: Int, firstRow: Int): IntRange {

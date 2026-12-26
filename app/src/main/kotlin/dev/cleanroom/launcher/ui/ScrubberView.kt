@@ -127,7 +127,7 @@ class ScrubberView(context: Context) : View(context) {
     private val slopPx = android.view.ViewConfiguration.get(context).scaledTouchSlop
     private val startPending = Runnable { if (pendingSecond) { pendingSecond = false; beginScrub(downX, downY) } }
 
-    var items: List<StripItem> = listOf(StripItem.Favourites, StripItem.More)
+    var items: List<StripItem> = listOf(StripItem.Favorites, StripItem.More)
         set(v) {
             if (touching) { pendingItems = v; return } // applied after release (spec 02 §9)
             field = v; invalidate(); onBulge?.invoke()
@@ -206,7 +206,7 @@ class ScrubberView(context: Context) : View(context) {
      * letter anew for each size it is drawn in, and a size of its own for every frame filled 20 MB and more (task 011 B1, T5).
      */
     private fun letterSize(i: Int, scale: Float): Float {
-        val rest = restSizePx * (if (items[i] === StripItem.Favourites || items[i] === StripItem.Actions) 0.85f else 1f)
+        val rest = restSizePx * (if (items[i] === StripItem.Favorites || items[i] === StripItem.Actions) 0.85f else 1f)
         return if (scale == 1f) rest else Math.round(rest * scale).toFloat()
     }
     private val bubbleText = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = context.dp(32f) }
@@ -340,9 +340,9 @@ class ScrubberView(context: Context) : View(context) {
         animator.addUpdateListener { touchAnim = it.animatedValue as Float; invalidate(); onBulge?.invoke() }
         animator.removeAllListeners()
         if (target == 0f) animator.addListener(object : android.animation.AnimatorListenerAdapter() {
-            private var cancelled = false
-            override fun onAnimationCancel(a: android.animation.Animator) { cancelled = true }
-            override fun onAnimationEnd(a: android.animation.Animator) { if (!cancelled && !touching) { drawLeft = leftSide; invalidate(); onBulge?.invoke() } }
+            private var canceled = false
+            override fun onAnimationCancel(a: android.animation.Animator) { canceled = true }
+            override fun onAnimationEnd(a: android.animation.Animator) { if (!canceled && !touching) { drawLeft = leftSide; invalidate(); onBulge?.invoke() } }
         })
         animator.start()
     }
@@ -462,7 +462,7 @@ class ScrubberView(context: Context) : View(context) {
     private fun endWarm() { if (warm) { warm = false; alpha = 1f; invalidate() } }
 
     private fun glyph(i: StripItem) = when (i) {
-        StripItem.Favourites -> "★"
+        StripItem.Favorites -> "★"
         StripItem.Actions -> "◆"
         StripItem.More -> "…"
         is StripItem.Letter -> i.letter
@@ -495,7 +495,7 @@ class ScrubberView(context: Context) : View(context) {
         val s = slot(left)
         val top = bandTop(left)
         val ex = edgeX(left)
-        val towardCentre = if (left) 1f else -1f
+        val towardCenter = if (left) 1f else -1f
         val cap = StripGeometry.cap(width.toFloat(), restOffset, p0)
         val p = StripGeometry.peakOffset(StripGeometry.distance(fingerU, restOffset), p0, cap)
         val reach = StripGeometry.reach(p, p0, cap)
@@ -512,8 +512,8 @@ class ScrubberView(context: Context) : View(context) {
             val half = plateHalf
             val a = (vis * (if (plateFollows) 1f - ta else 1f) * 255).toInt()
             if (a > 2) {
-                val x0 = ex + towardCentre * (restOffset - half)
-                val x1 = ex + towardCentre * (restOffset + half)
+                val x0 = ex + towardCenter * (restOffset - half)
+                val x1 = ex + towardCenter * (restOffset + half)
                 plateRect.set(minOf(x0, x1), bandTop(left) - dp(6f), maxOf(x0, x1), bandBottom(left) + dp(6f))
                 pp.draw(c, plateRect, minOf(pp.radius, half), a)
             }
@@ -526,7 +526,7 @@ class ScrubberView(context: Context) : View(context) {
                 var y = from
                 ribbon.rewind()
                 while (true) {
-                    val x = ex + towardCentre * (restOffset + StripGeometry.offset((y - fingerY) / s, p, reach) * ta)
+                    val x = ex + towardCenter * (restOffset + StripGeometry.offset((y - fingerY) / s, p, reach) * ta)
                     if (y == from) ribbon.moveTo(x, y) else ribbon.lineTo(x, y)
                     if (y >= to) break
                     y = minOf(to, y + step)
@@ -546,14 +546,14 @@ class ScrubberView(context: Context) : View(context) {
             // The magnification keeps 02 §3's reach; only the sideways bulge grows and widens with the finger's distance.
             val scale = if (ta > 0f) 1f + (StripGeometry.scale(restSlots, spread.peak) - 1f) * ta else 1f
             val bulge = if (ta > 0f) StripGeometry.offset(slots, p, reach) * ta else 0f
-            val x = ex + towardCentre * (restOffset + bulge)
+            val x = ex + towardCenter * (restOffset + bulge)
             val isSel = touching && ta > 0f && i == selected
             val isHigh = !touching && i == highlightIndex
             paint.textSize = letterSize(i, scale)
             paint.typeface = if (isSel || isHigh) bold else regular
             val base = when {
                 isSel -> th.colors.stripTextActive
-                items[i] === StripItem.Favourites && th.look.star != null -> th.look.star!! // 016 A2: a color of its own, or the accent
+                items[i] === StripItem.Favorites && th.look.star != null -> th.look.star!! // 016 A2: a color of its own, or the accent
                 isHigh && overLight -> androidx.core.graphics.ColorUtils.blendARGB(th.markAccent, th.colors.stripText or 0xFF000000.toInt(), 0.5f) // theme-ok: opaque; a mark needs 3:1 on the veil
                 isHigh -> th.look.stripAtRest ?: th.markAccent
                 else -> th.colors.stripText
@@ -571,7 +571,7 @@ class ScrubberView(context: Context) : View(context) {
             // Letter indicator beside the selected letter on the center side, so the thumb doesn't cover it.
             val r = dp(28f)
             placeIndicator(spot, fingerU, fingerY, restOffset + p * ta, p * ta, reach * s)
-            val bx = ex + towardCentre * spot.u
+            val bx = ex + towardCenter * spot.u
             bubblePaint.alpha = (255 * ta).toInt()
             bubbleText.alpha = (255 * ta).toInt()
             c.drawCircle(bx, spot.y, r * (0.85f + 0.15f * ta), bubblePaint)

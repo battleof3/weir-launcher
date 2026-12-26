@@ -19,21 +19,21 @@ class Db(private val context: Context) : SQLiteOpenHelper(context, FILE, null, 1
 
     private fun <T> safe(fallback: T, op: () -> T): T = safely(context, FILE, TABLES, fallback, op)
 
-    fun readFavourites(): List<Fav> = safe(emptyList()) {
-        readableDatabase.rawQuery("SELECT component, serial, pkg, missing_since FROM favourites ORDER BY pos", null).use { c ->
+    fun readFavorites(): List<Fav> = safe(emptyList()) {
+        readableDatabase.rawQuery("SELECT component, serial, pkg, missing_since FROM $FAVORITES ORDER BY pos", null).use { c ->
             buildList {
                 c.eachRow { add(Fav(EntryKey(it.getString(0), it.getLong(1)), it.getString(2), if (it.isNull(3)) null else it.getLong(3))) }
             }
         }
     }
 
-    fun replaceFavourites(list: List<Fav>) = safe(Unit) {
+    fun replaceFavorites(list: List<Fav>) = safe(Unit) {
         val db = writableDatabase
         db.beginTransaction()
         try {
-            db.delete("favourites", null, null)
+            db.delete(FAVORITES, null, null)
             list.forEachIndexed { i, f ->
-                db.insert("favourites", null, ContentValues().apply {
+                db.insert(FAVORITES, null, ContentValues().apply {
                     put("pos", i); put("component", f.key.component); put("serial", f.key.serial); put("pkg", f.packageName)
                     if (f.missingSince != null) put("missing_since", f.missingSince) else putNull("missing_since")
                 })
@@ -63,10 +63,12 @@ class Db(private val context: Context) : SQLiteOpenHelper(context, FILE, null, 1
 
     internal companion object {
         const val FILE = "launcher.db"
+        /** The table's name on every device since the first version: it stays as it is, whatever the names in the code are. */
+        private const val FAVORITES = "favourites"
         private fun launchTable(name: String) = TableSpec(name,
             "CREATE TABLE $name (component TEXT NOT NULL, serial INTEGER NOT NULL, time INTEGER NOT NULL)", listOf("component", "serial", "time"))
         val TABLES = listOf(
-            TableSpec("favourites", "CREATE TABLE favourites (pos INTEGER NOT NULL, component TEXT NOT NULL, serial INTEGER NOT NULL, pkg TEXT NOT NULL, missing_since INTEGER)",
+            TableSpec(FAVORITES, "CREATE TABLE $FAVORITES (pos INTEGER NOT NULL, component TEXT NOT NULL, serial INTEGER NOT NULL, pkg TEXT NOT NULL, missing_since INTEGER)",
                 listOf("pos", "component", "serial", "pkg", "missing_since")),
             launchTable("launches"), launchTable("search_launches"),
         )

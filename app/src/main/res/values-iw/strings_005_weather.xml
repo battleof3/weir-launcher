@@ -42,7 +42,7 @@
     <string name="wx_stale">לא מעודכן</string>
     <string name="weather_link_om">Open-Meteo.com</string>
     <string name="weather_link_met">MET Norway (met.no)</string>
-    <string name="weather_link_licence">רישיון: CC BY 4.0</string>
+    <string name="weather_link_license">רישיון: CC BY 4.0</string>
     <string name="weather_link_note">נפתח בדפדפן</string>
     <string name="weather_link_none">אין דפדפן זמין</string>
 </resources>

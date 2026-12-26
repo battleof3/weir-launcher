@@ -16,17 +16,17 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Favourites: in-memory state is the truth for the UI; every change is written promptly on the IO thread. */
-class FavouritesStore(private val db: Db, private val scope: CoroutineScope, private val io: CoroutineDispatcher) {
+class FavoritesStore(private val db: Db, private val scope: CoroutineScope, private val io: CoroutineDispatcher) {
     private val _state = MutableStateFlow<List<Fav>?>(null)
     /** null until loaded from disk. */
     val state: StateFlow<List<Fav>?> = _state
 
     fun load() {
-        scope.launch(io) { _state.update { it ?: db.readFavourites() }; dev.cleanroom.launcher.Perf.once("favsRead") }
+        scope.launch(io) { _state.update { it ?: db.readFavorites() }; dev.cleanroom.launcher.Perf.once("favsRead") }
     }
 
     private fun persist() {
-        scope.launch(io) { _state.value?.let { db.replaceFavourites(it) } }
+        scope.launch(io) { _state.value?.let { db.replaceFavorites(it) } }
     }
 
     private fun change(f: (List<Fav>) -> List<Fav>) {
@@ -53,7 +53,7 @@ class FavouritesStore(private val db: Db, private val scope: CoroutineScope, pri
         definitelyGone: (String, Long) -> Boolean = { _, _ -> false },
     ) {
         val cur = _state.value ?: return
-        val next = FavouritesLogic.reconcile(cur, entries, okSerials, now, definitelyGone)
+        val next = FavoritesLogic.reconcile(cur, entries, okSerials, now, definitelyGone)
         if (next != cur) change { next }
     }
 }

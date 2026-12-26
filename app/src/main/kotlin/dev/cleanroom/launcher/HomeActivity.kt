@@ -72,7 +72,7 @@ import dev.cleanroom.launcher.model.EntryKey
 import dev.cleanroom.launcher.search.SearchController
 import dev.cleanroom.launcher.search.SearchHost
 import dev.cleanroom.launcher.ui.AppListAdapter
-import dev.cleanroom.launcher.ui.FavouritesAdapter
+import dev.cleanroom.launcher.ui.FavoritesAdapter
 import dev.cleanroom.launcher.ui.OptionsSheet
 import dev.cleanroom.launcher.ui.ReorderPanel
 import dev.cleanroom.launcher.ui.RootLayout
@@ -172,7 +172,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private lateinit var scrubber: ScrubberView
     private lateinit var searchPanel: SearchPanel
     private lateinit var reorderPanel: ReorderPanel
-    private lateinit var favAdapter: FavouritesAdapter
+    private lateinit var favAdapter: FavoritesAdapter
     private lateinit var listAdapter: AppListAdapter
     private lateinit var searchAdapter: SearchAdapter
     private lateinit var dot: DotController
@@ -213,15 +213,15 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private val showFavHint = Runnable {
         if (!favHintPending || homeCovered()) return@Runnable
         favHintPending = false
-        toast(R.string.too_many_favourites)
+        toast(R.string.too_many_favorites)
     }
     private val flushPending = Runnable {
         if (!pendingHome || homeCovered()) return@Runnable
         pendingHome = false
-        // Round 12 (T27): the favourites slide to their new place (refreshFavourites would otherwise lay them out at once and
+        // Round 12 (T27): the favourites slide to their new place (refreshFavorites would otherwise lay them out at once and
         // leave nothing to animate), and the top area swaps its content only now, the old look fading out as a picture.
         if (pendingTop) { pendingTop = false; applyTopContent(settings) }
-        refreshFavourites(animate = true)
+        refreshFavorites(animate = true)
         layoutFavs(animate = true)
     }
 
@@ -506,8 +506,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (appliedTheme !== dev.cleanroom.launcher.theme.Themes.defaultResolved) applyTheme(appliedTheme)
         // Task 007 B: a theme change (the setting, the system's light/dark mode, the wallpaper colours) applies at once, without recreating Home.
         lifecycleScope.launch { app.themes.theme.collect { if (it !== appliedTheme) applyTheme(it) } }
-        lifecycleScope.launch { app.favourites.state.filterNotNull().collect { storedFavs = it; favsLoaded = true; refreshFavourites(); checkReady() } }
-        lifecycleScope.launch { app.repo.quickFavourites.filterNotNull().collect { Perf.once("quickLoaded"); quick = it; refreshFavourites(); checkReady() } }
+        lifecycleScope.launch { app.favorites.state.filterNotNull().collect { storedFavs = it; favsLoaded = true; refreshFavorites(); checkReady() } }
+        lifecycleScope.launch { app.repo.quickFavorites.filterNotNull().collect { Perf.once("quickLoaded"); quick = it; refreshFavorites(); checkReady() } }
         lifecycleScope.launch { firstFrame.await(); app.repo.entries.filterNotNull().collect { onEntriesPublished(it) } }
         lifecycleScope.launch { app.iconPacks.hiddenTick.drop(1).collect { if (entriesLoaded) { modelEntries = null; refreshListModel(snapshot = false); dot.onOrderChanged() } } }
         initWallpaperHint()
@@ -631,7 +631,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun loadCachedStrip() {
         val letters = dev.cleanroom.launcher.list.cachedStripLetters(app.stripLetters)
         if (letters.isEmpty()) return
-        val items = listOf<StripItem>(StripItem.Favourites) + letters.map { StripItem.Letter(it) } + StripItem.More
+        val items = listOf<StripItem>(StripItem.Favorites) + letters.map { StripItem.Letter(it) } + StripItem.More
         cachedStrip = items
         scrubber.items = items
     }
@@ -653,7 +653,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         )
         root = RootLayout(this)
 
-        favAdapter = FavouritesAdapter(app.icons, callbacks) { previewFor(it, list = false) }.also { it.animatePreviews = { previewAnimNow } }
+        favAdapter = FavoritesAdapter(app.icons, callbacks) { previewFor(it, list = false) }.also { it.animatePreviews = { previewAnimNow } }
         favs = dev.cleanroom.launcher.ui.RowRecyclerView(this).apply {
             defaultFocusHighlightEnabled = false // the platform focus highlight would veil the whole screen after key events
             layoutManager = LinearLayoutManager(context)
@@ -682,7 +682,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         favs.stretch.top = { false }
         favs.stretch.bottom = { settings.swipeDown != SwipeDown.SHADE }
         hint = TextView(this).apply {
-            setText(R.string.favourites_hint)
+            setText(R.string.favorites_hint)
             textSize = 16f
             visibility = View.GONE
             setOnClickListener { openListAt(1) } // design choice: tapping the hint opens the app list
@@ -782,7 +782,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
         reorderPanel = ReorderPanel(this, app.icons).apply {
             visibility = View.GONE
-            onOrder = { app.favourites.reorder(it) }
+            onOrder = { app.favorites.reorder(it) }
             onDone = { closeReorder() }
         }
         root.addView(reorderPanel, FrameLayout.LayoutParams(-1, -1))
@@ -1197,7 +1197,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     private fun onEntriesChanged(built: Built?) {
         app.icons.retryFailed()
-        refreshFavourites()
+        refreshFavorites()
         checkReady()
         updateScrubberVisibility()
         dot.onEntriesChanged()
@@ -1220,7 +1220,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     /** Nothing more to wait for: every icon is there or could not be drawn. */
     private fun favIconsSettled() = visibleFavs.all { app.icons.cached(it) != null || app.icons.failedNow(it) }
 
-    private fun refreshFavourites(animate: Boolean = false) {
+    private fun refreshFavorites(animate: Boolean = false) {
         val byKey = (if (entriesLoaded) entries else quick ?: emptyList()).associateBy { it.key }
         visibleFavs = storedFavs.mapNotNull { byKey[it.key] }
         if (homeCovered() && visibleFavs.map { it.key } != favAdapter.items.map { it.key }) { pendingHome = true; return }
@@ -1228,7 +1228,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         favAdapter.submit(visibleFavs)
         if (entriesLoaded) app.icons.keepOnDisk(visibleFavs)
         // Shown when no favourite is on Home: none saved, or all saved ones are temporarily unavailable (DECISIONS r2 #5).
-        hint.setText(if (storedFavs.isEmpty()) R.string.favourites_hint else R.string.favourites_unavailable_hint)
+        hint.setText(if (storedFavs.isEmpty()) R.string.favorites_hint else R.string.favorites_unavailable_hint)
         // The hint names the letter strip, so on a fresh install it appears with the strip (answer 007 §3).
         val showHint = favsLoaded && visibleFavs.isEmpty() && (storedFavs.isEmpty() || entriesLoaded) && (entriesLoaded || cachedStrip != null)
         if (showHint && hint.visibility != View.VISIBLE && freshFade) fadeInWhenReady(hint)
@@ -1514,11 +1514,11 @@ class HomeActivity : ComponentActivity(), SearchHost {
                         updateScrim()
                     }
                     addListener(object : android.animation.AnimatorListenerAdapter() {
-                        private var cancelled = false
-                        override fun onAnimationCancel(a: android.animation.Animator) { cancelled = true }
+                        private var canceled = false
+                        override fun onAnimationCancel(a: android.animation.Animator) { canceled = true }
                         override fun onAnimationEnd(a: android.animation.Animator) {
-                            if (!cancelled) animActive = false
-                            if (!cancelled) { favs.translationY = 0f; notifHint.translationY = 0f; hint.translationY = (padTarget + dpi(16f)).toFloat(); clipTopAboveRows(false); updateScrim() }
+                            if (!canceled) animActive = false
+                            if (!canceled) { favs.translationY = 0f; notifHint.translationY = 0f; hint.translationY = (padTarget + dpi(16f)).toFloat(); clipTopAboveRows(false); updateScrim() }
                         }
                     })
                 }
@@ -1585,7 +1585,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val item = pendingSelect ?: return
         pendingSelect = null
         val idx = model.stripItems.indexOf(item).let { i ->
-            if (i >= 0) i else if (item is StripItem.Favourites) 0 else nextSectionAfter(item) // letter gone: the next section after it
+            if (i >= 0) i else if (item is StripItem.Favorites) 0 else nextSectionAfter(item) // letter gone: the next section after it
         }
         if (idx <= 0) { if (listShown) { hideList(true); scrubber.highlightIndex = 0 } }
         else {
@@ -1606,7 +1606,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val items = scrubber.items
         if (items.getOrNull(index) == item) return index
         val i = items.indexOf(item)
-        return if (i >= 0) i else if (item is StripItem.Favourites) 0 else nextSectionAfter(item, items)
+        return if (i >= 0) i else if (item is StripItem.Favorites) 0 else nextSectionAfter(item, items)
     }
 
     private fun onSelect(index: Int) {
@@ -1616,7 +1616,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             // bulge on the strip) and scroll to the section when the entries arrive.
             val item = scrubber.items.getOrNull(index) ?: return
             pendingSelect = item
-            if (item == StripItem.Favourites) { hideList(true); scrubber.highlightIndex = 0 }
+            if (item == StripItem.Favorites) { hideList(true); scrubber.highlightIndex = 0 }
             else { showList(true); scrubber.highlightIndex = index }
             return
         }
@@ -1824,18 +1824,18 @@ class HomeActivity : ComponentActivity(), SearchHost {
         root.cancelGesture() // the long press ended this gesture: moving on must not swipe Home (spec 03 §6)
         notifPanel.close()
         val bounds = Rect().also { anchor.getGlobalVisibleRect(it) }
-        val isFav = app.favourites.contains(e.key)
+        val isFav = app.favorites.contains(e.key)
         val reorder: (() -> Unit)? =
-            if (source == Source.FAVOURITE && visibleFavs.size >= 2) ({ openReorder(e.key) }) else null
+            if (source == Source.FAVORITE && visibleFavs.size >= 2) ({ openReorder(e.key) }) else null
         sheet?.dismiss()
         sheet = OptionsSheet.show(this, e, isFav, 0, SheetActions( // the dialog window already sits above the navigation bar
             onDetails = {
                 // QA r14 part 1: Back from the details page opened from the app list returns to the list (search likewise keeps
                 // its query); only from Home's favourites does coming back mean plain Home.
-                if (app.repo.showDetails(e, bounds, null)) { if (source == Source.FAVOURITE) awayFromHome = true } else toast(R.string.action_failed)
+                if (app.repo.showDetails(e, bounds, null)) { if (source == Source.FAVORITE) awayFromHome = true } else toast(R.string.action_failed)
             },
             onUninstall = { uninstall(e) },
-            onToggleFavourite = if (!isFav && hides(e)) null else ({ toggleFavourite(e, isFav) }),
+            onToggleFavorite = if (!isFav && hides(e)) null else ({ toggleFavorite(e, isFav) }),
             onReorder = reorder,
             onIcon = { openIconChooser(e) },
         ))
@@ -1868,13 +1868,13 @@ class HomeActivity : ComponentActivity(), SearchHost {
         }
     }
 
-    private fun toggleFavourite(e: AppEntry, isFav: Boolean) {
-        if (isFav) { app.favourites.remove(e.key); return }
+    private fun toggleFavorite(e: AppEntry, isFav: Boolean) {
+        if (isFav) { app.favorites.remove(e.key); return }
         val before = visibleFavs.size
-        app.favourites.add(e)
+        app.favorites.add(e)
         // One gentle hint each time the count crosses the suggested limit (spec 03 §7).
-        if (before <= SUGGESTED_FAVOURITES && before + 1 > SUGGESTED_FAVOURITES) {
-            if (homeCovered()) favHintPending = true else toast(R.string.too_many_favourites)
+        if (before <= SUGGESTED_FAVORITES && before + 1 > SUGGESTED_FAVORITES) {
+            if (homeCovered()) favHintPending = true else toast(R.string.too_many_favorites)
         }
     }
 
@@ -1945,7 +1945,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         mode = Mode.HOME
         homeUncovered()
         searchCtl.onClose()
-        refreshFavourites()
+        refreshFavorites()
         searchPanel.reset()
         searchPanel.animate().cancel()
         if (animate) {
@@ -2161,7 +2161,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             recreate()
             return
         }
-        refreshFavourites()
+        refreshFavorites()
         topArea.applyFormats()
         // QA r10 FAIL (004 C1): the rows' and the panel's time words ("now", "1m") were made again only at the next minute change after a live
         // language switch. The locale broadcast can arrive before this activity's resources have the new language, so the texts are made
@@ -2502,7 +2502,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         /** The pull down at the list's top: a release within this time counts as a flick (DECISIONS, app list). */
         const val PULL_FLICK_MS = 300L
         const val STATE_SEARCH = "search_query"
-        const val SUGGESTED_FAVOURITES = 9
+        const val SUGGESTED_FAVORITES = 9
         const val REVEAL_GRACE_MS = 600L
         /** The longest wait for favorites' icons that are being drawn anew. */
         const val ICON_GRACE_MS = 2500L

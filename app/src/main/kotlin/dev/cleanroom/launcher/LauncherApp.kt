@@ -5,7 +5,7 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import dev.cleanroom.launcher.data.AppRepository
 import dev.cleanroom.launcher.data.Db
-import dev.cleanroom.launcher.data.FavouritesStore
+import dev.cleanroom.launcher.data.FavoritesStore
 import dev.cleanroom.launcher.data.IconLoader
 import dev.cleanroom.launcher.data.SettingsStore
 import dev.cleanroom.launcher.data.UsageStore
@@ -34,7 +34,7 @@ class LauncherApp : Application() {
     lateinit var themes: dev.cleanroom.launcher.theme.ThemeManager
     /** Width in px Home gives the top area (screen minus the side reserves); settings measures the snap point with it (QA r12 T14). */
     @Volatile var topAreaWidthPx = 0
-    lateinit var favourites: FavouritesStore
+    lateinit var favorites: FavoritesStore
     lateinit var usage: UsageStore
     lateinit var repo: AppRepository
     lateinit var icons: IconLoader
@@ -80,11 +80,11 @@ class LauncherApp : Application() {
         val db = Db(this)
         settings = SettingsStore(this, scope, io)
         themes = dev.cleanroom.launcher.theme.ThemeManager(this, scope, settings)
-        favourites = FavouritesStore(db, scope, io)
+        favorites = FavoritesStore(db, scope, io)
         usage = UsageStore(db, scope, io)
         normalizer = LabelNormalizer(if (Build.VERSION.SDK_INT >= 29) icuTransliterator() else null)
         search = SearchEngine(normalizer)
-        repo = AppRepository(this, scope, io, normalizer, favourites)
+        repo = AppRepository(this, scope, io, normalizer, favorites)
         icons = IconLoader(repo, scope, (resources.displayMetrics.density * 48).toInt())
         repo.iconSizePx = icons.sizePx
         iconPacks = dev.cleanroom.launcher.icons.IconPackManager(this, scope)
@@ -120,8 +120,8 @@ class LauncherApp : Application() {
             iconPacks.reconcilePicks(entries, ok) // task 013 A3
             dot.reconcile(entries, ok, now, repo::packageGone, dotShortcuts::isGone, existing)
         }
-        favourites.load()
-        scope.launch(io) { favourites.state.value?.let { repo.loadQuick(it, saved) } }
+        favorites.load()
+        scope.launch(io) { favorites.state.value?.let { repo.loadQuick(it, saved) } }
         dot.load()
         scope.launch(io) {
             dot.get(dev.cleanroom.launcher.dot.Gesture.TAP)?.let { dotResolver.cached(it) } // its saved face
@@ -174,9 +174,9 @@ class LauncherApp : Application() {
     fun prepareHome() {
         try { homeRead.await(HOME_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (e: InterruptedException) { return }
         iconPacks.awaitStyle(HOME_WAIT_MS)
-        repo.quickFavourites.value?.let { q ->
+        repo.quickFavorites.value?.let { q ->
             val byKey = q.associateBy { it.key }
-            icons.loadNow(favourites.state.value.orEmpty().mapNotNull { byKey[it.key] }, HOME_WAIT_MS)
+            icons.loadNow(favorites.state.value.orEmpty().mapNotNull { byKey[it.key] }, HOME_WAIT_MS)
         }
         Perf.once("homePrepared")
     }

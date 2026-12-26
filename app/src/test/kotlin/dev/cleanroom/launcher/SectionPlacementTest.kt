@@ -23,13 +23,13 @@ class SectionPlacementTest {
         assertEquals(0, SectionPlacement.firstEntryTop(rows(n), gaps(n, starts), 0, 1000))
     }
 
-    @Test fun sectionNearStartCannotReachCentre() {
+    @Test fun sectionNearStartCannotReachCenter() {
         val n = 60; val starts = listOf(0, 2, 20)
         // entry 2 sits 2 rows + the 60 px gap below the top, above the line (333): the list stays at its top
         assertEquals(260, SectionPlacement.firstEntryTop(rows(n), gaps(n, starts), 2, 1000))
     }
 
-    @Test fun lastSectionIsShownBelowCentreWithListAtEnd() {
+    @Test fun lastSectionIsShownBelowCenterWithListAtEnd() {
         val n = 30; val starts = listOf(0, 10, 20, 29)
         val g = gaps(n, starts); val area = 1000
         val total = n * h + g.sum()
@@ -75,24 +75,24 @@ class SectionPlacementR13Test {
     @Test fun moreMarkerIsAlwaysTheListAtItsEnd() {
         // 40 rows, the extra section (row 29 on) has 11 rows: long enough to be centred, but the more marker means the end.
         val n = 40; val g = gaps(n, listOf(0, 10, 20, 29)); val area = 1000
-        val centred = SectionPlacement.firstEntryTop(rows(n), g, 29, area)
+        val centered = SectionPlacement.firstEntryTop(rows(n), g, 29, area)
         val atEnd = SectionPlacement.firstEntryTop(rows(n), g, 29, area, toEnd = true)
-        assertEquals(area / 3, centred)
+        assertEquals(area / 3, centered)
         assertEquals(area - 11 * h, atEnd) // the last row ends at the area's bottom
         assertEquals(atEnd - gap, SectionPlacement.layoutOffset(rows(n), g, 29, area, toEnd = true))
     }
 
-    @Test fun centreExtraMovesTheCentreDownWithoutChangingTheEnd() {
+    @Test fun centerExtraMovesTheCenterDownWithoutChangingTheEnd() {
         val n = 60; val starts = listOf(0, 10, 20, 30, 40, 50); val g = gaps(n, starts)
         val plain = SectionPlacement.firstEntryTop(rows(n), g, 30, 1000)
-        val extra = SectionPlacement.firstEntryTop(rows(n), g, 30, 1000, centreExtra = 140)
+        val extra = SectionPlacement.firstEntryTop(rows(n), g, 30, 1000, centerExtra = 140)
         assertEquals(plain + 47, extra) // (1000 + 140) / 3 = 380 vs 333
-        assertEquals(SectionPlacement.firstEntryTop(rows(n), g, 59, 1000), SectionPlacement.firstEntryTop(rows(n), g, 59, 1000, centreExtra = 0))
+        assertEquals(SectionPlacement.firstEntryTop(rows(n), g, 59, 1000), SectionPlacement.firstEntryTop(rows(n), g, 59, 1000, centerExtra = 0))
     }
 }
 
 class StripIndexAfterTest {
-    private fun items(vararg l: String) = listOf<dev.cleanroom.launcher.list.StripItem>(dev.cleanroom.launcher.list.StripItem.Favourites) +
+    private fun items(vararg l: String) = listOf<dev.cleanroom.launcher.list.StripItem>(dev.cleanroom.launcher.list.StripItem.Favorites) +
         l.map { dev.cleanroom.launcher.list.StripItem.Letter(it) } + dev.cleanroom.launcher.list.StripItem.More
 
     @Test fun missingLetterLeadsToTheNextSection() {

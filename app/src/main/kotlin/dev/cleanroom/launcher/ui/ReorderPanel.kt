@@ -143,8 +143,8 @@ class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayo
         list.recycledViewPool.clear()
     }
 
-    fun open(favourites: List<AppEntry>, highlightKey: EntryKey?) {
-        items.clear(); items.addAll(favourites)
+    fun open(favorites: List<AppEntry>, highlightKey: EntryKey?) {
+        items.clear(); items.addAll(favorites)
         highlight = highlightKey
         adapter.notifyDataSetChanged()
         // Opens at the top (the favourites above the chosen one are not hidden). Only when the chosen row would be off screen

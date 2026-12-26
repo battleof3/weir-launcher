@@ -31,7 +31,7 @@ class Section(val letter: String, val firstRow: Int)
 class ListModel(val rows: List<Row>, val sections: List<Section>, val extraRow: Int) {
     /** Strip items: favourites marker, sections, more marker. Index into this list = strip index. */
     val stripItems: List<StripItem> =
-        listOf(StripItem.Favourites) + sections.map { StripItem.Letter(it.letter) } + StripItem.More
+        listOf(StripItem.Favorites) + sections.map { StripItem.Letter(it.letter) } + StripItem.More
 
     /** Row index the list should centre for a strip index (not valid for the favourites marker). */
     fun rowForStrip(stripIndex: Int): Int = when {
@@ -50,7 +50,7 @@ class ListModel(val rows: List<Row>, val sections: List<Section>, val extraRow: 
 }
 
 sealed interface StripItem {
-    data object Favourites : StripItem
+    data object Favorites : StripItem
     /** Top marker of the dot button's action picker: the built-in actions at its head (task 004 A1). */
     data object Actions : StripItem
     data class Letter(val letter: String) : StripItem

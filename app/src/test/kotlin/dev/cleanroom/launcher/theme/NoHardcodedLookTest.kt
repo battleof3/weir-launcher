@@ -15,9 +15,9 @@ import java.io.File
 class NoHardcodedLookTest {
     private val root = File(".").absoluteFile.let { if (File(it, "src/main").isDirectory) it else File(it, "app") }
 
-    private val colour = listOf(
+    private val color = listOf(
         Regex("""\b0x[0-9A-Fa-f]{8}\b"""),
-        Regex("""\bColor\.(WHITE|BLACK|RED|GREEN|BLUE|YELLOW|CYAN|MAGENTA|GRAY|GREY|DKGRAY|LTGRAY)\b"""),
+        Regex("""\bColor\.(WHITE|BLACK|RED|GREEN|BLUE|YELLOW|CYAN|MAGENTA|GRAY|DKGRAY|LTGRAY)\b"""),
         Regex("""\bColor\.(rgb|argb|parseColor|valueOf|HSVToColor)\("""),
         Regex("""\bR\.color\."""),
         Regex("""\bandroid\.R\.color\.(?!transparent)"""),
@@ -54,7 +54,7 @@ class NoHardcodedLookTest {
                 if (raw.contains("// theme-ok:")) return@forEachIndexed
                 val line = raw.substringBefore("//").replace(Regex("\"[^\"]*\"")) { m -> if (font[1].matches(m.value)) m.value else "\"\"" }
                 val kind = when {
-                    colour.any { it.containsMatchIn(line) } -> "colour"
+                    color.any { it.containsMatchIn(line) } -> "color"
                     font.any { it.containsMatchIn(line) } -> "font"
                     radius.any { it.containsMatchIn(line) } -> "corner radius"
                     else -> null
@@ -77,7 +77,7 @@ class NoHardcodedLookTest {
         return out
     }
 
-    @Test fun noColourFontOrRadiusOutsideTheTheme() {
+    @Test fun noColorFontOrRadiusOutsideTheTheme() {
         val found = scan()
         if (found.isNotEmpty()) fail("Hard-coded look outside the theme (task 007 B2), ${found.size}:\n" + found.joinToString("\n"))
     }

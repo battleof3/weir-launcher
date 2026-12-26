@@ -54,10 +54,10 @@ class StoredNamesTest {
     @Test fun favoritesAndLaunches() {
         val before = tables("launcher.db")
         val db = Db(c)
-        assertEquals(favorites, db.readFavourites())
+        assertEquals(favorites, db.readFavorites())
         assertEquals(listOf(mail), db.readLaunches("launches", 0).map { it.key })
         assertEquals(listOf(maps), db.readLaunches("search_launches", 0).map { it.key })
-        db.replaceFavourites(favorites.reversed())
+        db.replaceFavorites(favorites.reversed())
         db.close()
         // Written to the same table, which is still the only one: an older build finds them too.
         assertEquals(favorites.reversed().map { it.key.component }, raw("launcher.db", "SELECT component FROM favourites ORDER BY pos"))

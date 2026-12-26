@@ -246,7 +246,7 @@ class NotificationStore(private val app: Application) {
     }
 
     /** What happened when an action was sent (B06.5). */
-    enum class SendResult { SENT, CANCELLED, GONE }
+    enum class SendResult { SENT, CANCELED, GONE }
 
     /**
      * Sends the pending intent of action [index] of [key]. Never dismisses: the platform applies no auto-cancel to action
@@ -269,10 +269,10 @@ class NotificationStore(private val app: Application) {
             pi.send(app, 0, fill, null, null, null, options)
             SendResult.SENT
         } catch (e: PendingIntent.CanceledException) {
-            SendResult.CANCELLED
+            SendResult.CANCELED
         } catch (e: Exception) {
             Log.w(TAG, "action failed: ${e.javaClass.simpleName}")
-            SendResult.CANCELLED
+            SendResult.CANCELED
         }
     }
 

@@ -143,7 +143,7 @@ class StripGeometryTest {
     }
 
     /** Neighboring letters' boxes stay apart at every finger height, distance and number of items (band about 480 high). */
-    @Test fun neighbouringLettersDoNotOverlap() {
+    @Test fun neighboringLettersDoNotOverlap() {
         val gap = 4f
         for (items in listOf(3, 12, 20, 28)) for (d in listOf(0f, 25f, 60f, 120f, 200f, 300f)) {
             val slot = 480f / items

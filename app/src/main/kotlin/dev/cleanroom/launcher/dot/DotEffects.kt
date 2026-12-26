@@ -70,7 +70,7 @@ class DotEffectsView(context: Context) : View(context) {
             val travel = TRAVEL_START + (1f - TRAVEL_START) * curve.getInterpolation(h.p)
             val outer = h.inner + (h.strength.outerFactor * h.inner - h.inner) * travel
             val alpha = h.strength.peakAlpha * (1f - h.p)
-            val colour = ThemeManager.current.colors.dotHalo
+            val color = ThemeManager.current.colors.dotHalo
             val f = (h.inner / outer).coerceIn(0f, 0.998f)
             // Round 13 (QA r9, 05 criterion 24): the ring keeps most of its opacity out to about 70 % of its width and only then
             // fades, so how far it has travelled can be seen: a soft and a bright halo at the same moment differ clearly in reach
@@ -88,7 +88,7 @@ class DotEffectsView(context: Context) : View(context) {
             Canvas(pic).drawCircle(side / 2f, side / 2f, outer * SCALE, paint)
             val half = side / 2f / SCALE
             at.set(h.cx - half, h.cy - half, h.cx + half, h.cy + half)
-            show.color = colour or (0xFF shl 24)
+            show.color = color or (0xFF shl 24)
             c.drawBitmap(pic, null, at, show)
         }
     }

@@ -18,7 +18,7 @@ import dev.cleanroom.launcher.model.AppEntry
 class RowHolder(val row: AppRowView) : RecyclerView.ViewHolder(row)
 
 /** What opened the options sheet; decides which actions it offers. */
-enum class Source { LIST, FAVOURITE, SEARCH }
+enum class Source { LIST, FAVORITE, SEARCH }
 
 class RowCallbacks(
     val onClick: (AppEntry, View) -> Unit,
@@ -321,7 +321,7 @@ class AppListAdapter(
 }
 
 /** Favourites on Home: same row format without section letters. */
-class FavouritesAdapter(
+class FavoritesAdapter(
     private val icons: IconLoader,
     private val cb: RowCallbacks,
     private val previewFor: (AppEntry) -> RowPreview? = { null },
@@ -391,6 +391,6 @@ class FavouritesAdapter(
         v.bind(e, null, null, icons, preview = p)
         v.wireNotifications(e, cb)
         v.setOnClickListener { cb.onClick(e, v) }
-        v.setOnLongClickListener { cb.onLongClick(e, v, Source.FAVOURITE); true }
+        v.setOnLongClickListener { cb.onLongClick(e, v, Source.FAVORITE); true }
     }
 }

@@ -40,7 +40,7 @@ class AppRepository(
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher,
     private val normalizer: LabelNormalizer,
-    private val favourites: FavouritesStore,
+    private val favorites: FavoritesStore,
 ) {
     private val launcherApps = context.getSystemService(LauncherApps::class.java)
     private val userManager = context.getSystemService(UserManager::class.java)
@@ -116,7 +116,7 @@ class AppRepository(
                     if (user != Process.myUserHandle() && notInstalled(packageName, user)) { installTimes.removed(serial, packageName); installTimes.save() }
                     delay(2500)
                     val gone = try { launcherApps.getActivityList(packageName, user).isEmpty() } catch (e: Exception) { false }
-                    if (gone) favourites.removePackage(packageName, serial)
+                    if (gone) favorites.removePackage(packageName, serial)
                 }
                 touched(packageName)
             }
@@ -146,7 +146,7 @@ class AppRepository(
             }
         }, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         reload(immediate = true)
-        scope.launch(io) { favourites.state.collect { _entries.value?.let(::saveHome) } }
+        scope.launch(io) { favorites.state.collect { _entries.value?.let(::saveHome) } }
     }
 
     // Icon-cache invalidations are applied together with the next published list, so rows never reload a stale icon
@@ -297,8 +297,8 @@ class AppRepository(
         val tr = System.nanoTime()
         val okNow = System.currentTimeMillis()
         // Favourites were read from disk long before this (first thing at start); wait for them if not.
-        for (i in 0 until 100) { if (favourites.state.value != null) break; Thread.sleep(10) }
-        favourites.reconcile(all, okSerials, okNow) { pkg, serial -> packageGone(pkg, serial) }
+        for (i in 0 until 100) { if (favorites.state.value != null) break; Thread.sleep(10) }
+        favorites.reconcile(all, okSerials, okNow) { pkg, serial -> packageGone(pkg, serial) }
         dev.cleanroom.launcher.Perf.span("reconcile", tr)
         val pkgs = synchronized(touchedPkgs) { touchedPkgs.toList().also { touchedPkgs.clear() } }
         val availOnly = synchronized(touchedPkgs) { availPkgs.filter { it !in pkgs }.also { availPkgs.clear() } }
@@ -327,7 +327,7 @@ class AppRepository(
     fun readHome(): HomeSnapshot.Saved? = snapshotFile.read(locales())
     /** Keeps the favorites as they are now for the next start's first frame. IO thread. */
     private fun saveHome(all: List<AppEntry>) {
-        val known = favourites.state.value?.mapTo(LinkedHashSet()) { it.key } ?: return
+        val known = favorites.state.value?.mapTo(LinkedHashSet()) { it.key } ?: return
         val shown = all.filter { it.key in known }
         val stamps = HashMap<EntryKey, String>()
         for (e in shown) stampByKey[e.key]?.let { stamps[e.key] = it }
@@ -348,7 +348,7 @@ class AppRepository(
                 delay(TIDY_MS)
                 val other = otherStyle?.invoke()
                 val snap = HashMap(stampByKey)
-                val favs = favourites.state.value.orEmpty().mapTo(HashSet()) { it.key }
+                val favs = favorites.state.value.orEmpty().mapTo(HashSet()) { it.key }
                 val list = _entries.value.orEmpty().filter { it.key in favs }
                 kotlinx.coroutines.withContext(tidy) {
                     if (other != null) for (e in list) try { loadIcon(e, iconSizePx, given = other, keep = false) } catch (ex: Exception) { /* drawn when it is needed */ }
@@ -386,7 +386,7 @@ class AppRepository(
 
     private val _quick = MutableStateFlow<List<AppEntry>?>(null)
     /** Entries of the stored favourites only, resolved with a few targeted queries so Home can draw before [entries]. */
-    val quickFavourites: StateFlow<List<AppEntry>?> = _quick
+    val quickFavorites: StateFlow<List<AppEntry>?> = _quick
 
     /**
      * Resolves just the favourites, from the first profile queries (shared with the full load: one query per profile instead of one

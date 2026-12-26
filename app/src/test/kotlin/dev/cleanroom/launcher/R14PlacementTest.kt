@@ -20,7 +20,7 @@ class R14PlacementTest {
         assertEquals(2124, LowPlacement.bottomLine(h, 0.9f, h - 126, 150, 60, row))
     }
 
-    @Test fun threeFavouritesEndAtTheBottomLineAndNineKeepThatEdge() {
+    @Test fun threeFavoritesEndAtTheBottomLineAndNineKeepThatEdge() {
         val bl = 2160
         assertEquals(bl - 3 * row, LowPlacement.firstRowTop(320, bl, 3 * row))
         assertEquals(bl - 9 * row, LowPlacement.firstRowTop(320, bl, 9 * row))

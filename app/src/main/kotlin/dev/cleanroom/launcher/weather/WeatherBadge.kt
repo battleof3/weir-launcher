@@ -128,8 +128,8 @@ class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = fa
             duration = WeatherAnim.DURATION_MS; startDelay = delay
             addUpdateListener { icon.setProgress(it.animatedValue as Float) }
             addListener(object : AnimatorListenerAdapter() {
-                private var cancelled = false
-                override fun onAnimationCancel(a: Animator) { cancelled = true }
+                private var canceled = false
+                override fun onAnimationCancel(a: Animator) { canceled = true }
                 override fun onAnimationEnd(a: Animator) { icon.reset(); if (playAnim === a) playAnim = null }
             })
             start()

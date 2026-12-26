@@ -162,8 +162,8 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
         // app's own icon (C1: previews are not replaced).
         val styledPack = app.iconPacks.activePack != null
         val list = app.repo.loadIcon(e, size, bare = true) // task 015 A2: the button is a surface of its own, without a plate
-        val colour = (if (styledPack) app.repo.loadIcon(e, size, styled = false) else list) ?: vector(R.drawable.ic_dot_unset)
-        val styled = if (styledPack && list != null && !list.sameAs(colour)) list else null
+        val color = (if (styledPack) app.repo.loadIcon(e, size, styled = false) else list) ?: vector(R.drawable.ic_dot_unset)
+        val styled = if (styledPack && list != null && !list.sameAs(color)) list else null
         val info = app.repo.infoFor(e.key)
         var mono: Bitmap? = null
         if (Build.VERSION.SDK_INT >= 33 && info != null) {
@@ -172,8 +172,8 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
         }
         if (mono == null) role(e.packageName)?.let { mono = vector(it) }
         val m = mono
-        val rows = styled ?: colour
-        return if (m != null) DotResolved(name, spoken, m, true, rows, false, styled) else DotResolved(name, spoken, colour, false, rows, false, styled)
+        val rows = styled ?: color
+        return if (m != null) DotResolved(name, spoken, m, true, rows, false, styled) else DotResolved(name, spoken, color, false, rows, false, styled)
     }
 
     /** The adaptive icon's visible window is the middle 72/108 of the layer: draw the layer 1.5 times the box, centred. */

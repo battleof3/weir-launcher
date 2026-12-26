@@ -65,7 +65,7 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
         override fun afterInput(task: Runnable) = android.view.Choreographer.getInstance().postFrameCallback { task.run() }
     }
     private val vc = ViewConfiguration.get(context)
-    private val recogniser = DotGestureRecognizer(
+    private val recognizer = DotGestureRecognizer(
         DotConfig(
             slop = vc.scaledTouchSlop.toFloat(),
             minFlingVelocity = vc.scaledMinimumFlingVelocity.toFloat(),
@@ -175,20 +175,20 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
                 tracker = VelocityTracker.obtain().also { it.addMovement(e) }
                 releaseSpeed.clear(); addSamples(e)
                 face.pressed(true)
-                recogniser.onDown(e.rawX, e.rawY, e.eventTime)
+                recognizer.onDown(e.rawX, e.rawY, e.eventTime)
             }
-            MotionEvent.ACTION_MOVE -> { tracker?.addMovement(e); addSamples(e); recogniser.onMove(e.rawX, e.rawY, e.eventTime) }
+            MotionEvent.ACTION_MOVE -> { tracker?.addMovement(e); addSamples(e); recognizer.onMove(e.rawX, e.rawY, e.eventTime) }
             MotionEvent.ACTION_UP -> {
                 tracker?.addMovement(e); addSamples(e)
                 tracker?.computeCurrentVelocity(1000)
                 val speed = maxOf(hypot(tracker?.xVelocity ?: 0f, tracker?.yVelocity ?: 0f), releaseSpeed.speed())
                 face.pressed(false)
-                recogniser.onUp(e.rawX, e.rawY, speed, e.eventTime)
+                recognizer.onUp(e.rawX, e.rawY, speed, e.eventTime)
                 tracker?.recycle(); tracker = null
             }
             MotionEvent.ACTION_CANCEL -> {
                 face.pressed(false)
-                recogniser.onCancel()
+                recognizer.onCancel()
                 tracker?.recycle(); tracker = null
             }
         }
@@ -208,12 +208,12 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
     }
 
     override fun onDetachedFromWindow() {
-        recogniser.reset(); shaker?.cancel()
+        recognizer.reset(); shaker?.cancel()
         super.onDetachedFromWindow()
     }
 
     /** Called when the button is hidden or Home goes away: forget any touch in progress. */
-    fun resetTouch() { recogniser.reset(); face.pressed(false) }
+    fun resetTouch() { recognizer.reset(); face.pressed(false) }
 
     // ---- shake (spec 05 §7): three swings of decreasing size, about 380 ms, only moves the drawing
 

@@ -79,7 +79,7 @@ class NotifEngineTest {
         e.showCallProgress = false
         assertTrue(e.pl().isEmpty())
     }
-    @Test fun callWithSettingStillHonoursBadgeAndHiddenRules() {
+    @Test fun callWithSettingStillHonorsBadgeAndHiddenRules() {
         val e = engine(n("c", call = true, badge = false), n("h", progress = true, hidden = true))
         e.showCallProgress = true
         assertNull(e.pv()); assertEquals(listOf("c"), e.pl())
@@ -252,7 +252,7 @@ class NotifEngineTest {
         e.remove(e.planDismiss(listOf("c1")).drop); e.remove(e.planDismiss(listOf("c2")).drop)
         assertEquals(listOf("c3", "sum"), e.planDismiss(listOf("c3")).cancel)
     }
-    @Test fun autoSummaryNeverCancelled() {
+    @Test fun autoSummaryNeverCanceled() {
         val s = n("auto", auto = true, group = "r", summary = true)
         val e = engine(s, n("a1", group = "r"), n("a2", group = "r"))
         assertEquals(listOf("a1"), e.planDismiss(listOf("a1")).cancel)

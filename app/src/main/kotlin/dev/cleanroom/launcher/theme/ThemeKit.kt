@@ -238,14 +238,14 @@ object ThemeKit {
         SurfaceKit.bars(w, t)
         if (own) DialogScrim.show(d, host!!, ((t.colors.scrimSheet ushr 24) and 0xFF) / 255f, if (blur) dp(c, t.effects.blurDp).toInt() else 0, t.colors.sheetSolid)
         else { DialogScrim.drop(d); w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND); w.setDimAmount(((t.colors.scrimSheet ushr 24) and 0xFF) / 255f) }
-        recolour(w.decorView, t)
+        recolor(w.decorView, t)
         for (which in intArrayOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL)) {
             d.getButton(which)?.let { b -> b.setTextColor(t.colors.accent); b.typeface = typeface(c, t.type.medium); b.background = ripple(t.colors.ripple, dp(c, t.shapes.buttonDp)) }
         }
         // List rows of setItems/setSingleChoiceItems are created as the list lays out: recolour them as they appear.
         d.listView?.let { lv ->
             lv.setOnHierarchyChangeListener(object : ViewGroup.OnHierarchyChangeListener {
-                override fun onChildViewAdded(parent: View, child: View) = recolour(child, t)
+                override fun onChildViewAdded(parent: View, child: View) = recolor(child, t)
                 override fun onChildViewRemoved(parent: View, child: View) {}
             })
             lv.selector = ripple(t.colors.ripple)
@@ -253,7 +253,7 @@ object ThemeKit {
     }
 
     /** Text colours and fonts of a view tree (dialog contents built by the platform). Buttons are left to [style]. */
-    fun recolour(v: View, t: Theme) {
+    fun recolor(v: View, t: Theme) {
         when (v) {
             is Button -> Unit
             is CheckedTextView -> {
@@ -270,7 +270,7 @@ object ThemeKit {
             is TextView -> { if (v.id == android.R.id.message) v.textAlignment = View.TEXT_ALIGNMENT_VIEW_START // under its title, also in right-to-left (QA r23 visual 2)
                 v.setTextColor(if (v.tag == LINK_TAG) t.colors.link else if (v.id == android.R.id.message) t.colors.textSecondary else t.colors.textPrimary); v.typeface = typeface(v.context, t.type.body) }
             is SeekBar -> tintSeek(v, t)
-            is ViewGroup -> for (i in 0 until v.childCount) recolour(v.getChildAt(i), t)
+            is ViewGroup -> for (i in 0 until v.childCount) recolor(v.getChildAt(i), t)
         }
     }
 
@@ -288,7 +288,7 @@ object ThemeKit {
 
     private val TAG_PLATFORM_BG = dev.cleanroom.launcher.R.id.theme_platform_tint
     private val TAG_PLATFORM_TEXT = dev.cleanroom.launcher.R.id.theme_platform_text
-    /** Views tagged with this are links: [recolour] gives them the theme's link colour instead of the text colour. */
+    /** Views tagged with this are links: [recolor] gives them the theme's link colour instead of the text colour. */
     const val LINK_TAG = "theme-link"
 
     /** A mask colour for ripples: only its alpha matters (the ripple's own colour is the theme's). */

@@ -106,10 +106,10 @@ class Stretch(
                 val y = raw + ev.getY(i)
                 val dy = y - lastY
                 lastY = y
-                var recognised = false
+                var recognized = false
                 if (!vertical && !sideways) {
                     val tx = abs(ev.rawX - downX); val ty = abs(y - downY)
-                    if (ty > slop && ty >= tx) { vertical = true; recognised = true } else if (tx > slop) sideways = true
+                    if (ty > slop && ty >= tx) { vertical = true; recognized = true } else if (tx > slop) sideways = true
                 }
                 if (caught && abs(y - downY) > slop) {
                     // The stretch takes the whole move, so the list would see a still finger: a tap when it leaves, a long press when it
@@ -125,7 +125,7 @@ class Stretch(
                 }
                 if (!vertical || !Motion.enabled(host.context)) return forward(ev)
                 // Whatever the list itself can't use of this move goes into the stretch.
-                val move = if (recognised) y - downY else dy
+                val move = if (recognized) y - downY else dy
                 val dir = sign(move).toInt()
                 if (dir == 0) return forward(ev)
                 if (!canScroll(dir)) {

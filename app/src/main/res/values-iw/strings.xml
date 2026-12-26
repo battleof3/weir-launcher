@@ -4,8 +4,8 @@
      numeric forms so that the digits and the unit keep their order whatever the layout direction around them.
      The app name stays "Weir" (not translated). -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="favourites_unavailable_hint">המועדפים שלך אינם זמינים כרגע.\nהם יחזרו ברגע שהאפליקציות שלהם יחזרו.</string>
-    <string name="favourites_hint">אין עדיין מועדפים.\nפותחים את רשימת האפליקציות בעזרת פס האותיות, לוחצים לחיצה ארוכה על אפליקציה ובוחרים ״הוספה למועדפים״.</string>
+    <string name="favorites_unavailable_hint">המועדפים שלך אינם זמינים כרגע.\nהם יחזרו ברגע שהאפליקציות שלהם יחזרו.</string>
+    <string name="favorites_hint">אין עדיין מועדפים.\nפותחים את רשימת האפליקציות בעזרת פס האותיות, לוחצים לחיצה ארוכה על אפליקציה ובוחרים ״הוספה למועדפים״.</string>
     <string name="strip_description">פס אותיות</string>
 
     <string name="settings_entry">הגדרות מסך הבית</string>
@@ -14,12 +14,12 @@
     <string name="sheet_app_info">פרטי האפליקציה</string>
     <string name="sheet_uninstall">הסרת התקנה</string>
     <string name="sheet_uninstall_system">אי אפשר להסיר אפליקציות מערכת</string>
-    <string name="sheet_add_favourite">הוספה למועדפים</string>
-    <string name="sheet_remove_favourite">הסרה מהמועדפים</string>
+    <string name="sheet_add_favorite">הוספה למועדפים</string>
+    <string name="sheet_remove_favorite">הסרה מהמועדפים</string>
     <string name="sheet_reorder">סידור המועדפים</string>
     <string name="work_suffix">פרופיל עבודה</string>
 
-    <string name="too_many_favourites">יותר מ-9 מועדפים עשויים לחייב גלילה במסך הבית</string>
+    <string name="too_many_favorites">יותר מ-9 מועדפים עשויים לחייב גלילה במסך הבית</string>
     <string name="launch_failed">לא ניתן לפתוח את האפליקציה</string>
     <string name="action_failed">הפעולה הזו אינה זמינה</string>
 

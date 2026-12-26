@@ -140,16 +140,16 @@ class TopArea(context: Context) : FrameLayout(context) {
      */
     private fun applyArrangement() {
         if (body != null) return // task 008: the other layouts keep their own arrangement
-        extras?.centre(weather == null)
+        extras?.center(weather == null)
         dateBar?.let { b -> (b.layoutParams as LinearLayout.LayoutParams).let { p -> p.gravity = if (weather == null) Gravity.CENTER_HORIZONTAL else Gravity.START; b.layoutParams = p } }
-        val centred = weather == null
-        val ta = if (centred) View.TEXT_ALIGNMENT_CENTER else View.TEXT_ALIGNMENT_VIEW_START
+        val centered = weather == null
+        val ta = if (centered) View.TEXT_ALIGNMENT_CENTER else View.TEXT_ALIGNMENT_VIEW_START
         timeView?.textAlignment = ta
         dateView?.textAlignment = ta
-        weatherBadge?.visibility = if (centred) View.GONE else View.VISIBLE
-        agendaList?.gravity = if (centred) Gravity.CENTER_HORIZONTAL else Gravity.START
+        weatherBadge?.visibility = if (centered) View.GONE else View.VISIBLE
+        agendaList?.gravity = if (centered) Gravity.CENTER_HORIZONTAL else Gravity.START
         // QA r16: the paddings differ (44 and 16 dp), which put centred content about 40 px right of the screen's center.
-        clock?.let { c -> val end = sdpi(if (centred) PAD_START_DP else PAD_END_DP); if (c.paddingEnd != end) c.setPaddingRelative(c.paddingStart, c.paddingTop, end, c.paddingBottom) }
+        clock?.let { c -> val end = sdpi(if (centered) PAD_START_DP else PAD_END_DP); if (c.paddingEnd != end) c.setPaddingRelative(c.paddingStart, c.paddingTop, end, c.paddingBottom) }
     }
     private var agendaList: AgendaTopList? = null
     /**

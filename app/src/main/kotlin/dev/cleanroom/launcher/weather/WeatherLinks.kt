@@ -13,7 +13,7 @@ import dev.cleanroom.launcher.R
 object WeatherLinks {
     const val OPEN_METEO = "https://open-meteo.com/"
     const val MET_NORWAY = "https://www.met.no/en"
-    const val LICENCE = "https://creativecommons.org/licenses/by/4.0/"
+    const val LICENSE = "https://creativecommons.org/licenses/by/4.0/"
 
     fun siteOf(source: WeatherSource) = if (source == WeatherSource.MET_NORWAY) MET_NORWAY else OPEN_METEO
 

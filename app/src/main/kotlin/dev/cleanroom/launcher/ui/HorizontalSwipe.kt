@@ -77,9 +77,9 @@ class HorizontalSwipe(
                 if (alphaTo != null) view.alpha = a0 + (alphaTo - a0) * t
             }
             addListener(object : android.animation.AnimatorListenerAdapter() {
-                private var cancelled = false
-                override fun onAnimationCancel(a: android.animation.Animator) { cancelled = true }
-                override fun onAnimationEnd(a: android.animation.Animator) { if (!cancelled) { anim = null; end() } }
+                private var canceled = false
+                override fun onAnimationCancel(a: android.animation.Animator) { canceled = true }
+                override fun onAnimationEnd(a: android.animation.Animator) { if (!canceled) { anim = null; end() } }
             })
             start()
         }

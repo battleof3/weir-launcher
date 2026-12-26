@@ -37,7 +37,7 @@ class SettingsMatcherTest {
         assertEquals(0, m.tier("ition", false, e)) // keyword prefix only
     }
 
-    @Test fun normalisedComparison() {
+    @Test fun normalizedComparison() {
         assertEquals(SettingsMatcher.A, m.tier("cafe", false, item("Café settings")))
         assertEquals(SettingsMatcher.A, m.tier("darktheme", false, item("Dark theme")))
     }
@@ -396,7 +396,7 @@ class WebOpenerPlanTest {
     @Test fun googleTargetRestrictedToGoogleApp() =
         assertEquals(GoogleApp.PACKAGE, WebOpener.decide(WebTarget.GOOGLE, true, "br.owser", yes).pkg)
 
-    @Test fun googleRemovedFallsBackToBrowserBehaviour() {
+    @Test fun googleRemovedFallsBackToBrowserBehavior() {
         assertEquals("br.owser", WebOpener.decide(WebTarget.GOOGLE, false, "br.owser", yes).pkg)
         assertNull(WebOpener.decide(WebTarget.GOOGLE, false, null, yes).pkg)
     }

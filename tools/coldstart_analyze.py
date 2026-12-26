@@ -29,7 +29,7 @@ def frames(video):
     n = min(len(ts), len(arr))
     return ts[:n], arr[:n]
 
-def analyse(video):
+def analyze(video):
     ts, arr = frames(video)
     if len(arr) < 3: return {}
     final = arr[-1]
@@ -77,6 +77,6 @@ if sys.argv[1] == '--summary':
     print('strip+favs same frame:', sum(1 for r in rows if r.get('strip_frame') is not None and r.get('strip_frame') == r.get('favs_frame')), 'of', len(rows))
 else:
     r = markers(sys.argv[1])
-    try: r.update(analyse(sys.argv[2]))
+    try: r.update(analyze(sys.argv[2]))
     except Exception as e: r['err'] = str(e)
     print(json.dumps(r))

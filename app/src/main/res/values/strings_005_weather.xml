@@ -45,7 +45,7 @@
     <string name="wx_stale">not up to date</string>
     <string name="weather_link_om">Open-Meteo.com</string>
     <string name="weather_link_met">MET Norway (met.no)</string>
-    <string name="weather_link_licence">License: CC BY 4.0</string>
+    <string name="weather_link_license">License: CC BY 4.0</string>
     <string name="weather_link_note">Opens in your browser</string>
     <string name="weather_link_none">No browser available</string>
 </resources>

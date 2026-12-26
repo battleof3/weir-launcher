@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- British spellings for the few strings that differ from the US English base (task 004 C1). -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="favourites_unavailable_hint">Your favourites are unavailable right now.\nThey come back as soon as their apps do.</string>
-    <string name="favourites_hint">No favourites yet.\nOpen the app list with the letter strip, then long-press an app and choose “Add to favourites”.</string>
-    <string name="sheet_add_favourite">Add to favourites</string>
-    <string name="sheet_remove_favourite">Remove from favourites</string>
+    <string name="favorites_unavailable_hint">Your favourites are unavailable right now.\nThey come back as soon as their apps do.</string>
+    <string name="favorites_hint">No favourites yet.\nOpen the app list with the letter strip, then long-press an app and choose “Add to favourites”.</string>
+    <string name="sheet_add_favorite">Add to favourites</string>
+    <string name="sheet_remove_favorite">Remove from favourites</string>
     <string name="sheet_reorder">Reorder favourites</string>
-    <string name="too_many_favourites">Over 9 favourites may need scrolling</string>
+    <string name="too_many_favorites">Over 9 favourites may need scrolling</string>
     <string name="reorder_title">Reorder favourites</string>
     <string name="setting_notif_note">Previews on app rows. Text stays on this device.</string>
     <string name="setting_applist_swipes">Use the favourites\' swipes in the app list</string>

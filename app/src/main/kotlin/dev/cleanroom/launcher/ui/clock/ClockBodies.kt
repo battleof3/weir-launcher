@@ -443,7 +443,7 @@ class StandardExtras(c: Context, act: ClockActions, wants: ClockWants) : ClockBo
     override fun applyTheme(t: Theme) { th = t; alarm.applyTheme(t); battery.applyTheme(t) }
     override fun setData(d: ClockData, loc: Locale, is24: Boolean) = bindChips(alarm, battery, d, loc, is24) or hideEmpty(head, alarm, battery)
     /** Centred with the date while the weather is off (answer 009 §1). */
-    fun centre(on: Boolean) { line.centered = on }
+    fun center(on: Boolean) { line.centered = on }
 }
 
 /** Text on at most [lines] lines that shrinks from [maxSp] until every word and the whole text fit (Glance's full date). */

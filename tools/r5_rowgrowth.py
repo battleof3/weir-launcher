@@ -1,5 +1,5 @@
 """Row-growth analysis of a screen recording (r5 notif worker). Usage: python3 -I r5_rowgrowth.py video.mp4
-The test app has three favourite rows with a pink icon (Notifier, Twin Alpha, Twin Beta). Per frame the spacing between the
+The test app has three favorite rows with a pink icon (Notifier, Twin Alpha, Twin Beta). Per frame the spacing between the
 first and the third pink icon is measured (independent of window animations that move or scale everything): about 55 px
 (scaled 1/4) with plain rows, about 90 px with preview rows.
 Verdict: 'ready' = the first frame that shows the three icons already has preview height;
