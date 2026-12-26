@@ -49,6 +49,9 @@ object WeatherUi {
             }
             .setNegativeButton(R.string.weather_card_close, null)
             .create()
+        // QA r28 p4b: Home hides the status bar and brings it back as the card opens. The card is laid out as if the bar were
+        // there already, so it does not move down once it is.
+        if (android.os.Build.VERSION.SDK_INT >= 30) d.window?.let { w -> w.attributes = w.attributes.apply { isFitInsetsIgnoringVisibility = true } }
         d.show()
         HomeDialogs.track(HomeDialogs.styled(d))
     }
