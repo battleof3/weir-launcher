@@ -85,7 +85,9 @@ object FacePainter {
      * Otherwise lists draw as before.
      */
     fun cuts(p: IconPlate) = p.note == null && Fx.panelY == 0f && Fx.plateY == 0f && Fx.fringeY == 0f && dev.cleanroom.launcher.theme.ThemeManager.current.look.materials?.row !is dev.cleanroom.launcher.theme.GlossLook
-    fun clip(list: ViewGroup, p: IconPlate) { val cut = cuts(p); if (list.clipChildren != cut) list.clipChildren = cut }
+    /** A row being swiped keeps its list unclipped: the indicator is drawn beside the row, outside its bounds. */
+    fun clips(list: ViewGroup, p: IconPlate) = cuts(p) && !HorizontalSwipe.holds(list)
+    fun clip(list: ViewGroup, p: IconPlate) { val cut = clips(list, p); if (list.clipChildren != cut) list.clipChildren = cut }
 
     /**
      * Draws [f] centered at [cx], [cy], where an icon [icon] pixels wide belongs. [place] and [id]: the entry's place and identity,

@@ -597,7 +597,6 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // Task 008 A4/A6: Pure black and Paper cover the wallpaper (the root draws the cover behind every layer, so no
         // transition shows the wallpaper); the list layer gets the cover too, other themes keep the list's scrim.
         root.background = dev.cleanroom.launcher.theme.HomeKit.cover(this, t)
-        root.clipChildren = t.look.veilOnDark < 0 && t.look.cover == null // the six themes' wide dot shadow goes past the button's own bounds; Default as before
         listLayer.background = dev.cleanroom.launcher.theme.HomeKit.layer(this, t, t.colors.scrimList)
         updateVeil()
         updateBarAppearance()
@@ -671,7 +670,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             onExpand = { e, v -> openPanel(e, v) },
             onDismissPreview = { _, keys -> app.notifications.dismiss(keys) },
         )
-        root = RootLayout(this)
+        root = RootLayout(this).apply { clipChildren = false } // the dot button's shadow reaches past its bounds (QA r29 p1)
 
         favAdapter = FavoritesAdapter(app.icons, callbacks) { previewFor(it, list = false) }.also { it.animatePreviews = { previewAnimNow } }
         favs = dev.cleanroom.launcher.ui.RowRecyclerView(this).apply {
@@ -679,6 +678,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             layoutManager = LinearLayoutManager(context)
             adapter = favAdapter
             // rows stay clear of the status bar and the navigation area (vertical clip only, see RowRecyclerView)
+            softEnds = true
             itemAnimator = PreviewItemAnimator(slide = true)
             favItemAnimator = itemAnimator
             itemAnimator = null // the first fill must not fade its rows in a second time; restored once Home is revealed
@@ -1331,6 +1331,12 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val sideL = l + sideReserve(true)
         val sideR = r + sideReserve(false)
         listRv.setPadding(sideL, bars.top, sideR, bars.bottom + listEndExtra)
+        for (rv in listOf(favs, listRv)) {
+            val shown = rv === listRv || settings.stripShownOnHome
+            // The second edge (B1) shows no letters at rest: nothing is cut there.
+            rv.stripLeft = shown && settings.stripLeft
+            rv.stripRight = shown && !settings.stripLeft
+        }
         listRv.clipVertical = listEndExtra == 0
         listSkeleton.setPadding(sideL, bars.top, sideR, bars.bottom)
         listAdapter.endInset = endInsetFor(sideL, sideR)
@@ -1447,11 +1453,11 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val usableBottom = h - bars.bottom
         // The top area never reaches the dot button's band; the favorites always keep at least a row.
         val maxTop = ((usableBottom - usableTop) * 0.85f).toInt().coerceAtMost(usableBottom - usableTop - (if (settings.dotShown) dot.bandReserve else 0) - rowH)
-        // Answer 009 §1: the clock uses the width, with equal sides, so that centered content is centered on the screen. The strip's band and
+        // Answer 009 §1: the clock (and a widget) uses the width, with equal sides, so that centered content is centered on the screen. The strip's band and
         // the dot button are below the top area, so their columns take nothing from it, on whichever edges they are (QA r27 p1 V3).
         val clockTop = settings.topContent.hasClock
-        val topL = if (clockTop) max(bars.left, bars.right) else sideL
-        val topR = if (clockTop) topL else sideR
+        val topL = max(bars.left, bars.right) // a widget too (QA r28 p4a, a calendar off center)
+        val topR = topL
         val topW = root.width - topL - topR
         (application as LauncherApp).topAreaWidthPx = topW
         // Answer 007 §1: on automatic the favorites sit low (bottom edge at 90 % of the screen height, growing upward, DECISIONS r14).

@@ -2,6 +2,12 @@ package dev.cleanroom.launcher.ui
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.Shader
 
 /**
  * The list of Home and of the app list: the side padding (letter strip, system bars) must not clip rows that slide
@@ -14,6 +20,45 @@ class RowRecyclerView(context: Context) : SpringyRecyclerView(context) {
         set(v) { field = v; invalidate() }
 
     init { clipToPadding = false }
+
+    /**
+     * Where the list holds more rows than fit (the favorites, QA r28 p4a and p4b), the rows leaving at the top or bottom fade
+     * out there; without this they are cut along a line. A list that fits, or an end that is scrolled fully into view, is drawn
+     * as before.
+     */
+    var softEnds = false
+        set(v) { field = v; invalidate() }
+    private val fadeLength = FADE_DP * resources.displayMetrics.density
+    private val fadePaint = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) }
+    private var fadeShader: LinearGradient? = null
+    private val fadeMatrix = Matrix()
+
+    /** How far the rows reach beyond the top and the bottom line they are cut at, in px, at most [limit]. */
+    internal fun hiddenAbove(limit: Float): Float {
+        val first = getChildAt(0) ?: return 0f
+        if (getChildAdapterPosition(first) > 0) return limit
+        return (paddingTop - layoutManager!!.getDecoratedTop(first) - first.translationY).coerceIn(0f, limit)
+    }
+    internal fun hiddenBelow(limit: Float): Float {
+        val last = getChildAt(childCount - 1) ?: return 0f
+        if (getChildAdapterPosition(last) < (adapter?.itemCount ?: 0) - 1) return limit
+        return (layoutManager!!.getDecoratedBottom(last) + last.translationY - (height - paddingBottom)).coerceIn(0f, limit)
+    }
+
+    /** Takes the rows away gradually from [edge] (nothing left) over [length] px; [down]: toward larger y. */
+    private fun fade(c: Canvas, edge: Float, length: Float, down: Boolean) {
+        if (length < 1f) return
+        val s = fadeShader ?: LinearGradient(0f, 0f, 0f, 1f, FADE_MASK, FADE_STOPS, Shader.TileMode.CLAMP).also { fadeShader = it }
+        fadeMatrix.setScale(1f, if (down) length else -length)
+        fadeMatrix.postTranslate(0f, edge)
+        s.setLocalMatrix(fadeMatrix)
+        fadePaint.shader = s
+        c.drawRect(0f, if (down) edge else edge - length, width.toFloat(), if (down) edge + length else edge, fadePaint)
+    }
+
+    /** The letter strip's letters stand beside the rows' resting left or right edge: a row swiped that way stops short of them. */
+    var stripLeft = false
+    var stripRight = false
 
     /** Task 016 B3: the leather panel behind the favorites' rows; null in every other theme and in the app list. */
     var board: FavoritesBoard? = null
@@ -49,12 +94,27 @@ class RowRecyclerView(context: Context) : SpringyRecyclerView(context) {
         val gloss = dev.cleanroom.launcher.theme.ThemeManager.current.look.materials?.row is dev.cleanroom.launcher.theme.GlossLook
         val room = if (!gloss || clipChildren || canScrollVertically(-1) || canScrollVertically(1)) 0 else (SHADOW_ROOM * resources.displayMetrics.density).toInt()
         c.clipRect(0, paddingTop - room, width, height - paddingBottom + room)
-        super.dispatchDraw(c)
+        val above = if (softEnds) hiddenAbove(fadeLength) else 0f
+        val below = if (softEnds) hiddenBelow(fadeLength) else 0f
+        if (above < 1f && below < 1f) super.dispatchDraw(c)
+        else {
+            val layer = c.saveLayer(0f, paddingTop.toFloat(), width.toFloat(), (height - paddingBottom).toFloat(), null)
+            super.dispatchDraw(c)
+            // The band grows with what is hidden, so that it neither appears nor goes in one step.
+            fade(c, paddingTop.toFloat(), above, down = true)
+            fade(c, (height - paddingBottom).toFloat(), below, down = false)
+            c.restoreToCount(layer)
+        }
         c.restoreToCount(save)
     }
 
     private companion object {
         /** How far a gloss panel's shadow reaches, dp. */
         const val SHADOW_ROOM = 28f
+        /** The height of a soft end, dp. */
+        const val FADE_DP = 48f
+        /** A mask, only its alpha counts: eased, so that nothing shows a line where the rows are cut. */
+        val FADE_MASK = intArrayOf(-0x1000000, -0x10000000, -0x50000000, 0x60000000, 0) // theme-ok: alpha only
+        val FADE_STOPS = floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f)
     }
 }

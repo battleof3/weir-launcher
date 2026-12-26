@@ -107,6 +107,13 @@ object ThemeKit {
     /** Sheet color honoring [Effects.translucent] (the solid fallback otherwise). */
     fun sheetColor(t: Theme): Int = if (t.effects.translucent) t.colors.sheet else t.colors.sheetSolid
 
+    /**
+     * The sheet color of a panel drawn in the launcher's own window, where nothing blurs what is behind it. A sheet that is
+     * a little see-through for the sake of a blur is solid there (QA r28 p4b); the glass themes stay as they are.
+     */
+    fun sheetColorUnblurred(t: Theme): Int =
+        if (t.id == Themes.FROSTED_GLASS_ID || t.id == Themes.GLASS_ID || t.id == Themes.AERO_ID) sheetColor(t) else t.colors.sheetSolid
+
     fun tintIcon(v: ImageView, color: Int) { v.imageTintList = ColorStateList.valueOf(color) }
 
     /** Switch colors from the theme; a theme without them (Default) keeps the platform's own. */
@@ -299,9 +306,9 @@ object ThemeKit {
 val theme: Theme get() = ThemeManager.current
 
 /** Convenience for views: background drawable from the theme, typed as [Drawable]. */
-fun Theme.sheetBackground(c: Context, topOnly: Boolean = true): Drawable {
+fun Theme.sheetBackground(c: Context, topOnly: Boolean = true, unblurred: Boolean = false): Drawable {
     val r = ThemeKit.dp(c, shapes.sheetDp)
-    val col = ThemeKit.sheetColor(this)
+    val col = if (unblurred) ThemeKit.sheetColorUnblurred(this) else ThemeKit.sheetColor(this)
     return HomeKit.surface(c, this, col, r, topOnly) // task 008: with the theme's edge (none in Default)
 }
 

@@ -44,6 +44,12 @@ class HorizontalSwipe(
     private var anim: ValueAnimator? = null
     private var clipWas: Boolean? = null
 
+    companion object {
+        /** Views with a swipe under way: their lists stay unclipped until it has ended. */
+        private val held = java.util.Collections.newSetFromMap(java.util.WeakHashMap<View, Boolean>())
+        fun holds(list: ViewGroup) = held.any { it.parent === list }
+    }
+
     private fun commitPoint() = view.width / 3f
 
     /** The single place the offset changes: moves the view and tells the host. */
@@ -56,10 +62,12 @@ class HorizontalSwipe(
     private fun unclip() {
         val g = view.parent as? ViewGroup ?: return
         if (clipWas == null) clipWas = g.clipChildren
+        held.add(view)
         g.clipChildren = false
     }
 
     private fun reclip() {
+        held.remove(view)
         val was = clipWas ?: return
         (view.parent as? ViewGroup)?.clipChildren = was
         clipWas = null
@@ -67,6 +75,7 @@ class HorizontalSwipe(
 
     private fun animateOffset(to: Float, durationMs: Long, interp: android.animation.TimeInterpolator, alphaTo: Float?, end: () -> Unit) {
         anim?.cancel()
+        if (!Motion.enabled(view.context)) { setOffset(to); if (alphaTo != null) view.alpha = alphaTo; end(); return }
         val from = view.translationX
         val a0 = view.alpha
         anim = ValueAnimator.ofFloat(0f, 1f).apply {

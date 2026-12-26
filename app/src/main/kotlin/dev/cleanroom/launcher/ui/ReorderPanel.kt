@@ -62,7 +62,7 @@ class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayo
             h.row.setBackgroundColor(Color.TRANSPARENT)
             if (e.key == highlight) {
                 highlight = null
-                ValueAnimator.ofArgb(Contrast.withAlpha(ThemeManager.current.colors.homeAccent, 0x66), Contrast.withAlpha(ThemeManager.current.colors.homeAccent, 0)).apply {
+                if (Motion.enabled(context)) ValueAnimator.ofArgb(Contrast.withAlpha(ThemeManager.current.colors.homeAccent, 0x66), Contrast.withAlpha(ThemeManager.current.colors.homeAccent, 0)).apply {
                     duration = 1400; startDelay = 200
                     addUpdateListener { h.row.setBackgroundColor(it.animatedValue as Int) }
                     start()
@@ -106,6 +106,8 @@ class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayo
         list.layoutParams = LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
         touch = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0) {
             override fun isLongPressDragEnabled() = false
+            override fun getAnimationDuration(rv: RecyclerView, type: Int, dx: Float, dy: Float) =
+                if (Motion.enabled(context)) super.getAnimationDuration(rv, type, dx, dy) else 0L
             override fun onMove(rv: RecyclerView, a: RecyclerView.ViewHolder, b: RecyclerView.ViewHolder): Boolean {
                 val from = a.bindingAdapterPosition; val to = b.bindingAdapterPosition
                 items.add(to, items.removeAt(from))
