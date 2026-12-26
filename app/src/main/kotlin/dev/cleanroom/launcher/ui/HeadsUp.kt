@@ -5,7 +5,7 @@ import android.util.TypedValue
 
 /**
  * Answer 007 §1: how much room the system's heads-up notification takes at the top of the screen, so that Home can keep
- * the first favourite out of its way.
+ * the first favorite out of its way.
  *
  * The card's size is the system UI's own (its resources, read at run time by name): the gap under the status bar
  * (`heads_up_status_bar_padding`, 8 dp on the emulator image) plus the notification's minimum height (`notification_min_height`,

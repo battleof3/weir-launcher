@@ -1,6 +1,6 @@
 #!/bin/bash
 # Round 8: repeat "new notification arrives while the panel is open". Usage: r8_panel_stress.sh <tries> [log]
-# Needs the launcher with a Notifier favourite as first row, notification access on, ANDROID_SERIAL set.
+# Needs the launcher with a Notifier favorite as first row, notification access on, ANDROID_SERIAL set.
 export ANDROID_SERIAL=${ANDROID_SERIAL:-emulator-5556}
 N=${1:-30}; LOG=${2:-/tmp/stress.log}; : > $LOG
 NC=/tmp/nc.sh
@@ -11,7 +11,7 @@ for t in $(seq 1 $N); do
   $NC cancelall; sleep 0.8
   for i in $(seq 1 $n); do $NC post $i "Entry_$i"; done
   sleep 1.2
-  adb shell input swipe 200 220 800 220 120    # open the panel from the first favourite row
+  adb shell input swipe 200 220 800 220 120    # open the panel from the first favorite row
   sleep $wait
   for k in $(seq 1 $sw); do adb shell input swipe 900 500 100 500 100; sleep 0.8; done
   [ $sw -gt 0 ] && wait=0

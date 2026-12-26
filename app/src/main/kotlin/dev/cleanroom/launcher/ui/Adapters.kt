@@ -34,7 +34,7 @@ private const val PREVIEW_PAYLOAD = "preview"
 private const val INSET_PAYLOAD = "inset"
 
 /**
- * Item animator for the favourites and the app list. Rows animate their own height when a preview comes or goes
+ * Item animator for the favorites and the app list. Rows animate their own height when a preview comes or goes
  * (AppRowView), so the platform's move animation of the rows below must not run for such a change: it would leave them
  * at their old positions while the changed row is already tall (the preview text then overlaps the next label).
  * Change animations are off: they keep two holders for one position, which raced with notifyDataSetChanged and
@@ -142,7 +142,7 @@ private fun AppRowView.wireNotifications(e: AppEntry, cb: RowCallbacks) {
     onSwipeDismiss = { keys -> cb.onDismissPreview(e, keys) }
 }
 
-/** The alphabetical app list (spec 01). Rows are fixed height so the strip can centre sections exactly. */
+/** The alphabetical app list (spec 01). Rows are fixed height so the strip can center sections exactly. */
 class AppListAdapter(
     private val icons: IconLoader,
     private val cb: RowCallbacks,
@@ -320,7 +320,7 @@ class AppListAdapter(
     }
 }
 
-/** Favourites on Home: same row format without section letters. */
+/** Favorites on Home: same row format without section letters. */
 class FavoritesAdapter(
     private val icons: IconLoader,
     private val cb: RowCallbacks,
@@ -376,7 +376,7 @@ class FavoritesAdapter(
 
     override fun getItemCount() = items.size
     override fun onCreateViewHolder(p: ViewGroup, t: Int) = RowHolder(AppRowView(p.context, 44f, markerColumn = true, previews = true).apply { // markerColumn: B3, the app list's (empty) letter column
-        plate = true // task 008 A7: favourites sit on Glass's plates
+        plate = true // task 008 A7: favorites sit on Glass's plates
         moves = true
         layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     })

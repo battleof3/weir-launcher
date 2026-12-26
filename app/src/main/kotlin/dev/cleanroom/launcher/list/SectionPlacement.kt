@@ -7,7 +7,7 @@ const val SECTION_GAP_DP = 24f
 const val SPOT_RETURN_MS = 140L
 
 /**
- * Where a section sits in the visible list area (spec 02 §4, answer 006). Pure maths, used for the spotlight shown
+ * Where a section sits in the visible list area (spec 02 §4, answer 006). Pure math, used for the spotlight shown
  * while scrubbing and for the position the full list keeps on release, so that both are the same by construction.
  *
  * Rows are described by their own height and the gap above them (the space between sections is the gap above a

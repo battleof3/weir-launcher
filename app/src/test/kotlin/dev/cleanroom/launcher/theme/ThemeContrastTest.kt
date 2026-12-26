@@ -8,7 +8,7 @@ import org.junit.Test
 
 /** Task 007 B7 / T11: every built-in theme reaches 4.5:1 for body text on the surfaces it sits on, in each variant. */
 class ThemeContrastTest {
-    /** Wallpaper colours the platform might report: none, very dark, very light, saturated, mid grey. */
+    /** Wallpaper colors the platform might report: none, very dark, very light, saturated, mid gray. */
     private val wallpapers = listOf<WallpaperTones?>(
         null,
         WallpaperTones(0xFF050505.toInt(), 0xFF101010.toInt(), null, true),
@@ -60,7 +60,7 @@ class ThemeContrastTest {
     }
 
     @Test fun aLowContrastPairFails() {
-        // A deliberately weak pair (grey on grey) must be caught by the same check.
+        // A deliberately weak pair (gray on gray) must be caught by the same check.
         val weak = Themes.DEFAULT.resolve(true, null).let { it.copy(colors = it.colors.copy(textSecondary = 0xFF3A3F45.toInt())) }
         assertFalse(check(weak).isEmpty())
         assertTrue(Contrast.ratio(0xFF777777.toInt(), 0xFF888888.toInt()) < Contrast.BODY)

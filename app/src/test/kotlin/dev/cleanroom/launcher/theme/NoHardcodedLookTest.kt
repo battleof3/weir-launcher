@@ -5,12 +5,12 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Task 007 B2 / T9: no colour, font family or corner radius is spelled out outside the theme definitions. Runs with the unit
+ * Task 007 B2 / T9: no color, font family or corner radius is spelled out outside the theme definitions. Runs with the unit
  * tests (`gradle testDebugUnitTest`, part of the full check), so the build fails when one is added.
  *
  * Theme definitions: the `theme` package, res/values/colors.xml and res/values/themes.xml (the window styles the platform
  * draws before any code runs; they hold Default's values). A line may opt out with a trailing `// theme-ok: <reason>`
- * (artwork colours, values that are not colours); every such exception is listed in docs/DECISIONS.md.
+ * (artwork colors, values that are not colors); every such exception is listed in docs/DECISIONS.md.
  */
 class NoHardcodedLookTest {
     private val root = File(".").absoluteFile.let { if (File(it, "src/main").isDirectory) it else File(it, "app") }
@@ -67,7 +67,7 @@ class NoHardcodedLookTest {
             val rel = f.relativeTo(res).invariantSeparatorsPath
             if (rel == "values/colors.xml" || rel == "values/themes.xml") return@forEach
             // Vector icons are masks drawn in white and tinted from the theme where they are used; artwork (weather symbols,
-            // the app icon, role icons) keeps its own colours (DECISIONS: exceptions).
+            // the app icon, role icons) keeps its own colors (DECISIONS: exceptions).
             if (rel.startsWith("drawable") && (f.name.startsWith("ic_wx_") || f.name.startsWith("ic_role_") || f.name.startsWith("ic_launcher"))) return@forEach
             f.readLines().forEachIndexed { i, raw ->
                 if (raw.contains("theme-ok:")) return@forEachIndexed

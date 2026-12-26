@@ -1,7 +1,7 @@
 #!/bin/bash
 # Round 12: first fast swipe on a panel entry / an app-list row after a cold start. Usage: r12_cold2.sh <panel|list|listleft> <reps> <ms> [outfile]
 # panel: slow swipe right opens the panel, then a 200 ms (arg) swipe left on the entry; list/listleft: tap letter N, swipe right/left on the Notifier row
-# (app-list rows without the favourites' swipes: either direction dismisses). Pass = the notification is gone from the shade afterwards.
+# (app-list rows without the favorites' swipes: either direction dismisses). Pass = the notification is gone from the shade afterward.
 export ANDROID_SERIAL=${ANDROID_SERIAL:-emulator-5554}
 N=/work/app/.worktrees/r12-rows/tools/r8_nc.sh
 MODE=$1; REPS=${2:-10}; MS=${3:-200}; OUT=${4:-/tmp/cold2.txt}; ok=0; : > $OUT

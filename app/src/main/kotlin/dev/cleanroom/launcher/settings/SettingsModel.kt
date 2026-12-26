@@ -62,7 +62,7 @@ sealed class SettingItem {
         val below: ((PanelScope) -> android.view.View?)? = null, val belowKey: Any? = null,
         /** Options that can't be chosen now; the reason belongs into [optionNotes]. */
         val optionOff: Set<Int> = emptySet(),
-        /** Called with the chosen index; the screen re-renders afterwards. */
+        /** Called with the chosen index; the screen re-renders afterward. */
         val onChoose: (Int) -> Unit,
     ) : SettingItem() { val value: CharSequence? get() = summary ?: options.getOrNull(current) }
 
@@ -87,7 +87,7 @@ sealed class SettingItem {
         val onClick: () -> Unit,
     ) : SettingItem()
 
-    /** Plain text (About: version, licence text). */
+    /** Plain text (About: version, license text). */
     class Info(
         override val id: String, override val title: CharSequence, val text: CharSequence?,
         override val keywords: List<String> = emptyList(),

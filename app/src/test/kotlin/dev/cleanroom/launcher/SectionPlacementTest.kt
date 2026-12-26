@@ -73,7 +73,7 @@ class SectionPlacementR13Test {
     private fun gaps(n: Int, starts: List<Int>) = IntArray(n) { if (it in starts && it > 0) gap else 0 }
 
     @Test fun moreMarkerIsAlwaysTheListAtItsEnd() {
-        // 40 rows, the extra section (row 29 on) has 11 rows: long enough to be centred, but the more marker means the end.
+        // 40 rows, the extra section (row 29 on) has 11 rows: long enough to be centered, but the more marker means the end.
         val n = 40; val g = gaps(n, listOf(0, 10, 20, 29)); val area = 1000
         val centered = SectionPlacement.firstEntryTop(rows(n), g, 29, area)
         val atEnd = SectionPlacement.firstEntryTop(rows(n), g, 29, area, toEnd = true)

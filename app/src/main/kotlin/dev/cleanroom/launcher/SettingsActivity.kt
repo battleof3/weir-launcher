@@ -572,7 +572,7 @@ class SettingsActivity : ComponentActivity() {
         @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
         when (requestCode) {
             REQ_WIDGET_BIND -> if (resultCode == RESULT_OK) afterBind() else dropPendingWidget()
-            REQ_WIDGET_CONFIG -> if (resultCode == RESULT_OK) finishWidget() else dropPendingWidget() // cancelled: nothing changes
+            REQ_WIDGET_CONFIG -> if (resultCode == RESULT_OK) finishWidget() else dropPendingWidget() // canceled: nothing changes
         }
     }
 

@@ -78,7 +78,7 @@ class IconPackManager(private val app: LauncherApp, private val scope: Coroutine
 
     /** Called on the main thread with every new style; the first call may come from the start-up thread (see [start]). */
     var onStyle: ((IconStyle) -> Unit)? = null
-    /** The key that was known first, from the start-up thread (the icon cache accepts its persisted favourites with it). */
+    /** The key that was known first, from the start-up thread (the icon cache accepts its persisted favorites with it). */
     var onFirstKey: ((IconStyle) -> Unit)? = null
 
     private var chooseSeq = 0

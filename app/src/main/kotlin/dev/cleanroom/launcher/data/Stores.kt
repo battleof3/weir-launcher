@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Favourites: in-memory state is the truth for the UI; every change is written promptly on the IO thread. */
+/** Favorites: in-memory state is the truth for the UI; every change is written promptly on the IO thread. */
 class FavoritesStore(private val db: Db, private val scope: CoroutineScope, private val io: CoroutineDispatcher) {
     private val _state = MutableStateFlow<List<Fav>?>(null)
     /** null until loaded from disk. */
@@ -42,7 +42,7 @@ class FavoritesStore(private val db: Db, private val scope: CoroutineScope, priv
     fun removePackage(pkg: String, serial: Long) =
         change { l -> l.filter { !(it.packageName == pkg && it.key.serial == serial) } }
 
-    /** Reorders the favourites that are currently visible; unavailable ones keep their relative slots at the end. */
+    /** Reorders the favorites that are currently visible; unavailable ones keep their relative slots at the end. */
     fun reorder(visibleOrder: List<EntryKey>) = change { l ->
         val byKey = l.associateBy { it.key }
         visibleOrder.mapNotNull { byKey[it] } + l.filter { it.key !in visibleOrder }
@@ -127,7 +127,7 @@ enum class DotPosition(val id: String) { RIGHT("right"), LEFT("left"), STRIP("st
         fun fromId(s: String?, old: Boolean) = entries.firstOrNull { it.id == s } ?: if (old) STRIP else RIGHT
     } }
 
-/** Task 003 C07.2: where web searches go. GOOGLE is only honoured while the Google app is usable. */
+/** Task 003 C07.2: where web searches go. GOOGLE is only honored while the Google app is usable. */
 enum class WebTarget(val id: String) { BROWSER("browser"), GOOGLE("google");
     companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s } ?: BROWSER } }
 
@@ -215,7 +215,7 @@ data class Settings(
     // 06
     val notificationsOn: Boolean = false,
     val hideNotificationText: Boolean = false,
-    /** B06.2: app-list rows use the favourites' swipes (right opens the panel, left dismisses). */
+    /** B06.2: app-list rows use the favorites' swipes (right opens the panel, left dismisses). */
     val appListSwipes: Boolean = false,
     val appListPreview: AppListPreview = AppListPreview.FULL,
     /** B06.4 */
@@ -271,7 +271,7 @@ data class Settings(
     /** B3: the chosen theme ([dev.cleanroom.launcher.theme.Themes]); unknown or debug-only ids in a release build mean Default. */
     val themeId: String = dev.cleanroom.launcher.theme.Themes.DEFAULT_ID,
     // Task 008
-    /** A8: the accent colour ([dev.cleanroom.launcher.theme.Accents] id); "" = the theme's own. */
+    /** A8: the accent color ([dev.cleanroom.launcher.theme.Accents] id); "" = the theme's own. */
     val accentId: String = "",
     /** B: the clock's layout in the top area. */
     val clockLayout: ClockLayout = ClockLayout.STANDARD,

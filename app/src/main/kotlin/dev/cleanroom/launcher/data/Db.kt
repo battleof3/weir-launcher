@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import dev.cleanroom.launcher.model.EntryKey
 import dev.cleanroom.launcher.search.SearchLaunch
 
-/** All disk access for favourites and usage. Call only from the IO thread. */
+/** All disk access for favorites and usage. Call only from the IO thread. */
 class Db(private val context: Context) : SQLiteOpenHelper(context, FILE, null, 1) {
 
     override fun onCreate(db: SQLiteDatabase) = TABLES.forEach { db.execSQL(it.create) }

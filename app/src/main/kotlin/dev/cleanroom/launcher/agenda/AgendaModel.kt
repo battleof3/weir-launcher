@@ -11,7 +11,7 @@ data class AgendaEvent(
     val allDay: Boolean,
     val title: String,
     val calendarId: Long,
-    /** The calendar's display colour (ARGB), for a small mark. */
+    /** The calendar's display color (ARGB), for a small mark. */
     val color: Int,
     val location: String = "",
 )

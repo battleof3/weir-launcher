@@ -24,7 +24,7 @@ object Matcher {
     const val SUBSTRING = 4
     const val TYPO = 5
 
-    /** Edits allowed by normalised query length (spec 04 §3). */
+    /** Edits allowed by normalized query length (spec 04 §3). */
     fun typoAllowance(len: Int): Int = when {
         len <= 5 -> 0
         len <= 7 -> 1

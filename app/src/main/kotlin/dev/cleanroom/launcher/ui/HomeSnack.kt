@@ -10,7 +10,7 @@ import android.widget.FrameLayout
 import android.widget.TextView
 
 /**
- * The launcher's own transient message (replaces system toasts on Home): a pill centred above the navigation area and the dot
+ * The launcher's own transient message (replaces system toasts on Home): a pill centered above the navigation area and the dot
  * button's band, so it never covers the button or the bar. Touches pass through it.
  */
 class HomeSnack(context: Context) : TextView(context) {
@@ -32,12 +32,12 @@ class HomeSnack(context: Context) : TextView(context) {
         elevation = dp(t.effects.elevationDp)
     }
 
-    /** Height of the free band the message is centred in (0: it simply sits [bottom] above the screen's bottom). */
+    /** Height of the free band the message is centered in (0: it simply sits [bottom] above the screen's bottom). */
     private var band = 0
 
     /**
-     * [bottom]: space to keep free below the message. [band] > 0: the message is centred in a band of that height above
-     * [bottom] (on Home: the dot button's band below the last favourite row, QA r15 part 1, so it never covers a row), with
+     * [bottom]: space to keep free below the message. [band] > 0: the message is centered in a band of that height above
+     * [bottom] (on Home: the dot button's band below the last favorite row, QA r15 part 1, so it never covers a row), with
      * [sideExtra] kept free on the button's side ([buttonLeft]). A message taller than the band grows upward from it.
      */
     fun setInsets(bottom: Int, left: Int, right: Int, band: Int = 0, sideExtra: Int = 0, buttonLeft: Boolean = false) {
@@ -48,7 +48,7 @@ class HomeSnack(context: Context) : TextView(context) {
             it.bottomMargin = bottom
             it.leftMargin = left + (if (buttonLeft) sideExtra else 0) + dpi(16f)
             it.rightMargin = right + (if (buttonLeft) 0 else sideExtra) + dpi(16f)
-            it.gravity = Gravity.BOTTOM or Gravity.LEFT // centred in the free width by onLayout (margins differ)
+            it.gravity = Gravity.BOTTOM or Gravity.LEFT // centered in the free width by onLayout (margins differ)
             layoutParams = it
         }
     }

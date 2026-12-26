@@ -38,7 +38,7 @@ import kotlin.math.sin
 
 /** Task 008 B: texts of the clock layouts, by the system's language, region and 12/24-hour setting. */
 object ClockFormat {
-    /** The time; the day period ("AM") a smaller span; with [colon] the separator between hours and minutes in that colour. */
+    /** The time; the day period ("AM") a smaller span; with [colon] the separator between hours and minutes in that color. */
     fun time(now: Date, loc: Locale, is24: Boolean, colon: Int?, dayPeriodScale: Float = 0.4f, dayPeriodFace: Typeface? = null): CharSequence {
         val pattern = DateFormat.getBestDateTimePattern(loc, if (is24) "Hm" else "hm")
         val full = SimpleDateFormat(pattern, loc).format(now)

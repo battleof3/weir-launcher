@@ -24,7 +24,7 @@ import dev.cleanroom.launcher.theme.Theme
 import dev.cleanroom.launcher.theme.ThemeKit
 
 /**
- * Task 007 A2/B2: builds the views of the settings screens from a [Theme]. Every colour, font and radius comes from the theme;
+ * Task 007 A2/B2: builds the views of the settings screens from a [Theme]. Every color, font and radius comes from the theme;
  * the screen builds a new [SettingsViews] when the theme changes and renders again.
  */
 class SettingsViews(private val a: Activity, private val t: Theme) {

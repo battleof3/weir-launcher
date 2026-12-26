@@ -23,7 +23,7 @@ import dev.cleanroom.launcher.theme.Theme
 import dev.cleanroom.launcher.theme.ThemeKit
 import dev.cleanroom.launcher.theme.ThemeManager
 
-/** Reorder favourites (spec 03 §6): drag handles, accessibility move actions, each drop saved at once. Rows launch nothing. */
+/** Reorder favorites (spec 03 §6): drag handles, accessibility move actions, each drop saved at once. Rows launch nothing. */
 class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayout(context) {
     var onOrder: (List<EntryKey>) -> Unit = {}
     var onDone: () -> Unit = {}
@@ -147,7 +147,7 @@ class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayo
         items.clear(); items.addAll(favorites)
         highlight = highlightKey
         adapter.notifyDataSetChanged()
-        // Opens at the top (the favourites above the chosen one are not hidden). Only when the chosen row would be off screen
+        // Opens at the top (the favorites above the chosen one are not hidden). Only when the chosen row would be off screen
         // it is brought in with three and a half rows above it, so the ones before it are visibly there and the list is plainly scrollable.
         val idx = highlightKey?.let { k -> items.indexOfFirst { it.key == k } } ?: -1
         val lm = list.layoutManager as LinearLayoutManager

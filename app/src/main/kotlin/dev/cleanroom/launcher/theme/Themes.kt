@@ -4,7 +4,7 @@ import dev.cleanroom.launcher.R
 
 /**
  * The built-in themes (task 007 B3). [DEFAULT] is the launcher's look as it was before the theme engine (build 6dfef8b):
- * one dark style in both system modes, no wallpaper colours. Debug builds also have a test theme ([TestThemes], in the debug
+ * one dark style in both system modes, no wallpaper colors. Debug builds also have a test theme ([TestThemes], in the debug
  * source set) that differs in every value, so anything that does not follow the theme stands out.
  *
  * How to add a theme: docs/THEMES.md.

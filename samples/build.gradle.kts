@@ -1,4 +1,4 @@
-// Tiny test apps for visual checks on the emulator: one flavour per label (see docs/BUILDING.md and docs/history/STATUS-r1-r14.md).
+// Tiny test apps for visual checks on the emulator: one flavor per label (see docs/BUILDING.md and docs/history/STATUS-r1-r14.md).
 plugins { id("com.android.application") }
 
 val labels = listOf(
@@ -25,12 +25,12 @@ android {
                 dimension = "app"
                 applicationIdSuffix = ".s%02d".format(i)
                 resValue("string", "app_label", label)
-                // Distinct icon colour per app.
+                // Distinct icon color per app.
                 resValue("color", "icon_bg", palette[i % palette.size])
             }
         }
     }
-    // Extra flavours (see docs/history/worker-notes/fixes.md): "many" = 130 launcher aliases in one APK (cold-start load test),
+    // Extra flavors (see docs/history/worker-notes/fixes.md): "many" = 130 launcher aliases in one APK (cold-start load test),
     // "storehost" = fake store whose filter names scheme market + host search (package-visibility test).
     productFlavors {
         create("many") { dimension = "app"; applicationIdSuffix = ".many"; resValue("string", "app_label", "Many"); resValue("color", "icon_bg", "#78909C") }

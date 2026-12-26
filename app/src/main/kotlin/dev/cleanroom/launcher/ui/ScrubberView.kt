@@ -25,7 +25,7 @@ import kotlin.math.max
 
 /**
  * The letter strip (spec 02). The view is wider than its touch area so the bulge and the letter bubble
- * can be drawn toward the screen centre; touches outside the touch area fall through to the views below.
+ * can be drawn toward the screen center; touches outside the touch area fall through to the views below.
  */
 @SuppressLint("ViewConstructor")
 class ScrubberView(context: Context) : View(context) {
@@ -147,7 +147,7 @@ class ScrubberView(context: Context) : View(context) {
     /** Strip drawn at rest (on Home: the user setting; in the app list: always). */
     var restVisible = true
         set(v) { field = v; invalidate() }
-    /** Item emphasised while not touched (the section at the list's centre, or the favourites marker). */
+    /** Item emphasized while not touched (the section at the list's center, or the favorites marker). */
     var highlightIndex = 0
         set(v) { if (field != v) { field = v; invalidate() } }
     var insetTop = 0
@@ -289,7 +289,7 @@ class ScrubberView(context: Context) : View(context) {
 
     private fun updateExclusion() {
         if (Build.VERSION.SDK_INT < 29 || width == 0 || warmTwin) return
-        // Each edge declares its own region; the platform honours a limited height per edge: keep the lower part of the band.
+        // Each edge declares its own region; the platform honors a limited height per edge: keep the lower part of the band.
         // The dot button takes its share first on its own edge; the strip gives way from the part nearest the button.
         fun rect(left: Boolean): Rect {
             val r = touchRect(left)
@@ -448,7 +448,7 @@ class ScrubberView(context: Context) : View(context) {
 
     /**
      * Draws the magnified strip once at an alpha that cannot be seen, so the first real touch does not pay for the first
-     * rasterisation of the enlarged glyphs, their shadows and the bubble. Only ever called on a [warmTwin] (a hidden copy):
+     * rasterization of the enlarged glyphs, their shadows and the bubble. Only ever called on a [warmTwin] (a hidden copy):
      * the visible strip must never be dimmed for this (QA round 9: the strip vanished for 0.15-0.66 s after every cold start).
      */
     fun warmUp() {
@@ -559,7 +559,7 @@ class ScrubberView(context: Context) : View(context) {
                 else -> th.colors.stripText
             }
             val a = ((if (overLight) 255 else Color.alpha(base)) * vis).toInt()
-            paint.color = (base and 0x00FFFFFF) or (a shl 24) // theme-ok: bit mask that sets the alpha byte of a theme colour
+            paint.color = (base and 0x00FFFFFF) or (a shl 24) // theme-ok: bit mask that sets the alpha byte of a theme color
             // The letter at the peak stays upright.
             val lean = if (leaning && ta > 0f && i != selected) StripGeometry.lean(slots, p, p0, cap, left) * ta else 0f
             if (lean != 0f) { c.save(); c.rotate(lean, x, cy) }

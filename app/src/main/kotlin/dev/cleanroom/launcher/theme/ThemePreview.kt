@@ -9,7 +9,7 @@ import android.graphics.Shader
 import android.view.View
 
 /**
- * Task 008 A8: a theme's small preview in the theme setting: a miniature of the top area's time, one favourite row with a
+ * Task 008 A8: a theme's small preview in the theme setting: a miniature of the top area's time, one favorite row with a
  * preview line and the dot button, drawn with the theme's own values over a sample wallpaper (or the theme's cover).
  */
 class ThemePreview(context: Context, private val t: Theme, private val label: String, private val line: String,
@@ -85,7 +85,7 @@ class ThemePreview(context: Context, private val t: Theme, private val label: St
             val p = if (i == 1) colon else clock
             c.drawText(part, x, y0, p); x += p.measureText(part)
         }
-        // A favourite row with an unread mark and a preview line.
+        // A favorite row with an unread mark and a preview line.
         val rowTop = h - 44f * d
         leather?.let { r.set(6f * d, rowTop - 5f * d, w - 6f * d, rowTop + 35f * d); it.draw(c, r) }
         if (plate != null) { r.set(6f * d, rowTop - 4f * d, w - 6f * d, rowTop + 34f * d); plate.draw(c, r, minOf(12f * d, plate.radius)) }

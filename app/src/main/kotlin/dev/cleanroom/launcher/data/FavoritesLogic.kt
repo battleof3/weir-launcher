@@ -6,7 +6,7 @@ import dev.cleanroom.launcher.model.EntryKey
 
 const val MISSING_KEEP_DAYS = 14L
 
-/** A stored favourite. [missingSince] is set while its app is temporarily unavailable. */
+/** A stored favorite. [missingSince] is set while its app is temporarily unavailable. */
 data class Fav(val key: EntryKey, val packageName: String, val missingSince: Long? = null)
 
 object FavoritesLogic {

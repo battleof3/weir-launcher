@@ -97,7 +97,7 @@ class OpenMeteo(private val ep: () -> WeatherEndpoints) {
 
 /**
  * MET Norway Locationforecast 2.0 "compact" (fallback source). Its terms: identify with a User-Agent (Identity), at most
- * four decimals in coordinates, honour Expires (no request before it) and send If-Modified-Since with the stored
+ * four decimals in coordinates, honor Expires (no request before it) and send If-Modified-Since with the stored
  * Last-Modified. [Cache] is kept by the caller and persisted with the weather data.
  */
 class MetNo(private val ep: () -> WeatherEndpoints) {
@@ -114,7 +114,7 @@ class MetNo(private val ep: () -> WeatherEndpoints) {
     fun forecast(lat: Double, lon: Double, now: Long, cache: Cache?): Result {
         val la = coord(lat, 4); val lo = coord(lon, 4)
         val same = cache != null && cache.lat == la && cache.lon == lo
-        // An expiry far ahead (a damaged record, a clock set back) is not honoured: it would stop all requests.
+        // An expiry far ahead (a damaged record, a clock set back) is not honored: it would stop all requests.
         if (same && cache!!.obs != null && now < cache.expires && cache.expires - now <= MAX_EXPIRES_MS) return Result(cache.obs!!.copy(fetchedAt = now), cache)
         val h = if (same && cache!!.lastModified.isNotEmpty()) mapOf("If-Modified-Since" to cache.lastModified) else emptyMap()
         val r = Http.get(Http.Purpose.FORECAST, url(lat, lon), h)

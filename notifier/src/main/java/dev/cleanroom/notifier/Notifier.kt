@@ -55,7 +55,7 @@ object Notifier {
             "post" -> post(c, e)
             "cancel" -> c.getSystemService(NotificationManager::class.java).cancel(e.getInt("id", 1))
             "cancelall" -> c.getSystemService(NotificationManager::class.java).cancelAll()
-            // Task 007 T10: a two-colour test wallpaper (--es color RRGGBB --es color2 RRGGBB; no "#", the device shell reads it as a comment) so the theme's wallpaper colours can change.
+            // Task 007 T10: a two-color test wallpaper (--es color RRGGBB --es color2 RRGGBB; no "#", the device shell reads it as a comment) so the theme's wallpaper colors can change.
             "wallpaper_clear" -> android.app.WallpaperManager.getInstance(c).clear() // back to the system's default wallpaper
             "wallpaper" -> {
                 // Task 008 C: --es kind white|black|red|blue|busy, the themes' test wallpapers.

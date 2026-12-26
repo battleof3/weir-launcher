@@ -24,7 +24,7 @@ import android.widget.TextView
 import androidx.core.view.WindowCompat
 
 /**
- * Task 007 B2: the building blocks surfaces use to draw from the theme. Every colour, font and corner radius a surface needs
+ * Task 007 B2: the building blocks surfaces use to draw from the theme. Every color, font and corner radius a surface needs
  * comes from a [Theme] through these helpers or straight from its fields; nothing else in the app spells one out.
  */
 object ThemeKit {
@@ -84,7 +84,7 @@ object ThemeKit {
 
     fun oval(color: Int): GradientDrawable = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
 
-    /** Press feedback in the theme's ripple colour, bounded by the view (or by [maskRadiusPx] rounded corners). */
+    /** Press feedback in the theme's ripple color, bounded by the view (or by [maskRadiusPx] rounded corners). */
     fun ripple(color: Int, maskRadiusPx: Float = 0f): RippleDrawable =
         feedback(color, if (maskRadiusPx > 0f) rounded(OPAQUE_MASK, maskRadiusPx) else ColorDrawable(OPAQUE_MASK)) { box, w, h ->
             box.set(0f, 0f, w, h); minOf(if (maskRadiusPx > 0f) maskRadiusPx else 6f * density, minOf(w, h) / 2f) // theme-ok: the focus mark's corners on a square row
@@ -104,12 +104,12 @@ object ThemeKit {
         return RippleDrawable(ColorStateList(states, intArrayOf(color, color and 0xFFFFFF, color)), FocusRing(density, place), mask)
     }
 
-    /** Sheet colour honouring [Effects.translucent] (the solid fallback otherwise). */
+    /** Sheet color honoring [Effects.translucent] (the solid fallback otherwise). */
     fun sheetColor(t: Theme): Int = if (t.effects.translucent) t.colors.sheet else t.colors.sheetSolid
 
     fun tintIcon(v: ImageView, color: Int) { v.imageTintList = ColorStateList.valueOf(color) }
 
-    /** Switch colours from the theme; a theme without them (Default) keeps the platform's own. */
+    /** Switch colors from the theme; a theme without them (Default) keeps the platform's own. */
     fun tintSwitch(sw: Switch, t: Theme) {
         val p = t.colors
         if (p.switchKnobOn != null && p.switchThumbOff != null) { inkSwitch(sw, t, p.switchKnobOn); return }
@@ -143,16 +143,16 @@ object ThemeKit {
         sw.trackDrawable = states(track(ink), track(0)); sw.thumbDrawable = states(knob(knobOn), knob(ink))
     }
 
-    /** Check boxes and radio buttons: the accent when the theme gives control colours. */
+    /** Check boxes and radio buttons: the accent when the theme gives control colors. */
     fun tintCompound(b: CompoundButton, t: Theme) {
         b.setTextColor(t.colors.textPrimary)
-        // Without control colours (Default) the platform's mark stays as it is: even a null tint list would strip its own colour.
+        // Without control colors (Default) the platform's mark stays as it is: even a null tint list would strip its own color.
         checkMark(b.context, t, multi = b !is android.widget.RadioButton)?.let { b.buttonDrawable = it }
     }
 
     /**
-     * Radio and check box marks drawn from the theme's control colours. The platform's own marks take their colour from theme
-     * attributes that a runtime colour cannot replace, so a theme with control colours draws its own; null (Default) keeps the platform's.
+     * Radio and check box marks drawn from the theme's control colors. The platform's own marks take their color from theme
+     * attributes that a runtime color cannot replace, so a theme with control colors draws its own; null (Default) keeps the platform's.
      */
     fun checkMark(c: Context, t: Theme, multi: Boolean): Drawable? {
         val on = t.colors.switchThumbOn ?: return null
@@ -182,7 +182,7 @@ object ThemeKit {
         e.setTextColor(t.colors.textPrimary)
         e.setHintTextColor(t.colors.textSecondary)
         e.typeface = typeface(e.context, t.type.body)
-        // Only the platform's underline takes the control colour; a field with its own filled shape (the settings search) keeps
+        // Only the platform's underline takes the control color; a field with its own filled shape (the settings search) keeps
         // its fill (the tint turned the test theme's search field orange under brown text).
         e.backgroundTintList = if (e.background is GradientDrawable) null else t.colors.switchThumbOn?.let { ColorStateList.valueOf(it) }
     }
@@ -190,14 +190,14 @@ object ThemeKit {
     /** A plain filled button (platform look unless the theme gives [Palette.buttonFill]). */
     fun styleButton(b: Button, t: Theme) {
         // A theme without a button fill (Default) keeps the platform's whole button look, text included (T7: the reorder
-        // screen's "Done" had changed colour and font).
+        // screen's "Done" had changed color and font).
         if (b.getTag(TAG_PLATFORM_TEXT) == null) b.setTag(TAG_PLATFORM_TEXT, Pair(b.textColors, b.typeface))
         if (t.colors.buttonFill == null) {
             @Suppress("UNCHECKED_CAST") val keep = b.getTag(TAG_PLATFORM_TEXT) as Pair<android.content.res.ColorStateList, Typeface?>
             b.setTextColor(keep.first); b.typeface = keep.second
         } else { b.setTextColor(t.colors.textPrimary); b.typeface = typeface(b.context, t.type.medium) }
         // The platform's own background is remembered the first time; a fill tints a copy of it (the view-level tint would
-        // also wipe the drawable's own colours), no fill brings the platform look back.
+        // also wipe the drawable's own colors), no fill brings the platform look back.
         if (b.getTag(TAG_PLATFORM_BG) == null) b.setTag(TAG_PLATFORM_BG, b.background?.constantState ?: return)
         val d = (b.getTag(TAG_PLATFORM_BG) as android.graphics.drawable.Drawable.ConstantState).newDrawable(b.resources).mutate()
         t.colors.buttonFill?.let { d.setTint(it) }
@@ -210,7 +210,7 @@ object ThemeKit {
     /**
      * The launcher's own dialogs (settings dialogs, Home's dialogs) are platform AlertDialogs styled after [AlertDialog.show]:
      * the window gets the theme's sheet with its corner radius (and blur where the theme asks and the device can), titles,
-     * messages and list rows the theme's text colours and font, buttons the accent. Call it right after show().
+     * messages and list rows the theme's text colors and font, buttons the accent. Call it right after show().
      */
     fun style(d: AlertDialog, t: Theme = ThemeManager.current) {
         val w = d.window ?: return
@@ -242,7 +242,7 @@ object ThemeKit {
         for (which in intArrayOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL)) {
             d.getButton(which)?.let { b -> b.setTextColor(t.colors.accent); b.typeface = typeface(c, t.type.medium); b.background = ripple(t.colors.ripple, dp(c, t.shapes.buttonDp)) }
         }
-        // List rows of setItems/setSingleChoiceItems are created as the list lays out: recolour them as they appear.
+        // List rows of setItems/setSingleChoiceItems are created as the list lays out: recolor them as they appear.
         d.listView?.let { lv ->
             lv.setOnHierarchyChangeListener(object : ViewGroup.OnHierarchyChangeListener {
                 override fun onChildViewAdded(parent: View, child: View) = recolor(child, t)
@@ -252,7 +252,7 @@ object ThemeKit {
         }
     }
 
-    /** Text colours and fonts of a view tree (dialog contents built by the platform). Buttons are left to [style]. */
+    /** Text colors and fonts of a view tree (dialog contents built by the platform). Buttons are left to [style]. */
     fun recolor(v: View, t: Theme) {
         when (v) {
             is Button -> Unit
@@ -277,7 +277,7 @@ object ThemeKit {
     /** Shows [b]'s dialog styled with the current theme. */
     fun show(b: AlertDialog.Builder): AlertDialog = b.show().also { style(it) }
 
-    /** Opaque screens (settings, picker): window background and bar icon colours for the theme's light or dark variant. */
+    /** Opaque screens (settings, picker): window background and bar icon colors for the theme's light or dark variant. */
     fun applyWindow(a: Activity, t: Theme) {
         a.window.setBackgroundDrawable(ColorDrawable(t.colors.background))
         if (Build.VERSION.SDK_INT >= 29) a.window.isNavigationBarContrastEnforced = false // the page's own color goes on under the bar (QA r25 p3)
@@ -288,10 +288,10 @@ object ThemeKit {
 
     private val TAG_PLATFORM_BG = dev.cleanroom.launcher.R.id.theme_platform_tint
     private val TAG_PLATFORM_TEXT = dev.cleanroom.launcher.R.id.theme_platform_text
-    /** Views tagged with this are links: [recolor] gives them the theme's link colour instead of the text colour. */
+    /** Views tagged with this are links: [recolor] gives them the theme's link color instead of the text color. */
     const val LINK_TAG = "theme-link"
 
-    /** A mask colour for ripples: only its alpha matters (the ripple's own colour is the theme's). */
+    /** A mask color for ripples: only its alpha matters (the ripple's own color is the theme's). */
     private const val OPAQUE_MASK = -1
 }
 

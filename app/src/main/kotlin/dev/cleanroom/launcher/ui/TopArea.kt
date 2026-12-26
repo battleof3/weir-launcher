@@ -72,7 +72,7 @@ class FitTextView(context: Context) : TextView(context) {
 
 /** The app widget host shared by Home (shows the widget) and settings (allocates, binds and configures it). */
 object TopWidgets {
-    const val HOST_ID = 0x4C4E4348 // theme-ok: an app widget host id ("LNCH"), not a colour
+    const val HOST_ID = 0x4C4E4348 // theme-ok: an app widget host id ("LNCH"), not a color
 
     fun host(c: Context) = AppWidgetHost(c.applicationContext, HOST_ID)
 
@@ -84,7 +84,7 @@ object TopWidgets {
 }
 
 /**
- * Task 004 B4: the area above Home's favourites. Holds nothing, the clock and date, or one app widget.
+ * Task 004 B4: the area above Home's favorites. Holds nothing, the clock and date, or one app widget.
  * Task 005: the clock has padding on all sides scaled by the size step (A), the weather next to it (B, [setWeather]), and
  * with content "clock, date and agenda" the next events below it (C2, [setAgenda]).
  *
@@ -136,7 +136,7 @@ class TopArea(context: Context) : FrameLayout(context) {
 
     /**
      * Answer 009 §1: with weather the time (date below it) sits at the start side and the weather level with the time at the
-     * far side; without weather, time, date and agenda are centred across the width. Right-to-left mirrors this.
+     * far side; without weather, time, date and agenda are centered across the width. Right-to-left mirrors this.
      */
     private fun applyArrangement() {
         if (body != null) return // task 008: the other layouts keep their own arrangement
@@ -148,7 +148,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         dateView?.textAlignment = ta
         weatherBadge?.visibility = if (centered) View.GONE else View.VISIBLE
         agendaList?.gravity = if (centered) Gravity.CENTER_HORIZONTAL else Gravity.START
-        // QA r16: the paddings differ (44 and 16 dp), which put centred content about 40 px right of the screen's center.
+        // QA r16: the paddings differ (44 and 16 dp), which put centered content about 40 px right of the screen's center.
         clock?.let { c -> val end = sdpi(if (centered) PAD_START_DP else PAD_END_DP); if (c.paddingEnd != end) c.setPaddingRelative(c.paddingStart, c.paddingTop, end, c.paddingBottom) }
     }
     private var agendaList: AgendaTopList? = null
@@ -318,7 +318,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         }
     }
 
-    /** Task 007 B: clock, date, weather and agenda lines take their colours, shadows and fonts from [t] (live). */
+    /** Task 007 B: clock, date, weather and agenda lines take their colors, shadows and fonts from [t] (live). */
     fun applyTheme(t: Theme) { styleClock(t); requestLayout() }
 
     private fun styleClock(t: Theme) {
@@ -439,7 +439,7 @@ class TopArea(context: Context) : FrameLayout(context) {
             if (h >= clockPart) { col.visibility = View.VISIBLE; col.scaleX = 1f; col.scaleY = 1f; return }
             for (i in 0 until al.childCount) al.getChildAt(i).visibility = View.GONE
         }
-        // Round 13: the set height is always honoured (task 004 B4: "a height the user set is kept"). The clock shrinks with it,
+        // Round 13: the set height is always honored (task 004 B4: "a height the user set is kept"). The clock shrinks with it,
         // never cropped. QA r19 p4 (small set heights drew no clock): below [PAD_KEEP_SCALE] the padding gives way first, so
         // the time and date keep that scale until only a small margin is left, then shrink with the height; only where even
         // [MIN_CONTENT_SCALE] of the time and date does not fit is nothing drawn. The scale is continuous in the height.
@@ -469,7 +469,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         col.translationY = if (k == 1f || k * nat <= h + 0.5f) 0f else -k * padT + slack * padT / (padT + padB).coerceAtLeast(1)
         col.pivotY = 0f
         col.pivotX = when {
-            body == null && weather == null -> width / 2f // centred content stays centred
+            body == null && weather == null -> width / 2f // centered content stays centered
             layoutDirection == LAYOUT_DIRECTION_RTL -> (width - col.paddingStart).toFloat()
             else -> col.paddingStart.toFloat() // the text keeps its start edge
         }

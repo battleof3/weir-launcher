@@ -26,7 +26,7 @@ import java.time.ZonedDateTime
 
 /**
  * Task 007 B, 014: holds the current [Theme] and re-resolves it when the settings, the system's light/dark mode, the time of day
- * or the wallpaper colours ask for another one. Surfaces read [current] when they draw or build and collect [theme] to re-apply
+ * or the wallpaper colors ask for another one. Surfaces read [current] when they draw or build and collect [theme] to re-apply
  * live (no restart, no recreation of Home).
  *
  * Nothing runs in the background: the clock and the wallpaper are followed only while one of the launcher's screens is started, and

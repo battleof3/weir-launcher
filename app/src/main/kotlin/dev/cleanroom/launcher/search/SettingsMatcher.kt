@@ -9,8 +9,8 @@ class SettingsMatcher(private val normalizer: LabelNormalizer) {
 
     fun prepare(e: SettingsEntry): PreparedEntry {
         e.prepared?.let { return it }
-        // Hyphen word start: a space after each hyphen makes the normaliser remember the position, and
-        // is removed again with the other whitespace, so the normalised title is unchanged.
+        // Hyphen word start: a space after each hyphen makes the normalizer remember the position, and
+        // is removed again with the other whitespace, so the normalized title is unchanged.
         val spaced = e.title.replace("-", "- ")
         val n = normalizer.normalize(spaced)
         val kwWords = e.keywords.orEmpty().split(WS_COMMA).filter { it.isNotBlank() }
@@ -28,7 +28,7 @@ class SettingsMatcher(private val normalizer: LabelNormalizer) {
         return p
     }
 
-    /** The tier (1 = A ... 5 = E) the entry reaches for the normalised query, or 0 for no match. */
+    /** The tier (1 = A ... 5 = E) the entry reaches for the normalized query, or 0 for no match. */
     fun tier(qNorm: String, rawQueryHasSpace: Boolean, e: SettingsEntry): Int {
         if (qNorm.isEmpty()) return 0
         val p = prepare(e)

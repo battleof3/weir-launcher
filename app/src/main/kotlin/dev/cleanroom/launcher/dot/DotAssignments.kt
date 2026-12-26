@@ -112,7 +112,7 @@ object DotLogic {
     }
 }
 
-/** Disk access for the assignments, in its own small database so that the favourites database is untouched. IO thread only. */
+/** Disk access for the assignments, in its own small database so that the favorites database is untouched. IO thread only. */
 class DotDb(private val context: Context) : SQLiteOpenHelper(context, FILE, null, 2) {
     override fun onCreate(db: SQLiteDatabase) = TABLES.forEach { db.execSQL(it.create) }
 
@@ -196,7 +196,7 @@ class DotDb(private val context: Context) : SQLiteOpenHelper(context, FILE, null
     }
 }
 
-/** In-memory truth for the UI; every change is written promptly on the IO thread (like favourites, spec 03 §8). */
+/** In-memory truth for the UI; every change is written promptly on the IO thread (like favorites, spec 03 §8). */
 class DotAssignmentsStore(private val db: DotDb, private val scope: CoroutineScope, private val io: CoroutineDispatcher) {
     private val _state = MutableStateFlow<DotMap?>(null)
     /** null until loaded from disk. */

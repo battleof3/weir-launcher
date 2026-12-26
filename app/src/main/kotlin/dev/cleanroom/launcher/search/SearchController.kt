@@ -399,7 +399,7 @@ class SearchController(
         val perm = if (s == Section.CONTACTS) Manifest.permission.READ_CONTACTS else Manifest.permission.READ_SMS
         if (requestInFlight()) return
         // Remembered as refused permanently: the platform answers at once without a dialog, and the same tap goes to App info
-        // (the answer is recognised by its speed). If the platform state was reset from outside, the dialog simply shows.
+        // (the answer is recognized by its speed). If the platform state was reset from outside, the dialog simply shows.
         askPermission(perm) { granted ->
             if (granted) refresh(lastText) // the permission row is replaced by matching rows without retyping
             else if (instantDenied) openDetails()

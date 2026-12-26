@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Round 14 helper: tools/r14_ui.py find <text-substring> -> prints "x y" of the first matching node's centre (uiautomator dump from stdin)."""
+"""Round 14 helper: tools/r14_ui.py find <text-substring> -> prints "x y" of the first matching node's center (uiautomator dump from stdin)."""
 import re, sys
 x = sys.stdin.read()
 key = sys.argv[2].lower()

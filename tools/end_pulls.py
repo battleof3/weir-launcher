@@ -4,7 +4,7 @@
     tools/end_pulls.py [-s serial] [-n tries] [-p pause in ms]
 
 Works with the installed launcher as it is set up. Each try opens the app list at its end and pulls on six times; every
-finger comes down 100 ms (-p) after the last one left (a monkey script, because the `input` command is too slow for that). Afterwards the app list must still be in front.
+finger comes down 100 ms (-p) after the last one left (a monkey script, because the `input` command is too slow for that). Afterward the app list must still be in front.
 """
 import re, subprocess, sys
 a = sys.argv[1:]; serial = "emulator-5554"; n = 20; pause = 100

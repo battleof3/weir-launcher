@@ -1,6 +1,6 @@
 #!/bin/bash
 # Usage: tools/r5_coldrun.sh <serial> <runs> <outdir> [mode]   mode: cold (default) | unlock (PIN 1234 set on the device)
-# Each run: record the screen, force-stop + Home (cold) or lock/wake/unlock (unlock); analyse row growth (r5_rowgrowth.py)
+# Each run: record the screen, force-stop + Home (cold) or lock/wake/unlock (unlock); analyze row growth (r5_rowgrowth.py)
 # and check the crash buffer. Prints one line per run and a summary.
 S=$1; RUNS=${2:-10}; OUT=${3:-/tmp/r5run}; MODE=${4:-cold}
 A="adb -s $S"; HERE=$(cd "$(dirname "$0")" && pwd); mkdir -p "$OUT"; : > "$OUT/summary.txt"

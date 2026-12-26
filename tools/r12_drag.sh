@@ -1,5 +1,5 @@
 #!/bin/bash
-# Round 12: staged left drag on the first favourite across the commit point (a third of the row, 283 px) several times, then release
+# Round 12: staged left drag on the first favorite across the commit point (a third of the row, 283 px) several times, then release
 # below the commit point (springs back). Records the screen. Usage: r12_drag.sh <outfile.mp4> [dir=left]
 export ANDROID_SERIAL=${ANDROID_SERIAL:-emulator-5554}
 OUT=${1:-/tmp/drag.mp4}; Y=190

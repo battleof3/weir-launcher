@@ -1,12 +1,12 @@
 package dev.cleanroom.launcher.theme
 
 /**
- * Task 007 B1: the launcher's look as one set of named values. Every surface reads its colours, fonts, corner radii and
+ * Task 007 B1: the launcher's look as one set of named values. Every surface reads its colors, fonts, corner radii and
  * effects from the current [Theme] (see [ThemeManager] and docs/THEMES.md); nothing outside this package hard-codes them
  * (checked by `NoHardcodedLookTest`).
  *
- * A [Theme] is fully resolved: the light/dark variant and the wallpaper colours have already been applied by its [ThemeSpec].
- * All colours are ARGB ints. Sizes are dp/sp at size factor 1 (the size step, task 004 B6, still multiplies them where
+ * A [Theme] is fully resolved: the light/dark variant and the wallpaper colors have already been applied by its [ThemeSpec].
+ * All colors are ARGB ints. Sizes are dp/sp at size factor 1 (the size step, task 004 B6, still multiplies them where
  * the surface scaled them before).
  */
 data class Theme(
@@ -14,7 +14,7 @@ data class Theme(
     val id: String,
     /**
      * The theme's **dark value** (task 010 B): whether the variant now shown has a dark style (light text on dark surfaces).
-     * Drives the status/navigation bar icon colour on opaque screens, and the night flag of the configuration icon packs'
+     * Drives the status/navigation bar icon color on opaque screens, and the night flag of the configuration icon packs'
      * resources are loaded in (010 C2). Each built-in theme's value is listed in docs/THEMES.md.
      */
     val dark: Boolean,
@@ -28,10 +28,10 @@ data class Theme(
     val plates: PlateColors = PlateColors.standard(dark, colors.iconColor),
 )
 
-/** Colours. Names say where a colour is used; docs/THEMES.md lists each one with the surfaces that read it. */
+/** Colors. Names say where a color is used; docs/THEMES.md lists each one with the surfaces that read it. */
 data class Palette(
     // ---- screens and surfaces (opaque screens: settings, picker, reorder; sheets: options, agenda, dot menu, dialogs)
-    /** Full screens: settings, the action picker, the favourites reorder screen. */
+    /** Full screens: settings, the action picker, the favorites reorder screen. */
     val background: Int,
     /** Bottom sheets, menus and dialogs. With [Effects.translucent] this may be see-through; [sheetSolid] is the fallback. */
     val sheet: Int,
@@ -58,7 +58,7 @@ data class Palette(
     val accent: Int,
     /** Text or symbols drawn on an [accent] fill. */
     val onAccent: Int,
-    /** Links (weather credit, licence links). */
+    /** Links (weather credit, license links). */
     val link: Int,
     val divider: Int,
 
@@ -67,7 +67,7 @@ data class Palette(
     val homeTextSecondary: Int,
     /** Shadow under text drawn over the wallpaper. */
     val homeShadow: Int,
-    /** Colour of the legibility veil behind the top area and favourites (its strength still follows the wallpaper). */
+    /** Color of the legibility veil behind the top area and favorites (its strength still follows the wallpaper). */
     val homeVeil: Int,
     /** Letters of the resting strip. */
     val stripText: Int,
@@ -84,23 +84,23 @@ data class Palette(
     val rippleStrong: Int,
     /** The drag handle at the top of a sheet. */
     val handle: Int,
-    /** Switches, check boxes and sliders; null = the platform's own control colours (Default keeps those, as before). */
+    /** Switches, check boxes and sliders; null = the platform's own control colors (Default keeps those, as before). */
     val switchThumbOn: Int?,
     val switchTrackOn: Int?,
     val switchThumbOff: Int?,
     val switchTrackOff: Int?,
 
-    /** Shadow under the favourites' labels (row labels, hint) over the wallpaper. */
+    /** Shadow under the favorites' labels (row labels, hint) over the wallpaper. */
     val homeShadowLabel: Int,
     /** Accent over the wallpaper and the dark scrims (list, search results, reorder, strip highlight, row sublines); [accent] is for surfaces. */
     val homeAccent: Int,
     /** Shadow under the clock, date, weather and agenda lines. */
     val homeShadowClock: Int,
-    /** Title line of a notification preview under a favourite. */
+    /** Title line of a notification preview under a favorite. */
     val homePreviewTitle: Int,
-    /** Text line of a notification preview under a favourite. */
+    /** Text line of a notification preview under a favorite. */
     val homePreview: Int,
-    /** Placeholder disc of a favourite's icon while it loads, and the pressed row highlight. */
+    /** Placeholder disc of a favorite's icon while it loads, and the pressed row highlight. */
     val homePlaceholder: Int,
     /** The swipe indicator on rows: disc before the commit point (it turns [accent] after it). */
     val indicatorFill: Int,
@@ -167,7 +167,7 @@ data class FontSpec(
 data class Typography(
     /** The time on Home. */
     val clock: FontSpec,
-    /** Date, weather number, emphasised text. */
+    /** Date, weather number, emphasized text. */
     val medium: FontSpec,
     /** All other text. */
     val body: FontSpec,
@@ -180,7 +180,7 @@ data class Typography(
     val weatherSp: Float,
     /** Screen titles (settings). */
     val titleSp: Float,
-    /** Row labels in lists (app list, favourites, settings rows). */
+    /** Row labels in lists (app list, favorites, settings rows). */
     val rowSp: Float,
     /** Secondary lines and values. */
     val secondarySp: Float,
@@ -202,7 +202,7 @@ data class Shapes(
     val buttonDp: Float,
     /** Text fields (search field). */
     val fieldDp: Float,
-    /** Small marks: the sheet's drag handle, agenda colour bars, skeleton bars. */
+    /** Small marks: the sheet's drag handle, agenda color bars, skeleton bars. */
     val smallDp: Float,
     /** Artwork of the media card. */
     val artDp: Float,
@@ -231,7 +231,7 @@ data class Effects(
     val elevationDp: Float,
 )
 
-/** Wallpaper colours as the platform reports them (WallpaperColors), nothing more: no image is read. [darkText]: its hint that dark text suits. */
+/** Wallpaper colors as the platform reports them (WallpaperColors), nothing more: no image is read. [darkText]: its hint that dark text suits. */
 data class WallpaperTones(val primary: Int, val secondary: Int?, val tertiary: Int?, val darkHints: Boolean, val darkText: Boolean = false)
 
 /** Task 014 A4: the values of "Light or dark". */
@@ -240,7 +240,7 @@ enum class LightDark(val id: String) { LIGHT("light"), DARK("dark"), SYSTEM("sys
 }
 
 /**
- * A built-in theme: resolves to a [Theme] for one of its two variants (task 014 A), the wallpaper's colours and a chosen accent.
+ * A built-in theme: resolves to a [Theme] for one of its two variants (task 014 A), the wallpaper's colors and a chosen accent.
  * [usesWallpaper]: its colors come from the wallpaper (Wallpaper tint, the test theme).
  */
 class ThemeSpec(
@@ -253,17 +253,17 @@ class ThemeSpec(
     val defaultMode: LightDark,
     val usesWallpaper: Boolean,
     val resolve: (dark: Boolean, wallpaper: WallpaperTones?) -> Theme,
-    /** Task 008 A8: how the theme treats the accent colour setting. */
+    /** Task 008 A8: how the theme treats the accent color setting. */
     val accentRule: AccentRule = AccentRule.NOT_OFFERED,
     /** Task 014 A3: Daylight and Night are the light and the dark variant of one pair: the only variant this entry shows; null = both. */
     val only: Boolean? = null,
-    /** Task 008 A8: resolves with a chosen accent colour (themes with [AccentRule.FOLLOWS]); null = [resolve]. */
+    /** Task 008 A8: resolves with a chosen accent color (themes with [AccentRule.FOLLOWS]); null = [resolve]. */
     val resolveAccent: ((dark: Boolean, accent: Int?) -> Theme)? = null,
 ) {
     /** The key its "Light or dark" value is stored under; Daylight and Night share one. */
     val modeKey: String get() = if (only != null) PAIR_KEY else id
 
-    /** The theme's variant [dark] with [accent] (a chosen colour, or null for the theme's own). */
+    /** The theme's variant [dark] with [accent] (a chosen color, or null for the theme's own). */
     fun resolve(dark: Boolean, wallpaper: WallpaperTones?, accent: Int?): Theme =
         if (accent != null && accentRule == AccentRule.FOLLOWS && resolveAccent != null) resolveAccent.invoke(only ?: dark, accent) else resolve(dark, wallpaper)
 
@@ -281,25 +281,25 @@ enum class AccentRule { FOLLOWS, IGNORES, NOT_OFFERED }
  * test theme are unchanged. docs/THEMES.md lists each field with the surfaces that read it.
  */
 data class Look(
-    /** Covers the wallpaper on Home, in the app list and in search with this opaque colour (Pure black, Paper); null = the wallpaper shows. */
+    /** Covers the wallpaper on Home, in the app list and in search with this opaque color (Pure black, Paper); null = the wallpaper shows. */
     val cover: Int? = null,
     /** Small dots drawn on [cover] (Paper's ink dots), 0 = none, every [coverDotStepDp] dp, [coverDotDp] in diameter. */
     val coverDot: Int = 0,
     val coverDotStepDp: Float = 18f,
     val coverDotDp: Float = 1.6f,
     /**
-     * Strength (alpha 0-255) of the veil ([Palette.homeVeil]) behind Home's top area and favourites, as the wallpaper's brightest
-     * main colour goes from dark to light. Default: 0x40 to 0x8C (WallpaperTone.scrimAlpha). A light theme (dark text) gives a
+     * Strength (alpha 0-255) of the veil ([Palette.homeVeil]) behind Home's top area and favorites, as the wallpaper's brightest
+     * main color goes from dark to light. Default: 0x40 to 0x8C (WallpaperTone.scrimAlpha). A light theme (dark text) gives a
      * stronger veil on dark wallpapers ([veilOnDark] = alpha on the darkest wallpaper, [veilOnLight] on the lightest).
      */
     val veilOnDark: Int = -1,
     val veilOnLight: Int = -1,
-    /** Edge of sheets, cards, the panel's cards and the dot button: colour (0 = none) and width in dp. */
+    /** Edge of sheets, cards, the panel's cards and the dot button: color (0 = none) and width in dp. */
     val edge: Int = 0,
     val edgeDp: Float = 0f,
-    /** Font of row labels (favourites, app list, search results); null = [Typography.body]. */
+    /** Font of row labels (favorites, app list, search results); null = [Typography.body]. */
     val label: FontSpec? = null,
-    /** Colour of the time in a favourite's preview; null = [Palette.homeTextSecondary]. */
+    /** Color of the time in a favorite's preview; null = [Palette.homeTextSecondary]. */
     val previewTime: Int? = null,
     /** The preview's time in [Typography.bold] (Wallpaper tint). */
     val previewTimeBold: Boolean = false,
@@ -308,7 +308,7 @@ data class Look(
      * mark, the clock's colon and hands; null = [Palette.homeAccent] (which also colors text and so may be adjusted further).
      */
     val homeMark: Int? = null,
-    /** Unread marks get a ring in this colour (Wallpaper tint), 0 = none. */
+    /** Unread marks get a ring in this color (Wallpaper tint), 0 = none. */
     val unreadRing: Int = 0,
     /** Letter spacing of the time (em) and of the date; [dateUpper]: the date in capitals (Pure black). */
     val clockTracking: Float = 0f,
@@ -320,7 +320,7 @@ data class Look(
     val colonAccent: Boolean = false,
     /** A short bar in [Palette.homeText] under the date in the Standard and Big layouts (Paper). */
     val dateBar: Boolean = false,
-    /** Glass: a translucent plate behind each favourite row, the strip and the dot button; null = none. */
+    /** Glass: a translucent plate behind each favorite row, the strip and the dot button; null = none. */
     val plate: Plate? = null,
     /** The dot button's mark: an accent ring inside the disc's edge (Pure black), a small accent dot (Daylight), a soft glow (Night). */
     val dotMark: DotMark = DotMark.NONE,

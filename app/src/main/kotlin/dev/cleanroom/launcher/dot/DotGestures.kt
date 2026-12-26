@@ -75,7 +75,7 @@ class ReleaseSpeed(private val windowMs: Long = 100L) {
     private companion object { const val CAP = 64 }
 }
 
-/** Platform values the recogniser needs; injected so that the state machine is a pure, testable class. */
+/** Platform values the recognizer needs; injected so that the state machine is a pure, testable class. */
 class DotConfig(
     val slop: Float,
     val minFlingVelocity: Float,
@@ -96,7 +96,7 @@ interface DotScheduler {
     fun afterInput(task: Runnable) { task.run() }
 }
 
-/** What the recogniser asks the button to do. All calls happen on the UI thread. */
+/** What the recognizer asks the button to do. All calls happen on the UI thread. */
 interface DotOutput {
     /** Run the action assigned to [gesture]. Called for swipes only when assigned; always for taps (host opens the picker). */
     fun run(gesture: Gesture)
@@ -209,7 +209,7 @@ class DotGestureRecognizer(
         val now = env.now()
         val held = time - downT
         // A stalled main thread (start-up) can deliver the release without the movement before it: the release point itself
-        // shows that the finger travelled, so it is a swipe, not a tap (QA r12 T11).
+        // shows that the finger traveled, so it is a swipe, not a tap (QA r12 T11).
         // A release far from the down with no move at all in between is a swipe whatever the times say: a finger cannot jump,
         // only the delivery was held up (QA r14 005 T11: the down handled about 1 s late, then the release alone).
         if (!dragging && hypot(x - downX, y - downY) > cfg.slop &&

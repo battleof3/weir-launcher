@@ -34,7 +34,7 @@ class MediaInfo(
 )
 
 /**
- * Task 006 B1: the slim media element. One card row about 1.6 favourite rows tall (scaled with the size setting): artwork
+ * Task 006 B1: the slim media element. One card row about 1.6 favorite rows tall (scaled with the size setting): artwork
  * (when there is one), title, artist (when there is one), then previous, play/pause and next as 48 dp targets.
  * The card follows the layout direction; the transport group keeps the usual media order (previous, play, next, left to
  * right, icons not mirrored) in both directions.
@@ -131,7 +131,7 @@ class MediaCard(context: Context) : LinearLayout(context) {
 
     private var clearL = 0
     private var clearR = 0
-    /** QA r15 part 2: the card lines up with the favourite rows; the strip's touch area inside it stays free of the controls. */
+    /** QA r15 part 2: the card lines up with the favorite rows; the strip's touch area inside it stays free of the controls. */
     fun setStripClear(left: Int, right: Int) { if (left != clearL || right != clearR) { clearL = left; clearR = right; applyPad() } }
     private fun applyPad() {
         val rtl = layoutDirection == LAYOUT_DIRECTION_RTL

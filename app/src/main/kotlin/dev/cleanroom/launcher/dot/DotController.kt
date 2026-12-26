@@ -141,7 +141,7 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
     private val margin get() = ctx.dpi(12f)
     /** Space the strip's band must leave above the nav inset: margin, the touch target and a gap. */
     val bandReserve get() = margin + button.touchSize + ctx.dpi(8f)
-    /** Width of the side column the button occupies (03 §1: favourites never sit under it). */
+    /** Width of the side column the button occupies (03 §1: favorites never sit under it). */
     val sideColumn get() = margin + button.touchSize
     /** Height the button's touch area takes from the gesture-exclusion allowance of its edge. */
     val exclusionHeight get() = button.touchSize

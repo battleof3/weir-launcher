@@ -126,7 +126,7 @@ object TestThemes {
             dotRing = 0xFF9C3D00.toInt(),
             dotSymbol = 0xFF9C3D00.toInt(),
         )
-        // Task 007 B4: wallpaper colours tint the accent and the veil; the accent is moved until it reads on the sheet.
+        // Task 007 B4: wallpaper colors tint the accent and the veil; the accent is moved until it reads on the sheet.
         val grounds = listOf(base.background, base.sheet, base.sheetSolid, base.surface, base.card, base.hintCard, base.field).flatMap { Legibility.over(it, Legibility.WALLPAPERS) }.distinct()
         val p = if (wp == null) base.copy(accent = Legibility.fit("accent on surfaces", base.accent, grounds)) else {
             val accent = Legibility.fit("accent on surfaces", wp.primary, grounds)

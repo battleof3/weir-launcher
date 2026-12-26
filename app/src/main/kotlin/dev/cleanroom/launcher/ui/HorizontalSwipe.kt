@@ -171,7 +171,7 @@ class HorizontalSwipe(
     }
 }
 
-/** The pure parts of the sideways-swipe judgement (spec 06 §8 item 1, 003 B06.1). */
+/** The pure parts of the sideways-swipe judgment (spec 06 §8 item 1, 003 B06.1). */
 object SwipeRule {
     /** Clearly horizontal movement: beyond 1.5 slops and at least twice as far sideways as vertically. */
     fun isSwipe(dx: Float, dy: Float, slop: Float) = abs(dx) > slop * 1.5f && abs(dx) > abs(dy) * 2f

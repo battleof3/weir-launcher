@@ -23,7 +23,7 @@ OUTPUT SCHEMA (version 1)
   "items":   [ {"t": str,            // title (raw, default language)
                 "k": str,            // preference key to highlight: the item's own key when the item is on
                                      // the opened screen, else the key of the link preference (on the
-                                     // opened screen's side) that leads towards the item's screen
+                                     // opened screen's side) that leads toward the item's screen
                 "sc": int,           // id of the screen to open (see screens[])
                 "w": str,            // OPTIONAL raw settings:keywords text (split at whitespace by the app)
                 "s": str,            // OPTIONAL fixed summary text (never a "%s"-style formatted value)
@@ -59,9 +59,9 @@ HEURISTICS (documented limits, see README.md)
 5. Opening screen: the item's own screen when it has an entry; else BFS up the link graph at most 3 levels to the
    nearest ancestor with an entry (ties: ancestor with an action first); highlight key = link key on that path.
 6. Dedupe on lowercase title+summary preferring the direct entry (level 0), then fewer levels, then own key.
-7. Not modelled: runtime availability (PreferenceController.isAvailable), NonIndexableKeys overrides,
-   product/overlay flavours (the "default" product string is used), SettingsLib strings (@string refs that live
-   outside this repository are unresolvable and drop the item), localisation.
+7. Not modeled: runtime availability (PreferenceController.isAvailable), NonIndexableKeys overrides,
+   product/overlay flavors (the "default" product string is used), SettingsLib strings (@string refs that live
+   outside this repository are unresolvable and drop the item), localization.
 """
 import json
 import os

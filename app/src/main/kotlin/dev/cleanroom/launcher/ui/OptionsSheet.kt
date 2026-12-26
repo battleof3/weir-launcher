@@ -112,7 +112,7 @@ object OptionsSheet {
                 gravity = Gravity.CENTER_VERTICAL
                 isEnabled = enabled
                 alpha = if (enabled) 1f else 0.45f
-                // Subtle pressed state that suits the panel (no platform selector colours).
+                // Subtle pressed state that suits the panel (no platform selector colors).
                 background = ThemeKit.ripple(th.colors.rippleSubtle)
             }
             rows.add(row)

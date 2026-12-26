@@ -71,7 +71,7 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
             textSize = 18f * UiScale.factor
             maxLines = 1
             isSingleLine = true
-            // No auto-correction, no auto-capitalisation, no personalised learning (spec 04 §2).
+            // No auto-correction, no auto-capitalization, no personalized learning (spec 04 §2).
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or EditorInfo.IME_FLAG_NO_EXTRACT_UI
             // Text and hint start at the start edge (also for English text in a right-to-left layout); the end padding keeps the clear control clear of the text.

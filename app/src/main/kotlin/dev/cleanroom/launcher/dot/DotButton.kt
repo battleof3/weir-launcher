@@ -32,7 +32,7 @@ import dev.cleanroom.launcher.ui.dp
 import dev.cleanroom.launcher.ui.dpi
 import kotlin.math.hypot
 
-/** What the button face shows: a bitmap, drawn in the button's icon colour when [mono]. */
+/** What the button face shows: a bitmap, drawn in the button's icon color when [mono]. */
 class DotIcon(val bitmap: Bitmap, val mono: Boolean)
 
 /** The button's connections to Home. */
@@ -76,7 +76,7 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
         object : DotOutput {
             override fun run(gesture: Gesture) = host.run(gesture)
             override fun openMenu() = host.openMenu()
-            override fun tick() { performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) } // honours the system setting
+            override fun tick() { performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) } // honors the system setting
             override fun halo(bright: Boolean) = host.halo(this@DotButton, if (bright) HaloStrength.BRIGHT else HaloStrength.SOFT)
             override fun shake() = this@DotButton.shake()
             override fun preview(gesture: Gesture?) = showPreview(gesture)
@@ -145,7 +145,7 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
         if (Build.VERSION.SDK_INT >= 29) systemGestureExclusionRects = listOf(android.graphics.Rect(0, 0, r - l, b - t))
     }
 
-    /** Task 007 B: disc, ring, symbol colour, shape and elevation of the drawn face follow the theme (live). */
+    /** Task 007 B: disc, ring, symbol color, shape and elevation of the drawn face follow the theme (live). */
     fun applyTheme(t: Theme) = face.applyTheme(t)
 
     // ---- state shown
@@ -200,7 +200,7 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
         releaseSpeed.add(e.eventTime, e.x, e.y)
     }
 
-    /** Screen-reader activation (and any other synthesised click) runs the tap action. */
+    /** Screen-reader activation (and any other synthesized click) runs the tap action. */
     override fun performClick(): Boolean {
         super.performClick()
         host.run(Gesture.TAP)

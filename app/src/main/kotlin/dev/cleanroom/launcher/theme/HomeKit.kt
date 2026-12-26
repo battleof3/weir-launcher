@@ -76,7 +76,7 @@ object HomeKit {
         return CoverDrawable(col, t.look.coverDot, ThemeKit.dp(c, t.look.coverDotStepDp), ThemeKit.dp(c, t.look.coverDotDp))
     }
 
-    /** Background of a full-screen layer over Home (app list, search, reorder): the cover, or the given scrim colour. */
+    /** Background of a full-screen layer over Home (app list, search, reorder): the cover, or the given scrim color. */
     fun layer(c: Context, t: Theme, scrim: Int): Drawable = cover(c, t) ?: ColorDrawable(scrim)
 
     /**
@@ -120,9 +120,9 @@ object HomeKit {
         p.setShadowLayer(((ThemeKit.dp(c, s.blur) - 0.5f) / 0.57735f).coerceAtLeast(0.01f), 0f, ThemeKit.dp(c, s.down), s.color)
 
     /**
-     * Alpha (0-255) of the veil behind Home's top area and favourites for wallpaper colours [colors] (primary, secondary,
+     * Alpha (0-255) of the veil behind Home's top area and favorites for wallpaper colors [colors] (primary, secondary,
      * tertiary; null when the platform reports none). Default's rule (WallpaperTone.scrimAlpha) unless the theme gives its own
-     * range: a dark veil grows with the brightest colour, a light veil with the darkest one. Covered Homes need none.
+     * range: a dark veil grows with the brightest color, a light veil with the darkest one. Covered Homes need none.
      */
     fun veilAlpha(t: Theme, supportsDarkText: Boolean, colors: List<Int>?, defaultRule: () -> Int): Int {
         val l = t.look

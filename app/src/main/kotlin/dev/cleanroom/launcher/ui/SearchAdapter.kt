@@ -209,14 +209,14 @@ class SearchAdapter(
     }
 }
 
-/** Coloured circle with the first letter of the name; the colour comes from the name (spec 07 §2.4). */
+/** Colored circle with the first letter of the name; the color comes from the name (spec 07 §2.4). */
 
 class LetterDrawable(private val letter: String, name: String) : Drawable() {
     private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        val hue = ((name.lowercase().hashCode() and 0x7fffffff) % 360).toFloat() // theme-ok: a bit mask for a hash, not a colour
-        color = Color.HSVToColor(floatArrayOf(hue, 0.45f, 0.62f)) // theme-ok: generated per-name avatar colour
+        val hue = ((name.lowercase().hashCode() and 0x7fffffff) % 360).toFloat() // theme-ok: a bit mask for a hash, not a color
+        color = Color.HSVToColor(floatArrayOf(hue, 0.45f, 0.62f)) // theme-ok: generated per-name avatar color
     }
-    private val fg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textAlign = Paint.Align.CENTER } // theme-ok: letter on the generated avatar colour
+    private val fg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textAlign = Paint.Align.CENTER } // theme-ok: letter on the generated avatar color
     override fun draw(c: Canvas) {
         val b = bounds
         c.drawCircle(b.exactCenterX(), b.exactCenterY(), b.width() / 2f, bg)
@@ -243,7 +243,7 @@ class ContactRow(context: Context) : LinearLayout(context) {
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = sdpi(CompactRows.SEARCH_ROW)
         isClickable = true
-        setPaddingRelative(dpi(28f), 0, dpi(8f), 0) // photo: same 30 dp size and 43 dp centre as every row icon
+        setPaddingRelative(dpi(28f), 0, dpi(8f), 0) // photo: same 30 dp size and 43 dp center as every row icon
         val frame = android.widget.FrameLayout(context)
         frame.addView(photo, android.widget.FrameLayout.LayoutParams(sdpi(CompactRows.ICON), sdpi(CompactRows.ICON)))
         photo.scaleType = ImageView.ScaleType.FIT_CENTER
@@ -330,7 +330,7 @@ class SmsRow(context: Context) : LinearLayout(context) {
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = sdpi(CompactRows.MESSAGE_ROW)
         isClickable = true
-        setPaddingRelative(dpi(25f), dpi(6f), dpi(16f), dpi(6f)) // icon centre 43 dp
+        setPaddingRelative(dpi(25f), dpi(6f), dpi(16f), dpi(6f)) // icon center 43 dp
         icon.setImageResource(R.drawable.ic_message)
         icon.setPadding(dpi(8f), dpi(8f), dpi(8f), dpi(8f))
         addView(icon, LayoutParams(sdpi(CompactRows.ICON_LARGE), sdpi(CompactRows.ICON_LARGE)))

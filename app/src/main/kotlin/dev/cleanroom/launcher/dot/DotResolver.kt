@@ -23,7 +23,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * How an action looks: [name] for the menu and picker, [spoken] for the screen reader, [button] for the button face
- * (a white-on-transparent symbol when [mono], drawn in the button's own icon colour) and [list] for rows.
+ * (a white-on-transparent symbol when [mono], drawn in the button's own icon color) and [list] for rows.
  */
 class DotResolved(val name: String, val spoken: String, val button: Bitmap, val mono: Boolean, val list: Bitmap, val listMono: Boolean,
                   /** Task 010 C1: the app's icon in the chosen pack's style, for the button's normal face (previews keep [button]). */
@@ -32,7 +32,7 @@ class DotResolved(val name: String, val spoken: String, val button: Bitmap, val 
     val normalIcon: DotIcon by lazy { styled?.let { DotIcon(it, false) } ?: buttonIcon }
 }
 
-/** Resolves actions to names and icons off the main thread (spec 05 §8: monochrome layer, else role symbol, else colour icon). */
+/** Resolves actions to names and icons off the main thread (spec 05 §8: monochrome layer, else role symbol, else color icon). */
 class DotResolver(private val context: Context, private val app: LauncherApp, private val shortcuts: DotShortcuts) {
     private val cache = ConcurrentHashMap<String, DotResolved>()
     private val density = context.resources.displayMetrics.density
@@ -176,7 +176,7 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
         return if (m != null) DotResolved(name, spoken, m, true, rows, false, styled) else DotResolved(name, spoken, color, false, rows, false, styled)
     }
 
-    /** The adaptive icon's visible window is the middle 72/108 of the layer: draw the layer 1.5 times the box, centred. */
+    /** The adaptive icon's visible window is the middle 72/108 of the layer: draw the layer 1.5 times the box, centered. */
     private fun monoBitmap(m: Drawable): Bitmap {
         val d = m.constantState?.newDrawable()?.mutate() ?: m.mutate()
         val b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -184,9 +184,9 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
         val off = (size - big) / 2
         d.setBounds(off, off, off + big, off + big)
         d.draw(Canvas(b))
-        // Keep only the alpha so that the button can tint it with its own icon colour.
+        // Keep only the alpha so that the button can tint it with its own icon color.
         val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val p = android.graphics.Paint().apply { colorFilter = android.graphics.PorterDuffColorFilter(0xFFFFFFFF.toInt(), android.graphics.PorterDuff.Mode.SRC_IN) } // theme-ok: alpha mask only, the button tints it with the theme symbol colour
+        val p = android.graphics.Paint().apply { colorFilter = android.graphics.PorterDuffColorFilter(0xFFFFFFFF.toInt(), android.graphics.PorterDuff.Mode.SRC_IN) } // theme-ok: alpha mask only, the button tints it with the theme symbol color
         Canvas(out).drawBitmap(b, 0f, 0f, p)
         return out
     }

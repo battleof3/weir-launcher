@@ -9,7 +9,7 @@ import kotlin.math.min
  *
  * Task 014 A: every theme has a light and a dark variant (Daylight and Night are each other's); the second variants are made
  * by the functions ending in the variant's name. Which one shows is decided by [Variants]. Wallpaper tint takes its hue from
- * the wallpaper colours; the other five ignore them. Daylight, Night, Pure black, Frosted glass and the five themes of task 016 take a chosen accent ([Accents]);
+ * the wallpaper colors; the other five ignore them. Daylight, Night, Pure black, Frosted glass and the five themes of task 016 take a chosen accent ([Accents]);
  * Paper and Wallpaper tint ignore it (A8).
  */
 object ThemeLooks {
@@ -58,14 +58,14 @@ object ThemeLooks {
     /** The app list and search: their scrim straight over the wallpaper (Home's veil is not behind it). */
     internal fun list(k: Keys): List<Int> = Legibility.over(k.scrimList, Legibility.WALLPAPERS)
 
-    /** Every surface the accent colours as text (see-through ones over a white and a black wallpaper, the strictest case). */
+    /** Every surface the accent colors as text (see-through ones over a white and a black wallpaper, the strictest case). */
     private fun grounds(k: Keys) = listOf(k.screen, k.sheet, k.sheetSolid, k.surface, k.card, k.hintCard, k.field)
         .flatMap { Legibility.over(it, Legibility.WALLPAPERS) }.distinct()
 
     internal fun assemble(k: Keys): Palette {
         val dark = Contrast.luminance(k.screen) < 0.2
         val accent = k.fixed?.accent ?: Legibility.fit("accent on surfaces", k.accent, grounds(k))
-        // Over the wallpaper the accent colours row sublines and the strip's highlighted letter.
+        // Over the wallpaper the accent colors row sublines and the strip's highlighted letter.
         val homeAccent = k.fixed?.home ?: Legibility.fit("accent on Home and in lists", k.accent, home(k) + list(k))
         var onAccent = k.onAccent ?: if (Contrast.ratio(k.screen, accent) >= Contrast.ratio(k.text, accent)) Contrast.withAlpha(k.screen, 0xFF) else k.text
         if (k.fixed == null) {
@@ -194,10 +194,10 @@ object ThemeLooks {
 
     // ------------------------------------------------------------------ A5 Wallpaper tint
 
-    /** Teal fallback (A5): no wallpaper colours, or a gray, white or black main colour. */
+    /** Teal fallback (A5): no wallpaper colors, or a gray, white or black main color. */
     const val TEAL = 0xFF1F8C88.toInt()
 
-    /** The hue (degrees) Wallpaper tint takes from the wallpaper's main colour; teal when it has too little colour. */
+    /** The hue (degrees) Wallpaper tint takes from the wallpaper's main color; teal when it has too little color. */
     fun tintHue(wp: WallpaperTones?): Float {
         val teal = hue(TEAL)
         val c = wp?.primary ?: return teal
@@ -408,11 +408,11 @@ object ThemeLooks {
     /** A 1 px edge on the screen, whatever its density. */
     const val HAIRLINE = 0.01f
 
-    // ------------------------------------------------------------------ colour maths
+    // ------------------------------------------------------------------ color math
 
     fun hue(c: Int): Float = hslOf(c).first
 
-    /** Hue (degrees), saturation and lightness (0..1) of an opaque colour. */
+    /** Hue (degrees), saturation and lightness (0..1) of an opaque color. */
     fun hslOf(c: Int): Triple<Float, Float, Float> {
         val r = ((c shr 16) and 0xFF) / 255f; val g = ((c shr 8) and 0xFF) / 255f; val b = (c and 0xFF) / 255f
         val mx = max(r, max(g, b)); val mn = min(r, min(g, b))
@@ -430,8 +430,8 @@ object ThemeLooks {
 }
 
 /**
- * Task 008 A8: the accent colour setting. "The theme's own" (id "") or one of [PALETTE]. A chosen colour is moved in tone
- * until it reaches the contrast it needs on the theme's surfaces ([Legibility.fit]); the setting shows the adjusted colour.
+ * Task 008 A8: the accent color setting. "The theme's own" (id "") or one of [PALETTE]. A chosen color is moved in tone
+ * until it reaches the contrast it needs on the theme's surfaces ([Legibility.fit]); the setting shows the adjusted color.
  * Task 012 B adds the groups [EARTH] and [MONO].
  */
 object Accents {

@@ -1,8 +1,8 @@
 #!/bin/bash
 # Cold-start measurement (docs/history/worker-notes/r4-core.md). Usage: tools/coldstart.sh <serial> <runs> <outdir> [favorites=7]
-# Seeds N favourites (sample apps), then per run: open Settings, force-stop the launcher, start a screen recording, press Home,
+# Seeds N favorites (sample apps), then per run: open Settings, force-stop the launcher, start a screen recording, press Home,
 # wait 6 s. Collects LauncherPerf markers (ms after the system's Home START line) and analyses the recording
-# (tools/coldstart_analyze.py: frame times of strip / favourites / dot button, same-frame check).
+# (tools/coldstart_analyze.py: frame times of strip / favorites / dot button, same-frame check).
 S=$1; RUNS=${2:-10}; OUT=${3:-/tmp/coldstart}; NF=${4:-7}
 export ANDROID_SERIAL=$S
 HERE=$(cd "$(dirname "$0")" && pwd)

@@ -11,7 +11,7 @@ import dev.cleanroom.launcher.theme.Theme
 import dev.cleanroom.launcher.theme.ThemeManager
 
 /**
- * Round 8: a soft black veil behind Home's top zone (status bar, top area, favourites) so white text stays legible on a
+ * Round 8: a soft black veil behind Home's top zone (status bar, top area, favorites) so white text stays legible on a
  * bright wallpaper. It reaches down to [contentBottom] and fades out over [FADE_DP]; its strength comes from the wallpaper
  * ([strength], see WallpaperTone.scrimAlpha). It draws nothing itself that touches layout.
  */

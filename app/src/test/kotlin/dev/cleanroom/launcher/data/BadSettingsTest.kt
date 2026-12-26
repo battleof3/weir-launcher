@@ -117,7 +117,7 @@ class BadSettingsTest {
         for (old in listOf(mapOf<String, Any>("pack" to "a.b"), mapOf("pack" to "a.b", "uncovered" to "own"))) {
             val p = FakePrefs(old)
             assertEquals(Uncovered.CATEGORY, icons(p).uncovered)
-            p.map["uncovered"] = "own" // chosen by hand afterwards
+            p.map["uncovered"] = "own" // chosen by hand afterward
             assertEquals(Uncovered.OWN, icons(p).uncovered)
         }
         assertEquals(Uncovered.GRAY, icons(FakePrefs(mapOf("uncovered" to "gray"))).uncovered)

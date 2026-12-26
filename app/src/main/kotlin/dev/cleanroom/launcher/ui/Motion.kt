@@ -10,7 +10,7 @@ import android.view.animation.OvershootInterpolator
 /**
  * Task 004 D2: shared motion values. Short, fast slides and fades with a slight springiness (a small overshoot that
  * settles). All durations are scaled by the system animation scale by the platform (ValueAnimator and
- * ViewPropertyAnimator both honour it: scale 0 means instant); [enabled] is for code that must also skip its own
+ * ViewPropertyAnimator both honor it: scale 0 means instant); [enabled] is for code that must also skip its own
  * delays or helper views.
  */
 object Motion {
@@ -20,7 +20,7 @@ object Motion {
     const val ENTER = 220L
     /** Leaving is quicker than arriving. */
     const val EXIT = 150L
-    /** Row-level changes (preview swap, favourite added or removed, reorder). */
+    /** Row-level changes (preview swap, favorite added or removed, reorder). */
     const val ROW = 200L
 
     /** Overshoot about 4 % of the travel: visible as a settle, not a bounce. */

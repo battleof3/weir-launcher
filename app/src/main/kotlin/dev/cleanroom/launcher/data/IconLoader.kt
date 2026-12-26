@@ -27,13 +27,13 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
     private val cache = object : LruCache<String, IconFace>(CACHE_BYTES) {
         override fun sizeOf(key: String, value: IconFace) = value.bmp.allocationByteCount
     }
-    private val pinned = java.util.concurrent.ConcurrentHashMap<String, IconFace>() // the favourites' icons never leave memory
+    private val pinned = java.util.concurrent.ConcurrentHashMap<String, IconFace>() // the favorites' icons never leave memory
     private val pending = HashMap<String, MutableList<() -> Unit>>() // main thread only
     private val failed = HashSet<String>() // main thread only
     @Volatile private var generation = 0
 
     // ---- task 010 E3: the icon style ("" = System icons). Every bitmap held here was drawn in [styleKey]; a new style
-    // replaces them all at once (see [restyle]). Until the first key is known the persisted favourites are not served.
+    // replaces them all at once (see [restyle]). Until the first key is known the persisted favorites are not served.
     @Volatile var styleKey: String? = null
         private set
     /** Task 015: the plate the icons are put on. It may change while the icons themselves stay ([restyle]). */
@@ -44,7 +44,7 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
     private fun face(e: AppEntry, b: Bitmap) = plate.let { p ->
         IconFace(b, p, if (e.isWork && p.note != null) repo.workBadge(e.key.serial, sizePx) else null, if (p.apart) p.forCategory(e.category) else p)
     }
-    /** Style of the bitmaps in [pinned] (the favourites, persisted on disk with their style). */
+    /** Style of the bitmaps in [pinned] (the favorites, persisted on disk with their style). */
     @Volatile private var pinnedKey: String? = null
     /** Icons of the previous style, shown only until each one's new icon is ready (never a blank frame). Main thread only. */
     private val stale = HashMap<String, IconFace>()
@@ -107,14 +107,14 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
         }
     }
 
-    // Icons of the favourites are kept on disk (PNG, the same bitmaps the rows draw), so a cold start can draw Home with real
+    // Icons of the favorites are kept on disk (PNG, the same bitmaps the rows draw), so a cold start can draw Home with real
     // icons at once instead of after the platform has been asked for each one.
     private var diskDir: java.io.File? = null
     /** One after the other: the style's name and the icons drawn in it belong together. */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class) private val disk = Dispatchers.IO.limitedParallelism(1)
     private fun diskFile(id: String) = java.io.File(diskDir, android.util.Base64.encodeToString(id.toByteArray(), android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING) + ".png")
 
-    /** Reads the persisted favourite icons into the cache. IO thread, once, right at process start. */
+    /** Reads the persisted favorite icons into the cache. IO thread, once, right at process start. */
     fun preloadPersisted(dir: java.io.File) {
         diskDir = dir
         // Task 010: the style the files were drawn in (none written before task 010: System icons).
@@ -127,10 +127,10 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
         }
     }
 
-    /** The style of the persisted favourites (the dot button's saved faces use it until the current style is known). */
+    /** The style of the persisted favorites (the dot button's saved faces use it until the current style is known). */
     val persistedKey: String? get() = pinnedKey
 
-    /** Task 010: the first style key of this process (any thread). Persisted favourites drawn in another style are not used. */
+    /** Task 010: the first style key of this process (any thread). Persisted favorites drawn in another style are not used. */
     fun setFirstKey(key: String, p: IconPlate) {
         if (styleKey != null) return
         plate = p
@@ -143,7 +143,7 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
     /** Off the main thread: waits (at process start only) until the style is known, so no icon is drawn, saved or swept in the wrong one. */
     fun awaitFirstKey() { if (styleKey == null) try { firstKey.await(3, java.util.concurrent.TimeUnit.SECONDS) } catch (e: InterruptedException) { } }
 
-    /** Called on the main thread once the style is known: the persisted favourites can be served, so Home looks again. */
+    /** Called on the main thread once the style is known: the persisted favorites can be served, so Home looks again. */
     var onFirstKey: (() -> Unit)? = null
 
     /**
@@ -229,7 +229,7 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
     val restyleListeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
 
     /**
-     * Task 010 B1/E3: a new icon style. The icons on screen now (the favourites and the rows drawn in the last moments) are
+     * Task 010 B1/E3: a new icon style. The icons on screen now (the favorites and the rows drawn in the last moments) are
      * drawn in the new style off the main thread first; then every surface switches at once. Icons not drawn yet keep their
      * old look until their new one is ready, so no frame is blank. [done] runs on the main thread after the switch.
      */

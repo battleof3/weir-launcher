@@ -4,7 +4,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 
-/** Task 007 B7: contrast ratios (WCAG 2 relative luminance) on ARGB ints, pure maths so unit tests can run it. */
+/** Task 007 B7: contrast ratios (WCAG 2 relative luminance) on ARGB ints, pure math so unit tests can run it. */
 object Contrast {
     const val BODY = 4.5
 
@@ -23,7 +23,7 @@ object Contrast {
         return (0xFF shl 24) or (mix(16) shl 16) or (mix(8) shl 8) or mix(0)
     }
 
-    /** Ratio of [fg] on [bg]; translucent colours are composited ([bg] over [base], then [fg] over that). */
+    /** Ratio of [fg] on [bg]; translucent colors are composited ([bg] over [base], then [fg] over that). */
     fun ratio(fg: Int, bg: Int, base: Int = OPAQUE_BLACK): Double {
         val b = over(bg, base)
         val f = over(fg, b)
@@ -44,7 +44,7 @@ object Contrast {
         return end
     }
 
-    /** Straight blend of two opaque-ish colours, [t] = share of [b]. Alpha is blended too. */
+    /** Straight blend of two opaque-ish colors, [t] = share of [b]. Alpha is blended too. */
     fun blend(a: Int, b: Int, t: Float): Int {
         fun ch(sh: Int) = (((a shr sh) and 0xFF) * (1 - t) + ((b shr sh) and 0xFF) * t).toInt().coerceIn(0, 255)
         return (ch(24) shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)

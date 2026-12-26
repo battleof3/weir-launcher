@@ -4,11 +4,11 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Answer 007 §1: the favourites' low placement with the top-area height on automatic, as pure functions (unit-tested).
+ * Answer 007 §1: the favorites' low placement with the top-area height on automatic, as pure functions (unit-tested).
  * All values are px measured from the top of the full screen.
  */
 object LowPlacement {
-    /** The bottom edge of the last favourite row: [fraction] of the full screen height [screenH], but never below [usableBottom] minus the dot button's band. */
+    /** The bottom edge of the last favorite row: [fraction] of the full screen height [screenH], but never below [usableBottom] minus the dot button's band. */
     fun bottomLine(screenH: Int, fraction: Float, usableBottom: Int, dotBand: Int, minTop: Int, rowH: Int): Int =
         min((screenH * fraction).toInt(), usableBottom - dotBand).coerceAtLeast(minTop + rowH)
 

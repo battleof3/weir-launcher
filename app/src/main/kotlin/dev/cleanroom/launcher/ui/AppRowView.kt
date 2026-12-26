@@ -32,14 +32,14 @@ import dev.cleanroom.launcher.theme.ThemeManager
 
 /**
  * One list row (icon + one-line label, optional section marker column, optional subtitle), drawn by hand
- * so that long lists stay cheap. Used for favourites, the app list, search results and the reorder screen.
+ * so that long lists stay cheap. Used for favorites, the app list, search results and the reorder screen.
  */
 @SuppressLint("ViewConstructor")
 class AppRowView(
     context: Context,
     rowHeightDp: Float = 44f,
     private val markerColumn: Boolean = false,
-    /** Whether this row can show notification previews (favourites and the app list only, 06 §6.1). */
+    /** Whether this row can show notification previews (favorites and the app list only, 06 §6.1). */
     private val previews: Boolean = false,
     /** Task 012 H: smaller icon and label (app list and search results). */
     compact: Boolean = false,
@@ -86,7 +86,7 @@ class AppRowView(
     private var expandPressed = false
     var onExpand: (() -> Unit)? = null
     var onSwipeDismiss: ((List<String>) -> Unit)? = null
-    /** Favourite-style rows (B06.1) have no expand control: swipe right opens the panel instead. */
+    /** Favorite-style rows (B06.1) have no expand control: swipe right opens the panel instead. */
     private val expandShown get() = rp != null && rp?.split != true && rp?.masked != true
     private val swipe: HorizontalSwipe = HorizontalSwipe(
         this,
@@ -167,12 +167,12 @@ class AppRowView(
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val chevron = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = context.dp(2.2f); strokeCap = Paint.Cap.ROUND }
     private val pressPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    /** Task 008 A5: the ring around unread marks (Wallpaper tint), A7: Glass's plate behind a favourite row. */
+    /** Task 008 A5: the ring around unread marks (Wallpaper tint), A7: Glass's plate behind a favorite row. */
     private val unreadRing = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = context.dp(2f) }
     private var platePainter: dev.cleanroom.launcher.theme.PanelPainter? = null
     private var plateGap = 0f
     private val plateRect = RectF()
-    /** Set by the favourites' adapter: this row is drawn on the theme's plate where it has one (Glass). App-list rows are not. */
+    /** Set by the favorites' adapter: this row is drawn on the theme's plate where it has one (Glass). App-list rows are not. */
     /** 017 A: this row is on Home or in the app list, where its panel and plate move with [Fx]. */
     var moves = false
     var plate = false
@@ -180,7 +180,7 @@ class AppRowView(
     /** The theme these paints were last set from (task 007 B: a row re-reads the theme when it is bound after a change). */
     private var th: Theme = ThemeManager.current
 
-    /** Task 007 B: colours, shadows and fonts of every paint from [t]; the row's text is measured again. */
+    /** Task 007 B: colors, shadows and fonts of every paint from [t]; the row's text is measured again. */
     fun applyTheme(t: Theme) {
         th = t
         val c = t.colors

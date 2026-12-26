@@ -442,7 +442,7 @@ class StandardExtras(c: Context, act: ClockActions, wants: ClockWants) : ClockBo
     override fun refresh(now: Date, loc: Locale, is24: Boolean) = false
     override fun applyTheme(t: Theme) { th = t; alarm.applyTheme(t); battery.applyTheme(t) }
     override fun setData(d: ClockData, loc: Locale, is24: Boolean) = bindChips(alarm, battery, d, loc, is24) or hideEmpty(head, alarm, battery)
-    /** Centred with the date while the weather is off (answer 009 §1). */
+    /** Centered with the date while the weather is off (answer 009 §1). */
     fun center(on: Boolean) { line.centered = on }
 }
 

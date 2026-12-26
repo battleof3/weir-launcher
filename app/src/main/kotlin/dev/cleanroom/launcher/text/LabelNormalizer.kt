@@ -9,7 +9,7 @@ fun interface Transliterator {
 }
 
 /**
- * Result of normalising a label (spec 01 §2).
+ * Result of normalizing a label (spec 01 §2).
  * [sortKey] keeps single spaces (for ordering); [matchKey] has all whitespace removed and
  * [wordStarts] are offsets into [matchKey]; [rawKey] is the lower-cased original without whitespace
  * (used for direct matching of non-Latin scripts).
@@ -40,7 +40,7 @@ class LabelNormalizer(private val transliterator: Transliterator?) {
         return NormalizedLabel(sortKey, match.toString(), rawOf(trimmed), starts.toIntArray(), letter)
     }
 
-    /** Normalised form of a search query: whitespace removed, no word starts needed. */
+    /** Normalized form of a search query: whitespace removed, no word starts needed. */
     fun normalizeQuery(query: String): String = squeeze(text(query.trim()), "")
 
     fun rawOf(s: String): String = squeeze(s.trim().lowercase(Locale.ROOT), "")

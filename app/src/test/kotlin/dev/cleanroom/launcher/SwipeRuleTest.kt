@@ -4,7 +4,7 @@ import dev.cleanroom.launcher.ui.SwipeRule
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Round 12: the sideways-swipe judgement as pure functions (the gesture is judged from where the finger ended). */
+/** Round 12: the sideways-swipe judgment as pure functions (the gesture is judged from where the finger ended). */
 class SwipeRuleTest {
     private val w = 850f
     private val fling = 200f

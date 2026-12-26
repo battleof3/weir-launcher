@@ -57,7 +57,7 @@ class AppRepository(
         java.io.File(filesDir, "label-cache.tsv"),
         "v1 " + android.os.Build.VERSION.SDK_INT + " " + context.resources.configuration.locales.toLanguageTags() + " " + versionStamp(),
     )
-    // Load threads: one coordinator (reloads are serialised), a small pool for the per-profile work and the first queries.
+    // Load threads: one coordinator (reloads are serialized), a small pool for the per-profile work and the first queries.
     private val loader = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "launcher-load") }.asCoroutineDispatcher()
     private val pool = java.util.concurrent.Executors.newFixedThreadPool(4) { Thread(it, "launcher-load-w") }
     /**
@@ -65,7 +65,7 @@ class AppRepository(
      * [InstallTimes]. The callback comes for real installs only, not for updates or for packages that come back.
      */
     private val addedAt = ConcurrentHashMap<String, Long>()
-    /** Queries started at process start, consumed by the first favourites resolution and the first full load. */
+    /** Queries started at process start, consumed by the first favorites resolution and the first full load. */
     private class Primed(val at: Long, val future: java.util.concurrent.Future<List<LauncherActivityInfo>>)
     private val primed = ConcurrentHashMap<Long, Primed>()
 
@@ -94,7 +94,7 @@ class AppRepository(
 
     private val primeStarted = java.util.concurrent.CountDownLatch(1)
 
-    /** Starts the full per-profile queries on pool threads (behind the favourites' queries, which Home waits for). */
+    /** Starts the full per-profile queries on pool threads (behind the favorites' queries, which Home waits for). */
     private fun primeQueries() {
         try {
             val now = System.currentTimeMillis()
@@ -109,7 +109,7 @@ class AppRepository(
     fun start() {
         launcherApps.registerCallback(object : LauncherApps.Callback() {
             override fun onPackageRemoved(packageName: String, user: UserHandle) {
-                // An update may also report a removal; only forget the favourite if the app is really gone.
+                // An update may also report a removal; only forget the favorite if the app is really gone.
                 val serial = userManager.getSerialNumberForUser(user)
                 addedAt.remove("$serial|$packageName")
                 scope.launch(io) {
@@ -150,13 +150,13 @@ class AppRepository(
     }
 
     // Icon-cache invalidations are applied together with the next published list, so rows never reload a stale icon
-    // from the previous platform snapshot (and never stay on a placeholder afterwards).
+    // from the previous platform snapshot (and never stay on a placeholder afterward).
     private val touchedPkgs = HashSet<String>()
     private fun touched(pkg: String) { synchronized(touchedPkgs) { touchedPkgs.add(pkg) }; labelCache.dropPackage(pkg); reload() }
     /**
-     * Availability changes (a work profile paused or resumed, suspend/unsuspend): the packages' icons are the same afterwards, so the
+     * Availability changes (a work profile paused or resumed, suspend/unsuspend): the packages' icons are the same afterward, so the
      * icon cache stays. Evicting them (the work copies share package names with the personal ones) blanked every row's icon until it
-     * was loaded again (QA round 9: grey discs after pausing the work profile).
+     * was loaded again (QA round 9: gray discs after pausing the work profile).
      */
     private fun touchedAll(pkgs: Array<out String>) { synchronized(touchedPkgs) { touchedPkgs.addAll(pkgs) }; pkgs.forEach(labelCache::dropPackage); reload() }
     private fun availabilityChanged(pkgs: Array<out String>) { synchronized(touchedPkgs) { availPkgs.addAll(pkgs) }; pkgs.forEach(labelCache::dropPackage); reload() }
@@ -275,7 +275,7 @@ class AppRepository(
         futures.forEach { reads.add(try { it.get() } catch (e: Exception) { Read(-1, null) }) }
         val current = users.mapTo(HashSet()) { userManager.getSerialNumberForUser(it) }
         dev.cleanroom.launcher.Perf.span("profilesRead", t0)
-        // Publishing runs on the IO thread, after the favourites and the other stores were read from disk (they are queued first).
+        // Publishing runs on the IO thread, after the favorites and the other stores were read from disk (they are queued first).
         if (_entries.value == null) dev.cleanroom.launcher.DebugAids.loadDelay(context) // debug builds only
         publish(reads, current)
     }
@@ -296,7 +296,7 @@ class AppRepository(
         stampByKey.keys.retainAll(keys)
         val tr = System.nanoTime()
         val okNow = System.currentTimeMillis()
-        // Favourites were read from disk long before this (first thing at start); wait for them if not.
+        // Favorites were read from disk long before this (first thing at start); wait for them if not.
         for (i in 0 until 100) { if (favorites.state.value != null) break; Thread.sleep(10) }
         favorites.reconcile(all, okSerials, okNow) { pkg, serial -> packageGone(pkg, serial) }
         dev.cleanroom.launcher.Perf.span("reconcile", tr)
@@ -385,12 +385,12 @@ class AppRepository(
         }
 
     private val _quick = MutableStateFlow<List<AppEntry>?>(null)
-    /** Entries of the stored favourites only, resolved with a few targeted queries so Home can draw before [entries]. */
+    /** Entries of the stored favorites only, resolved with a few targeted queries so Home can draw before [entries]. */
     val quickFavorites: StateFlow<List<AppEntry>?> = _quick
 
     /**
-     * Resolves just the favourites, from the first profile queries (shared with the full load: one query per profile instead of one
-     * per favourite) so Home can draw before [entries]. IO thread.
+     * Resolves just the favorites, from the first profile queries (shared with the full load: one query per profile instead of one
+     * per favorite) so Home can draw before [entries]. IO thread.
      */
     fun loadQuick(favs: List<Fav>, saved: HomeSnapshot.Saved? = null) {
         dev.cleanroom.launcher.Perf.once("quickStart")
@@ -417,7 +417,7 @@ class AppRepository(
                 })
             }
         }
-        primeQueries() // queued behind the favourites' queries
+        primeQueries() // queued behind the favorites' queries
         pool.execute { labelCache.load() }
         val out = ArrayList<AppEntry>()
         for (j in jobs) try { out.addAll(j.get()) } catch (e: Exception) { }

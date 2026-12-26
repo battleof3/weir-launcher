@@ -9,7 +9,7 @@ import android.widget.FrameLayout
 import kotlin.math.abs
 
 /**
- * Root of the home screen. Recognises a vertical swipe anywhere on Home (except in the letter-strip touch area):
+ * Root of the home screen. Recognizes a vertical swipe anywhere on Home (except in the letter-strip touch area):
  * a drag of more than 1/8 of the screen height or a fling faster than the platform minimum (spec 04 §1).
  */
 class RootLayout(context: Context) : FrameLayout(context) {

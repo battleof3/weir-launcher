@@ -359,7 +359,7 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
             setOnClickListener { v -> host?.let { h -> AgendaActions.openEvent(h, e, v) } }
         }
         row.addView(View(context).apply {
-            background = ThemeKit.rounded(e.color, context.dp(th.shapes.smallDp)) // the calendar's own colour
+            background = ThemeKit.rounded(e.color, context.dp(th.shapes.smallDp)) // the calendar's own color
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }, LinearLayout.LayoutParams(dpi(4f), sdpi(20f)).apply { marginEnd = dpi(10f) })
         fun line(text: String, size: Float, color: Int) = TextView(context).apply {
@@ -454,7 +454,7 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
         private fun startDrag(e: MotionEvent): Boolean {
             val dy = e.rawY - downY
             if (!dragging && abs(dy) > slop && abs(dy) > abs(e.rawX - downX)) {
-                // Upwards the sheet grows before its list scrolls; downwards a list that is not at its top scrolls first.
+                // Upward the sheet grows before its list scrolls; downward a list that is not at its top scrolls first.
                 dragging = if (dy < 0) expandable && height < high else onHeader || scroll?.canScrollVertically(-1) != true
             }
             return dragging

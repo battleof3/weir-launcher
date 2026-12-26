@@ -1,5 +1,5 @@
 #!/bin/bash
-# Round 12 test setup: favourites Notifier, Twin Alpha, Twin Beta + 2 samples, notifications on, animations on. Usage: r12_setup.sh [serial]
+# Round 12 test setup: favorites Notifier, Twin Alpha, Twin Beta + 2 samples, notifications on, animations on. Usage: r12_setup.sh [serial]
 export ANDROID_SERIAL=${1:-${ANDROID_SERIAL:-emulator-5554}}
 adb shell am force-stop dev.cleanroom.launcher
 sql="delete from favourites; insert into favourites values(0,'dev.cleanroom.notifier/dev.cleanroom.notifier.MainActivity',0,'dev.cleanroom.notifier',NULL);"

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Round 16 lab script: tools/r16_setup.sh <favourites> <top_content> <size_step 0-4> <weather 0|1> [top_height_dp|auto] [extra prefs xml]
+# Round 16 lab script: tools/r16_setup.sh <favorites> <top_content> <size_step 0-4> <weather 0|1> [top_height_dp|auto] [extra prefs xml]
 # Like r14_setup.sh, plus size step and weather (place Berlin) for the stand-in (tools/weather-standin.py on port 8765).
 export ANDROID_SERIAL=${SER:-emulator-5554}
 NF=${1:-3}; TC=${2:-clock}; SZ=${3:-2}; WX=${4:-0}; TH=${5:-auto}

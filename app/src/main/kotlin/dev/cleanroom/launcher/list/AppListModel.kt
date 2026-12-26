@@ -29,11 +29,11 @@ object SettingsRow : Row {
 class Section(val letter: String, val firstRow: Int)
 
 class ListModel(val rows: List<Row>, val sections: List<Section>, val extraRow: Int) {
-    /** Strip items: favourites marker, sections, more marker. Index into this list = strip index. */
+    /** Strip items: favorites marker, sections, more marker. Index into this list = strip index. */
     val stripItems: List<StripItem> =
         listOf(StripItem.Favorites) + sections.map { StripItem.Letter(it.letter) } + StripItem.More
 
-    /** Row index the list should centre for a strip index (not valid for the favourites marker). */
+    /** Row index the list should center for a strip index (not valid for the favorites marker). */
     fun rowForStrip(stripIndex: Int): Int = when {
         stripIndex <= 0 -> 0
         stripIndex >= stripItems.size - 1 -> extraRow

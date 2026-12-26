@@ -1,6 +1,6 @@
 #!/bin/bash
-# Round 14 lab script: tools/r14_setup.sh <favourites> [top_content=nothing|clock|widget] [top_height_dp=auto] [SER=emulator-5554]
-# Seeds N sample apps as favourites, writes the prefs (first-run prompt and notification hint done; top area as given), starts Home.
+# Round 14 lab script: tools/r14_setup.sh <favorites> [top_content=nothing|clock|widget] [top_height_dp=auto] [SER=emulator-5554]
+# Seeds N sample apps as favorites, writes the prefs (first-run prompt and notification hint done; top area as given), starts Home.
 export ANDROID_SERIAL=${SER:-emulator-5554}
 NF=${1:-3}; TC=${2:-nothing}; TH=${3:-auto}
 adb shell am force-stop dev.cleanroom.launcher

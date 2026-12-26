@@ -23,7 +23,7 @@ class SettingsEntry(
     @Volatile internal var prepared: PreparedEntry? = null
 }
 
-/** Normalised forms of an entry, computed once. */
+/** Normalized forms of an entry, computed once. */
 class PreparedEntry(
     val title: String,
     val titleStarts: IntArray,

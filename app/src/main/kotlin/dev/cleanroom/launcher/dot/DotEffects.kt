@@ -18,7 +18,7 @@ enum class HaloStrength(val outerFactor: Float, val peakAlpha: Float, val durati
 
 /**
  * Full-screen, touch-transparent overlay on top of everything in Home. Draws the halo rings: clear from the button's
- * centre out to the inner radius, then a ring that grows with a decelerating curve while it fades out.
+ * center out to the inner radius, then a ring that grows with a decelerating curve while it fades out.
  */
 class DotEffectsView(context: Context) : View(context) {
     private class Halo(val cx: Float, val cy: Float, val inner: Float, val strength: HaloStrength) {
@@ -73,7 +73,7 @@ class DotEffectsView(context: Context) : View(context) {
             val color = ThemeManager.current.colors.dotHalo
             val f = (h.inner / outer).coerceIn(0f, 0.998f)
             // Round 13 (QA r9, 05 criterion 24): the ring keeps most of its opacity out to about 70 % of its width and only then
-            // fades, so how far it has travelled can be seen: a soft and a bright halo at the same moment differ clearly in reach
+            // fades, so how far it has traveled can be seen: a soft and a bright halo at the same moment differ clearly in reach
             // (before, the linear fade made both look as if they ended close to the button's edge).
             val mid = f + (1f - f) * 0.7f
             val rise = minOf(f + INNER_SOFT_DP * resources.displayMetrics.density / outer, (f + mid) / 2f)

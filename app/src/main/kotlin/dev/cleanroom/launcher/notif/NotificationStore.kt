@@ -227,8 +227,8 @@ class NotificationStore(private val app: Application) {
     }
 
     /**
-     * Sends the content intent, else the full-screen intent. Returns false if there is none or it was cancelled.
-     * Auto-cancel notifications are dismissed afterwards (§7).
+     * Sends the content intent, else the full-screen intent. Returns false if there is none or it was canceled.
+     * Auto-cancel notifications are dismissed afterward (§7).
      */
     fun open(key: String, options: Bundle?): Boolean {
         val d = engine.get(key) ?: return false

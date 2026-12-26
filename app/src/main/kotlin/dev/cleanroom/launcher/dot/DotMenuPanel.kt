@@ -182,7 +182,7 @@ class DotMenuPanel(
         }
         row.addView(icon); row.addView(value)
         val notSet = context.getString(R.string.dot_not_set)
-        // Default first: the resolver may answer at once (cached), and its answer must not be overwritten afterwards.
+        // Default first: the resolver may answer at once (cached), and its answer must not be overwritten afterward.
         row.contentDescription = rowDescription(name, null, notSet)
         if (action != null) {
             val d = resolve(action) { r ->

@@ -6,7 +6,7 @@ object SmsText {
     const val AFTER = 90
     private const val ELLIPSIS = "…"
 
-    /** One-line snippet; [matchStart] and [matchEnd] delimit the emphasised part inside [text] (or -1). */
+    /** One-line snippet; [matchStart] and [matchEnd] delimit the emphasized part inside [text] (or -1). */
     class Snippet(val text: String, val matchStart: Int, val matchEnd: Int)
 
     /** Escapes LIKE wildcards with backslash; use together with `ESCAPE '\'`. */

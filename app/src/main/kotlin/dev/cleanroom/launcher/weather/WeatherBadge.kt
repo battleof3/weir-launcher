@@ -66,7 +66,7 @@ class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = fa
         icon.layoutParams = (icon.layoutParams as LayoutParams).apply { marginEnd = 0; bottomMargin = sdpi(4f) }
     }
 
-    /** Task 007 B: the number's colour, shadow and font follow the theme (live); the symbol keeps its own artwork colours. */
+    /** Task 007 B: the number's color, shadow and font follow the theme (live); the symbol keeps its own artwork colors. */
     fun applyTheme(t: Theme) {
         th = t
         icon.colorFilter = if (shown == null) null else HomeKit.symbolFilter(t, shown?.faded == true)
@@ -82,7 +82,7 @@ class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = fa
         temp.text = d.text
         icon.setImageResource(WeatherSymbols.drawable(d.condition, d.isDay))
         alpha = if (d.faded) FADED_ALPHA else 1f
-        // QA r14 part 4: an old value must not look like a fresh one at a glance: grey symbol and a light, thin number.
+        // QA r14 part 4: an old value must not look like a fresh one at a glance: gray symbol and a light, thin number.
         icon.colorFilter = HomeKit.symbolFilter(th, d.faded)
         temp.typeface = ThemeKit.typeface(context, if (d.faded) th.type.light else th.type.medium)
         contentDescription = d.description
@@ -175,13 +175,13 @@ class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = fa
             if (fl > 0f) {
                 // A soft glow (fades out to its edge) rather than a disc, so the flash stays subtle.
                 val glow = android.graphics.Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    shader = android.graphics.RadialGradient(w / 2, h / 2, w * 0.6f, (((fl * 120).toInt()) shl 24) or 0xFFF3C4, 0x00FFF3C4, // theme-ok: the sun symbol's own glow, artwork colour
+                    shader = android.graphics.RadialGradient(w / 2, h / 2, w * 0.6f, (((fl * 120).toInt()) shl 24) or 0xFFF3C4, 0x00FFF3C4, // theme-ok: the sun symbol's own glow, artwork color
                          android.graphics.Shader.TileMode.CLAMP)
                 }
                 canvas.drawCircle(w / 2, h / 2, w * 0.6f, glow)
             }
-            // QA r15 part 1: the moving drops and flakes use the resting symbol's own colour and stroke (blue drops, white
-            // flakes) and its faded (grey) filter, so they never look lighter than the symbol they fall from.
+            // QA r15 part 1: the moving drops and flakes use the resting symbol's own color and stroke (blue drops, white
+            // flakes) and its faded (gray) filter, so they never look lighter than the symbol they fall from.
             paint.color = if (group == WeatherAnim.Group.RAIN) WeatherSymbols.RAIN_DROP else WeatherSymbols.SNOW_FLAKE
             paint.colorFilter = colorFilter
             for (i in 0 until WeatherAnim.PARTICLES) {

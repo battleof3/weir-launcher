@@ -1,5 +1,5 @@
 #!/bin/bash
-# Round 14 (QA r10 visual 1): records a committed left swipe on a favourite that has two notifications. Usage: tools/r14_dismiss.sh <out.mp4>
+# Round 14 (QA r10 visual 1): records a committed left swipe on a favorite that has two notifications. Usage: tools/r14_dismiss.sh <out.mp4>
 export ANDROID_SERIAL=${SER:-emulator-5554}
 HERE=$(cd "$(dirname "$0")" && pwd)
 adb shell am force-stop dev.cleanroom.launcher

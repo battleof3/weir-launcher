@@ -18,7 +18,7 @@ class WallpaperToneTest {
     @Test fun noColors() = assertFalse(WallpaperTone.isLight(false, null, null, null))
     @Test fun primaryOutweighsTertiary() = assertTrue(WallpaperTone.isLight(false, white, mid, dark))
 
-    // Round 8: the veil behind Home's white labels follows the brightest main colour.
+    // Round 8: the veil behind Home's white labels follows the brightest main color.
     @Test fun scrimDarkWallpaperIsLight() = assertEquals(WallpaperTone.SCRIM_MIN, WallpaperTone.scrimAlpha(false, dark, dark, null))
     @Test fun scrimWhiteWallpaperIsStrongest() = assertEquals(WallpaperTone.SCRIM_MAX, WallpaperTone.scrimAlpha(false, white, null, null))
     @Test fun scrimOneBrightColorAmongDarkOnesStillCounts() = assertEquals(WallpaperTone.SCRIM_MAX, WallpaperTone.scrimAlpha(false, dark, dark, white))

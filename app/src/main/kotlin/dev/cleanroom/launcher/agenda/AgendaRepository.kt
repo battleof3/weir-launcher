@@ -194,7 +194,7 @@ class AgendaRepository(private val context: Context, private val scope: Coroutin
                 if (!choices.shown(cal, c.getInt(8) != 0)) continue
                 val e = AgendaEvent(
                     eventId = c.getLong(0), begin = c.getLong(1), end = c.getLong(2), allDay = c.getInt(3) != 0,
-                    title = c.getString(4).orEmpty().clipped(Clip.TITLE), calendarId = cal, color = c.getInt(6).takeIf { it != 0 } ?: Color.WHITE, // theme-ok: fallback for an event colour the calendar does not give
+                    title = c.getString(4).orEmpty().clipped(Clip.TITLE), calendarId = cal, color = c.getInt(6).takeIf { it != 0 } ?: Color.WHITE, // theme-ok: fallback for an event color the calendar does not give
                     location = c.getString(7).orEmpty().clipped(Clip.TITLE).trim(),
                 )
                 if (AgendaFormat.isCurrent(e, now)) out.add(e)

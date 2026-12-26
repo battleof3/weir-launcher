@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Round 12 helper: print the centre of the first node whose text/content-desc contains the argument, from a uiautomator dump on stdin.
+"""Round 12 helper: print the center of the first node whose text/content-desc contains the argument, from a uiautomator dump on stdin.
 Usage: adb shell uiautomator dump /dev/stdout | python3 -I tools/r12_ui.py "Hide notification text" -> "x y" (exit 1 if absent)."""
 import re, sys
 xml = sys.stdin.read()
