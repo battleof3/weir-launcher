@@ -554,6 +554,7 @@ class ScrubberView(context: Context) : View(context) {
             val base = when {
                 isSel -> th.colors.stripTextActive
                 items[i] === StripItem.Favourites && th.look.star != null -> th.look.star!! // 016 A2: a color of its own, or the accent
+                isHigh && overLight -> androidx.core.graphics.ColorUtils.blendARGB(th.markAccent, th.colors.stripText or 0xFF000000.toInt(), 0.5f) // theme-ok: opaque; a mark needs 3:1 on the veil
                 isHigh -> th.look.stripAtRest ?: th.markAccent
                 else -> th.colors.stripText
             }

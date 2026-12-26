@@ -47,6 +47,15 @@ class CompanionTest {
         assertEquals(right + 8f, s.u - e.edge, 0.01f)
     }
 
+    /** QA r27 p3: at the first item with the finger far from the strip it stays by the letter, not at the strip's edge. */
+    @Test fun aboveTheFirstLetterWhenThereIsNoRoomBeside() {
+        val o = Placement.Obstacles().apply { add(300f, 380f, 330f, 405f); add(340f, 370f, 400f, 430f); for (i in 1..20) add(maxOf(10f, 300f - 45f * i), 390f + 14f * i, maxOf(26f, 316f - 45f * i), 404f + 14f * i) }
+        val s = Placement.Spot()
+        assertTrue(Placement.beside(s, o, 392f, e, b, 8f, 18f, 318f, 392f, 24f, 4f))
+        clear(o, s)
+        assertTrue("${s.u},${s.y}", s.u in 300f..380f && s.y < 370f)
+    }
+
     @Test fun nowhereFits() {
         val o = Placement.Obstacles().apply { add(0f, 0f, 420f, 1000f) }
         assertFalse(Placement.beside(Placement.Spot(), o, 500f, e, b, 8f, 18f, 0f, 0f, 24f, 4f))

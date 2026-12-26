@@ -26,10 +26,19 @@ object Placement {
         val v = FloatArray(capacity * 4)
         var n = 0
         fun clear() { n = 0 }
+        fun top(): Float { var y = Float.MAX_VALUE; for (i in 0 until n) y = min(y, v[i * 4 + 1]); return y }
+        fun bottom(): Float { var y = -Float.MAX_VALUE; for (i in 0 until n) y = max(y, v[i * 4 + 3]); return y }
         fun add(u0: Float, y0: Float, u1: Float, y1: Float) {
             if (n * 4 >= v.size) return
             v[n * 4] = u0; v[n * 4 + 1] = y0; v[n * 4 + 2] = u1; v[n * 4 + 3] = y1; n++
         }
+    }
+
+    /** Where the obstacle that reaches farthest from the edge begins; [least] without any. */
+    private fun peak(o: Obstacles, least: Float): Float {
+        var far = 0f; var u = least
+        for (i in 0 until o.n) if (o.v[i * 4 + 2] > far) { far = o.v[i * 4 + 2]; u = max(least, o.v[i * 4]) }
+        return u
     }
 
     /** The screen's part a companion may be in: u from 0 to [maxU], y from [minY] to [maxY]. */
@@ -67,14 +76,16 @@ object Placement {
     /**
      * B2: the place beside the strip level with [wantY], [gap] beyond the letters and the indicator and at least [clear] from the
      * finger (0: the finger doesn't count). Without room it moves up along the bulge's outline, else down. False: no place fits.
+     * Beyond the outline's end (the first or the last item is selected) it stays at the bulge's peak instead of going back to the edge.
      */
     fun beside(out: Spot, o: Obstacles, wantY: Float, e: Ext, b: Bounds, gap: Float, floor: Float, fu: Float, fy: Float, clear: Float, step: Float): Boolean {
         val y0 = wantY.coerceIn(b.minY + e.top, max(b.minY + e.top, b.maxY - e.bottom))
         if (fitsAt(out, o, y0, e, b, gap, floor, fu, fy, clear)) return true
+        val peak = min(peak(o, floor), b.maxU - e.center)
         var y = y0 - step
-        while (y - e.top >= b.minY) { if (fitsAt(out, o, y, e, b, gap, floor, fu, fy, clear)) return true; y -= step }
+        while (y - e.top >= b.minY) { if (fitsAt(out, o, y, e, b, gap, if (y + e.bottom <= o.top()) peak else floor, fu, fy, clear)) return true; y -= step }
         y = y0 + step
-        while (y + e.bottom <= b.maxY) { if (fitsAt(out, o, y, e, b, gap, floor, fu, fy, clear)) return true; y += step }
+        while (y + e.bottom <= b.maxY) { if (fitsAt(out, o, y, e, b, gap, if (y - e.top >= o.bottom()) peak else floor, fu, fy, clear)) return true; y += step }
         return false
     }
 
