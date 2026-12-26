@@ -163,7 +163,10 @@ class IconLoader(private val repo: AppRepository, private val scope: CoroutineSc
             scope.launch(disk) { dir.listFiles().orEmpty().forEach { it.delete() }; writeStyle(dir, key); for ((f, bmp) in known) writePng(f, bmp) }
         }
         val keep = list.map { diskFile(it.key.id).name }.toSet() + STYLE_FILE
-        pinned.keys.retainAll(list.mapTo(HashSet()) { it.key.id })
+        val ids = list.mapTo(HashSet()) { it.key.id }
+        // A row that is leaving still draws once: its icon, perhaps known only from the file, stays in memory (QA r28 p4a, a gray disc).
+        for ((id, f) in pinned) if (id !in ids && cache.get(id) == null) cache.put(id, f)
+        pinned.keys.retainAll(ids)
         for (e in list) cache.get(e.key.id)?.let { pinned[e.key.id] = it }
         scope.launch(disk) { dir.listFiles().orEmpty().filter { it.name !in keep && !it.name.endsWith(".tmp") }.forEach { it.delete() } }
         for (e in list) {

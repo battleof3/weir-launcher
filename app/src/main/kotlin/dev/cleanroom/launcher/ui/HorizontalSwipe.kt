@@ -75,6 +75,7 @@ class HorizontalSwipe(
 
     private fun animateOffset(to: Float, durationMs: Long, interp: android.animation.TimeInterpolator, alphaTo: Float?, end: () -> Unit) {
         anim?.cancel()
+        if (!Motion.enabled(view.context)) { setOffset(to); if (alphaTo != null) view.alpha = alphaTo; end(); return }
         val from = view.translationX
         val a0 = view.alpha
         anim = ValueAnimator.ofFloat(0f, 1f).apply {

@@ -62,15 +62,30 @@ class PreviewItemAnimator(
         return if (h.itemView.layoutDirection == View.LAYOUT_DIRECTION_RTL) d else -d
     }
 
-    override fun animateAdd(holder: RecyclerView.ViewHolder): Boolean {
-        val r = super.animateAdd(holder)
-        if (slide && r) { holder.itemView.translationX = dist(holder); addedNow.add(holder) }
+    /**
+     * QA r28 p4a (004 T29): the platform's own animator scale is a copy the process may hold wrongly (after a framework restart),
+     * so the system's setting is asked here. Off: the change is finished at once and the list shows its new state in one frame.
+     */
+    private fun off(h: RecyclerView.ViewHolder) = !Motion.enabled(h.itemView.context)
+
+    override fun animateRemove(holder: RecyclerView.ViewHolder): Boolean {
+        if (off(holder)) { dispatchRemoveFinished(holder); return false }
+        val r = super.animateRemove(holder)
+        if (slide && r) removedNow.add(holder)
         return r
     }
 
-    override fun animateRemove(holder: RecyclerView.ViewHolder): Boolean {
-        val r = super.animateRemove(holder)
-        if (slide && r) removedNow.add(holder)
+    override fun animateChange(oldHolder: RecyclerView.ViewHolder, newHolder: RecyclerView.ViewHolder?, fromX: Int, fromY: Int, toX: Int, toY: Int): Boolean {
+        if (!off(oldHolder)) return super.animateChange(oldHolder, newHolder, fromX, fromY, toX, toY)
+        dispatchChangeFinished(oldHolder, true)
+        if (newHolder != null && newHolder !== oldHolder) dispatchChangeFinished(newHolder, false)
+        return false
+    }
+
+    override fun animateAdd(holder: RecyclerView.ViewHolder): Boolean {
+        if (off(holder)) { dispatchAddFinished(holder); return false }
+        val r = super.animateAdd(holder)
+        if (slide && r) { holder.itemView.translationX = dist(holder); addedNow.add(holder) }
         return r
     }
 
@@ -90,7 +105,7 @@ class PreviewItemAnimator(
     fun layoutDone() { suppressMoves = false }
 
     override fun animateMove(holder: RecyclerView.ViewHolder, fromX: Int, fromY: Int, toX: Int, toY: Int): Boolean {
-        if (suppressMoves) { dispatchMoveFinished(holder); return false }
+        if (suppressMoves || off(holder)) { dispatchMoveFinished(holder); return false }
         // QA r10 visual 2: a row that reorder moves past several others used to be drawn across their labels while they swapped.
         // It is not carried across: it appears at its new place, fading in once the others are mostly in position.
         if (slide && abs(toY - fromY) > holder.itemView.height * 1.5f) {

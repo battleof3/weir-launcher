@@ -119,8 +119,7 @@ class AppRowView(
         onSwipeDismiss?.invoke(keys)
         if (dismissedKeys == null) return // the new preview was already there
         swipe.reset()
-        alpha = 0f
-        animate().alpha(1f).setDuration(Motion.FAST).start()
+        if (Motion.enabled(context)) { alpha = 0f; animate().alpha(1f).setDuration(Motion.FAST).start() } else alpha = 1f
         invalidate()
         postDelayed({ if (dismissedKeys === keys) { dismissedKeys = null; invalidate() } }, 1500)
     }
@@ -146,6 +145,7 @@ class AppRowView(
         if (c == committed) return
         committed = c
         emphasisAnim?.cancel()
+        if (!Motion.enabled(context)) { emphasis = if (c) 1f else 0f; invalidate(); return }
         emphasisAnim = ValueAnimator.ofFloat(emphasis, if (c) 1f else 0f).apply {
             duration = Motion.FAST; interpolator = if (c) Motion.spring else Motion.decel
             addUpdateListener { emphasis = it.animatedValue as Float; invalidate() }
@@ -327,6 +327,7 @@ class AppRowView(
     /** Shows, changes or removes the preview; the row grows or shrinks smoothly when [animate] (06 §6.3). */
     fun setPreview(p: RowPreview?, animate: Boolean) {
         val before = rp
+        @Suppress("NAME_SHADOWING") val animate = animate && Motion.enabled(context)
         rp = p
         if (dismissedKeys != null && p?.info?.dismissKeys != dismissedKeys) dismissedKeys = null
         if (actionsSignature(before) != actionsSignature(p)) actionsChanged()
