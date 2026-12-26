@@ -305,6 +305,7 @@ class TopArea(context: Context) : FrameLayout(context) {
                 setOnClickListener { onAgendaAreaTap(it) }
                 setOnLongClickListener { onLongPress(); true }
                 setPaddingRelative(0, sdpi(12f), 0, 0)
+                contentDescription = context.getString(dev.cleanroom.launcher.R.string.agenda_title) // opens all of it; each event is a stop of its own
             }
             col.addView(al, LinearLayout.LayoutParams(-1, -2))
             agendaList = al
@@ -315,6 +316,7 @@ class TopArea(context: Context) : FrameLayout(context) {
             col.setOnTouchListener { _, ev -> if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) downY = ev.y; false }
             col.setOnClickListener { if (al.visibility == View.VISIBLE && downY >= al.top) onAgendaAreaTap(al) }
             col.setOnLongClickListener { onLongPress(); true }
+            TouchShield.on(col) // the list's tap area made wider: no second stop for a screen reader (QA r28 p4a)
         }
     }
 

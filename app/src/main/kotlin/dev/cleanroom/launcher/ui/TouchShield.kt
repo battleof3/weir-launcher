@@ -15,7 +15,8 @@ object TouchShield : AccessibilityDelegateCompat() {
 
     override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
         super.onInitializeAccessibilityNodeInfo(host, info)
-        info.isClickable = false; info.isFocusable = false
+        info.isClickable = false; info.isLongClickable = false; info.isFocusable = false
         info.removeAction(AccessibilityActionCompat.ACTION_CLICK); info.removeAction(AccessibilityActionCompat.ACTION_FOCUS)
+        info.removeAction(AccessibilityActionCompat.ACTION_LONG_CLICK)
     }
 }
