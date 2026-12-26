@@ -577,7 +577,6 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // Task 008 A4/A6: Pure black and Paper cover the wallpaper (the root draws the cover behind every layer, so no
         // transition shows the wallpaper); the list layer gets the cover too, other themes keep the list's scrim.
         root.background = dev.cleanroom.launcher.theme.HomeKit.cover(this, t)
-        root.clipChildren = t.look.veilOnDark < 0 && t.look.cover == null // the six themes' wide dot shadow goes past the button's own bounds; Default as before
         listLayer.background = dev.cleanroom.launcher.theme.HomeKit.layer(this, t, t.colors.scrimList)
         updateVeil()
         updateBarAppearance()
@@ -651,7 +650,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             onExpand = { e, v -> openPanel(e, v) },
             onDismissPreview = { _, keys -> app.notifications.dismiss(keys) },
         )
-        root = RootLayout(this)
+        root = RootLayout(this).apply { clipChildren = false } // the dot button's shadow reaches past its bounds (QA r29 p1)
 
         favAdapter = FavoritesAdapter(app.icons, callbacks) { previewFor(it, list = false) }.also { it.animatePreviews = { previewAnimNow } }
         favs = dev.cleanroom.launcher.ui.RowRecyclerView(this).apply {
