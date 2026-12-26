@@ -520,7 +520,7 @@ class AppRowView(
         val e = entry
         val face = if (e != null) icons?.cached(e) else own?.let { o -> icons?.own(o) }
         if (face != null) {
-            (parent as? android.view.ViewGroup)?.let { l -> if (l.clipChildren != FacePainter.cuts(face.plate)) l.post { FacePainter.clip(l, face.plate); l.invalidate() } }
+            (parent as? android.view.ViewGroup)?.let { l -> if (l.clipChildren != FacePainter.clips(l, face.plate)) l.post { FacePainter.clip(l, face.plate); l.invalidate() } }
             FacePainter.draw(c, face, ix + iconSize / 2f, h / 2f, iconSize.toFloat(), iconMax(), place, e?.key?.id ?: "own", alpha, moves)
         } else if (e != null) {
             // No icon yet (first bind, cache invalidated, failed attempt): ask again, never stay on the placeholder.
