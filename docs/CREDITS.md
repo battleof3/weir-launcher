@@ -64,6 +64,8 @@ Build and tests only, not distributed:
 | Android Gradle Plugin | 8.13.0 | Apache-2.0 |
 | JUnit | 4.13.2 | EPL-1.0 |
 | org.json:json | 20240303 | Public domain |
+| Robolectric (one unit test) | 4.14.1 | MIT |
+| Android runtime for Robolectric (`android-all-instrumented`) | 15-robolectric-12650502-i7 | Apache-2.0 |
 
 Apache-2.0 is compatible with GPL-3.0. No vulnerability database is reachable from the build environment, so these versions
 have not been checked for known vulnerabilities: that check is left to the spec team (SECURITY.md).

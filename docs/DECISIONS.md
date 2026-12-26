@@ -14,7 +14,16 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Persistence:** SQLite (favorites, launch history, search history, dot assignments) written by one IO thread right after each change; settings in SharedPreferences, read live without restart. Home's first frame waits for settings and favorites (see Performance).
 - **Single Home activity:** `singleInstance`, portrait only, handles its own configuration changes. A density, font-scale or size-step change calls `recreate()` and restores an open list (section) or search (query).
 - **Settings are a task of their own** (012 D): `SettingsActivity` is `singleTask` with the affinity `<package>.settings`, started by `Intents.settings()`; the Icons and wallpaper screens share the affinity. It is a standard task, listed in the recent apps as "Weir settings". Until round 24 it was a task of Home's type, because a per-app language change threw an exception while settings sat in the background; with the separate affinity that did not happen in more than 15 changes in different states. Back on the first screen ends the task with `finishAndRemoveTask()`.
-- **Spelling:** British English in the base strings only where `values-en-rGB` overrides (10 strings); base `values/` is US English. Search keywords hold both spellings; `SpellingTest` guards the rest.
+- **American spelling** (owner's decision, round 31) in names, comments, documents and file names. `tools/spelling.py` lists British spellings outside the exceptions; `SpellingTest` guards the texts users see. What stays, and why:
+  - the SQL table `favourites` (`Db.kt`, its test and the tools that fill it): it exists on every device under this name;
+  - the texts in `values-en-rGB`: for phones set to British English;
+  - search words such as `optimisation`, `colour` and `aeroplane` in `CuratedPages.kt` and the settings index from Android's sources: a page is found by either spelling;
+  - the word lists of `SpellingTest` and `tools/spelling.py`: the words they look for;
+  - license texts, an address in CREDITS and one quotation from the specification: not our words;
+  - raw logs and measurements under `docs/history/worker-notes` and `docs/screenshots`, with the platform's own names (`onCancelled`, `isResizeable`);
+  - four places in `docs/history` whose subject is the spelling itself;
+  - earlier commit messages, and the files' old names in them: history is not rewritten.
+  "Ochre", "disc" and "sideways" are American too; the first two are also parts of stored ids.
 
 ## App list and sorting
 - **Row geometry:** fixed-height rows so the strip can center sections exactly (`CompactRows`, 012 H; base values at the 1.00 size step): app list 39.6 dp rows, 27 dp icons, 15.1 sp labels; search results 54 dp (messages 57.6 dp); action picker 50.4 dp with 32.4 dp icons. That is 10 % less than before, and labels about 1 sp less. At the default step an app-list row is about 45.5 dp high, just under 48 dp, as the task asks for. Favorites (44 dp base), the panel and the reorder screen are unchanged. 34 dp letter column, 16 dp start padding. Section letters sit beside the first row of each section, not in header rows.
@@ -242,6 +251,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 ## Testing tools
 - `:samples` builds tiny labeled test APKs; `:notifier` (debug) posts notification scenarios, runs media sessions, the test calendar and (round 18) test wallpapers (`wallpaper --es color RRGGBB --es color2 RRGGBB`, `wallpaper_clear`); `:a11yprobe` reads accessibility nodes (with `heading=` since round 18); all signed with the development key. Debug knob `--es theme default|test` on `DEBUG_WEATHER` switches the theme setting.
 - Scripts in `tools/` (cold start `coldstart.sh`, per-round `r*_*.sh`, UI dump helpers); unit tests cover sorting, matching, placement (`SectionPlacement`, `LowPlacement`, `HeightSnap`), `SwipeRule`, relative times, spelling.
+- **Robolectric, for tests only:** `StoredNamesTest` needs the platform's own SQLite and preferences to read files written by 0.6.1. Gradle resolves the Android runtime it uses (Robolectric's own download is off). Other tests don't use it. The files in `app/src/test/resources/stored-0.6.1` must not be written anew.
 
 ## Task 005: clock padding, weather, agenda
 

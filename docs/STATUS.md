@@ -1,10 +1,12 @@
 # Status
 
-Round 30, a small fix round: QA round 27 (three parts, made with 0.5.0). Version 0.6.1 (versionCode 6). No feature is new. The lead did it
-alone. Weir (package `dev.cleanroom.launcher`) is a home-screen launcher built with Android Views, minSdk 26, targetSdk 36. Full check:
-`gradle assembleDebug assembleRelease testDebugUnitTest lintDebug` (555 unit tests, 0 failed; lint without errors). The APKs in
-`app/build/outputs` are built from the round's last commit; the release one is unsigned, because no release key is kept here. Building, signing
-and the scripts named below are in `docs/BUILDING.md`. The previous report is `docs/history/STATUS-r29.md`.
+Round 31, a small round with one subject: American spelling everywhere in the repository, at the owner's request. Version 0.6.1 (versionCode 6),
+unchanged; no behavior, look or user-visible text was changed. The lead did it alone, without an emulator. Weir (package
+`dev.cleanroom.launcher`) is a home-screen launcher built with Android Views, minSdk 26, targetSdk 36. Full check:
+`gradle assembleDebug assembleRelease testDebugUnitTest lintDebug` (559 unit tests, 0 failed; lint without errors) and
+`tools/spelling.py` (nothing found). The APKs in `app/build/outputs` are built from the round's last commit; the release one is unsigned,
+because no release key is kept here. Building, signing and the scripts named below are in `docs/BUILDING.md`. The previous report, with QA
+round 27 item by item, is `docs/history/STATUS-r30.md`.
 
 ## What the build does
 Everything edition 2 describes, with:
@@ -21,35 +23,16 @@ Everything edition 2 describes, with:
 - **Start:** Home's first frame is Home, with its favorites, icons, plates, strip, dot button and top area in place. 0.5.0 showed the
   wallpaper first.
 
-## QA round 27, item by item
-"Still there" means seen or measured in 0.6.0 (9723c4f) before the fix, or found unchanged in its code.
+## Round 31: American spelling
+| Part | What changed |
+|---|---|
+| Names in code, resource names | favorites, center, license and so on, in all source sets, tools and test helpers; one source file renamed (`FavoritesLogic.kt`) |
+| Comments, documents | all, `docs/history` included |
+| File names | 27 screenshots, with every reference to them |
+| Stored names | none changed. The favorites table keeps its British name as a constant in `Db.kt`. `StoredNamesTest` reads a database, dot button assignments and preferences written by the code of 0.6.1, and writes them back under the same names; it passed before and after |
+| Check for later rounds | `tools/spelling.py`; what stays British and why is in DECISIONS, "American spelling" |
 
-| Item | In 0.6.0 | Now |
-|---|---|---|
-| 017 T4a, T7, V1: a plate behind full-color icons with a parallax switch on | still there | Gone. A plate is drawn only under icons that have one. Every theme and variant looked at with the switches off, scrolling, tilt, both, and held at the ends (`030/glass-dark-off-scroll-tilt-both-held`); line icons keep their plates (`030/line-icons-largest-held`) |
-| 017 T4b: a shifted panel without 2 units to spare | still there | Text, icon and plate keep 2 units, also at Largest. In Glass and Aero the rows' panels therefore move less |
-| 017 T24, V2: the date in dark Glass, 2.6 to 3.0:1 | still there (2.88) | At 4.5:1 or more in all 13 states, on Home and in the list. `tools/parallax_matrix.py`: 22 looks, about 50,000 readings, none below target; six looks more with line icons at Largest. Glass, Aero, Frosted glass and Skeuomorphic were read again after the last change to the panels |
-| 017 T22: Glass starts 10 to 15 ms slower | gone with round 29's start-up work | Home complete is earlier than in 0.5.0 with the switches off and with all on, in both series of each. The system's own time for the first frame is earlier in three of the four; the fourth (all on: 460 against 533 ms) was reversed by its repeat. Table below |
-| 014 T2, V4: navigation buttons on the light weather card, 1.6 to 2.4:1 | still there | 5.0 to 5.7:1 in all seven themes (`030/light-card-3-buttons`) |
-| V3: agenda titles cut with the strip on the left at Largest | still there | In full; the clock area has the same width whichever edge the strip is on (`030/agenda-largest-strip-left-and-right`) |
-| V5: Default's strip letters over a light wallpaper, 3.2:1 | still there | 4.8:1 on white; the star 3.5:1 (`030/default-white-wallpaper`) |
-| V6: a bright band below the veil | still there | The veil reaches the bottom edge, with buttons and with the gesture bar |
-| 018 T5: jumps of Bee, Cat and Pencil at the change of side, and at pickup | still there | They go around the finger. Frame by frame, both directions, strip on the right and on the left, 6 changes each: at most 20 to 32 dp up or down between two frames (QA: 67 to 82), at least 24 dp from the finger. Pickups at 150 and 300 dp/s: at most 25 dp, or 36 where frames were missed. Sideways pushes, up to 68 dp over 73 ms, are B2's (`030/round-the-finger-*`) |
-| 018 T11: the scribble was a straight line at speed | still there | It bends and wavers, also in a scrub at 900 dp/s; unit test for the independence of the frame rate |
-| Part 3 V1: the Needle's second thread | still there | One thread, behind it (`030/needle-one-thread`) |
-| Part 3 V2: the companion on the strip's panel | still there | 2 dp above it (`030/companion-above-panel`) |
-| Part 3: the companion 300 dp away at the first item | still there | It stays by the letter (`030/companion-first-item-far-finger`) |
-| Part 3: idle acts with the strip hidden | still there | None in 30 s and no timer, against one act with the strip shown |
-| Part 3: over app names in a scrub; not picked up over a row | as 018 B2 and B4 say | kept |
-| 017 T19, T20, 018 T18 | a phone has to judge | not worked on; see the open items |
-| Part 2: Night's letters, colored lines over real wallpapers, gray swatches, focus on the chosen swatch, contacts question | decided before | kept, reasons in DECISIONS |
-| Part 2: frames while a finger rests; a blink at a start | not reproduced | see the open items |
-
-Also checked: right-to-left (really mirrored, `030/glass-right-to-left`), 3-button navigation, the gesture bar, and animations off (nothing shifts).
-
-**Correction to round 29.** `tools/state.py` stored the weather reading under a name the launcher didn't look for, so the start times of the states
-"Clock, weather, agenda" and "Glass dark, everything on" were taken without a weather sign. The script is right now; the first of them is measured
-again below.
+Not looked at on the emulator and not measured in this round, as asked; the next round does both.
 
 ## Criteria of task 011 (measured in round 29 with 0.6.0)
 Emulator `phone` (Android 14, 1080x2400, 400 dpi, software drawing), release build unless said.
@@ -98,6 +81,7 @@ No limit was met with a partial frame. After a restart of the emulator the whole
 ## Open or unverified items
 | Item | Source | State |
 |---|---|---|
+| The build with the new names, installed over 0.6.1 | round 31 | unit tests and a comparison of the APKs only; not run on the emulator |
 | Cold start, median 250 ms | 011 T1 | **missed on the emulator**: 294 to 308 ms in round 29. The limit stays; the spec team repeats it on a phone |
 | Single cold starts over 350 ms | 011 T1 | rare and not repeatable here, see T1; every start after a restart |
 | Memory after the 30-minute session | 011 T5 | **missed**: +71 to +101 % in round 29 (59.0 to 113.5 MB in Default). The spec team's answer follows |
@@ -144,6 +128,9 @@ No limit was met with a partial frame. After a restart of the emulator the whole
 | Status bar shown at rest once after a start | 012 T16 | seen once, before the hide was asked again with the focus; cause not proven |
 
 ## Latest measurements
+From round 30; nothing was measured in round 31. The release APK is 2,014,103 bytes (0.6.1 before the round: 2,014,087). Compared with that one, it
+has the same manifest and the same value for every text and resource; six resource names differ.
+
 Release builds signed with the same measuring key, one emulator, builds interleaved in blocks. **The host was busy with other work (load 8 to 30)**, so
 the medians are far above round 29's 300 ms and single starts scatter up to 2.6 s; only the comparison within a line counts. Round 29's full set,
 taken on a quiet machine, is in `docs/history/STATUS-r29.md`.
