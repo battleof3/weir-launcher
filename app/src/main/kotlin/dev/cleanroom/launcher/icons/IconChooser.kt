@@ -101,9 +101,11 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
         visibility = View.GONE
         isClickable = true; defaultFocusHighlightEnabled = false
         isFocusableInTouchMode = true // holds the focus while open, so the search field underneath doesn't bring the keyboard back
+        // QA r28 p4b: the title stands where the settings screens have theirs (SettingsViews.titleBar): on the line of the back
+        // arrow, the same distance from the top and the start edge. The line under it hangs below.
         val bar = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPaddingRelative(dpi(4f), dpi(4f), dpi(16f), dpi(4f))
+            orientation = LinearLayout.HORIZONTAL
+            setPaddingRelative(dpi(8f), dpi(8f), dpi(16f), dpi(4f))
         }
         back.apply {
             setImageResource(R.drawable.ic_arrow_back)
@@ -116,7 +118,9 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
         for (v in listOf(title, subtitle)) v.apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textAlignment = View.TEXT_ALIGNMENT_VIEW_START }
         title.textSize = 20f * UiScale.factor; subtitle.textSize = 13f * UiScale.factor
         ViewCompat.setAccessibilityHeading(title, true)
-        titles.addView(title); titles.addView(subtitle)
+        title.gravity = Gravity.CENTER_VERTICAL; title.minHeight = dpi(48f)
+        titles.addView(title)
+        titles.addView(subtitle, LinearLayout.LayoutParams(-2, -2).apply { topMargin = -dpi(8f) })
         bar.addView(titles, LinearLayout.LayoutParams(0, -2, 1f))
         column.addView(bar)
         field.apply {
