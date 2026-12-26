@@ -68,7 +68,7 @@ data class IconStyle(
     private val look: String = ";d=$dark;l=${plate.artKey};s=${Integer.toHexString(shadow)}" + (if (match) ";match" else "")
 
     private val packKey: String = if (pack == null) "" else buildString {
-        append("|p=").append(pack).append('@').append(version).append(look)
+        append("|p=").append(pack).append('@').append(version).append(look).append(judged(pack, profile?.tone))
         source?.let { sibling(it) }?.let { append(";sib=").append(it.pkg).append('@').append(it.stamp) }
         append(";u=").append(uncovered.id)
         if (profile?.adaptive == true || uncovered == Uncovered.MONO) append(";pal=").append(palette)
@@ -90,7 +90,7 @@ data class IconStyle(
 
     private fun pickKey(p: IconPick): String {
         val src = picked.sources[p.pkg]
-        return "|c=" + p.pkg + '@' + src?.stamp + '#' + p.name + look + (src?.let { sibling(it) }?.let { ";sib=" + it.pkg + '@' + it.stamp } ?: "") +
+        return "|c=" + p.pkg + '@' + src?.stamp + '#' + p.name + look + judged(p.pkg, src?.tone) + (src?.let { sibling(it) }?.let { ";sib=" + it.pkg + '@' + it.stamp } ?: "") +
             ";pal=" + palette + (if (p.calendar) ";day=$day" else "")
     }
 
@@ -117,6 +117,8 @@ data class IconStyle(
     companion object {
         /** Marks the keys of icons drawn for a sticky note: smaller, and without the work badge, which is drawn upright on top. */
         const val NOTE = "|note"
+        /** A pack the launcher has judged as single-color itself: its icons are drawn again when that judgment changes (QA r28 p1). */
+        private fun judged(pkg: String, tone: Tone?) = if (tone == null || tone == Tone.MULTI || Families.variant(pkg) != null) "" else ";t=" + tone.name
         private val SYSTEM_PLATE: IconPlate = Plates.of(Themes.defaultResolved, PlateKind.NONE.id, "", "", false, 0)
         val SYSTEM = IconStyle(null, barePlate = Plates.none(Themes.defaultResolved))
     }

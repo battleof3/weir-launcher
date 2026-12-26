@@ -266,7 +266,7 @@ def system(): sh("cmd uimode night yes"); time.sleep(1); sh("cmd uimode night no
 def lock(): key(223, 1.0); key(224, 0.6); sh("wm dismiss-keyguard"); time.sleep(0.8)
 CATS = ["Appearance", "Home", "Clock, weather and agenda", "App list and letter strip", "Dot button", "Notifications", "Search", "About"]
 STEPS = {"strip": strip, "app list": app_list, "launch": launch, "search": search, "panel": panel, "sheets": sheets, "sheet action": sheet_action, "dot": dot, "picker": picker, "top area": top,
-    "size": sizes, "agenda": agenda, "media": media, "theme": theme, "theme 2": theme, "theme 3": theme, "flips": flips, "by the time": by_time, "wallpaper": wallpaper, "notes": shuffle, "plates": plates, "search sources": sources, "icons": icons, "chooser": chooser,
+    "size": sizes, "agenda": agenda, "media": media, "theme": theme, "theme 2": theme, "theme 3": theme, "flips": flips, "by the time": by_time, "wallpaper": wallpaper, "notes": notes, "plates": plates, "search sources": sources, "icons": icons, "chooser": chooser,
     "movement": motion, "companion": companion, "companion 2": companion, "companion 3": companion, "system": system, "lock": lock, **{f"settings: {c}": (lambda c=c: crawl(c)) for c in CATS}}
 if setup == "default":  # T17 with weather off: no Icons screen in this run, and Search's web row and weather stay alone
     for k in ("icons", "settings: Appearance", "settings: Clock, weather and agenda"): STEPS.pop(k)

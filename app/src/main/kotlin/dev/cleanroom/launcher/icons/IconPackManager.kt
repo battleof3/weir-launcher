@@ -141,6 +141,19 @@ class IconPackManager(private val app: LauncherApp, private val scope: Coroutine
         val prof = stored ?: run { _preparing.value = pkg; PackIndex.read(app, pkg, v) }
         if (prof == null) { packState = null; _preparing.value = null; _failed.value = pkg; if (start) publishFirstSystem(); return }
         packState = PackState(pkg, v, prof, withSiblings(pkg, v, prof))
+        if (prof.doubtful && Families.variant(pkg) == null) judgeAgain(pkg, v, prof)
+    }
+
+    /** Once after an update of the launcher, when Home is there: the pack is read again, and the icons change only if it is judged differently. */
+    private fun judgeAgain(pkg: String, v: PackVersion, was: PackProfile) {
+        scope.launch(worker) {
+            kotlinx.coroutines.delay(4000)
+            if (packState?.pkg != pkg) return@launch
+            val now = synchronized(PackIndex) { PackIndex.read(app, pkg, v) } ?: return@launch
+            if (now.tone == was.tone || packState?.pkg != pkg) return@launch
+            packState = PackState(pkg, v, now, withSiblings(pkg, v, now))
+            withContext(kotlinx.coroutines.Dispatchers.Main) { recompute() }
+        }
     }
 
     // ------------------------------------------------------------------ icons chosen for one app (task 013 A3)
@@ -158,7 +171,8 @@ class IconPackManager(private val app: LauncherApp, private val scope: Coroutine
     fun sourceOf(pkg: String): PickSource? {
         val v = PackIndex.version(app, pkg) ?: return null
         if (!IconPacks.isEnabled(app, pkg)) return null
-        val prof = PackIndex.storedProfile(app, pkg, v) ?: synchronized(PackIndex) { PackIndex.storedProfile(app, pkg, v) ?: PackIndex.read(app, pkg, v) }
+        fun known() = PackIndex.storedProfile(app, pkg, v)?.takeIf { !it.doubtful || Families.variant(pkg) != null }
+        val prof = known() ?: synchronized(PackIndex) { known() ?: PackIndex.read(app, pkg, v) }
         return withSiblings(pkg, v, prof)
     }
 

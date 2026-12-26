@@ -103,4 +103,17 @@ class IconPackRulesTest {
         assertNotEquals(adaptive.fullKey, adaptive.copy(palette = "2").fullKey)
         assertEquals(PackProfile.decode(p.encode()), p)
     }
+
+    /** QA r28 p1: a line pack with one blue icon among white ones is a single-color pack; one with many colors is not. */
+    @Test fun aPackIsJudgedIconByIcon() {
+        fun icon(vararg c: Long) = IntArray(100) { if (it < 40) c[it * c.size / 40].toInt() else 0 }
+        val white = icon(0xFFFFFFFF); val black = icon(0xFF000000); val blue = icon(0xFF3C78D8)
+        assertEquals(Tone.LIGHT, PackIndex.toneOf(List(10) { white } + listOf(blue)))
+        assertEquals(Tone.DARK, PackIndex.toneOf(List(10) { black } + listOf(blue)))
+        assertEquals(Tone.MULTI, PackIndex.toneOf(List(6) { white } + List(3) { blue }))
+        assertEquals(Tone.MULTI, PackIndex.toneOf(List(10) { white } + listOf(icon(0xFFFFFFFF, 0xFFD04040))))
+        assertEquals(null, PackIndex.toneOf(listOf(IntArray(100))))
+        assertEquals(true, PackProfile.decode("MULTI;false;true;14")!!.doubtful)
+        assertEquals(false, PackProfile.decode(PackProfile(Tone.MULTI, false, true, 14).encode())!!.doubtful)
+    }
 }

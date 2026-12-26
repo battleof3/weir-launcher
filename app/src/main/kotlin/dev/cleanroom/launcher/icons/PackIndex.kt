@@ -16,13 +16,16 @@ import java.io.DataOutputStream
 import java.io.File
 
 /** What the launcher judged about a pack when it read it (B2, B4, C3, C5). */
-data class PackProfile(val tone: Tone, val adaptive: Boolean, val hasCalendar: Boolean, val rows: Int) {
+data class PackProfile(val tone: Tone, val adaptive: Boolean, val hasCalendar: Boolean, val rows: Int, /** by which of the launcher's judgments */ val judged: Int = JUDGMENT) {
     val singleColor get() = tone != Tone.MULTI
-    fun encode() = "${tone.name};$adaptive;$hasCalendar;$rows"
+    /** Taken as one of several colors by the judgment until 0.6.1, which one blue icon was enough for: worth another look. */
+    val doubtful get() = judged < JUDGMENT && tone == Tone.MULTI && !adaptive
+    fun encode() = "${tone.name};$adaptive;$hasCalendar;$rows;$judged"
     companion object {
+        const val JUDGMENT = 2
         fun decode(s: String?): PackProfile? = try {
             val p = s!!.split(';')
-            PackProfile(Tone.valueOf(p[0]), p[1].toBoolean(), p[2].toBoolean(), p[3].toInt())
+            PackProfile(Tone.valueOf(p[0]), p[1].toBoolean(), p[2].toBoolean(), p[3].toInt(), p.getOrNull(4)?.toInt() ?: 1)
         } catch (e: Exception) { null }
     }
 }
@@ -210,44 +213,46 @@ object PackIndex {
 
     /**
      * B2/B4: judges a pack the family table does not know from a sample of its drawables, drawn small in a light and in a night
-     * configuration: adaptive icons mean several colors; otherwise the pack is single-color when nearly all solid pixels of
-     * every sampled icon share one color, light or dark by that color's lightness (and "follows the night flag" when the two
-     * configurations differ).
+     * configuration: adaptive icons mean several colors; otherwise [toneOf] decides, and the pack "follows the night flag" when
+     * the two configurations differ.
      */
     private fun judge(c: Context, pkg: String, day: Resources, names: List<String>): Pair<Tone, Boolean> {
         val night = try { resources(c, pkg, night = true) } catch (e: Exception) { day }
         val picked = names.distinct().take(24)
         var adaptive = false
         fun tone(res: Resources): Tone? {
-            var sum = 0.0; var count = 0; var off = 0
             val px = 24
             val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
-            val colors = ArrayList<Int>()
+            val icons = ArrayList<IntArray>()
             for (n in picked) {
                 val id = res.getIdentifier(n, "drawable", pkg); if (id == 0) continue
                 val d = PackPictures.load(res, id) ?: continue
                 if (d is AdaptiveIconDrawable) { adaptive = true; return Tone.MULTI }
                 bmp.eraseColor(0); d.setBounds(0, 0, px, px); d.draw(canvas)
-                for (y in 0 until px) for (x in 0 until px) { val p = bmp.getPixel(x, y); if ((p ushr 24) >= 160) colors.add(p) }
+                icons += IntArray(px * px).also { bmp.getPixels(it, 0, px, 0, 0, px, px) }
             }
             bmp.recycle()
-            if (colors.isEmpty()) return null
-            val mr = colors.sumOf { (it shr 16) and 255 } / colors.size
-            val mg = colors.sumOf { (it shr 8) and 255 } / colors.size
-            val mb = colors.sumOf { it and 255 } / colors.size
-            for (p in colors) {
-                val d = maxOf(kotlin.math.abs(((p shr 16) and 255) - mr), kotlin.math.abs(((p shr 8) and 255) - mg), kotlin.math.abs((p and 255) - mb))
-                if (d > 48) off++
-                sum += d; count++
-            }
-            if (off > count * 0.03) return Tone.MULTI
-            val lum = (0.2126 * mr + 0.7152 * mg + 0.0722 * mb) / 255.0
-            return if (lum >= 0.5) Tone.LIGHT else Tone.DARK
+            return toneOf(icons)
         }
         val d = tone(day) ?: return Tone.MULTI to adaptive
         if (d == Tone.MULTI) return Tone.MULTI to adaptive
         val n = tone(night) ?: d
         return (if (n == Tone.MULTI) Tone.MULTI else if (n != d) Tone.FOLLOWS_NIGHT else d) to adaptive
+    }
+
+    /**
+     * The tone of a pack from the pixels of some of its icons: single-color when every icon has one color and at most one in eight a
+     * color other than most have (a line pack may draw a few in a hue of their own, QA r28 p1). Null: nothing is drawn.
+     */
+    fun toneOf(icons: List<IntArray>): Tone? {
+        val drawn = icons.filter { px -> px.any { (it ushr 24) >= LineArt.SOLID } }
+        if (drawn.isEmpty()) return null
+        if (drawn.count { !LineArt.single(it) } * 33 > drawn.size) return Tone.MULTI
+        val colors = drawn.map { LineArt.color(it) }
+        fun light(c: Int) = 0.2126 * ((c shr 16) and 255) + 0.7152 * ((c shr 8) and 255) + 0.0722 * (c and 255)
+        val main = colors.sortedBy { light(it) }[colors.size / 2]
+        if (colors.count { LineArt.distance(it, main) > 48 } * 8 > colors.size) return Tone.MULTI
+        return if (light(main) >= 127.5) Tone.LIGHT else Tone.DARK
     }
 }

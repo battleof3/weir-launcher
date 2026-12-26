@@ -13,7 +13,7 @@ import kotlin.math.min
 /** Task 015 A1, C: what the launcher reads from drawn line art: its color, whether it is a single one, and how far it reaches. */
 object LineArt {
     /** Pixels less solid than this belong to an antialiased edge. */
-    private const val SOLID = 160
+    const val SOLID = 160
 
     private fun pixels(b: Bitmap) = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
 
@@ -37,7 +37,7 @@ object LineArt {
         return off <= n * 0.03
     }
 
-    private fun distance(a: Int, b: Int) = max(abs(((a shr 16) and 255) - ((b shr 16) and 255)), max(abs(((a shr 8) and 255) - ((b shr 8) and 255)), abs((a and 255) - (b and 255))))
+    fun distance(a: Int, b: Int) = max(abs(((a shr 16) and 255) - ((b shr 16) and 255)), max(abs(((a shr 8) and 255) - ((b shr 8) and 255)), abs((a and 255) - (b and 255))))
 
     /** A color with a hue of its own; the others are white, black or gray (C2). */
     fun hued(c: Int): Boolean { val r = (c shr 16) and 255; val g = (c shr 8) and 255; val b = c and 255; return max(r, max(g, b)) - min(r, min(g, b)) > 24 }
