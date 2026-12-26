@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="uncovered">gray</string>
+    <boolean name="check_updates" value="false" />
+    <string name="pack">org.example.icons</string>
+    <boolean name="match_theme" value="true" />
+    <boolean name="uncovered_converted" value="true" />
+    <boolean name="show_arcticons" value="true" />
+</map>

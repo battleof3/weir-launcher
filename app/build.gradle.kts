@@ -110,6 +110,18 @@ androidComponents {
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
+// The Android runtime Robolectric runs on (StoredNamesTest), resolved by Gradle like everything else: Robolectric itself downloads nothing.
+val robolectricSdk: Configuration by configurations.creating { isTransitive = false }
+val robolectricFiles = tasks.register<Sync>("robolectricFiles") {
+    from(robolectricSdk)
+    into(layout.buildDirectory.dir("robolectric"))
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(robolectricFiles)
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric").get().asFile.path)
+}
+
 dependencies {
     implementation(project(":color")) // task 014 D2: hue, chroma and tone (theme/Legibility.kt)
     implementation("androidx.core:core-ktx:1.16.0")
@@ -119,6 +131,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303") // the platform's org.json is a stub in local unit tests
+    testImplementation("org.robolectric:robolectric:4.14.1") // StoredNamesTest: the platform's own SQLite and preferences
+    robolectricSdk("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
 }
 
 // Task 007 B2 / T9: the theme check (NoHardcodedLookTest) also runs with every assemble, so a color, font family or corner

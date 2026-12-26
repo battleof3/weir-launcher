@@ -1,0 +1,67 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="notifications_hint_done" value="true" />
+    <boolean name="strip_shown_on_home" value="false" />
+    <boolean name="home_prompt_shown" value="true" />
+    <string name="note_color">yellow</string>
+    <boolean name="notifications_on" value="true" />
+    <boolean name="strip_left" value="true" />
+    <boolean name="weather_on" value="true" />
+    <string name="dot_position">strip</string>
+    <boolean name="applist_swipes" value="true" />
+    <string name="web_target">google</string>
+    <string name="clock_layout">glance</string>
+    <string name="applist_preview">indicator</string>
+    <string name="group_preview">oldest</string>
+    <boolean name="search_contacts_v2" value="false" />
+    <boolean name="strip_both_edges" value="false" />
+    <string name="swipe_down">shade</string>
+    <boolean name="store_row" value="false" />
+    <boolean name="media_on_home" value="false" />
+    <string name="result_density">most</string>
+    <boolean name="most_used_first" value="true" />
+    <string name="weather_where">device</string>
+    <boolean name="contacts_permission_asked" value="true" />
+    <string name="top_widget_provider">org.example.clock/.Widget</string>
+    <string name="device_place">3.0;4.0</string>
+    <boolean name="strip_companion_animate" value="false" />
+    <boolean name="notif_call_progress" value="true" />
+    <int name="light_from" value="400" />
+    <int name="note_seed" value="5" />
+    <int name="agenda_range_days" value="14" />
+    <boolean name="clock_show_steps" value="true" />
+    <string name="top_content">clock_agenda</string>
+    <string name="calendars_shown">3:0,5:1</string>
+    <int name="top_height_dp" value="210" />
+    <int name="dark_from" value="1200" />
+    <boolean name="dot_shown" value="false" />
+    <boolean name="home_opens_search" value="false" />
+    <string name="color_memo">memo</string>
+    <string name="icon_plate">note</string>
+    <int name="size_step" value="0" />
+    <boolean name="web_search_row" value="false" />
+    <string name="theme">paper</string>
+    <boolean name="search_settings" value="false" />
+    <int name="top_widget_id" value="7" />
+    <boolean name="notifications_hide_text" value="true" />
+    <boolean name="strip_companion_follow" value="false" />
+    <boolean name="clock_show_alarm" value="true" />
+    <boolean name="clock_show_screen_time" value="true" />
+    <boolean name="springy_list_ends" value="false" />
+    <boolean name="parallax_tilt_full" value="true" />
+    <string name="weather_place">39.8;-89.6;Springfield</string>
+    <string name="day_times">fixed</string>
+    <string name="accent">ochre</string>
+    <boolean name="notes_random" value="true" />
+    <boolean name="search_messages" value="true" />
+    <boolean name="clock_show_battery" value="true" />
+    <string name="wallpaper_colors">ff102030,ff405060</string>
+    <string name="parallax_scroll_themes">paper</string>
+    <string name="light_dark">paper=dark</string>
+    <boolean name="notif_last_messages" value="true" />
+    <boolean name="scrub_only_section" value="false" />
+    <string name="icon_plate_shape">circle</string>
+    <boolean name="parallax_tilt" value="true" />
+    <string name="strip_companion">cat</string>
+    <string name="temp_unit">f</string>
+</map>
