@@ -236,7 +236,7 @@ object ThemeKit {
         // Themes without shadows (Night, Pure black, Paper) take the platform dialog's own shadow away too.
         if (t.effects.elevationDp == 0f) w.setElevation(0f)
         SurfaceKit.bars(w, t)
-        if (own) DialogScrim.show(d, host!!, ((t.colors.scrimSheet ushr 24) and 0xFF) / 255f, if (blur) dp(c, t.effects.blurDp).toInt() else 0)
+        if (own) DialogScrim.show(d, host!!, ((t.colors.scrimSheet ushr 24) and 0xFF) / 255f, if (blur) dp(c, t.effects.blurDp).toInt() else 0, t.colors.sheetSolid)
         else { DialogScrim.drop(d); w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND); w.setDimAmount(((t.colors.scrimSheet ushr 24) and 0xFF) / 255f) }
         recolour(w.decorView, t)
         for (which in intArrayOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL)) {

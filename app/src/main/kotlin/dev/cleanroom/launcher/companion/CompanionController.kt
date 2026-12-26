@@ -131,6 +131,13 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
     private var fx = 0f
     private var fy = 0f
     private var dragAttached = false
+    /** Which side of the finger a snapped companion is on: 0 below it, 1 above, between them on its way round the finger. */
+    private var side = 0f
+    /** The place of the last [retarget] was one at the strip in this drag, so what it has moved since is the finger's doing. */
+    private var riding = false
+    /** What [ride] has moved it since the last frame. */
+    private var rodeX = 0f
+    private var rodeY = 0f
     private var attachedAt = 0L
     private var fromBackEdge = false
     private var originMode = Mode.REST
@@ -146,6 +153,7 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
     private val selected = FloatArray(2)
 
     // ---- debug
+    var trace = false
     var frames = 0L
         private set
     private var holdAt = -1f
@@ -268,7 +276,7 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
         val share = kind.restDp / kind.fullDp
         if (kind == CompanionKind.PENCIL && animate && pencilPlace()) return pencilShare
         scrubber.restBounds(0, left, rect)
-        val gap = REST_GAP * dp
+        val gap = max(REST_GAP * dp, scrubber.panelBeyond(0, left) + PANEL_GAP * dp)
         val top = max(host.insetTop.toFloat(), host.topAreaBottom(min(px(0f), px(host.stripColumn(left))), max(px(0f), px(host.stripColumn(left))))) + 2 * dp
         val e = extent(share, 0f)
         val s = Placement.restScale(e, rect.top - gap - top, SMALLEST / kind.restDp)
@@ -293,8 +301,10 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
         while (frame >= SMALLEST) {
             val e = extent(frame / kind.fullDp, 0f)
             val u = Placement.onLine(e, scrubber.lineU)
-            var gap = 8f
-            while (gap >= 4f) {
+            // Clear of the strip's panel where it has one.
+            val least = max(4f, scrubber.panelBeyond(last, left) / dp + PANEL_GAP)
+            var gap = max(8f, least)
+            while (gap >= least) {
                 val at = rect.bottom + gap * dp + e.top
                 if (at + e.bottom <= limit && free(u, at, e) && reach(at, e)) { pencilShare = frame / kind.fullDp; spot.set(u, at); return true }
                 gap -= 2f
@@ -327,15 +337,57 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
         val d = max(0f, fu - scrubber.lineU)
         val was = dragAttached
         dragAttached = Placement.attached(was, d, SNAP * dp, LEAVE * dp)
-        if (was != dragAttached) attachedAt = SystemClock.uptimeMillis()
+        if (was != dragAttached) { attachedAt = SystemClock.uptimeMillis(); side = if ((if (walks) cat.y else y) < fy) 1f else 0f; riding = false }
         noRoom = false
         val e = extent(1f, 0f)
         if (dragAttached) {
             letters()
             var right = scrubber.lineU
             for (i in 0 until obstacles.n) right = max(right, obstacles.v[i * 4 + 2])
-            Placement.snapped(spot, right + GAP * dp + e.edge, fy, e, screen(), scrubber.centerY(0, left), LIFT * dp)
+            snapU = right + GAP * dp + e.edge
+            val first = scrubber.centerY(0, left)
+            above = Placement.above(above, fy, e, first, LIFT * dp, TURN_BACK * dp)
+            if (!animate || !riding && originAtRest) side = if (above) 1f else 0f
+            originAtRest = false
+            // Halfway round it passes the finger on the side toward the screen's center, clear of it at any angle it may have there.
+            Placement.snapped(spot, snapU, max(snapU, fu + (CLEAR + 2f) * dp + reach()), fy, e, screen(), LIFT * dp, side)
         } else Placement.dragged(spot, fu, fy, e, screen(), DRAG_SIDE * dp, DRAG_UP * dp)
+    }
+
+    private var snapU = 0f
+    private var above = true
+    private var originAtRest = false
+
+    /** How far the drawing reaches from its center, however it is turned. */
+    private fun reach(): Float {
+        val hull = Art.hull(kind); val mid = kind.units / 2f; var most = 0f
+        for (i in hull.indices step 2) most = max(most, hypot(hull[i] - mid, hull[i + 1] - mid))
+        return most * kind.fullDp * dp / kind.units
+    }
+
+    /** B4: at the strip it slides along with the finger in the same frame; only the rest of the way to its place is eased. */
+    private fun ride(wasX: Float, wasY: Float) {
+        if (dragAttached && riding && !walks) { x += tx - wasX; y += ty - wasY; rodeX += tx - wasX; rodeY += ty - wasY }
+        riding = dragAttached
+    }
+
+    /**
+     * The cat goes round the finger in its own steps: out of the letters' column, beside the finger, past it, and to its place. The
+     * next point of that way, into [spot]; true while it is still in the column, where it keeps its resting size.
+     */
+    private fun catWay(): Boolean {
+        val e = extent(size, 0f)
+        val fu = u(fx); val cu = u(cat.x); val y0 = cat.y
+        val goal = Placement.Spot(spot.u, spot.y)
+        val beside = max(snapU, fu + (CLEAR + 2f) * dp + e.edge)
+        // Out of the letters' column first: letters below or above it would push it aside in one move.
+        val out = max(snapU, if (abs(fy - y0) < e.bottom + e.top + CLEAR * dp) min(beside, screen().maxU - e.center) else snapU)
+        if (cu < snapU - CatBrain.PLACE_NEAR * dp) { spot.set(out + CatBrain.PLACE_NEAR * dp, y0); return true }
+        val clear = if (above) y0 + e.bottom <= fy - (CLEAR - 1f) * dp else y0 - e.top >= fy + (CLEAR - 1f) * dp
+        if (clear) return false
+        if (cu - e.edge < fu + CLEAR * dp) spot.set(beside + CatBrain.PLACE_NEAR * dp, y0) // aside
+        else spot.set(max(cu, beside), goal.y + (if (above) -1f else 1f) * CatBrain.PLACE_NEAR * dp) // past it
+        return false
     }
 
     private fun restAngle(): Float =
@@ -351,7 +403,13 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
                 tx = px(spot.u); ty = spot.y
             }
             Mode.SCRUB -> { scrubPlace(); tsize = 1f; if (!noRoom) { tx = px(spot.u); ty = spot.y } }
-            Mode.DRAG -> { dragPlace(); tsize = 1f; tx = px(spot.u); ty = spot.y }
+            Mode.DRAG -> {
+                val wasX = tx; val wasY = ty
+                dragPlace(); tsize = 1f
+                if (dragAttached && walks && catWay()) tsize = size
+                tx = px(spot.u); ty = spot.y
+                ride(wasX, wasY)
+            }
             Mode.FREE -> {
                 tsize = 1f; noRoom = false
                 val e = extent(1f, restAngle())
@@ -455,6 +513,9 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
         else if (walks && (fadingOut || fade < 1f || trails != null)) loop.wake()
     }
 
+    /** Where the letters are from a companion on its way out of their column: -1 below it, 1 above it, 0 once it is out. */
+    private var leaving = 0
+
     private fun toRest() {
         retarget()
         if (!animate) { snap(); return }
@@ -492,13 +553,22 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
         val e = extent(size, angle)
         var cu = u(x)
         var cy = y
+        // Picked up at its resting place it leaves the letters' column before it goes along them.
+        if (drag && leaving != 0) {
+            val v = obstacles.v; val n = obstacles.n
+            if (n == 0 || Placement.clearU(obstacles, (v[1] + v[n * 4 - 1]) / 2f, e, PUSH_GAP * dp, Float.NEGATIVE_INFINITY) <= cu) leaving = 0
+            else if (leaving < 0) cy = min(cy, v[1] - PUSH_GAP * dp - e.bottom)
+            else cy = max(cy, v[(n - 1) * 4 + 3] + PUSH_GAP * dp + e.top)
+        }
         cu = max(cu, Placement.clearU(obstacles, cy, e, PUSH_GAP * dp, Float.NEGATIVE_INFINITY))
         if ((mode == Mode.SCRUB || drag) && SystemClock.uptimeMillis() - attachedAt >= EASE_OUT_MS) {
             val finger = if (drag) fy else scrubber.touchY
             val fu = u(if (drag) fx else scrubber.touchX)
             if (Placement.distance(cu, cy, e, fu, finger) < CLEAR * dp) {
-                // Above the finger in a drag it is kept above; else it goes round the finger.
-                if (drag && ty < fy && cy < fy) cy = min(cy, fy - CLEAR * dp - e.bottom)
+                // On its side of the finger already, the little that is missing is made up straight up or down; else it is pushed aside.
+                val up = fy - CLEAR * dp - e.bottom; val down = fy + CLEAR * dp + e.top
+                if (drag && !walks && side == 1f && cy - up < NUDGE * dp) cy = up
+                else if (drag && !walks && side == 0f && down - cy < NUDGE * dp) cy = down
                 else cu = max(cu, Placement.beyondFinger(cy, e, fu, finger, CLEAR * dp))
             }
         }
@@ -533,7 +603,15 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
             return trails?.let { stepTrails(it, now, dt) } == true || alive
         }
 
-        val oldX = x; val oldY = y
+        val oldX = x - rodeX; val oldY = y - rodeY
+        rodeX = 0f; rodeY = 0f
+        if (mode == Mode.DRAG && dragAttached) {
+            val to = if (above) 1f else 0f
+            // A slow frame doesn't make a long step of it: at most [ROUND_STEP] of the way each.
+            if (side != to) { val by = min(dt / ROUND_S, ROUND_STEP); side = if (to > side) min(1f, side + by) else max(0f, side - by); alive = true }
+            retarget()
+            rodeX = 0f; rodeY = 0f // the frame's own movement, seen in x and y
+        }
         if (!fadingOut && !noRoom) {
             if (falling) {
                 if (kind == CompanionKind.PENCIL) {
@@ -548,8 +626,11 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
                 }
                 alive = true
             } else {
-                val k = Follow.share(dt)
-                x += (tx - x) * k; y += (ty - y) * k
+                val drag = mode == Mode.DRAG && dragAttached
+                // Out of the letters' column it goes quicker, so that it is clear of the finger in time; and a slow frame makes no jump of it.
+                val k = Follow.share(dt, if (drag && leaving != 0) LEAVING_TAU else Follow.TAU)
+                val most = if (drag) MOST * dp else Float.MAX_VALUE
+                x += ((tx - x) * k).coerceIn(-most, most); y += ((ty - y) * k).coerceIn(-most, most)
                 if (abs(tx - x) < 0.4f && abs(ty - y) < 0.4f) { x = tx; y = ty }
             }
             size += (tsize - size) * Follow.share(dt)
@@ -591,6 +672,7 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
         val diff = wrap(want - angle)
         angle += diff * Follow.share(dt, 0.08f)
         if (abs(diff) < 0.5f) angle = want
+        if (mode == Mode.DRAG) constrain() // turned, it reaches farther
         if (kind == CompanionKind.KITE) { val t = angle * 1.4f; tail += (t - tail) * Follow.share(dt, 0.15f); if (abs(tail) > 0.4f) alive = true else tail = 0f }
         if (kind == CompanionKind.BEE && animate) {
             val on = if (going) 1f else 0f
@@ -692,9 +774,16 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
             walks -> cat.pose.ordinal * 4 + cat.picture
             isCat -> 0
             kind == CompanionKind.BEE && (bob > 0.2f || look.wings) -> (clockT * 1000f / 60f).toInt() % 2
+            // The needle's own short thread turns with it; while the long one trails behind, that is its thread (QA r27 p3 V1).
+            kind == CompanionKind.NEEDLE && trails?.threading == true -> 1
             else -> 0
         }
         view.changed()
+        if (trace && mode == Mode.DRAG) dev.cleanroom.launcher.DebugAids.log("WeirCompanion") { // each place it is drawn at, for tools/companion_path.py
+            val e = extent(size, if (walks) 0f else angle); val cx = if (walks) cat.x else x; val cy = if (walks) cat.y else y
+            "path t=${SystemClock.uptimeMillis()} at=${fmt(cx / dp)},${fmt(cy / dp)} finger=${fmt(fx / dp)},${fmt(fy / dp)} since=${SystemClock.uptimeMillis() - attachedAt} " +
+                "clear=${fmt(Placement.distance(u(cx), cy, e, u(fx), fy) / dp)} attached=$dragAttached side=$side angle=${fmt(angle)}"
+        }
     }
 
     private fun doodleAt(p: Float) {
@@ -719,7 +808,9 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
     private val due = Runnable { onDue() }
     private var armedFor = IdleSchedule.NEVER
 
-    private val acting get() = front.front && animate && placed && host.surface()
+    private val acting get() = front.front && animate && placed && host.surface() && !stripGone
+    /** B3: with the strip hidden on Home there is nothing to see of it at rest, so nothing is due either. */
+    private val stripGone get() = !host.listShown() && !host.settings.stripShownOnHome && scrubber.grown <= 0f
 
     private fun sleepAt() = if (walks && !slept && !front.saver && cat.state == CatBrain.State.SITTING && !dragging && mode != Mode.SCRUB) idle.end else IdleSchedule.NEVER
 
@@ -743,6 +834,7 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
         val now = SystemClock.uptimeMillis()
         if (walks && now >= cat.nextAt) {
             if (holdAt >= 0f && moved >= holdAt) return
+            if (mode == Mode.DRAG && dragAttached) { retarget(); cat.chase(CatBrain.Target.PLACE, tx, ty, now) } // the next point of its way round the finger
             moved += CatBrain.STEP_MS / 1000f
             val was = cat.state
             if (cat.tick(now)) {
@@ -926,6 +1018,11 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
         dragging = true
         originMode = mode; originX = tx; originY = ty
         dragAttached = mode == Mode.REST
+        riding = false; originAtRest = dragAttached; above = true
+        leaving = 0
+        if (dragAttached && scrubber.items.isNotEmpty()) {
+            if (y < scrubber.centerY(0, left)) leaving = -1 else if (y > scrubber.centerY(scrubber.items.size - 1, left)) leaving = 1
+        }
         mode = Mode.DRAG; falling = false; act = null; bobbing = -1f; attachedAt = SystemClock.uptimeMillis()
         Memory.detached = false
         if (walks) { cat.x = x; cat.y = y; cat.pickup(SystemClock.uptimeMillis()); slept = false; apply(); arm() }
@@ -1070,9 +1167,21 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
         const val SNAP = 72f
         const val LEAVE = 88f
         const val LIFT = 28f
+        /** Below the finger, it goes above again once its place there is this far below the strip's first item. */
+        const val TURN_BACK = 6f
+        /** The way round the finger: seconds, and the largest share of it in one frame. */
+        const val ROUND_S = 0.36f
+        const val ROUND_STEP = 0.08f
+        const val LEAVING_TAU = 0.045f
+        /** The longest eased step in one frame of a drag at the strip. */
+        const val MOST = 24f
+        /** What a snapped companion may be moved up or down at once to keep [CLEAR]. */
+        const val NUDGE = 14f
         const val DRAG_SIDE = 34f
         const val DRAG_UP = 38f
         const val REST_GAP = 7f
+        /** Where the strip lies on a panel: this far from the panel's edge, although that is more than [REST_GAP] from the letters. */
+        const val PANEL_GAP = 2f
         const val SMALLEST = 24f
         const val REACH_HIGH = 12f
         const val BUBBLE_TOP = 70f

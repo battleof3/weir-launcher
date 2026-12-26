@@ -25,6 +25,7 @@ internal class Trails(context: Context) : View(context) {
         val x = FloatArray(N); val y = FloatArray(N); val at = LongArray(N)
         /** Whether a gap lies before the point. */
         val cut = BooleanArray(N)
+        val weight = FloatArray(N)
         var head = 0; var n = 0; var length = 0f
         fun i(k: Int) = (head + k) % N
         fun clear() { head = 0; n = 0; length = 0f }
@@ -32,6 +33,12 @@ internal class Trails(context: Context) : View(context) {
             if (n > 0 && !gap) length += hypot(px - x[i(n - 1)], py - y[i(n - 1)])
             if (n == N) drop()
             val k = i(n); x[k] = px; y[k] = py; at[k] = now; cut[k] = gap || n == 0; n++
+        }
+        /** Takes the newest point away again. */
+        fun pop() {
+            if (n > 1 && !cut[i(n - 1)]) length -= hypot(x[i(n - 1)] - x[i(n - 2)], y[i(n - 1)] - y[i(n - 2)])
+            n--
+            if (n <= 1) length = 0f
         }
         fun drop() {
             if (n > 1 && !cut[i(1)]) length -= hypot(x[i(1)] - x[i(0)], y[i(1)] - y[i(0)])
@@ -72,14 +79,56 @@ internal class Trails(context: Context) : View(context) {
 
     init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
 
+    /**
+     * The tip is at (x, y) now. The line through the tip's places is a smooth curve, not straight from one frame's place to the next:
+     * a slow frame would leave a ruler's stroke (QA r27 p3 F2). It is laid down in short pieces that waver on their way, each with its
+     * own time, so that it fades evenly too. The last half piece, whose bend isn't known yet, is laid down again with the next place.
+     */
     fun scribbleTo(x: Float, y: Float, at: Long, color: Int, gap: Boolean) {
         scribbleColor = color
         val l = scribble
-        if (!gap && l.n > 0 && hypot(x - l.x[l.i(l.n - 1)], y - l.y[l.i(l.n - 1)]) < 2f * dp) return
-        l.add(x, y, at, gap)
-        while (l.length > LONGEST * dp && l.n > 1) l.drop()
         now = at; invalidate()
+        if (gap || l.n == 0) {
+            l.add(x, y, at, true); solid = l.n
+            tipX = x; tipY = y; tipAt = at; midX = x; midY = y; midAt = at; way = 0f; solidWay = 0f
+            return
+        }
+        if (hypot(x - tipX, y - tipY) < 2f * dp) return
+        while (l.n > solid.coerceAtLeast(0)) l.pop()
+        way = solidWay
+        val mx = (tipX + x) / 2f; val my = (tipY + y) / 2f; val mt = (tipAt + at) / 2
+        curve(midX, midY, midAt, tipX, tipY, mx, my, mt)
+        solid = l.n; solidWay = way
+        midX = mx; midY = my; midAt = mt; tipX = x; tipY = y; tipAt = at
+        curve(mx, my, mt, (mx + x) / 2f, (my + y) / 2f, x, y, at)
+        while (l.length > LONGEST * dp && l.n > 1) { l.drop(); solid-- }
     }
+
+    /** From (x0, y0) at [t0] to (x1, y1) at [t1], bent toward (cx, cy), in pieces of about 4 dp. */
+    private fun curve(x0: Float, y0: Float, t0: Long, cx: Float, cy: Float, x1: Float, y1: Float, t1: Long) {
+        val about = (hypot(cx - x0, cy - y0) + hypot(x1 - cx, y1 - cy) + hypot(x1 - x0, y1 - y0)) / 2f
+        val pieces = (about / (PIECE * dp)).toInt().coerceIn(1, 60)
+        var px = x0; var py = y0
+        for (i in 1..pieces) {
+            val t = i / pieces.toFloat(); val r = 1f - t
+            val x = r * r * x0 + 2 * r * t * cx + t * t * x1; val y = r * r * y0 + 2 * r * t * cy + t * t * y1
+            val dx = r * (cx - x0) + t * (x1 - cx); val dy = r * (cy - y0) + t * (y1 - cy); val d = max(0.01f, hypot(dx, dy))
+            way += hypot(x - px, y - py); px = x; py = y
+            val w = Hand.waver(way / dp) * dp
+            val n = scribble.n
+            scribble.add(x - dy / d * w, y + dx / d * w, t0 + ((t1 - t0) * t).toLong(), false)
+            if (scribble.n == n) solid-- // the ring was full: its oldest point went
+            scribble.weight[scribble.i(scribble.n - 1)] = Hand.weight(way / dp)
+        }
+    }
+    private var solid = 0
+    private var way = 0f
+    private var solidWay = 0f
+    private var tipX = 0f; private var tipY = 0f; private var tipAt = 0L
+    private var midX = 0f; private var midY = 0f; private var midAt = 0L
+
+    /** The needle's long thread is there. */
+    val threading get() = thread.n > 1
 
     fun threadTo(x: Float, y: Float, at: Long, color: Int) {
         threadColor = color
@@ -207,14 +256,10 @@ internal class Trails(context: Context) : View(context) {
             val left = if (age <= STAYS) 1f else 1f - min(1f, (age - STAYS) / FADES.toFloat())
             if (left <= 0f) continue
             val shade = min(SHADES - 1, (left * SHADES).toInt())
-            // Wavering up to 1.5 dp to each side, with an uneven weight, like soft graphite.
-            val weight = min(WEIGHTS - 1, ((sin(b * 1.7f) + 1f) / 2f * WEIGHTS).toInt())
+            val weight = min(WEIGHTS - 1, (s.weight[b] * WEIGHTS).toInt())
             val g = shade * WEIGHTS + weight
-            val wa = waver(a); val wb = waver(b)
-            val dx = s.x[b] - s.x[a]; val dy = s.y[b] - s.y[a]; val d = max(1f, hypot(dx, dy))
             val into = groups[g]; var n = counts[g]
-            into[n++] = s.x[a] - dy / d * wa; into[n++] = s.y[a] + dx / d * wa
-            into[n++] = s.x[b] - dy / d * wb; into[n++] = s.y[b] + dx / d * wb
+            into[n++] = s.x[a]; into[n++] = s.y[a]; into[n++] = s.x[b]; into[n++] = s.y[b]
             counts[g] = n
         }
         line.strokeCap = Paint.Cap.BUTT
@@ -228,15 +273,22 @@ internal class Trails(context: Context) : View(context) {
         line.strokeCap = Paint.Cap.ROUND
     }
 
-    private fun waver(i: Int) = 1.5f * dp * sin(i * 0.9f) * sin(i * 0.37f + 1f)
-
     companion object {
         const val STAYS = 400L
         const val FADES = 800L
         const val PRINT_MS = 800L
         const val BUBBLE_MS = 550L
         const val LONGEST = 320f
+        private const val PIECE = 4f
         private const val SHADES = 5
         private const val WEIGHTS = 3
     }
+}
+
+/** F1: how a hand strays from its way and presses, [way] dp along the line. */
+internal object Hand {
+    /** To the side, in dp: 1.5 at the most, over two uneven waves so that it doesn't repeat. */
+    fun waver(way: Float) = 0.95f * sin(way * 0.21f) + 0.55f * sin(way * 0.47f + 1.3f)
+    /** 0 to 1: light to heavy. */
+    fun weight(way: Float) = ((sin(way * 0.13f + 0.6f) + 0.7f * sin(way * 0.31f)) / 1.7f + 1f) / 2f
 }

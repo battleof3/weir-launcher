@@ -84,7 +84,7 @@ internal object Art {
             CompanionKind.BEE -> bee(pen, i, picture)
             CompanionKind.PENCIL -> pencil(pen, i)
             CompanionKind.BUBBLE -> bubble(pen, i)
-            CompanionKind.NEEDLE -> needle(pen, i)
+            CompanionKind.NEEDLE -> needle(pen, i, picture == 0)
             CompanionKind.PAW -> paw(pen, i)
             CompanionKind.SUN -> sun(pen, i, part)
             CompanionKind.MOON -> moon(pen, i)
@@ -121,9 +121,9 @@ internal object Art {
         pen.shape(circle(7f, 41f, 2f), 0, i.line, 1.2f)
     }
 
-    private fun needle(pen: Pen, i: CompanionInk) {
+    private fun needle(pen: Pen, i: CompanionInk, thread: Boolean) {
         // The thread first: it leaves the eye and winds in two soft curves to the lower left corner.
-        pen.line(Path().apply { moveTo(36f, 10.5f); cubicTo(45f, 17f, 42f, 30f, 33f, 32f); cubicTo(22f, 34f, 22f, 46f, 6f, 43.5f) }, i.extra, 2f, dash = 4f)
+        if (thread) pen.line(Path().apply { moveTo(36f, 10.5f); cubicTo(45f, 17f, 42f, 30f, 33f, 32f); cubicTo(22f, 34f, 22f, 46f, 6f, 43.5f) }, i.extra, 2f, dash = 4f)
         // A tapered needle: 3 units at the eye's end, a point at the other.
         pen.shape(Path().apply { moveTo(14f, 36f); lineTo(34.7f, 9.3f); cubicTo(37f, 6f, 41f, 8.6f, 38.3f, 10.9f); close() }, i.main)
         pen.inner(oval(36f, 10.5f, 4.4f, 1.3f, -49f), i.detail)

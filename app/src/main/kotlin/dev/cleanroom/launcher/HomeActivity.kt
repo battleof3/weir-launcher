@@ -302,19 +302,20 @@ class HomeActivity : ComponentActivity(), SearchHost {
             for (rv in arrayOf<RecyclerView>(favs, listRv)) dev.cleanroom.launcher.ui.FacePainter.clip(rv, app.icons.plate)
         }
         override fun redrawCover() { for (v in arrayOf<View>(root, listLayer)) v.background?.invalidateSelf() }
-        override fun panelRoom(spare: Float): Float = favoritesPanelRoom(spare)
+        override fun panelRoom(spare: Float, plate: Float): Float = favoritesPanelRoom(spare, plate)
+        override fun paneShown(on: Boolean, fadeMs: Long) { if (::homeScrim.isInitialized) homeScrim.shadeTop(on, fadeMs) }
     }
-    /** 017 A4: the favorites' panels move together and keep every row's text and icon inside with [spare] to spare. */
-    private fun favoritesPanelRoom(spare: Float): Float {
+    /** 017 A4: the favorites' panels move together and keep every row's text and icon inside with [spare] to spare; a plate, moved by [plate] the same way, stays inside too. */
+    private fun favoritesPanelRoom(spare: Float, plate: Float): Float {
         var room = Float.MAX_VALUE
         val board = favs.board
         for (i in 0 until favs.childCount) {
             val row = favs.getChildAt(i) as? dev.cleanroom.launcher.ui.AppRowView ?: continue
-            val half = row.contentHalf(::artShare)
-            if (board == null) { if (row.panelHalf() > 0f) room = minOf(room, row.panelHalf() - half - spare) }
+            val half = maxOf(row.contentHalf(::artShare) + spare, row.plateHalf() - plate)
+            if (board == null) { if (row.panelHalf() > 0f) room = minOf(room, row.panelHalf() - half) }
             else if (!board.scrolling && !board.panel.isEmpty) {
                 val middle = row.y + row.height / 2f
-                room = minOf(room, middle - half - board.panel.top - spare, board.panel.bottom - middle - half - spare)
+                room = minOf(room, middle - half - board.panel.top, board.panel.bottom - middle - half)
             }
         }
         return room.coerceAtLeast(0f)
@@ -1101,8 +1102,10 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // Default's rule, unchanged: no colours reported keeps the veil at its lightest.
         if (t.look.veilOnDark < 0 && t.look.cover == null) {
             homeScrim.strength = if (cols == null) WallpaperTone.SCRIM_MIN else WallpaperTone.scrimAlpha(wpDarkText, cols.getOrNull(0), cols.getOrNull(1), cols.getOrNull(2))
+            scrubber.overLight = homeScrim.strength > (WallpaperTone.SCRIM_MIN + WallpaperTone.SCRIM_MAX) / 2
             return
         }
+        scrubber.overLight = false
         homeScrim.strength = dev.cleanroom.launcher.theme.HomeKit.veilAlpha(t, wpDarkText, cols) {
             WallpaperTone.scrimAlpha(wpDarkText, cols?.getOrNull(0), cols?.getOrNull(1), cols?.getOrNull(2))
         }
@@ -1355,6 +1358,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             else (favs.layoutManager as LinearLayoutManager).findViewByPosition(n - 1)?.let { favs.top + favs.translationY.toInt() + it.bottom + dpi(8f) } ?: limit // last row not on screen: the list fills it
         // Task 008: the six themes' veil goes on under the navigation bar, so its icons (dark in a light theme) stay visible there.
         homeScrim.navHeight = if (navButtons && ThemeManager.current.look.veilOnDark < 0 && ThemeManager.current.look.cover == null) bars.bottom else 0
+        homeScrim.topAreaBottom = if (topArea.visibility == View.VISIBLE) topArea.top + topArea.height else 0
         homeScrim.contentBottom = if (ThemeManager.current.look.veilOnDark < 0) content.coerceAtMost(limit) else root.height
     }
 

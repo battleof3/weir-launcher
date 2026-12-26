@@ -40,8 +40,10 @@ class Parallax(private val context: Context, private val host: Host) : HomeFront
         fun redrawSurfaces()
         /** The theme's cover draws again. */
         fun redrawCover()
-        /** How far, in px, the row panels may move up or down and still hold their text and icons (A4). */
-        fun panelRoom(spare: Float): Float
+        /** How far, in px, the row panels may move up or down and still hold their text and icons with [spare] to spare, and their plates, moved by [plate] the same way (A4). */
+        fun panelRoom(spare: Float, plate: Float): Float
+        /** Glass's wallpaper is drawn here, at its real size, its pane behind the top area (or it goes, over [fadeMs]). */
+        fun paneShown(on: Boolean, fadeMs: Long)
     }
 
     /** Held values (debug builds): p, the stretch in dp (positive: at the top), r and q; k counts as 1. */
@@ -256,19 +258,19 @@ class Parallax(private val context: Context, private val host: Host) : HomeFront
         shownP = bigP; shownR = tr; shownQ = tq
 
         val u = unit
-        val panel = Amounts.panel(t.id)
-        var panelY = panel * pk * u
-        if (panelY != 0f && Movable.panels(t)) {
-            val room = host.panelRoom(ThemeKit.dp(context, 2f))
-            panelY = panelY.coerceIn(-room, room)
-        }
-        val px = quarter(Amounts.PANEL_TILT * tr * u)
-        val py = quarter(panelY)
         val plateX = Amounts.PLATE_TILT * tr * u
         val plateY = Amounts.PLATE * pk * u
         val keep = Amounts.plateKeep(plateX / u, plateY / u, plate == PlateKind.EARED) // contrast (017 D)
         val qx = quarter(plateX * keep)
         val qy = quarter(plateY * keep)
+        val panel = Amounts.panel(t.id)
+        var panelY = panel * pk * u
+        if (panelY != 0f && Movable.panels(t)) {
+            val room = host.panelRoom(2f * u, abs(qy))
+            panelY = panelY.coerceIn(-room, room)
+        }
+        val px = quarter(Amounts.PANEL_TILT * tr * u)
+        val py = (panelY * 4f).toInt() / 4f // toward 0: never past the room
         val fx = tenth(Amounts.FRINGE_TILT * tr)
         val fy = tenth(Amounts.FRINGE * fk)
         if (px != Fx.panelX || py != Fx.panelY || qx != Fx.plateX || qy != Fx.plateY || fx != Fx.fringeX || fy != Fx.fringeY) {
@@ -379,6 +381,7 @@ class Parallax(private val context: Context, private val host: Host) : HomeFront
         val root = host.root
         root.addView(view, if (old != null) root.indexOfChild(old) + 1 else 0, FrameLayout.LayoutParams(-1, -1))
         apply()
+        host.paneShown(drawn.pane != null, if (animations && started) FADE_MS else 0L)
         could = false; look("art layer")
         if (!animations || !started) { old?.let { drop(it) }; return }
         view.alpha = 0f
@@ -388,6 +391,7 @@ class Parallax(private val context: Context, private val host: Host) : HomeFront
     private fun removeArt(fade: Boolean) {
         val v = art ?: return
         art = null
+        host.paneShown(false, if (fade && animations) FADE_MS else 0L)
         if (!fade || !animations) { drop(v); return }
         v.animate().cancel()
         v.animate().alpha(0f).setDuration(FADE_MS).withEndAction { drop(v) }.start()

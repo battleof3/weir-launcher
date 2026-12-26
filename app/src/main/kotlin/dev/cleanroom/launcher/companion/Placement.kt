@@ -81,12 +81,21 @@ object Placement {
     /** B4's snap hysteresis: whether a dragged companion is attached, [d] being the finger's distance from the letters' line. */
     fun attached(was: Boolean, d: Float, snap: Float, leave: Float): Boolean = if (was) d <= leave else d < snap
 
-    /** B4: snapped to the strip, above the finger with its lower edge [lift] over it, or as far below where that passes the first item. */
-    fun snapped(out: Spot, u: Float, fy: Float, e: Ext, b: Bounds, firstY: Float, lift: Float) {
-        var y = fy - lift - e.bottom
-        if (y < firstY) y = fy + lift + e.top
-        out.set(min(u, b.maxU - e.center), y.coerceIn(b.minY + e.top, max(b.minY + e.top, b.maxY - e.bottom)))
+    /** B4: whether a snapped companion belongs above the finger: unless its center would pass the strip's first item, [back] farther once it was below. */
+    fun above(was: Boolean, fy: Float, e: Ext, firstY: Float, lift: Float, back: Float): Boolean = fy - lift - e.bottom >= firstY + if (was) 0f else back
+
+    /**
+     * B4: snapped to the strip at [u], its lower edge [lift] above the finger ([side] 1) or its upper edge as far below it (0). Between
+     * the two it goes round the finger: aside to [round], past the finger, and back to [u].
+     */
+    fun snapped(out: Spot, u: Float, round: Float, fy: Float, e: Ext, b: Bounds, lift: Float, side: Float) {
+        val aside = smooth(min(side, 1f - side) / 0.32f)
+        val along = smooth((side - 0.22f) / 0.56f)
+        val under = fy + lift + e.top; val over = fy - lift - e.bottom
+        out.set(min(u + (round - u) * aside, b.maxU - e.center), (under + (over - under) * along).coerceIn(b.minY + e.top, max(b.minY + e.top, b.maxY - e.bottom)))
     }
+
+    private fun smooth(v: Float): Float { val t = v.coerceIn(0f, 1f); return t * t * (3f - 2f * t) }
 
     /** B4: a detached drag: [dx] to the side of the finger, away from the strip's edge, and [dy] above; else the other side or below. */
     fun dragged(out: Spot, fu: Float, fy: Float, e: Ext, b: Bounds, dx: Float, dy: Float) {

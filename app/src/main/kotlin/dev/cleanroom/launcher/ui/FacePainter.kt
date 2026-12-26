@@ -37,7 +37,6 @@ object FacePainter {
         return notes.get(k) ?: PlatePainter.note(look, look.colors[i], shape, side).also { notes.put(k, it) }
     }
 
-    /** A3: the side of the plate (or of a full-color icon beside plates) where an icon of [icon] pixels was, at most [max]. */
     /** 017 A: plates drawn apart, one picture per look and size. */
     private val plates = LruCache<String, Bitmap>(48)
     private fun plate(p: IconPlate, size: Int, pad: Int): Bitmap {
@@ -59,7 +58,7 @@ object FacePainter {
         val p = f.under
         val w = f.bmp.width
         val m = PlatePainter.margin(p)
-        val size = if (f.bmp.height == w) w else Math.round(w / (1f + 2f * m))
+        val size = Math.round(w / (1f + 2f * m))
         val pad = Math.round(size * m)
         val bmp = plate(p, size, pad)
         val scale = rect.width() / size
@@ -78,6 +77,7 @@ object FacePainter {
     private val under = RectF()
     private fun fade(color: Int, alpha: Int) = if (alpha >= 255) color else dev.cleanroom.launcher.theme.Contrast.withAlpha(color, (color ushr 24) * alpha / 255)
 
+    /** A3: the side of the plate (or of a full-color icon beside plates) where an icon of [icon] pixels was, at most [max]. */
     fun side(p: IconPlate, icon: Float, max: Float): Float = if (p.kind == PlateKind.NONE) icon else min(icon * Plates.GROW, max)
 
     /**
@@ -96,7 +96,7 @@ object FacePainter {
         rect.set(cx - w / 2f, cy - w / 2f, cx + w / 2f, cy + w / 2f)
         val look = f.plate.note
         if (look == null) {
-            if (f.plate.apart && f.plate.kind != PlateKind.NONE) under(c, f, alpha, moves)
+            if (f.plate.under(f.bmp)) under(c, f, alpha, moves)
             paint.alpha = alpha
             if (f.bmp.height == f.bmp.width) { c.drawBitmap(f.bmp, null, rect, paint); return }
             // 016 C1: a plate with room around it for what reaches beyond its square (PackIconSource.compose).

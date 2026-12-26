@@ -70,6 +70,14 @@ class ScrubberView(context: Context) : View(context) {
         paint.textSize = letterSize(i, scale)
     }
 
+    /** How far the panel the strip lies on reaches past the drawn end of item [i], the first or the last, with its shadow or fringe; 0 without one. */
+    fun panelBeyond(i: Int, left: Boolean): Float {
+        if (platePainter == null || items.isEmpty()) return 0f
+        size(i, 1f)
+        val edge = if (i == 0) centerY(0, left) - (bandTop(left) - dp(6f)) else bandBottom(left) + dp(6f) - centerY(i, left)
+        return edge - paint.textSize * LETTER_HALF + dp(2f)
+    }
+
     /**
      * Task 018: adds every letter drawn on the edge [left] and, in use, the separate indicator to [out]; [selectedOut] takes the
      * selected letter's center (u, y). Allocates nothing.
@@ -211,6 +219,9 @@ class ScrubberView(context: Context) : View(context) {
     private val plateRect = android.graphics.RectF()
     /** Letters drawn twice over the bare wallpaper, as row labels are, so their shadow is dense enough on light patches (008 A1; not in Default). */
     private var dense = false
+    /** Default's see-through letters over a light wallpaper: opaque, with the denser shadow, for 4.5:1 on the veil (QA r27 p1 V5). */
+    var overLight = false
+        set(v) { if (field != v) { field = v; invalidate() } }
     /** Task 013 B: in use, Glass's plate becomes a ribbon under the letters, so they stay on it however far the bulge reaches. */
     private val ribbon = android.graphics.Path()
 
@@ -546,13 +557,13 @@ class ScrubberView(context: Context) : View(context) {
                 isHigh -> th.look.stripAtRest ?: th.markAccent
                 else -> th.colors.stripText
             }
-            val a = (Color.alpha(base) * vis).toInt()
+            val a = ((if (overLight) 255 else Color.alpha(base)) * vis).toInt()
             paint.color = (base and 0x00FFFFFF) or (a shl 24) // theme-ok: bit mask that sets the alpha byte of a theme colour
             // The letter at the peak stays upright.
             val lean = if (leaning && ta > 0f && i != selected) StripGeometry.lean(slots, p, p0, cap, left) * ta else 0f
             if (lean != 0f) { c.save(); c.rotate(lean, x, cy) }
             c.drawText(glyph(items[i]), x, cy + paint.textSize * 0.35f, paint)
-            if (dense) c.drawText(glyph(items[i]), x, cy + paint.textSize * 0.35f, paint)
+            if (dense || overLight) c.drawText(glyph(items[i]), x, cy + paint.textSize * 0.35f, paint)
             if (lean != 0f) c.restore()
         }
         if (ta > 0.01f) {

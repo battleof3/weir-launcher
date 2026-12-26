@@ -61,10 +61,34 @@ class CompanionTest {
 
     @Test fun snappedAboveOrBelowTheFinger() {
         val s = Placement.Spot()
-        Placement.snapped(s, 40f, 600f, e, b, 440f, 28f)
-        assertEquals(600f - 28f, s.y + e.bottom, 0.01f)
-        Placement.snapped(s, 40f, 470f, e, b, 440f, 28f)
-        assertEquals(470f + 28f, s.y - e.top, 0.01f)
+        Placement.snapped(s, 40f, 120f, 600f, e, b, 28f, 1f)
+        assertEquals(600f - 28f, s.y + e.bottom, 0.01f); assertEquals(40f, s.u, 0.01f)
+        Placement.snapped(s, 40f, 120f, 470f, e, b, 28f, 0f)
+        assertEquals(470f + 28f, s.y - e.top, 0.01f); assertEquals(40f, s.u, 0.01f)
+        assertTrue(Placement.above(true, 440f + 28f + e.bottom, e, 440f, 28f, 6f))
+        assertFalse(Placement.above(false, 440f + 28f + e.bottom, e, 440f, 28f, 6f))
+        assertFalse(Placement.above(true, 440f + 27f + e.bottom, e, 440f, 28f, 6f))
+    }
+
+    /** QA r27 p3 F1: from below the finger to above it there is no long step, and it stays 24 dp clear all the way. */
+    @Test fun roundTheFingerWithoutAJump() {
+        val s = Placement.Spot(); val fu = 60f; val fy = 500f
+        val round = fu + 26f + 28f
+        var x = 0f; var y = 0f
+        for (i in 0..100) {
+            Placement.snapped(s, 45f, round, fy, e, b, 28f, i / 100f)
+            assertTrue("at $i", Placement.distance(s.u, s.y, e, fu, fy) >= 24f)
+            if (i % 10 == 0) { if (i > 0) assertTrue("step at $i", kotlin.math.hypot(s.u - x, s.y - y) < 35f); x = s.u; y = s.y }
+        }
+    }
+
+    /** QA r27 p3 F2: a long stroke strays from its way, by 1.5 dp at the most, and its weight changes along it. */
+    @Test fun theScribbleIsNoRulersLine() {
+        val w = (0..129).map { Hand.waver(it.toFloat()) }
+        assertTrue(w.all { kotlin.math.abs(it) <= 1.5f })
+        assertTrue(kotlin.math.sqrt(w.map { it * it }.average()) > 0.5)
+        val p = (0..129).map { Hand.weight(it.toFloat()) }
+        assertTrue(p.all { it in 0f..1f } && p.max() - p.min() > 0.6f)
     }
 
     @Test fun draggedBesideAndAbove() {

@@ -107,6 +107,9 @@ data class IconPlate(
     /** Task 017 A: the plate is not baked into the icons' pictures; it is drawn under them, where it can move by itself. */
     val apart: Boolean = false,
 ) {
+    /** Whether [face], an icon drawn for this plate, lies on one of its own drawn apart: not a full-color app icon, which has none (015 A1). */
+    fun under(face: android.graphics.Bitmap) = apart && kind != PlateKind.NONE && kind != PlateKind.NOTE && face.height != face.width
+
     /** The plate of an app that declares [category] to the platform. */
     fun forCategory(category: Int): IconPlate = if (!byCategory) this else {
         val c = PlateTones.of(kind, category)
@@ -114,7 +117,7 @@ data class IconPlate(
     }
 
     /** What the drawn icons depend on: a note is drawn under them later, so only its lines count. */
-    val artKey: String = (if (apart) "ap." else "") + when (kind) {
+    val artKey: String = (if (apart) "ap2." else "") + when (kind) {
         PlateKind.NONE -> "L" + hex(line) + (if (light) "l" else "d") + grounds.joinToString("") { hex(it) } + coloredKey()
         PlateKind.NOTE -> "N" + hex(line) + (if (light) "l" else "d") + (if (shape == PlateShape.HEXAGON) "h" else "") + grounds.joinToString("") { hex(it) }
         else -> kind.id + "." + shape.id + (if (byCategory) ".cat" else "") + (if (fringe1 != 0) "," + hex(fringe1) + "," + hex(fringe2) else "") + listOf(line, fillA, fillB, edge, under).joinToString("") { "," + hex(it) } + grounds.joinToString("") { hex(it) } + coloredKey()

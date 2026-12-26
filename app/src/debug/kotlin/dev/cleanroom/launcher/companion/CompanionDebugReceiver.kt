@@ -40,6 +40,7 @@ class CompanionDebugReceiver : BroadcastReceiver() {
             return
         }
         i.getStringExtra("at")?.let { v -> v.split(',').map { it.toFloat() }.let { live.debugDetach(it[0], it[1]) } }
+        i.getStringExtra("trace")?.let { live.trace = it == "on" } // tools/companion_path.py
         i.getStringExtra("random")?.let { live.randomActs = it == "on" }
         live.debugRandom(if (i.hasExtra("seed")) i.getIntExtra("seed", 0).toLong() else null, if (i.hasExtra("quiet")) i.getLongExtra("quiet", 0) else null)
         if (i.hasExtra("hold") && i.getIntExtra("hold", 0) < 0) live.debugHold(-1)

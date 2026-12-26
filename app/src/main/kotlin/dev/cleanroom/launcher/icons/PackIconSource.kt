@@ -347,8 +347,9 @@ class PackIconSource(private val context: Context, private val components: () ->
         if (k == PlateKind.NONE || k == PlateKind.NOTE) return lines
         // 016 C1: fringes and shadows reach beyond the plate's square: such a bitmap is wider by [pad] on every side, and one row
         // taller than wide, by which FacePainter knows it (the persisted pictures keep that).
+        // While the plate is drawn apart (017 A) the extra row also says that a plate belongs under the picture: full-color icons have none.
         val pad = Math.round(size * PlatePainter.margin(s.plate))
-        val out = if (pad == 0) newBitmap(size) else Bitmap.createBitmap(size + 2 * pad, size + 2 * pad + 1, Bitmap.Config.ARGB_8888)
+        val out = if (pad == 0 && !s.plate.apart) newBitmap(size) else Bitmap.createBitmap(size + 2 * pad, size + 2 * pad + 1, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
         c.translate(pad.toFloat(), pad.toFloat())
         if (!s.plate.apart) PlatePainter.draw(c, s.plate, size.toFloat())
@@ -439,9 +440,10 @@ class PackIconSource(private val context: Context, private val components: () ->
     /** C5: the system's work badge on top, as on system icons. */
     fun badge(b: Bitmap, user: UserHandle, size: Int): Bitmap {
         val pad = (b.width - size) / 2 // the room a plate has around its square (compose): it stays, the badge goes on the square
-        val square = if (pad > 0) Bitmap.createBitmap(b, pad, pad, size, size) else b
+        val framed = b.height != b.width // the extra row stays too: it says what the picture is (compose)
+        val square = if (framed) Bitmap.createBitmap(b, pad, pad, size, size) else b
         val d = try { context.packageManager.getUserBadgedIcon(BitmapDrawable(context.resources, square), user) } catch (e: Exception) { return b }
-        val out = if (pad > 0) b.copy(Bitmap.Config.ARGB_8888, true) else newBitmap(size)
+        val out = if (framed) b.copy(Bitmap.Config.ARGB_8888, true) else newBitmap(size)
         d.setBounds(pad, pad, pad + size, pad + size); d.draw(Canvas(out))
         return out
     }
