@@ -659,6 +659,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             layoutManager = LinearLayoutManager(context)
             adapter = favAdapter
             // rows stay clear of the status bar and the navigation area (vertical clip only, see RowRecyclerView)
+            softEnds = true
             itemAnimator = PreviewItemAnimator(slide = true)
             favItemAnimator = itemAnimator
             itemAnimator = null // the first fill must not fade its rows in a second time; restored once Home is revealed
