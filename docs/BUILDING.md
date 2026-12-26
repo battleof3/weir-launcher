@@ -207,6 +207,8 @@ start. They need the samples, the test packs `light`, `big` and `huge`, and the 
 | `tools/permission_check.sh` | part C3: every permission taken away while the launcher runs, and all refused from the start |
 | `tools/fault_tries.py` | part B: the faults seen once or twice, each repeated with frames recorded (start, look, switch, focus) |
 | `tools/log_check.py` | part C5: looks for the test data's own texts in a log |
+| `tools/parallax_matrix.py` | 017 T4, T24: plates and contrast in every theme and variant with the switches off, scrolling, tilt and both; `1/4` runs a quarter of the looks, `STATE="key=value"` adds settings, `WALL` picks a wallpaper |
+| `tools/companion_path.py` | 018 B4, T5: every place a dragged companion is drawn at, the longest steps and the least distance to the finger |
 | `tools/end_pulls.py` | 017 B: pulls that start while a list is still springing back must not open anything |
 | `tools/focus_ratio.py` | 016 E: contrast of the keyboard focus mark against what is around it, per theme and wallpaper |
 
@@ -284,6 +286,7 @@ tools/companion.sh --es at 200,450                                    # detached
 tools/companion.sh --es act react|idle|yawn|scratch|edge|sit ; tools/companion.sh --es random off | --ei seed 7 --el quiet 70000 | --ei hold 300
 tools/companion.sh --es op drag --es to 200,300                       # then tools/touch.sh --es op move|up
 tools/companion.sh --es op state | spot
+tools/companion.sh --es trace on|off                                  # one line for every place it is drawn at
 tools/companion.sh --es sheet all                                     # files/companion/<theme>-<variant>.png
 ```
 

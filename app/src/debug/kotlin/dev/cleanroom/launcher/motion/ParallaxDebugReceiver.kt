@@ -38,7 +38,7 @@ import kotlin.math.sin
  *   --es op hold [--ef p x] [--ef s dp] [--es end top|bottom] [--ef r x] [--ef q x] [--ez art true]   holds values (art: the layer alone)
  *   --es op release
  *   --es op list                              p, P, s, r, q, every layer's amount and shift, the other shifts
- *   --es op record [--ei ms 2000]             logs s and the time of every frame, for that long
+ *   --es op record [--ei ms 6000]             logs s and the time of every frame, for that long
  *   --es op fling --es end top|bottom [--ef speed dp/s]   flings the app list (or the favorites) into that end
  *   --es op scroll --ef to 0.5                puts the app list at that share of its way
  *   --es op frames [--ez reset true]          frames Home's window has drawn since the reset
@@ -95,7 +95,7 @@ class ParallaxDebugReceiver : BroadcastReceiver() {
                     say("layers ${v.art.bytes / 1024} KB")
                 }
             }
-            "record" -> record(home ?: return say("no Home"), i.getIntExtra("ms", 2000))
+            "record" -> record(home ?: return say("no Home"), i.getIntExtra("ms", 6000))
             "fling" -> {
                 val h = home ?: return say("no Home")
                 val list = shownRows(h) ?: return say("no list")
@@ -111,10 +111,11 @@ class ParallaxDebugReceiver : BroadcastReceiver() {
             "scroll" -> {
                 val list = shownRows(home ?: return say("no Home")) ?: return say("no list")
                 list.stopScroll(); list.scrollBy(0, -1_000_000)
-                val total = list.computeVerticalScrollRange() - list.computeVerticalScrollExtent()
-                var left = (total * f("to")).toInt()
-                if (f("to") >= 1f) left = 1_000_000
-                list.scrollBy(0, left)
+                // The list's own estimate of its length is off with rows of several heights: for the app list the launcher's exact place counts.
+                val at = home.position()
+                if (f("to") >= 1f) list.scrollBy(0, 1_000_000)
+                else if (at != null && at[1] > 0f && list !== rows(home).firstOrNull()) list.scrollBy(0, (at[1] * f("to")).toInt())
+                else list.scrollBy(0, ((list.computeVerticalScrollRange() - list.computeVerticalScrollExtent()) * f("to")).toInt())
                 say("scrolled ${f("to")}")
             }
             "frames" -> {
@@ -134,7 +135,7 @@ class ParallaxDebugReceiver : BroadcastReceiver() {
             "matching", "magenta" -> {
                 val id = i.getStringExtra("id")
                 val theme = app.themes.shown().spec.id
-                val w = if (id == null) Wallpapers.of(theme).firstOrNull() else
+                val w = if (id == null) Wallpapers.of(theme).let { l -> l.firstOrNull { it.dark == dev.cleanroom.launcher.theme.ThemeManager.current.dark } ?: l.firstOrNull() } else
                     dev.cleanroom.launcher.theme.Themes.run { allWallpapers().firstOrNull { "${it.themeId}-${it.id}" == id || "${it.id}" == id } }
                 if (w == null) return say("no such wallpaper")
                 if (op == "matching") { WallpaperSetter.set(app, w, WallpaperTarget.HOME); return say("setting ${w.themeId}-${w.id}") }

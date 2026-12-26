@@ -20,7 +20,7 @@ P = "dev.cleanroom.launcher"
 def cast(cls, act, x): sh(f"am broadcast -n {P}/.{cls} -a {P}.{act} {x} >/dev/null")
 def comp(x): cast("companion.CompanionDebugReceiver", "DEBUG_COMPANION", x)
 def touch(x, wait=None):
-    sh("logcat -c") if wait else None
+    if wait: sh("logcat -c")
     cast("ui.TouchDebugReceiver", "DEBUG_TOUCH", x)
     for _ in range(200 if wait else 0):
         if wait in sh("logcat -d -s WeirTouch:I"): return
@@ -28,7 +28,6 @@ def touch(x, wait=None):
 def center():
     sh("logcat -c"); comp("--es op state"); time.sleep(0.5)
     m = re.search(r" at=([\d.]+),([\d.]+)", sh("logcat -d -s WeirCompanion:I")); return float(m[1]), float(m[2])
-lines = []
 comp("--es set off"); time.sleep(0.4)
 comp(f"--es set {kind} --es animate on --es follow on --es random off"); time.sleep(1.2)
 if what == "side":
@@ -41,8 +40,8 @@ r = subprocess.Popen(["adb", "-s", serial, "shell", "screenrecord --bit-rate 120
 if rec: time.sleep(1.2)
 if what != "side": touch(f"--es op down --es at {x},{y}"); time.sleep(0.3)
 sh("logcat -c"); comp("--es trace on"); time.sleep(0.3)
-touch_at = f"--es op move --es path '{path}' --ef speed {speed}"
-cast("ui.TouchDebugReceiver", "DEBUG_TOUCH", touch_at)
+
+cast("ui.TouchDebugReceiver", "DEBUG_TOUCH", f"--es op move --es path '{path}' --ef speed {speed}")
 for _ in range(400):
     log = sh("logcat -d -s WeirCompanion:I WeirTouch:I")
     if "moved" in log: break

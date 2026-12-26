@@ -403,6 +403,9 @@ class Parallax(private val context: Context, private val host: Host) : HomeFront
         v.art.free()
     }
 
+    /** For the debug scroll command: [Host.listPosition]. */
+    internal fun position() = host.listPosition()
+
     /** For the debug list command. */
     fun describe(): String = "active=$active scroll=$scrollOn tilt=$tiltOn full=$full anim=$animations p=${p.value} k=${if (held != null) 1f else k.value} " +
         "P=$shownP s=$stretch r=$shownR q=$shownQ unit=$unit sensor=${sensorMade && sensor.registered} still=$still art=${art?.tag ?: "none"}"

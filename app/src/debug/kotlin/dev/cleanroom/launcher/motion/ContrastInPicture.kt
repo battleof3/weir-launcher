@@ -48,7 +48,7 @@ class ContrastInPicture(private val app: LauncherApp, private val home: Parallax
             val sp = paint.textSize / app.resources.displayMetrics.scaledDensity
             val large = sp >= 24f || (sp >= 18.5f && paint.typeface?.isBold == true)
             val plain = Paint(paint).apply { clearShadowLayer(); shader = null }
-            piece("\"${s.take(28)}\" ${sp.toInt()}sp", paint.color, if (large) 3.0 else 4.5,
+            piece("\"${s.take(28)}\" ${sp.toInt()}sp", paint.color, if (large || s == "★") 3.0 else 4.5, // 014 E1: the strip's star is a mark
                 RectF(left, y + paint.ascent(), left + w, y + paint.descent())) { c, _ -> draw(c, plain.apply { color = color or (0xFF shl 24) }, 0f) }
             // The shadow alone: the glyphs are drawn far away and their shadow brought back.
             // (Android 10 and later can be asked for a paint's shadow; the helper runs on the test emulator.)
@@ -101,10 +101,10 @@ class ContrastInPicture(private val app: LauncherApp, private val home: Parallax
     fun run(lowTest: Boolean): List<String> {
         val root = home.debugRoot
         val d = app.resources.displayMetrics.density
-        // Line icons drawn apart from their plates (parallax on): only those can be told from what they lie on.
+        // Line icons drawn apart from their plates (parallax on): only those can be told from what they lie on. Full-color icons have no lines.
         val faces = HashSet<Bitmap>()
         fun walk(v: View) {
-            if (v is AppRowView) v.entry?.let { e -> app.icons.cached(e)?.takeIf { it.plate.apart }?.let { faces += it.bmp } }
+            if (v is AppRowView) v.entry?.let { e -> app.icons.cached(e)?.takeIf { it.plate.under(it.bmp) }?.let { faces += it.bmp } }
             if (v is ViewGroup) for (n in 0 until v.childCount) walk(v.getChildAt(n))
         }
         walk(root)
@@ -113,7 +113,8 @@ class ContrastInPicture(private val app: LauncherApp, private val home: Parallax
         root.background?.draw(sieve)
         draw(sieve, root)
         val out = ArrayList<String>()
-        out += "picture ${picture.width}x${picture.height} P=${home.shownP} r=${home.shownR} q=${home.shownQ} art=${home.art?.tag ?: "none"}"
+        out += "picture ${picture.width}x${picture.height} P=${home.shownP} r=${home.shownR} q=${home.shownQ} art=${home.art?.tag ?: "none"}" +
+            if (home.art == null && dev.cleanroom.launcher.theme.ThemeManager.current.look.cover == null) " (the system draws the wallpaper, so it is not in this picture: these readings don't count for text over it)" else ""
         if (lowTest) {
             // A deliberately low-contrast case: text in nearly the color of what is under it.
             val under = picture.getPixel(picture.width / 2, picture.height / 2)

@@ -361,7 +361,7 @@ Changed:
 - **Theme previews** are mirrored in right-to-left layouts.
 
 ### QA r21 parts 1 to 4 (round 23), kept as they are
-- **Strip letters faint over a busy wallpaper in Default, and its veil ending partway down with no favorites:** 02 §1 asks for a quiet strip, 11 §B7 for the shadow as it is, and 008 T2 for an unchanged Default. The other themes were made denser.
+- **Default over a light wallpaper (QA r27 p1 V5, V6):** the veil goes on to the screen's bottom edge, the more the lighter the wallpaper is, and the strip's letters are opaque there and drawn twice, so that their shadow is denser. Over dark wallpapers Default looks as before (008 T2).
 - **Light status icons over the dimmed options sheet in Daylight and Paper:** the system draws them while a window dims the screen; the launcher asks for dark ones.
 - **One line at the start side with only time and date:** items come and go at its end, so its start stays put as in the other layouts. Centering is Standard's rule (answer 009 §1).
 - **Analog, Big and One line at 40 dp:** see "A top area set to 40 dp" in task 008.
@@ -636,16 +636,18 @@ Changed:
 - **It is checked again** after a change of configuration and once a set wallpaper's id is stored: the platform's "wallpaper changed" can come before the id.
 - **Default with another theme's matching wallpaper:** its art moves; the amounts come from the wallpaper's theme.
 - **Glass's pane:** at rest the renderer's own fringes, moved they are drawn as shapes, because the edges differ by up to 31 of 255.
-- **Plates** are drawn apart from the icons only while a parallax switch is on. Their shift is kept within 2 units, and Cat café's eared plate doesn't move: icon lines fell to 1.0 to 2.5:1 where a plate's edge came near them (T24).
-- **Strip panel and row panels** move only as far as they still enclose the letters, text and icons. Linen moves by whole pixels, never by a multiple of its thread spacing.
+- **Plates** are drawn apart from the icons only while a parallax switch is on, and only under icons that have one (line icons, category icons): a picture made for a separate plate is one row of pixels taller, which marks it also in the saved files (QA r27 p1). Their shift is kept within 2 units, and Cat café's eared plate doesn't move: icon lines fell to 1.0 to 2.5:1 where a plate's edge came near them (T24).
+- **Strip panel and row panels** move only as far as they still enclose the letters, text and icons, with 2 units to spare. In Glass and Aero the rows' panels fit their icons closely, so with full-color icons, and at the largest sizes, they move little or not at all. Linen moves by whole pixels, never by a multiple of its thread spacing.
+- **A veil behind Glass's pane (T24):** with the pane drawn by the launcher its outline runs through the date. In dark variants with a veil, black at 35 % lies behind the top area then; it fades with the art layer. Nothing is added while the switches are off.
 - **Tilt** is smoothed critically damped, 18 a second while following and 12 on the way back.
 - **Frame-time limits missed (T19, T20):** any full-screen layer costs more than the limits allow with the emulator's software graphics; an opaque base alone added about 16 ms. Drawing without filtering gained 8 of 40 ms and looks worse. Nothing was simplified further; a real phone has to decide (T20a). Both switches are off by default.
 
 ## Task 018: strip companions
 
-- **At the strip:** 8 dp from the letters or the indicator, pushed aside at 6 dp, and at least 24 dp from the finger after 200 ms. At rest 7 dp above the favorites marker, 32 dp high (24 at the least).
+- **At the strip:** 8 dp from the letters or the indicator, pushed aside at 6 dp, and at least 24 dp from the finger after 200 ms. At rest 7 dp above the favorites marker, or 2 dp above the strip's panel where the theme has one (about 11 dp from the marker: B3's 4 to 8 dp would put it on the panel's edge, QA r27 p3 V2), 32 dp high (24 at the least).
 - **The Pencil** rests 36 dp below the last letter, beside it, or above the marker where neither fits; with the dot button on the other edge or off there is no room below on a 1080 x 2400 screen. It can be picked up from 12 dp of height outside the strip's touch area, not 16: with the gesture bar only 24 dp lie between the letters and the bottom.
 - **Picking up and letting go:** snaps to a finger within 72 dp and leaves at 88; its lower edge is 28 dp above the finger; dragged it is 34 dp aside and 38 up. A companion lying over a row is not picked up there: the row gets the touch.
+- **The way round the finger (T5):** where the companion changes from above the finger to below it, it goes aside, past the finger and back within 0.36 s, at least 24 dp clear of it. It changes back only 6 dp later, so a finger at the limit doesn't make it flicker. When it is picked up it eases to the finger with at most 24 dp a frame. The Cat takes its own steps round. B2's push, sideways and in the same frame, stays.
 - **A drag that began in the system's back area** and is taken by the system puts it back where it was. No area is excluded from the system's gestures.
 - **Top edge:** the status bar's height counts even while Home hides it. A touch there is the system's, so a companion there could not be picked up again.
 - **Movement:** follows with a time constant of 75 ms. The Pencil falls to 44 dp above the bottom, or higher for the navigation bar; the Bubble rises to 70 dp below the top.
@@ -653,14 +655,21 @@ Changed:
 - **Colors** keep 3:1 on every theme's grounds; one that falls short moves in tone (on Default dark the Bee and the Paw print). No edge had to be added.
 - **Not drawn** in search, while reordering or under sheets. It is built 180 ms after Home is revealed, and nothing is built while the setting is off.
 - **With the parallax** it stays where it is, like the letters: neither tilt, scrolling nor a pull moves it.
-- **The Pencil's scribble** is drawn in 15 groups with flat ends; one call for each piece cost 8 ms a frame.
+- **The Needle** shows its own short thread only at rest; while the dashed thread is behind it there is one thread (QA r27 p3 V1).
+- **No idle acts** while the strip, and with it the companion, is hidden on Home.
+- **The Pencil's scribble** is a smooth curve through the tip's places, in pieces of about 4 dp whose waver and weight depend on the distance drawn, not on the frame rate (T11). It is drawn in 15 groups with flat ends; one call for each piece cost 8 ms a frame.
+
+## QA round 27
+- **Light cards with 3-button navigation (014 T2):** the bar's strip under a card in a light variant is painted in the theme's sheet color, so the dark buttons don't lie on the dimmed Home. Taps there still close the card.
+- **The strip's star is a mark, not a text:** 014 E1's 3:1 counts for it. The contrast helper uses that, and reads only icons that have a plate.
+- **Companion over app names during a scrub, and not picked up over a row:** as 018 B2 and B4 say. Kept.
 
 ## QA round 25
 - **A lower navigation bar counts only once it has stayed for 0.5 s:** when its dark mode changes, the system builds a 3-button bar anew and reports a lower one for a moment, which moved Home by 70 px and back.
 - **The media card is drawn only above the rows** while they make room for it, so it opens like a drawer and never crosses one.
 - **Icon chooser:** the icons for three quarters of a screen below the visible ones are drawn half a second after a list opens, so a scroll doesn't begin with empty cells.
 - **Home seen twice at a start:** after its process ended, the system may show its own last picture of Home (with the time and accent of then) before the launcher's first frame, with one frame of bare wallpaper between. Seen in 2 of 9 recorded starts. The launcher doesn't draw it. The platform's switch against such pictures puts, by its documentation, a picture without content in their place; it was not tried.
-- **Kept:** Night's faint strip letters over light wallpapers (fixed colors of 008, 014 E2); three gray swatches in Night; focus going to the chosen option when a section opens (012 C); "Paper" as a note's name on dark themes (015 D2); the contacts question while searching (07 §2.1). Search results can show gray discs for a moment on the first start after an update: search doesn't wait for icons.
+- **Kept (again in QA r27 p2):** colored icon lines are 3:1 on the theme's own colors, not over every real wallpaper (answer 016 §2); Night's faint strip letters over light wallpapers (fixed colors of 008, 014 E2); three gray swatches in Night; focus going to the chosen option when a section opens (012 C); "Paper" as a note's name on dark themes (015 D2); the contacts question while searching (07 §2.1). Search results can show gray discs for a moment on the first start after an update: search doesn't wait for icons.
 
 ## QA round 24
 - **Home from settings** is started without the component's name. Only then does the platform treat a Home that isn't running as the home task; by name it became a task of its own and stayed in the recent apps (012 T12). A Home that has to be made anew gets up to 1.9 s before the dot button's menu is given up.
