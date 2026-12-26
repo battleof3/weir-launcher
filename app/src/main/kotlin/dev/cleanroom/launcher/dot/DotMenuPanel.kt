@@ -58,6 +58,7 @@ class DotMenuPanel(
         visibility = View.GONE
         setBackgroundColor(ThemeManager.current.colors.scrimSheet)
         isClickable = true; defaultFocusHighlightEnabled = false
+        dev.cleanroom.launcher.ui.TouchShield.on(this, sheet)
         isFocusable = false // takes touches, not a stop for the keyboard (nor is the sheet)
         setOnClickListener { close() }
         sheet.onDismiss = { close(animate = false) }

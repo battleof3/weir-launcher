@@ -306,7 +306,7 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
             val u = Placement.onLine(e, scrubber.lineU)
             // Clear of the strip's panel where it has one.
             val least = max(4f, scrubber.panelBeyond(last, left) / dp + PANEL_GAP)
-            var gap = max(8f, least)
+            var gap = if (least > 4f) min(max(8f, least), least + PANEL_GAP) else 8f // 1 to 5 dp from a panel, 4 to 8 from the item alone
             while (gap >= least) {
                 val at = rect.bottom + gap * dp + e.top
                 if (at + e.bottom <= limit && free(u, at, e) && reach(at, e)) { pencilShare = frame / kind.fullDp; spot.set(u, at); return true }
@@ -315,7 +315,10 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
             frame -= 2f
         }
         val e = extent(kind.restDp / kind.fullDp, 0f)
-        val u = rect.right + REST_GAP * dp + e.edge
+        // Answer 018: 6 to 12 dp from the item and at least 1 dp clear of the panel's side; where both can't be had, the place doesn't fit.
+        val aside = max(REST_GAP * dp, scrubber.panelSide() + 1.5f * dp - rect.right)
+        if (aside > 12 * dp) return false
+        val u = rect.right + aside + e.edge
         if (u + e.center > host.stripColumn(left)) return false
         val at = min(limit - e.bottom, max(scrubber.centerY(last, left), touch + REACH_HIGH * dp - e.bottom))
         if (!free(u, at, e) || !reach(at, e)) return false

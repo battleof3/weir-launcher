@@ -147,6 +147,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
     init {
         visibility = View.GONE
         isClickable = true; defaultFocusHighlightEnabled = false
+        dev.cleanroom.launcher.ui.TouchShield.on(this)
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val bar = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL

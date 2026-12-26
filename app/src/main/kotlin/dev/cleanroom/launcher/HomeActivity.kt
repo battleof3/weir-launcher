@@ -253,6 +253,27 @@ class HomeActivity : ComponentActivity(), SearchHost {
     }
 
     /**
+     * The new content fades in from the frame after the one that lays it out: that one takes long, and the fade's clock would already be
+     * running, so that now and then nothing of the fade was seen (QA r28 p4a).
+     */
+    private fun fadeInTop() {
+        topArea.animate().cancel()
+        if (!Motion.enabled(this)) { topArea.alpha = 1f; topArea.translationY = 0f; return }
+        val from = -dpi(16f).toFloat()
+        topArea.alpha = 0f; topArea.translationY = from
+        val turn = ++topFade
+        root.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                root.viewTreeObserver.removeOnPreDrawListener(this)
+                if (turn == topFade) Motion.slideFadeIn(topArea, from)
+                return true
+            }
+        })
+        root.invalidate()
+    }
+    private var topFade = 0
+
+    /**
      * Task 004 B4/D2, round 12: swaps the top area's content while Home is showing. The old look leaves as a picture, the new
      * content fades in, and the favorites slide to their new position (layoutFavs). Nothing blocks input: these are plain
      * view animations, and with animations off everything is instant.
@@ -260,8 +281,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun applyTopContent(s: Settings) {
         if (topArea.changes(s) && ghostTop()) topChangeHandled = true
         val changed = topArea.setContent(s)
-        if (changed && topArea.childCount > 0) Motion.slideFadeIn(topArea, -dpi(16f).toFloat())
-        else if (changed) topArea.alpha = 1f
+        if (changed && topArea.childCount > 0) fadeInTop() else if (changed) topArea.alpha = 1f
         layoutFavs(animate = true)
         topChangeHandled = false
     }
@@ -757,6 +777,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             setBackgroundColor(ThemeManager.current.colors.scrimList)
             isClickable = true; defaultFocusHighlightEnabled = false
             isFocusable = false // takes touches, not a stop for the keyboard
+            dev.cleanroom.launcher.ui.TouchShield.on(this)
             visibility = View.INVISIBLE // laid out from the start so the first jump is exact
             addView(listRv, FrameLayout.LayoutParams(-1, -1))
             listSkeleton = dev.cleanroom.launcher.ui.ListSkeleton(context).apply {
@@ -1505,7 +1526,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
                 lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && Motion.enabled(this)
             if (can) {
                 if (topChangeHandled) topChangeHandled = false
-                else if (t0 != topTarget && t0 > 0 && ghostTop() && topTarget > 0) Motion.slideFadeIn(topArea, -dpi(16f).toFloat())
+                else if (t0 != topTarget && t0 > 0 && ghostTop() && topTarget > 0) fadeInTop()
                 place(topTarget, padTarget)
                 animTop = topTarget; animPad = padTarget
                 favs.translationY = offFav0; notifHint.translationY = offCard0

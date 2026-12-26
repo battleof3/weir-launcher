@@ -57,6 +57,7 @@ class DotIconChooser(context: Context) : FrameLayout(context) {
         visibility = View.GONE
         setBackgroundColor(ThemeManager.current.colors.scrimSheet)
         isClickable = true; defaultFocusHighlightEnabled = false
+        dev.cleanroom.launcher.ui.TouchShield.on(this, sheet)
         setOnClickListener { onBack() }
         sheet.isClickable = true; sheet.defaultFocusHighlightEnabled = false
         addView(sheet, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))

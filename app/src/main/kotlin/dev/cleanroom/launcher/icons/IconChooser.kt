@@ -100,6 +100,7 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
     init {
         visibility = View.GONE
         isClickable = true; defaultFocusHighlightEnabled = false
+        dev.cleanroom.launcher.ui.TouchShield.on(this)
         isFocusableInTouchMode = true // holds the focus while open, so the search field underneath doesn't bring the keyboard back
         val bar = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL

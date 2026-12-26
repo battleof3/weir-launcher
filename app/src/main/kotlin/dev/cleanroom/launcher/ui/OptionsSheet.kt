@@ -143,6 +143,7 @@ object OptionsSheet {
                 setBackgroundColor(th.colors.scrimSheet)
                 setOnClickListener { dialog.cancel() }
                 root.isClickable = true; root.defaultFocusHighlightEnabled = false
+                TouchShield.on(this, root)
                 addView(root, android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
             }
             dialog.setContentView(frame!!)

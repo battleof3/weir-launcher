@@ -84,6 +84,7 @@ class NotificationPanel(context: Context, private val store: NotificationStore) 
     init {
         visibility = GONE
         isClickable = true; defaultFocusHighlightEnabled = false
+        TouchShield.on(this, card)
         isFocusable = false // takes touches, not a stop for the keyboard (nor is the card)
         setOnClickListener { close() }
 

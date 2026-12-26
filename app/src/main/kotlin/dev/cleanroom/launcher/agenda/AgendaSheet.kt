@@ -98,6 +98,7 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
     init {
         visibility = View.GONE
         isClickable = true; defaultFocusHighlightEnabled = false
+        dev.cleanroom.launcher.ui.TouchShield.on(this, card, scrim)
         isFocusable = false; scrim.isFocusable = false // clickable to take touches, not stops for the keyboard
         androidx.core.view.ViewCompat.setAccessibilityPaneTitle(this, context.getString(R.string.agenda_title))
         addView(scrim, LayoutParams(-1, -1))

@@ -78,6 +78,9 @@ class ScrubberView(context: Context) : View(context) {
         return edge - paint.textSize * LETTER_HALF + dp(2f)
     }
 
+    /** How far from the edge the panel's side toward the screen's center is, with its lines and fringe; 0 without a panel (answer 018). */
+    fun panelSide(): Float = if (platePainter == null || items.isEmpty()) 0f else restOffset + plateHalf + dp(2f)
+
     /**
      * Task 018: adds every letter drawn on the edge [left] and, in use, the separate indicator to [out]; [selectedOut] takes the
      * selected letter's center (u, y). Allocates nothing.
