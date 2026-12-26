@@ -208,4 +208,4 @@ A session of about 35 minutes, memory after a minute at rest in the look of the 
 | Everything on, final build | 62.0 | 124.8 | +101 % |
 | Cat café, right-to-left | 64.3 | 109.8 | +71 % |
 
-APK size: release 2.01 MB unsigned, 2.03 MB signed (0.5.0: 4.37 MB); debug 13.9 MB.
+APK size: release 2.01 MB unsigned, 2.03 MB signed (0.5.0: 4.37 MB); debug 12.8 MB.
