@@ -40,9 +40,15 @@ object DebugKnobs {
     /** Task 006 test aid: `--ez manual true` asks for a manual refresh as the weather card's control does. */
     @Volatile private var onManual: (() -> Unit)? = null
 
+    /** The thread of [init]; a request's address is not taken before it has read the stored one. */
+    @Volatile private var reading: Thread? = null
+
     fun hook(changed: () -> Unit, manual: () -> Unit) { onChanged = changed; onManual = manual }
 
-    fun endpoints(): WeatherEndpoints = if (base.isNotEmpty()) WeatherEndpoints.standIn(base) else WeatherEndpoints.REAL
+    fun endpoints(): WeatherEndpoints {
+        reading?.join()
+        return if (base.isNotEmpty()) WeatherEndpoints.standIn(base) else WeatherEndpoints.REAL
+    }
 
     /** Overrides in ms, or 0 for "use the normal value". */
     fun refreshOverride() = refreshMs
@@ -55,7 +61,7 @@ object DebugKnobs {
 
     /** Reads its small prefs file on a spare thread, so the start-up path never waits for it. */
     fun init(c: Context) {
-        Thread({ initNow(c) }, "debug-knobs").apply { priority = Thread.MIN_PRIORITY }.start()
+        reading = Thread({ initNow(c) }, "debug-knobs").apply { start() }
     }
 
     private fun initNow(c: Context) {
