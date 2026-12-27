@@ -116,3 +116,11 @@ while access is granted and the feature is on. 3. No review, no other forms. 4. 
 5. Closed: QA uses this project's probe. 6. Supplied in the handoff, both in use. 7. Usually equal, not promised: compare as numbers,
 no offer for anything else. 8. Yes, the pack's name follows theme and size; nothing with System icons.
 Answer 010 also renamed the clock layout "Dashboard" to "Glance".
+
+## Round 32, answered by answer 020
+**Accent swatches that look alike (012 B, 014 E1).** In Frosted glass's light variant Gray, Graphite and Black resolve to nearly one gray (`#9f9f9f`,
+   `#a09f9e`, `#a19f9e`), and Clay and Umber to two close browns (`#ca9379`, `#c2967a`), because every accent is moved until it keeps 014 E1's contrast.
+   012 B asks for the adjusted color in the swatch. Telling them apart needs a lower contrast there, a swatch that shows the unadjusted color, or fewer
+   swatches in that theme. Which one?
+
+**Answer:** offer fewer: those that can be told apart. See DECISIONS, "Task 012", B.

@@ -38,7 +38,7 @@ Every field has a KDoc comment in `Theme.kt` saying which surfaces read it. In s
   `sans-serif-medium`, `serif`, `monospace`, a weight, or a bundled font resource), and text sizes in sp at size factor 1
   (`clockSp`, `dateSp`, `weatherSp`, `titleSp`, `rowSp`, `secondarySp`, `captionSp`); surfaces still multiply by the size
   step where they did before (task 004 B6).
-- **Shapes** (`Shapes`): corner radii in dp for sheets, cards, buttons and pills, fields, small marks, media artwork; the
+- **Shapes** (`Shapes`): corner radii in dp for sheets, cards, buttons and pills, fields, small marks, media artwork (at most 8); the
   dot button's shape (circle or rounded square with a corner share).
 - **Effects** (`Effects`): `translucent` (sheets may be see-through; otherwise `sheetSolid`), `blurDp` (blur behind the
   launcher's dialogs on Android 12+ where cross-window blur is on; elsewhere the solid fallback), `elevationDp`.
@@ -58,7 +58,7 @@ Default's value is the look the field replaced (build 6dfef8b); both test-theme 
 | `textHint`, `textBody` | reply field hint; body text of panel cards |
 | `pickerBackground`, `tile`, `tileSelected`, `dotHalo`, `buttonFill` | action picker screen; icon chooser tiles and picker field; halo glow; filled buttons (null = the platform look) |
 | `Typography.light` | the weather number while its value is stale |
-| `Shapes.hintDp`, `mediaDp`, `tipDp`, `pickerFieldDp`, `barDp` | hint card and dot messages; media card; picker tip; picker field; skeleton bars |
+| `Shapes.hintDp`, `tipDp`, `pickerFieldDp`, `barDp` | hint card and dot messages; picker tip; picker field; skeleton bars |
 
 `ThemeKit.LINK_TAG` marks a text view as a link: dialogs restyled by `ThemeKit.style` give it `Palette.link`.
 Surfaces expose `applyTheme(t)`; `HomeActivity` calls them all when the theme flow emits (rows re-read the theme when bound).

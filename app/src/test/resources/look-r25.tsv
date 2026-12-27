@@ -91,7 +91,6 @@ default	shapes.dot	CIRCLE
 default	shapes.dotCornerFraction	0.0
 default	shapes.fieldDp	28.0
 default	shapes.hintDp	16.0
-default	shapes.mediaDp	18.0
 default	shapes.pickerFieldDp	24.0
 default	shapes.sheetDp	20.0
 default	shapes.smallDp	2.0
@@ -231,7 +230,6 @@ daylight	shapes.dot	CIRCLE
 daylight	shapes.dotCornerFraction	0.0
 daylight	shapes.fieldDp	14.0
 daylight	shapes.hintDp	16.0
-daylight	shapes.mediaDp	18.0
 daylight	shapes.pickerFieldDp	14.0
 daylight	shapes.sheetDp	26.0
 daylight	shapes.smallDp	3.0
@@ -371,7 +369,6 @@ night	shapes.dot	CIRCLE
 night	shapes.dotCornerFraction	0.0
 night	shapes.fieldDp	14.0
 night	shapes.hintDp	16.0
-night	shapes.mediaDp	18.0
 night	shapes.pickerFieldDp	14.0
 night	shapes.sheetDp	26.0
 night	shapes.smallDp	3.0
@@ -506,7 +503,6 @@ pure_black	shapes.dot	CIRCLE
 pure_black	shapes.dotCornerFraction	0.0
 pure_black	shapes.fieldDp	12.0
 pure_black	shapes.hintDp	12.0
-pure_black	shapes.mediaDp	14.0
 pure_black	shapes.pickerFieldDp	12.0
 pure_black	shapes.sheetDp	20.0
 pure_black	shapes.smallDp	2.0
@@ -646,7 +642,6 @@ wallpaper_tint	shapes.dot	CIRCLE
 wallpaper_tint	shapes.dotCornerFraction	0.0
 wallpaper_tint	shapes.fieldDp	14.0
 wallpaper_tint	shapes.hintDp	14.0
-wallpaper_tint	shapes.mediaDp	16.0
 wallpaper_tint	shapes.pickerFieldDp	14.0
 wallpaper_tint	shapes.sheetDp	24.0
 wallpaper_tint	shapes.smallDp	3.0
@@ -786,7 +781,6 @@ paper	shapes.dot	CIRCLE
 paper	shapes.dotCornerFraction	0.0
 paper	shapes.fieldDp	9.0
 paper	shapes.hintDp	9.0
-paper	shapes.mediaDp	9.0
 paper	shapes.pickerFieldDp	9.0
 paper	shapes.sheetDp	14.0
 paper	shapes.smallDp	2.0
@@ -931,7 +925,6 @@ glass	shapes.dot	CIRCLE
 glass	shapes.dotCornerFraction	0.0
 glass	shapes.fieldDp	18.0
 glass	shapes.hintDp	18.0
-glass	shapes.mediaDp	20.0
 glass	shapes.pickerFieldDp	18.0
 glass	shapes.sheetDp	28.0
 glass	shapes.smallDp	4.0
@@ -1071,7 +1064,6 @@ wallpaper_tint/red	shapes.dot	CIRCLE
 wallpaper_tint/red	shapes.dotCornerFraction	0.0
 wallpaper_tint/red	shapes.fieldDp	14.0
 wallpaper_tint/red	shapes.hintDp	14.0
-wallpaper_tint/red	shapes.mediaDp	16.0
 wallpaper_tint/red	shapes.pickerFieldDp	14.0
 wallpaper_tint/red	shapes.sheetDp	24.0
 wallpaper_tint/red	shapes.smallDp	3.0
@@ -1211,7 +1203,6 @@ wallpaper_tint/blue	shapes.dot	CIRCLE
 wallpaper_tint/blue	shapes.dotCornerFraction	0.0
 wallpaper_tint/blue	shapes.fieldDp	14.0
 wallpaper_tint/blue	shapes.hintDp	14.0
-wallpaper_tint/blue	shapes.mediaDp	16.0
 wallpaper_tint/blue	shapes.pickerFieldDp	14.0
 wallpaper_tint/blue	shapes.sheetDp	24.0
 wallpaper_tint/blue	shapes.smallDp	3.0
@@ -1351,7 +1342,6 @@ wallpaper_tint/white	shapes.dot	CIRCLE
 wallpaper_tint/white	shapes.dotCornerFraction	0.0
 wallpaper_tint/white	shapes.fieldDp	14.0
 wallpaper_tint/white	shapes.hintDp	14.0
-wallpaper_tint/white	shapes.mediaDp	16.0
 wallpaper_tint/white	shapes.pickerFieldDp	14.0
 wallpaper_tint/white	shapes.sheetDp	24.0
 wallpaper_tint/white	shapes.smallDp	3.0
@@ -1491,7 +1481,6 @@ wallpaper_tint/black	shapes.dot	CIRCLE
 wallpaper_tint/black	shapes.dotCornerFraction	0.0
 wallpaper_tint/black	shapes.fieldDp	14.0
 wallpaper_tint/black	shapes.hintDp	14.0
-wallpaper_tint/black	shapes.mediaDp	16.0
 wallpaper_tint/black	shapes.pickerFieldDp	14.0
 wallpaper_tint/black	shapes.sheetDp	24.0
 wallpaper_tint/black	shapes.smallDp	3.0

@@ -209,7 +209,6 @@ data class Shapes(
     /** Home hint card and the dot button's messages. */
     val hintDp: Float,
     /** The media card (at its normal height; it scales with the card). */
-    val mediaDp: Float,
     /** Tip box in the action picker. */
     val tipDp: Float,
     /** The action picker's search field. */

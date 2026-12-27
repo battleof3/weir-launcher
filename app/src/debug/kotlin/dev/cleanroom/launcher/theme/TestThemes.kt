@@ -165,7 +165,7 @@ object TestThemes {
                 titleSp = 30f, rowSp = 18f, secondarySp = 15f, captionSp = 14f,
             ),
             Shapes(sheetDp = 36f, cardDp = 6f, buttonDp = 6f, fieldDp = 6f, smallDp = 0f, artDp = 20f,
-                hintDp = 4f, mediaDp = 4f, tipDp = 0f, pickerFieldDp = 4f, barDp = 0f,
+                hintDp = 4f, tipDp = 0f, pickerFieldDp = 4f, barDp = 0f,
                 dot = DotShapeKind.ROUNDED_SQUARE, dotCornerFraction = 0.22f),
             Effects(translucent = true, blurDp = 24f, elevationDp = 14f),
         )

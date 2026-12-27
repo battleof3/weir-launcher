@@ -82,7 +82,7 @@ object FiveLooks {
         light = body, clockSp = 76f, dateSp = 19f, weatherSp = 30f, titleSp = 28f, rowSp = 17f, secondarySp = 14f, captionSp = 13f)
 
     private fun shapes(sheet: Float, card: Float, small: Float) = Shapes(sheetDp = sheet, cardDp = card, buttonDp = small, fieldDp = small, smallDp = 2f, artDp = small,
-        hintDp = card, mediaDp = card, tipDp = small, pickerFieldDp = small, barDp = 3f, dot = DotShapeKind.CIRCLE)
+        hintDp = card, tipDp = small, pickerFieldDp = small, barDp = 3f, dot = DotShapeKind.CIRCLE)
 
     // ------------------------------------------------------------------ B1 Glass
 

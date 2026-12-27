@@ -83,7 +83,7 @@ object Themes {
 
     private val defaultShapes = Shapes(
         sheetDp = 20f, cardDp = 20f, buttonDp = 20f, fieldDp = 28f, smallDp = 2f, artDp = 8f,
-        hintDp = 16f, mediaDp = 18f, tipDp = 12f, pickerFieldDp = 24f, barDp = 6f,
+        hintDp = 16f, tipDp = 12f, pickerFieldDp = 24f, barDp = 6f,
         dot = DotShapeKind.CIRCLE,
     )
 
