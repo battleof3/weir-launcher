@@ -1,0 +1,89 @@
+package dev.cleanroom.launcher.media
+
+import dev.cleanroom.launcher.ui.UiScale
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/** Task 019 A2 to A4: the places in the media controls. */
+class MediaPlanTest {
+    private val density = 2.5f
+    private fun px(dp: Float) = (dp * density).roundToInt()
+
+    /** Home's rows on a screen [screen] dp wide: 40 dp stay free for the strip on the right, and [left] dp for a dot button on the left. */
+    private fun plan(step: Int, screen: Int = 432, left: Int = 0): MediaPlan {
+        val f = UiScale.STEPS[step]
+        val k = f / UiScale.forStep(UiScale.DEFAULT_STEP)
+        return MediaPlan.of(px((screen - 40 - left).toFloat()), px(16f + 18f * f), 0, 0, f, screen, density, px(17f * k * 1.15f), px(15.5f * k * 1.15f))
+    }
+
+    private fun all(check: (MediaPlan, Float, Int, String) -> Unit) {
+        for (step in UiScale.STEPS.indices) for (screen in listOf(360, 432)) for (left in listOf(0, 48))
+            check(plan(step, screen, left), UiScale.STEPS[step], screen, "step $step, $screen dp, $left dp on the left")
+    }
+
+    @Test fun theTouchTargetsNeverShrink() = all { p, _, _, at ->
+        assertEquals(at, px(56f), p.playTarget)
+        assertEquals(at, px(48f), p.sideTarget)
+        assertTrue(at, p.gap in 0..px(16f))
+    }
+
+    @Test fun theSymbolsFollowTheSizeStep() = all { p, f, _, at ->
+        assertEquals(at, 36f * f / 1.15f * density, p.playSymbol, 0.01f)
+        assertEquals(at, 28f * f / 1.15f * density, p.sideSymbol, 0.01f)
+    }
+
+    @Test fun nothingReachesBeyondTheRow() = all { p, _, screen, at ->
+        assertTrue(at, p.start >= 0)
+        assertTrue(at, p.start + p.width <= px(screen - 40f))
+        assertTrue(at, p.boxW + p.textGap + p.rowW <= p.width)
+    }
+
+    @Test fun theDefaultHasTheWholeBoxAndTheIconsEdge() {
+        val p = plan(UiScale.DEFAULT_STEP)
+        assertEquals(px(96f), p.boxW)
+        assertEquals(px(72f), p.boxH)
+        assertEquals(px(16f + 18f * 1.15f), p.start)
+        assertTrue(p.height + px(8f) <= px(124f))
+    }
+
+    @Test fun aSquarePictureIsLargerThanBefore() = all { p, f, screen, at ->
+        val (w, h) = p.picture(1000, 1000)
+        assertEquals(at, w, h)
+        assertTrue("$at: $w", w > px(MediaPlan.oldPicture(f, screen)) || p.start == 0)
+    }
+
+    @Test fun picturesKeepTheirShapeUpToTwoToOne() = all { p, _, _, at ->
+        for ((w, h) in listOf(1000 to 1000, 1600 to 900, 900 to 1600, 1000 to 500, 1200 to 400, 400 to 1200)) {
+            val (pw, ph) = p.picture(w, h)
+            assertTrue(at, pw <= p.boxW && ph <= p.boxH && (pw == p.boxW || ph == p.boxH))
+            val shape = (w.toFloat() / h).coerceIn(0.5f, 2f)
+            assertTrue("$at $w x $h: $pw x $ph", abs(pw - ph * shape) <= shape.coerceAtLeast(1f))
+        }
+    }
+
+    @Test fun theGapsShrinkBeforeThePictureAndThePictureBeforeTheStartMoves() {
+        fun of(row: Float) = MediaPlan.of(px(row), px(40f), 0, 0, 1.15f, 432, density, px(17f), px(16f))
+        val seen = (420 downTo 240 step 4).map { of(it.toFloat()) }
+        for (p in seen) {
+            if (p.boxW < px(96f)) assertTrue(p.gap <= 1)
+            if (p.start < px(40f)) assertTrue(p.boxW < px(96f))
+        }
+        assertTrue(seen.any { it.start < px(40f) })
+    }
+
+    @Test fun aLongTitleGetsItsSecondLineOnlyWhereTheHeightAllowsIt() {
+        fun h(line: Int) = MediaPlan.of(px(392f), px(37f), 0, 0, 1.15f, 432, density, px(line.toFloat()), px(16f))
+        assertEquals(px(17f) * 2 + px(16f), h(17).textH)
+        assertEquals(px(30f) + px(16f), h(30).textH) // the largest system font: one line of each, and the controls grow
+    }
+
+    @Test fun croppingTakesTheMiddle() {
+        assertArrayEquals(intArrayOf(300, 0, 600, 300), MediaArt.crop(1200, 300, 200, 100))
+        assertArrayEquals(intArrayOf(0, 300, 300, 600), MediaArt.crop(300, 1200, 100, 200))
+        assertArrayEquals(intArrayOf(0, 0, 500, 500), MediaArt.crop(500, 500, 180, 180))
+    }
+}

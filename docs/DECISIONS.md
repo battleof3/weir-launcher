@@ -324,7 +324,6 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Set top-area height with the media card:** the favorites' scroll end stays above the dot button's band (QA r15 part 2: the last row reached the screen's bottom edge at 400 dp).
 - **Media card on the lock screen:** at screen off the card is hidden at once and its texts, artwork and descriptions are dropped, so no stale title stays in the view tree; sessions are neither registered nor read while the keyguard is locked, and are registered right after unlock (USER_PRESENT, or a 250 ms retry when the unlock finished before Home restarted); a later Home start registers after 30 ms instead of 450 ms. Card shown about 1.5 s after the PIN in the worker's run (QA saw 2.4 s).
 - **Manual weather refresh with the primary unreachable:** a manual request gives up after 6 s (2 s connect, 4 s read; automatic ones keep 10 s); the message came 4.6 s after the tap (was 10 s). The pulse stays the only sign while it runs.
-- **Media card title at large steps:** superseded in round 21 (see Task 006 B, Look). Earlier: a worker's artwork cap gained only a few letters and changed Default's look at the default step, so it was reverted. The 48 dp controls stay.
 - **Force-RTL, step 0, weather close to the time:** not reproduced with the answer 009 layout (about 55 px gap at steps 0 and 1). Weather beside the date at step 0: superseded by answer 009 (the weather sits level with the time).
 - **Kept by design:** "Refresh" closes the card so the sign and the animation are seen on Home; the notifications toggle stays off after access is revoked and granted again (spec 06 §1 item 6: the toggle shows off and turning it on again runs the grant flow), while the media controls return by themselves (they follow access, not the toggle); a swipe from inside the strip's second touch area (x < about 70 px) on a row does nothing; a favorite whose app is disabled is hidden silently (spec 03: a temporarily unavailable app disappears from favorites and its slot is remembered); the contacts permission dialog on the first search is task 003 C07.4's ask on first use; swipes sent before the first frame under heavy load are lost (no frame to touch yet).
 
@@ -363,7 +362,6 @@ Kept as they are:
 Changed:
 - **Side space of Big, Analog and Glance** stops growing at the standard size step, so their small texts grow with every step. Big's small line may shrink to stay on one line, but not below its size at the standard step.
 - **Glance's alarm tile** stays on one line and its text gets smaller where it has to, down to 9 sp (QA r28 p4b).
-- **Media title:** when two lines would cut it, it is drawn smaller, down to the smallest step's size, if that shows all of it. Longer titles are cut at full size.
 - **Unusable switches** are a little brighter than in round 23, still fainter than a switch that is off.
 - **Focus mark:** screens, panels and lists do not take the platform's focus veil, only controls do. The mark is a 2 dp line in the text color with a 1 dp line in the background color inside it (`FocusRing`), in every theme, along the surface's own shape; the ripple's faint fill is left out.
 - **Fading the dot button** fades each thing it draws, not a layer of its size, which cut off the tips of Glass's diamond.
@@ -388,7 +386,6 @@ Changed:
 - **Weather symbol and number change in one frame at a manual refresh (O5):** kept. The specified motion (08 §5.4) is the symbol's animation, which follows the change; fading the value as well would add a second motion.
 - **Date left out and small time at 20 to 40 dp (O6, V1):** kept. The user chose that height; the time stays readable the longest (08 §2 "Below the full height").
 - **Clock padding grows with the size step (O13):** kept, as in round 21 (10 §1).
-- **Nine favorites scroll with the media card at steps 3 and 4 (V2):** kept. The card counts as content (09 §2), and rows never shrink.
 - **Strip stays on the right in right-to-left layout:** kept. Its side is a setting that names a screen edge.
 - **Contacts and web rows move down when the store row arrives:** kept. The order of groups is fixed (07 §1.3).
 - **Gray background on the first favorite:** kept. It is the keyboard focus mark, shown after a key press only; without it keyboard users can't see where they are.
@@ -409,13 +406,13 @@ Changed:
 - **Source:** `MediaSessionManager` sessions through the launcher's notification-listener component (spec 06 §1 item 1; the notifications toggle need not be on). Registered only between Home's onStart and onStop, 450 ms after onStart (never on the start-up path), and only with the setting on and access granted; with either missing nothing runs.
 - **Which session:** the playing one (also buffering, connecting, skipping) with the latest "went to playing" time, per session token in memory; a session first seen while playing ranks by the platform's order. Otherwise the most recently paused one within the grace.
 - **Times:** after a pause the element stays 10 minutes with play shown (debug knob `--el media_grace_ms N`); a stopped, errored or gone session removes it at once.
-- **Place:** directly above the first favorite row, never above the favorites' upper limit (below the top area, the heads-up room or the hint card). While shown it counts as content: on automatic height the favorites' bottom edge stays and they may scroll; with a set height they move down by its height (answer 007 §1 as amended by 006 B2). Side margins: exactly the favorite rows' (QA r15 part 2: the card ended 20 px short of the rows); inside the card the strip's own touch area on its physical side is padding, so the controls stay clear of it. In right-to-left the card mirrors with the rows (it is not centered on the screen; neither are the rows). Not shown in the app list or search.
-- **Look:** at steps 0 to 2, one row 70 dp x the size step's factor (about 1.6 favorite rows): artwork square at the start (none: no image slot), title (bold) and artist (one line, hidden when absent), then previous / play-pause / next as 48 dp targets. A title too long for one line takes two lines where two lines and the artist fit the card's height. At steps 3 and 4 (factor 1.30 and up) the card has two rows: artwork (40 dp x factor) and texts across the full width, the controls below at the end side; about 1.9 favorite rows tall there (09 §1: at most about two). QA r19 part 3: at the largest step one row left the title about 200 px ("Size St..."); the full description still carries title and artist. Symbols keep at most 12 dp padding inside the 48 dp target. Dark rounded 0xF2262B32 (theme card color), the launcher's own symbols; previous and next only when the session supports them. Right-to-left mirrors artwork and text; the transport group keeps previous, play, next from left to right (media convention).
-- **Actions:** controls call the session's transport controls; elsewhere on the card opens the session's activity (background start allowed on API 34+), else the app's launch intent.
+- **Place:** directly above the first favorite row, never above the favorites' upper limit (below the top area, the heads-up room or the hint card). While shown it counts as content: on automatic height the favorites' bottom edge stays and they may scroll; with a set height they move down by its height (answer 007 §1 as amended by 006 B2). The picture starts where the favorites' icons or plates start and the buttons end before the strip's touch area. In right-to-left the places mirror with the rows. Not shown in the app list or search.
+- **Look and measures:** see "Task 019".
+- **Actions:** controls call the session's transport controls; a tap elsewhere on the controls, the gaps included, opens the session's activity (background start allowed on API 34+), else the app's launch intent.
 - **Motion:** fades with `Motion.FAST`/`EXIT`, track change cross-fades the content; instant with animations off. While it fades out the slot keeps the card's height (`mediaSlotH`) and follows the rows as they slide up (004 T27 FAIL in QA r19 part 2: the slot shrank to 1 px at once, so the fade was clipped and the card vanished in one frame).
 - **Privacy:** what plays is kept in memory only, never logged or written, hidden while the keyguard is locked or the screen is off; artwork only from the session's bitmap (no network).
 - **Setting:** "Media controls on Home" (default on) in Home › Media (task 007); without notification access its summary says access is needed and a tap offers the grant flow (its own explanation, which does not switch notification previews on).
-- **Test helper:** `notifier` `MediaService`, shell-controlled sessions "A" and "B" (play, pause, stop, track with title/artist/art or none, previous/next support), every received control logged under `NotifierMedia`.
+- **Test helper:** `notifier` `MediaService`, shell-controlled sessions "A" and "B" (play, pause, stop, track with title/artist, a long title, artwork of five shapes, from a file or none, previous/next support, tracks that change by themselves), every received control logged under `NotifierMedia`.
 
 ## Task 008: themes and clock layouts
 
@@ -673,6 +670,20 @@ Changed:
 - **No idle acts** while the strip, and with it the companion, is hidden on Home.
 - **The Pencil's scribble** is a smooth curve through the tip's places, in pieces of about 4 dp whose waver and weight depend on the distance drawn, not on the frame rate (T11). It is drawn in 15 groups with flat ends; one call for each piece cost 8 ms a frame.
 
+## Task 019: larger media controls without a background
+Numbers are dp at the default size step (1.15) and scale with the step, except the touch targets.
+- **No background:** no card, blur, border or panel, in no theme. At rest nothing is drawn around a button either. Pressed or focused, the theme's mark lies over the whole area, 6 beyond
+  the picture and the buttons.
+- **Colors:** title and symbols in the theme's text color over the wallpaper, the artist in its preview color. In themes with row panels the artist takes the color preview lines have without panels.
+- **Shadow (T2):** title and symbols as a favorite's label: a halo of 10 and the label's shadow twice. The artist's letters are fainter, so in dark variants over the wallpaper it lies on a halo of 10 and
+  ten passes of 5 in the label's shadow color; fewer passes stayed under 4.5:1 over the busy wallpaper in nine themes. In Paper the page's plain color lies 2 around the artist's letters, because the ink dots took it under 7:1.
+- **Texts over the wallpaper draw themselves** (`HomeTextView`): a text view cuts its shadow at its own edges.
+- **Measures (A2, A3, A4):** picture box 96 x 72; 12 to the text; symbols 36 and 28 (the longer side of the shape); targets 56 and 48; gaps up to 16; height 116 and 8 to the first favorite, 124 in all. The part
+  of the height the targets take doesn't scale. Title 14 sp, artist 13 sp. A second title line shows where it fits the height as measured, so letters of a script with higher lines may leave one.
+- **Short width (A2):** the gaps shrink, then the box, then the controls start before the icons. "Not narrower than before this task" is a square picture 4 larger than the one of 0.6.2 at that step.
+- **Artwork** is scaled by halves to the shown size on a thread of its own (`MediaArt`); only that size is kept. Until it is ready the text stands without it, for some milliseconds.
+- **Track changes** cross-fade from a picture of the old texts and artwork, kept for the fade only.
+
 ## QA round 28 and 29 (round 32)
 - **Windows are held weakly by a list that is made for it (011 T8):** `WeakSet` keeps the open dialogs and the icon users. The crash was Kotlin's `toList()` on a weak set: with one element it looks at the size and then takes the first element, and the collector can remove it in between. `snapshot()` asks before every step.
 - **Weather off asks nobody (011 T17):** with weather off the place can't be searched for; its row is disabled and says why. What was typed before the switch went off is not sent.
@@ -680,14 +691,14 @@ Changed:
 - **Home's first frame has the top area's height of last time:** the height is stored with what it was measured for, and stored weather is read before the settings ask for it. Agenda lines come a moment later, in space already held.
 - **The top area fades in only after the frame that laid it out,** so the fade is seen and not skipped.
 - **Rows and media card move with one animation** when a favorite is added or removed: with rows only added below, the list slides; else the rows do.
-- **Favorites that don't fit** fade out over 48 dp at the end instead of being cut. Only the two bands are drawn apart, and the fade is 32 plain steps: a picture of the whole list, or a gradient taken out of the bands, ended the emulator's graphics within a minute with everything on. Skeuomorphic still ends at its leather panel's stitching.
-- **The media card** puts its controls in a second row on screens narrower than 400 dp, where the title had no room. A paused player's ten minutes count from the pause, also over a restart: from the player's last position update where it gives one.
+- **Favorites that don't fit** fade out over 48 dp at the end instead of being cut. Only the two bands are drawn apart, and the fade is plain steps of two whole pixels, eased at both ends (32 wider ones showed as stripes, and edges between two pixels as lines, QA r30): a picture of the whole list, or a gradient taken out of the bands, ended the emulator's graphics within a minute with everything on. Skeuomorphic still ends at its leather panel's stitching.
+- **A paused player's ten minutes** count from the pause, also over a restart: from the player's last position update where it gives one.
 - **The dot button's menu and the icon chooser** are solid in every theme but the see-through ones, for legible texts.
 - **Animations of rows ask `Motion.enabled`** and end at the resting size, so no row can stay enlarged with system animations off (004 T29).
 - **Touch areas without a name:** `TouchShield` views only swallow touches and are hidden from screen readers; with touch exploration Home has a button "Open app list" (`ListOpener`), because a swipe on the strip is not theirs then.
 - **What Home notes about its layers** for screen readers and the keyboard is held weakly. Every trail a companion had drawn stayed in memory through those notes, about 0.2 MB in three minutes of use (QA r28 p1).
 - **Android's debug knobs and `IconDebug`** are read on a thread (three strict-mode lines at a debug start before).
-- **Kept:** the settings' app picker without letter headings (no text asks for them); Glass's pane outline crossing the date (QA r29 visual 2: the pane belongs to the wallpaper, 016 B1, and the veil behind the area is T24's remedy); the weather card without a temperature (it stands on Home beside it); accent swatches that resolve to nearly the same color in Frosted glass and Clay (in QUESTIONS).
+- **Kept:** the settings' app picker without letter headings (no text asks for them); Glass's pane outline crossing the date (QA r29 visual 2: the pane belongs to the wallpaper, 016 B1, and the veil behind the area is T24's remedy); the weather card without a temperature (it stands on Home beside it).
 
 ## QA round 27
 - **The clock's width (V3):** clock, date, weather and agenda use the whole width between the insets on whichever edges the strip and the dot button are, because both are below the top area. Before, the strip on one edge and the button on the other took 40 dp from both sides.
