@@ -331,12 +331,28 @@ receives (play, pause, next, previous, stop) under the tag `NotifierMedia`:
 
 ```
 adb shell am start-foreground-service -n dev.cleanroom.notifier/.MediaService --es cmd play [--es s A|B] \
-    [--es title T --es artist A --es art red|blue|green|none --ez prevnext true|false]
+    [--es title T --es artist A --es art ART --ez prevnext true|false --ez longtitle true --ez cycle true]
 adb shell am start-foreground-service -n dev.cleanroom.notifier/.MediaService --es cmd pause|stop|status [--es s B]
-adb shell am start-foreground-service -n dev.cleanroom.notifier/.MediaService --es cmd track --es title T [--ez noartist true] [--es art none]
+adb shell am start-foreground-service -n dev.cleanroom.notifier/.MediaService --es cmd track --es title T [--ez noartist true] [--es art ART]
+adb shell am start-foreground-service -n dev.cleanroom.notifier/.MediaService --es cmd next [--es s B]
 adb shell am start-foreground-service -n dev.cleanroom.notifier/.MediaService --es cmd prevnext --ez on false
 adb logcat -s NotifierMedia
 ```
+
+`ART` is `red`, `blue`, `green` (plain covers), `none`, one of `square`, `16x9`, `9x16`, `3x1`, `1x3` (task 019 C:
+1000x1000, 960x540, 540x960, 900x300, 300x900; edges red on top, green right, blue bottom, yellow left, so scaling and
+cropping show; the platform may scale a large one down, keeping its proportions) or `file:<name>`, a picture from the
+helper's own `files` directory (none, with a log line, if it can't be read). To put a cover there:
+
+```
+adb shell run-as dev.cleanroom.notifier mkdir -p files
+adb exec-in "run-as dev.cleanroom.notifier sh -c 'cat > files/cover.png'" < cover.png
+```
+
+`--ez longtitle true` gives a title of about 90 characters. With `--ez cycle true` (on `play` or `track`; `false` ends it)
+next and previous, and `--es cmd next`, change the picture (`red`, `square`, `16x9`, `9x16`, `3x1`, `1x3`, none) and the
+artist (two names, then none) along with the title, for long sessions. Made-up covers and wallpapers to push:
+`python3 tools/media_pictures.py <directory>`.
 
 Two sessions at once: start "A", then `--es s B`. The launcher reads sessions only with notification access
 (`adb shell cmd notification allow_listener dev.cleanroom.launcher/dev.cleanroom.launcher.notif.LauncherNotificationListener`).

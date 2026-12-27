@@ -9,9 +9,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
@@ -20,6 +22,7 @@ import android.os.Bundle
 import android.os.IBinder
 import android.os.SystemClock
 import android.util.Log
+import java.io.File
 
 /**
  * Task 006 B4: media sessions the shell can control (two at most, "A" and "B"), for the launcher's media controls on Home.
@@ -29,10 +32,20 @@ import android.util.Log
  *     play     start (or resume) playback; with optional track extras below
  *     pause    pause playback (session stays)
  *     stop     stop playback and release the session (the service ends with the last one)
- *     track    change the track: title, artist, art (red|blue|green|none); `--ez noartist true` removes the artist
+ *     track    change the track: title, artist, art; `--ez noartist true` removes the artist
+ *     next     the next track, as the session's "next" control does (not logged as a "control")
  *     prevnext `--ez on true|false`: whether the session supports previous/next
  *     status   log every session's state
- *   Track extras for play/track: --es title T --es artist A --es art red|blue|green|none --ez prevnext true|false
+ *   Track extras for play/track: --es title T --es artist A --es art ART --ez prevnext true|false
+ *     --ez longtitle true   a title of about 90 characters (wins over title)
+ *     --ez cycle true|false next and previous also step through the pictures and artists (see [CYCLE_ART], [CYCLE_ARTISTS]);
+ *                           off unless asked for, and kept for the session until changed
+ *   ART is one of
+ *     red|blue|green|none   a plain 256x256 cover with a ring, or no picture
+ *     square|16x9|9x16|3x1|1x3   1000x1000, 960x540, 540x960, 900x300, 300x900 (task 019 C): edges red (top), green (right),
+ *                           blue (bottom), yellow (left), inside gray with a circle and a diagonal cross. The platform may
+ *                           scale a large picture down before the launcher gets it; the proportions stay.
+ *     file:<name>           files/<name> in this app's own directory; no picture (and a log line) if it can't be read
  *
  * Each session has a MediaStyle notification (the platform requires one for a foreground media service); the launcher must
  * never show it as a preview (spec 06 §3 item 1). Tapping elsewhere on the launcher's element opens [MainActivity] through the
@@ -46,6 +59,8 @@ class MediaService : Service() {
         var state = PlaybackState.STATE_NONE
         var prevNext = true
         var number = 1
+        var cycle = false
+        var step = 0 // place in the cycles; only moves while `cycle` is on
     }
 
     private val sessions = LinkedHashMap<String, Entry>()
@@ -64,8 +79,9 @@ class MediaService : Service() {
             "pause" -> sessions[id]?.let { setState(it, PlaybackState.STATE_PAUSED) }
             "stop" -> sessions[id]?.let { stopEntry(it) }
             "track" -> sessions[id]?.let { applyTrack(it, e); publish(it) }
+            "next" -> sessions[id]?.let { skip(it, 1) }
             "prevnext" -> sessions[id]?.let { it.prevNext = e.getBoolean("on", true); publish(it) }
-            "status" -> sessions.values.forEach { Log.i(TAG, "status session=${it.id} state=${it.state} title=${it.track.title} artist=${it.track.artist} art=${it.track.art} prevnext=${it.prevNext}") }
+            "status" -> sessions.values.forEach { Log.i(TAG, "status session=${it.id} state=${it.state} title=${it.track.title} artist=${it.track.artist} art=${it.track.art} prevnext=${it.prevNext} cycle=${it.cycle}") }
         }
         if (sessions.isEmpty()) finish()
         return START_NOT_STICKY
@@ -85,10 +101,21 @@ class MediaService : Service() {
             override fun onPlay() { log("play", en); setState(en, PlaybackState.STATE_PLAYING) }
             override fun onPause() { log("pause", en); setState(en, PlaybackState.STATE_PAUSED) }
             override fun onStop() { log("stop", en); stopEntry(en); if (sessions.isEmpty()) finish() }
-            override fun onSkipToNext() { log("next", en); en.number++; en.track.title = "Test track ${en.number}"; publish(en) }
-            override fun onSkipToPrevious() { log("previous", en); if (en.number > 1) en.number--; en.track.title = "Test track ${en.number}"; publish(en) }
+            override fun onSkipToNext() { log("next", en); skip(en, 1) }
+            override fun onSkipToPrevious() { log("previous", en); skip(en, -1) }
             override fun onSeekTo(pos: Long) { log("seek $pos", en) }
         })
+    }
+
+    private fun skip(en: Entry, by: Int) {
+        en.number = (en.number + by).coerceAtLeast(1)
+        en.track.title = "Test track ${en.number}"
+        if (en.cycle) {
+            en.step += by
+            en.track.art = CYCLE_ART[en.step.mod(CYCLE_ART.size)]
+            en.track.artist = CYCLE_ARTISTS[en.step.mod(CYCLE_ARTISTS.size)]
+        }
+        publish(en)
     }
 
     private fun log(what: String, en: Entry) = Log.i(TAG, "control $what session=${en.id}")
@@ -98,6 +125,8 @@ class MediaService : Service() {
         e.getString("artist")?.let { en.track.artist = it.ifEmpty { null } }
         if (e.getBoolean("noartist", false)) en.track.artist = null
         e.getString("art")?.let { en.track.art = if (it == "none") null else it }
+        if (e.getBoolean("longtitle", false)) en.track.title = LONG_TITLE
+        if (e.containsKey("cycle")) en.cycle = e.getBoolean("cycle", false)
         if (e.containsKey("prevnext")) en.prevNext = e.getBoolean("prevnext", true)
     }
 
@@ -122,7 +151,7 @@ class MediaService : Service() {
         en.track.title?.let { md.putString(MediaMetadata.METADATA_KEY_TITLE, it) }
         en.track.artist?.let { md.putString(MediaMetadata.METADATA_KEY_ARTIST, it) }
         md.putLong(MediaMetadata.METADATA_KEY_DURATION, 180_000L)
-        en.track.art?.let { md.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art(it)) }
+        en.track.art?.let { name -> art(name)?.let { md.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, it) } }
         en.session.setMetadata(md.build())
         var actions = PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP
         if (en.prevNext) actions = actions or PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS
@@ -155,7 +184,9 @@ class MediaService : Service() {
     private fun nm() = getSystemService(NotificationManager::class.java)
     private fun notifId(id: String) = if (id == "A") 9001 else 9002
 
-    private fun art(name: String): Bitmap {
+    private fun art(name: String): Bitmap? {
+        if (name.startsWith("file:")) return fileArt(name.removePrefix("file:"))
+        EDGED_SIZES[name]?.let { (w, h) -> return edgedArt(w, h) }
         val c = when (name) { "blue" -> 0xFF2F6FD6.toInt(); "green" -> 0xFF2FA35A.toInt(); else -> 0xFFD6452F.toInt() }
         val bm = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bm)
@@ -166,9 +197,52 @@ class MediaService : Service() {
         return bm
     }
 
+    /** A picture from files/<name>; only a plain file name is taken. */
+    private fun fileArt(name: String): Bitmap? {
+        val bm = if (name == File(name).name) BitmapFactory.decodeFile(File(filesDir, name).path) else null
+        if (bm == null) Log.w(TAG, "can't read picture files/$name; no picture")
+        return bm
+    }
+
+    /** A colored band along each edge (mitred at the corners), so that cropping shows; a circle and a cross, so that distortion does. */
+    private fun edgedArt(width: Int, height: Int): Bitmap {
+        val bm = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(bm)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val short = minOf(w, h)
+        val b = short * 0.06f
+        cv.drawColor(0xFF808080.toInt())
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        fun band(color: Int, vararg xy: Float) {
+            val path = Path()
+            path.moveTo(xy[0], xy[1])
+            for (i in 2 until xy.size step 2) path.lineTo(xy[i], xy[i + 1])
+            path.close()
+            p.color = color
+            cv.drawPath(path, p)
+        }
+        band(0xFFE02020.toInt(), 0f, 0f, w, 0f, w - b, b, b, b)
+        band(0xFF20B040.toInt(), w, 0f, w, h, w - b, h - b, w - b, b)
+        band(0xFF2050E0.toInt(), w, h, 0f, h, b, h - b, w - b, h - b)
+        band(0xFFF0D020.toInt(), 0f, h, 0f, 0f, b, b, b, h - b)
+        p.color = Color.WHITE
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = short * 0.012f
+        cv.drawLine(b, b, w - b, h - b, p)
+        cv.drawLine(w - b, b, b, h - b, p)
+        cv.drawCircle(w / 2, h / 2, short * 0.35f, p)
+        return bm
+    }
+
     companion object {
         const val TAG = "NotifierMedia"
         const val CHANNEL = "media_test"
+        private val EDGED_SIZES = mapOf("square" to (1000 to 1000), "16x9" to (960 to 540), "9x16" to (540 to 960),
+            "3x1" to (900 to 300), "1x3" to (300 to 900))
+        private val CYCLE_ART = listOf("red", "square", "16x9", "9x16", "3x1", "1x3", null)
+        private val CYCLE_ARTISTS = listOf("Notifier band", "The Paper Lanterns", null)
+        private const val LONG_TITLE = "A long walk home through the quiet streets while the evening lights come on one after another"
         fun start(c: Context, extras: Bundle) {
             val i = Intent(c, MediaService::class.java).putExtras(extras)
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
