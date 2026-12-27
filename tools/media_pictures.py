@@ -259,7 +259,7 @@ def blade(layer, base, height, lean, width, color, rng):
 
 
 def conifer(layer, x, base, height, color, lit, rng, side=1):
-    """A fir: tiers of drooping, ragged branches, the side towards the light a little brighter."""
+    """A fir: tiers of drooping, ragged branches, the side toward the light a little brighter."""
     half = height * rng.uniform(0.16, 0.24)
     layer.line([(x, base), (x, base - height * 0.92)], color * 0.7, max(1, height * 0.018))
     tiers = int(max(7, min(34, height / 9)))
@@ -358,7 +358,7 @@ def lake(rng):
         xs += rng.uniform(3, 9)
     img = shore.onto(img)
 
-    # the water mirrors all of it, broken by ripples that grow towards the viewer
+    # the water mirrors all of it, broken by ripples that grow toward the viewer
     lower = H - horizon
     yy, xx = np.mgrid[0:lower, 0:W]
     depth = (yy + 6.0) / lower
@@ -1150,10 +1150,10 @@ def forest(rng):
     ridges = noise.ridged(x / 15.0 + wander, y / 120.0, 5)
     plates = noise.fbm(x / 9.0 + wander, y / 22.0, 4)
     color = color * (0.35 + 1.25 * ridges + 0.7 * (plates - 0.5))[..., None]
-    # round: dark at the edges, the side towards the middle of the picture catching the sun
+    # round: dark at the edges, the side toward the middle of the picture catching the sun
     solid = blur(alpha, 24, 2)
-    towards = np.where(x < W / 2, 1.0, -1.0)
-    side_light = np.clip((np.roll(solid, 34, axis=1) - np.roll(solid, -34, axis=1)) * towards, 0, 1)
+    toward = np.where(x < W / 2, 1.0, -1.0)
+    side_light = np.clip((np.roll(solid, 34, axis=1) - np.roll(solid, -34, axis=1)) * toward, 0, 1)
     color = color * (0.45 + 0.75 * smooth(0.45, 1.0, solid))[..., None]
     color = color + rgb(0xd08a38) * (side_light * (0.2 + 0.8 * ridges) * 0.55)[..., None]
     moss = smooth(0.52, 0.68, noise.fbm(x / 55.0, y / 130.0, 5)) * smooth(700, 1500, y)
