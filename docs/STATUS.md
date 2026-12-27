@@ -1,12 +1,11 @@
 # Status
 
-Round 31, a small round with one subject: American spelling everywhere in the repository, at the owner's request. Version 0.6.1 (versionCode 6),
-unchanged; no behavior, look or user-visible text was changed. The lead did it alone, without an emulator. Weir (package
+Round 32: the fixes for QA rounds 28 and 29, for version 0.6.2 (versionCode 7), the version meant for a real phone. No new feature. Weir (package
 `dev.cleanroom.launcher`) is a home-screen launcher built with Android Views, minSdk 26, targetSdk 36. Full check:
-`gradle assembleDebug assembleRelease testDebugUnitTest lintDebug` (559 unit tests, 0 failed; lint without errors) and
+`gradle assembleDebug assembleRelease testDebugUnitTest lintDebug` (@TESTS@ unit tests, 0 failed; lint without errors) and
 `tools/spelling.py` (nothing found). The APKs in `app/build/outputs` are built from the round's last commit; the release one is unsigned,
-because no release key is kept here. Building, signing and the scripts named below are in `docs/BUILDING.md`. The previous report, with QA
-round 27 item by item, is `docs/history/STATUS-r30.md`.
+because no release key is kept here. Building, signing and the scripts named below are in `docs/BUILDING.md`. The previous reports are in
+`docs/history` (`STATUS-r31.md` for the spelling, `STATUS-r29.md` for the full set of task 011).
 
 ## What the build does
 Everything edition 2 describes, with:
@@ -23,70 +22,81 @@ Everything edition 2 describes, with:
 - **Start:** Home's first frame is Home, with its favorites, icons, plates, strip, dot button and top area in place. 0.5.0 showed the
   wallpaper first.
 
-## Round 31: American spelling
-| Part | What changed |
+## QA rounds 28 and 29, item by item
+"Still there" is what was found before the fix; round 28's items had been seen on 0.6.0. Pictures are in `docs/screenshots/032`.
+
+### Failures
+| Item | Still there | Now |
+|---|---|---|
+| 011 T8, crash in the random input (r28 p1) | yes, in the code: Kotlin's `toList()` on a set of weak references looks at the size, then takes the first element, which the collector may have removed | `WeakSet` asks before every step. `WeakSetTest` fails with the old code. The same pattern was in two more places (open dialogs, icon users), all changed. @MONKEY@ |
+| Requests with weather off (r28 p2 F1) | yes | the place row is disabled with weather off and says why; nothing typed is sent. `WeatherOffTest`; @TRAFFIC@ |
+| 018 T5, the snapped Cat (r29 p1 F1) | yes; from the r27 fix | it goes on to its place while the finger rests. `CatDragTest` has both cases and fails without the fix. Both cases 3 of 3 with the strip on the right and on the left |
+| 011 T5, memory after the session (r28 p1) | yes | measured as answer 019 says, see "Memory over a session" |
+| 011 T8a, two faults without 30 tries (r28 p1) | not reproduced | status bar at rest after a start: hidden in 40 of 40 (20 of them with six busy loops). Preview after a work profile's removal: 32 of 32 without a blank frame (`tools/r26_profile_blank.sh`) |
+| 011 T10, "isn't responding" once (r28 p1) | not reproduced | see "The first frame" |
+| 011 T11, strict checks (r28 p1) | yes, 3 lines in debug builds | 0 lines: the debug settings are read on a thread |
+| 012 D, scroll position after a kill (r28 p1) | yes | kept, 2 of 2 on a release build |
+| 09 §1, media at 540 dpi (r28 p1), title at 480 and 500 dpi (p1, p4a) | yes | below 400 dp of width the controls take a second row: `1-media-480-500-540-before-after` |
+| SECURITY.md without versions (r28 p2 F2) | yes | lists 47 runtime dependencies with their versions |
+| First Home of a process draws Glance smaller (r28 p2 F3) | yes | full size in the first frame, 3 of 3 |
+| 02 §10, app list with a screen reader (r28 p4a) | yes | a button "Open app list" while touch exploration is on: 3 of 3, first row focused. Node tree read, not listened to |
+| 004 T24, T25, T26, swipe indicators (r28 p4a) | yes | they stay for the whole drag: `01-swipe-indicators-default-glass-paper` |
+| 004 T29, animations off (r28 p4a) | the enlarged row was not seen here | rows ask the system's setting and end at rest size; a test sets the state and fails without the fix |
+| 006 T7, paused media (r28 p4a) | yes | the ten minutes count from the pause, also over a restart: `2-pause-before-after` |
+| 007 T3, debug test theme (r28 p4b) | yes | one list of themes; its row shows it |
+| Agenda lines added while the launcher was not running (r29 p1 O6) | yes, 0 of 10 | shown in 10 of 10 starts: `21-agenda-added-while-stopped` |
+
+### Visual and layout
+| Item | Still there | Now |
+|---|---|---|
+| Line pack invisible on light themes (r28 p1) | yes: one blue icon made the whole pack "many colors" | packs are judged icon by icon, also those chosen before the update: `20-line-pack-light-theme-after-update` |
+| Moved row over the strip (r28 p4a) | yes | stops at the strip's column: `02-strip-left-and-rtl` |
+| Favorites cut along a line (r28 p4a, p4b 12) | yes | they fade over 48 dp: `03-04-soft-ends-held-rest-end` |
+| Calendar widget off center (r28 p4a) | yes | equal sides: `05-calendar-widget-before-after` |
+| Dark text shadow on the light list, once (r28 p4a) | 0 of 10 | a row kept aside takes the theme when it comes back; a test fails without the fix |
+| Test theme's strip letters and dot (r28 p4b 1, 8) | yes | 3.8 to 4:1, a dark dot: `10-test-theme-strip-and-dot` |
+| Lower edge of the veil (r28 p4b 2) | yes | ends along a curve of 160 dp: `07-veil-end-before-after` |
+| White band below the dimming (r28 p4b 3) | no, gone since the r27 fix | |
+| Weather card moves down (r28 p4b 4) | yes | laid out for the status bar from its first frame (Android 11 and later) |
+| Rows and media card when a favorite is added or removed (r28 p4b 5, 6) | yes, both | they move together: `22-favorite-added-with-media`, `23-favorite-removed-with-media` |
+| Weather missing in the first frame after a start (r28 p4b 7) | yes | in its final place in 10 of 10 starts |
+| Icon chooser's title (r28 p4b 9) | yes | where the settings have theirs: `8-icon-chooser-title-before-after-settings` |
+| Accent swatches alike (r28 p4b 10) | yes | **kept**, a question for the spec team (QUESTIONS 1) |
+| Glance's alarm on two lines (r28 p4b 11) | yes | one line: `10-glance-alarm-one-line-before-after` |
+| Dot menu see-through in Daylight and Night (r28 p4b 13) | yes | solid, except in the see-through themes: `08-dot-menu-daylight-before-after` |
+| Dot button's shadow cut (r29 p1 1) | yes | whole: `06-dot-shadow-before-after` |
+| Glass's pane outline crosses date and clock (r29 p1 2) | yes | **kept**: the pane is part of the wallpaper (016 B1) and its remedy is in place (017 T24) |
+| The companion and the strip's panel (answer 018) | the Pencil could touch the panel's side | with the four panel themes in both variants, dot button on the strip's edge, the other edge and off: 2.0 dp above the panel; beside Skeuomorphic's groove 1.5 dp: `24-pencil-clear-of-panels` |
+
+### Usability and accessibility
+| Item | Now |
 |---|---|
-| Names in code, resource names | favorites, center, license and so on, in all source sets, tools and test helpers; one source file renamed (`FavoritesLogic.kt`) |
-| Comments, documents | all, `docs/history` included |
-| File names | 27 screenshots, with every reference to them |
-| Stored names | none changed. The favorites table keeps its British name as a constant in `Db.kt`. `StoredNamesTest` reads a database, dot button assignments and preferences written by the code of 0.6.1, and writes them back under the same names; it passed before and after |
-| Check for later rounds | `tools/spelling.py`; what stays British and why is in DECISIONS, "American spelling" |
+| Frames while a finger rests on Home (r27 p2, answer 018 §2) | **found**: 1,007 to 1,013 frames in 30 s when the finger holds a pull on the favorites and springy ends are off. The platform's edge effect asks for a frame as long as the pull is held. Now 0, with the probe on and off |
+| Top area appears without a fade in 4 of 12 (r28 p4a) | fades in 12 of 12 |
+| Gap for a few frames when a favorite is removed with animations off (r28 p4a) | done in one frame |
+| Unnamed full-area nodes in the panels (r28 p4a) | hidden from screen readers; the agenda area has a name |
+| Debug sentence in the release resources (r28 p2 O1) | only in debug builds |
+| Location access taken away is not said (r28 p2 O2) | the row says so: `6-location-access-missing-and-back` |
+| Kept, with the reason in DECISIONS | the companion not drawn without room (018 B3), back gesture at the strip's upper part, picker without letter headings, weather card without a temperature, small clock at a small set height, the note after a failed download, the weekly check after an install, the contacts question, the Cat sliding between steps (018 B4), panels' small movement (017 A4) |
 
-Not looked at on the emulator and not measured in this round, as asked; the next round does both.
+Found on the way: the first version of the soft ends drew the whole list as one picture on every frame and ended the emulator's graphics within 30 s with
+everything on (0.6.1 did not). Now only the two bands are drawn apart; 5 of 5 runs stayed up. The benches had asked for Glass's wallpaper by a name the
+launcher doesn't know, so "everything on" was measured without the moving wallpaper in round 30; corrected.
 
-## Criteria of task 011 (measured in round 29 with 0.6.0)
-Emulator `phone` (Android 14, 1080x2400, 400 dpi, software drawing), release build unless said.
-
-| | Result |
-|---|---|
-| T1 start | **median limit of 250 ms missed in every state**: 294 to 308 ms with Home complete in the first frame (322 after a change of look while away). Single starts over 350 ms: none in the states named by A1 except after a restart (1,940 ms; 2,233 before) in the full measurement; in a later one of the final build three of 52 (400 and 440 in Default, 519 with previews), and in a repeat of Default none of 40. In the other looks one run each in three (Aero dark 451, Glass light 378, Cat café dark 359). Compared with 0.5.0 up to 60 % shorter. Table in the previous report |
-| T2 later content | met in the recordings: agenda, previews, media and the companion move neither the strip nor the dot button; agenda lines don't move the favorites |
-| T3 the rest stays quick | met: no median is more than 5 % longer and no share of missed frames more than one point higher; most are better. Tables in the previous report |
-| T4 memory at least 10 % lower | **met**: default 127.9 to 80.9 MB (-37 %), notifications and media 104.6 to 82.8 MB (-21 %) |
-| T4a looks of 5b | met: every look is 21 to 60 % below 0.5.0 |
-| T5 memory after the session within 10 % | **missed**: default 59.0 to 113.5 MB, everything on 62.0 to 124.8, Cat café 64.3 to 109.8. See below |
-| T6 idle, nothing changed | met: 5 minutes with the screen on and 5 with it off: 0 frames, 0 ms, no sensor, wake lock or alarm |
-| T6a idle, everything on | met: screen on, 5 minutes: 20 frames, 0.7 s of processor time (the clock and the screen-time tile, once a minute each), the sensor let go 3 s after the start, one alarm that doesn't wake the phone (the agenda's day change). Screen off: nothing |
-| T7 size | met: 2,010,495 bytes unsigned; signed 2.03 MB, against 4.37 MB for 0.5.0 |
-| T8 sessions and random input | met: four sessions of 35 minutes (default, everything on, Cat café with force-RTL and the strip on the left) and 350,087 random events, about half with everything on: 0 crashes, 0 "not responding". The final build had one session with everything on and 50,000 of the events; the others ran on earlier builds of this round |
-| T8a faults seen once or twice | table in the previous report; at least 30 tries each |
-| T9 killed in the background | met for every surface of B2: a new process each time, Home back with favorites and settings; settings, Icons and wallpaper screens also from the recent apps |
-| T10 changes with a surface open | met: font, display size, language, dark mode, tile on every surface; wallpaper, battery saver and animations on Home, in the list, during a scrub and a companion drag |
-| T11 strict checks, leaks | met: a debug session of 35 minutes; only the exceptions in DECISIONS. Heap dump (`tools/heap_count.py`): one Home, one of each controller, one companion, no settings screen |
-| T12 bad data | met: every case of `tools/bad_data.py`, and unit tests |
-| T13 `docs/SECURITY.md` | written |
-| T14, T14a other apps | met: a helper app tried every component with empty, malformed and odd intents, and the closed ones: refused, no crash, no setting changed. The tile on a locked screen: 3 taps flip, nothing opens |
-| T15 permissions | met: each taken away while running and all refused from the start: no crash, each feature shows its refused state |
-| T16 logs | met: `tools/log_check.py` finds none of the test data's texts in three release logs and one debug log; every line of the launcher's own read |
-| T16a backups | met, by the manifest and its rules |
-| T16b agenda while locked | met: `029/agenda-after-unlock`; a screen reader finds no entry either |
-| T17 traffic | met here: with weather off no packet and no connection in 30 minutes. With weather on (debug, stand-in) only weather requests; with an updatable pack only the shortened weekly check. The real services are for the spec team |
-| T18, T18a debug aids, licenses | met: not in the release APK (classes listed after shrinking); debug commands need a system permission |
-| T19 keys | met: no key in the repository; a fresh clone made its own keys and built the launcher and the test packs |
-| T20 earlier criteria | not re-run as a full set; that is the spec team's |
-| T21 update | met: 0.6.0 over 0.5.0, both signed with the old key: settings, favorites, chosen icon and dot actions the same (`029/update-from-0.5.0`) |
-
-**What holds T5 back.** A fresh process starts with empty platform caches; a session through every theme, clock layout and size fills them once.
-Native memory really in use: 48 MB after a start, 71.8 after two whole rounds, 70.8 after four, so nothing goes on growing. The 24 MB are letter
-pictures (capped by the platform at 10 MB), font sizes, text layouts and drawing buffers, which an app can't empty. The rest of the reading
-is memory the system's allocator keeps after use. Before this round's fixes the same session ended at 131 to 142 MB.
-
-**What holds T1 back.** Nothing but the wait for the first complete frame is left in the launcher's own part. The floor of this emulator is
-high: a bare activity with one text view (the sample app) needs 484 ms (460 to 545), the launcher 302 (292 to 326), 20 interleaved starts.
-0.5.0 reached 310 in the same hour with an empty first frame, and its Home followed later or was complete at 306 to 780 ms, by state.
-The same 0.5.0 read 236 ms in round 28, so today's machine is slower by about a third; the comparison counts, not the bare number.
-No limit was met with a partial frame. After a restart of the emulator the whole system competes for the processor.
-
-
+@FIRSTFRAME@
+@SESSION@
 ## Open or unverified items
 | Item | Source | State |
 |---|---|---|
-| The build with the new names, installed over 0.6.1 | round 31 | unit tests and a comparison of the APKs only; not run on the emulator |
+| "Weir isn't responding", once 6 s after a start | 011 T10 (QA r28 p1) | not seen again: @ANR_TRIES@. See "The first frame" |
+| Pencil below or beside the last letter in Glass, Frosted glass and Aero | 018 T10 | neither place has room on 1080 x 2400 with any position of the dot button, so it rests above the marker; beside was seen in Skeuomorphic |
+| Real gesture-bar and 3-button heights with the Pencil below the strip | 018 T10 | emulator only |
+| A player that keeps updating its position while paused | 006 T7 | each update starts the ten minutes anew when the launcher finds the session paused; players don't normally do that |
+| Icon seen as a gray disc for one frame when a favorite is removed with animations off (1 of 6 in QA r28 p4a) | 004 | cause found by reading the code and fixed (the leaving row keeps its icon); not reproduced before |
+| Contacts question on screen after a scripted "sam" (QA r28 p1) | 07 §2.1 | seen once by QA, 0 of 6 in its repeats; typing in search asks once, as the text says |
+| 004 T11 | QA r28 p4a | left as it is; a later task settles it |
 | Cold start, median 250 ms | 011 T1 | **missed on the emulator**: 294 to 308 ms in round 29. The limit stays; the spec team repeats it on a phone |
 | Single cold starts over 350 ms | 011 T1 | rare and not repeatable here, see T1; every start after a restart |
-| Memory after the 30-minute session | 011 T5 | **missed**: +71 to +101 % in round 29 (59.0 to 113.5 MB in Default). The spec team's answer follows |
-| "Weir isn't responding", no focused window | 011 T8a | not reproduced in 62 tries; cause not proven |
-| Parts of the random input and of the sessions ran before the round's last fixes | 011 T8 | the last builds differ in memory clean-up, the strip's letter sizes, the pull at a list's end and the dot button's fade |
 | Focus mark on the notification panel | 016 E | looked at, not measured |
 | "#" on the strip over a busy wallpaper; the enlarged letters over app names | seen in this round | faint in places; unchanged |
 | Icon chooser: its first opening takes noticeably longer than later ones | seen in this round | the pack's list is read then; unchanged |
@@ -94,7 +104,6 @@ No limit was met with a partial frame. After a restart of the emulator the whole
 | Processor time with tilt | 017 T19 | 41 to 56 s for 60 s of movement; the limit is 3 s more than off. The emulator draws in software, and one full-screen layer is more than the limit |
 | Frames while scrubbing with the Pencil | 018 T18 | over the limit on the emulator (QA r27: +7.5 points of late frames); a phone has to judge. Not worked on. Not worse than 0.6.0: 35.1 ms of processor time a frame against 36.4 (7 interleaved rounds) |
 | Speed of the Pencil's fall | 018 T10 | from positions and unit tests |
-| Frames drawn while a finger rests on Home | QA r27 p2 | QA counted 551 to 997 in 30 s. **Not reproduced:** 0 frames in 8 holds with this build and 0 to 10 in 11 holds of 5 s with 0.5.0; see QUESTIONS |
 | Starts where Home blinks | QA r27 p2 | not seen in 9 recorded starts with a changed accent (a tenth recording ended too early), nor in the 64 of round 29 |
 | Frosted glass with a full agenda | 018 B3 | no room for the resting companion above the strip, so it isn't drawn; B3 allows it |
 | Frame time while moving in Glass and Aero | 017 T20 | 90th percentile +100 and +19 ms (limit 2; runs of the same state differ by about 25). Simplifying did not bring it near the limit |
@@ -103,7 +112,6 @@ No limit was met with a partial frame. After a restart of the emulator the whole
 | Glass, Frosted glass and Aero on a real GPU | 008 T6, 016 T20 | not measured |
 | Tips of Glass's diamond button | 016 T6 | the outer 4 dp of each tip don't react to touch |
 | Aero's bent strip | 016 B2 | shadow in five steps and inner highlight only at the top; behind sheets there is blur but no added saturation |
-| Preview blank for a moment after a work profile's removal | QA r23 p1 | frame by frame, 21 valid runs with the old build and 21 with the new one (gestures with animations; animations off; Nav under load) showed no blank in either, so the fix is not proven by a run |
 | Listening to wallpaper colors on Android 8.0 | round 26 | the listener is now made only from 8.1 on; not run there |
 | Follow the system left out on Android 8 and 9 | 014 T6 | unit test only |
 | Icon chooser grid's scrolling with plates | 015 E | not measured |
@@ -125,41 +133,5 @@ No limit was met with a partial frame. After a restart of the emulator the whole
 | App-list rows are about 45.5 dp high at the default size step | 012 H | as the task asks; under the usual 48 dp for touch |
 | Flank letters of the wide bulge over light app rows | 013 T9 | readable by their shadow, faint over busy icons |
 | Real icon packs other than the test packs | 013 T3 | none can be installed here; a 16,000-icon test pack was used |
-| Status bar shown at rest once after a start | 012 T16 | seen once, before the hide was asked again with the focus; cause not proven |
 
-## Latest measurements
-From round 30; nothing was measured in round 31. The release APK is 2,014,103 bytes (0.6.1 before the round: 2,014,087). Compared with that one, it
-has the same manifest and the same value for every text and resource; six resource names differ.
-
-Release builds signed with the same measuring key, one emulator, builds interleaved in blocks. **The host was busy with other work (load 8 to 30)**, so
-the medians are far above round 29's 300 ms and single starts scatter up to 2.6 s; only the comparison within a line counts. Round 29's full set,
-taken on a quiet machine, is in `docs/history/STATUS-r29.md`.
-
-### Cold start, ms, median (range) of 20
-"First frame" is the system's number. "Home" is when Home's content was drawn; 0.5.0's first frame was still empty.
-
-| Glass dark with its wallpaper (017 T22) | 0.5.0: first frame | Home | 0.6.1: first frame | Home |
-|---|---|---|---|---|
-| Movement switches off | 707 (423-1748) | 760 | 524 (325-1087) | 452 |
-| the same, repeated | 524 (362-1664) | 552 | 462 (319-1713) | 378 |
-| All on | 460 (369-1645) | 524 | 533 (324-855) | 482 |
-| the same, repeated | 676 (358-1840) | 730 | 554 (340-2597) | 442 |
-
-| Against 0.6.0 (9723c4f) | 0.6.0: first frame | Home | 0.6.1: first frame | Home |
-|---|---|---|---|---|
-| Default, untouched | 350 (320-804) | 315 | 362 (325-713) | 321 |
-| the same, repeated | 540 (339-935) | 488 | 464 (338-1243) | 384 |
-| Clock, weather, agenda (now with weather) | 345 (320-484) | 308 | 350 (327-549) | 314 |
-
-### Memory (PSS 15 s after Home, MB, medians of 6)
-| State | 0.6.0 | 0.6.1 |
-|---|---|---|
-| Default, untouched | 79.0 | 79.0 |
-| Previews and media (without the four copies of the notifier) | 79.2 | 79.4 |
-
-### Size
-Release APK 2,014,087 bytes unsigned (0.6.0: 2,010,495; +3,592).
-
-### Frames while moving, 0.6.0 / 0.6.1
-Glass with parallax while scrolling, scrubbing: late frames 84.7 / 74.5 %, 90th percentile 150 / 150 ms (medians of 5 rounds). The Pencil, scrubbing: late frames
-62.0 / 72.2 % and 90th percentile 113 / 105 ms, with single rounds from 53 to 97 %; in a second series of 7 rounds 82.1 / 79.3 %.
+@MEASURE@

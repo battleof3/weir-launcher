@@ -58,7 +58,7 @@ def press(name, scrolls=5, w=0.7):
     missed[(now[0], name)] = missed.get((now[0], name), 0) + 1
     return False
 # What opens other apps or the network, and what no later step could put back (hours, calendars, favorites).
-AVOID = re.compile(r"(?i)earlier|later|fixed hours|sunrise|favorite|calendar|agenda range|gestures|download|install|f-droid|uninstall|app info|github|http|remove all|clear|call|open settings|open system|allow|system settings|source code|licen[sc]e|privacy|place\b|height")
+AVOID = re.compile(r"(?i)earlier|later|fixed hours|sunrise|favou?rite|calendar|agenda range|gestures|download|install|f-droid|uninstall|app info|github|http|remove all|clear|call|open settings|open system|allow|system settings|source code|licen[sc]e|privacy|place\b|height")
 def front(): return sh("dumpsys window | grep mCurrentFocus")
 
 def settings(cat=None):
@@ -366,7 +366,7 @@ def main():
     sh("logcat -b all -c"); log = open(logname, "w"); reader = subprocess.Popen(["adb", "-s", serial, "logcat", "-v", "threadtime", "--uid", uid], stdout=log)
     def turning(): return subprocess.Popen([HERE + "/tilt_sensors.sh", "3600"], env={**os.environ, "ANDROID_SERIAL": serial}, stdout=subprocess.DEVNULL) if setup == "everything" else None
     sh(f"cmd statusbar add-tile {P}/.tile.FlipTileService"); sh("settings put global animator_duration_scale 1")
-    B.warm(2); home(); time.sleep(60); was = stored(); begin = time.time(); seen_pid[0] = pid(); rounds = 0; readings = []; lengths = []
+    B.warm(2); home(); time.sleep(60); was = stored(); print(f"  {len(was['favorites'].splitlines())} favorites, theme {was['theme']} {was['mode']}, top area {was['top_content']}", flush=True); begin = time.time(); seen_pid[0] = pid(); rounds = 0; readings = []; lengths = []
     def read(what):
         now[0] = "reading"; left_over = as_at_start(was) if what != "start" else {}; home(); time.sleep(60); total, part = pss(True); check()
         readings.append((what, total, seen_pid[0]))
