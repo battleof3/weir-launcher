@@ -14,7 +14,7 @@ while args and args[0] in ("-s", "-k", "-p"):
     elif args[0] == "-p": path_of = args[1]
     else: keep = args[1]
     args = args[2:]
-want = re.compile(args[0] if args else r"^dev\.cleanroom\.launcher\..*(Activity|Controller|Panel|Sheet|Listener|Receiver|Store|Loader|Art\w*|View|Body|Companion\w*|TopArea|Theme|Painter\w*)$|^android\.graphics\.(Bitmap|Typeface)$|^android\.view\.ViewRootImpl$")
+want = re.compile(args[0] if args else r"^dev\.cleanroom\.launcher\..*(Activity|Controller|Panel|Sheet|Listener|Receiver|Store|Loader|Art\w*|View|Body|Companion\w*|TopArea|Trails|Theme|Painter\w*)$|^android\.graphics\.(Bitmap|Typeface)$|^android\.view\.ViewRootImpl$")
 adb = ["adb", "-s", serial]
 path = keep or tempfile.mktemp(suffix=".hprof"); far = "/data/local/tmp/weir.hprof"
 if not (keep and os.path.exists(keep)):

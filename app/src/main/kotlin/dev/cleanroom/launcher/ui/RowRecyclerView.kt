@@ -2,15 +2,13 @@ package dev.cleanroom.launcher.ui
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.LinearGradient
-import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
-import android.graphics.Shader
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * The list of Home and of the app list: the side padding (letter strip, system bars) must not clip rows that slide
@@ -33,8 +31,6 @@ class RowRecyclerView(context: Context) : SpringyRecyclerView(context) {
         set(v) { field = v; invalidate() }
     private val fadeLength = FADE_DP * resources.displayMetrics.density
     private val fadePaint = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) }
-    private var fadeShader: LinearGradient? = null
-    private val fadeMatrix = Matrix()
 
     /** How far the rows reach beyond the top and the bottom line they are cut at, in px, at most [limit]. */
     internal fun hiddenAbove(limit: Float): Float {
@@ -48,15 +44,19 @@ class RowRecyclerView(context: Context) : SpringyRecyclerView(context) {
         return (layoutManager!!.getDecoratedBottom(last) + last.translationY - (height - paddingBottom)).coerceIn(0f, limit)
     }
 
-    /** Takes the rows away gradually from [edge] (nothing left) over [length] px; [down]: toward larger y. */
+    /**
+     * Takes the rows away gradually from [edge] (nothing left) over [length] px; [down]: toward larger y. In plain steps, not with a
+     * gradient: a gradient taken out of a band ended the emulator's graphics within a minute (round 32), and the steps can't be seen.
+     */
     private fun fade(c: Canvas, edge: Float, length: Float, down: Boolean) {
-        if (length < 1f) return
-        val s = fadeShader ?: LinearGradient(0f, 0f, 0f, 1f, FADE_MASK, FADE_STOPS, Shader.TileMode.CLAMP).also { fadeShader = it }
-        fadeMatrix.setScale(1f, if (down) length else -length)
-        fadeMatrix.postTranslate(0f, edge)
-        s.setLocalMatrix(fadeMatrix)
-        fadePaint.shader = s
-        c.drawRect(0f, if (down) edge else edge - length, width.toFloat(), if (down) edge + length else edge, fadePaint)
+        val h = length / FADE_STEPS
+        for (i in 0 until FADE_STEPS) {
+            // Eased at both ends, so that nothing shows a line where the rows are cut.
+            val t = (i + 0.5f) / FADE_STEPS
+            fadePaint.alpha = (255 * (1f - t * t * (3f - 2f * t))).roundToInt()
+            val near = edge + (if (down) i else -i - 1) * h
+            c.drawRect(0f, near, width.toFloat(), near + h, fadePaint)
+        }
     }
 
     /** The letter strip's letters stand beside the rows' resting left or right edge: a row swiped that way stops short of them. */
@@ -119,8 +119,6 @@ class RowRecyclerView(context: Context) : SpringyRecyclerView(context) {
         const val SHADOW_ROOM = 28f
         /** The height of a soft end, dp. */
         const val FADE_DP = 48f
-        /** A mask, only its alpha counts: eased, so that nothing shows a line where the rows are cut. */
-        val FADE_MASK = intArrayOf(-0x1000000, -0x10000000, -0x50000000, 0x60000000, 0) // theme-ok: alpha only
-        val FADE_STOPS = floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f)
+        const val FADE_STEPS = 32
     }
 }

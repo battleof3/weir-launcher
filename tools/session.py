@@ -159,8 +159,12 @@ def theme():
         else: missed[(now[0], f"theme={t}, {v}")] = missed.get((now[0], f"theme={t}, {v}"), 0) + 1
         home(); swipe(STRIP, 1100, STRIP, 1900, 700); swipe(540, 1700, 540, 700, 120)
 def flips():
-    home(); swipe(DOT[0], DOT[1], DOT[0], DOT[1] - 500, 120); swipe(DOT[0], DOT[1], DOT[0], DOT[1] - 500, 120)
-    sh("cmd statusbar expand-settings"); time.sleep(0.8); sh(f"cmd statusbar click-tile {P}/.tile.FlipTileService"); time.sleep(0.8); sh("cmd statusbar collapse"); time.sleep(0.4)
+    def mode(): p = prefs("settings"); return mode_of(p, p.get("theme", "default"))
+    home(); a = mode(); swipe(DOT[0], DOT[1], DOT[0], DOT[1] - 500, 120, 1.0); b = mode(); swipe(DOT[0], DOT[1], DOT[0], DOT[1] - 500, 120)
+    if a != b: covered.add("flip by the dot button")
+    a = mode()
+    sh("cmd statusbar expand-settings"); time.sleep(0.8); sh(f"cmd statusbar click-tile {P}/.tile.FlipTileService"); time.sleep(1.2); sh("cmd statusbar collapse"); time.sleep(0.4)
+    if mode() != a: covered.add("flip by the tile")
     sh(f"cmd statusbar click-tile {P}/.tile.FlipTileService")
 def by_time(): light_dark("Day and night"); home(); sh("cmd alarm set-time $(( ($(date +%s) + 43200) * 1000 ))"); time.sleep(1.5); sh("cmd alarm set-time $(( ($(date +%s) - 43200) * 1000 ))"); time.sleep(1)
 def strip(): home(); [swipe(STRIP, R.randint(1100, 1950), STRIP + R.choice((-60, 0, 0)), R.randint(450, 1950), R.randint(100, 1500), 0.3) for _ in range(6)]
@@ -181,7 +185,7 @@ def sources():
     for k in ("search_contacts_v2", "search_settings", "search_messages", "web_search_row", "store_row"): choose(k, "true")
     home(); swipe(540, 700, 540, 1300, 120)
     for name, (heading, words) in SOURCES.items():
-        if any(heading in x for w in words for x in typed(w)): covered.add("source " + name)
+        if any(heading.lower() in x.lower() for w in words for x in typed(w)): covered.add("source " + name)
     key(4); key(4)
 def panel():
     B.previews(True); time.sleep(0.8); home()
@@ -210,6 +214,8 @@ def widget():
     if value("top_content") != "widget":
         for w in ("Clock",) + WIDGET:
             if any(t == w for t, _, _ in nodes()): press(w, 3, 1.5)
+            if "AllowBind" in front(): press("Create", 1, 1.5)  # the system's own question
+            if "WidgetConfig" in front(): press("Solid", 1, 1.5)  # the clock's own one
             if value("top_content") == "widget": break
     ok = value("top_content") == "widget"
     if ok: covered.add("top_content=widget")
@@ -226,7 +232,11 @@ def sizes(): choose("size_step", following("size", ["0", "3", "4", "1"])); home(
 def agenda(): home(); tap(300, 620, 0.8); swipe(540, 1700, 540, 700); swipe(540, 700, 540, 1900, 150); key(4)
 def media(): B.media(True); time.sleep(1); home(); [tap(x, 700, 0.3) for x in (600, 750, 900)]; swipe(300, 700, 900, 700); home(); B.media(False)
 def wallpaper():
-    settings("Appearance"); press("Matching wallpaper"); time.sleep(1); tap(300, 800, 1.0); key(4)
+    settings("Appearance")
+    if not any(t == "Matching wallpaper" for t, _, _ in nodes()): set_theme("hive"); settings("Appearance")  # not every theme has one
+    press("Matching wallpaper"); time.sleep(1.5); tap(540, 1200, 1.5); was = prefs("wallpaper_own").get("id")
+    if press(RES["wallpaper_home"], 1) and press(RES["wallpaper_set"], 1, 4.0) and prefs("wallpaper_own").get("id") != was: covered.add("matching wallpaper set")
+    key(4)
     B.wall[0] = None; B.wallpaper(R.choice(("busy", "white", "black"))); home()
 def look_twice(): home(); swipe(STRIP, 1100, STRIP, 1900, 500); swipe(540, 1700, 540, 700, 120)
 def notes():
@@ -257,7 +267,14 @@ def clear_picks(was):
     if picked() == was: return
     home(); swipe(400, 1800, 400, 1800, 900, 0.6); press("Change icon", 1); time.sleep(1); press(RES["chooser_clear"].replace("\\u2019", "’"), 1, 1.0); key(4); key(4)
 def motion():
-    settings(A); press(following("parallax", ("Parallax while scrolling", "Parallax with tilt")), 6); app_list(); covered.add("parallax")
+    row = following("parallax", ("Parallax while scrolling", "Parallax with tilt")); kept = lambda: (prefs("settings").get("parallax_scroll_themes"), value("parallax_tilt")); was = kept()
+    def turn():
+        settings(A); press(row, 6); time.sleep(0.4); app_list()
+        if kept() != was: covered.add(row.lower())
+    movable(turn)
+def movable(what):
+    """Does [what] with something on the screen that can move: the parallax rows are off without (sticky notes always can)."""
+    plate = value("icon_plate"); choose("icon_plate", "note"); what(); choose("icon_plate", plate)
 def companion():
     choose("strip_companion", following("companion", [k for k in COMP if k] + [""])); home(); time.sleep(1.5)
     swipe(70 if left else 1010, 975, 400, 1300, 900); tap(400, 1300); swipe(400, 1300, 700, 700, 700)  # a new one waits at the strip's top
@@ -275,7 +292,7 @@ if only: STEPS = {k: v for k, v in STEPS.items() if any(k.startswith(o) for o in
 
 WANT = {f"theme={t}, {v}" for t in THEME for v in ("light", "dark")} | {f"strip_companion={k}" for k in COMP if k} | {f"top_content={k}" for k in CHOICE["top_content"][3]} \
     | {f"clock_layout={k}" for k in CHOICE["clock_layout"][3]} | {f"icon_plate={k}" for k in PLATE if k} | {f"icon_plate_shape={k}" for k in SHAPE if k} | {f"note_color={k}" for k in ("yellow", "mixed")} \
-    | {f"source {k}" for k in SOURCES} | {f"size_step={i}" for i in "0134"} | {"shuffle", "icon chosen", "parallax"}
+    | {f"source {k}" for k in SOURCES} | {f"size_step={i}" for i in "0134"} | {"shuffle", "icon chosen", "parallax while scrolling", "parallax with tilt", "matching wallpaper set", "flip by the dot button", "flip by the tile"}
 def pid(): return sh(f"pidof {P}").strip()
 def pss(whole=False):
     x = sh(f"dumpsys meminfo {P}"); m = re.search(r"TOTAL PSS:\s*(\d+)", x)
@@ -328,9 +345,10 @@ def as_at_start(was):
         for k in [k for k in d if k in SWITCH] + [k for k in d if k in CHOICE and k not in ("icon_plate", "note_color", "icon_plate_shape", "parallax_tilt_full")]:
             if k == "top_content" and was[k] == "widget": widget()
             elif value(k) != was[k]: choose(k, was[k])
-        for k in ("strip_companion", "parallax_tilt", "icon_plate"):
+        if value("parallax_tilt") != was["parallax_tilt"]: movable(lambda: choose("parallax_tilt", was["parallax_tilt"]))
+        for k in ("strip_companion", "icon_plate"):
             if value(k) != was[k]: choose(k, was[k])
-        if stored()["parallax here"] != was["parallax here"]: settings(A); press("Parallax while scrolling", 6)
+        if stored()["parallax here"] != was["parallax here"]: movable(lambda: (settings(A), press("Parallax while scrolling", 6)))
         if "chosen icons" in d: clear_picks(was["chosen icons"])
     B.wall[0] = None; B.wallpaper(WALL.get(setup, "busy")); B.media(False); B.previews(False)
     if setup == "everything": B.media(True); B.previews(True)

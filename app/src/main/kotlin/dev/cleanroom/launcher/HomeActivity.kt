@@ -961,7 +961,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
     }
 
     private var homeA11yVisible = false
-    private val a11yBase = HashMap<View, Int>()
+    /** Held weakly, as [focusHeld]: the companion's trail is a child of the root for a moment only, and every one of them stayed (QA r28 p1, the slow rise of the Java heap). */
+    private val a11yBase = java.util.WeakHashMap<View, Int>()
 
     /**
      * Screen readers: whatever sits under an open full-screen panel (list, search, reorder, dot menu, dot picker,
@@ -997,7 +998,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     }
 
     /** The keyboard too: nothing under an open panel takes the focus (QA r23 part 2, usability 2). What each view had is put back. */
-    private val focusHeld = HashMap<View, Pair<Int, Int>>()
+    private val focusHeld = java.util.WeakHashMap<View, Pair<Int, Int>>()
     private fun holdFocus(v: View, behind: Boolean) {
         if (behind && v !in focusHeld) {
             focusHeld[v] = v.focusable to ((v as? ViewGroup)?.descendantFocusability ?: 0)
