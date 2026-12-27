@@ -14,6 +14,8 @@ with the wallpaper, media and notifications; the phone lies still for a minute o
 three more rounds. The state is kept after every round in the log file's name plus .json: where the script itself
 stopped, -c with that file goes on in the same process of the launcher. With -m it runs for that many minutes and reads memory after every round.
 -x adds rounds with readings after the end; they do not change the result.
+-n makes a session of that many rounds, with memory read after every one. -t true: music plays all the time, and every four seconds the track
+changes, with its texts and a picture of another shape (task 019).
 After every step the script looks for a crash, an "isn't responding" report or window, a missing focused window and a process that is gone or new
 (then the system's exit record is printed). All of them are printed with the step they came in. The launcher's own log goes to the log file, for
 the privacy check. Needs a rooted emulator with what tools/start_bench.py needs; nothing is installed or removed.
@@ -21,8 +23,8 @@ the privacy check. Needs a rooted emulator with what tools/start_bench.py needs;
 import glob, html, json, os, random, re, statistics as st, subprocess, sys, time
 import importlib.util
 HERE = os.path.dirname(os.path.abspath(__file__))
-args = sys.argv[1:]; serial = os.environ.get("ANDROID_SERIAL", "emulator-5554"); minutes = None; warm_rounds = 4; seed = 1; more = 0; logname = resume = None
-while args and args[0] in ("-s", "-m", "-w", "-r", "-l", "-c", "-x"):
+args = sys.argv[1:]; serial = os.environ.get("ANDROID_SERIAL", "emulator-5554"); minutes = None; warm_rounds = 4; seed = 1; more = 0; fixed = 0; tracks = False; logname = resume = None
+while args and args[0] in ("-s", "-m", "-w", "-r", "-l", "-c", "-x", "-n", "-t"):
     k, v, args = args[0], args[1], args[2:]
     if k == "-s": serial = v
     elif k == "-m": minutes = float(v)
@@ -30,11 +32,19 @@ while args and args[0] in ("-s", "-m", "-w", "-r", "-l", "-c", "-x"):
     elif k == "-r": seed = int(v)
     elif k == "-c": resume = v
     elif k == "-x": more = int(v)
+    elif k == "-n": fixed = int(v)
+    elif k == "-t": tracks = v == "true"
     else: logname = v
 setup, only = (args or ["default"])[0], args[1:]; logname = logname or f"/tmp/session-{setup}.log"
 sys.argv = ["start_bench.py", "-s", serial]; sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("start_bench", HERE + "/start_bench.py"); B = importlib.util.module_from_spec(spec); spec.loader.exec_module(B)
 P, sh = B.P, B.sh
+if tracks:
+    plain = B.media
+    def playing(on):
+        plain(True); sh("am start-foreground-service -n dev.cleanroom.notifier/.MediaService --es cmd play --ez cycle true")
+    B.media = playing  # the steps that turn it off leave it on
+    def changing(): return subprocess.Popen(["adb", "-s", serial, "shell", "while true; do am start-foreground-service -n dev.cleanroom.notifier/.MediaService --es cmd next >/dev/null 2>&1; sleep 4; done"], stdout=subprocess.DEVNULL)
 R = random.Random(seed)
 left = setup == "catcafe"
 STRIP = 40 if left else 1040; DOT = (975, 2296)
@@ -408,9 +418,12 @@ def main():
             check(); done.setdefault(s, []).append(time.time() - t)
         if tilt: subprocess.run(["pkill", "-P", str(tilt.pid)]); tilt.terminate(); tilt.wait(); subprocess.run(["adb", "-s", serial, "emu", "sensor", "set", "acceleration", "0:4.905:8.496"], capture_output=True)  # the phone lies still for the reading
         lengths.append((time.time() - t0) / 60); print(f"  {time.strftime('%H:%M:%S')} round {rounds}: {lengths[-1]:.1f} min, {len(WANT & covered)} of {len(WANT)} on the list done", flush=True); keep()
+    turner = changing() if tracks else None
     if not readings: read("start")
     growth = None
-    if minutes:
+    if fixed:
+        while rounds < fixed: one_round(); read(f"round {rounds}")
+    elif minutes:
         while not rounds or time.time() - begin < minutes * 60: one_round(); read(f"round {rounds}")
     else:
         while rounds < warm_rounds or (WANT - covered and rounds < 2 * warm_rounds): one_round()
@@ -422,6 +435,7 @@ def main():
             v = [r[1] for r in readings[1:]]; growth.append(st.median(v[6:9]) / st.median(v[3:6]) - 1)
     for _ in range(more): one_round(); read(f"round {rounds}, after the end")
     reader.terminate(); log.close()
+    if turner: turner.terminate(); sh("am stopservice -n dev.cleanroom.notifier/.MediaService")
     if setup == "catcafe": sh(f"settings put global debug.force_rtl 0; setprop debug.force_rtl 0; am force-stop {P}")
     print(f"{setup}: {(time.time() - begin) / 60:.1f} min, {rounds} rounds (longest {max(lengths):.1f} min), {sum(map(len, done.values()))} steps, seed {seed}")
     print("readings (MB):", ", ".join(f"{w} {m:.1f} (process {p})" for w, m, p in readings))
