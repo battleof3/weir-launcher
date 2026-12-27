@@ -26,11 +26,12 @@ LINE = re.compile(r"^\s*(.+?)-(\d+)\s+(?:\(\s*[\d-]+\)\s+)?\[\d+\]\s+\S+\s+(\d+\
 MARKS = ["appCreate", "appCreated", "activityCreate", "viewsBuilt", "revealPreDraw", "revealDraw"]
 
 def one():
-    sh(f"am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 1; cmd activity force-stop {P}; logcat -b all -c")
+    sh(f"am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 1; logcat -b all -c")
     sh("atrace --async_start -c -b 65536 view gfx am wm dalvik res input sched >/dev/null 2>&1")
     # the launcher's marks are in the log with the wall clock, the trace has the time since the start of the device: both are read once here
     a = sh("cat /proc/uptime; date +%s.%N").split(); off = float(a[2]) - float(a[0])
-    sh("cmd activity start-activity -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null; sleep 3")
+    # stopped only now: with notification access the system starts the process again by itself, and that belongs into the trace
+    sh(f"cmd activity force-stop {P}; cmd activity start-activity -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null; sleep 3")
     pid = sh(f"pidof {P}").strip()
     trace = sh("atrace --async_stop 2>/dev/null", 120); log = sh(f"logcat -d -v epoch --pid {pid} -s LauncherPerf:I")
     return parse(trace, int(pid), {m[2]: float(m[1]) - off for m in re.finditer(r"^\s*(\d+\.\d+).*LauncherPerf\s*: (\w+)\s*$", log, re.M)})
@@ -40,7 +41,7 @@ def parse(trace, pid, marks):
     for l in trace.splitlines():
         m = LINE.match(l)
         if m: ev.append((m[1], int(m[2]), float(m[3]), m[4], m[5]))
-    begin = next((t for n, tid, t, k, r in ev if tid == pid), None)
+    begin = next((t for n, tid, t, k, r in ev if tid == pid or k == "sched_wakeup_new" and re.search(rf"\bpid={pid}\b", r)), None)
     # threads: where each began to run, waited or slept
     runs, ready = {}, {}
     state = {}
