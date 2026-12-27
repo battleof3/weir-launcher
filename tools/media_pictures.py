@@ -904,7 +904,7 @@ def city(rng):
     paint = (np.abs(gx + 0.5) < 0.09) & ((tz % 6.0) < 3.0)
     paint |= (np.abs(np.abs(gx + 0.5) - 4.7) < 0.08)
     paint |= (tz > 11.0) & (tz < 14.5) & (np.abs(gx + 0.5) < 4.4) & (((gx + 40) / 0.9) % 1 < 0.5)  # a crossing
-    ground = over(ground, rgb(0x8d86a8) * (0.6 + 0.8 * wet)[..., None], 
+    ground = over(ground, rgb(0x8d86a8) * (0.6 + 0.8 * wet)[..., None],
                   (paint & road) * smooth(0.3, 0.55, noise.fbm(gx * 4, tz * 2, 4)) * 0.75)
     ground = lerp(ground, rgb(0x4a2c58), smooth(40, far, tz)[..., None] * 0.6)
     img = over(img, ground, smooth(horizon - 1, horizon + 3, y))
