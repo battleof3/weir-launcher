@@ -6,16 +6,18 @@
 > **weir** /wɪər/ *noun*: a low wall built across a river that holds the water back and lets it spill
 > over evenly along its whole length.
 
-A fast, lightweight Android home-screen launcher. GPL-3.0, no ads, no tracking, and no network access
-unless you turn weather on.
+A fast, lightweight Android home-screen launcher. GPL-3.0, no ads and no tracking. It goes online only for
+weather and icon packs ([details](#privacy)).
 
 Home is a short list of favorite apps. Everything else is one thumb gesture away: a letter strip on the
 screen edge for the full app list, search that matches as you type, and a configurable button for the
 actions you use most.
 
-Weir is a clean-room reimplementation of the behavior of the Niagara Launcher. It is not affiliated with
-or endorsed by the makers of Niagara Launcher, and it contains none of its code, resources, text or
-artwork.
+## Why Weir exists
+
+I like the way Niagara Launcher feels to use, but it had stopped growing in the directions I wanted. So I made my own: a launcher that feels complete to me, set up the way I like it. Configurability is important to me, so hopefully you find a setup you like too.
+
+Weir is an independent, clean-room project. It isn't affiliated with or endorsed by the makers of Niagara Launcher, and it contains none of its code, text or artwork.
 
 Status: early, usable daily, still changing.
 
@@ -31,14 +33,16 @@ Status: early, usable daily, still changing.
 
 - Favorites list placed low on the screen, in thumb reach
 - Letter strip on either edge; only the selected letter's apps show while you scrub
-- Search across apps, shortcuts, contacts and device settings
-- Notification previews on app rows, with a swipe-out panel and swipe to dismiss
-- A gesture button: tap, double tap, long press and swipes, each assignable to an app, shortcut or action
-- Clock and date, optional weather and agenda, or one widget above the favorites
-- Manual weather refresh with short condition animations
+- Search across apps, contacts and device settings
+- Notification previews on app rows; swipe a favorite to open its notifications or dismiss them
+- A gesture button: tap, double tap, long press and swipes, each assignable to an app, an app's shortcut or an action
+- Optional clock and date, weather and agenda, or one widget above the favorites
+- Twelve themes with light and dark variants, matching wallpapers and accent colors
+- Icon packs, with Arcticons available from inside the launcher, and an icon choice for each app
+- Optional companions on the letter strip, such as a cat or a bee, and optional parallax
 - Slim media controls on Home while something plays
 - Work profile support, right-to-left layouts, screen-reader actions
-- Size setting; follows the system language and 12/24-hour format
+- Size setting; follows the system's 12/24-hour format. The app is in English, with a partial Hebrew translation
 
 ## Install
 
@@ -49,24 +53,33 @@ No release builds yet. Build it yourself:
 3. `./gradlew assembleDebug`
 4. `adb install -r app/build/outputs/apk/debug/app-debug.apk`
 
-Requires Android 8.0 (API 26) or later. The build expects a development signing key at
-`keystore/debug.keystore`, which is not in this repository. Create your own before the first build:
-
-```
-mkdir -p keystore && keytool -genkeypair -keystore keystore/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug"
-```
-
-A build signed this way is a development build, not a release.
+Requires Android 8.0 (API 26) or later. This is a development build, signed with a key that belongs to your own
+computer. More options, such as builds without the icon pack installer or message search, are in
+[docs/BUILDING.md](docs/BUILDING.md).
 
 ## Usage
 
-- Set Weir as the Home app when Android asks, or under Settings > Apps > Default apps > Home app.
+- Set Weir as the Home app under Settings > Apps > Default apps > Home app. Weir has no icon of its own in other launchers.
+- Turn on the clock, weather or a widget under Settings > Home > Top area.
 - Touch the screen edge and slide to a letter to open the app list there.
 - Swipe down on Home, or press Home again, to search.
-- Long-press an app for its options: add to favorites, shortcuts, app info.
-- Swipe a row with a notification preview right to open its notifications, left to dismiss.
+- Long-press an app for its options: add to favorites, change its icon, app info, uninstall.
+- Swipe a favorite with a notification preview right to open its notifications, left to dismiss. A setting turns this
+  on in the app list too.
 - Hold the button for its menu, and assign its gestures there.
 - Launcher settings are in the button's menu and at the end of the app list.
+
+## Privacy
+
+No accounts, ads, analytics or crash reports. Weir contacts only these services:
+
+- **Weather**, off until you turn it on: Open-Meteo, or MET Norway if it can't be reached, gets the coordinates the forecast is for. When you
+  choose a place, what you type goes to Open-Meteo to find it.
+- **Icon packs:** GitHub, when you open the Icons screen or download a pack. While an Arcticons pack that Weir can
+  update is installed, it also looks for updates once a week on unmetered networks; you can turn that off. A build made
+  with `-PnoInstaller` never contacts GitHub.
+
+Permissions are asked for only when a feature needs them. The full list is in [docs/SECURITY.md](docs/SECURITY.md).
 
 ## How it was built
 
@@ -79,18 +92,22 @@ review, and was logged. How the separation works, and its limits: [docs/CLEANROO
 - [x] App list, letter strip, favorites, search
 - [x] Gesture button with assignable actions
 - [x] Notification previews and panel
-- [x] Search sources: shortcuts, contacts, settings
+- [x] Search sources: contacts, settings
 - [x] Top area: clock, date or one widget
 - [x] Motion, size setting, US English base, right-to-left
 - [x] Built-in agenda and weather
 - [x] Weather refresh and media controls
 - [x] Settings by category, and a theme engine
-- [ ] Themes and color schemes
+- [x] Themes and color schemes
+- [x] Security review
 - [ ] Speed, memory and stability pass, with published targets
-- [ ] Security review and signed release builds
-- [ ] Icon packs
+- [ ] Larger media controls
+- [ ] Roomier Home, a choice of favorites position and letter strip size, search results from the bottom
+- [ ] Tests on 50 common screen sizes and 5 foldables
+- [ ] Signed release builds
+- [x] Icon packs
 - [ ] More widgets
-- [ ] Wallpaper options
+- [x] Wallpaper options
 
 ## License
 

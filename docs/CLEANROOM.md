@@ -32,7 +32,8 @@ Not allowed:
 - code, pseudo-code or structure from the original, including class and method names;
 - resource names or IDs;
 - verbatim UI text;
-- icons, artwork, fonts or other assets;
+- the original's icons, artwork, fonts or other assets (fonts and artwork from other projects may pass if their
+  license is open and has been checked; they are listed in [CREDITS.md](CREDITS.md));
 - server endpoints;
 - the original's visual design (exact layouts, colors and dimensions were left to the implementers);
 - the original product's name.
@@ -75,7 +76,7 @@ The project keeps, privately:
 ## Limits
 
 - This describes a process. It is not a legal opinion.
-- The implementation agents are the same model family as the specification team's. The original's source
-  code was never public, so it cannot be in that model's training data. Public descriptions of the product
-  are not protected expression, but the agents were still told not to identify or recall it.
+- The implementation agents are the same model family as the specification team's. As far as we know, the
+  original's source code was never published, but we can't inspect what a model was trained on, so we can't
+  rule out that it saw something about the product. The agents were told not to identify or recall it.
 - Trademark is separate from copyright: Weir uses its own name, icon and branding.
