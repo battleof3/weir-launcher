@@ -94,14 +94,15 @@ object PlaceSearch {
                 pending = Runnable { search(t) }.also { h.postDelayed(it, DEBOUNCE_MS) }
             }
         })
-        // Leaving the screen (Home, another app) keeps the section but drops what was still to be sent or answered.
+        // Leaving the screen (Home, another app) keeps the section but drops what was still to be sent or answered. At the pause: the
+        // stop can come a second later, after the typing delay has run out.
         val leaving = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) {
+            if (event == Lifecycle.Event.ON_PAUSE) {
                 pending?.let { h.removeCallbacks(it) }
                 job?.cancel()
                 if (status.text == activity.getString(R.string.weather_search_busy)) status.visibility = View.GONE
                 NetGate.turningOn = false
-            } else if (event == Lifecycle.Event.ON_START && body.isAttachedToWindow) NetGate.turningOn = turningOn
+            } else if (event == Lifecycle.Event.ON_RESUME && body.isAttachedToWindow) NetGate.turningOn = turningOn
         }
         val lifecycle = (activity as? LifecycleOwner)?.lifecycle
         body.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
