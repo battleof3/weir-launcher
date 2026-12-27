@@ -200,7 +200,7 @@ start. They need the samples, the test packs `light`, `big` and `huge`, and the 
 | `tools/start_bench.py` | cold starts in every state of part A1 |
 | `tools/speed_bench.py` | part A2: reaction times and missed frames, two builds interleaved |
 | `tools/mem_bench.py` | part A3: memory 15 s after Home, two builds interleaved |
-| `tools/session.py` | part B1 and T5 (answer 019): the scripted session over every surface and everything on B1's list, repeatable by its seed; at least 4 whole rounds, then 5 more with a memory reading after each (about 2.5 hours). `-m 35` runs for minutes instead. Before: `tools/session_data.sh`, and Glass's wallpaper as below |
+| `tools/session.py` | part B1 and T5 (answer 019): the scripted session over every surface and everything on B1's list, repeatable by its seed; at least 4 whole rounds, then 5 more with a memory reading after each (about 2.5 hours). `-m 35` runs for minutes instead, `-c` goes on in the same process where the script stopped, `-x 3` adds rounds after the end. Before: `tools/session_data.sh`, and Glass's wallpaper as below |
 | `tools/session_data.sh` | a test contact and a text message for the session's search sources |
 | `tools/first_frame.py` | what the main thread and the render thread do from the process's start to the first frame, from a system trace; `-b` keeps that many processors busy |
 | `tools/idle.py` | part A3: frames, processor time, sensors and wake locks while nothing happens |

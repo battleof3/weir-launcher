@@ -564,7 +564,7 @@ class ScrubberView(context: Context) : View(context) {
             val a = ((if (overLight) 255 else Color.alpha(base)) * vis).toInt()
             paint.color = (base and 0x00FFFFFF) or (a shl 24) // theme-ok: bit mask that sets the alpha byte of a theme color
             // The letter at the peak stays upright.
-            val lean = if (leaning && ta > 0f && i != selected) StripGeometry.lean(slots, p, p0, cap, left) * ta else 0f
+            val lean = if (leaning && ta > 0f && i != selected) StripGeometry.drawnLean(slots, p, p0, cap, left, ta) else 0f
             if (lean != 0f) { c.save(); c.rotate(lean, x, cy) }
             c.drawText(glyph(items[i]), x, cy + paint.textSize * 0.35f, paint)
             if (dense || overLight) c.drawText(glyph(items[i]), x, cy + paint.textSize * 0.35f, paint)

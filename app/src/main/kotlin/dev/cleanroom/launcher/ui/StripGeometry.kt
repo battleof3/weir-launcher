@@ -119,6 +119,12 @@ object StripGeometry {
         return if ((slots < 0f) != left) a else -a
     }
 
+    /**
+     * [lean] as it is drawn: in whole degrees. The platform keeps every letter for each angle it was drawn at, for as long as the process
+     * lives; with an angle of its own for every letter and frame that grew by about a megabyte in half an hour of use (task 011 T5).
+     */
+    fun drawnLean(slots: Float, p: Float, p0: Float, cap: Float, left: Boolean, grown: Float): Float = Math.round(lean(slots, p, p0, cap, left) * grown).toFloat()
+
     /** Where the separate letter indicator goes: [u] from the strip's edge, [y] its center. Reused, so drawing allocates nothing. */
     class Spot { var u = 0f; var y = 0f }
 

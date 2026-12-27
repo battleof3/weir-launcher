@@ -31,7 +31,7 @@ Everything edition 2 describes, with:
 | 011 T8, crash in the random input (r28 p1) | yes, in the code: Kotlin's `toList()` on a set of weak references looks at the size, then takes the first element, which the collector may have removed | `WeakSet` asks before every step. `WeakSetTest` fails with the old code. The same pattern was in two more places (open dialogs, icon users), all changed. 250,000 random events (seeds 1, 2, 3, 4 and 6, half with everything on; seed 4 crashed 0.6.0): 0 crashes, 0 "not responding" of the launcher |
 | Requests with weather off (r28 p2 F1) | yes | the place row is disabled with weather off and says why; nothing typed is sent. `WeatherOffTest`; tapping the row and typing on a release build: 0 packets, no connection: `27-place-row-with-weather-off` |
 | 018 T5, the snapped Cat (r29 p1 F1) | yes; from the r27 fix | it goes on to its place while the finger rests. `CatDragTest` has both cases and fails without the fix. Both cases 3 of 3 with the strip on the right and on the left |
-| 011 T5, memory after the session (r28 p1) | yes | measured as answer 019 says, see "Memory over a session" |
+| 011 T5, memory after the session (r28 p1) | yes | measured as answer 019 says; the closed icon chooser kept 7 MB of icons, fixed. See "Memory over a session" |
 | 011 T8a, two faults without 30 tries (r28 p1) | not reproduced | status bar at rest after a start: hidden in 40 of 40 (20 of them with six busy loops). Preview after a work profile's removal: 32 of 32 without a blank frame (`tools/r26_profile_blank.sh`) |
 | 011 T10, "isn't responding" once (r28 p1) | not reproduced | see "The first frame" |
 | 011 T11, strict checks (r28 p1) | yes, 3 lines in debug builds | 0 lines: the debug settings are read on a thread |
