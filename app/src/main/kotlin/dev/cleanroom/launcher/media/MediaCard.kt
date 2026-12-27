@@ -111,7 +111,13 @@ class MediaCard(context: Context) : ViewGroup(context) {
         val panels = t.look.plate != null || t.look.materials?.let { it.row != null || it.leather != null } == true
         title.setTextColor(c.homeText); title.typeface = ThemeKit.typeface(context, t.type.bold); title.shade(main)
         artist.setTextColor(if (panels) c.homeTextSecondary else c.homePreview); artist.typeface = ThemeKit.typeface(context, t.type.body)
-        artist.shade(listOf(Shade(context.dp(6f), down, c.homeShadow), Shade(context.dp(3f), down, c.homeShadow)))
+        val soft = listOf(Shade(context.dp(6f), down, c.homeShadow), Shade(context.dp(3f), down, c.homeShadow))
+        // Fainter light letters need a denser shadow than a preview line has, to reach 4.5:1 over a busy wallpaper (019 T2).
+        val deep = Shade(context.dp(5f), down, c.homeShadowLabel)
+        artist.shade(if (t.dark && t.look.cover == null) listOf(Shade(context.dp(10f), down, c.homeShadowLabel)) + List(10) { deep } else soft)
+        // Paper's ink dots would take the artist below its 7:1: plain paper lies under the letters and just around them (019 T2).
+        artist.outline = if (t.look.coverDot == 0) 0f else context.dp(2f)
+        artist.outlineColor = t.look.cover ?: 0
         for (b in listOf(prev, play, next)) { b.style(c.homeText, main); b.background = ThemeKit.rippleOval(c.rippleStrong) }
         // Pressed or focused, the whole area shows it, a little outside the picture and the buttons.
         val out = context.dp(6f)

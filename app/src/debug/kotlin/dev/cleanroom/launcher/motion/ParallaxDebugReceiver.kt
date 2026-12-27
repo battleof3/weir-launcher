@@ -46,7 +46,7 @@ import kotlin.math.sin
  *   --es op matching --es id night-ember      sets that matching wallpaper behind Home, as the wallpaper screen does
  *   --es op magenta [--es id night-ember]     sets plain magenta and stores its id as that wallpaper's
  *   --es op tilt --es mode sine|fixed|off [--es neutral upright|flat] [--ef roll deg] [--ef pitch deg] [--ef yaw deg]
- *   --es op contrast [--ef p x] [--ef s dp] [--ef r x] [--ef q x] [--es test low]
+ *   --es op contrast [--ef p x] [--ef s dp] [--ef r x] [--ef q x] [--es test low] [--es ground white|black|<file in files/>]
  */
 class ParallaxDebugReceiver : BroadcastReceiver() {
     private fun say(s: String) { Log.i(TAG, s) }
@@ -157,7 +157,11 @@ class ParallaxDebugReceiver : BroadcastReceiver() {
                 // A frame later the rows have drawn with the held values.
                 val brief = i.getBooleanExtra("brief", false)
                 h.debugRoot.postDelayed({
-                    ContrastInPicture(app, h).run(i.getStringExtra("test") == "low").distinct()
+                    val ground = i.getStringExtra("ground")?.let { g ->
+                        if (g == "white" || g == "black") android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(if (g == "white") -1 else 0xFF shl 24) }
+                        else android.graphics.BitmapFactory.decodeFile(java.io.File(app.filesDir, g).path) ?: return@postDelayed say("no picture $g")
+                    }
+                    ContrastInPicture(app, h, ground).run(i.getStringExtra("test") == "low").distinct()
                         .filter { !brief || !it.startsWith("ok") }.forEach { say(it) }
                     h.held = null; rows(h).forEach { it.debugHold(0f) }
                 }, 150)

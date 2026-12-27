@@ -17,6 +17,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.graphics.Paint
 import android.widget.TextView
 import android.content.res.Resources
 import android.os.Handler
@@ -53,6 +54,10 @@ open class HomeTextView(context: Context) : TextView(context) {
     /** Several shadows, one over the other, as under the favorites' labels. */
     fun shade(list: List<Shade>) { shades = list; list.last().let { setShadowLayer(it.radius, 0f, it.down, it.color) }; invalidate() }
 
+    /** How far around the letters [outlineColor] covers what is behind them, px; 0: not. */
+    var outline = 0f
+    var outlineColor = 0
+
     /** Faded, each letter and its shadow are drawn fainter: a picture of the view's own size would cut the shadow. */
     override fun hasOverlappingRendering() = false
 
@@ -68,8 +73,13 @@ open class HomeTextView(context: Context) : TextView(context) {
         paint.color = currentTextColor
         canvas.save()
         canvas.translate(compoundPaddingLeft.toFloat(), (extendedPaddingTop + down).toFloat())
+        if (outline > 0f) {
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = 2 * outline; paint.strokeJoin = Paint.Join.ROUND; paint.color = outlineColor; paint.clearShadowLayer()
+            l.draw(canvas)
+            paint.style = Paint.Style.FILL; paint.strokeWidth = 0f; paint.color = currentTextColor
+        }
         for (i in 0 until shades.size - 1) { val s = shades[i]; paint.setShadowLayer(s.radius, 0f, s.down, s.color); l.draw(canvas) }
-        if (shades.size > 1) shades.last().let { paint.setShadowLayer(it.radius, 0f, it.down, it.color) }
+        if (shades.isNotEmpty()) shades.last().let { paint.setShadowLayer(it.radius, 0f, it.down, it.color) }
         l.draw(canvas)
         canvas.restore()
     }

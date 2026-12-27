@@ -1524,7 +1524,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             val mr = sideR
             if (::media.isInitialized) {
                 val rtl = window.decorView.layoutDirection == View.LAYOUT_DIRECTION_RTL
-                media.setRoom(root.width - sideL - sideR, favIconLine(), clear(rtl), clear(!rtl), rtl)
+                media.setRoom(root.width - sideL - sideR, favIconLine(), clear(!rtl), clear(rtl), rtl)
             }
             val slotH = (if (mediaReserve > 0 || mediaSlot.visibility != View.GONE) mediaSlotH else 0).coerceAtLeast(1)
             if (mlp.leftMargin != ml || mlp.rightMargin != mr || mlp.height != slotH) {

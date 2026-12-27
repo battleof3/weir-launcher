@@ -18,8 +18,13 @@ import java.util.Locale
  * Task 017 E "contrast in the picture" (debug builds): Home is drawn twice into pictures of the screen's size. In the first
  * every piece of text and every icon's lines is left out, but the text's shadow stays; while doing so, each piece is noted
  * with the pixels it covers. Each is then compared with the lightest and the darkest pixel under it and up to 2 pixels around.
+ * The media controls' texts and symbols have their names (task 019 C). [ground]: what the system draws behind Home, for wallpapers
+ * the launcher doesn't draw itself.
  */
-class ContrastInPicture(private val app: LauncherApp, private val home: Parallax) {
+class ContrastInPicture(private val app: LauncherApp, private val home: Parallax, private val ground: Bitmap? = null) {
+    private var media: dev.cleanroom.launcher.media.MediaCard? = null
+    private fun mediaName(s: String) = media?.texts?.firstOrNull { s.length > 2 && s.trim('\u2026').trim() in it.second }?.let { "media ${it.first} " } ?: ""
+
     private class Piece(val name: String, val color: Int, val target: Double, val mask: Bitmap, val at: Rect)
 
     private val pieces = ArrayList<Piece>()
@@ -43,12 +48,13 @@ class ContrastInPicture(private val app: LauncherApp, private val home: Parallax
 
         private fun text(s: String, x: Float, y: Float, paint: Paint, draw: (Canvas, Paint, Float) -> Unit) {
             if (s.isBlank() || Color.alpha(paint.color) < 24) return
+            if (paint.style == Paint.Style.STROKE) { draw(this, paint, 0f); return } // an outline lies under the text, it is none
             val w = paint.measureText(s)
             val left = when (paint.textAlign) { Paint.Align.CENTER -> x - w / 2f; Paint.Align.RIGHT -> x - w; else -> x }
             val sp = paint.textSize / app.resources.displayMetrics.scaledDensity
             val large = sp >= 24f || (sp >= 18.5f && paint.typeface?.isBold == true)
             val plain = Paint(paint).apply { clearShadowLayer(); shader = null }
-            piece("\"${s.take(28)}\" ${sp.toInt()}sp", paint.color, if (large || s == "★") 3.0 else 4.5, // 014 E1: the strip's star is a mark
+            piece("${mediaName(s)}\"${s.take(28)}\" ${sp.toInt()}sp", paint.color, if (large || s == "★") 3.0 else 4.5, // 014 E1: the strip's star is a mark
                 RectF(left, y + paint.ascent(), left + w, y + paint.descent())) { c, _ -> draw(c, plain.apply { color = color or (0xFF shl 24) }, 0f) }
             // The shadow alone: the glyphs are drawn far away and their shadow brought back.
             // (Android 10 and later can be asked for a paint's shadow; the helper runs on the test emulator.)
@@ -84,6 +90,12 @@ class ContrastInPicture(private val app: LauncherApp, private val home: Parallax
             super.drawBitmap(bitmap, src, dst, paint)
         }
 
+        override fun drawPath(path: android.graphics.Path, paint: Paint) {
+            val symbol = media?.symbols?.firstOrNull { it.second === paint } ?: return super.drawPath(path, paint)
+            val box = RectF(); path.computeBounds(box, true)
+            piece("media symbol ${symbol.first}", paint.color, 3.0, box) { c, _ -> c.drawPath(path, Paint(paint).apply { color = color or (0xFF shl 24) }) }
+        }
+
         private fun icon(b: Bitmap, src: Rect?, dst: RectF) {
             // The lines' own color: the average of the solid pixels.
             var r = 0L; var g = 0L; var bl = 0L; var n = 0
@@ -105,16 +117,18 @@ class ContrastInPicture(private val app: LauncherApp, private val home: Parallax
         val faces = HashSet<Bitmap>()
         fun walk(v: View) {
             if (v is AppRowView) v.entry?.let { e -> app.icons.cached(e)?.takeIf { it.plate.under(it.bmp) }?.let { faces += it.bmp } }
+            if (v is dev.cleanroom.launcher.media.MediaCard && v.isShown) media = v
             if (v is ViewGroup) for (n in 0 until v.childCount) walk(v.getChildAt(n))
         }
         walk(root)
         val picture = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
         val sieve = Sieve(picture, faces)
+        ground?.let { sieve.drawBitmap(it, null, RectF(0f, 0f, root.width.toFloat(), root.height.toFloat()), null) }
         root.background?.draw(sieve)
         draw(sieve, root)
         val out = ArrayList<String>()
         out += "picture ${picture.width}x${picture.height} P=${home.shownP} r=${home.shownR} q=${home.shownQ} art=${home.art?.tag ?: "none"}" +
-            if (home.art == null && dev.cleanroom.launcher.theme.ThemeManager.current.look.cover == null) " (the system draws the wallpaper, so it is not in this picture: these readings don't count for text over it)" else ""
+            if (ground == null && home.art == null && dev.cleanroom.launcher.theme.ThemeManager.current.look.cover == null) " (the system draws the wallpaper, so it is not in this picture: these readings don't count for text over it)" else ""
         if (lowTest) {
             // A deliberately low-contrast case: text in nearly the color of what is under it.
             val under = picture.getPixel(picture.width / 2, picture.height / 2)
