@@ -678,11 +678,12 @@ Changed:
 - **Home's first frame has the top area's height of last time:** the height is stored with what it was measured for, and stored weather is read before the settings ask for it. Agenda lines come a moment later, in space already held.
 - **The top area fades in only after the frame that laid it out,** so the fade is seen and not skipped.
 - **Rows and media card move with one animation** when a favorite is added or removed: with rows only added below, the list slides; else the rows do.
-- **Favorites that don't fit** fade out over 48 dp at the end instead of being cut. Skeuomorphic still ends at its leather panel's stitching.
+- **Favorites that don't fit** fade out over 48 dp at the end instead of being cut. Only the two bands are drawn apart, and the fade is 32 plain steps: a picture of the whole list, or a gradient taken out of the bands, ended the emulator's graphics within a minute with everything on. Skeuomorphic still ends at its leather panel's stitching.
 - **The media card** puts its controls in a second row on screens narrower than 400 dp, where the title had no room. A paused player's ten minutes count from the pause, also over a restart: from the player's last position update where it gives one.
 - **The dot button's menu and the icon chooser** are solid in every theme but the see-through ones, for legible texts.
 - **Animations of rows ask `Motion.enabled`** and end at the resting size, so no row can stay enlarged with system animations off (004 T29).
 - **Touch areas without a name:** `TouchShield` views only swallow touches and are hidden from screen readers; with touch exploration Home has a button "Open app list" (`ListOpener`), because a swipe on the strip is not theirs then.
+- **What Home notes about its layers** for screen readers and the keyboard is held weakly. Every trail a companion had drawn stayed in memory through those notes, about 0.2 MB in three minutes of use (QA r28 p1).
 - **Android's debug knobs and `IconDebug`** are read on a thread (three strict-mode lines at a debug start before).
 - **Kept:** the settings' app picker without letter headings (no text asks for them); Glass's pane outline crossing the date (QA r29 visual 2: the pane belongs to the wallpaper, 016 B1, and the veil behind the area is T24's remedy); the weather card without a temperature (it stands on Home beside it); accent swatches that resolve to nearly the same color in Frosted glass and Clay (in QUESTIONS).
 

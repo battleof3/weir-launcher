@@ -191,13 +191,18 @@ All of these work on release builds, on a rooted emulator with nothing else runn
 start. They need the samples, the test packs `light`, `big` and `huge`, and the notifier with four copies of it
 (`gradle :notifier:assembleDebug -PnotifierSuffix=n1`, and so on to `n4`; copy each APK away before the next build).
 
+"Everything on" uses Glass's dark wallpaper from `/data/local/tmp/walls/clear_glass-beam-dark.png`: set it once from the Matching wallpaper screen, pull
+`/data/system/users/0/wallpaper_orig`, and push it under that name.
+
 | Script | What it does |
 |---|---|
 | `tools/state.py` | puts the launcher into a state (settings, favorites, icons chosen, dot button) by writing its files; `everything` is the task's "everything on" |
 | `tools/start_bench.py` | cold starts in every state of part A1 |
 | `tools/speed_bench.py` | part A2: reaction times and missed frames, two builds interleaved |
 | `tools/mem_bench.py` | part A3: memory 15 s after Home, two builds interleaved |
-| `tools/session.py` | part B1: the 30-minute session over every surface, repeatable by its seed |
+| `tools/session.py` | part B1 and T5 (answer 019): the scripted session over every surface and everything on B1's list, repeatable by its seed; at least 4 whole rounds, then 5 more with a memory reading after each (about 2.5 hours). `-m 35` runs for minutes instead. Before: `tools/session_data.sh`, and Glass's wallpaper as below |
+| `tools/session_data.sh` | a test contact and a text message for the session's search sources |
+| `tools/first_frame.py` | what the main thread and the render thread do from the process's start to the first frame, from a system trace; `-b` keeps that many processors busy |
 | `tools/idle.py` | part A3: frames, processor time, sensors and wake locks while nothing happens |
 | `tools/monkey.sh` | part B1: random input for the launcher only, by seed |
 | `tools/kill_check.py` | part B2: every surface while the process is killed, and while the system's font, display size, language, light or dark, wallpaper, battery saver and animations change |
