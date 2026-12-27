@@ -2,7 +2,7 @@
 
 Round 32: the fixes for QA rounds 28 and 29, for version 0.6.2 (versionCode 7), the version meant for a real phone. No new feature. Weir (package
 `dev.cleanroom.launcher`) is a home-screen launcher built with Android Views, minSdk 26, targetSdk 36. Full check:
-`gradle assembleDebug assembleRelease testDebugUnitTest lintDebug` (@TESTS@ unit tests, 0 failed; lint without errors) and
+`gradle assembleDebug assembleRelease testDebugUnitTest lintDebug` (592 unit tests, 0 failed; lint without errors) and
 `tools/spelling.py` (nothing found). The APKs in `app/build/outputs` are built from the round's last commit; the release one is unsigned,
 because no release key is kept here. Building, signing and the scripts named below are in `docs/BUILDING.md`. The previous reports are in
 `docs/history` (`STATUS-r31.md` for the spelling, `STATUS-r29.md` for the full set of task 011).
@@ -28,14 +28,14 @@ Everything edition 2 describes, with:
 ### Failures
 | Item | Still there | Now |
 |---|---|---|
-| 011 T8, crash in the random input (r28 p1) | yes, in the code: Kotlin's `toList()` on a set of weak references looks at the size, then takes the first element, which the collector may have removed | `WeakSet` asks before every step. `WeakSetTest` fails with the old code. The same pattern was in two more places (open dialogs, icon users), all changed. @MONKEY@ |
-| Requests with weather off (r28 p2 F1) | yes | the place row is disabled with weather off and says why; nothing typed is sent. `WeatherOffTest`; @TRAFFIC@ |
+| 011 T8, crash in the random input (r28 p1) | yes, in the code: Kotlin's `toList()` on a set of weak references looks at the size, then takes the first element, which the collector may have removed | `WeakSet` asks before every step. `WeakSetTest` fails with the old code. The same pattern was in two more places (open dialogs, icon users), all changed. 250,000 random events (seeds 1, 2, 3, 4 and 6, half with everything on; seed 4 crashed 0.6.0): 0 crashes, 0 "not responding" of the launcher |
+| Requests with weather off (r28 p2 F1) | yes | the place row is disabled with weather off and says why; nothing typed is sent. `WeatherOffTest`; tapping the row and typing on a release build: 0 packets, no connection: `27-place-row-with-weather-off` |
 | 018 T5, the snapped Cat (r29 p1 F1) | yes; from the r27 fix | it goes on to its place while the finger rests. `CatDragTest` has both cases and fails without the fix. Both cases 3 of 3 with the strip on the right and on the left |
 | 011 T5, memory after the session (r28 p1) | yes | measured as answer 019 says, see "Memory over a session" |
 | 011 T8a, two faults without 30 tries (r28 p1) | not reproduced | status bar at rest after a start: hidden in 40 of 40 (20 of them with six busy loops). Preview after a work profile's removal: 32 of 32 without a blank frame (`tools/r26_profile_blank.sh`) |
 | 011 T10, "isn't responding" once (r28 p1) | not reproduced | see "The first frame" |
 | 011 T11, strict checks (r28 p1) | yes, 3 lines in debug builds | 0 lines: the debug settings are read on a thread |
-| 012 D, scroll position after a kill (r28 p1) | yes | kept, 2 of 2 on a release build |
+| 012 D, scroll position after a kill (r28 p1) | yes | kept, 2 of 2 on a release build: `3-wallpaper-scroll-kill-before-after` |
 | 09 §1, media at 540 dpi (r28 p1), title at 480 and 500 dpi (p1, p4a) | yes | below 400 dp of width the controls take a second row: `1-media-480-500-540-before-after` |
 | SECURITY.md without versions (r28 p2 F2) | yes | lists 47 runtime dependencies with their versions |
 | First Home of a process draws Glance smaller (r28 p2 F3) | yes | full size in the first frame, 3 of 3 |
@@ -51,7 +51,7 @@ Everything edition 2 describes, with:
 |---|---|---|
 | Line pack invisible on light themes (r28 p1) | yes: one blue icon made the whole pack "many colors" | packs are judged icon by icon, also those chosen before the update: `20-line-pack-light-theme-after-update` |
 | Moved row over the strip (r28 p4a) | yes | stops at the strip's column: `02-strip-left-and-rtl` |
-| Favorites cut along a line (r28 p4a, p4b 12) | yes | they fade over 48 dp: `03-04-soft-ends-held-rest-end` |
+| Favorites cut along a line (r28 p4a, p4b 12) | yes | they fade over 48 dp: `25-soft-ends-scrolled` (as built), `03-04-soft-ends-held-rest-end` |
 | Calendar widget off center (r28 p4a) | yes | equal sides: `05-calendar-widget-before-after` |
 | Dark text shadow on the light list, once (r28 p4a) | 0 of 10 | a row kept aside takes the theme when it comes back; a test fails without the fix |
 | Test theme's strip letters and dot (r28 p4b 1, 8) | yes | 3.8 to 4:1, a dark dot: `10-test-theme-strip-and-dot` |
@@ -68,6 +68,9 @@ Everything edition 2 describes, with:
 | Glass's pane outline crosses date and clock (r29 p1 2) | yes | **kept**: the pane is part of the wallpaper (016 B1) and its remedy is in place (017 T24) |
 | The companion and the strip's panel (answer 018) | the Pencil could touch the panel's side | with the four panel themes in both variants, dot button on the strip's edge, the other edge and off: 2.0 dp above the panel; beside Skeuomorphic's groove 1.5 dp: `24-pencil-clear-of-panels` |
 
+Right-to-left (forced, mirrored in the picture), 3-button navigation and animations off, over the merged build: Home, its soft ends, a held swipe, the list, the
+options sheet and the dot button's menu are right: `26-right-to-left-and-3-buttons`. The dot button's menu was not opened with the real 3-button bar.
+
 ### Usability and accessibility
 | Item | Now |
 |---|---|
@@ -80,10 +83,23 @@ Everything edition 2 describes, with:
 | Kept, with the reason in DECISIONS | the companion not drawn without room (018 B3), back gesture at the strip's upper part, picker without letter headings, weather card without a temperature, small clock at a small set height, the note after a failed download, the weekly check after an install, the contacts question, the Cat sliding between steps (018 B4), panels' small movement (017 A4) |
 
 Found on the way: the first version of the soft ends drew the whole list as one picture on every frame and ended the emulator's graphics within 30 s with
-everything on (0.6.1 did not). Now only the two bands are drawn apart; 5 of 5 runs stayed up. The benches had asked for Glass's wallpaper by a name the
+everything on (0.6.1 did not). Now only two narrow bands are drawn apart, without a gradient; the final build stayed up in 3 of 3 runs of ten starts, where the first version ended each time. The benches had asked for Glass's wallpaper by a name the
 launcher doesn't know, so "everything on" was measured without the moving wallpaper in round 30; corrected.
 
 @FIRSTFRAME@
+
+## The slow rise of the Java heap (QA r28 p1)
+**A leak, fixed.** Home notes for each of its layers what screen readers and the keyboard had there before a panel covered it. A companion's trail is
+such a layer for a moment; its note, and with it the trail and its buffers, stayed for good. A heap dump after 80 minutes of use held 244 trails. The
+notes hold the layers weakly now. Release builds, Glass dark with clock, agenda, weather, media, the theme's companion and parallax; a cycle is about three minutes
+of use and one of rest; "in use" is the platform's figure for the Java heap after two forced collections:
+
+| | After the first use | Then |
+|---|---|---|
+| Before the fix | 8.5 MB (cycle 8) | 8.7, 8.9, 9.1, 9.4, 9.6, 9.7, 9.9, 10.2 (cycle 16) |
+| After the fix | 6.7 MB (cycle 1) | 6.7, 6.8, 6.8, 6.8, 6.8, 6.9, 6.9, 6.8, 6.8 (cycle 10) |
+
+Between collections the reading goes up and down by some megabytes in both; that part was only not collected yet.
 @SESSION@
 ## Open or unverified items
 | Item | Source | State |

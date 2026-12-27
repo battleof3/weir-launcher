@@ -356,6 +356,7 @@ def as_at_start(was):
 
 def main():
     sh(f"settings put system screen_off_timeout 1800000; svc power stayon true; input keyevent WAKEUP; wm dismiss-keyguard; cmd role add-role-holder android.app.role.HOME {P}")
+    home(); time.sleep(3)  # a fresh install makes its databases at its first start; the favorites are written into them
     if setup == "default": B.access(False); B.wallpaper("busy"); B.state("fav=9", "dot.swipe_up=flip_light_dark")
     elif setup == "everything": B.access(True); B.everything(); B.state("keep=1", "dot.swipe_up=flip_light_dark", "dot.long_press=open_agenda")
     elif setup == "catcafe":
@@ -366,7 +367,7 @@ def main():
     sh("logcat -b all -c"); log = open(logname, "w"); reader = subprocess.Popen(["adb", "-s", serial, "logcat", "-v", "threadtime", "--uid", uid], stdout=log)
     def turning(): return subprocess.Popen([HERE + "/tilt_sensors.sh", "3600"], env={**os.environ, "ANDROID_SERIAL": serial}, stdout=subprocess.DEVNULL) if setup == "everything" else None
     sh(f"cmd statusbar add-tile {P}/.tile.FlipTileService"); sh("settings put global animator_duration_scale 1")
-    B.warm(2); home(); time.sleep(60); was = stored(); print(f"  {len(was['favorites'].splitlines())} favorites, theme {was['theme']} {was['mode']}, top area {was['top_content']}", flush=True); begin = time.time(); seen_pid[0] = pid(); rounds = 0; readings = []; lengths = []
+    B.warm(2); home(); time.sleep(60); was = stored(); print(f"  {len(was['favorites'].splitlines())} favorites, theme {was['theme']} {was['mode']}, top area {was['top_content']}", flush=True); assert setup == "keep" or len(was["favorites"].splitlines()) == 9, "nine favorites expected"; begin = time.time(); seen_pid[0] = pid(); rounds = 0; readings = []; lengths = []
     def read(what):
         now[0] = "reading"; left_over = as_at_start(was) if what != "start" else {}; home(); time.sleep(60); total, part = pss(True); check()
         readings.append((what, total, seen_pid[0]))
