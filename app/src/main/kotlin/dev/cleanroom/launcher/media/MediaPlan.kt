@@ -1,0 +1,90 @@
+package dev.cleanroom.launcher.media
+
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * Task 019 A2 to A4: where everything in the media controls stands, in px. Pure arithmetic. Positions count from the controls'
+ * own start edge ([start] from the rows' start edge) and depend on the size step and the layout only, never on the track.
+ */
+class MediaPlan(
+    val start: Int,
+    val width: Int,
+    val height: Int,
+    /** The box a picture fits in. */
+    val boxW: Int,
+    val boxH: Int,
+    /** From the picture's end to the text's start, whatever the picture's shape. */
+    val textGap: Int,
+    /** Between two touch targets. */
+    val gap: Int,
+    val playTarget: Int,
+    val sideTarget: Int,
+    /** The longer side of the drawn symbols. */
+    val playSymbol: Float,
+    val sideSymbol: Float,
+    /** The room for the title and the artist, above the buttons. */
+    val textH: Int,
+) {
+    /** A target's left edge from the row's left edge; the row keeps its order in both layout directions. */
+    val playX get() = sideTarget + gap
+    val nextX get() = playX + playTarget + gap
+    val rowW get() = nextX + sideTarget
+
+    /** The size a picture of [w] x [h] is shown at: whole and as large as fits; beyond 2:1 or 1:2 it is cropped to that. */
+    fun picture(w: Int, h: Int): Pair<Int, Int> {
+        val shape = (w.toFloat() / h).coerceIn(0.5f, 2f)
+        return if (boxH * shape <= boxW) max(1, (boxH * shape).roundToInt()) to boxH else boxW to max(1, (boxW / shape).roundToInt())
+    }
+
+    companion object {
+        private const val BOX_W = 96f
+        private const val BOX_H = 72f
+        const val PLAY = 36f
+        const val SIDE = 28f
+        const val PLAY_TARGET = 56f
+        const val SIDE_TARGET = 48f
+        private const val TEXT_GAP = 12f
+        private const val MAX_GAP = 16f
+        /** A4: 124 dp with the 8 dp to the first favorite. */
+        private const val HEIGHT = 116f
+        /** Where the width is short, a square picture stays this much larger than the one of 0.6.2. */
+        private const val LARGER = 4f
+
+        /** The picture of 0.6.2 at the size [factor] on a screen [screenDp] wide, dp. */
+        fun oldPicture(factor: Float, screenDp: Int) = when {
+            screenDp < 400 -> min(40f * factor, 48f)
+            factor >= 1.3f -> 40f * factor
+            else -> 50f * factor
+        }
+
+        /**
+         * [rowW]: the rows' width; [inset]: from their start edge to the icons; [earliest]: the first px the controls may start at;
+         * [endClear]: kept free at the rows' end. [factor]: the size setting (the numbers are for its default). [titleLine],
+         * [artistLine]: the height of a line of text.
+         */
+        fun of(rowW: Int, inset: Int, earliest: Int, endClear: Int, factor: Float, screenDp: Int, density: Float, titleLine: Int, artistLine: Int): MediaPlan {
+            val k = factor / dev.cleanroom.launcher.ui.UiScale.forStep(dev.cleanroom.launcher.ui.UiScale.DEFAULT_STEP)
+            fun px(dp: Float) = (dp * density).roundToInt()
+            val play = px(PLAY_TARGET); val side = px(SIDE_TARGET); val targets = play + 2 * side
+            val textGap = px(TEXT_GAP * k); val wide = px(BOX_W * k)
+            var start = max(inset, earliest)
+            val end = rowW - endClear
+            // 1: the gaps shrink; 2: the box gets narrower; 3: the controls start before the icons.
+            val rest = end - start - textGap - targets
+            val gap = ((rest - wide) / 2).coerceIn(0, px(MAX_GAP))
+            var box = min(wide, rest - 2 * gap)
+            val least = min(wide, px(oldPicture(factor, screenDp) + LARGER))
+            if (box < least) {
+                val back = min(least - box, start - earliest).coerceAtLeast(0)
+                start -= back; box += back
+            }
+            // What the targets take doesn't shrink with the size step, so neither does their part of the height.
+            val most = px((HEIGHT - PLAY_TARGET) * k)
+            val oneLine = titleLine + artistLine
+            val textH = if (oneLine + titleLine <= most) oneLine + titleLine else oneLine
+            return MediaPlan(start, end - start, textH + play, max(box, 1), px(BOX_H * k), textGap, gap, play, side, PLAY * k * density, SIDE * k * density, textH)
+        }
+    }
+}

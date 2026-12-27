@@ -158,6 +158,8 @@ class AppRowView(
     private val padStart = dpi(if (markerColumn) 16f else 28f)
     /** How far the icon starts from the row's start edge (the leather panel behind the favorites reaches out from there). */
     val iconInset: Int get() = padStart + markerW
+    /** Where the icon starts to be seen, or the plate under it, which is a little wider. */
+    val iconStart: Int get() = iconInset - (entry?.let { icons?.cached(it) }?.let { ((iconSide(it) - iconSize) / 2f).coerceAtLeast(0f) } ?: 0f).toInt()
     private var gap = dpi(12f)
     private val handleW = dpi(56f)
 
@@ -698,6 +700,8 @@ class AppRowView(
     }
 
     @SuppressLint("ClickableViewAccessibility")
+    override fun performLongClick(): Boolean = super.performLongClick().also { if (it) swipe.giveUp() }
+
     override fun onTouchEvent(ev: MotionEvent): Boolean {
         // A touch that travels beyond the slop in any direction is a drag, never a tap or long press (spec 01 §5).
         when (ev.actionMasked) {
@@ -756,6 +760,9 @@ class AppRowView(
         return super.onTouchEvent(ev)
     }
 }
+
+/** [AppRowView.iconInset] of a favorite's row, for where there is none to ask. */
+internal fun favoriteInset(c: Context) = c.dpi(16f) + c.dpi(34f)
 
 /**
  * A row [width] wide moved sideways by [dx] px, with the letter strip beside its resting left and/or right edge: the part of

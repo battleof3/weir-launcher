@@ -29,7 +29,7 @@ import dev.cleanroom.launcher.ui.dpi
  */
 class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = false) : LinearLayout(context) {
     private val icon = SymbolView(context)
-    private val temp = TextView(context).apply {
+    private val temp: TextView = dev.cleanroom.launcher.ui.HomeTextView(context).apply {
         textSize = if (large) LARGE_TEMP_SP else (if (small) SMALL_TEMP_SP else 22f) * dev.cleanroom.launcher.ui.UiScale.factor
         includeFontPadding = false; maxLines = 1
         textDirection = View.TEXT_DIRECTION_LOCALE

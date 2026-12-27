@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSession
@@ -39,6 +40,12 @@ class HomeMedia(
 ) {
     private class Entry(val controller: MediaController, var playingSince: Long = 0, var pausedAt: Long = 0, var lastState: Int = PlaybackState.STATE_NONE) {
         var callback: MediaController.Callback? = null
+        /** The artwork at the size it is shown at; null: none. Kept for the shown session only. */
+        var art: Bitmap? = null
+        /** Counts what makes [art] stale (new metadata, another size); [artFor]: the count [art] was made for. */
+        var wanted = 1
+        var artFor = 0
+        fun dropArt() { art = null; wanted++ }
     }
 
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -156,7 +163,7 @@ class HomeMedia(
             val e = Entry(c)
             val cb = object : MediaController.Callback() {
                 override fun onPlaybackStateChanged(state: PlaybackState?) { track(e, state); evaluate() }
-                override fun onMetadataChanged(metadata: MediaMetadata?) { evaluate() }
+                override fun onMetadataChanged(metadata: MediaMetadata?) { e.wanted++; evaluate() }
                 override fun onSessionDestroyed() { handler.post { entries.remove(t); evaluate() } }
             }
             e.callback = cb
@@ -208,23 +215,73 @@ class HomeMedia(
         show(want)
     }
 
-    private var clearL = 0
-    private var clearR = 0
-    /** Room inside the card's physical left/right edge kept free for the strip's touch area (the card itself lines up with the rows). */
-    fun setStripClear(left: Int, right: Int) { clearL = left; clearR = right; card?.setStripClear(left, right) }
+    /** Where Home leaves room for the controls, px in the slot: its width, the icons' line, the earliest start, what stays free at the end. */
+    private data class Room(val width: Int, val inset: Int, val earliest: Int, val endClear: Int, val rtl: Boolean)
+    private var room: Room? = null
+    fun setRoom(width: Int, inset: Int, earliest: Int, endClear: Int, rtl: Boolean) {
+        val r = Room(width, inset, earliest, endClear, rtl)
+        if (r == room) return
+        room = r
+        card?.let { plan(it) }
+    }
 
-    fun applyTheme(t: dev.cleanroom.launcher.theme.Theme) { card?.applyTheme(t) }
+    /** Places everything anew; artwork made for another box is made again. */
+    private fun plan(c: MediaCard) {
+        val r = room ?: return
+        val m = context.resources
+        val (title, artist) = c.lines()
+        val was = c.plan
+        val p = MediaPlan.of(r.width, r.inset, r.earliest, r.endClear, dev.cleanroom.launcher.ui.UiScale.factor, m.configuration.screenWidthDp, m.displayMetrics.density, title, artist)
+        c.plan = p
+        val lp = c.layoutParams as FrameLayout.LayoutParams
+        val end = r.width - p.start - p.width
+        lp.leftMargin = if (r.rtl) end else p.start; lp.width = p.width; lp.height = p.height
+        c.layoutParams = lp
+        if (was != null && (was.boxW != p.boxW || was.boxH != p.boxH)) { shown?.let { it.wanted++; handler.post(reevaluate) } }
+        if (shownVisible && was?.height != p.height) setReserve(p.height, false)
+    }
+
+    fun applyTheme(t: dev.cleanroom.launcher.theme.Theme) { card?.let { it.applyTheme(t); plan(it) } } // another font may need another height
+
+    /** For the contrast helper of debug builds. */
+    internal val shownCard get() = card?.takeIf { shownVisible }
 
     private fun cardView(): MediaCard = card ?: MediaCard(context).also { c ->
         card = c
-        c.setStripClear(clearL, clearR)
-        slot.addView(c, FrameLayout.LayoutParams(-1, c.cardHeight, android.view.Gravity.TOP))
+        slot.addView(c, FrameLayout.LayoutParams(1, 1, android.view.Gravity.TOP or android.view.Gravity.LEFT))
+        plan(c)
         c.onControl = { ctl -> control(ctl) }
         c.onOpen = { open() }
     }
 
+    /** One picture at a time, away from the main thread; a newer wish makes the older result void. */
+    private val painter by lazy { java.util.concurrent.ThreadPoolExecutor(1, 1, 5, java.util.concurrent.TimeUnit.SECONDS, java.util.concurrent.LinkedBlockingQueue()) { Thread(it, "media-art") }.apply { allowCoreThreadTimeOut(true) } }
+
+    /** Reads the session's artwork and scales it to its place; only the scaled picture is kept (019 B). */
+    private fun fetchArt(e: Entry, p: MediaPlan) {
+        val wish = e.wanted; val ctl = e.controller
+        painter.execute {
+            val art = try {
+                val md = ctl.metadata
+                (md?.getBitmap(MediaMetadata.METADATA_KEY_ART) ?: md?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON))
+                    ?.let { val (w, h) = p.picture(it.width, it.height); MediaArt.fit(it, w, h) }
+            } catch (_: Exception) { null } catch (_: OutOfMemoryError) { null } // no picture then
+            handler.post { if (shown === e && e.wanted == wish) { e.art = art; e.artFor = wish; evaluate() } }
+        }
+    }
+
+    private var fetching: Pair<Entry, Int>? = null
+
     private fun show(e: Entry) {
         val c = cardView()
+        val p = c.plan ?: return // before Home's first layout; it calls again
+        if (shown !== e) { shown?.dropArt(); if (shown != null || !shownVisible) c.resetTrackMemory(); shown = e }
+        // A new track shows with its picture, a moment later, not first without it.
+        if (e.artFor != e.wanted) {
+            if (fetching != e to e.wanted) { fetching = e to e.wanted; fetchArt(e, p) }
+            return
+        }
+        fetching = null
         val ctl = e.controller
         val md = try { ctl.metadata } catch (_: Exception) { null }
         val ps = ctl.playbackState
@@ -233,39 +290,36 @@ class HomeMedia(
         val title = md?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: md?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
         val artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: md?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)
             ?: md?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
-        val art = md?.getBitmap(MediaMetadata.METADATA_KEY_ART) ?: md?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
         val info = MediaInfo(
             title = title?.clipped(dev.cleanroom.launcher.text.Clip.TITLE)?.takeIf { it.isNotBlank() } ?: context.getString(dev.cleanroom.launcher.R.string.media_untitled),
             artist = artist?.clipped(dev.cleanroom.launcher.text.Clip.TITLE)?.takeIf { it.isNotBlank() },
-            art = art,
+            art = e.art,
             playing = isPlaying(e.lastState),
             canPrev = acts and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L,
             canNext = acts and PlaybackState.ACTION_SKIP_TO_NEXT != 0L,
             appLabel = label.clipped(dev.cleanroom.launcher.text.Clip.LABEL),
         )
         val anim = Motion.enabled(context)
-        if (shown !== e) c.resetTrackMemory()
-        shown = e
         c.bind(info, anim && shownVisible)
         if (!shownVisible) {
             shownVisible = true
             slot.animate().cancel()
             slot.visibility = View.VISIBLE
             if (anim) { slot.alpha = 0f; slot.animate().alpha(1f).setDuration(Motion.FAST).start() } else slot.alpha = 1f
-            setReserve(c.cardHeight, anim)
+            setReserve(p.height, anim)
         }
     }
 
     private fun hide() {
-        if (!shownVisible) { shown = null; return }
+        if (!shownVisible) { shown?.dropArt(); shown = null; return }
         val anim = Motion.enabled(context)
         hideCommon(anim)
     }
 
-    private fun hideNow() { if (shownVisible) hideCommon(false) else shown = null }
+    private fun hideNow() { if (shownVisible) hideCommon(false) else { shown?.dropArt(); shown = null } }
 
     private fun hideCommon(anim: Boolean) {
-        shownVisible = false; shown = null
+        shownVisible = false; shown?.dropArt(); shown = null
         if (!anim) card?.clearContent()
         setReserve(0, anim)
         slot.animate().cancel()

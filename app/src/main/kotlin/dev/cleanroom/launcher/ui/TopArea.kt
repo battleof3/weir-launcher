@@ -40,8 +40,43 @@ import dev.cleanroom.launcher.weather.WeatherBadge
 import dev.cleanroom.launcher.weather.WeatherDisplay
 import java.util.Locale
 
+/** A shadow or halo as the platform's paints take it, px. [reach]: how far its blur can be seen. */
+class Shade(val radius: Float, val down: Float, val color: Int) { val reach get() = 3f * (0.57735f * radius + 0.5f) + down }
+
+/**
+ * Text over the wallpaper. The platform cuts a text's shadow at its radius, but the blur reaches almost twice as far, which showed as
+ * a straight edge beside the digits over a light picture (QA r30 p1d). Here the shadow is drawn whole; the views around it must not
+ * clip their children.
+ */
+open class HomeTextView(context: Context) : TextView(context) {
+    private var shades: List<Shade> = emptyList()
+    /** Several shadows, one over the other, as under the favorites' labels. */
+    fun shade(list: List<Shade>) { shades = list; list.last().let { setShadowLayer(it.radius, 0f, it.down, it.color) }; invalidate() }
+
+    /** Faded, each letter and its shadow are drawn fainter: a picture of the view's own size would cut the shadow. */
+    override fun hasOverlappingRendering() = false
+
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        val l = layout
+        if (l == null || shadowRadius <= 0f) { super.onDraw(canvas); return }
+        val room = height - extendedPaddingTop - extendedPaddingBottom - l.height
+        val down = when (gravity and android.view.Gravity.VERTICAL_GRAVITY_MASK) {
+            android.view.Gravity.CENTER_VERTICAL -> room / 2
+            android.view.Gravity.BOTTOM -> room
+            else -> 0
+        }.coerceAtLeast(0)
+        paint.color = currentTextColor
+        canvas.save()
+        canvas.translate(compoundPaddingLeft.toFloat(), (extendedPaddingTop + down).toFloat())
+        for (i in 0 until shades.size - 1) { val s = shades[i]; paint.setShadowLayer(s.radius, 0f, s.down, s.color); l.draw(canvas) }
+        if (shades.size > 1) shades.last().let { paint.setShadowLayer(it.radius, 0f, it.down, it.color) }
+        l.draw(canvas)
+        canvas.restore()
+    }
+}
+
 /** One-line text at [maxSp] that shrinks (down to [minSp]) until it fits the width it is given; its height follows the final size. */
-class FitTextView(context: Context) : TextView(context) {
+class FitTextView(context: Context) : HomeTextView(context) {
     var maxSp = 56f
     var minSp = 24f
     /** Measure the text with its spans (a small day period), so that it really fills the width; Standard keeps its size of before. */
@@ -208,6 +243,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         if (!changed) return false
         removeAllViews(); clock = null; head = null; weatherBadge = null; dateLine = null; agendaList = null; timeView = null; dateView = null; widgetView = null
         body = null; extras = null; dateBar = null
+        clipChildren = !content.hasClock
         when (content) {
             TopContent.NOTHING -> Unit
             TopContent.CLOCK, TopContent.CLOCK_AGENDA -> buildClock()
@@ -242,7 +278,7 @@ class TopArea(context: Context) : FrameLayout(context) {
             setOnClickListener { open(Intent(AlarmClock.ACTION_SHOW_ALARMS), this) }
             setOnLongClickListener { onLongPress(); true }
         }
-        val d = TextView(context).apply {
+        val d = HomeTextView(context).apply {
             textSize = DATE_SP
             maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
             textDirection = View.TEXT_DIRECTION_LOCALE
@@ -280,7 +316,14 @@ class TopArea(context: Context) : FrameLayout(context) {
         agendaList?.let { it.visibility = if (it.bind(agenda)) View.VISIBLE else View.GONE }
         applyArrangement()
         applyFormats()
+        openClips(col)
         addView(col, LayoutParams(-1, -2, Gravity.TOP))
+    }
+
+    /** The texts' shadows reach past their views ([HomeTextView]); a widget stays inside its place. */
+    private fun openClips(v: android.view.ViewGroup) {
+        v.clipChildren = false; v.clipToPadding = false
+        for (i in 0 until v.childCount) (v.getChildAt(i) as? android.view.ViewGroup)?.let { openClips(it) }
     }
 
     /** Task 008 B: a layout other than Standard; the agenda (content "clock, date and agenda") goes below it as in Standard. */
@@ -295,6 +338,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         agendaList?.let { it.visibility = if (it.bind(agenda)) View.VISIBLE else View.GONE }
         applyFormats()
         onData()
+        openClips(col)
         addView(col, LayoutParams(-1, -2, Gravity.TOP))
     }
 

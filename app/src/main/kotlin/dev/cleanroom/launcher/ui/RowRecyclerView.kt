@@ -34,28 +34,31 @@ class RowRecyclerView(context: Context) : SpringyRecyclerView(context) {
 
     /** How far the rows reach beyond the top and the bottom line they are cut at, in px, at most [limit]. */
     internal fun hiddenAbove(limit: Float): Float {
-        val first = getChildAt(0) ?: return 0f
+        val first = (0 until childCount).map { getChildAt(it) }.firstOrNull { getChildAdapterPosition(it) != NO_POSITION } ?: return 0f
         if (getChildAdapterPosition(first) > 0) return limit
         return (paddingTop - layoutManager!!.getDecoratedTop(first) - first.translationY).coerceIn(0f, limit)
     }
     internal fun hiddenBelow(limit: Float): Float {
-        val last = getChildAt(childCount - 1) ?: return 0f
+        // The last view may be a row that is leaving: it has no place in the list any more and hides nothing (QA r30 p1c).
+        var at = childCount - 1
+        while (at >= 0 && getChildAdapterPosition(getChildAt(at)) == NO_POSITION) at--
+        val last = getChildAt(at) ?: return 0f
         if (getChildAdapterPosition(last) < (adapter?.itemCount ?: 0) - 1) return limit
         return (layoutManager!!.getDecoratedBottom(last) + last.translationY - (height - paddingBottom)).coerceIn(0f, limit)
     }
 
     /**
      * Takes the rows away gradually from [edge] (nothing left) over [length] px; [down]: toward larger y. In plain steps, not with a
-     * gradient: a gradient taken out of a band ended the emulator's graphics within a minute (round 32), and the steps can't be seen.
+     * gradient: a gradient taken out of a band ended the emulator's graphics within a minute (round 32). Every step begins and ends on
+     * a whole pixel: with ends between two pixels, one line of each step kept the rows' full strength (QA r30 p1b).
      */
     private fun fade(c: Canvas, edge: Float, length: Float, down: Boolean) {
-        val h = length / FADE_STEPS
-        for (i in 0 until FADE_STEPS) {
-            // Eased at both ends, so that nothing shows a line where the rows are cut.
-            val t = (i + 0.5f) / FADE_STEPS
-            fadePaint.alpha = (255 * (1f - t * t * (3f - 2f * t))).roundToInt()
-            val near = edge + (if (down) i else -i - 1) * h
-            c.drawRect(0f, near, width.toFloat(), near + h, fadePaint)
+        val px = length.toInt(); val w = width.toFloat()
+        val steps = fadeSteps(px)
+        for (i in 0 until steps) {
+            val from = fadeEdge(i, steps, px).toFloat(); val to = fadeEdge(i + 1, steps, px).toFloat()
+            fadePaint.alpha = fadeAlpha((from + to) / 2f / px)
+            if (down) c.drawRect(0f, edge + from, w, edge + to, fadePaint) else c.drawRect(0f, edge - to, w, edge - from, fadePaint)
         }
     }
 
@@ -119,6 +122,12 @@ class RowRecyclerView(context: Context) : SpringyRecyclerView(context) {
         const val SHADOW_ROOM = 28f
         /** The height of a soft end, dp. */
         const val FADE_DP = 48f
-        const val FADE_STEPS = 32
     }
 }
+
+/** The steps of a soft end [px] pixels long: two pixels each, so that the difference between two of them can't be seen. */
+internal fun fadeSteps(px: Int) = ((px + 1) / 2).coerceAtLeast(1)
+/** Where step [i] of [steps] begins, in whole pixels from the cut. */
+internal fun fadeEdge(i: Int, steps: Int, px: Int) = i * px / steps
+/** How much is taken away at [t] (0 at the cut, 1 at the inner end); eased at both ends, so that nothing shows a line where the rows are cut. */
+internal fun fadeAlpha(t: Float) = (255 * (1f - t * t * (3f - 2f * t))).roundToInt()

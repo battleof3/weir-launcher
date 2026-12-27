@@ -165,6 +165,9 @@ class HorizontalSwipe(
     fun claimsUp(ev: MotionEvent): Boolean =
         armed && !dragging && SwipeRule.isSwipe(ev.rawX - downX, ev.rawY - downY, cfg.scaledTouchSlop.toFloat())
 
+    /** A long press has taken this gesture (its menu is open): the finger moves nothing any more (QA r30 p1b). */
+    fun giveUp() { if (!dragging) armed = false }
+
     /** Back to rest with a small overshoot; the indicator, drawn from the offset, goes with it. */
     fun springBack() {
         animateOffset(0f, Motion.ENTER, Motion.spring, 1f) { reclip() }

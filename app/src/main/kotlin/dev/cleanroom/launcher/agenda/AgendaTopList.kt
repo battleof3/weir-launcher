@@ -45,7 +45,7 @@ class AgendaTopList(context: Context) : LinearLayout(context) {
         shown = events.take(MAX_ROWS)
         val now = System.currentTimeMillis()
         for (e in shown) {
-            addView(TextView(context).apply {
+            addView(dev.cleanroom.launcher.ui.HomeTextView(context).apply {
                 text = rowText(e, now)
                 textSize = 15f * UiScale.factor
                 maxLines = 1; ellipsize = TextUtils.TruncateAt.END

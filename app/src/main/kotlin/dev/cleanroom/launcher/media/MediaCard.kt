@@ -1,28 +1,33 @@
 package dev.cleanroom.launcher.media
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Outline
+import android.graphics.Paint
+import android.graphics.Path
 import android.text.TextUtils
-import android.view.Gravity
+import android.util.TypedValue
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewOutlineProvider
-import android.widget.FrameLayout
-import android.widget.ImageButton
 import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.TextView
 import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.theme.Theme
 import dev.cleanroom.launcher.theme.ThemeKit
 import dev.cleanroom.launcher.theme.ThemeManager
+import dev.cleanroom.launcher.ui.HomeTextView
+import dev.cleanroom.launcher.ui.Motion
+import dev.cleanroom.launcher.ui.Shade
+import dev.cleanroom.launcher.ui.UiScale
 import dev.cleanroom.launcher.ui.dp
 import dev.cleanroom.launcher.ui.dpi
-import dev.cleanroom.launcher.ui.sdp
-import dev.cleanroom.launcher.ui.sdpi
 import dev.cleanroom.launcher.ui.ssp
 
-/** What the card shows. Track data lives in memory only (task 006 B3). */
+/** What the controls show. Track data lives in memory only (task 006 B3). [art] has the size it is shown at already. */
 class MediaInfo(
     val title: String,
     val artist: String?,
@@ -34,177 +39,145 @@ class MediaInfo(
 )
 
 /**
- * Task 006 B1: the slim media element. One card row about 1.6 favorite rows tall (scaled with the size setting): artwork
- * (when there is one), title, artist (when there is one), then previous, play/pause and next as 48 dp targets.
- * The card follows the layout direction; the transport group keeps the usual media order (previous, play, next, left to
- * right, icons not mirrored) in both directions.
+ * Task 019: the media controls on Home. They have no background: picture, texts and symbols stand on what is behind Home, with the
+ * theme's shadow or halo under them. The view is exactly the controls' area, from the picture's start to the buttons' end; [plan]
+ * says where everything stands. Picture, texts and the button row mirror with the layout; inside the row the order stays previous,
+ * play, next from left to right.
  */
-class MediaCard(context: Context) : LinearLayout(context) {
+class MediaCard(context: Context) : ViewGroup(context) {
     var onControl: ((Control) -> Unit)? = null
     var onOpen: (() -> Unit)? = null
 
     enum class Control { PREV, PLAY_PAUSE, NEXT }
 
-    private var radiusDp = ThemeManager.current.shapes.artDp
-    private val pad = context.sdpi(10f)
-    /**
-     * QA r19 p3: at the two largest size steps one row leaves the title about a fifth of the card's width, so the card has
-     * two rows there: artwork and texts across the full width, the controls below at the end side. About 1.9 favorite rows
-     * tall at those steps (09 §1: at most about two).
-     *
-     * QA r28 p1: a narrow screen (a large display size) leaves them as little room in one row, at every size step, so the card
-     * takes two rows there too. The artist then stays under the title at every step, and the controls have the lower row to
-     * themselves.
-     * Display size changes recreate Home, so the card is built again.
-     */
-    private val narrow = context.resources.configuration.screenWidthDp < ONE_ROW_WIDTH_DP
-    /** At the large steps on a wider screen the artist sits beside the controls, so the title can have two lines. */
-    private val artistWithControls = !narrow && dev.cleanroom.launcher.ui.UiScale.factor >= TWO_ROW_FROM
-    private val twoRow = stacked(context.resources.configuration.screenWidthDp, dev.cleanroom.launcher.ui.UiScale.factor)
-    /** On a narrow screen the artwork stops growing at 48 dp, which holds both lines of text at the largest step. */
-    private val artSize = when { narrow -> minOf(context.sdpi(40f), context.dpi(48f)); twoRow -> context.sdpi(40f); else -> context.sdpi(70f) - 2 * pad }
-    private val cardH = if (twoRow) pad + artSize + context.dpi(48f) + pad / 2 else context.sdpi(70f)
+    private var radius = 0f
     private val art = ImageView(context).apply {
-        scaleType = ImageView.ScaleType.CENTER_CROP
+        scaleType = ImageView.ScaleType.FIT_XY
         outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(v: View, o: Outline) = o.setRoundRect(0, 0, v.width, v.height, context.sdp(radiusDp)) // theme-ok: radius is the theme's artDp
+            override fun getOutline(v: View, o: Outline) = o.setRoundRect(0, 0, v.width, v.height, radius) // theme-ok: the theme's artDp, 8 dp at most
         }
         clipToOutline = true
+        visibility = GONE
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
-    private val title = TextView(context).apply {
-        setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, context.ssp(14f))
-        maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textAlignment = TEXT_ALIGNMENT_VIEW_START
-        includeFontPadding = false
+    private fun text(sp: Float) = HomeTextView(context).apply {
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, context.ssp(sp))
+        maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textAlignment = TEXT_ALIGNMENT_VIEW_START; includeFontPadding = false
     }
-    private val titlePx = title.textSize
-    private val artist = TextView(context).apply {
-        setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, context.ssp(13f))
-        maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textAlignment = TEXT_ALIGNMENT_VIEW_START
-    }
-    private val texts = LinearLayout(context).apply { orientation = VERTICAL; gravity = Gravity.CENTER_VERTICAL }
-    private val prev = button(R.drawable.ic_media_prev, R.string.media_prev) { onControl?.invoke(Control.PREV) }
-    private val play = button(R.drawable.ic_media_play, R.string.media_play) { onControl?.invoke(Control.PLAY_PAUSE) }
-    private val next = button(R.drawable.ic_media_next, R.string.media_next) { onControl?.invoke(Control.NEXT) }
-    private val content = LinearLayout(context) // art + texts, cross-faded on a track change
+    private val title = text(TITLE_SP)
+    private val artist = text(ARTIST_SP)
+    private val k = UiScale.factor / UiScale.forStep(UiScale.DEFAULT_STEP)
+    private val prev = button(Symbol.PREV, MediaPlan.SIDE, R.string.media_prev, Control.PREV)
+    private val play = button(Symbol.PLAY, MediaPlan.PLAY, R.string.media_play, Control.PLAY_PAUSE)
+    private val next = button(Symbol.NEXT, MediaPlan.SIDE, R.string.media_next, Control.NEXT)
+    /** The symbols' colors and the texts by name, for the contrast helper of debug builds. */
+    internal val symbols get() = listOf("previous" to prev, "play or pause" to play, "next" to next).filter { it.second.visibility == VISIBLE }.map { it.first to it.second.ink }
+    internal val texts get() = listOf("title" to title.text.toString(), "artist" to artist.text.toString())
 
-    val cardHeight get() = cardH
+    /** Set by [HomeMedia] before the view is laid out, and when the layout around it changes. */
+    var plan: MediaPlan? = null
+        set(v) { if (field !== v) { field = v; requestLayout() } }
+
     private var lastArt: Bitmap? = null
     private var lastKey: String? = null
 
     init {
-        orientation = HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        isClickable = true
-        isFocusable = true
-        applyPad()
+        clipChildren = false; clipToPadding = false
+        isClickable = true; isFocusable = true; defaultFocusHighlightEnabled = false
         setOnClickListener { onOpen?.invoke() }
-        content.orientation = HORIZONTAL
-        content.gravity = Gravity.CENTER_VERTICAL
-        content.addView(art, LayoutParams(artSize, artSize).apply { marginEnd = if (narrow) context.dpi(8f) else pad })
-        texts.addView(title, LayoutParams(-1, -2))
-        // QA r20 p1 O1: in the two-row card the artist sits on the controls row, so the title has two lines beside the artwork.
-        if (!artistWithControls) texts.addView(artist, LayoutParams(-1, -2))
-        content.addView(texts, LayoutParams(0, -2, 1f))
-        // Transport: fixed left-to-right order, as on every media control.
-        val group = LinearLayout(context).apply { orientation = HORIZONTAL; layoutDirection = LAYOUT_DIRECTION_LTR; gravity = Gravity.CENTER_VERTICAL }
-        val b = btnSize()
-        group.addView(prev, LayoutParams(b, b)); group.addView(play, LayoutParams(b, b)); group.addView(next, LayoutParams(b, b))
-        if (twoRow) {
-            orientation = VERTICAL
-            gravity = Gravity.NO_GRAVITY
-            addView(content, LayoutParams(-1, artSize))
-            val lower = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            lower.addView(if (artistWithControls) artist else View(context), LayoutParams(0, -2, 1f))
-            lower.addView(group, LayoutParams(-2, b))
-            addView(lower, LayoutParams(-1, b))
-        } else {
-            addView(content, LayoutParams(0, -2, 1f))
-            addView(group, LayoutParams(-2, -1))
-        }
+        for (v in listOf(art, title, artist, prev, play, next)) addView(v)
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         applyTheme(ThemeManager.current)
     }
 
-    /** Task 007 B: the card, its texts, artwork corners and buttons follow the theme (live). */
-    fun applyTheme(t: Theme) {
-        radiusDp = t.shapes.artDp
-        background = dev.cleanroom.launcher.theme.HomeKit.surface(context, t, t.colors.card, context.dp(t.shapes.mediaDp) * (cardH / context.dp(70f)).coerceAtMost(1.3f))
-        elevation = t.effects.elevationDp / 2f
-        foreground = ThemeKit.ripple(t.colors.ripple, dp(t.shapes.mediaDp))
-        title.setTextColor(t.colors.textPrimary); title.typeface = ThemeKit.typeface(context, t.type.bold)
-        artist.setTextColor(t.colors.textSecondary); artist.typeface = ThemeKit.typeface(context, t.type.body)
-        for (b in listOf(prev, play, next)) { b.background = ThemeKit.rippleOval(t.colors.rippleStrong); ThemeKit.tintIcon(b, t.colors.textPrimary) }
-        art.invalidateOutline()
-    }
-
-    private var clearL = 0
-    private var clearR = 0
-    /** QA r15 part 2: the card lines up with the favorite rows; the strip's touch area inside it stays free of the controls. */
-    fun setStripClear(left: Int, right: Int) { if (left != clearL || right != clearR) { clearL = left; clearR = right; applyPad() } }
-    private fun applyPad() {
-        val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
-        val top = if (twoRow) pad else 0
-        val bottom = if (twoRow) pad / 2 else 0
-        setPadding((if (rtl) 0 else pad) + clearL, top, (if (rtl) pad else 0) + clearR, bottom)
-    }
-    override fun onRtlPropertiesChanged(layoutDirection: Int) { super.onRtlPropertiesChanged(layoutDirection); applyPad() }
-
-    /**
-     * QA r19 p3: a title too long for one line takes a second line when the two lines and the artist fit the card's height
-     * (the card itself keeps its height). The choice depends only on the text, the width and the size, so it is stable.
-     */
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        if (title.textSize != titlePx) title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, titlePx)
-        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-        val w = title.measuredWidth - title.compoundPaddingLeft - title.compoundPaddingRight
-        val text = title.text ?: ""
-        if (w <= 0 || text.isEmpty()) { if (title.maxLines != 1) { title.maxLines = 1; super.onMeasure(widthMeasureSpec, heightMeasureSpec) }; return }
-        val one = title.paint.measureText(text, 0, text.length) <= w
-        // QA r20 p1 O2: from the font, not from the measured height. After a two-line title the artist had been measured in the
-        // little room left, so the same track got one or two lines depending on the track before it.
-        val fm = artist.paint.fontMetricsInt
-        val artistH = if (artist.visibility == VISIBLE && !artistWithControls) fm.descent - fm.ascent else 0
-        val fits2 = 2 * title.lineHeight + artistH <= (if (twoRow) artSize else cardH - context.sdpi(8f))
-        val want = if (!one && fits2) 2 else 1
-        // Under a two-line title the artist gives up its font padding, so both fit; the one-line look is unchanged.
-        val padded = want == 1 || artistWithControls
-        if (title.maxLines != want || artist.includeFontPadding != padded) {
-            title.maxLines = want; artist.includeFontPadding = padded
-            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-        }
-        // QA r22 p2: a title that two lines cut only because of the size step is drawn smaller, down to the smallest step's size;
-        // longer ones are cut at the full size. So is the one line of a narrow card (QA r28 p1).
-        if ((want == 2 || narrow) && cut()) {
-            var px = titlePx
-            val min = titlePx * dev.cleanroom.launcher.ui.UiScale.STEPS[0] / dev.cleanroom.launcher.ui.UiScale.factor
-            while (cut() && px > min) {
-                px = maxOf(min, px * 0.95f)
-                title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px); super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-            }
-            if (cut()) { title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, titlePx); super.onMeasure(widthMeasureSpec, heightMeasureSpec) }
-        }
-    }
-
-    private fun cut() = title.layout?.let { l -> l.lineCount > 0 && l.getEllipsisCount(l.lineCount - 1) > 0 } ?: false
-
-    private fun btnSize() = dpi(48f) // the touch minimum; larger steps keep the room for the title
-
-    private fun button(icon: Int, desc: Int, click: () -> Unit) = ImageButton(context).apply {
-        setImageResource(icon)
-        val ip = minOf(context.sdpi(10f), context.dpi(12f)) // the 48 dp target keeps a readable symbol at the large steps
-        setPadding(ip, ip, ip, ip)
-        scaleType = ImageView.ScaleType.FIT_CENTER
+    private fun button(s: Symbol, dp: Float, desc: Int, control: Control) = SymbolButton(context, context.dp(dp) * k).apply {
+        symbol = s
         contentDescription = context.getString(desc)
-        setOnClickListener { click() }
+        setOnClickListener { onControl?.invoke(control) }
     }
 
-    /** [animate]: a track change cross-fades the content (never when animations are off; [fade] is that decision). */
+    /** Height of a line of the title and of the artist in the theme's fonts and the system's text size. */
+    fun lines(): Pair<Int, Int> = height(title) to height(artist)
+    private fun height(v: HomeTextView) = v.paint.fontMetricsInt.let { it.descent - it.ascent }
+
+    /** 019 A1: the colors and the shadow of text over the wallpaper, live. A theme's row panel doesn't reach here, so its text colors don't either. */
+    fun applyTheme(t: Theme) {
+        val c = t.colors
+        radius = context.dp(minOf(t.shapes.artDp, 8f))
+        val halo = context.dp(if (t.look.haloDp > 0f) t.look.haloDp else 5f); val down = context.dp(1f)
+        // As a favorite's label has it: a wide halo and a dense one, drawn twice.
+        val dense = Shade(halo, down, c.homeShadowLabel)
+        val main = listOf(Shade(context.dp(10f), down, c.homeShadow), dense, dense)
+        val panels = t.look.plate != null || t.look.materials?.let { it.row != null || it.leather != null } == true
+        title.setTextColor(c.homeText); title.typeface = ThemeKit.typeface(context, t.type.bold); title.shade(main)
+        artist.setTextColor(if (panels) c.homeTextSecondary else c.homePreview); artist.typeface = ThemeKit.typeface(context, t.type.body)
+        artist.shade(listOf(Shade(context.dp(6f), down, c.homeShadow), Shade(context.dp(3f), down, c.homeShadow)))
+        for (b in listOf(prev, play, next)) { b.style(c.homeText, main); b.background = ThemeKit.rippleOval(c.rippleStrong) }
+        // Pressed or focused, the whole area shows it, a little outside the picture and the buttons.
+        val out = context.dp(6f)
+        foreground = ThemeKit.feedback(c.ripple, object : android.graphics.drawable.Drawable() {
+            private val solid = Paint(Paint.ANTI_ALIAS_FLAG)
+            override fun draw(c: Canvas) { val b = bounds; c.drawRoundRect(b.left - out, b.top - out, b.right + out, b.bottom + out, radius + out, radius + out, solid) } // theme-ok: follows the picture's corners
+            override fun setAlpha(alpha: Int) {}
+            override fun setColorFilter(cf: android.graphics.ColorFilter?) {}
+            @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+        }) { box, w, h -> box.set(-out, -out, w + out, h + out); radius + out }
+        art.invalidateOutline()
+        requestLayout()
+    }
+
+    // ------------------------------------------------------------------ layout
+
+    private fun exactly(v: Int) = MeasureSpec.makeMeasureSpec(v, MeasureSpec.EXACTLY)
+    private fun picture(p: MediaPlan) = lastArt?.let { p.picture(it.width, it.height) } ?: (0 to 0)
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val p = plan
+        if (p == null) { setMeasuredDimension(0, 0); return }
+        setMeasuredDimension(p.width, p.height)
+        val (pw, ph) = picture(p)
+        art.measure(exactly(pw), exactly(ph))
+        val room = exactly((p.width - if (pw > 0) pw + p.textGap else 0).coerceAtLeast(0))
+        val any = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+        artist.measure(room, any)
+        // A4: a second line for a long title where the height allows it. Letters of another script may need higher lines, so it is measured.
+        val left = p.textH - if (artist.visibility == VISIBLE) artist.measuredHeight else 0
+        title.maxLines = 2; title.measure(room, any)
+        if (title.measuredHeight > left && title.lineCount > 1) { title.maxLines = 1; title.measure(room, any) }
+        play.measure(exactly(p.playTarget), exactly(p.playTarget))
+        for (b in listOf(prev, next)) b.measure(exactly(p.sideTarget), exactly(p.sideTarget))
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val p = plan ?: return
+        val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+        fun put(v: View, start: Int, top: Int) { val x = if (rtl) p.width - start - v.measuredWidth else start; v.layout(x, top, x + v.measuredWidth, top + v.measuredHeight) }
+        // The buttons stand at the lower edge whatever plays; the texts right above them.
+        val top = p.height - p.playTarget
+        val row = if (rtl) 0 else p.width - p.rowW
+        val side = top + (p.playTarget - p.sideTarget) / 2
+        prev.layout(row, side, row + p.sideTarget, side + p.sideTarget)
+        play.layout(row + p.playX, top, row + p.playX + p.playTarget, top + p.playTarget)
+        next.layout(row + p.nextX, side, row + p.nextX + p.sideTarget, side + p.sideTarget)
+        val x = if (art.measuredWidth > 0) art.measuredWidth + p.textGap else 0
+        val artistTop = top - if (artist.visibility == VISIBLE) artist.measuredHeight else 0
+        put(artist, x, artistTop)
+        put(title, x, artistTop - title.measuredHeight)
+        // Beside the middle of what is seen there: from the title's top to the symbols' lower end.
+        val seen = p.height - ((p.playTarget - p.playSymbol) / 2).toInt()
+        put(art, 0, ((title.top + seen - art.measuredHeight) / 2).coerceIn(0, maxOf(0, p.height - art.measuredHeight)))
+    }
+
+    // ------------------------------------------------------------------ track changes
+
+    /** [fade]: a track change cross-fades picture and texts, the old and the new each in its own place (never when animations are off). */
     fun bind(i: MediaInfo, fade: Boolean) {
         val key = i.title + "\u0000" + (i.artist ?: "")
         val sameTrack = lastKey == key
-        // Players report a track more than once, each time with a new copy of the same artwork: it is swapped in place. Artwork that appears or goes away does fade.
-        val changed = lastKey != null && !(sameTrack && (lastArt == null) == (i.art == null))
+        // Players report a track more than once, each time with a new copy of the same artwork: it is swapped in place. Artwork that
+        // appears, goes away or has another shape does fade.
+        val sameArt = lastArt?.width == i.art?.width && lastArt?.height == i.art?.height
+        val changed = lastKey != null && !(sameTrack && sameArt)
         lastKey = key
         if (sameTrack && fadeAnim != null && fade) { applyTrack(i); applyControls(i); return } // the running fade goes on (artwork that came late joins it)
         val before = if (changed && fade) snapshot() else null
@@ -213,29 +186,30 @@ class MediaCard(context: Context) : LinearLayout(context) {
         if (before != null) startFade(before)
     }
 
-    // QA r20 p1 O4: a track change is a true cross-fade. A picture of the old track fades out over the new one fading in, so
-    // the card is never empty in between. The picture lives only for the fade.
+    // QA r20 p1 O4: a picture of the old track fades out over the new one fading in, so nothing is empty in between. It lives only for the fade.
     private var leaving: Bitmap? = null
     private var newAlpha = 1f
-    private var fadeAnim: android.animation.ValueAnimator? = null
-    private val leavingPaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+    private var fadeAnim: ValueAnimator? = null
+    private val leavingPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    /** Room around the picture of the old track for the shadows. */
+    private val margin = context.dpi(16f)
 
     private fun startFade(old: Bitmap) {
         leaving = old
         setNewAlpha(0f)
-        fadeAnim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = dev.cleanroom.launcher.ui.Motion.FAST
+        fadeAnim = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = Motion.FAST
             addUpdateListener { setNewAlpha(it.animatedValue as Float) }
-            addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: android.animation.Animator) { if (fadeAnim === animation) endFade() }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) { if (fadeAnim === animation) endFade() }
             })
             start()
         }
     }
 
     private fun setNewAlpha(a: Float) {
-        newAlpha = a; content.alpha = a
-        if (artistWithControls) artist.alpha = a // otherwise the artist is part of [content]
+        newAlpha = a
+        art.alpha = a; title.alpha = a; artist.alpha = a
         invalidate()
     }
 
@@ -245,20 +219,17 @@ class MediaCard(context: Context) : LinearLayout(context) {
         if (newAlpha < 1f) setNewAlpha(1f)
     }
 
-    /** The track's texts and artwork as shown now (without the card and its controls); null when it cannot be drawn. */
+    /** The track's texts and artwork as shown now (without the controls); null when it cannot be drawn. */
     private fun snapshot(): Bitmap? {
         if (width <= 0 || height <= 0 || !isShown) return null
         return try {
-            Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { b ->
-                val c = android.graphics.Canvas(b)
+            Bitmap.createBitmap(width + 2 * margin, height + 2 * margin, Bitmap.Config.ARGB_8888).also { b ->
+                val c = Canvas(b)
                 for (v in listOf(art, title, artist)) {
                     if (v.visibility != VISIBLE || v.width <= 0) continue
-                    val r = android.graphics.Rect(0, 0, v.width, v.height)
-                    offsetDescendantRectToMyCoords(v, r)
-                    c.save(); c.translate(r.left.toFloat(), r.top.toFloat())
-                    if (v === art) c.clipPath(android.graphics.Path().apply { // a software canvas ignores the view's rounded outline
-                        val rad = context.sdp(radiusDp)
-                        addRoundRect(0f, 0f, v.width.toFloat(), v.height.toFloat(), rad, rad, android.graphics.Path.Direction.CW) // theme-ok: radius is the theme's artDp
+                    c.save(); c.translate((v.left + margin).toFloat(), (v.top + margin).toFloat())
+                    if (v === art) c.clipPath(Path().apply { // a software canvas ignores the view's rounded outline
+                        addRoundRect(0f, 0f, v.width.toFloat(), v.height.toFloat(), radius, radius, Path.Direction.CW) // theme-ok: radius is the theme's artDp
                     })
                     v.draw(c); c.restore()
                 }
@@ -266,36 +237,28 @@ class MediaCard(context: Context) : LinearLayout(context) {
         } catch (e: Exception) { null } // for example artwork a software canvas cannot draw: the new track shows at once
     }
 
-    override fun dispatchDraw(canvas: android.graphics.Canvas) {
+    override fun dispatchDraw(canvas: Canvas) {
+        leaving?.let { leavingPaint.alpha = ((1f - newAlpha) * 255).toInt(); canvas.drawBitmap(it, -margin.toFloat(), -margin.toFloat(), leavingPaint) }
         super.dispatchDraw(canvas)
-        leaving?.let { leavingPaint.alpha = ((1f - newAlpha) * 255).toInt(); canvas.drawBitmap(it, 0f, 0f, leavingPaint) }
     }
 
     private fun applyTrack(i: MediaInfo) {
-        if (title.text?.toString() != i.title) {
-            title.text = i.title
-            // QA r21 p4: a TextView whose new text is as tall as the old one asks for no layout, so after a one-line title a long one
-            // stayed on one line: the choice in [onMeasure] was not made again. The new title is always measured.
-            title.requestLayout()
-        }
+        if (title.text?.toString() != i.title) title.text = i.title
         artist.text = i.artist ?: ""
         artist.visibility = if (i.artist.isNullOrEmpty()) GONE else VISIBLE
-        if (lastArt !== i.art || art.drawable == null && i.art != null) art.setImageBitmap(i.art)
-        lastArt = i.art
-        art.visibility = if (i.art != null) VISIBLE else GONE // no artwork: no image slot, the text starts at the edge
-        // The card has no padding of its own at the end side (the buttons bring theirs): on a narrow screen the texts run up to there.
-        content.setPaddingRelative(0, 0, if (narrow) pad else 0, 0)
+        if (lastArt !== i.art) { art.setImageBitmap(i.art); lastArt = i.art }
+        art.visibility = if (i.art != null) VISIBLE else GONE // no artwork, no place for it: the texts start at the edge
+        requestLayout() // a text view asks for none when the new text is as tall as the old one (QA r21 p4)
     }
 
     private fun applyControls(i: MediaInfo) {
-        prev.visibility = if (i.canPrev) VISIBLE else GONE
-        next.visibility = if (i.canNext) VISIBLE else GONE
-        play.setImageResource(if (i.playing) R.drawable.ic_media_pause else R.drawable.ic_media_play)
+        prev.visibility = if (i.canPrev) VISIBLE else INVISIBLE
+        next.visibility = if (i.canNext) VISIBLE else INVISIBLE
+        play.symbol = if (i.playing) Symbol.PAUSE else Symbol.PLAY
         play.contentDescription = context.getString(if (i.playing) R.string.media_pause else R.string.media_play)
-        val t = i.title
         contentDescription = when {
-            i.artist.isNullOrEmpty() -> context.getString(if (i.playing) R.string.media_description_no_artist else R.string.media_description_paused_no_artist, t, i.appLabel)
-            else -> context.getString(if (i.playing) R.string.media_description else R.string.media_description_paused, t, i.artist, i.appLabel)
+            i.artist.isNullOrEmpty() -> context.getString(if (i.playing) R.string.media_description_no_artist else R.string.media_description_paused_no_artist, i.title, i.appLabel)
+            else -> context.getString(if (i.playing) R.string.media_description else R.string.media_description_paused, i.title, i.artist, i.appLabel)
         }
     }
 
@@ -305,17 +268,7 @@ class MediaCard(context: Context) : LinearLayout(context) {
         play.contentDescription = null
     }
 
-    companion object {
-        /** From this size factor (step 3, 1.30) the card uses two rows. */
-        private const val TWO_ROW_FROM = 1.3f
-        /**
-         * Below this screen width it does at every step: beside artwork and three 48 dp controls, one row has about the width
-         * less 315 dp for the texts, which is under 85 dp there.
-         */
-        private const val ONE_ROW_WIDTH_DP = 400
-
-        internal fun stacked(screenWidthDp: Int, factor: Float) = factor >= TWO_ROW_FROM || screenWidthDp < ONE_ROW_WIDTH_DP
-    }
-
     fun resetTrackMemory() { lastKey = null; lastArt = null; art.setImageDrawable(null) }
+
+    private companion object { const val TITLE_SP = 14f; const val ARTIST_SP = 13f }
 }

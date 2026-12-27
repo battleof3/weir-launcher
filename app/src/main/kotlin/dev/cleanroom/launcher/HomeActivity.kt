@@ -201,6 +201,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun homeUncovered() {
         if (favHintPending) { root.removeCallbacks(showFavHint); root.postDelayed(showFavHint, HOME_BACK_DELAY_MS + 150) }
         if (!pendingHome) return
+        // Nothing to play with system animations off: the new state is there at once, not a moment after the old one (QA r30 p1b).
+        if (!Motion.enabled(this)) { holdUntil = 0L; root.removeCallbacks(flushPending); flushPending.run(); if (!pendingHome) return }
         holdUntil = android.os.SystemClock.uptimeMillis() + HOME_BACK_DELAY_MS
         root.removeCallbacks(flushPending); root.postDelayed(flushPending, HOME_BACK_DELAY_MS + 10)
     }
@@ -234,7 +236,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun clipTopAboveRows(on: Boolean = true) {
         val limit = favs.top + favs.translationY + (favs.getChildAt(0)?.top ?: favs.paddingTop)
         for (v in listOfNotNull(topArea, ghostView)) {
-            v.clipBounds = if (on) Rect(0, 0, v.width, (limit - (v.top + v.translationY)).toInt().coerceIn(0, v.height)) else null
+            v.clipBounds = if (on) (limit - (v.top + v.translationY)).toInt().coerceAtLeast(0).let { Rect(-v.left, -v.top, 2 * v.width, it) } else null
         }
     }
 
@@ -1428,7 +1430,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (n == 0) return 0
         var sum = 0; val c = favs.childCount
         for (i in 0 until c) sum += favs.getChildAt(i).height
-        return if (c >= n) sum else if (c > 0) sum / c * n else n * rowH
+        // A row not there yet counts with its plain height: the others may be taller for a preview (QA r30 p1c).
+        return if (c >= n) sum else sum + (n - c) * rowH
     }
 
     /**
@@ -1515,12 +1518,14 @@ class HomeActivity : ComponentActivity(), SearchHost {
             if (topCur0 < 0 && low) stackEarly(h - pad - padBottomTarget)
             favs.setPadding(sideL, pad, sideR, padBottomTarget)
             val mlp = mediaSlot.layoutParams as FrameLayout.LayoutParams
-            // QA r15 part 2: the card lines up with the favorite rows (same side margins); inside it, the strip's own touch area on
-            // its physical side is kept free of the controls (padding), as before.
-            val clear = scrubber.touchWidth + dpi(4f)
+            // 019 A4: the controls start where the favorites' icons do and end before the strip's touch area; neither edge's is entered.
+            fun clear(left: Boolean) = max(0, (if (left == settings.stripLeft) scrubber.touchWidth + dpi(4f) else if (settings.stripBothEdges) scrubber.secondTouchWidth else 0) - (if (left) sideL - bars.left else sideR - bars.right))
             val ml = sideL
             val mr = sideR
-            if (::media.isInitialized) media.setStripClear(if (settings.stripLeft) max(0, clear - sideL) else 0, if (settings.stripLeft) 0 else max(0, clear - sideR))
+            if (::media.isInitialized) {
+                val rtl = window.decorView.layoutDirection == View.LAYOUT_DIRECTION_RTL
+                media.setRoom(root.width - sideL - sideR, favIconLine(), clear(rtl), clear(!rtl), rtl)
+            }
             val slotH = (if (mediaReserve > 0 || mediaSlot.visibility != View.GONE) mediaSlotH else 0).coerceAtLeast(1)
             if (mlp.leftMargin != ml || mlp.rightMargin != mr || mlp.height != slotH) {
                 mlp.leftMargin = ml; mlp.rightMargin = mr; mlp.height = slotH; mediaSlot.layoutParams = mlp
@@ -1534,7 +1539,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // picture (ghostTop) and the new one fades in.
         val running = animActive
         if (!(running && topTarget == animTop && padTarget == animPad)) {
-            val offFav0 = if (topCur >= 0 && !rowsMove) (favTopCur + favs.translationY - favTopTarget) else 0f
+            val listMoves = topCur >= 0 && !rowsMove
+            val favWas = favTopCur + favs.translationY
+            var offFav0 = if (listMoves) favWas - favTopTarget else 0f
             rowsMove = false
             val offCard0 = if (topCur >= 0) (cardLp.topMargin + notifHint.translationY - (usableTop + topTarget + dpi(12f))) else 0f
             val t0 = topCur
@@ -1572,7 +1579,12 @@ class HomeActivity : ComponentActivity(), SearchHost {
                 favs.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
                     override fun onPreDraw(): Boolean {
                         favs.viewTreeObserver.removeOnPreDrawListener(this)
-                        if (favPadAnim === anim) { clipTopAboveRows(); anim.start() }
+                        if (favPadAnim === anim) {
+                            // The first row's place was a guess until now; with the real one the rows start exactly where they were (QA r30 p1c).
+                            val first = favs.layoutManager?.findViewByPosition(0)
+                            if (listMoves && first != null && !favs.canScrollVertically(-1)) { offFav0 = favWas - (favs.top + first.top); favs.translationY = offFav0 }
+                            clipTopAboveRows(); anim.start()
+                        }
                         return true
                     }
                 })
@@ -1593,6 +1605,12 @@ class HomeActivity : ComponentActivity(), SearchHost {
     }
 
     private val mediaGap get() = dpi(8f)
+
+    /** From the rows' start edge to where the favorites' icons, or the plates under them, start. */
+    private fun favIconLine(): Int {
+        for (i in 0 until favs.childCount) (favs.getChildAt(i) as? dev.cleanroom.launcher.ui.AppRowView)?.let { return it.iconStart }
+        return dev.cleanroom.launcher.ui.favoriteInset(this)
+    }
 
     /**
      * Task 006 B2: reserve [heightPx] for the media element above the favorites (0: hidden). The slot itself is shown/hidden by

@@ -65,7 +65,7 @@ abstract class ClockBody(protected val c: Context, protected val act: ClockActio
     /** The extras and tiles from [d]; returns whether something appeared, went or changed. */
     abstract fun setData(d: ClockData, loc: Locale, is24: Boolean): Boolean
 
-    protected fun text(sp: Float, lines: Int = 1) = TextView(c).apply {
+    protected fun text(sp: Float, lines: Int = 1): TextView = dev.cleanroom.launcher.ui.HomeTextView(c).apply {
         textSize = sp * UiScale.factor; maxLines = lines; ellipsize = TextUtils.TruncateAt.END
         includeFontPadding = false; textDirection = View.TEXT_DIRECTION_LOCALE
     }
@@ -162,7 +162,10 @@ class BigClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(c, 
         col.setPaddingRelative(side(28f), s(52f), side(28f), s(24f))
         clickable(time) { act.openClock(it) }
         clickable(date) { act.openCalendar(it) }
-        head.addView(time, LinearLayout.LayoutParams(-1, -2))
+        // Its own picture ends at the view's edge: room around the digits for their shadow, which takes no place in the layout.
+        val room = c.dp(16f).toInt()
+        time.setPadding(room, room, room, room)
+        head.addView(time, LinearLayout.LayoutParams(-1, -2).apply { setMargins(-room, -room, -room, -room) })
         head.addView(date, LinearLayout.LayoutParams(-1, -2).apply { topMargin = s(2f) })
         head.addView(bar, LinearLayout.LayoutParams(s(36f), s(3f)).apply { topMargin = s(10f) })
         col.addView(head, LinearLayout.LayoutParams(-1, -2))
@@ -447,7 +450,7 @@ class StandardExtras(c: Context, act: ClockActions, wants: ClockWants) : ClockBo
 }
 
 /** Text on at most [lines] lines that shrinks from [maxSp] until every word and the whole text fit (Glance's full date). */
-class FitLinesView(c: Context, private val maxSp: Float, private val lines: Int, private val minSp: Float = 12f) : TextView(c) {
+class FitLinesView(c: Context, private val maxSp: Float, private val lines: Int, private val minSp: Float = 12f) : dev.cleanroom.launcher.ui.HomeTextView(c) {
     init { maxLines = lines; includeFontPadding = false; textDirection = TEXT_DIRECTION_LOCALE; breakStrategy = android.graphics.text.LineBreaker.BREAK_STRATEGY_BALANCED }
 
     override fun onMeasure(wSpec: Int, hSpec: Int) {
