@@ -11,21 +11,23 @@ plates, plate shapes, note colors) takes turns and is counted only when the laun
 Without -m the session is the one of T5: a warm-up of at least four whole rounds that goes on until everything of B1's list was done, then five
 more rounds. After the warm-up's last round and after each later one, every setting is put back in the running process as it was at the start,
 with the wallpaper, media and notifications; the phone lies still for a minute on Home; then memory is read. Between 5 and 10 % growth there are
-three more rounds. With -m it runs for that many minutes and reads memory after every round.
+three more rounds. The state is kept after every round in the log file's name plus .json: where the script itself
+stopped, -c with that file goes on in the same process of the launcher. With -m it runs for that many minutes and reads memory after every round.
 After every step the script looks for a crash, an "isn't responding" report or window, a missing focused window and a process that is gone or new
 (then the system's exit record is printed). All of them are printed with the step they came in. The launcher's own log goes to the log file, for
 the privacy check. Needs a rooted emulator with what tools/start_bench.py needs; nothing is installed or removed.
 """
-import glob, html, os, random, re, statistics as st, subprocess, sys, time
+import glob, html, json, os, random, re, statistics as st, subprocess, sys, time
 import importlib.util
 HERE = os.path.dirname(os.path.abspath(__file__))
-args = sys.argv[1:]; serial = os.environ.get("ANDROID_SERIAL", "emulator-5554"); minutes = None; warm_rounds = 4; seed = 1; logname = None
-while args and args[0] in ("-s", "-m", "-w", "-r", "-l"):
+args = sys.argv[1:]; serial = os.environ.get("ANDROID_SERIAL", "emulator-5554"); minutes = None; warm_rounds = 4; seed = 1; logname = resume = None
+while args and args[0] in ("-s", "-m", "-w", "-r", "-l", "-c"):
     k, v, args = args[0], args[1], args[2:]
     if k == "-s": serial = v
     elif k == "-m": minutes = float(v)
     elif k == "-w": warm_rounds = int(v)
     elif k == "-r": seed = int(v)
+    elif k == "-c": resume = v
     else: logname = v
 setup, only = (args or ["default"])[0], args[1:]; logname = logname or f"/tmp/session-{setup}.log"
 sys.argv = ["start_bench.py", "-s", serial]; sys.dont_write_bytecode = True
@@ -133,11 +135,19 @@ covered = set()
 def value(k):
     if k in SWITCH: return prefs("settings").get(k, SWITCH[k][2])
     return prefs(CHOICE[k][0]).get(k, CHOICE[k][4])
+def accent_name(v):
+    """An accent from the wallpaper is named by its place and their number ("From the wallpaper, 1 of 3"), so it is read from the screen."""
+    begins = RES["accent_wallpaper_n"].split("%")[0] + v[-1]
+    for _ in range(4):
+        hit = [t for t, _, _ in nodes() if t.startswith(begins)]
+        if hit: return hit[0]
+        swipe(540, 1800, 540, 1300, 250, 0.4)
+    return begins
 def choose(k, v):
     """Chooses [v] for the setting [k] on its screen, unless it is stored already; True when the launcher stored it."""
     if value(k) != v:
         if k in SWITCH: settings(SWITCH[k][0]); press(RES[SWITCH[k][1]], 6)
-        else: settings(CHOICE[k][1]); press(CHOICE[k][2], 6); press(CHOICE[k][3][v], 6)
+        else: settings(CHOICE[k][1]); press(CHOICE[k][2], 6); press(CHOICE[k][3].get(v) or accent_name(v), 6)
         time.sleep(0.4)
     ok = value(k) == v
     if ok: covered.add(f"{k}={v}")
@@ -330,6 +340,7 @@ def stored():
 def differ(was): n = stored(); return {k: (was[k], n[k]) for k in was if was[k] != n[k]}
 def as_at_start(was):
     """Every setting as at the start, by the settings screens in the running process: memory is compared like with like. What still differs is returned."""
+    B.wall[0] = None; B.wallpaper(WALL.get(setup, "busy")); time.sleep(1)  # first: accents may come from it
     for attempt in range(3):
         d = differ(was)
         if not d: break
@@ -352,27 +363,35 @@ def as_at_start(was):
             if value(k) != was[k]: choose(k, was[k])
         if stored()["parallax here"] != was["parallax here"]: movable(lambda: (settings(A), press("Parallax while scrolling", 6)))
         if "chosen icons" in d: clear_picks(was["chosen icons"])
-    B.wall[0] = None; B.wallpaper(WALL.get(setup, "busy")); B.media(False); B.previews(False)
+    B.media(False); B.previews(False)
     if setup == "everything": B.media(True); B.previews(True)
     key(4); key(4); return differ(was)
 
 def main():
     sh(f"settings put system screen_off_timeout 1800000; svc power stayon true; input keyevent WAKEUP; wm dismiss-keyguard; cmd role add-role-holder android.app.role.HOME {P}")
-    home(); time.sleep(3)  # a fresh install makes its databases at its first start; the favorites are written into them
-    if setup == "default": B.access(False); B.wallpaper("busy"); B.state("fav=9", "dot.swipe_up=flip_light_dark")
+    if not resume: home(); time.sleep(3)  # a fresh install makes its databases at its first start; the favorites are written into them
+    if resume: pass
+    elif setup == "default": B.access(False); B.wallpaper("busy"); B.state("fav=9", "dot.swipe_up=flip_light_dark")
     elif setup == "everything": B.access(True); B.everything(); B.state("keep=1", "dot.swipe_up=flip_light_dark", "dot.long_press=open_agenda")
     elif setup == "catcafe":
         B.access(True); B.wallpaper("busy"); B.state("theme=cat_cafe", "light_dark=cat_cafe=light", "strip_left=true", "notifications_on=true", "top_content=clock", "fav=9", "dot.swipe_up=flip_light_dark", *B.LP)
         sh(f"settings put global debug.force_rtl 1; setprop debug.force_rtl 1; am force-stop {P}")
     home(); time.sleep(5)
     uid = sh(f"stat -c %u /data/data/{P}").strip()
-    sh("logcat -b all -c"); log = open(logname, "w"); reader = subprocess.Popen(["adb", "-s", serial, "logcat", "-v", "threadtime", "--uid", uid], stdout=log)
+    sh("logcat -b all -c"); log = open(logname, "a" if resume else "w"); reader = subprocess.Popen(["adb", "-s", serial, "logcat", "-v", "threadtime", "--uid", uid], stdout=log)
     def turning(): return subprocess.Popen([HERE + "/tilt_sensors.sh", "3600"], env={**os.environ, "ANDROID_SERIAL": serial}, stdout=subprocess.DEVNULL) if setup == "everything" else None
     sh(f"cmd statusbar add-tile {P}/.tile.FlipTileService"); sh("settings put global animator_duration_scale 1")
-    B.warm(2); home(); time.sleep(60); was = stored(); print(f"  {len(was['favorites'].splitlines())} favorites, theme {was['theme']} {was['mode']}, top area {was['top_content']}", flush=True); assert setup == "keep" or len(was["favorites"].splitlines()) == 9, "nine favorites expected"; begin = time.time(); seen_pid[0] = pid(); rounds = 0; readings = []; lengths = []
+    if resume:
+        k = json.load(open(resume)); was, begin, rounds, lengths, readings = k["was"], k["begin"], k["rounds"], k["lengths"], [tuple(x) for x in k["readings"]]
+        covered.update(k["covered"]); turns.update(k["turns"]); seen_pid[0] = readings[0][2]; print(f"  goes on after round {rounds}, process {pid()}", flush=True); check()
+    else:
+        B.warm(2); home(); time.sleep(60); was = stored(); begin = time.time(); seen_pid[0] = pid(); rounds = 0; readings = []; lengths = []
+        print(f"  {len(was['favorites'].splitlines())} favorites, theme {was['theme']} {was['mode']}, top area {was['top_content']}", flush=True)
+        assert setup == "keep" or len(was["favorites"].splitlines()) == 9, "nine favorites expected"
+    def keep(): json.dump(dict(was=was, begin=begin, rounds=rounds, lengths=lengths, readings=readings, covered=sorted(covered), turns=turns), open(logname + ".json", "w"))
     def read(what):
         now[0] = "reading"; left_over = as_at_start(was) if what != "start" else {}; home(); time.sleep(60); total, part = pss(True); check()
-        readings.append((what, total, seen_pid[0]))
+        readings.append((what, total, seen_pid[0])); keep()
         print(f"  {time.strftime('%H:%M:%S')} {what}: {total:.1f} MB, process {seen_pid[0]}; " + ", ".join(f"{k} {v:.1f}" for k, v in part.items()) + (f"; still different: {left_over}" if left_over else ""), flush=True)
     def one_round():
         nonlocal rounds
@@ -384,14 +403,15 @@ def main():
             except subprocess.TimeoutExpired: note("the device did not answer for a minute")
             check(); done.setdefault(s, []).append(time.time() - t)
         if tilt: subprocess.run(["pkill", "-P", str(tilt.pid)]); tilt.terminate(); tilt.wait(); subprocess.run(["adb", "-s", serial, "emu", "sensor", "set", "acceleration", "0:4.905:8.496"], capture_output=True)  # the phone lies still for the reading
-        lengths.append((time.time() - t0) / 60); print(f"  {time.strftime('%H:%M:%S')} round {rounds}: {lengths[-1]:.1f} min, {len(WANT & covered)} of {len(WANT)} on the list done", flush=True)
-    read("start"); growth = None
+        lengths.append((time.time() - t0) / 60); print(f"  {time.strftime('%H:%M:%S')} round {rounds}: {lengths[-1]:.1f} min, {len(WANT & covered)} of {len(WANT)} on the list done", flush=True); keep()
+    if not readings: read("start")
+    growth = None
     if minutes:
         while not rounds or time.time() - begin < minutes * 60: one_round(); read(f"round {rounds}")
     else:
         while rounds < warm_rounds or (WANT - covered and rounds < 2 * warm_rounds): one_round()
-        read(f"warm-up, round {rounds}")
-        for _ in range(5): one_round(); read(f"round {rounds}")
+        if len(readings) == 1: read(f"warm-up, round {rounds}")
+        while len(readings) < 7: one_round(); read(f"round {rounds}")
         v = [r[1] for r in readings[1:]]; growth = [st.median(v[3:6]) / st.median(v[:3]) - 1]
         if 0.05 < growth[0] <= 0.10:
             for _ in range(3): one_round(); read(f"round {rounds}")
