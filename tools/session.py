@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The scripted session of task 011 B1 and T5 (answer 019): every surface of the launcher in one process, on any build (release too).
 
-    tools/session.py [-s serial] [-m minutes] [-w warm-up rounds] [-r seed] [-l logfile] default|everything|catcafe|keep [only-step ...]
+    tools/session.py [-s serial] [-m minutes] [-w warm-up rounds] [-r seed] [-l logfile] [-c file.json] [-x extra rounds] default|everything|catcafe|keep [only-step ...]
 
 default: the untouched settings with nine favorites, weather off, the Icons screen left out. everything: the setup of task 011 with media,
 notifications and a moving sensor. catcafe: Cat cafe light, strip on the left, right-to-left forced. keep: the settings as they are.
@@ -13,6 +13,7 @@ more rounds. After the warm-up's last round and after each later one, every sett
 with the wallpaper, media and notifications; the phone lies still for a minute on Home; then memory is read. Between 5 and 10 % growth there are
 three more rounds. The state is kept after every round in the log file's name plus .json: where the script itself
 stopped, -c with that file goes on in the same process of the launcher. With -m it runs for that many minutes and reads memory after every round.
+-x adds rounds with readings after the end; they do not change the result.
 After every step the script looks for a crash, an "isn't responding" report or window, a missing focused window and a process that is gone or new
 (then the system's exit record is printed). All of them are printed with the step they came in. The launcher's own log goes to the log file, for
 the privacy check. Needs a rooted emulator with what tools/start_bench.py needs; nothing is installed or removed.
@@ -20,14 +21,15 @@ the privacy check. Needs a rooted emulator with what tools/start_bench.py needs;
 import glob, html, json, os, random, re, statistics as st, subprocess, sys, time
 import importlib.util
 HERE = os.path.dirname(os.path.abspath(__file__))
-args = sys.argv[1:]; serial = os.environ.get("ANDROID_SERIAL", "emulator-5554"); minutes = None; warm_rounds = 4; seed = 1; logname = resume = None
-while args and args[0] in ("-s", "-m", "-w", "-r", "-l", "-c"):
+args = sys.argv[1:]; serial = os.environ.get("ANDROID_SERIAL", "emulator-5554"); minutes = None; warm_rounds = 4; seed = 1; more = 0; logname = resume = None
+while args and args[0] in ("-s", "-m", "-w", "-r", "-l", "-c", "-x"):
     k, v, args = args[0], args[1], args[2:]
     if k == "-s": serial = v
     elif k == "-m": minutes = float(v)
     elif k == "-w": warm_rounds = int(v)
     elif k == "-r": seed = int(v)
     elif k == "-c": resume = v
+    elif k == "-x": more = int(v)
     else: logname = v
 setup, only = (args or ["default"])[0], args[1:]; logname = logname or f"/tmp/session-{setup}.log"
 sys.argv = ["start_bench.py", "-s", serial]; sys.dont_write_bytecode = True
@@ -310,6 +312,8 @@ def pss(whole=False):
     x = sh(f"dumpsys meminfo {P}"); m = re.search(r"TOTAL PSS:\s*(\d+)", x)
     if not whole: return int(m[1]) / 1024 if m else 0
     part = {k: int((re.search(rf"^\s*{k}:\s*(\d+)", x, re.M) or [0, 0])[1]) / 1024 for k in ("Java Heap", "Native Heap", "Graphics")}
+    n = re.search(r"^\s*Native Heap\s+((?:\d+\s+)+)", x, re.M)  # last three columns: size of the heap, in use, free
+    if n: part["native in use"] = int(n[1].split()[-2]) / 1024
     return (int(m[1]) / 1024 if m else 0), part
 seen_pid = [None]; bad = re.compile(r"am_crash|am_anr")
 def exit_record(): return " ".join(sh(f"dumpsys activity exit-info {P}").split("ApplicationExitInfo #1")[0].split())[-420:]
@@ -416,6 +420,7 @@ def main():
         if 0.05 < growth[0] <= 0.10:
             for _ in range(3): one_round(); read(f"round {rounds}")
             v = [r[1] for r in readings[1:]]; growth.append(st.median(v[6:9]) / st.median(v[3:6]) - 1)
+    for _ in range(more): one_round(); read(f"round {rounds}, after the end")
     reader.terminate(); log.close()
     if setup == "catcafe": sh(f"settings put global debug.force_rtl 0; setprop debug.force_rtl 0; am force-stop {P}")
     print(f"{setup}: {(time.time() - begin) / 60:.1f} min, {rounds} rounds (longest {max(lengths):.1f} min), {sum(map(len, done.values()))} steps, seed {seed}")

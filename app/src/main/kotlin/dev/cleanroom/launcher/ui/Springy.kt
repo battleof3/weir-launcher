@@ -226,6 +226,12 @@ internal class RestingEdge(context: Context) : EdgeEffect(context) {
     override fun draw(canvas: Canvas) = super.draw(canvas) && !(held && android.os.Build.VERSION.SDK_INT >= 31)
 }
 
+/**
+ * Lets every cell go at once, those kept for reuse too. For a list whose surface has closed: a list that isn't laid out any more keeps
+ * the cells it showed last, with their pictures, even when its adapter is empty.
+ */
+fun RecyclerView.dropCells() { val a = adapter; adapter = null; recycledViewPool.clear(); adapter = a }
+
 /** A RecyclerView with springy ends; with the setting off it is a plain one. */
 open class SpringyRecyclerView(context: Context) : RecyclerView(context) {
     val stretch = Stretch(this, { super.dispatchTouchEvent(it) }, { invalidate() }, shiftTouches = true)

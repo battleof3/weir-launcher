@@ -28,6 +28,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import dev.cleanroom.launcher.ui.dropCells
 import dev.cleanroom.launcher.LauncherApp
 import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.data.IconFace
@@ -228,7 +229,7 @@ class IconChooser(context: Context, private val app: LauncherApp) : FrameLayout(
         Motion.slideFadeOut(this, dp(24f)) { if (g == gen && closing) gone() }
     }
 
-    private fun letGo() { catalog = null; pack = null; source = null; entry = null; bitmaps.evictAll(); first.removeAllViews(); cells.set(emptyList()) }
+    private fun letGo() { catalog = null; pack = null; source = null; entry = null; bitmaps.evictAll(); first.removeAllViews(); cells.set(emptyList()); grid.dropCells() }
 
     private fun choose(p: IconPick?) {
         val e = entry ?: return
