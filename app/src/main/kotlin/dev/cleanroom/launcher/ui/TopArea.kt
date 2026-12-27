@@ -62,6 +62,7 @@ open class HomeTextView(context: Context) : TextView(context) {
     override fun hasOverlappingRendering() = false
 
     override fun onDraw(canvas: android.graphics.Canvas) {
+        if (width <= 0 || height <= 0) return // measured but not placed yet: nothing cuts it off, so it would show in the corner
         val l = layout
         if (l == null || shadowRadius <= 0f) { super.onDraw(canvas); return }
         val room = height - extendedPaddingTop - extendedPaddingBottom - l.height

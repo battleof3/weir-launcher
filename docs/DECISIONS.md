@@ -674,10 +674,13 @@ Changed:
 - **No idle acts** while the strip, and with it the companion, is hidden on Home.
 - **The Pencil's scribble** is a smooth curve through the tip's places, in pieces of about 4 dp whose waver and weight depend on the distance drawn, not on the frame rate (T11). It is drawn in 15 groups with flat ends; one call for each piece cost 8 ms a frame.
 
+## QA round 30 (round 33), kept
+- **A long name beside a preview's time** is shortened on narrow screens ("Messa..." at 540 dpi): name and time share the line, both stay, and the icon and a screen reader give the whole name. As before 0.6.2.
+
 ## Task 019: larger media controls without a background
 Numbers are dp at the default size step (1.15) and scale with the step, except the touch targets.
-- **No background:** no card, blur, border or panel, in no theme. At rest nothing is drawn around a button either. Pressed or focused, the theme's mark lies over the whole area, 6 beyond
-  the picture and the buttons.
+- **No background:** no card, blur, border or panel, in no theme. At rest nothing is drawn around a button either. Pressed or focused, the theme's mark lies over the whole area, 6 wider on both sides of
+  the picture and the buttons; its ring is a light and a dark line, so one of them has 3:1 anywhere.
 - **Colors:** title and symbols in the theme's text color over the wallpaper, the artist in its preview color. In themes with row panels the artist takes the color preview lines have without panels.
 - **Shadow (T2):** title and symbols as a favorite's label: a halo of 10 and the label's shadow twice. The artist's letters are fainter, so in dark variants over the wallpaper seven passes
   of 2.5 in the label's shadow color lie close to them, on a soft halo; without them it stayed under 4.5:1 over the busy wallpaper in nine themes. A wide dense shadow (10 passes of 5) reached it too, but read as a dark label. In Paper the page's plain color lies 2 around the artist's letters, because the ink dots took it under 7:1.
@@ -685,6 +688,7 @@ Numbers are dp at the default size step (1.15) and scale with the step, except t
 - **Measures (A2, A3, A4):** picture box 96 x 72; 12 to the text; symbols 36 and 28 (the longer side of the shape); targets 56 and 48; gaps up to 16; height 116 and 8 to the first favorite, 124 in all. The part
   of the height the targets take doesn't scale. Title 14 sp, artist 13 sp. A second title line shows where it fits the height as measured, so letters of a script with higher lines may leave one.
 - **Short width (A2):** the gaps shrink, then the box, then the controls start before the icons. "Not narrower than before this task" is a square picture 4 larger than the one of 0.6.2 at that step.
+  On a screen 360 wide at the default step a square cover is 48 (46 before), not 50: the second edge's strip touch area begins 2 before the icons, and the controls don't reach into it.
 - **Artwork** is scaled by halves to the shown size on a thread of its own (`MediaArt`); only that size is kept. Until it is ready the text stands without it, for some milliseconds.
 - **Track changes** cross-fade from a picture of the old texts and artwork, kept for the fade only.
 

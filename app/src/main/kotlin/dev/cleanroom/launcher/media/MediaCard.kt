@@ -120,15 +120,12 @@ class MediaCard(context: Context) : ViewGroup(context) {
         artist.outline = if (t.look.coverDot == 0) 0f else context.dp(2f)
         artist.outlineColor = t.look.cover ?: 0
         for (b in listOf(prev, play, next)) { b.style(c.homeText, main); b.background = ThemeKit.rippleOval(c.rippleStrong) }
-        // Pressed or focused, the whole area shows it, a little outside the picture and the buttons.
-        val out = context.dp(6f)
-        foreground = ThemeKit.feedback(c.ripple, object : android.graphics.drawable.Drawable() {
-            private val solid = Paint(Paint.ANTI_ALIAS_FLAG)
-            override fun draw(c: Canvas) { val b = bounds; c.drawRoundRect(b.left - out, b.top - out, b.right + out, b.bottom + out, radius + out, radius + out, solid) } // theme-ok: follows the picture's corners
-            override fun setAlpha(alpha: Int) {}
-            override fun setColorFilter(cf: android.graphics.ColorFilter?) {}
-            @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
-        }) { box, w, h -> box.set(-out, -out, w + out, h + out); radius + out }
+        // Pressed or focused, the whole area shows it, a little beside the picture and the buttons (above and below the area has room).
+        // The inset gives the mark the wider bounds itself: it draws nothing beyond them.
+        val out = context.dpi(6f)
+        val round = radius + out
+        val solid = android.graphics.drawable.GradientDrawable().apply { cornerRadius = round; setColor(-1) } // theme-ok: follows the picture's corners
+        foreground = android.graphics.drawable.InsetDrawable(ThemeKit.feedback(c.ripple, solid) { box, w, h -> box.set(0f, 0f, w, h); round }, -out, 0, -out, 0)
         art.invalidateOutline()
         requestLayout()
     }
