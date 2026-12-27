@@ -25,8 +25,10 @@ object WeatherSettings {
         if (s.weatherWhere == WeatherWhere.PLACE) {
             val name = s.weatherPlace?.name
             // The search uses the internet, so with weather off the row can't be opened; only the switch above does that then, and choosing
-            // a place turns weather on.
-            b.panel("weather_place", ctx.str(R.string.weather_place), name ?: ctx.str(R.string.weather_place_none), if (s.weatherOn) null else ctx.str(R.string.weather_place_off),
+            // a place turns weather on. While that question is open, the row says what to do now instead of why it is off (answer 020 §2).
+            val asking = !s.weatherOn && name == null && ctx.expanded("weather_place")
+            b.panel("weather_place", ctx.str(R.string.weather_place), if (asking) null else name ?: ctx.str(R.string.weather_place_none),
+                if (s.weatherOn) null else ctx.str(if (asking) R.string.weather_place_ask else R.string.weather_place_off),
                 enabled = s.weatherOn || ctx.expanded("weather_place"), keywords = listOf("city", "town"), ready = { ctx.store.current().weatherOn }) { scope ->
                 PlaceSearch.panel(scope, turningOn = !ctx.store.current().weatherOn) { p -> ctx.store.update { it.copy(weatherPlace = p, weatherOn = true) }; ctx.render() }
             }

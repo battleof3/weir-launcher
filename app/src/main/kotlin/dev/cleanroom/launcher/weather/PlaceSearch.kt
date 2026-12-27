@@ -9,6 +9,9 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.LinearLayout
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.data.WeatherPlace
 import dev.cleanroom.launcher.net.DebugKnobs
@@ -66,6 +69,7 @@ object PlaceSearch {
             for (m in items) list.addView(p.views.plainRow(m.name, m.detail) { p.close(); onChosen(WeatherPlace(m.name, m.lat, m.lon)) }, LinearLayout.LayoutParams(-1, -2))
         }
         fun search(text: String) {
+            if (!p.isOpen()) return // the section is closing: nothing more is sent (answer 020 §2)
             job?.cancel()
             status.text = activity.getString(R.string.weather_search_busy)
             job = scope.launch {
@@ -90,13 +94,26 @@ object PlaceSearch {
                 pending = Runnable { search(t) }.also { h.postDelayed(it, DEBOUNCE_MS) }
             }
         })
+        // Leaving the screen (Home, another app) keeps the section but drops what was still to be sent or answered. At the pause: the
+        // stop can come a second later, after the typing delay has run out.
+        val leaving = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) {
+                pending?.let { h.removeCallbacks(it) }
+                job?.cancel()
+                if (status.text == activity.getString(R.string.weather_search_busy)) status.visibility = View.GONE
+                NetGate.turningOn = false
+            } else if (event == Lifecycle.Event.ON_RESUME && body.isAttachedToWindow) NetGate.turningOn = turningOn
+        }
+        val lifecycle = (activity as? LifecycleOwner)?.lifecycle
         body.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {
                 NetGate.turningOn = turningOn
+                lifecycle?.addObserver(leaving)
                 body.post { if (field.isAttachedToWindow && field.requestFocus()) activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.showSoftInput(field, 0) }
             }
             override fun onViewDetachedFromWindow(v: View) {
                 NetGate.turningOn = false
+                lifecycle?.removeObserver(leaving)
                 pending?.let { h.removeCallbacks(it) }
                 scope.cancel()
             }

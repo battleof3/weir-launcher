@@ -7,6 +7,7 @@ import dev.cleanroom.launcher.LauncherApp
 import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.data.DotPosition
 import dev.cleanroom.launcher.data.Settings
+import dev.cleanroom.launcher.theme.AccentOffer
 import dev.cleanroom.launcher.theme.AccentRule
 import dev.cleanroom.launcher.theme.Accents
 import dev.cleanroom.launcher.theme.ThemePreview
@@ -116,12 +117,28 @@ object ThemeSettings {
     /** What the open section shows besides the settings: the wallpaper's colors. */
     fun accentKey(ctx: SettingsContext): Any = listOf(themes(ctx).colors.value, themes(ctx).colorsSupported, themes(ctx).shown())
 
+    /** Answer 020 §1: the fixed colors offered as swatches; [colors]: what each would show on the theme chosen now. */
+    private fun offered(ctx: SettingsContext, colors: Map<String, Int>): Set<String> {
+        val now = themes(ctx).shown()
+        // Paper and Wallpaper tint ignore the accent: the colors as they are, all of them.
+        if (now.spec.accentRule == AccentRule.IGNORES) return colors.keys
+        val cur = Accents.byId(ctx.settings.accentId)?.id
+        return ctx.accentOffer.offered("${now.spec.id}|${now.dark}|${colors.values.joinToString(",")}", cur) {
+            listOf(Accents.PALETTE, Accents.EARTH, Accents.MONO).flatMap { group ->
+                AccentOffer.kept(group.map { colors.getValue(it.id) }, group.indexOfFirst { it.id == cur }).map { group[it].id }
+            }.toSet()
+        }
+    }
+
     /** Task 012 B: the section below the Accent color row. [choose] takes the index of the setting's value list (0: the theme's own). */
     fun accentGrid(ctx: SettingsContext, p: PanelScope, choose: (Int) -> Unit): View {
         val cur = ctx.settings.accentId
-        var n = 1
+        val colors = Accents.ALL.associate { it.id to shown(ctx, it) }
+        val offered = offered(ctx, colors)
+        // The index stays the place in [accentIds], whatever is left out.
         val groups = listOf(R.string.accent_group_bright to Accents.PALETTE, R.string.accent_group_earth to Accents.EARTH, R.string.accent_group_mono to Accents.MONO)
-            .map { (title, list) -> ctx.str(title) to list.map { AccentSwatch(n++, ctx.str(accentName(it.id)), shown(ctx, it), it.id == cur) } }
+            .map { (title, list) -> ctx.str(title) to list.filter { it.id in offered }.map {
+                AccentSwatch(accentIds.indexOf(it.id), ctx.str(accentName(it.id)), colors.getValue(it.id), it.id == cur) } }
         val note = if (spec(ctx.settings).accentRule == AccentRule.IGNORES) ctx.str(R.string.accent_other_themes) else null
         val wallpaper = fromWallpaper(ctx)
         val stored = WallpaperAccent.place(cur) >= 0

@@ -36,8 +36,13 @@ class WeatherOffTest {
         override val activity get() = a
         override val settings get() = store0.current()
         override val store get() = store0
-        override fun str(res: Int, vararg args: Any) = "text"
+        override fun str(res: Int, vararg args: Any) = when (res) {
+            dev.cleanroom.launcher.R.string.weather_place_ask -> "ask"
+            dev.cleanroom.launcher.R.string.weather_place_off -> "off"
+            else -> "text"
+        }
         override fun render() { }
+        override val accentOffer = dev.cleanroom.launcher.theme.AccentOffer.Memory()
         override fun requestPermission(permission: String, onResult: (Boolean) -> Unit) = onResult(false)
         override fun open(category: SettingsCategory, target: String?) { }
         override fun message(res: Int) { }
@@ -67,6 +72,16 @@ class WeatherOffTest {
         assertEquals("weather_place", open)
         assertTrue(place.expands)
         assertFalse(store0.current().weatherOn)
+    }
+
+    /** Answer 020 §2: while the switch's question is open the row says what to do, not why it is off. */
+    @Test fun theRowSaysWhatToDoWhileItAsks() {
+        show.onChange(true)
+        assertEquals(null, place.value)
+        assertEquals("ask", place.note)
+        open = null // left without choosing
+        assertEquals("off", place.note)
+        assertFalse(place.expands); assertFalse(store0.current().weatherOn); assertEquals(null, store0.current().weatherPlace)
     }
 
     @Test fun turningOffClosesTheSearch() {

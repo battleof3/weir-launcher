@@ -108,6 +108,7 @@ class SettingsActivity : ComponentActivity() {
         override val settings get() = store.current()
         override val store get() = this@SettingsActivity.store
         override fun render() = this@SettingsActivity.render()
+        override val accentOffer = dev.cleanroom.launcher.theme.AccentOffer.Memory()
         override fun requestPermission(permission: String, onResult: (Boolean) -> Unit) {
             permissionCallback = onResult
             this@SettingsActivity.permission.launch(permission)
@@ -157,6 +158,7 @@ class SettingsActivity : ComponentActivity() {
             openId = savedInstanceState.getString(STATE_OPEN)
             firstScrollY = savedInstanceState.getInt(STATE_FIRST_Y)
             awaitingAccess = savedInstanceState.getBoolean(STATE_AWAITING)
+            ctx.accentOffer.restore(savedInstanceState.getStringArrayList(STATE_ACCENTS))
             val y = savedInstanceState.getInt(STATE_Y)
             scroll.post { scroll.scrollTo(0, y) }
         } else takeIntent(intent)
@@ -190,6 +192,7 @@ class SettingsActivity : ComponentActivity() {
         outState.putInt(STATE_Y, scroll.scrollY)
         outState.putInt(STATE_FIRST_Y, firstScrollY)
         outState.putBoolean(STATE_AWAITING, awaitingAccess)
+        outState.putStringArrayList(STATE_ACCENTS, ctx.accentOffer.save())
     }
 
     /** Settings were opened again while their task exists: it came to the front, now to the requested place (task 012 D). */
@@ -197,6 +200,7 @@ class SettingsActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         openId = null; closing.clear(); shownCategory = null; pendingTarget = null; query = ""; listBox = null; firstScrollY = 0
+        ctx.accentOffer.clear()
         takeIntent(intent)
         render()
         scroll.scrollTo(0, 0)
@@ -445,7 +449,7 @@ class SettingsActivity : ComponentActivity() {
 
     private fun fill(slot: Slot) {
         val i = slot.item
-        val p = PanelScope(this, ThemeManager.current, views) { if (openId == i.id) expand(null) }
+        val p = PanelScope(this, ThemeManager.current, views, { if (openId == i.id) expand(null) }) { openId == i.id }
         slot.bodySig = bodySig(i)
         slot.box.setBody(when (i) {
             is SettingItem.Choice -> {
@@ -585,5 +589,6 @@ class SettingsActivity : ComponentActivity() {
         const val STATE_Y = "scroll"
         const val STATE_FIRST_Y = "first_scroll"
         const val STATE_AWAITING = "awaiting_access"
+        const val STATE_ACCENTS = "accent_offer"
     }
 }

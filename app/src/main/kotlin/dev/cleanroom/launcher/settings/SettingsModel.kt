@@ -100,7 +100,9 @@ val SettingItem.expands: Boolean get() = enabled && (this is SettingItem.Choice 
 /** What the content of an expanded section gets (task 012 C). */
 class PanelScope(val activity: android.app.Activity, val theme: dev.cleanroom.launcher.theme.Theme, val views: SettingsViews,
     /** Collapses the section. */
-    val close: () -> Unit)
+    val close: () -> Unit,
+    /** False once the section is closing: it is still on the screen then. */
+    val isOpen: () -> Boolean = { true })
 
 /** [searchOnly]: settings that live on a screen of their own (the Icons screen); the settings search finds them here and opens that screen. */
 class SettingsSection(val id: String, val title: CharSequence, val items: List<SettingItem>, val searchOnly: List<SettingItem.Action> = emptyList())
@@ -162,6 +164,8 @@ interface SettingsContext {
     val store: dev.cleanroom.launcher.data.SettingsStore
     fun str(res: Int, vararg args: Any): String = activity.getString(res, *args)
     fun render()
+    /** Answer 020 §1: the accent swatches offered during this visit of the settings. */
+    val accentOffer: dev.cleanroom.launcher.theme.AccentOffer.Memory
     fun requestPermission(permission: String, onResult: (Boolean) -> Unit)
     /** Opens [category] (at [target], an item or section id, when given), e.g. a link row from one category to another. */
     fun open(category: SettingsCategory, target: String? = null)
