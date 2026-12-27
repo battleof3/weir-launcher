@@ -2,7 +2,7 @@
 
 Round 32: the fixes for QA rounds 28 and 29, for version 0.6.2 (versionCode 7), the version meant for a real phone. No new feature. Weir (package
 `dev.cleanroom.launcher`) is a home-screen launcher built with Android Views, minSdk 26, targetSdk 36. Full check:
-`gradle assembleDebug assembleRelease testDebugUnitTest lintDebug` (592 unit tests, 0 failed; lint without errors) and
+`gradle assembleDebug assembleRelease testDebugUnitTest lintDebug` (595 unit tests, 0 failed; lint without errors) and
 `tools/spelling.py` (nothing found). The APKs in `app/build/outputs` are built from the round's last commit; the release one is unsigned,
 because no release key is kept here. Building, signing and the scripts named below are in `docs/BUILDING.md`. The previous reports are in
 `docs/history` (`STATUS-r31.md` for the spelling, `STATUS-r29.md` for the full set of task 011).
@@ -86,7 +86,23 @@ Found on the way: the first version of the soft ends drew the whole list as one 
 everything on (0.6.1 did not). Now only two narrow bands are drawn apart, without a gradient; the final build stayed up in 3 of 3 runs of ten starts, where the first version ended each time. The benches had asked for Glass's wallpaper by a name the
 launcher doesn't know, so "everything on" was measured without the moving wallpaper in round 30; corrected.
 
-@FIRSTFRAME@
+## The first frame ("isn't responding", 011 T10)
+**Nothing in the launcher explains the dialog.** From the process's start to the first frame on the screen, release build, one emulator and nothing else running, medians of 10 cold starts
+from a system trace (`tools/first_frame.py`), ms:
+
+| | Default | Everything on (Glass) | Default, 8 busy loops | Everything on, 8 busy loops |
+|---|---|---|---|---|
+| First frame | 249 (226-272) | 224 (206-244) | 584 (458-694) | 602 (415-1024) |
+| Main thread: ran / ready without a processor / slept | 74 / 16 / 160 | 146 / 15 / 58 | 65 / 254 / 233 | 77 / 265 / 270 |
+| Render thread: ran / ready without a processor | 146 / 7 | 162 / 11 | 61 / 185 | 63 / 244 |
+| of it, setting up the graphics (EGL) | 50 | 51 | 178 | 164 |
+| of it, drawing and handing over the frame (`eglSwapBuffers` in the first two columns: 100 and 117) | 110 | 128 | 154 | 164 |
+| Launcher's own code, application's start to finished views | 27 | 35 | 85 | 91 |
+
+- **The launcher's own share** up to finished views is about a tenth to a sixth of the time. Then the views are measured and drawn on the main thread, which also waits for the render thread to set up the graphics. The
+  render thread's time is the emulator's graphics in software: a phone's graphics chip does that part.
+- **On a busy device** both threads mostly wait for a processor. The slowest of the 40 starts took 1.0 s; the system shows the dialog after 5 s.
+- **Shortened:** nothing. What can come later comes after the first frame already (DECISIONS, "Start-up"), and taking the rest out would show a Home without its content first.
 
 ## The slow rise of the Java heap (QA r28 p1)
 **A leak, fixed.** Home notes for each of its layers what screen readers and the keyboard had there before a panel covered it. A companion's trail is
@@ -100,18 +116,51 @@ of use and one of rest; "in use" is the platform's figure for the Java heap afte
 | After the fix | 6.7 MB (cycle 1) | 6.7, 6.8, 6.8, 6.8, 6.8, 6.9, 6.9, 6.8, 6.8 (cycle 10) |
 
 Between collections the reading goes up and down by some megabytes in both; that part was only not collected yet.
-@SESSION@
+
+## Memory over a session (011 T5 and T8, answer 019)
+Three sessions of `tools/session.py` on this release build, side by side on three emulators as answer 019 allows, 27 December. Each ran in one process and had
+done all 76 items of B1's list after round 4. Total PSS in MB; "R4" to "R9" are the readings after those rounds:
+
+| Session | Process | Longest round | Start | R4 | R5 | R6 | R7 | R8 | R9 | Median R7 to R9 against R4 to R6 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Default | 4933 | 20.5 min | 60.1 | 115.4 | 116.5 | 115.2 | 120.8 | 117.0 | 120.6 | +4.4 %, met |
+| Everything on | 5337 | 17.1 min | 61.3 | 114.1 | 116.2 | 122.3 | 121.1 | 126.6 | 125.4 | +7.9 %, so three more rounds: 125.8, 127.9, 128.5; +1.9 %, met |
+| Cat café light, strip on the left, force-RTL | 4876 | 17.0 min | 65.6 | 112.8 | 115.4 | 119.3 | 117.1 | 112.6 | 115.3 | -0.1 %, met |
+
+**T5 is met in all three, and with it the session part of T8:** no crash, no "isn't responding", no lost focus and no ended process in 30 rounds. "Everything on" still rose slowly to the end
+(116 to 128 MB from round 5 to 12); it is the closest to the limit.
+
+**Two causes in the launcher were found with earlier runs of the same three sessions, and fixed:**
+
+| Run | Session | Process | Start | Readings from R4 on | Result |
+|---|---|---|---|---|---|
+| 1, before both changes | Default | 11642 | 59.1 | 121.3, 119.6, 133.8, 142.5, 128.5, 133.8 (then, out of the count: 135.6, 151.0, 156.0) | +10.3 %, missed |
+| | Everything on | 18916 | 62.2 | 121.2, 135.3, 135.2, 125.6, 134.4, 135.6 | -0.6 %, met |
+| | Cat café | 13457 | 64.7 | 116.3, 121.6, 133.4, 124.5, 123.3, 146.8 | +2.3 %, met |
+| 2, chooser fixed | Default | 4784 | 61.0 | 126.2, 125.4, 126.7, 132.1, 130.1, 135.9 | +4.7 %, met |
+| | Everything on | 5251 | 62.5 | 125.7, 128.3, 136.5, 137.1, 140.7, 130.3, 146.9, 144.1, 148.3 | +6.9 %, then +7.1 %, missed |
+| | Cat café | 4907 | 66.8 | 118.8, 125.4, 130.8, 126.7, 126.1, 126.4 | +0.8 %, met |
+
+- **The icon chooser.** Closed, it still held the last page of icons it had shown (95 icons, 6.9 MB, and 125 views) until Home was built again: a list that isn't laid
+  out any more keeps its cells, though its contents were emptied. It lets them go now (`DropCellsTest`). No other closed panel holds more than a few rows.
+- **The strip's leaning letters.** The platform keeps an entry for every letter at every angle it was ever drawn at and never empties that store. With free angles each
+  scrubbing left about 330 KB more; it held 14 MB after five rounds. The letters lean by whole degrees now (`StripLeanTest`; `28-strip-letters-lean-before-after`): 13 KB a scrubbing and falling.
+  What else fills that store levels off: the twelve themes add 90 to 396 KB each when first shown, 43 to 137 KB the second time.
+- **Is there more?** The platform's allocation profiler ran along in both grown processes. Of 12.9 GB and 51 GB allocated in two and four and a half rounds, 42 and 53 MB were still held: the app icons (24 MB,
+  replacing the ones before), plates, and the platform's own caches for letters and text. The launcher's own objects were the same in number three rounds later.
+- In run 1 the script stopped once by an error of its own ("Everything on", first reading) and went on in the same process five minutes later.
+
 ## Open or unverified items
 | Item | Source | State |
 |---|---|---|
-| "Weir isn't responding", once 6 s after a start | 011 T10 (QA r28 p1) | not seen again: @ANR_TRIES@. See "The first frame" |
+| "Weir isn't responding", once 6 s after a start | 011 T10 (QA r28 p1) | not seen again: 88 counted and 40 traced cold starts of this build, 20 of them with eight busy loops, and three sessions of 9 to 12 rounds. See "The first frame" |
 | Pencil below or beside the last letter in Glass, Frosted glass and Aero | 018 T10 | neither place has room on 1080 x 2400 with any position of the dot button, so it rests above the marker; beside was seen in Skeuomorphic |
 | Real gesture-bar and 3-button heights with the Pencil below the strip | 018 T10 | emulator only |
 | A player that keeps updating its position while paused | 006 T7 | each update starts the ten minutes anew when the launcher finds the session paused; players don't normally do that |
 | Icon seen as a gray disc for one frame when a favorite is removed with animations off (1 of 6 in QA r28 p4a) | 004 | cause found by reading the code and fixed (the leaving row keeps its icon); not reproduced before |
 | Contacts question on screen after a scripted "sam" (QA r28 p1) | 07 §2.1 | seen once by QA, 0 of 6 in its repeats; typing in search asks once, as the text says |
 | 004 T11 | QA r28 p4a | left as it is; a later task settles it |
-| Cold start, median 250 ms | 011 T1 | **missed on the emulator**: 294 to 308 ms in round 29. The limit stays; the spec team repeats it on a phone |
+| Cold start, median 250 ms | 011 T1 | **missed on the emulator**: 273 to 276 ms in this round. The limit stays; the spec team repeats it on a phone |
 | Single cold starts over 350 ms | 011 T1 | rare and not repeatable here, see T1; every start after a restart |
 | Focus mark on the notification panel | 016 E | looked at, not measured |
 | "#" on the strip over a busy wallpaper; the enlarged letters over app names | seen in this round | faint in places; unchanged |
@@ -150,4 +199,21 @@ Between collections the reading goes up and down by some megabytes in both; that
 | Flank letters of the wide bulge over light app rows | 013 T9 | readable by their shadow, faint over busy icons |
 | Real icon packs other than the test packs | 013 T3 | none can be installed here; a 16,000-icon test pack was used |
 
-@MEASURE@
+## Measurements (27 December, all after the machine's restart; against 0.6.1, e319ecf, interleaved, nothing else running)
+| Cold start, ms, median (standard deviation) | Starts each | 0.6.1: first frame | Home | 0.6.2: first frame | Home |
+|---|---|---|---|---|---|
+| Default, untouched | 52 | 272.5 (11.4) | 246 | 274.5 (9.2) | 248 |
+| Clock, weather, agenda | 32 | 278 (11.2) | 251 | 275.5 (8.0) | 248.5 |
+| Everything on (Glass) | 8 / 4 | 268.5 (21.4) | 242.5 | 273.5 (19.2) | 247.5 |
+
+No difference beyond the spread. In "Everything on" the system starts the process again by itself for the notifications, so few starts count. Round 31's figures (350 ms and more) came from the machine before its restart and can't be compared.
+
+| Memory, PSS 15 s after Home, MB, medians of 6 | 0.6.1 | 0.6.2 |
+|---|---|---|
+| Default, untouched | 80.1 | 80.1 |
+| Previews and media | 82.5 | 82.6 |
+
+After hours of use the difference is larger, see "Memory over a session".
+
+**Size:** release APK 2,021,427 bytes unsigned (0.6.1: 2,014,015; +7,412, reason in DECISIONS).
+**Tests:** 595 unit tests, 0 failed; lint without errors.
