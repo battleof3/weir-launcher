@@ -82,13 +82,15 @@ def crawl(cat, taps=7):
 def light_dark(name): settings("Appearance"); press("Light or dark"); press(name)
 
 # What the launcher has stored, and where each setting is on the screens: the steps choose by it, and the readings start from it.
-RES = {m[1]: html.unescape(m[2]).replace("\\'", "'").replace('\\"', '"') for f in glob.glob(HERE + "/../app/src/main/res/values/strings*.xml") for m in re.finditer(r'<string name="(\w+)"[^>]*>([^<]*)</string>', open(f, encoding="utf-8").read())}
+def texts(where): return {m[1]: re.sub(r"\\u([0-9a-fA-F]{4})", lambda u: chr(int(u[1], 16)), html.unescape(m[2])).replace("\\'", "'").replace('\\"', '"') for f in sorted(glob.glob(HERE + f"/../app/src/main/res/{where}/strings*.xml")) for m in re.finditer(r'<string name="(\w+)"[^>]*>([^<]*)</string>', open(f, encoding="utf-8").read())}
+LOCALE = (sh("settings get system system_locales").strip().split(",")[0].replace("null", "") or sh("getprop persist.sys.locale").strip() or "en-US").split("-")
+RES = texts("values") | (texts("values-en-rGB") if LOCALE[0] == "en" and LOCALE[-1] != "US" else {})  # as the phone shows them: English outside the US takes the British ones
 def prefs(name):
     x = sh(f"cat /data/data/{P}/shared_prefs/{name}.xml 2>/dev/null")
     return {m[1]: html.unescape(m[2] if m[2] is not None else m[3] or "") for m in re.finditer(r'<\w+ name="([^"]+)"(?: value="([^"]*)" ?/>|>([^<]*)</string>)', x)}
 A, H, C, L, DOTS, N, S_ = "Appearance", "Home", "Clock, weather and agenda", "App list and letter strip", "Dot button", "Notifications", "Search"
 def ids(**k): return {i: RES[r] for i, r in k.items()}
-PLATE = {"": "The theme's own", **{i: RES["plate_" + i] for i in ("none", "disc", "outline", "frosted", "note", "lens", "orb", "tile", "cell", "eared")}}
+PLATE = {"": "The theme's own", **{i: RES["plate_" + r] for i, r in dict(none="none", disc="disc", outline="outline", frosted="frosted", note="note", lens_ring="lens", gloss_orb="orb", beveled_tile="tile", hexagon_cell="cell", eared_tile="eared").items()}}
 SHAPE = {"": "The theme's own", **{i: RES["shape_" + i] for i in ("circle", "squircle", "square", "hexagon")}}
 NOTE = {"": RES["note_paper"], "yellow": RES["note_yellow"], "mixed": RES["note_mixed"]}
 COMP = {"": "Off", "own": "The theme's own", **{i: RES["companion_" + i] for i in ("bee", "pencil", "bubble", "needle", "paw", "sun", "cat", "moon", "kite", "spark")}}
@@ -265,7 +267,7 @@ def chooser():
     key(4); key(4); clear_picks(was)
 def clear_picks(was):
     if picked() == was: return
-    home(); swipe(400, 1800, 400, 1800, 900, 0.6); press("Change icon", 1); time.sleep(1); press(RES["chooser_clear"].replace("\\u2019", "’"), 1, 1.0); key(4); key(4)
+    home(); swipe(400, 1800, 400, 1800, 900, 0.6); press("Change icon", 1); time.sleep(1); press(RES["chooser_clear"], 1, 1.0); key(4); key(4)
 def motion():
     row = following("parallax", ("Parallax while scrolling", "Parallax with tilt")); kept = lambda: (prefs("settings").get("parallax_scroll_themes"), value("parallax_tilt")); was = kept()
     def turn():
@@ -323,7 +325,7 @@ def stored():
     """Every setting that a step or a random tap can change."""
     a, i = prefs("settings"), prefs("icons"); t = a.get("theme", "default")
     v = {k: (a if c[0] == "settings" else i).get(k, c[4]) for k, c in CHOICE.items() if k not in SKIP} | {k: a.get(k, c[2]) for k, c in SWITCH.items()}
-    return v | {"theme": t, "mode": mode_of(a, t), "parallax here": str(KEYS.get(t, t) in a.get("parallax_scroll_themes", "").split(",")).lower(), "pack": i.get("pack", ""), "chosen icons": picked(),
+    return v | {"theme": t, "mode": mode_of(a, t) or "system", "parallax here": str(KEYS.get(t, t) in a.get("parallax_scroll_themes", "").split(",")).lower(), "pack": i.get("pack", ""), "chosen icons": picked(),
         "favorites": sh(f"sqlite3 /data/data/{P}/databases/launcher.db 'SELECT * FROM favourites'").strip(), "height": a.get("top_height_dp", "-1")}
 def differ(was): n = stored(); return {k: (was[k], n[k]) for k in was if was[k] != n[k]}
 def as_at_start(was):
