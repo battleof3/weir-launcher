@@ -25,7 +25,7 @@ bad = 0
 for i in range(n):
     sh("am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 0.8; cmd activity start-activity -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null; sleep 1; input tap 1040 2090; sleep 0.8; for i in 1 2 3 4; do input swipe 540 1900 540 300 200; done; sleep 1; "
        "monkey -f /data/local/tmp/pulls.txt 1 >/dev/null 2>&1; sleep 1.5")
-    front = sh("dumpsys window | grep mCurrentFocus")
+    front = sh("dumpsys window displays | grep mCurrentFocus")
     ok = "dev.cleanroom.launcher/" in front
     if not ok: bad += 1; m = re.search(r"(\S+)/\S+}", front); print(f"try {i + 1}: opened {m[1] if m else 'nothing in front'}", flush=True)
 print(f"{bad} of {n} tries opened something")

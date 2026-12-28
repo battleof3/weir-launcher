@@ -14,7 +14,7 @@ for seed in "$@"; do
   $A shell "logcat -d -b events | grep -E 'am_crash|am_anr' | grep $P" > /tmp/monkey-$seed.txt; f=$(wc -l < /tmp/monkey-$seed.txt); faults=$((faults + f))
   $A shell "logcat -d -b crash" > /tmp/monkey-$seed-crash.txt
   $A shell "cmd statusbar collapse; settings put global animator_duration_scale 1; input keyevent BACK; input keyevent BACK; am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 1; input keyevent HOME; sleep 2"
-  up=$($A shell "dumpsys window | grep mCurrentFocus" | grep -c $P)
+  up=$($A shell "dumpsys window displays | grep mCurrentFocus" | grep -c $P)
   echo "seed $seed, $what: ${n:-0} events in $(( $(date +%s) - t )) s, crashes and not-responding $f, Home answers: $([ $up -gt 0 ] && echo yes || echo NO)"
   [ -z "$n" ] || [ "$f" != 0 ] && echo "$out" | tail -8
 done

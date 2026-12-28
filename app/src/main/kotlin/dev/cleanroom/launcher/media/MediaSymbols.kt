@@ -26,7 +26,7 @@ internal enum class Symbol { PREV, PLAY, PAUSE, NEXT;
             NEXT -> { triangle(0f, 74f, 50f); box(80f, -50f, 100f, 50f) }
             PREV -> { triangle(100f, 26f, 50f); box(0f, -50f, 20f, 50f) }
         }
-        // Rounding takes a little off the tips, so the size counts afterwards.
+        // Rounding takes a little off the tips, so the size counts afterward.
         val round = Path()
         Paint(Paint.ANTI_ALIAS_FLAG).apply { pathEffect = CornerPathEffect(12f) }.getFillPath(p, round)
         val b = RectF(); round.computeBounds(b, true)

@@ -118,7 +118,7 @@ for setup in setups:
                     
                     for _ in range(3):  # a swipe injected while the emulator stalls can arrive as a tap and open an app: such a run doesn't count
                         B.quiet(); n, j = f()
-                        if P in sh("dumpsys window | grep mCurrentFocus") and n > 20: break
+                        if P in sh("dumpsys window displays | grep mCurrentFocus") and n > 20: break
                         print(f"   {which} {name}: discarded ({n} frames)", file=sys.stderr, flush=True)
                     else: continue
                     print(f"   {which} {name}: {j} of {n} frames", file=sys.stderr, flush=True)

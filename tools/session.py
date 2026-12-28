@@ -73,7 +73,7 @@ def press(name, scrolls=5, w=0.7):
     return False
 # What opens other apps or the network, and what no later step could put back (hours, calendars, favorites).
 AVOID = re.compile(r"(?i)earlier|later|fixed hours|sunrise|favou?rite|calendar|agenda range|gestures|download|install|f-droid|uninstall|app info|github|http|remove all|clear|call|open settings|open system|allow|system settings|source code|licen[sc]e|privacy|place\b|height")
-def front(): return sh("dumpsys window | grep mCurrentFocus")
+def front(): return sh("dumpsys window displays | grep mCurrentFocus")
 
 def settings(cat=None):
     sh(f"am start -n {P}/.SettingsActivity >/dev/null 2>&1"); time.sleep(0.8)

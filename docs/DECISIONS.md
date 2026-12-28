@@ -694,6 +694,9 @@ Numbers are dp at the default size step (1.15) and scale with the step, except t
   On a screen 360 wide at the default step a square cover is 48 (46 before), not 50: the second edge's strip touch area begins 2 before the icons, and the controls don't reach into it.
 - **Artwork** is scaled by halves to the shown size on a thread of its own (`MediaArt`); only that size is kept. Until it is ready the text stands without it, for some milliseconds.
 - **Track changes** cross-fade from a picture of the old texts and artwork, kept for the fade only.
+- **A text that has no place yet draws nothing:** nothing cuts it off, so it would show in the screen's corner.
+- **The artist's shadow is blurred in every frame:** keeping it as a picture was tried and changed neither the first drawing nor the frames that could be measured, so the simpler way stays.
+- **APK size:** +4 KB for the controls' own shapes and layout, the accent choice and the texts' shadows. No library was added.
 
 ## QA round 28 and 29 (round 32)
 - **Windows are held weakly by a list that is made for it (011 T8):** `WeakSet` keeps the open dialogs and the icon users. The crash was Kotlin's `toList()` on a weak set: with one element it looks at the size and then takes the first element, and the collector can remove it in between. `snapshot()` asks before every step.
