@@ -40,7 +40,7 @@ Status: early, usable daily, still changing.
 - Twelve themes with light and dark variants, matching wallpapers and accent colors
 - Icon packs, with Arcticons available from inside the launcher, and an icon choice for each app
 - Optional companions on the letter strip, such as a cat or a bee, and optional parallax
-- Slim media controls on Home while something plays
+- Media controls on Home while something plays, with the cover, title and artist
 - Work profile support, right-to-left layouts, screen-reader actions
 - Size setting; follows the system's 12/24-hour format. The app is in English, with a partial Hebrew translation
 
@@ -101,7 +101,7 @@ review, and was logged. How the separation works, and its limits: [docs/CLEANROO
 - [x] Themes and color schemes
 - [x] Security review
 - [ ] Speed, memory and stability pass, with published targets
-- [ ] Larger media controls
+- [x] Larger media controls
 - [ ] Roomier Home, a choice of favorites position and letter strip size, search results from the bottom
 - [ ] Tests on 50 common screen sizes and 5 foldables
 - [ ] Signed release builds

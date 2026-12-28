@@ -35,7 +35,9 @@ Not allowed:
 - the original's icons, artwork, fonts or other assets (fonts and artwork from other projects may pass if their
   license is open and has been checked; they are listed in [CREDITS.md](CREDITS.md));
 - server endpoints;
-- the original's visual design (exact layouts, colors and dimensions were left to the implementers);
+- the original's visual design: its exact layouts, colors and measured dimensions. Some sizes in the
+  specifications, starting with the media controls in 0.7.0, are Weir's own rounded values, chosen after
+  looking at the original on screen;
 - the original product's name.
 
 Test reports went back through the same gate. They describe only what the Weir build did ("pass", or
