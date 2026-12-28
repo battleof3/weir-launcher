@@ -417,7 +417,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         notesRandom = bool(K_NOTES_RANDOM, false), noteSeed = int(K_NOTE_SEED, 0),
         parallaxThemes = (str(K_PARALLAX, "") ?: "").split(',').filter { it.isNotEmpty() }.toSet(),
         springyEnds = bool(K_SPRINGY, true), parallaxTilt = bool(K_TILT, false), tiltFull = bool(K_TILT_FULL, false),
-        companion = str(K_COMPANION, "") ?: "", companionAnimate = bool(K_COMPANION_ANIMATE, true), companionFollow = bool(K_COMPANION_FOLLOW, true),
+        companion = (str(K_COMPANION, "") ?: "").takeIf { it.isEmpty() || dev.cleanroom.launcher.companion.CompanionKind.known(it) } ?: "", companionAnimate = bool(K_COMPANION_ANIMATE, true), companionFollow = bool(K_COMPANION_FOLLOW, true),
         )
     }
 

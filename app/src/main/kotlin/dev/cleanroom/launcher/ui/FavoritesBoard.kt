@@ -17,6 +17,8 @@ class BoardLimits {
     var bottom = Float.MAX_VALUE
     /** The lower end of a card shown above the favorites. */
     var top = 0f
+    /** The lower end of the media controls, which nothing of the panel may reach; 0 without them. */
+    var clear = 0f
 }
 
 /**
@@ -90,7 +92,7 @@ class FavoritesBoard(private val look: LeatherLook, private val density: Float, 
         // 017 A: the leather, its stitching and grooves move together; the rows' places don't.
         val moved = c.save()
         c.translate(Fx.panelX, Fx.panelY)
-        painter.draw(c, panel)
+        painter.draw(c, panel, room.clear)
         val count = list.adapter?.itemCount ?: 0
         val from = panel.left + pad + GROOVE_SHORT * density; val to = panel.right - pad - GROOVE_SHORT * density
         val cut = WarmPainters.Stitch.INSET * density

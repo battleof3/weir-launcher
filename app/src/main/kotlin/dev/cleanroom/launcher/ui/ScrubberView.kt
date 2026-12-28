@@ -276,6 +276,17 @@ class ScrubberView(context: Context) : View(context) {
     /** A copy used only to warm the glyph caches (see [warmUp]): never touchable, no exclusion rects. */
     var warmTwin = false
 
+    /** The [warmTwin] of this strip: at the same places, and never seen, from its first frame to its last (QA r30 p3, finding 1). */
+    fun warmCopy(): ScrubberView = ScrubberView(context).also { t ->
+        t.warmTwin = true; t.alpha = UNSEEN
+        t.isClickable = false; t.isFocusable = false
+        t.leftSide = leftSide; t.bothEdges = bothEdges
+        t.insetTop = insetTop; t.insetBottom = insetBottom; t.extraBottom = extraBottom
+        t.reserveLeft = reserveLeft; t.buttonBottom = buttonBottom
+        t.items = items
+        t.highlightIndex = -1
+    }
+
     fun hits(x: Float, y: Float): Boolean {
         if (warmTwin) return false
         val left = edgeAt(x) ?: return false
@@ -456,13 +467,13 @@ class ScrubberView(context: Context) : View(context) {
      */
     fun warmUp() {
         if (touching || warm || height == 0) return
-        warm = true; alpha = 0.004f
+        warm = true; alpha = UNSEEN
         val steps = floatArrayOf(0.5f, 0.15f, 0.8f, 0.35f, 0.65f)
         steps.forEachIndexed { i, f -> postDelayed({ if (warm) { warmFrac = f; invalidate() } }, i * 60L) }
         postDelayed({ endWarm() }, steps.size * 60L + 30)
     }
 
-    private fun endWarm() { if (warm) { warm = false; alpha = 1f; invalidate() } }
+    private fun endWarm() { if (warm) { warm = false; invalidate() } }
 
     private fun glyph(i: StripItem) = when (i) {
         StripItem.Favorites -> "★"
@@ -621,6 +632,8 @@ class ScrubberView(context: Context) : View(context) {
     companion object {
         /** Half a letter's drawn height in text sizes, with a little to spare. */
         const val LETTER_HALF = 0.42f
+        /** About 1/255: drawn, but not to be seen. */
+        private const val UNSEEN = 0.004f
         /** Debug builds only: the strips now in a window, for the debug strip command. */
         val live = ArrayList<ScrubberView>()
         /** Share of the earlier band's height that the band keeps (task 004 B2); its bottom stays where it was. */

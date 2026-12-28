@@ -179,6 +179,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private lateinit var notifPanel: NotificationPanel
     private lateinit var notifHint: LinearLayout
     private val notifHintText by lazy { TextView(this) }
+    private val notifHintButtons by lazy { LinearLayout(this) }
     private val notifHintOn by lazy { Button(this, null, android.R.attr.borderlessButtonStyle) }
     private val notifHintOff by lazy { Button(this, null, android.R.attr.borderlessButtonStyle) }
     /** The theme the views were last set from (task 007 B): the first value of the theme flow is skipped when it is this one. */
@@ -719,7 +720,19 @@ class HomeActivity : ComponentActivity(), SearchHost {
             onAgendaAreaTap = { openAgenda() }
         }
         homeScrim = dev.cleanroom.launcher.ui.HomeScrim(this)
-        homeLayer = FrameLayout(this).apply {
+        homeLayer = object : FrameLayout(this) {
+            /** Tab goes from the top down: the media controls stand above the rows, but the list behind both starts farther out, so it came first (QA r31 p2 O5). */
+            override fun addFocusables(views: ArrayList<View>, direction: Int, mode: Int) {
+                val from = views.size
+                super.addFocusables(views, direction, mode)
+                if (direction != View.FOCUS_FORWARD && direction != View.FOCUS_BACKWARD || mediaSlot.visibility != View.VISIBLE) return
+                val mine = views.subList(from, views.size)
+                val controls = mine.filter { v -> generateSequence(v.parent) { it.parent }.contains(mediaSlot) }
+                val at = mine.indexOfFirst { v -> generateSequence(v.parent) { it.parent }.contains(favs) }
+                if (controls.isEmpty() || at < 0 || mine.indexOf(controls[0]) < at) return
+                mine.removeAll(controls.toSet()); mine.addAll(at, controls)
+            }
+        }.apply {
             addView(homeScrim, FrameLayout.LayoutParams(-1, -1))
             addView(favs, FrameLayout.LayoutParams(-1, -1))
             addView(topArea, FrameLayout.LayoutParams(-1, 0, Gravity.TOP)) // above the list view, which spans the whole layer (padding only)
@@ -856,7 +869,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
             setPaddingRelative(dpi(16f), dpi(4f), dpi(4f), dpi(4f))
             addView(notifHintText.apply { setText(R.string.notif_hint_text); textSize = 14f },
                 LinearLayout.LayoutParams(0, -2, 1f))
-            addView(notifHintOn.apply {
+            addView(notifHintButtons, LinearLayout.LayoutParams(-2, -2))
+            notifHintButtons.addView(notifHintOn.apply {
                 setText(R.string.notif_hint_turn_on); minWidth = 0; minimumWidth = 0
                 setOnClickListener {
                     app.settings.notifHintDone = true; updateHint()
@@ -867,7 +881,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
                     startActivity(Intents.settings(this@HomeActivity).putExtra(Intents.EXTRA_NOTIF_FLOW, true))
                 }
             }, LinearLayout.LayoutParams(-2, dpi(48f)))
-            addView(notifHintOff.apply {
+            notifHintButtons.addView(notifHintOff.apply {
                 text = "\u2715"; contentDescription = getString(R.string.notif_hint_dismiss)
                 minWidth = 0; minimumWidth = 0
                 setOnClickListener { app.settings.notifHintDone = true; updateHint() }
@@ -1038,14 +1052,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     /** Warms the magnified glyphs on a hidden copy of the strip; the visible strip is not touched (it must stay drawn). */
     private fun warmStrip() {
         if (scrubber.width == 0) return
-        val twin = ScrubberView(this).apply {
-            warmTwin = true
-            isClickable = false; isFocusable = false
-            leftSide = scrubber.leftSide; bothEdges = scrubber.bothEdges
-            insetTop = scrubber.insetTop; insetBottom = scrubber.insetBottom; extraBottom = scrubber.extraBottom
-            items = scrubber.items
-            highlightIndex = -1
-        }
+        val twin = scrubber.warmCopy()
         root.addView(twin, root.indexOfChild(scrubber), FrameLayout.LayoutParams(-1, -1))
         twin.postDelayed({ twin.warmUp() }, 60)
         root.postDelayed({ root.removeView(twin) }, 600)
@@ -1358,6 +1365,11 @@ class HomeActivity : ComponentActivity(), SearchHost {
         notifPanel.applyInsets(l, bars.top, r, bars.bottom)
         notifPanel.applyIme(imeBottom)
         (notifHint.layoutParams as FrameLayout.LayoutParams).apply { leftMargin = sideL + dpi(12f); rightMargin = sideR + dpi(12f) }
+        // Beside its buttons the text broke inside a word on a screen 320 dp wide (QA r31 p1): there they go below it.
+        val hintBelow = root.width > 0 && root.width - sideL - sideR - dpi(24f) < dpi(HINT_ONE_ROW_DP * resources.configuration.fontScale)
+        notifHint.orientation = if (hintBelow) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        notifHint.gravity = if (hintBelow) Gravity.END else Gravity.CENTER_VERTICAL
+        (notifHintText.layoutParams as LinearLayout.LayoutParams).apply { width = if (hintBelow) -1 else 0; weight = if (hintBelow) 0f else 1f; topMargin = if (hintBelow) dpi(8f) else 0; marginEnd = if (hintBelow) dpi(12f) else 0 }
         notifHint.requestLayout()
         scrubber.insetTop = bars.top
         // QA r14 001 38: with the keyboard up (search) the message sits above the search field, never behind the keyboard.
@@ -1387,6 +1399,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
                 room.buttonR = face.faceSize / 2f
             }
             room.bottom = favs.height - bars.bottom - dp(4f)
+            room.clear = if (mediaSlot.visibility == View.VISIBLE) mediaSlot.y + mediaSlot.height - favs.y else 0f
             room.top = maxOf(if (mediaSlot.visibility == View.VISIBLE) mediaSlot.y + mediaSlot.height else 0f,
                 if (notifHint.visibility == View.VISIBLE) notifHint.y + notifHint.height else 0f)
         } }
@@ -2583,6 +2596,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         const val LOWER_BAR_MS = 500L
         /** Task 018 B6: the companion is built this long after Home is revealed. */
         const val COMPANION_DELAY_MS = 180L
+        /** The notification hint is a single row from this width on, at the usual font size. */
+        const val HINT_ONE_ROW_DP = 240f
         /** Answer 007 §3: the brief fade-in of the strip (and the hint) when the app list becomes known after a fresh install. */
         const val STRIP_FADE_MS = 220L
         /** Answer 007 §1: the low placement's bottom edge as a fraction of the full screen height. */

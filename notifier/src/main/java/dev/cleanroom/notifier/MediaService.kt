@@ -201,6 +201,8 @@ class MediaService : Service() {
     private fun fileArt(name: String): Bitmap? {
         val bm = if (name == File(name).name) BitmapFactory.decodeFile(File(filesDir, name).path) else null
         if (bm == null) Log.w(TAG, "can't read picture files/$name; no picture")
+        // The platform scales large pictures down for a session and fails where a side would become 0 (2000 x 1, QA r31 p2 O6).
+        if (bm != null && maxOf(bm.width, bm.height) > 300 * minOf(bm.width, bm.height)) { Log.w(TAG, "picture files/$name is too narrow for a session; no picture"); return null }
         return bm
     }
 

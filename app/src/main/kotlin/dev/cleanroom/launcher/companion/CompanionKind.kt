@@ -23,6 +23,9 @@ enum class CompanionKind(val id: String, val nameRes: Int, val units: Float = 48
     companion object {
         fun byId(id: String?) = entries.firstOrNull { it.id == id }
 
+        /** Whether the stored value [setting] names a companion. An unknown one, as after damage or from a later build, means off (011 B4). */
+        fun known(setting: String) = setting == Settings.COMPANION_OWN || byId(setting) != null
+
         /** A's table: each theme's own companion. */
         fun ofTheme(themeId: String): CompanionKind = when (themeId) {
             Themes.HIVE_ID -> BEE

@@ -56,6 +56,32 @@ class MediaPlanTest {
         assertTrue("$at: $w", w > px(MediaPlan.oldPicture(f, screen)) || p.start == 0)
     }
 
+    /** Home as it is with the strip on the right: its touch areas (72 dp, 4 more beside its own rows) and the dot button's column of 48. */
+    private fun home(step: Int, screen: Int, both: Boolean, dotLeft: Boolean, font: Float = 1f): MediaPlan {
+        val f = UiScale.STEPS[step]; val k = f / UiScale.forStep(UiScale.DEFAULT_STEP)
+        val sideL = maxOf(if (both) 24f else 0f, if (dotLeft) 48f else 0f); val sideR = if (dotLeft) 40f else 48f
+        return MediaPlan.of(px(screen - sideL - sideR), px(28f), if (both) px(maxOf(0f, 72f - sideL)) else 0, px(76f - sideR), f, screen, density,
+            px(16.4f * k * 1.15f * font), px(15.2f * k * 1.15f * font))
+    }
+
+    @Test fun aNarrowScreenKeepsAUsablePictureAndTheTargets() {
+        for (screen in listOf(320, 340, 360, 432)) for (step in UiScale.STEPS.indices) for (both in listOf(false, true)) for (dotLeft in listOf(false, true)) for (font in listOf(1f, 1.3f, 2f)) {
+            val p = home(step, screen, both, dotLeft, font); val at = "$screen dp, step $step, both $both, button left $dotLeft, font $font"
+            val (w, h) = p.picture(1000, 1000)
+            assertEquals(at, w, h)
+            assertTrue("$at: ${w / density}", w >= px(MediaPlan.oldPicture(UiScale.STEPS[step], screen)))
+            assertEquals(at, px(56f), p.playTarget); assertEquals(at, px(48f), p.sideTarget)
+            assertTrue(at, p.gap in 0..px(16f))
+            assertTrue(at, p.rowW <= p.width)
+            assertTrue("$at: text ${(p.width - w - p.textGap) / density}", p.width - w - p.textGap >= px(72f))
+            for ((aw, ah) in listOf(1600 to 900, 900 to 1600, 3000 to 1000)) {
+                val (pw, ph) = p.picture(aw, ah)
+                // Beside the buttons, or wholly above them.
+                assertTrue(at, pw + p.textGap + p.rowW <= p.width || ph <= p.textH)
+            }
+        }
+    }
+
     @Test fun picturesKeepTheirShapeUpToTwoToOne() = all { p, _, _, at ->
         for ((w, h) in listOf(1000 to 1000, 1600 to 900, 900 to 1600, 1000 to 500, 1200 to 400, 400 to 1200)) {
             val (pw, ph) = p.picture(w, h)

@@ -109,13 +109,17 @@ class MediaCard(context: Context) : ViewGroup(context) {
         val dense = Shade(halo, down, c.homeShadowLabel)
         val main = listOf(Shade(context.dp(10f), down, c.homeShadow), dense, dense)
         val panels = t.look.plate != null || t.look.materials?.let { it.row != null || it.leather != null } == true
-        title.setTextColor(c.homeText); title.typeface = ThemeKit.typeface(context, t.type.bold); title.shade(main)
+        title.setTextColor(c.homeText); title.typeface = ThemeKit.typeface(context, t.type.bold)
+        // The title's letters are smaller than a label's, so the same shadow adds up to less around them: once more, to read at least as well (019 T2).
+        // The dark themes with panels have the lightest veil: once more there, and two more rims for the artist.
+        val more = t.dark && panels
+        title.shade(main + dense + if (more) listOf(dense) else emptyList())
         artist.setTextColor(if (panels) c.homeTextSecondary else c.homePreview); artist.typeface = ThemeKit.typeface(context, t.type.body)
         val soft = listOf(Shade(context.dp(6f), down, c.homeShadow), Shade(context.dp(3f), down, c.homeShadow))
         // Fainter light letters need more than a preview line has, to reach 4.5:1 over a busy wallpaper (019 T2): a dense rim close to
         // the letters on a soft halo. A wide dense shadow reads as a dark label behind the line.
         val rim = Shade(context.dp(2.5f), down / 2, c.homeShadowLabel)
-        artist.shade(if (t.dark && t.look.cover == null) listOf(Shade(halo, down, c.homeShadow)) + List(7) { rim } else soft)
+        artist.shade(if (t.dark && t.look.cover == null) listOf(Shade(halo, down, c.homeShadow)) + List(if (more) 9 else 7) { rim } else if (t.look.cover == null) soft + soft.last() else soft)
         // Paper's ink dots would take the artist below its 7:1: plain paper lies under the letters and just around them (019 T2).
         artist.outline = if (t.look.coverDot == 0) 0f else context.dp(2f)
         artist.outlineColor = t.look.cover ?: 0
@@ -164,12 +168,16 @@ class MediaCard(context: Context) : ViewGroup(context) {
         play.layout(row + p.playX, top, row + p.playX + p.playTarget, top + p.playTarget)
         next.layout(row + p.nextX, side, row + p.nextX + p.sideTarget, side + p.sideTarget)
         val x = if (art.measuredWidth > 0) art.measuredWidth + p.textGap else 0
-        val artistTop = top - if (artist.visibility == VISIBLE) artist.measuredHeight else 0
+        // Beside a picture that ends above the buttons the texts stand at its middle.
+        val texts = title.measuredHeight + if (artist.visibility == VISIBLE) artist.measuredHeight else 0
+        val up = if (p.above && art.measuredWidth > 0) maxOf(0, (p.textH - texts) / 2) else 0
+        val artistTop = top - up - if (artist.visibility == VISIBLE) artist.measuredHeight else 0
         put(artist, x, artistTop)
         put(title, x, artistTop - title.measuredHeight)
         // Beside the middle of what is seen there: from the title's top to the symbols' lower end.
         val seen = p.height - ((p.playTarget - p.playSymbol) / 2).toInt()
-        put(art, 0, ((title.top + seen - art.measuredHeight) / 2).coerceIn(0, maxOf(0, p.height - art.measuredHeight)))
+        if (p.above) put(art, 0, ((p.textH - art.measuredHeight) / 2).coerceAtLeast(0))
+        else put(art, 0, ((title.top + seen - art.measuredHeight) / 2).coerceIn(0, maxOf(0, p.height - art.measuredHeight)))
     }
 
     // ------------------------------------------------------------------ track changes

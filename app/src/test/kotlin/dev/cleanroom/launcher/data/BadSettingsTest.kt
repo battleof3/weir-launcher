@@ -92,9 +92,10 @@ class BadSettingsTest {
         assertEquals(Themes.DEFAULT_ID, Themes.byId(s.themeId, false).id)
         assertEquals(-1, WallpaperAccent.place(s.accentId))
         assertNull(PlateKind.fromId(s.iconPlate)); assertNull(PlateShape.fromId(s.plateShape))
-        assertNull(CompanionKind.of(s.companion, Themes.DEFAULT_ID))
+        assertEquals("", s.companion) // off, for the settings' rows too (QA r30 p3, item 7)
+        for (good in listOf("own", "cat")) assertEquals(good, read("strip_companion" to good).companion)
         assertEquals(Settings().copy(themeId = s.themeId, accentId = s.accentId, iconPlate = s.iconPlate, plateShape = s.plateShape,
-            noteColor = s.noteColor, companion = s.companion, lightDark = mapOf("glass" to LightDark.DARK),
+            noteColor = s.noteColor, lightDark = mapOf("glass" to LightDark.DARK),
             calendars = CalendarChoices(mapOf(5L to true, 6L to false, 7L to false)), parallaxThemes = setOf("x")), s)
     }
 

@@ -57,7 +57,7 @@ internal object WarmPainters {
         private var tile: Bitmap? = null
         private var cornerX = 0
         private var cornerY = 0
-        private val pad = ceil(3f * sigma).toInt()
+        val pad = ceil(3f * sigma).toInt()
         private val src = Rect()
         private val dst = Rect()
         private val xs = IntArray(4); private val ys = IntArray(4); private val cx = IntArray(4); private val cy = IntArray(4)
@@ -305,15 +305,22 @@ internal object WarmPainters {
             inside.addRoundRect(r.left + i, r.top + i, r.right - i, r.bottom - i, Stitch.RADIUS * d, Stitch.RADIUS * d, Path.Direction.CW)
         }
 
-        fun draw(c: Canvas, r: RectF) {
+        /** [clear]: the shadow doesn't reach above this y, where the media controls end (019 A1). */
+        fun draw(c: Canvas, r: RectF, clear: Float = 0f) {
             place(r)
             moved.set(r); moved.offset(0f, 8f * d)
+            if (clear > 0f) moved.top = shadowTop(moved.top, moved.bottom, clear, shadow.pad)
             shadow.draw(c, moved)
             c.drawPath(body, fill)
             val rad = l.radiusDp * d - d / 2f
             c.drawRoundRect(r.left + d / 2f, r.top + d / 2f, r.right - d / 2f, r.bottom - d / 2f, rad, rad, line)
             c.drawPath(shine, light)
             stitch.draw(c, r, false)
+        }
+
+        companion object {
+            /** Where a shadow that fades out over [reach] starts so that nothing of it lies above [clear]: lower, not cut along a line. */
+            internal fun shadowTop(top: Float, bottom: Float, clear: Float, reach: Int) = max(top, min(ceil(clear) + reach, bottom - 1f))
         }
 
         /** The groove between two rows whose shared edge is at [y]: two lines of one unit, from [left] to [right]. */
