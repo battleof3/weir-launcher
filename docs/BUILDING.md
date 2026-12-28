@@ -403,7 +403,7 @@ emulator, the app's keyboard inset for height 300 is 870 px: 750 px of keys and 
 system draws under an input method, with gesture and with 3-button navigation. The bar adds 110 px above that: it is not part of
 the keyboard inset, but the window's visible area ends above it. For the bar alone, the inset is the navigation bar's 120 px.
 Floating, the inset is also the navigation bar's 120 px only. With `show_ime_with_hard_keyboard` 0 no keys show; `bar true`,
-set before the field is tapped, then shows the bar alone. Stopping the helper's process (`am force-stop`, reinstalling) makes
+set before the field is tapped, then shows the bar alone. Stopping the helper's process (`am force-stop`) makes
 the system fall back to its own keyboard: `ime set` again.
 
 ### Navigation modes on the emulator
