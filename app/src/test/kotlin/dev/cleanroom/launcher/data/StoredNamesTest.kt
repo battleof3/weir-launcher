@@ -98,11 +98,11 @@ class StoredNamesTest {
         assertTrue(s.notifHintDone && s.homePromptShown && s.contactsPermissionAsked)
         assertEquals("ff102030,ff405060", s.wallpaperColors)
         s.update { it } // everything is written back under the same names, with the same values, and what came later with its default
-        val later = mapOf("favorites_in_block" to false, "strip_larger" to true, "letter_tilt" to 12) // 0.8.0
+        val later = mapOf("favorites_in_block" to false, "strip_larger" to true, "letter_tilt" to 12, "results_from_bottom" to false) // 0.8.0
         assertEquals(before + later, p.all)
-        s.update { it.copy(favoritesInBlock = true, stripLarger = false, letterTilt = 20) }
+        s.update { it.copy(favoritesInBlock = true, stripLarger = false, letterTilt = 20, resultsFromBottom = true) }
         val again = SettingsStore(c, CoroutineScope(u), u).current()
-        assertTrue(again.favoritesInBlock && !again.stripLarger && again.letterTilt == 20 && again.topHeightDp == 210)
+        assertTrue(again.favoritesInBlock && !again.stripLarger && again.letterTilt == 20 && again.resultsFromBottom && again.topHeightDp == 210)
     }
 
     /** The icon settings, and with them the only entries the app list leaves out by a setting: the Arcticons packs' own ("show_arcticons"). */

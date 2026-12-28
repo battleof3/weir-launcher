@@ -110,7 +110,8 @@ empty counterparts of `app/src/release`. They are accepted from the shell only (
 * `:notifier` is the debug test helper (notification scenarios, test widgets and, since task 005, a local test calendar;
   see its `CmdReceiver.kt` for the commands).
 * `:a11yprobe` is a debug accessibility-service probe (`am broadcast -a dev.cleanroom.a11yprobe.CMD --es cmd dump`, tag
-  `A11YP`; each node line includes `heading=`).
+  `A11YP`; each node line includes `heading=`). `--es cmd order` prints where a screen reader stops, in its order;
+  `--es cmd walk --es to next --ei n 20` (or `prev`) moves the focus through that order and scrolls a list on at its end.
 
 ### Themes and wallpapers (task 007)
 
@@ -391,6 +392,7 @@ $K --ei height 300              # dp, the keys' view (default 300; 200 and 420 a
 $K --ei height 420 --ez animate true   # a change while open slides over 250 ms; false (default): at once
 $K --ez floating true           # a small panel over the app; reports that it covers nothing
 $K --ez bar true                # a 44 dp suggestions bar above the keys (the platform's candidates view)
+$K --ez tall true               # with the bar: the window begins 24 dp above it and says so (see below)
 $K --ez keys false              # the bar alone
 $K --ez reset true              # the defaults again
 # back to the image's own keyboard:
@@ -401,10 +403,20 @@ adb logcat -s NotifierKbd
 Values are kept until changed; `animate` too. `adb shell input text` types without the keyboard's keys. On the 400 dpi
 emulator, the app's keyboard inset for height 300 is 870 px: 750 px of keys and the 120 px (48 dp) navigation bar that the
 system draws under an input method, with gesture and with 3-button navigation. The bar adds 110 px above that: it is not part of
-the keyboard inset, but the window's visible area ends above it. For the bar alone, the inset is the navigation bar's 120 px.
+the keyboard inset. The window's visible area ends above it only with `tall true`: with a window that begins exactly at the
+bar the platform reports nothing for it (DECISIONS, task 021). For the bar alone, the inset is the navigation bar's 120 px.
 Floating, the inset is also the navigation bar's 120 px only. With `show_ime_with_hard_keyboard` 0 no keys show; `bar true`,
 set before the field is tapped, then shows the bar alone. Stopping the helper's process (`am force-stop`) makes
 the system fall back to its own keyboard: `ime set` again.
+
+Search's own switches for tests (debug builds):
+
+```
+L="adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER"
+$L --es slow 2000,0,0           # ms by which contacts, settings and messages answer later
+$L --ez old_keyboard true       # follow the keyboard as on Android 10 and earlier (our path only, not what those versions report)
+$L --ez reset true              # both off
+```
 
 ### Navigation modes on the emulator
 

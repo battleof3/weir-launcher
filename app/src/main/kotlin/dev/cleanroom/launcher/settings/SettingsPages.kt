@@ -338,6 +338,10 @@ object SettingsPages {
             toggle("store", ctx.str(R.string.setting_store_row), ctx.str(R.string.setting_store_row_note), s.appStoreRow) { on -> ctx.store.update { it.copy(appStoreRow = on) }; true }
         }
         section("results", ctx.str(R.string.sec_search_results)) {
+            choice("result_order", ctx.str(R.string.setting_result_order), null,
+                listOf(ctx.str(R.string.setting_result_order_top), ctx.str(R.string.setting_result_order_bottom)),
+                if (s.resultsFromBottom) 1 else 0, keywords = listOf("sort", "upward", "thumb", "reach"),
+                optionNotes = listOf(ctx.str(R.string.setting_result_order_top_note), ctx.str(R.string.setting_result_order_bottom_note))) { i -> ctx.store.update { it.copy(resultsFromBottom = i == 1) } }
             choice("density", ctx.str(R.string.setting_density), null,
                 listOf(ctx.str(R.string.setting_density_fewest), ctx.str(R.string.setting_density_standard), ctx.str(R.string.setting_density_most)),
                 s.density.ordinal) { i -> ctx.store.update { it.copy(density = Density.entries[i]) } }

@@ -15,6 +15,8 @@ import android.view.accessibility.AccessibilityNodeInfo
  *   dump: every visible-to-user node of the launcher windows, with focus / importance / actions (tag A11YP)
  *   focus TEXT: puts accessibility focus on the first node whose text, description or state contains TEXT
  *   perform TEXT --es label LABEL: performs the custom action (screen-reader action menu entry) with that label
+ *   order: what a screen reader would stop at, in its order (traversal-after requests are followed)
+ *   walk --es to next|prev --ei n COUNT: moves the focus that many steps through that order, scrolling a list on at its end
  *   click TEXT / expand TEXT / collapse TEXT: performs the action on that node (as a screen reader's double tap would)
  */
 class ProbeService : AccessibilityService() {
@@ -32,6 +34,8 @@ class ProbeService : AccessibilityService() {
                     val a = n.actionList.firstOrNull { it.label?.contains(label, true) == true }
                     if (a == null) false else n.performAction(a.id)
                 }
+                "order" -> { stops().forEach { Log.d(TAG, "ORDER " + say(it)) }; Log.d(TAG, "ORDEREND") }
+                "walk" -> walk(i.getStringExtra("to") != "prev", i.getIntExtra("n", 1))
                 "focused" -> Log.d(TAG, "focused: " + (findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)?.let { describe(it) } ?: "NONE"))
             }
         }
@@ -57,6 +61,64 @@ class ProbeService : AccessibilityService() {
         fun walk(n: AccessibilityNodeInfo?) { if (n == null) return; out.add(n); for (i in 0 until n.childCount) walk(n.getChild(i)) }
         for (w in windows) walk(w.root)
         return out
+    }
+
+    // ---- the reading order
+    private class Tree(val n: AccessibilityNodeInfo, var up: Tree?, val stop: Boolean) { val kids = ArrayList<Tree>() }
+
+    /** The places a screen reader stops at in the active window. A node that asks to come after another one follows it and everything in it. */
+    private fun stops(): List<AccessibilityNodeInfo> {
+        val root = rootInActiveWindow ?: return emptyList()
+        val all = LinkedHashMap<AccessibilityNodeInfo, Tree>()
+        fun build(n: AccessibilityNodeInfo, up: Tree?, inside: Boolean): Tree {
+            val own = n.isClickable || n.isScreenReaderFocusable || n.isHeading
+            val says = n.text != null || n.contentDescription != null
+            val t = Tree(n, up, n.isVisibleToUser && (own || says && !inside)); all[n] = t
+            for (i in 0 until n.childCount) n.getChild(i)?.let { t.kids.add(build(it, t, inside || own)) }
+            return t
+        }
+        val top = build(root, null, false)
+        for (t in all.values.toList()) {
+            val after = t.n.traversalAfter?.let { all[it] } ?: continue
+            if (generateSequence(after) { it.up }.any { it === t }) continue // it asks to follow something inside itself
+            t.up?.kids?.remove(t); after.kids.add(t); t.up = after
+        }
+        val out = ArrayList<AccessibilityNodeInfo>()
+        fun read(t: Tree) { if (t.stop) out.add(t.n); t.kids.forEach(::read) }
+        read(top)
+        return out
+    }
+
+    private fun say(n: AccessibilityNodeInfo): String {
+        fun inner(k: AccessibilityNodeInfo): String = k.contentDescription?.toString() ?: k.text?.toString() ?: (0 until k.childCount).mapNotNull { k.getChild(it) }.map(::inner).filter { it.isNotEmpty() }.joinToString(" / ")
+        val r = android.graphics.Rect(); n.getBoundsInScreen(r)
+        return "'${inner(n)}'${if (n.isHeading) " heading" else ""} ${r.top}..${r.bottom}"
+    }
+
+    private fun scrollable(n: AccessibilityNodeInfo): AccessibilityNodeInfo? = generateSequence(n.parent) { it.parent }.firstOrNull { it.isScrollable }
+
+    private fun walk(on: Boolean, left: Int, scrolled: Boolean = false) {
+        if (left <= 0) { Log.d(TAG, "WALKEND"); return }
+        val main = android.os.Handler(mainLooper)
+        val order = stops()
+        val at = order.indexOfFirst { it.isAccessibilityFocused }
+        val list = order.getOrNull(at)?.let(::scrollable) ?: if (scrolled) order.firstNotNullOfOrNull(::scrollable) else null
+        val inList = { n: AccessibilityNodeInfo -> list != null && scrollable(n) == list }
+        val next = when {
+            at >= 0 -> order.getOrNull(if (on) at + 1 else at - 1)
+            scrolled -> if (on) order.firstOrNull(inList) else order.lastOrNull(inList)
+            else -> order.firstOrNull()
+        }
+        val scroll = if (on) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+        if (list != null && (next == null || !inList(next)) && list.actionList.any { it.id == scroll }) {
+            Log.d(TAG, "WALK scrolls: ${list.performAction(scroll)}")
+            main.postDelayed({ walk(on, left, true) }, 500)
+            return
+        }
+        if (next == null) { Log.d(TAG, "WALK end of the order"); Log.d(TAG, "WALKEND"); return }
+        val done = next.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS)
+        Log.d(TAG, "WALK ${say(next)}${if (done) "" else " REFUSED"}")
+        main.postDelayed({ walk(on, left - 1) }, 150)
     }
 
     private fun describe(n: AccessibilityNodeInfo) =

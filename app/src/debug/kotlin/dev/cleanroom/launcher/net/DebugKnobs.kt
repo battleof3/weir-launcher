@@ -24,6 +24,8 @@ import dev.cleanroom.launcher.weather.WeatherEndpoints
  *   adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --el steps_fake 4200  # task 008: a step counter reading (-1: the sensor)
  *   adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es wallpapers 390x844  # task 012: render the matching wallpapers
  *   adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --ez reset true    # everything back to normal
+ *   adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es slow 2000,0,0     # task 021: contacts, settings and messages answer that many ms later (0 to 5000)
+ *   adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --ez old_keyboard true # task 021: the keyboard's movement is not followed, as before Android 11
  * A value of 0 (or a missing extra) leaves that knob unchanged; `reset` clears all of them.
  */
 object DebugKnobs {
@@ -59,6 +61,12 @@ object DebugKnobs {
     /** Task 006: the manual-refresh limit (normally 5 minutes). */
     fun manualOverride() = manualMs
 
+    /** Task 021 F, not kept over a restart. By section: contacts, settings, messages. */
+    @Volatile private var slow = LongArray(3)
+    @Volatile private var oldKeyboard = false
+    fun sourceDelay(section: Int) = slow.getOrElse(section) { 0L }
+    fun oldKeyboardPath() = oldKeyboard
+
     /** Reads its small prefs file on a spare thread, so the start-up path never waits for it. */
     fun init(c: Context) {
         reading = Thread({ initNow(c) }, "debug-knobs").apply { start() }
@@ -79,8 +87,10 @@ object DebugKnobs {
                 i.getStringExtra("theme")?.let { id -> (c.applicationContext as LauncherApp).settings.update { dev.cleanroom.launcher.theme.Variants.choose(it, id, true) } }
                 i.getStringExtra("wallpapers")?.let { dev.cleanroom.launcher.theme.WallpaperDump.run(c, it) }
                 if (i.hasExtra("steps_fake")) { val v = i.getLongExtra("steps_fake", -1L); DebugAids.stepsFake = v; p.edit().putLong("steps_fake", v).commit() }
+                i.getStringExtra("slow")?.let { v -> slow = LongArray(3) { k -> v.split(',').getOrNull(k)?.toLongOrNull()?.coerceIn(0, 5000) ?: 0L } }
+                if (i.hasExtra("old_keyboard")) oldKeyboard = i.getBooleanExtra("old_keyboard", false)
                 val e = p.edit()
-                if (i.getBooleanExtra("reset", false)) e.clear()
+                if (i.getBooleanExtra("reset", false)) { e.clear(); slow = LongArray(3); oldKeyboard = false }
                 i.getStringExtra("base")?.let { e.putString("base", if (it == "real") "" else it.trimEnd('/')) }
                 for (k in listOf("refresh_ms", "fresh_ms", "hide_ms", "manual_ms", "media_grace_ms")) i.getLongExtra(k, 0L).takeIf { it > 0 }?.let { e.putLong(k, it) }
                 e.commit()

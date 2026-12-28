@@ -141,6 +141,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private var usageSnapshot: Map<EntryKey, Int> = emptyMap()
     private var bars: Insets = Insets.NONE
     private var imeBottom = 0
+    private lateinit var keyboard: dev.cleanroom.launcher.ui.KeyboardEdge
     private var startedNow = false // between onStart and onStop: the launcher was visible, not brought back from another app (B5)
     private var sheet: Dialog? = null
 
@@ -501,6 +502,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             }
         })
 
+        keyboard = dev.cleanroom.launcher.ui.KeyboardEdge(root) { followKeyboard() }
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             // Task 012 H: the bars' room is the same whether the status bar is hidden or shown, so nothing moves with it.
             val next = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -511,6 +513,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
                 root.postDelayed(lowerBar, LOWER_BAR_MS)
                 bars = Insets.of(next.left, next.top, next.right, bars.bottom)
                 imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+                keyboard.insets(bars.bottom, imeBottom)
                 applyInsets()
                 return@setOnApplyWindowInsetsListener WindowInsetsCompat.CONSUMED
             }
@@ -518,6 +521,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             bars = next
             navButtons = bars.bottom > 0 && insets.getInsets(WindowInsetsCompat.Type.tappableElement()).bottom >= bars.bottom
             imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+            keyboard.insets(bars.bottom, imeBottom)
             applyInsets()
             WindowInsetsCompat.CONSUMED
         }
@@ -1164,6 +1168,23 @@ class HomeActivity : ComponentActivity(), SearchHost {
         } }
     }
 
+    /** Task 021 C2: one frame of the keyboard's movement, or a new place at once. */
+    private fun followKeyboard() {
+        if (mode != Mode.SEARCH) return
+        searchPanel.follow(keyboard.edge)
+        placeSnack()
+    }
+
+    private fun placeSnack() {
+        val l = bars.left; val r = bars.right
+        when {
+            // 021 C1: from the bottom the best match is above the field; the message takes the other end of the list's room.
+            mode == Mode.SEARCH && settings.resultsFromBottom -> snack.setInsets(0, l, r, top = bars.top + dpi(12f))
+            mode == Mode.SEARCH && keyboard.up || imeBottom > 0 -> snack.setInsets(max(imeBottom, keyboard.edge) + max(searchPanel.field.height, dpi(56f)) + dpi(24f), l, r)
+            else -> snack.setInsets(bars.bottom, l, r, band = dot.bandReserve, sideExtra = dot.sideColumn, buttonLeft = dot.onLeft)
+        }
+    }
+
     /** The dot button shows on plain Home only, and fades while the strip is touched (spec 05 §1). */
     private fun refreshDot() {
         if (!::dot.isInitialized) return
@@ -1371,7 +1392,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         listSkeleton.setPadding(sideL, bars.top, sideR, bars.bottom)
         listAdapter.endInset = endInsetFor(sideL, sideR)
         listAdapter.startInset = startInset; listSkeleton.startInset = startInset
-        searchPanel.applyInsets(l, r, bars.top, bars.bottom, imeBottom)
+        searchPanel.applyInsets(l, r, bars.top, bars.bottom, keyboard.edge)
         reorderPanel.applyInsets(l, bars.top, r, bars.bottom)
         iconChooser?.applyInsets(l, bars.top, r, bars.bottom, imeBottom)
         notifPanel.applyInsets(l, bars.top, r, bars.bottom)
@@ -1386,8 +1407,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         scrubber.insetTop = bars.top
         // QA r14 001 38: with the keyboard up (search) the message sits above the search field, never behind the keyboard.
         // QA r15 part 1: on Home it sits in the band below the last favorite row (beside the dot button), not over the rows.
-        if (imeBottom > 0) snack.setInsets(imeBottom + max(searchPanel.field.height, dpi(56f)) + dpi(24f), l, r)
-        else snack.setInsets(bars.bottom, l, r, band = dot.bandReserve, sideExtra = dot.sideColumn, buttonLeft = dot.onLeft)
+        placeSnack()
         topScrim.layoutParams.height = bars.top + dpi(24f); topScrim.requestLayout()
         scrubber.insetBottom = bars.bottom
         dot.applyInsets(bars, dotLeft)
@@ -2071,6 +2091,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         closeReorder()
         if (listShown) hideList(false)
         mode = Mode.SEARCH
+        keyboard.watching = true
+        searchPanel.applyInsets(bars.left, bars.right, bars.top, bars.bottom, keyboard.edge); placeSnack()
         searchUsage = app.usage.counts(System.currentTimeMillis()) // once per search session, not per keystroke
         updateScrubberVisibility()
         searchPanel.animate().cancel()
@@ -2087,6 +2109,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun closeSearch(animate: Boolean) {
         if (mode != Mode.SEARCH) return
         mode = Mode.HOME
+        keyboard.watching = false
+        placeSnack()
         homeUncovered()
         searchCtl.onClose()
         refreshFavorites()

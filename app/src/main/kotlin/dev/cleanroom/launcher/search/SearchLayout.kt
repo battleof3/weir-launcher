@@ -25,6 +25,13 @@ class LayoutInput(
     val messages: SectionData<MessageHit>?,
     val contactsExpanded: Boolean,
     val noAppsText: String,
+    /**
+     * Task 021 B4: the slower sources have not all answered yet. "No apps match" waits for them unless it stands there already
+     * ([messageShown]), and the hint stays with the row that carries it ([hinted], its id) or is nowhere.
+     */
+    val waiting: Boolean = false,
+    val messageShown: Boolean = false,
+    val hinted: String? = null,
 )
 
 /** Section layout, caps and Enter target rules of spec 07 §1 and §6. */
@@ -77,7 +84,7 @@ object SearchLayout {
         if (i.apps.isNotEmpty()) {
             out.addAll(i.apps)
         } else {
-            if (tail.isEmpty()) out.add(SearchItem.Message(i.noAppsText))
+            if (tail.isEmpty() && (!i.waiting || i.messageShown)) out.add(SearchItem.Message(i.noAppsText))
             if (i.storeAvailable) out.add(SearchItem.StoreAction(q))
         }
         out.addAll(tail)
@@ -88,7 +95,7 @@ object SearchLayout {
         }
         if (i.apps.isEmpty()) {
             // C07.1: with no app results the hint sits on the first contact, setting, message or web row.
-            val idx = out.indexOfFirst { it is SearchItem.Contact || it is SearchItem.Setting || it is SearchItem.Sms || it is SearchItem.WebRow }
+            val idx = out.indexOfFirst { (it is SearchItem.Contact || it is SearchItem.Setting || it is SearchItem.Sms || it is SearchItem.WebRow) && (!i.waiting || it.id == i.hinted) }
             if (idx >= 0) out[idx] = when (val t = out[idx]) {
                 is SearchItem.Contact -> SearchItem.Contact(t.hit, true)
                 is SearchItem.Setting -> SearchItem.Setting(t.entry, true)
@@ -97,6 +104,14 @@ object SearchLayout {
                 else -> t
             }
         }
+        return out
+    }
+
+    /** Task 021 B1: the same rows counted from the field, upward: only a section's heading changes its place, to its rows' far end. */
+    fun fromField(items: List<SearchItem>): List<SearchItem> {
+        val out = ArrayList<SearchItem>(items.size); var heading: SearchItem? = null
+        for (it in items) if (it is SearchItem.Header) { heading?.let(out::add); heading = it } else out.add(it)
+        heading?.let(out::add)
         return out
     }
 

@@ -315,6 +315,8 @@ data class Settings(
     // Task 020
     /** B1: the favorites stand in one block with the clock; [topHeightDp] doesn't count then. */
     val favoritesInBlock: Boolean = false,
+    /** Task 021 A: search results run upward from the field. */
+    val resultsFromBottom: Boolean = false,
     /** C1: the larger letter strip; false = the compact one. */
     val stripLarger: Boolean = true,
     /** C7: the largest angle of the strip's letters, in degrees. */
@@ -425,7 +427,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         parallaxThemes = (str(K_PARALLAX, "") ?: "").split(',').filter { it.isNotEmpty() }.toSet(),
         springyEnds = bool(K_SPRINGY, true), parallaxTilt = bool(K_TILT, false), tiltFull = bool(K_TILT_FULL, false),
         companion = (str(K_COMPANION, "") ?: "").takeIf { it.isEmpty() || dev.cleanroom.launcher.companion.CompanionKind.known(it) } ?: "", companionAnimate = bool(K_COMPANION_ANIMATE, true), companionFollow = bool(K_COMPANION_FOLLOW, true),
-        favoritesInBlock = bool(K_BLOCK, false), stripLarger = bool(K_STRIP_LARGER, true),
+        favoritesInBlock = bool(K_BLOCK, false), resultsFromBottom = bool(K_FROM_BOTTOM, false), stripLarger = bool(K_STRIP_LARGER, true),
         letterTilt = int(K_LETTER_TILT, dev.cleanroom.launcher.ui.StripGeometry.LEAN_DEFAULT).coerceIn(0, dev.cleanroom.launcher.ui.StripGeometry.LEAN_TOP),
         )
     }
@@ -455,6 +457,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
             .putString(K_WEB_TARGET, n.webTarget.id)
             .putBoolean(K_STORE_ROW, n.appStoreRow)
             .putString(K_DENSITY, n.density.id)
+            .putBoolean(K_FROM_BOTTOM, n.resultsFromBottom)
             .putBoolean(K_NOTIF, n.notificationsOn)
             .putBoolean(K_NOTIF_HIDE, n.hideNotificationText)
             .putBoolean(K_CONTACTS, n.searchContacts)
@@ -559,6 +562,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         const val K_WEB_TARGET = "web_target"
         const val K_STORE_ROW = "store_row"
         const val K_DENSITY = "result_density"
+        const val K_FROM_BOTTOM = "results_from_bottom"
         const val K_SETTINGS_SEARCH = "search_settings"
         const val K_SMS = "search_messages"
         const val K_LAST_MSGS = "notif_last_messages"

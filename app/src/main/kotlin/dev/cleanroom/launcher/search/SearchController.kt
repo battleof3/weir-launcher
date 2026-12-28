@@ -83,12 +83,37 @@ class SearchController(
     /** A request the launcher made is still waiting for its answer; one older than [REQUEST_STALE_MS] is taken as lost (nothing can be on top of a tap that arrives). */
     private fun requestInFlight() = requesting && SystemClock.uptimeMillis() - requestStart < REQUEST_STALE_MS
 
-    fun attach(adapter: SearchAdapter, panel: SearchPanel) { this.adapter = adapter; this.panel = panel }
+    fun attach(adapter: SearchAdapter, panel: SearchPanel) {
+        this.adapter = adapter; this.panel = panel
+        panel.results.onRest = { if (late) render() }
+    }
+
+    // ---- task 021 B4, from the bottom only: the slower sections come in one step, and late rows never under a finger
+    private val answers = Answers()
+    /** What the slower sections showed when the query changed, as far as it still fits; they show it until the step. */
+    private var kept: Triple<SectionData<ContactHit>?, SectionData<SettingsEntry>?, SectionData<MessageHit>?>? = null
+    /** Search has just been opened: its first rows are not a repetition, whatever was typed last time. */
+    private var fresh = false
+    /** Rows wait for the list to be at rest. */
+    private var late = false
+    private val timeOver = Runnable { if (answers.over() && active) deliver() }
+
+    /** A slower source has answered. */
+    private fun arrived(s: Section) {
+        if (!panel.fromBottom) { render(); return }
+        val last = answers.answered(s)
+        if (last) handler.removeCallbacks(timeOver)
+        if (last || !answers.waiting) deliver()
+    }
+
+    private fun deliver() { if (panel.results.atRest) render() else late = true }
+
+    private fun slowDown(s: Section): Long = dev.cleanroom.launcher.net.DebugKnobs.sourceDelay(s.ordinal)
 
     // ------------------------------------------------------------------ lifecycle
 
     fun onOpen() {
-        active = true
+        active = true; fresh = true
         state.reset()
         settingsSearch.refreshDeveloperFlag() // §3.5: checked at every search open
         refreshWeb()
@@ -104,6 +129,7 @@ class SearchController(
         handler.removeCallbacks(askContacts)
         jobs.values.forEach { it.cancel() }; jobs.clear()
         state.reset()
+        handler.removeCallbacks(timeOver); answers.ask(emptyList()); kept = null; late = false
     }
 
     /** Back from the permission details screen or from settings: recompute everything for the current text. */
@@ -143,6 +169,10 @@ class SearchController(
     fun refresh(text: String) {
         if (!active) return
         val settings = app.settings.current()
+        val turned = panel.fromBottom != settings.resultsFromBottom
+        panel.fromBottom = settings.resultsFromBottom
+        val same = text == lastText && !turned && !fresh
+        fresh = false
         lastText = text
         // QA r19 p1: a store installed while search is open (or after it opened) counts from the next keystroke on.
         val now = SystemClock.uptimeMillis()
@@ -151,23 +181,39 @@ class SearchController(
         val gen = state.begin(text, { contactStillMatches(text.trim(), it) }) { settingsSearch.stillMatches(text.trim(), it) }
         jobs.values.forEach { it.cancel() }; jobs.clear()
         if (hasPermission(Manifest.permission.READ_CONTACTS)) PermissionRules.clearAsked(prefs, Manifest.permission.READ_CONTACTS)
-        render()
-        panel.results.scrollToPosition(0)
         val q = text.trim()
         val long = q.codePointCount(0, q.length) >= SearchLayout.MIN_CHARS
+        if (panel.fromBottom) {
+            handler.removeCallbacks(timeOver)
+            if (!long) { state.clearSection(Section.CONTACTS); state.clearSection(Section.SETTINGS); state.clearSection(Section.MESSAGES) }
+            kept = Triple(state.contacts, state.settings, state.messages)
+            answers.ask(if (!long) emptyList() else buildList {
+                if (settings.searchSettings) add(Section.SETTINGS)
+                if (settings.searchContacts) add(Section.CONTACTS)
+                if (BuildConfig.SMS_SEARCH && settings.searchMessages) add(Section.MESSAGES)
+            })
+            if (answers.waiting) handler.postDelayed(timeOver, Answers.WAIT_MS)
+            // The same query again (a permission given, back from settings): what changes are late rows, and the list stays where it is.
+            if (same) deliver() else { panel.results.forgetFinger(); render(moved = false); panel.results.scrollToPosition(0) }
+            if (!long) { handler.removeCallbacks(askContacts); return }
+        } else {
+            render()
+            panel.results.scrollToPosition(0)
+        }
         if (!long) handler.removeCallbacks(askContacts)
         if (!long) { state.clearSection(Section.CONTACTS); state.clearSection(Section.SETTINGS); state.clearSection(Section.MESSAGES); render(); return }
 
         if (settings.searchSettings) {
             jobs[Section.SETTINGS] = activity.lifecycleScope.launch(Dispatchers.Default) {
                 val rows = try { settingsSearch.search(q, settings.density.settings) } catch (e: Exception) { emptyList() }
-                withContext(Dispatchers.Main) { if (state.deliverSettings(gen, SectionData(q, rows))) render() }
+                delay(slowDown(Section.SETTINGS))
+                withContext(Dispatchers.Main) { if (state.deliverSettings(gen, SectionData(q, rows))) arrived(Section.SETTINGS) }
             }
         } else state.clearSection(Section.SETTINGS)
 
         if (settings.searchContacts) {
             if (!contacts.hasPermission()) {
-                state.deliverContacts(gen, SectionData(q, emptyList(), permissionMissing = true)); render()
+                state.deliverContacts(gen, SectionData(q, emptyList(), permissionMissing = true)); arrived(Section.CONTACTS)
                 // C07.4: the first time a search could show contacts the launcher asks, once, on its own.
                 // QA r18/r19: the system dialog takes the keyboard's input, so it waits for a short pause in the typing
                 // (ASK_PAUSE_MS); every keystroke restarts the wait, and a query shorter than the threshold cancels it.
@@ -178,14 +224,15 @@ class SearchController(
                 jobs[Section.CONTACTS] = activity.lifecycleScope.launch(Dispatchers.IO) {
                     delay(DEBOUNCE_MS)
                     val rows = contacts.search(q)
-                    withContext(Dispatchers.Main) { if (state.deliverContacts(gen, SectionData(q, rows))) render() }
+                    delay(slowDown(Section.CONTACTS))
+                    withContext(Dispatchers.Main) { if (state.deliverContacts(gen, SectionData(q, rows))) arrived(Section.CONTACTS) }
                 }
             }
         } else state.clearSection(Section.CONTACTS)
 
         if (BuildConfig.SMS_SEARCH && settings.searchMessages) {
             if (!messages.hasPermission()) {
-                state.deliverMessages(gen, SectionData(q, emptyList(), permissionMissing = true)); render()
+                state.deliverMessages(gen, SectionData(q, emptyList(), permissionMissing = true)); arrived(Section.MESSAGES)
             } else {
                 jobs[Section.MESSAGES] = activity.lifecycleScope.launch(Dispatchers.IO) {
                     delay(DEBOUNCE_MS)
@@ -193,7 +240,8 @@ class SearchController(
                     val rows = messages.search(q, settings.density.messages)
                     // Resolve sender names here so binding rows never touches the provider on the main thread.
                     rows.forEach { messages.senderName(it.address) }
-                    withContext(Dispatchers.Main) { if (state.deliverMessages(gen, SectionData(q, rows))) render() }
+                    delay(slowDown(Section.MESSAGES))
+                    withContext(Dispatchers.Main) { if (state.deliverMessages(gen, SectionData(q, rows))) arrived(Section.MESSAGES) }
                 }
             }
         } else state.clearSection(Section.MESSAGES)
@@ -208,17 +256,30 @@ class SearchController(
         return typed.isNotEmpty() && typed.all { t -> t.isNotEmpty() && words.any { it.startsWith(t) } }
     }
 
-    private fun render() {
+    /** [moved]: the list keeps its place by itself; false right before it goes to its start. */
+    private fun render(moved: Boolean = true) {
+        if (!panel.fromBottom) { adapter.submit(layout(false)); return }
+        late = false
+        val items = SearchLayout.fromField(layout(answers.waiting))
+        if (moved) panel.results.keepingPlace { adapter.submit(items) } else adapter.submit(items)
+    }
+
+    /** The rows for the query; [waiting]: with what the slower sources showed before (021 B4). */
+    private fun layout(waiting: Boolean): List<SearchItem> {
         val s = app.settings.current()
-        adapter.submit(SearchLayout.build(LayoutInput(
+        val old = if (waiting) kept else null
+        val shown = adapter.items
+        return SearchLayout.build(LayoutInput(
             text = lastText, apps = lastApps,
             contactsOn = s.searchContacts, settingsOn = s.searchSettings,
             messagesOn = BuildConfig.SMS_SEARCH && s.searchMessages,
             webRowShown = s.webSearchRow && webOk, webTarget = webLabel,
             storeAvailable = storeOk && s.appStoreRow, density = s.density,
-            contacts = state.contacts, settings = state.settings, messages = state.messages,
+            contacts = if (old != null) old.first else state.contacts, settings = if (old != null) old.second else state.settings, messages = if (old != null) old.third else state.messages,
             contactsExpanded = state.contactsExpanded, noAppsText = ctx.getString(R.string.search_no_results),
-        )))
+            waiting = waiting, messageShown = waiting && shown.any { it is SearchItem.Message },
+            hinted = if (waiting && shown.none { it is SearchItem.Result }) SearchLayout.enterTarget(shown)?.id else null,
+        ))
     }
 
     private var storeOk = false
@@ -241,8 +302,9 @@ class SearchController(
             return
         }
         val items = adapter.items
-        val target = SearchLayout.enterTarget(items) ?: return
-        val view = panel.results.findViewHolderForAdapterPosition(items.indexOf(target))?.itemView ?: panel.rootView
+        // From the bottom no row may carry the hint yet: then the first one found so far counts, shown or not (021 B4).
+        val target = SearchLayout.enterTarget(items) ?: (if (panel.fromBottom) SearchLayout.enterTarget(layout(false)) else null) ?: return
+        val view = panel.results.findViewHolderForAdapterPosition(items.indexOf(target).coerceAtLeast(0))?.itemView ?: panel.rootView
         when (target) {
             is SearchItem.Contact -> onContact(target.hit, view)
             is SearchItem.Setting -> onSetting(target.entry)

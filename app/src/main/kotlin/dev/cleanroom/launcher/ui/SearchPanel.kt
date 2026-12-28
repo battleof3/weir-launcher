@@ -16,7 +16,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.recyclerview.widget.LinearLayoutManager
+import dev.cleanroom.launcher.search.takesFocus
 import androidx.recyclerview.widget.RecyclerView
 import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.theme.Theme
@@ -25,8 +25,8 @@ import dev.cleanroom.launcher.theme.ThemeManager
 
 /**
  * Search state (spec 04): result list above, text field at the bottom just over the keyboard so the whole
- * panel sits in thumb reach. The list reads top to bottom (apps, contacts, settings, messages, web); the best app
- * match is its first row, at the top, where the keyboard never covers it.
+ * panel sits in thumb reach. The list reads top to bottom (apps, contacts, settings, messages, web), or the same rows
+ * upward from the field (task 021, [fromBottom]). The keyboard never covers any of it.
  */
 class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLayout(context) {
 
@@ -35,12 +35,14 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
     /** Overflow button: quick way to the Search group of the launcher settings (spec 07 §7). */
     var onMore: (View) -> Unit = {}
 
-    val results = SpringyRecyclerView(context).apply { defaultFocusHighlightEnabled = false }
+    val results = SearchList(context).apply { defaultFocusHighlightEnabled = false }
     val field = EditText(context)
     private val clear = TextView(context)
     private var sidePad = 0
-    private var bars = 0
-    private var ime = 0
+    /** Task 021: the results run upward from the field. */
+    var fromBottom: Boolean
+        get() = results.fromBottom
+        set(v) { results.fromBottom = v }
     private lateinit var more: android.widget.ImageView
 
     init {
@@ -48,14 +50,13 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
         isClickable = true; defaultFocusHighlightEnabled = false
         TouchShield.on(this)
 
-        results.layoutManager = LinearLayoutManager(context) // top to bottom: apps first, web last (answer 004 item 1)
         results.adapter = adapter
         results.clipToPadding = true
         results.itemAnimator = null
         results.layoutParams = LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
         results.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrollStateChanged(rv: RecyclerView, state: Int) {
-                if (state == RecyclerView.SCROLL_STATE_DRAGGING) hideKeyboard() // design choice (spec 04 §2)
+                if (state == RecyclerView.SCROLL_STATE_DRAGGING && !fromBottom) hideKeyboard() // design choice (spec 04 §2); not from the bottom (021 D1)
             }
         })
         addView(results)
@@ -114,7 +115,7 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
             layoutParams = LayoutParams(dpi(48f), sdpi(52f))
             setOnClickListener { onMore(it) }
         }
-        bar.addView(more)
+        bar.addView(more); results.before = more
         addView(bar)
         applyTheme(ThemeManager.current)
     }
@@ -131,10 +132,77 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
         (results.adapter as? SearchAdapter)?.applyTheme()
     }
 
-    fun applyInsets(left: Int, right: Int, top: Int, bottomBars: Int, imeBottom: Int) {
-        bars = bottomBars; ime = imeBottom
-        results.setPadding(left, top, right, dpi(8f))
-        (getChildAt(1) as View).setPadding(left + dpi(16f), dpi(4f), right + dpi(16f), dpi(8f) + if (imeBottom > 0) maxOf(bottomBars, imeBottom) else bottomBars + buttonGap())
+    /** [edge]: what the navigation bar and the keyboard take of the lower end ([KeyboardEdge]); [up]: a keyboard is part of it. */
+    fun applyInsets(left: Int, right: Int, top: Int, bar: Int, edge: Int) {
+        lowest = bar + buttonGap()
+        sides = left; sidesEnd = right; under = top; this.edge = edge
+        spaces()
+        follow(edge)
+    }
+
+    /** The field's place without a keyboard, px from the lower edge. A keyboard on its way in or out passes it without a jump. */
+    private var lowest = 0
+    /** A screen so low that two results need every dp beside a tall keyboard (021 C1). It goes by the screen alone, so nothing shifts while the keyboard moves. */
+    private var low = false
+    private var sides = 0; private var sidesEnd = 0; private var under = 0; private var edge = 0
+
+    private fun spaces() {
+        low = height in 1 until dpi(LOW_SCREEN)
+        results.setPadding(sides, under, sidesEnd, dpi(if (low) 2f else 8f))
+        (getChildAt(1) as View).let { it.setPadding(sides + dpi(16f), dpi(if (low) 2f else 4f), sidesEnd + dpi(16f), it.paddingBottom) }
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+        super.onSizeChanged(w, h, ow, oh)
+        if (h != oh && low != (h < dpi(LOW_SCREEN))) post { spaces(); follow(edge) }
+    }
+
+    /**
+     * C2: the field stands on [edge], and the list has the room above it. This runs in every frame of the keyboard's movement; the list is
+     * then laid out at its new height, which moves the rows it has and binds only those that come into view.
+     */
+    fun follow(edge: Int) {
+        this.edge = edge
+        val bar = getChildAt(1) as View
+        val pad = dpi(if (low) 4f else 8f) + maxOf(edge, lowest)
+        if (bar.paddingBottom != pad) bar.setPadding(bar.paddingLeft, bar.paddingTop, bar.paddingRight, pad)
+    }
+
+    /** D3: from the bottom the arrows follow the screen, and Tab goes the way of Up after the field's own buttons. */
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        if (fromBottom && e.action == KeyEvent.ACTION_DOWN && step(e)) return true
+        return super.dispatchKeyEvent(e)
+    }
+
+    private fun step(e: KeyEvent): Boolean {
+        val tab = e.keyCode == KeyEvent.KEYCODE_TAB
+        val on = when {
+            e.keyCode == KeyEvent.KEYCODE_DPAD_UP || tab && !e.isShiftPressed -> true
+            e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN || tab -> false
+            e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT || e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT ->
+                return results.focusedRow() >= 0 && results.sideways((e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) != (layoutDirection == LAYOUT_DIRECTION_RTL))
+            else -> return false
+        }
+        val items = (results.adapter as? SearchAdapter)?.items ?: return false
+        val own = listOf(field, clear, more).filter { it.visibility == VISIBLE }
+        val row = results.focusedRow()
+        if (row < 0) {
+            val at = own.indexOfFirst { it.isFocused }
+            if (tab) {
+                own.getOrNull(if (on) at + 1 else at - 1)?.let { it.requestFocus(); return true }
+                if (!on) return false
+            } else if (!on) return false
+            val first = items.indexOfFirst { it.takesFocus }
+            if (first < 0) return on && !tab
+            if (first == 0) results.focusRow(0) else { results.scrollToPosition(0); results.focusRow(first) }
+            return true
+        }
+        val next = if (on) (row + 1 until items.size).firstOrNull { items[it].takesFocus } else (row - 1 downTo 0).firstOrNull { items[it].takesFocus }
+        when {
+            next != null -> results.focusRow(next)
+            !on -> { results.leaveRows(); if (tab) own.last().requestFocus() else field.requestFocus() }
+        }
+        return true
     }
 
     /**
@@ -164,4 +232,6 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
         field.setText("")
         field.clearFocus()
     }
+
+    private companion object { const val LOW_SCREEN = 600f }
 }

@@ -13,5 +13,7 @@ object DebugKnobs {
     fun hideOverride() = 0L
     fun mediaGraceOverride() = 0L
     fun manualOverride() = 0L
+    fun sourceDelay(section: Int) = 0L
+    fun oldKeyboardPath() = false
     fun init(c: Context) {}
 }

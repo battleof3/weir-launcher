@@ -24,7 +24,7 @@ class SearchState {
      * settings rows if [settingsStillMatch] says so for each row; permission rows always; contacts if [contactStillMatches]
      * says so for each row (and all of them when the text did not change: a re-run for the same query, e.g. after a settings
      * change, must not take the rows away and put them back, a tap on a button in them could land in the gap, QA r9 T52);
-     * messages never.
+     * messages only for the same text (021 B4: a section that goes and comes back would move the list).
      */
     fun begin(
         newText: String,
@@ -39,7 +39,7 @@ class SearchState {
             if (c.permissionMissing || same) c
             else SectionData(c.query, c.rows.filter(contactStillMatches)).takeIf { it.rows.isNotEmpty() }
         }
-        messages = messages?.takeIf { it.permissionMissing }
+        messages = messages?.takeIf { it.permissionMissing || same }
         settings = settings?.let { s -> SectionData(s.query, s.rows.filter(settingsStillMatch)) }
         return generation
     }

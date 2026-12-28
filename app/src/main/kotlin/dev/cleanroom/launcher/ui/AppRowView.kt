@@ -418,10 +418,10 @@ class AppRowView(
     }
 
     /** A row that is not an app (the launcher's own settings entry). */
-    fun bindCustom(text: String, marker: String?, icon: Drawable, sub: String? = null, fmt: String? = null, arg: String? = null, ownIcon: Int? = null, loader: IconLoader? = null) {
+    fun bindCustom(text: String, marker: String?, icon: Drawable, sub: String? = null, fmt: String? = null, arg: String? = null, short: String? = null, ownIcon: Int? = null, loader: IconLoader? = null) {
         if (th !== ThemeManager.current) applyTheme(ThemeManager.current)
         own = ownIcon; icons = loader
-        titleFmt = fmt; titleArg = arg
+        titleFmt = fmt; titleArg = arg; titleShort = short
         entry = null; markerText = marker; label = text; subtitle = sub; drawable = icon.also { it.setTint(th.colors.homeText) }; dimmed = false; handle = false
         description(text, sub, false)
         heightFor(rp).toFloat().let { if (curH != it) { curH = it; requestLayout() } }
@@ -431,6 +431,7 @@ class AppRowView(
     /** Title made of a template and a typed query: the query is cut at its reading-order end, inside isolates (RTL fix). */
     private var titleFmt: String? = null
     private var titleArg: String? = null
+    private var titleShort: String? = null
 
     private fun description(text: String, sub: String?, work: Boolean) {
         val p = rp
@@ -477,9 +478,12 @@ class AppRowView(
         val labelAvail = if (p != null && !p.indicator && timeW > 0f) avail - timeW - dpi(8f) else avail
         val fmt = titleFmt; val arg = titleArg
         shownLabel = if (fmt != null && arg != null) {
-            val room = labelAvail - labelPaint.measureText(String.format(fmt, "")) - dpi(2f)
-            val q = TextUtils.ellipsize(arg, labelPaint, room.coerceAtLeast(0f), TextUtils.TruncateAt.END)
-            String.format(fmt, "\u2068$q\u2069")
+            // On a narrow screen or with large letters the sentence gives way to a short form, and that to the query alone (021 C1).
+            val forms = listOfNotNull(fmt, titleShort, "\u201c%1\$s\u201d")
+            val rooms = forms.map { labelAvail - labelPaint.measureText(String.format(it, "")) - dpi(2f) }
+            val i = QueryTitle.pick(rooms, labelPaint.measureText(arg), labelPaint.textSize)
+            val q = TextUtils.ellipsize(arg, labelPaint, rooms[i].coerceAtLeast(0f), TextUtils.TruncateAt.END)
+            String.format(forms[i], "\u2068$q\u2069")
         } else TextUtils.ellipsize(label, labelPaint, labelAvail.coerceAtLeast(0f), TextUtils.TruncateAt.END)
         textLayout = null; titleShown = null
         if (p != null && !p.indicator && !p.masked && avail > 0) {
@@ -812,4 +816,10 @@ internal fun stripClip(dx: Float, width: Int, height: Int, stripLeft: Boolean, s
     if (!cutLeft && !cutRight) return null
     val shift = kotlin.math.round(dx).toInt()
     return android.graphics.Rect(if (cutLeft) -shift else -width, -height, if (cutRight) width - shift else 2 * width, 2 * height)
+}
+
+/** Which form of a title around a typed query is shown. */
+object QueryTitle {
+    /** The first form that leaves [rooms] for the whole query, or for a readable part of it (about four letters and the ellipsis); else the last. */
+    fun pick(rooms: List<Float>, query: Float, letter: Float): Int = rooms.indexOfFirst { it >= minOf(query, letter * 3f) }.let { if (it < 0) rooms.lastIndex else it }
 }

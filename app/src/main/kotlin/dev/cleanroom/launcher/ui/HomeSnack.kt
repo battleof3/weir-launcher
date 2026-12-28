@@ -37,18 +37,18 @@ class HomeSnack(context: Context) : TextView(context) {
 
     /**
      * [bottom]: space to keep free below the message. [band] > 0: the message is centered in a band of that height above
-     * [bottom] (on Home: the dot button's band below the last favorite row, QA r15 part 1, so it never covers a row), with
+     * [bottom] ([top] > 0: it hangs that far below the screen's top instead) (on Home: the dot button's band below the last favorite row, QA r15 part 1, so it never covers a row), with
      * [sideExtra] kept free on the button's side ([buttonLeft]). A message taller than the band grows upward from it.
      */
-    fun setInsets(bottom: Int, left: Int, right: Int, band: Int = 0, sideExtra: Int = 0, buttonLeft: Boolean = false) {
+    fun setInsets(bottom: Int, left: Int, right: Int, band: Int = 0, sideExtra: Int = 0, buttonLeft: Boolean = false, top: Int = 0) {
         this.band = band
         // QA r19 p1: only the button's side keeps its column free, so a longer message stays on one line inside the band
         // instead of growing upward over the last favorite row.
         (layoutParams as? FrameLayout.LayoutParams)?.let {
-            it.bottomMargin = bottom
+            it.bottomMargin = bottom; it.topMargin = top
             it.leftMargin = left + (if (buttonLeft) sideExtra else 0) + dpi(16f)
             it.rightMargin = right + (if (buttonLeft) 0 else sideExtra) + dpi(16f)
-            it.gravity = Gravity.BOTTOM or Gravity.LEFT // centered in the free width by onLayout (margins differ)
+            it.gravity = (if (top > 0) Gravity.TOP else Gravity.BOTTOM) or Gravity.LEFT // centered in the free width by onLayout (margins differ)
             layoutParams = it
         }
     }

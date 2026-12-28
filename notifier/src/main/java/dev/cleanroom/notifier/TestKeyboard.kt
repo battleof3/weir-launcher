@@ -29,6 +29,8 @@ import kotlin.math.roundToInt
  *     --ez animate true   a change of height while open slides over 250 ms; false (default): at once
  *     --ez floating true  a small panel over the app; the keyboard reports that it covers nothing
  *     --ez bar true       a suggestions bar of 44 dp above the keys, through the platform's candidates view
+ *     --ez tall true      the keyboard's window begins 24 dp above the bar, as with keyboards that keep room above themselves. Only then does
+ *                         Android 14 tell the app about the bar: it drops the inset of a window that begins with the bar
  *     --ez keys false     the suggestions bar alone, as with a hardware keyboard
  *     --ez reset true     back to the defaults (before the other extras are applied)
  *
@@ -80,7 +82,7 @@ class TestKeyboard : InputMethodService() {
         bar.setTextColor(Color.BLACK)
         bar.setBackgroundColor(0xFFFFC94D.toInt())
         barView = bar
-        return FrameLayout(this).also { it.addView(bar); showBar() }
+        return FrameLayout(this).also { barFrame = it; it.addView(bar); showBar() }
     }
 
     /**
@@ -93,7 +95,9 @@ class TestKeyboard : InputMethodService() {
         setExtractViewShown(true)
     }
 
-    private fun showBar() { barView?.visibility = if (bar) View.VISIBLE else View.GONE }
+    private var barFrame: View? = null
+    private val tall get() = prefs().getBoolean("tall", false)
+    private fun showBar() { barView?.visibility = if (bar) View.VISIBLE else View.GONE; barFrame?.setPadding(0, if (tall && bar) dp(24) else 0, 0, 0) }
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
@@ -123,6 +127,7 @@ class TestKeyboard : InputMethodService() {
 
     override fun onComputeInsets(out: Insets) {
         super.onComputeInsets(out)
+        barView?.let { if (tall && it.isShown) { val at = IntArray(2); it.getLocationInWindow(at); out.visibleTopInsets = at[1] } }
         if (!floating) return
         val decor = window.window?.decorView ?: return
         out.contentTopInsets = decor.height
@@ -231,7 +236,7 @@ class TestKeyboard : InputMethodService() {
             val edit = p.edit()
             if (e.getBoolean("reset", false)) edit.clear()
             if (e.containsKey("height")) edit.putInt("height", e.getInt("height").coerceIn(60, 700))
-            for (name in listOf("animate", "floating", "bar", "keys")) if (e.containsKey(name)) edit.putBoolean(name, e.getBoolean(name))
+            for (name in listOf("animate", "floating", "bar", "keys", "tall")) if (e.containsKey(name)) edit.putBoolean(name, e.getBoolean(name))
             edit.commit()
             Log.i(TAG, "kbd ${p.all.toSortedMap()} open=${running?.isInputViewShown}")
             running?.apply()

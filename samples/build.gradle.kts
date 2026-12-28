@@ -53,6 +53,8 @@ android {
     // Task 010 B3: "Monogram" has an adaptive icon with a monochrome layer and no test-pack row.
     productFlavors {
         create("mono") { dimension = "app"; applicationIdSuffix = ".mono"; resValue("string", "app_label", "Monogram"); resValue("color", "icon_bg", "#00897B") }
+        // Task 021 T6a: a long name in the results.
+        create("longname") { dimension = "app"; applicationIdSuffix = ".longname"; resValue("string", "app_label", "Weather and Calendar"); resValue("color", "icon_bg", "#26A69A") }
     }
     // Task 013 C: declared categories (android:appCategory), for the generic icon by category. The test packs leave these
     // apps out (Contacts, Radio, Video, Sudoku, Notes Plus, Maps Lite, Photos, Translate, News); the other samples declare none.

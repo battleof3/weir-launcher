@@ -29,6 +29,7 @@ import dev.cleanroom.launcher.search.ContactPhotos
 import dev.cleanroom.launcher.search.MessageHit
 import dev.cleanroom.launcher.search.Section
 import dev.cleanroom.launcher.search.SearchItem
+import dev.cleanroom.launcher.search.id
 import dev.cleanroom.launcher.search.SettingsEntry
 import dev.cleanroom.launcher.search.SmsText
 import dev.cleanroom.launcher.model.AppEntry
@@ -83,22 +84,9 @@ class SearchAdapter(
         DiffUtil.calculateDiff(object : DiffUtil.Callback() {
             override fun getOldListSize() = old.size
             override fun getNewListSize() = new.size
-            override fun areItemsTheSame(a: Int, b: Int) = idOf(old[a]) == idOf(new[b])
+            override fun areItemsTheSame(a: Int, b: Int) = old[a].id == new[b].id
             override fun areContentsTheSame(a: Int, b: Int) = contentOf(old[a]) == contentOf(new[b])
         }).dispatchUpdatesTo(this)
-    }
-
-    private fun idOf(i: SearchItem): String = when (i) {
-        is SearchItem.Result -> "app/" + i.entry.key.id
-        is SearchItem.Message -> "msg"
-        is SearchItem.StoreAction -> "store"
-        is SearchItem.Header -> "h/" + i.section
-        is SearchItem.Contact -> "c/" + i.hit.lookupKey + i.hit.isWork
-        is SearchItem.ShowMore -> "more"
-        is SearchItem.Permission -> "perm/" + i.section
-        is SearchItem.Setting -> "s/" + i.entry.title + "/" + i.entry.key
-        is SearchItem.Sms -> "sms/" + i.hit.id
-        is SearchItem.WebRow -> "web"
     }
 
     private fun contentOf(i: SearchItem): String = when (i) {
@@ -166,16 +154,11 @@ class SearchAdapter(
                 v.setOnClickListener(null); v.setOnLongClickListener(null); v.isClickable = false; v.isLongClickable = false
             }
             is SearchItem.StoreAction -> simple(h, ctx.getDrawable(R.drawable.ic_store)!!,
-                ctx.getString(R.string.search_store, it.query), null, ctx.getString(R.string.search_store), it.query) { act.onStore(it.query) }
+                ctx.getString(R.string.search_store, it.query), null, ctx.getString(R.string.search_store), it.query, ctx.getString(R.string.search_store_short)) { act.onStore(it.query) }
             is SearchItem.Header -> (h.itemView as TextView).apply {
                 val th = ThemeManager.current
                 setTextColor(th.colors.homeAccent); typeface = ThemeKit.typeface(ctx, th.type.bold)
-            }.setText(when (it.section) {
-                Section.CONTACTS -> R.string.search_section_contacts
-                Section.SETTINGS -> R.string.search_section_settings
-                Section.MESSAGES -> R.string.search_section_messages
-                Section.WEB -> R.string.search_section_web
-            })
+            }.setText(title(it.section))
             is SearchItem.Contact -> (h.itemView as ContactRow).also { r -> if (r.th !== ThemeManager.current) r.applyTheme(ThemeManager.current) }.bind(it.hit, act, it.enterTarget)
             is SearchItem.Sms -> (h.itemView as SmsRow).also { r -> if (r.th !== ThemeManager.current) r.applyTheme(ThemeManager.current) }.bind(it.hit, act, it.enterTarget)
             is SearchItem.Setting -> simple(h, ctx.getDrawable(R.drawable.ic_settings)!!, it.entry.title,
@@ -184,7 +167,7 @@ class SearchAdapter(
             is SearchItem.WebRow -> simple(h, ctx.getDrawable(R.drawable.ic_web)!!,
                 ctx.getString(R.string.search_web_row, it.query),
                 if (it.enterTarget) ctx.getString(R.string.search_hint_enter, it.target) else it.target,
-                ctx.getString(R.string.search_web_row), it.query) { act.onWeb(it.query) }
+                ctx.getString(R.string.search_web_row), it.query, ctx.getString(R.string.search_web_row_short)) { act.onWeb(it.query) }
             is SearchItem.ShowMore -> simple(h, ctx.getDrawable(R.drawable.ic_dot_chevron)!!,
                 ctx.getString(R.string.search_show_more, it.extra), null) { act.onShowMore() }
             is SearchItem.Permission -> {
@@ -195,17 +178,24 @@ class SearchAdapter(
         }
     }
 
-    private fun simple(h: RecyclerView.ViewHolder, icon: Drawable, title: String, sub: String?, fmt: String? = null, arg: String? = null, click: () -> Unit) {
+    private fun simple(h: RecyclerView.ViewHolder, icon: Drawable, title: String, sub: String?, fmt: String? = null, arg: String? = null, short: String? = null, click: () -> Unit) {
         val v = (h as RowHolder).row
-        v.bindCustom(title, null, icon.mutate(), sub, fmt, arg)
+        v.bindCustom(title, null, icon.mutate(), sub, fmt, arg, short)
         v.setOnClickListener { click() }
         v.setOnLongClickListener(null)
         v.isLongClickable = false
     }
 
-    private companion object {
-        const val T_APP = 0; const val T_MSG = 1; const val T_STORE = 2; const val T_HEADER = 3
-        const val T_CONTACT = 4; const val T_SMS = 5; const val T_SIMPLE = 6
+    companion object {
+        private const val T_APP = 0; private const val T_HEADER = 3
+        private const val T_CONTACT = 4; private const val T_SMS = 5; private const val T_SIMPLE = 6
+
+        fun title(s: Section) = when (s) {
+            Section.CONTACTS -> R.string.search_section_contacts
+            Section.SETTINGS -> R.string.search_section_settings
+            Section.MESSAGES -> R.string.search_section_messages
+            Section.WEB -> R.string.search_section_web
+        }
     }
 }
 
@@ -263,6 +253,9 @@ class ContactRow(context: Context) : LinearLayout(context) {
         }
         applyTheme(ThemeManager.current)
     }
+
+    /** Where the keyboard's focus can stand, from the row itself on. */
+    val stops: List<View> get() = listOf(this, call, msg).filter { it.visibility == VISIBLE }
 
     var th: Theme = ThemeManager.current
         private set
