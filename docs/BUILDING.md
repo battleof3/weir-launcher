@@ -137,6 +137,15 @@ adb shell am broadcast -a dev.cleanroom.notifier.CMD -n dev.cleanroom.notifier/.
 adb shell am broadcast -a dev.cleanroom.notifier.CMD -n dev.cleanroom.notifier/.CmdReceiver --es cmd wallpaper_clear   # system default again
 ```
 
+A photo-like wallpaper (an evening lake with hills and trees; numpy and PIL; the same `--seed` gives the same picture):
+
+```
+python3 tools/photo_wallpaper.py /tmp/wallpaper.png [--seed 7] [--size 1080x2400]
+adb shell run-as dev.cleanroom.notifier mkdir -p files
+adb exec-in "run-as dev.cleanroom.notifier sh -c 'cat > files/wallpaper.png'" < /tmp/wallpaper.png
+adb shell am broadcast -a dev.cleanroom.notifier.CMD -n dev.cleanroom.notifier/.CmdReceiver --es cmd wallpaper --ez file true
+```
+
 Colors go without `#` (the device shell would read it as a comment). The settings screen is not exported; with `adb root`
 it can be opened directly: `adb shell am start -n dev.cleanroom.launcher/.SettingsActivity -a android.intent.action.MAIN -c android.intent.category.HOME`.
 The build runs `lookCheck` (the hard-coded look check) before every assemble.
