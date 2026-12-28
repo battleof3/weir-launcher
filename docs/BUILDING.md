@@ -137,6 +137,15 @@ adb shell am broadcast -a dev.cleanroom.notifier.CMD -n dev.cleanroom.notifier/.
 adb shell am broadcast -a dev.cleanroom.notifier.CMD -n dev.cleanroom.notifier/.CmdReceiver --es cmd wallpaper_clear   # system default again
 ```
 
+A photo-like wallpaper (an evening lake with hills and trees; numpy and PIL; the same `--seed` gives the same picture):
+
+```
+python3 tools/photo_wallpaper.py /tmp/wallpaper.png [--seed 7] [--size 1080x2400]
+adb shell run-as dev.cleanroom.notifier mkdir -p files
+adb exec-in "run-as dev.cleanroom.notifier sh -c 'cat > files/wallpaper.png'" < /tmp/wallpaper.png
+adb shell am broadcast -a dev.cleanroom.notifier.CMD -n dev.cleanroom.notifier/.CmdReceiver --es cmd wallpaper --ez file true
+```
+
 Colors go without `#` (the device shell would read it as a comment). The settings screen is not exported; with `adb root`
 it can be opened directly: `adb shell am start -n dev.cleanroom.launcher/.SettingsActivity -a android.intent.action.MAIN -c android.intent.category.HOME`.
 The build runs `lookCheck` (the hard-coded look check) before every assemble.
@@ -327,17 +336,27 @@ image has a calendar app, `pm disable-user --user 0 <its package>` makes the hel
 ### Media sessions (task 006 B4)
 
 The `:notifier` helper runs up to two media sessions ("A" and "B") controlled from the shell, and logs every control it
-receives (play, pause, next, previous, stop) under the tag `NotifierMedia`:
+receives (play, pause, next, previous, rewind, fastforward, stop, seek, custom) as `control <name> session=<id>` under the tag `NotifierMedia`:
 
 ```
 adb shell am start-foreground-service -n dev.cleanroom.notifier/.MediaService --es cmd play [--es s A|B] \
-    [--es title T --es artist A --es art ART --ez prevnext true|false --ez longtitle true --ez cycle true]
+    [--es title T --es artist A --es art ART --ez prevnext true|false --es actions LIST --ez longtitle true --ez cycle true]
 adb shell am start-foreground-service -n dev.cleanroom.notifier/.MediaService --es cmd pause|stop|status [--es s B]
-adb shell am start-foreground-service -n dev.cleanroom.notifier/.MediaService --es cmd track --es title T [--ez noartist true] [--es art ART]
+adb shell am start-foreground-service -n dev.cleanroom.notifier/.MediaService --es cmd track --es title T [--ez noartist true] [--es art ART] [--es actions LIST]
 adb shell am start-foreground-service -n dev.cleanroom.notifier/.MediaService --es cmd next [--es s B]
 adb shell am start-foreground-service -n dev.cleanroom.notifier/.MediaService --es cmd prevnext --ez on false
+adb shell am start-foreground-service -n dev.cleanroom.notifier/.MediaService --es cmd actions|offer --es actions LIST [--es s B]
+adb shell am start-foreground-service -n dev.cleanroom.notifier/.MediaService --es cmd take --es actions LIST --ei ms 500 \
+    [--es during playing|buffering|skipping|connecting] [--ez endstate false]
 adb logcat -s NotifierMedia
 ```
+
+`LIST` (task 022 C) is a comma-separated combination of `prev`, `next`, `rew`, `ffwd`, `seek` (only `ACTION_SEEK_TO`) and
+`custom` (one custom action), or `none`. Play, pause and stop are always offered; a new session offers `prev,next`. `actions`
+sets what is offered, `offer` adds to it, and `track` with `--es actions` changes both at the same time. `take` takes actions
+back for `ms` milliseconds (0 or less: for good), with the session in the `during` state meanwhile; then the actions and the
+earlier state come back. With `--ez endstate false` the state stays. Buffering that never ends:
+`--es cmd take --es actions next --ei ms 0 --es during buffering`.
 
 `ART` is `red`, `blue`, `green` (plain covers), `none`, one of `square`, `16x9`, `9x16`, `3x1`, `1x3` (task 019 C:
 1000x1000, 960x540, 540x960, 900x300, 300x900; edges red on top, green right, blue bottom, yellow left, so scaling and
