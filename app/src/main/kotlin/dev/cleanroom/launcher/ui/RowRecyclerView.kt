@@ -34,7 +34,9 @@ class RowRecyclerView(context: Context) : SpringyRecyclerView(context) {
 
     /** How far the rows reach beyond the top and the bottom line they are cut at, in px, at most [limit]. */
     internal fun hiddenAbove(limit: Float): Float {
-        val first = (0 until childCount).map { getChildAt(it) }.firstOrNull { getChildAdapterPosition(it) != NO_POSITION } ?: return 0f
+        var at = 0
+        while (at < childCount && getChildAdapterPosition(getChildAt(at)) == NO_POSITION) at++
+        val first = getChildAt(at) ?: return 0f
         if (getChildAdapterPosition(first) > 0) return limit
         return (paddingTop - layoutManager!!.getDecoratedTop(first) - first.translationY).coerceIn(0f, limit)
     }

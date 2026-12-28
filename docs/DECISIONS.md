@@ -675,7 +675,10 @@ Changed:
 - **The Pencil's scribble** is a smooth curve through the tip's places, in pieces of about 4 dp whose waver and weight depend on the distance drawn, not on the frame rate (T11). It is drawn in 15 groups with flat ends; one call for each piece cost 8 ms a frame.
 
 ## QA round 30 (round 33), kept
-- **A long name beside a preview's time** is shortened on narrow screens ("Messa..." at 540 dpi): name and time share the line, both stay, and the icon and a screen reader give the whole name. As before 0.6.2.
+- **A long name beside a preview's time** is shortened on narrow screens ("Messa..." at 540 dpi): name and time share the line, both stay, and the icon and a screen reader give the whole name. The same rule as in 0.6.2.
+- **The weather card without a temperature:** it stands on Home beside the card. **A small clock at a set height of 70 dp:** the height is the user's choice and the clock follows it.
+- **The Pencil below the strip's last sign:** its resting place, 8 dp below the last letter ("Task 018"). **The Cat between two steps** slides while its legs move (018 B4). **The panels' small movement** is 017 A4's.
+- **The contacts question over the first results:** see QA round 25. **A second update check on the first return to Home:** the check after an install and the weekly one both ask once; one small request, on an unmetered connection only.
 
 ## Task 019: larger media controls without a background
 Numbers are dp at the default size step (1.15) and scale with the step, except the touch targets.

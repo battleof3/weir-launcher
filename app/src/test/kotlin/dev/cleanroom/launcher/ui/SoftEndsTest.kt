@@ -49,4 +49,19 @@ class SoftEndsTest {
         assertEquals(80f, l.hiddenAbove(80f), 0f)
         assertEquals(0f, l.hiddenBelow(80f), 0f)
     }
+
+    /** QA r30 p1b: a step that ends between two pixels leaves a line of the rows' full strength. */
+    @Test fun theStepsJoinOnWholePixelsAndNeverGrowStronger() {
+        for (px in listOf(1, 2, 43, 72, 96, 120, 162)) {
+            val n = fadeSteps(px)
+            assertEquals(0, fadeEdge(0, n, px)); assertEquals(px, fadeEdge(n, n, px))
+            var before = 256
+            for (i in 0 until n) {
+                val from = fadeEdge(i, n, px); val to = fadeEdge(i + 1, n, px)
+                org.junit.Assert.assertTrue("$px: step $i", to - from in 1..2)
+                val a = fadeAlpha((from + to) / 2f / px)
+                org.junit.Assert.assertTrue("$px: step $i", a <= before && a in 0..255); before = a
+            }
+        }
+    }
 }
