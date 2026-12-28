@@ -414,7 +414,7 @@ Changed:
 - **Motion:** fades with `Motion.FAST`/`EXIT`, track change cross-fades the content; instant with animations off. While it fades out the slot keeps the card's height (`mediaSlotH`) and follows the rows as they slide up (004 T27 FAIL in QA r19 part 2: the slot shrank to 1 px at once, so the fade was clipped and the card vanished in one frame).
 - **Privacy:** what plays is kept in memory only, never logged or written, hidden while the keyguard is locked or the screen is off; artwork only from the session's bitmap (no network).
 - **Setting:** "Media controls on Home" (default on) in Home › Media (task 007); without notification access its summary says access is needed and a tap offers the grant flow (its own explanation, which does not switch notification previews on).
-- **Test helper:** `notifier` `MediaService`, shell-controlled sessions "A" and "B" (play, pause, stop, track with title/artist, a long title, artwork of five shapes, from a file or none, previous/next support, tracks that change by themselves), every received control logged under `NotifierMedia`.
+- **Test helper:** `notifier` `MediaService`, shell-controlled sessions "A" and "B" (play, pause, stop, track with title/artist, a long title, artwork of five shapes, from a file or none, any mix of previous, next, rewind and fast forward, tracks that change by themselves), every received control logged under `NotifierMedia`.
 
 ## Task 008: themes and clock layouts
 
@@ -701,7 +701,7 @@ Numbers are dp at the default size step (1.15) and scale with the step, except t
   adds up to less around them, and over the same pixels it could read a little lower (12.9 against 13.1, QA r31 p2 F2). Dark variants of themes with panels, whose veil is the lightest, have it four times, and nine rims for the artist instead of seven; light variants lay the artist's soft halo three times. The artist's letters are fainter, so in dark variants over the wallpaper seven passes
   of 2.5 in the label's shadow color lie close to them, on a soft halo; without them it stayed under 4.5:1 over the busy wallpaper in nine themes. A wide dense shadow (10 passes of 5) reached it too, but read as a dark label. In Paper the page's plain color lies 2 around the artist's letters, because the ink dots took it under 7:1.
 - **Texts over the wallpaper draw themselves** (`HomeTextView`): a text view cuts its shadow at its own edges.
-- **Measures (A2, A3, A4):** picture box 96 x 72; 12 to the text; symbols 36 and 28 (the longer side of the shape); targets 56 and 48; gaps up to 16; height 116 and 8 to the first favorite, 124 in all. The part
+- **Measures (A2, A3, A4):** picture box 96 x 72; 12 to the text; symbols 30 and 23 (task 022); targets 56 and 48; gaps up to 16; height 116 and 8 to the first favorite, 124 in all. The part
   of the height the targets take doesn't scale. Title 14 sp, artist 13 sp. A second title line shows where it fits the height as measured, so letters of a script with higher lines may leave one.
 - **Short width (A2):** the gaps shrink, then the box, then the controls start before the icons. "Not narrower than before this task" is a square picture 4 larger than the one of 0.6.2 at that step.
   On a screen 360 wide at the default step a square cover is 48 (46 before), not 50: the second edge's strip touch area begins 2 before the icons, and the controls don't reach into it.
@@ -717,6 +717,15 @@ Numbers are dp at the default size step (1.15) and scale with the step, except t
 - **A text that has no place yet draws nothing:** nothing cuts it off, so it would show in the screen's corner.
 - **The artist's shadow is blurred in every frame:** keeping it as a picture was tried and changed neither the first drawing nor the frames that could be measured, so the simpler way stays.
 - **APK size:** +4 KB for the controls' own shapes and layout, the accent choice and the texts' shadows. No library was added.
+
+## Task 022: jumps and dimmed buttons beside play/pause
+- **Sizes (B):** play/pause 30 dp, the symbols beside it 23 dp at the default step (the longer side of the shape). Targets, gaps and places are 019's: at 320 and 432 dp, five steps, they are 0.7.0's to the pixel.
+- **The jumps (A2)** are an arc of about three quarters of a circle that ends in an arrowhead, open at the top, turned back or forward: no triangle with a bar, so it can't be taken for previous or next at
+  the smallest step. Names: "Jump back" and "Jump forward", without a number of seconds.
+- **How a button is dimmed (A4):** the symbol is mixed with what is around it, not made transparent over its own shadow, and stays on the shadow of the others. Measured in 12 themes, both variants, over a white, a
+  black and a busy wallpaper: 2.22:1 or more, and never over A4's upper limits.
+- **What each place shows** is decided for each place alone, in `SidePlaces.kt`, without a clock of its own, so the times of A5 (1 s, at most 5 s) are tested without waiting.
+- **A dimmed button takes its touches** and does nothing with them, so they don't reach the controls behind it, which would open the player. A scroll that begins on it goes on as on the others.
 
 ## QA round 30 part 3 and round 31 (round 34)
 - **The strip's warm-up copy is never seen:** 0.7 s after a start a copy of the strip draws the large letters once, so that the first touch doesn't pay for them. It was opaque for its first 60 ms and its last 200, and it didn't know on which side the dot button is, so with the button on the left its letters stood elsewhere: the second strip of QA r30 p3. It is now made with 1/255 of opacity, keeps it until it is removed, and has the strip's places.
