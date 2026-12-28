@@ -754,6 +754,7 @@ Numbers are dp at the default size step (1.15) unless marked as fixed.
 - **Letter sizes** are drawn in steps of 2 px while they grow, so the platform's store of letter pictures stays small.
 - **Letters in use are drawn from pictures** (T25): each letter with its shadow is drawn once at its size at rest, and that picture is moved, turned and enlarged; an enlarged letter is drawn sharp over it, after
   all shadows. The platform blurred every shadow anew for each size and angle, which cost 10 points more missed frames than 0.7.0. An enlarged letter's shadow is now as much wider as the letter is.
+- **Glass's bent panel** (T25): from Android 10 on its fill is a strip of triangles instead of three outlines, because an outline costs the whole box around the bulge, which is mostly empty. Its sides lie under the edge line. The bend goes through every third measured point.
 - **Panels:** 32 wide around the line, the leather's groove 28.
 
 ### Letter tilt

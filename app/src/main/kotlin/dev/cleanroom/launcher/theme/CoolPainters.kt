@@ -73,7 +73,7 @@ internal object CoolPainters {
                 val a = (from.at - 0.5f) * g.length; val b = (to.at - 0.5f) * g.length
                 return LinearGradient(w / 2f + g.dx * a, h / 2f + g.dy * a, w / 2f + g.dx * b, h / 2f + g.dy * b, over(from.color), over(to.color), Shader.TileMode.CLAMP)
             }
-            start = ramp(stops[0], stops[1]); end = ramp(stops[2], stops[3])
+            start = ramp(stops[0], stops[1]); end = ramp(stops[2], stops[3]); line = g
         }
 
         /** What has to lie on the flat part for the two to have [color]'s opacity. */
@@ -81,6 +81,30 @@ internal object CoolPainters {
             val under = (flat ushr 24) / 255f
             return Contrast.withAlpha(color, (255f * (1f - (1f - (color ushr 24) / 255f) / (1f - under))).roundToInt().coerceIn(0, 255))
         }
+
+        /** The fill's color at [x], [y] of the box. */
+        private fun at(g: GradientLine, x: Float, y: Float): Int {
+            val t = g.t(x, y)
+            val i = stops.indexOfFirst { t <= it.at }
+            if (i < 0) return stops.last().color
+            if (i == 0) return stops[0].color
+            val a = stops[i - 1]; val b = stops[i]
+            return androidx.core.graphics.ColorUtils.blendARGB(a.color, b.color, ((t - a.at) / (b.at - a.at)).coerceIn(0f, 1f))
+        }
+
+        /**
+         * The fill of a bent band as a strip of triangles, two corners for each of [n] heights in [xy]. Nothing outside the band is worked on, where an outline costs the whole box
+         * around the bulge (020 T25). Its sides aren't smoothed; the edge line lies on them.
+         */
+        fun strip(c: Canvas, p: Paint, alpha: Int, xy: FloatArray, n: Int) {
+            val g = line ?: return
+            if (colors.size < xy.size) colors = IntArray(xy.size) // the platform asks for room for as many as there are coordinates
+            for (i in 0 until 2 * n) colors[i] = at(g, xy[2 * i], xy[2 * i + 1])
+            p.shader = null; p.color = android.graphics.Color.WHITE; p.alpha = alpha // theme-ok: the corners bring the colors
+            c.drawVertices(Canvas.VertexMode.TRIANGLE_STRIP, 4 * n, xy, 0, null, 0, colors, 0, null, 0, 0, p)
+        }
+        private var colors = IntArray(0)
+        private var line: GradientLine? = null
 
         inline fun draw(p: Paint, alpha: Int, shape: (Paint) -> Unit) {
             p.shader = null; p.color = flat; p.alpha = (flat ushr 24) * alpha / 255; shape(p)
@@ -152,7 +176,8 @@ internal object CoolPainters {
             paints(alpha)
             c.save()
             c.translate(ox, oy)
-            b.outline(0f, radius); b.path.offset(-ox, -oy); bentPane.draw(fill, alpha) { c.drawPath(b.path, it) }
+            if (android.os.Build.VERSION.SDK_INT >= 29) bentPane.strip(c, fill, alpha, b.corners, b.strip(radius, ox, oy))
+            else { b.outline(0f, radius); b.path.offset(-ox, -oy); bentPane.draw(fill, alpha) { c.drawPath(b.path, it) } } // triangles can't be drawn by the graphics chip before
             for (dir in DIRECTIONS) {
                 b.outside((2f + moreX) * d * dir, (2f + moreY) * d * dir, -d, radius); b.path.offset(-ox, -oy)
                 sliver.tone(if (dir > 0) look.fringe1 else look.fringe2, alpha); c.drawPath(b.path, sliver)
@@ -417,10 +442,24 @@ internal object CoolPainters {
                 if (low > from && low < to) ys[n++] = low
                 if (high > from && high < to) ys[n++] = high
             }
-            var y = from + step
-            while (y < to && n < ys.size - 1) { if (y > a + r && y < b - r) ys[n++] = y; y += step }
+            val apart = POINTS * step // straight in between: on a curve this wide, less than a tenth of a dp off
+            var y = from + apart
+            while (y < to && n < ys.size - 1) { if (y > a + r && y < b - r) ys[n++] = y; y += apart }
             ys[n++] = to
             java.util.Arrays.sort(ys, 0, n)
+            return n
+        }
+
+        val corners = FloatArray(4 * SIZE + 96)
+        /** The band as left and right corners, height by height from ([ox], [oy]), in [corners]; returns the number of heights. */
+        fun strip(radius: Float, ox: Float, oy: Float): Int {
+            val r = maxOf(0f, minOf(radius, half))
+            val n = heights(top, bottom, top, bottom, r)
+            for (i in 0 until n) {
+                val y = ys[i]; val c = corner(y, top, bottom, r)
+                corners[4 * i] = left(y) + c - ox; corners[4 * i + 1] = y - oy
+                corners[4 * i + 2] = right(y) - c - ox; corners[4 * i + 3] = y - oy
+            }
             return n
         }
 
@@ -486,6 +525,8 @@ internal object CoolPainters {
 
         private companion object {
             const val SIZE = 1024
+            /** The side of a bend is drawn through every so many of its measured points. */
+            const val POINTS = 3
             const val WHOLE = 0
             const val LEFT = 1
             const val RIGHT = 2
