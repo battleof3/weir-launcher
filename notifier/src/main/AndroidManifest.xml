@@ -74,6 +74,11 @@
         <receiver android:name=".ActionReceiver" android:exported="false" />
         <!-- Task 006 B4: shell-controlled media sessions (see MediaService). -->
         <service android:name=".MediaService" android:exported="true" android:foregroundServiceType="mediaPlayback" />
+        <!-- Task 021 F: the test keyboard (see TestKeyboard). -->
+        <service android:name=".TestKeyboard" android:exported="true" android:label="Test keyboard" android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter><action android:name="android.view.InputMethod" /></intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/test_keyboard" />
+        </service>
         <receiver android:name=".CmdReceiver" android:exported="true">
             <intent-filter><action android:name="dev.cleanroom.notifier.CMD" /></intent-filter>
         </receiver>
