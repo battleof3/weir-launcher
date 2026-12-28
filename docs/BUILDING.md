@@ -378,6 +378,34 @@ Two sessions at once: start "A", then `--es s B`. The launcher reads sessions on
 Debug knobs on the weather broadcast: `--el media_grace_ms N` (how long a paused session stays), `--ez manual true` (a manual
 weather refresh, as the card's control), `--el manual_ms N` (the manual-refresh limit, normally 5 minutes).
 
+### Test keyboard (task 021 F)
+
+The `:notifier` helper has a small input method: flat blocks with `a` to `z`, space, delete and `go` (the editor's own action).
+
+```
+adb shell ime enable dev.cleanroom.notifier/.TestKeyboard
+adb shell ime set dev.cleanroom.notifier/.TestKeyboard
+adb shell settings put secure show_ime_with_hard_keyboard 1     # the emulator has a hardware keyboard
+K="adb shell am broadcast -a dev.cleanroom.notifier.CMD -n dev.cleanroom.notifier/.CmdReceiver --es cmd kbd"
+$K --ei height 300              # dp, the keys' view (default 300; 200 and 420 are the other sizes tested)
+$K --ei height 420 --ez animate true   # a change while open slides over 250 ms; false (default): at once
+$K --ez floating true           # a small panel over the app; reports that it covers nothing
+$K --ez bar true                # a 44 dp suggestions bar above the keys (the platform's candidates view)
+$K --ez keys false              # the bar alone
+$K --ez reset true              # the defaults again
+# back to the image's own keyboard:
+adb shell ime reset
+adb logcat -s NotifierKbd
+```
+
+Values are kept until changed; `animate` too. `adb shell input text` types without the keyboard's keys. On the 400 dpi
+emulator, the app's keyboard inset for height 300 is 870 px: 750 px of keys and the 120 px (48 dp) navigation bar that the
+system draws under an input method, with gesture and with 3-button navigation. The bar adds 110 px above that: it is not part of
+the keyboard inset, but the window's visible area ends above it. For the bar alone, the inset is the navigation bar's 120 px.
+Floating, the inset is also the navigation bar's 120 px only. With `show_ime_with_hard_keyboard` 0 no keys show; `bar true`,
+set before the field is tapped, then shows the bar alone. Stopping the helper's process (`am force-stop`, reinstalling) makes
+the system fall back to its own keyboard: `ime set` again.
+
 ### Navigation modes on the emulator
 
 The `phone` image sometimes boots with `qemu.hw.mainkeys=1`, which means no navigation bar at all (neither gesture handle

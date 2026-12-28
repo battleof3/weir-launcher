@@ -53,6 +53,7 @@ object Notifier {
         if (e.getString("cmd")?.startsWith("cal_") == true) { CalFixture.handle(c, e); return } // task 005 C5
         when (e.getString("cmd")) {
             "post" -> post(c, e)
+            "kbd" -> TestKeyboard.command(c, e) // task 021 F
             "cancel" -> c.getSystemService(NotificationManager::class.java).cancel(e.getInt("id", 1))
             "cancelall" -> c.getSystemService(NotificationManager::class.java).cancelAll()
             // Task 007 T10: a two-color test wallpaper (--es color RRGGBB --es color2 RRGGBB; no "#", the device shell reads it as a comment) so the theme's wallpaper colors can change.
