@@ -136,10 +136,20 @@ object SettingsPages {
                     info?.let { ctx.str(R.string.setting_top_widget_change, it.loadLabel(ctx.activity.packageManager)) },
                     if (info == null && s.topContent == TopContent.WIDGET) ctx.str(R.string.setting_top_widget_unavailable) else null) { ctx.widgetList(it) }
             }
-            panel("top_height", ctx.str(R.string.setting_top_height),
-                if (s.topHeightDp == dev.cleanroom.launcher.data.Settings.TOP_HEIGHT_AUTO) ctx.str(R.string.setting_top_height_auto) else ctx.str(R.string.setting_top_height_value, s.topHeightDp),
-                ctx.str(if (s.topContent == TopContent.NOTHING) R.string.setting_top_height_note else R.string.setting_top_height_note_long),
-                keywords = listOf("size")) { Panels.topHeight(ctx, it) }
+            val auto = s.topHeightDp == dev.cleanroom.launcher.data.Settings.TOP_HEIGHT_AUTO
+            val place = if (s.favoritesInBlock) 1 else if (auto) 0 else 2
+            choice("top_height", ctx.str(R.string.setting_fav_place), if (s.topContent == TopContent.NOTHING) null else ctx.str(R.string.setting_top_height_note_long),
+                listOf(R.string.setting_fav_place_low, R.string.setting_fav_place_block, R.string.setting_fav_place_height).map { ctx.str(it) }, place,
+                keywords = listOf(ctx.str(R.string.setting_top_height), ctx.str(R.string.setting_top_height_auto), "size", "clock", "widget"),
+                optionNotes = listOf(ctx.str(R.string.setting_fav_place_low_note), ctx.str(R.string.setting_fav_place_block_note), ""),
+                summary = if (place == 2) "${ctx.str(R.string.setting_fav_place_height)}: ${ctx.str(R.string.setting_top_height_value, s.topHeightDp)}" else null,
+                stays = { it == 2 }, below = { if (place == 2) Panels.topHeight(ctx, it) else null }, belowKey = place to s.topContent) { i ->
+                ctx.store.update { it.copy(favoritesInBlock = i == 1, topHeightDp = when (i) {
+                    0 -> dev.cleanroom.launcher.data.Settings.TOP_HEIGHT_AUTO
+                    1 -> it.topHeightDp
+                    else -> if (it.topHeightDp >= 0) it.topHeightDp else Panels.contentHeight(ctx) ?: 0
+                }) }
+            }
         }
         section("gestures", ctx.str(R.string.sec_gestures)) {
             toggle("home_search", ctx.str(R.string.setting_home_search), ctx.str(R.string.setting_home_search_note), s.homeOpensSearch) { on ->
@@ -198,6 +208,13 @@ object SettingsPages {
                 if (s.stripShownOnHome) 0 else 1) { i -> ctx.store.update { it.copy(stripShownOnHome = i == 0) } }
             choice("strip_side", ctx.str(R.string.setting_side), null, listOf(ctx.str(R.string.setting_side_right), ctx.str(R.string.setting_side_left)),
                 if (s.stripLeft) 1 else 0, keywords = listOf("strip")) { i -> ctx.store.update { it.copy(stripLeft = i == 1) } }
+            choice("strip_size", ctx.str(R.string.setting_strip_size), null, listOf(ctx.str(R.string.setting_strip_larger), ctx.str(R.string.setting_strip_compact)),
+                if (s.stripLarger) 0 else 1, keywords = listOf("letters", "big", "small"),
+                optionNotes = listOf(ctx.str(R.string.setting_strip_larger_note), ctx.str(R.string.setting_strip_compact_note))) { i -> ctx.store.update { it.copy(stripLarger = i == 0) } }
+            val still = !dev.cleanroom.launcher.ui.Motion.enabled(ctx.activity)
+            panel("letter_tilt", ctx.str(R.string.setting_letter_tilt), Panels.tiltLabel(ctx, s.letterTilt),
+                ctx.str(if (still) R.string.setting_letter_tilt_off else R.string.setting_letter_tilt_note), enabled = !still,
+                keywords = listOf("strip", "lean", "angle", "slant")) { Panels.letterTilt(ctx, it) }
             toggle("strip_both", ctx.str(R.string.setting_both_edges), ctx.str(R.string.setting_both_edges_note), s.stripBothEdges, keywords = listOf("strip")) { on ->
                 ctx.store.update { it.copy(stripBothEdges = on) }; true
             }

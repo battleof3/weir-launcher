@@ -20,14 +20,11 @@ object UiScale {
 }
 
 /**
- * Task 012 H: rows of the app list, the search results and the action picker are about 10% lower than Home's favorites, with icons
- * 10% smaller and labels about 1 sp smaller (at the default size step). Values at size factor 1.
+ * Task 012 H: the app list, the search results and the action picker have smaller icons and labels than Home's favorites. Values at
+ * size factor 1. The heights of the list's and search's rows are in [HomeRows] (task 020).
  */
 object CompactRows {
-    const val ROW = 39.6f
-    const val SEARCH_ROW = 54f
     const val PICKER_ROW = 50.4f
-    const val MESSAGE_ROW = 57.6f
     const val ICON = 27f
     /** Icons of the picker and of message rows (36 before). */
     const val ICON_LARGE = 32.4f

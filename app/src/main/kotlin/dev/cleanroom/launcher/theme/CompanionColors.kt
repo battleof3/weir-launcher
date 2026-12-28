@@ -42,11 +42,7 @@ object CompanionColors {
         val cols = t.colors
         val m = t.look.materials
         val below = t.look.cover?.let { listOf(it) }
-        val home = below ?: (0..255 step 15).map { g ->
-            val wall = (0xFF shl 24) or (g * 0x010101)
-            val strength = if (t.look.veilOnDark < 0) HomeKit.veilStrength(0x40, 0x8C, Contrast.luminance(wall)) else HomeKit.veilStrength(t.look.veilOnDark, t.look.veilOnLight, Contrast.luminance(wall))
-            Contrast.over(Contrast.withAlpha(cols.homeVeil, strength), wall)
-        }
+        val home = HomeKit.homeGrounds(t)
         val list = below ?: listOf(WHITE, BLACK).map { Contrast.over(cols.scrimList, it) }
         val out = ArrayList<Int>(home); out += list
         m?.leather?.let { out += it.grounds() }

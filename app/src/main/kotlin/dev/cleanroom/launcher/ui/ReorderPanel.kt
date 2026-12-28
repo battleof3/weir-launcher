@@ -42,7 +42,7 @@ class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayo
     private val adapter = object : RecyclerView.Adapter<RowHolder>() {
         override fun getItemCount() = items.size
         override fun onCreateViewHolder(p: ViewGroup, t: Int): RowHolder {
-            val v = AppRowView(p.context, 56f).apply {
+            val v = AppRowView(p.context, p.context.sdpi(56f)).apply {
                 layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 isClickable = false // tapping a row does nothing
                 isLongClickable = false

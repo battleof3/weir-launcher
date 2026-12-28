@@ -187,7 +187,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private var previewMap: Map<AppId, PreviewInfo> = emptyMap()
     private var firstRunSession = false
     private var favPadAnim: ValueAnimator? = null
-    private var animActive = false; private var animTop = -1; private var animPad = -1; private var hintAnimating = false
+    private var animActive = false; private var animTop = -1; private var animPad = -1; private var animArea = -1; private var hintAnimating = false
     private var topChangeHandled = false // applyTopContent already made the old look's picture for the layout pass that follows
     private var startedLifecycle = false
     private var holdUntil = 0L // Home was uncovered a moment ago: changes made while it was covered play now, not before
@@ -396,10 +396,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         }
         override fun topAreaBottom(x0: Float, x1: Float): Float {
             if (listShown || topArea.visibility != View.VISIBLE || topArea.height == 0) return 0f
-            val from = topArea.left + topArea.paddingLeft; val to = topArea.right - topArea.paddingRight
-            // At its own height the clock and the agenda end in an empty margin; a companion may use the last 8 dp of it.
-            val blank = if (settings.topContent.hasClock && settings.topHeightDp < 0) dpi(8f) else 0
-            return if (from < x1 && to > x0) topArea.bottom - blank + topArea.translationY else 0f
+            val below = contentBottom(x0, x1, topArea.height)
+            return if (below > 0) topArea.top + below + topArea.translationY else 0f
         }
         override fun stripColumn(left: Boolean) = sideReserve(left).toFloat()
         override fun emptySpot(x: Float, y: Float): Boolean {
@@ -431,8 +429,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private val permRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { permCallback?.invoke(it) }
 
     private var builtScale = 1f
-    private val rowH get() = sdpi(44f)
-    private val stripReserve get() = dpi(40f)
+    private val rowH get() = dev.cleanroom.launcher.ui.HomeRows.let { it.rowPx(this, it.pitch) }
+    /** The free column beside the letters (03 §1, 020 C2). */
+    private val stripReserve get() = dpi(if (settings.stripLarger) 48f else 40f)
     /** Task 012 G: the button's corner; the screen's own edges, or the side set for the strip. */
     private val dotLeft get() = when (settings.dotPosition) {
         dev.cleanroom.launcher.data.DotPosition.RIGHT -> false
@@ -444,9 +443,12 @@ class HomeActivity : ComponentActivity(), SearchHost {
     /** Width kept free on a side for the strip and, on the button's side, for the button (favorites never sit under it). */
     private fun sideReserve(left: Boolean): Int =
         max(stripReserveFor(left), if (settings.dotShown && dotLeft == left) dot.sideColumn else 0)
-    /** Room the rows leave for the strip on one screen side: the strip's own side 40 dp, the second edge (B1) 24 dp. */
+    /** The strip's column, and at the rows' end a smaller margin on the second edge. Where the rows start their icons are clear of it (020 A4). */
     private fun stripReserveFor(left: Boolean): Int =
-        if (settings.stripLeft == left) stripReserve else if (settings.stripBothEdges) secondEdgeReserve else 0
+        if (settings.stripLeft == left) stripReserve else if (settings.stripBothEdges && left == rtlNow) secondEdgeReserve else 0
+    private val rtlNow get() = window.decorView.layoutDirection == View.LAYOUT_DIRECTION_RTL
+    /** 020 A1: from the rows' start edge to the icons: less beside the free column of the strip or the dot button. */
+    private val startInset get() = dev.cleanroom.launcher.ui.HomeRows.startInset(this, sideReserve(!rtlNow) > 0)
     private val secondEdgeReserve get() = dpi(24f)
     /** The strip's band ends above the dot button whenever a strip touch area shares an edge with it. */
     private val stripSharesDotEdge get() = settings.dotShown && (dotLeft == settings.stripLeft || settings.stripBothEdges)
@@ -465,6 +467,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         app = application as LauncherApp
         UiScale.factor = UiScale.forStep(app.settings.sizeStepNow()) // before any row view exists (task 004 B6)
         builtScale = UiScale.factor
+        dev.cleanroom.launcher.ui.HomeRows.measure(this)
         app.repo.modelBuilder = { list -> val n = System.currentTimeMillis(); Built(list, false, emptyMap(), n, AppListBuilder.build(list, false, emptyMap(), n, ::hides)) }
         lastDensity = resources.configuration.densityDpi; lastFontScale = resources.configuration.fontScale
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -833,6 +836,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             listener = object : ScrubberView.Listener {
                 override fun onScrubStart(index: Int) {
                     scrubbing = true; refreshDot(); listRv.stopScroll()
+                    if (scrubber.drawnLeft != rtlNow) listAdapter.fadeMarkers(false, 100, this@HomeActivity) // drawn over the section letters
                     listAdapter.cancelSpotFade()
                     spotActive = settings.scrubOnlySection
                     parallax.onScrub(index, items.size) // before the list jumps: only the selected item counts
@@ -842,6 +846,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
                 override fun onScrubEnd(rawIndex: Int) {
                     val index = releaseIndex(rawIndex)
                     scrubbing = false
+                    listAdapter.fadeMarkers(true, SPOT_RETURN_MS, this@HomeActivity)
                     refreshDot()
                     val spot = spotActive
                     endSpotlight()
@@ -1188,6 +1193,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (mode == Mode.SEARCH) searchCtl.refresh(searchPanel.field.text.toString())
         scrubber.leftSide = s.stripLeft
         scrubber.bothEdges = s.stripBothEdges
+        scrubber.larger = s.stripLarger; scrubber.tilt = s.letterTilt
+        scrubber.companionRoom = s.companion.isNotEmpty()
         dot.picker.applyStripSettings()
         if (!revealedOnce) topArea.setContent(s)
         else if (homeCovered()) { if (topArea.changes(s)) { pendingHome = true; pendingTop = true } }
@@ -1290,7 +1297,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (!settings.topContent.hasClock) return natural
         val s = settings; val c = resources.configuration
         val what = listOf(s.topContent, s.clockLayout, s.sizeStep, s.weatherOn, s.showAlarm, s.showBattery, s.showSteps, s.showScreenTime, width, c.densityDpi, c.fontScale, c.locales.toLanguageTags(),
-            appliedTheme.id).joinToString(" ")
+            appliedTheme.id, s.favoritesInBlock).joinToString(" ")
         val held = if (topHeld) app.topHeight.split('\t').let { p -> if (p.size == 2 && p[0] == what) p[1].toIntOrNull()?.takeIf { it in 1..root.height } else null } else null
         val top = dev.cleanroom.launcher.ui.LowPlacement.heldHeight(natural, topArea.clockHeight(), held, free)
         if (top > 0) app.saveTopHeight("$what\t$top")
@@ -1363,14 +1370,15 @@ class HomeActivity : ComponentActivity(), SearchHost {
         listRv.clipVertical = listEndExtra == 0
         listSkeleton.setPadding(sideL, bars.top, sideR, bars.bottom)
         listAdapter.endInset = endInsetFor(sideL, sideR)
+        listAdapter.startInset = startInset; listSkeleton.startInset = startInset
         searchPanel.applyInsets(l, r, bars.top, bars.bottom, imeBottom)
         reorderPanel.applyInsets(l, bars.top, r, bars.bottom)
         iconChooser?.applyInsets(l, bars.top, r, bars.bottom, imeBottom)
         notifPanel.applyInsets(l, bars.top, r, bars.bottom)
         notifPanel.applyIme(imeBottom)
-        (notifHint.layoutParams as FrameLayout.LayoutParams).apply { leftMargin = sideL + dpi(12f); rightMargin = sideR + dpi(12f) }
+        (notifHint.layoutParams as FrameLayout.LayoutParams).apply { leftMargin = sideL + if (rtlNow) dpi(12f) else startInset - dpi(12f); rightMargin = sideR + if (rtlNow) startInset - dpi(12f) else dpi(12f) }
         // Beside its buttons the text broke inside a word on a screen 320 dp wide (QA r31 p1): there they go below it.
-        val hintBelow = root.width > 0 && root.width - sideL - sideR - dpi(24f) < dpi(HINT_ONE_ROW_DP * resources.configuration.fontScale)
+        val hintBelow = root.width > 0 && root.width - sideL - sideR - startInset < dpi(HINT_ONE_ROW_DP * resources.configuration.fontScale)
         notifHint.orientation = if (hintBelow) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
         notifHint.gravity = if (hintBelow) Gravity.END else Gravity.CENTER_VERTICAL
         (notifHintText.layoutParams as LinearLayout.LayoutParams).apply { width = if (hintBelow) -1 else 0; weight = if (hintBelow) 0f else 1f; topMargin = if (hintBelow) dpi(8f) else 0; marginEnd = if (hintBelow) dpi(12f) else 0 }
@@ -1479,6 +1487,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val sideL = bars.left + sideReserve(true)
         val sideR = bars.right + sideReserve(false)
         favAdapter.endInset = endInsetFor(sideL, sideR)
+        favAdapter.startInset = startInset
         val usableTop = bars.top
         val usableBottom = h - bars.bottom
         // The top area never reaches the dot button's band; the favorites always keep at least a row.
@@ -1486,51 +1495,74 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // Answer 009 §1: the clock (and a widget) uses the width, with equal sides, so that centered content is centered on the screen. The strip's band and
         // the dot button are below the top area, so their columns take nothing from it, on whichever edges they are (QA r27 p1 V3).
         val clockTop = settings.topContent.hasClock
-        val topL = max(bars.left, bars.right) // a widget too (QA r28 p4a, a calendar off center)
-        val topR = topL
+        val block = settings.favoritesInBlock
+        // 020 B2: in the block the content goes from the icons' edge to the rows' end. Elsewhere both sides are equal, for a widget too
+        // (QA r28 p4a, a calendar off center).
+        val topL = if (block) sideL + (if (rtlNow) 0 else startInset) else max(bars.left, bars.right)
+        val topR = if (block) sideR + (if (rtlNow) startInset else 0) else topL
         val topW = root.width - topL - topR
-        (application as LauncherApp).topAreaWidthPx = topW
+        (application as LauncherApp).topAreaWidthPx = root.width - 2 * max(bars.left, bars.right)
+        topArea.block = block
         // Answer 007 §1: on automatic the favorites sit low (bottom edge at 90 % of the screen height, growing upward, DECISIONS r14).
-        val low = settings.topHeightDp == Settings.TOP_HEIGHT_AUTO
+        val low = !block && settings.topHeightDp == Settings.TOP_HEIGHT_AUTO
         val belowTop = max(if (clockTop) dpi(BELOW_CLOCK_DP) else 0, if (notifHint.visibility == View.VISIBLE) dpi(20f) + (if (notifHint.height > 0) notifHint.height else dpi(64f)) else 0) +
             (if (mediaReserve > 0) mediaReserve + mediaGap else 0)
         val free = dev.cleanroom.launcher.ui.LowPlacement.bottomLine(h, LOW_BOTTOM_FRACTION, usableBottom, if (settings.dotShown) dot.bandReserve else 0, 0, rowH) -
             favContentHeight() - belowTop - usableTop
-        val auto = heldTop(topArea.autoHeight(topW), topW, free)
-        var want = if (settings.topHeightDp >= 0) dpi(settings.topHeightDp.toFloat()) else auto
+        val natural = topArea.autoHeight(topW)
+        val auto = heldTop(natural, topW, if (block) Int.MAX_VALUE else free)
+        contentBoxes = topArea.boxes(topL)
+        val want = if (!block && settings.topHeightDp >= 0) dpi(settings.topHeightDp.toFloat()) else auto
         // A height the user set is kept (004 B4); the clock shrinks to it and is hidden when it cannot fit (DECISIONS r13-home).
-        val topTarget = want.coerceIn(0, maxTop.coerceAtLeast(0))
+        var topTarget = want.coerceIn(0, maxTop.coerceAtLeast(0))
+        // The bottom edge: 90 % of the full screen height, but never below the top of the dot button's band (and the system bar).
+        fun lowest(minTop: Int) = dev.cleanroom.launcher.ui.LowPlacement.bottomLine(h, LOW_BOTTOM_FRACTION, usableBottom, if (settings.dotShown) dot.bandReserve else 0, minTop, rowH)
+        var areaTop = usableTop
+        var blockRows = 0
+        if (block) {
+            val shown = topTarget > 0
+            if (shown) topArea.ink(blockInk) else blockInk.fill(0)
+            val iconTop = (rowH - dev.cleanroom.launcher.ui.HomeRows.let { it.px(this, it.ICON) }) / 2
+            val after = dev.cleanroom.launcher.ui.BlockPlacement.let { b -> b.rowsAfter(dev.cleanroom.launcher.ui.HomeRows.px(this, b.GAP), iconTop, dpi(b.PANEL_GAP), rowPanelTop()) }
+            val least = if (shown) usableTop + topArea.padTop + blockInk[0] else dev.cleanroom.launcher.ui.HeadsUp.bottomPx(this, bars.top)
+            // Lines of the agenda that come later keep their room ([heldTop]); what leaves no row below it gives up lines ([TopArea.fit]).
+            if (shown) topTarget = min(topTarget, lowest(0) - rowH - after - (least - blockInk[0])).coerceAtLeast(0)
+            val inkEnd = if (shown) min(blockInk[1] + (auto - natural).coerceAtLeast(0), topTarget) else 0
+            val at = dev.cleanroom.launcher.ui.BlockPlacement.place(h, if (shown) inkEnd - blockInk[0] else 0, after, favAdapter.itemCount * rowH, lowest(0), least)
+            if (shown) areaTop = at.inkTop - blockInk[0]
+            blockRows = at.firstRow
+        }
         val upper = if (low) dev.cleanroom.launcher.ui.LowPlacement.upperLimit(usableTop, topTarget, dev.cleanroom.launcher.ui.HeadsUp.bottomPx(this, bars.top))
-            else usableTop + topTarget
+            else if (block) blockRows else usableTop + topTarget
         // Task 012 H: a little more room between a clock and the first favorite.
-        val belowClock = if (clockTop && topTarget > 0) dpi(BELOW_CLOCK_DP) else 0
+        val belowClock = if (clockTop && topTarget > 0 && !block) dpi(BELOW_CLOCK_DP) else 0
         // While the notification hint card is shown, the favorites' scroll area starts below it: no row lies under the card.
-        val cardTop = usableTop + topTarget + dpi(12f)
+        val cardTop = areaTop + topTarget + dpi(12f)
         val cardBottom = if (notifHint.visibility == View.VISIBLE) cardTop + (if (notifHint.height > 0) notifHint.height else dpi(64f)) + dpi(8f) else usableTop
         // Task 006 B2: the media element, while shown, counts as content above the favorites (their upper limit moves down by it).
         mediaUpper = max(upper + belowClock, cardBottom)
         val padTarget = mediaUpper + (if (mediaReserve > 0) mediaReserve + mediaGap else 0)
-        // The bottom edge: 90 % of the full screen height, but never below the top of the dot button's band (and the system bar).
-        val bottomLine = if (low) dev.cleanroom.launcher.ui.LowPlacement.bottomLine(h, LOW_BOTTOM_FRACTION, usableBottom, if (settings.dotShown) dot.bandReserve else 0, padTarget, rowH)
-            else usableBottom
+        val bottomLine = if (low || block) lowest(padTarget) else usableBottom
         // QA r18: with the media card shown and a set height, the last row's scroll end also stays above the dot button's band.
-        val mediaBand = if (!low && mediaReserve > 0 && settings.dotShown) (dot.bandReserve).coerceAtMost((usableBottom - padTarget - rowH).coerceAtLeast(0)) else 0
-        val padBottomTarget = if (low) h - bottomLine else bars.bottom + mediaBand
+        val mediaBand = if (!low && !block && mediaReserve > 0 && settings.dotShown) (dot.bandReserve).coerceAtMost((usableBottom - padTarget - rowH).coerceAtLeast(0)) else 0
+        val padBottomTarget = if (low || block) h - bottomLine else bars.bottom + mediaBand
         lowMode = low
         val favTopTarget = if (low) dev.cleanroom.launcher.ui.LowPlacement.firstRowTop(padTarget, bottomLine, favContentHeight()) else padTarget // where the first row is expected to start
+        val hintDown = if (block) 0 else dpi(16f)
         val atTop = !favs.canScrollVertically(-1)
         val cardLp = notifHint.layoutParams as FrameLayout.LayoutParams
         val topCur0 = topCur
         fun place(top: Int, pad: Int) {
             topCur = top; padCur = pad; favTopCur = favTopTarget
-            val m = usableTop + top + dpi(12f)
+            val m = areaTop + top + dpi(12f)
             if (cardLp.topMargin != m) { cardLp.topMargin = m; notifHint.requestLayout() }
             val lp = topArea.layoutParams as FrameLayout.LayoutParams
-            if (lp.height != top || lp.topMargin != usableTop || lp.leftMargin != topL || lp.rightMargin != topR) {
-                lp.height = top; lp.topMargin = usableTop; lp.leftMargin = topL; lp.rightMargin = topR
+            if (lp.height != top || lp.topMargin != areaTop || lp.leftMargin != topL || lp.rightMargin != topR) {
+                lp.height = top; lp.topMargin = areaTop; lp.leftMargin = topL; lp.rightMargin = topR
                 topArea.layoutParams = lp
             }
             topArea.visibility = if (top > 0) View.VISIBLE else View.GONE
+            stripBelow(if (top > 0) areaTop else 0, top)
             if (top > 0) topArea.fit(top)
             if (topCur0 < 0 && low) stackEarly(h - pad - padBottomTarget)
             favs.setPadding(sideL, pad, sideR, padBottomTarget)
@@ -1556,21 +1588,24 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // render thread only, so no frame of it can be late because of a layout pass. The top area's old look leaves as a
         // picture (ghostTop) and the new one fades in.
         val running = animActive
-        if (!(running && topTarget == animTop && padTarget == animPad)) {
+        if (!(running && topTarget == animTop && padTarget == animPad && areaTop == animArea)) {
             val listMoves = topCur >= 0 && !rowsMove
             val favWas = favTopCur + favs.translationY
             var offFav0 = if (listMoves) favWas - favTopTarget else 0f
             rowsMove = false
-            val offCard0 = if (topCur >= 0) (cardLp.topMargin + notifHint.translationY - (usableTop + topTarget + dpi(12f))) else 0f
+            val offCard0 = if (topCur >= 0) (cardLp.topMargin + notifHint.translationY - cardTop) else 0f
             val t0 = topCur
+            // The block moves as a whole: its content slides with the rows, unless new content fades in.
+            var offTop0 = if (t0 > 0 && topTarget > 0) (topArea.layoutParams as FrameLayout.LayoutParams).topMargin + topArea.translationY - areaTop else 0f
             favPadAnim?.cancel(); favPadAnim = null; animActive = false
-            val can = animate && topCur >= 0 && (offFav0 != 0f || offCard0 != 0f || t0 != topTarget) && favs.isAttachedToWindow &&
+            val can = animate && topCur >= 0 && (offFav0 != 0f || offCard0 != 0f || offTop0 != 0f || t0 != topTarget) && favs.isAttachedToWindow &&
                 lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && Motion.enabled(this)
             if (can) {
-                if (topChangeHandled) topChangeHandled = false
-                else if (t0 != topTarget && t0 > 0 && ghostTop() && topTarget > 0) fadeInTop()
+                if (topChangeHandled) { topChangeHandled = false; offTop0 = 0f }
+                else if (t0 != topTarget && t0 > 0 && ghostTop() && topTarget > 0) { fadeInTop(); offTop0 = 0f }
                 place(topTarget, padTarget)
-                animTop = topTarget; animPad = padTarget
+                animTop = topTarget; animPad = padTarget; animArea = areaTop
+                if (offTop0 != 0f) topArea.translationY = offTop0
                 favs.translationY = offFav0; notifHint.translationY = offCard0
                 animActive = true
                 val anim = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -1578,7 +1613,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
                     addUpdateListener { f ->
                         val k = 1f - (f.animatedValue as Float)
                         favs.translationY = offFav0 * k; notifHint.translationY = offCard0 * k
-                        hint.translationY = (padTarget + dpi(16f)) + offFav0 * k
+                        if (offTop0 != 0f) topArea.translationY = offTop0 * k
+                        hint.translationY = (padTarget + hintDown) + offFav0 * k
                         clipTopAboveRows()
                         updateScrim()
                     }
@@ -1587,7 +1623,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
                         override fun onAnimationCancel(a: android.animation.Animator) { canceled = true }
                         override fun onAnimationEnd(a: android.animation.Animator) {
                             if (!canceled) animActive = false
-                            if (!canceled) { favs.translationY = 0f; notifHint.translationY = 0f; hint.translationY = (padTarget + dpi(16f)).toFloat(); clipTopAboveRows(false); updateScrim() }
+                            if (!canceled) { if (offTop0 != 0f) topArea.translationY = 0f; favs.translationY = 0f; notifHint.translationY = 0f; hint.translationY = (padTarget + hintDown).toFloat(); clipTopAboveRows(false); updateScrim() }
                         }
                     })
                 }
@@ -1610,24 +1646,43 @@ class HomeActivity : ComponentActivity(), SearchHost {
             } else {
                 hintAnimating = false
                 topChangeHandled = false
-                favs.translationY = 0f; notifHint.translationY = 0f
+                favs.translationY = 0f; notifHint.translationY = 0f; if (offTop0 != 0f) topArea.translationY = 0f
                 place(topTarget, padTarget)
             }
         }
         val hintRtl = window.decorView.layoutDirection == View.LAYOUT_DIRECTION_RTL
-        val hintL = sideL + dpi(if (hintRtl) 16f else 28f); val hintR = sideR + dpi(if (hintRtl) 28f else 16f)
+        val hintL = sideL + if (hintRtl) dpi(16f) else startInset; val hintR = sideR + if (hintRtl) startInset else dpi(16f)
         hintCard?.let { hint.background = android.graphics.drawable.InsetDrawable(it, hintL - dpi(12f), 0, hintR - dpi(12f), 0) } // before the padding: a background brings its own
         val hintV = if (hintCard != null) dpi(12f) else 0
         hint.setPadding(hintL, hintV, hintR, hintV)
-        if (!hintAnimating || !animActive) hint.translationY = (padTarget + dpi(16f)).toFloat() // empty state: just below the top area (or the status bar)
+        if (!hintAnimating || !animActive) hint.translationY = (padTarget + hintDown).toFloat() // empty state: just below the top area (or the status bar)
     }
+
+    /** At its own height the clock and the agenda end in an empty margin (px). */
+
+    private val blockInk = IntArray(2)
+    /** 020 B2: where the theme's panel begins, from the first favorite's top (px); null without one. */
+    private fun rowPanelTop(): Int? = appliedTheme.look.let { l ->
+        l.materials?.leather?.let { -dpi(it.paddingDp) } ?: if (l.plate != null || l.materials?.row != null) (dp(dev.cleanroom.launcher.theme.HomeKit.rowGapDp(appliedTheme)) / 2f).toInt() else null
+    }
+
+    /** Task 020 C3: tells the strip where the top area's content ends in the column of each edge. The area is [height] high from [top]. */
+    private fun stripBelow(top: Int, height: Int) {
+        fun end(x0: Int, x1: Int) = if (height == 0) 0 else contentBottom(x0.toFloat(), x1.toFloat(), height).let { if (it > 0) top + it else 0 }
+        scrubber.contentLeft = end(0, bars.left + stripReserve)
+        scrubber.contentRight = end(root.width - bars.right - stripReserve, root.width)
+    }
+    /** What the top area draws, across the screen, and down from its own top; null: a widget, which fills it. */
+    private var contentBoxes: IntArray? = null
+    private fun contentBottom(x0: Float, x1: Float, height: Int): Int =
+        contentBoxes?.let { min(dev.cleanroom.launcher.ui.Ink.bottomBetween(it, x0, x1), height) } ?: if (topArea.left < x1 && topArea.right > x0) height else 0
 
     private val mediaGap get() = dpi(8f)
 
     /** From the rows' start edge to where the favorites' icons, or the plates under them, start. */
     private fun favIconLine(): Int {
         for (i in 0 until favs.childCount) (favs.getChildAt(i) as? dev.cleanroom.launcher.ui.AppRowView)?.let { return it.iconStart }
-        return dev.cleanroom.launcher.ui.favoriteInset(this)
+        return startInset
     }
 
     /**
@@ -1840,7 +1895,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val row = model.rowForStrip(stripIndex)
         val lm = listRv.layoutManager as LinearLayoutManager
         val offset = placementOffset(row, stripIndex >= model.stripItems.size - 1, stripIndex)
-        val far = abs(row - lm.findFirstVisibleItemPosition()) * sdpi(dev.cleanroom.launcher.ui.CompactRows.ROW) > listRv.height
+        val far = abs(row - lm.findFirstVisibleItemPosition()) * dev.cleanroom.launcher.ui.HomeRows.let { it.px(this, it.LIST_PITCH) } > listRv.height
         if (jump || far || listRv.height == 0) {
             listRv.stopScroll()
             lm.scrollToPositionWithOffset(row, offset)
@@ -2609,7 +2664,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         /** Answer 007 §3: the brief fade-in of the strip (and the hint) when the app list becomes known after a fresh install. */
         const val STRIP_FADE_MS = 220L
         /** Answer 007 §1: the low placement's bottom edge as a fraction of the full screen height. */
-        const val LOW_BOTTOM_FRACTION = 0.9f
+        const val LOW_BOTTOM_FRACTION = dev.cleanroom.launcher.ui.HomeRows.LOW_BOTTOM
         const val REVEAL_FADE_MS = 150L
         const val HOME_BACK_DELAY_MS = 160L
         var pendingRestore: Restore? = null

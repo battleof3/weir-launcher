@@ -37,12 +37,16 @@ import dev.cleanroom.launcher.theme.ThemeManager
 @SuppressLint("ViewConstructor")
 class AppRowView(
     context: Context,
-    rowHeightDp: Float = 44f,
+    /** The plain row's height in px. */
+    private val rowH: Int,
+    /** A row of Home or the app list: icons on one center line, room for a section letter before them. */
     private val markerColumn: Boolean = false,
     /** Whether this row can show notification previews (favorites and the app list only, 06 §6.1). */
     private val previews: Boolean = false,
     /** Task 012 H: smaller icon and label (app list and search results). */
-    compact: Boolean = false,
+    private val compact: Boolean = false,
+    /** The row's height with a second line (search); 0: as without. */
+    private val twoLineH: Int = 0,
 ) : View(context) {
 
     var entry: AppEntry? = null
@@ -64,8 +68,6 @@ class AppRowView(
     private var handle = false
     var onHandleDown: (() -> Unit)? = null
 
-    private val plainDp = rowHeightDp
-    private val rowH = sdpi(rowHeightDp)
     private var curH = rowH.toFloat()
     private var heightAnim: ValueAnimator? = null
     private var rp: RowPreview? = null
@@ -152,21 +154,28 @@ class AppRowView(
             start()
         }
     }
-    private val iconSize = sdpi(if (compact) CompactRows.ICON else 30f)
-    private val labelSp = if (compact) CompactRows.LABEL else 16f
-    private val markerW = if (markerColumn) dpi(34f) else 0
-    private val padStart = dpi(if (markerColumn) 16f else 28f)
+    private val iconSize = if (compact) sdpi(CompactRows.ICON) else if (markerColumn) HomeRows.px(context, HomeRows.icon) else sdpi(30f)
+    private val labelSp = if (compact) CompactRows.LABEL else HomeRows.FAVORITE_LABEL
+    /** Task 020 A1, A2: the square Home's distances are measured from; the app list's smaller icons stand on its center line. */
+    private val box = if (markerColumn) HomeRows.px(context, HomeRows.ICON) else iconSize
+    /** From the row's start edge to [box]: set by the adapter for the side the strip and the dot button are on. */
+    var startInset = if (markerColumn) HomeRows.startInset(context, false) else dpi(28f)
+        set(v) { if (field != v) { field = v; relayoutText(); invalidate() } }
     /** How far the icon starts from the row's start edge (the leather panel behind the favorites reaches out from there). */
-    val iconInset: Int get() = padStart + markerW
+    val iconInset: Int get() = startInset + (box - iconSize) / 2
+    /** 020 A2: the section letters give way while the strip is drawn over their place. */
+    var markerAlpha = 1f
+        set(v) { if (field != v) { field = v; if (markerText != null) invalidate() } }
     /** Where the icon starts to be seen, or the plate under it, which is a little wider. */
     val iconStart: Int get() = iconInset - (entry?.let { icons?.cached(it) }?.let { ((iconSide(it) - iconSize) / 2f).coerceAtLeast(0f) } ?: 0f).toInt()
-    private var gap = dpi(12f)
+    /** Between the square and the label: in search as much as the app list has between its icons and labels. */
+    private val gap = if (markerColumn) HomeRows.px(context, HomeRows.GAP) else if (compact) HomeRows.listGap(context) else dpi(12f)
     private val handleW = dpi(56f)
 
     private val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = context.ssp(labelSp) }
     private val haloPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = context.ssp(labelSp) }
     private val subPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = context.ssp(13f) }
-    private val markerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = context.ssp(17f); textAlign = Paint.Align.CENTER }
+    private val markerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = context.ssp(MARKER_SP); textAlign = Paint.Align.CENTER }
     private val placeholder = Paint(Paint.ANTI_ALIAS_FLAG)
     private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = context.dp(2.5f); strokeCap = Paint.Cap.ROUND }
     private val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = context.ssp(13f) }
@@ -215,9 +224,8 @@ class AppRowView(
         unreadRing.color = t.look.unreadRing
         platePainter = dev.cleanroom.launcher.theme.HomeKit.rowPanel(context, t)
         plateGap = context.dp(dev.cleanroom.launcher.theme.HomeKit.rowGapDp(t))
-        gap = dpi(t.look.iconGapDp)
         // Task 016 B5: a favorite's preview line may be a little larger.
-        titlePaint.textSize = context.ssp(13f + t.look.previewExtraSp); textPaint.textSize = titlePaint.textSize
+        titlePaint.textSize = context.ssp(HomeRows.SMALL_SP + t.look.previewExtraSp); textPaint.textSize = titlePaint.textSize
         chevron.color = c.homeText
         chevron.setShadowLayer(context.dp(3f), 0f, shadow, c.homeShadow)
         // Task 016 B1 to B3: text on a row panel or on the leather has the shadow of its material.
@@ -242,7 +250,7 @@ class AppRowView(
 
     /** The plate's rectangle at row height [h]. */
     private fun placePlate(h: Float) {
-        val inset = dp(10f)
+        val inset = startInset - dp(PANEL_BEFORE_ICON)
         val end = endInset + dp(3f) // the preview's time ends at the row's content edge: keep it inside the plate
         if (rtl) plateRect.set(end, plateGap / 2f, width - inset, h - plateGap / 2f)
         else plateRect.set(inset, plateGap / 2f, width - end, h - plateGap / 2f)
@@ -360,7 +368,7 @@ class AppRowView(
         val e = entry
         if (e != null) description(e.label, subtitle, e.isWork)
         prepareTexts()
-        val target = RowPreview.heightPx(context, plainDp, p).toFloat()
+        val target = heightFor(p).toFloat()
         heightAnim?.cancel()
         if (animate && isAttachedToWindow && width > 0 && target != curH) {
             heightAnim = ValueAnimator.ofFloat(curH, target).apply {
@@ -373,6 +381,16 @@ class AppRowView(
         }
         relayoutText(); invalidate()
     }
+
+    private fun heightFor(p: RowPreview?): Int = when {
+        p != null -> RowPreview.heightPx(context, rowH, compact, p)
+        subtitle != null && twoLineH > 0 -> maxOf(twoLineH, twoLines() + sdpi(8f))
+        twoLineH > 0 -> maxOf(rowH, lineHeight(labelPaint) + sdpi(8f)) // search: a large system font needs more
+        else -> rowH
+    }
+
+    private fun lineHeight(p: Paint) = p.fontMetricsInt.let { it.descent - it.ascent }
+    private fun twoLines() = lineHeight(labelPaint) + lineHeight(subPaint)
 
     private fun prepareTexts() {
         val p = rp
@@ -406,6 +424,7 @@ class AppRowView(
         titleFmt = fmt; titleArg = arg
         entry = null; markerText = marker; label = text; subtitle = sub; drawable = icon.also { it.setTint(th.colors.homeText) }; dimmed = false; handle = false
         description(text, sub, false)
+        heightFor(rp).toFloat().let { if (curH != it) { curH = it; requestLayout() } }
         relayoutText(); invalidate()
     }
 
@@ -431,7 +450,9 @@ class AppRowView(
         }
     }
 
-    private fun textStart() = padStart + markerW + iconSize + gap
+    private fun textStart() = startInset + box + gap
+    /** Where the label starts, for the hint that stands in for the favorites. */
+    val labelStart: Int get() = textStart()
 
     /** Right-to-left layout: every x below is measured from the row's start edge and mapped to the screen with [mx]. */
     private val rtl get() = layoutDirection == LAYOUT_DIRECTION_RTL
@@ -460,18 +481,17 @@ class AppRowView(
             val q = TextUtils.ellipsize(arg, labelPaint, room.coerceAtLeast(0f), TextUtils.TruncateAt.END)
             String.format(fmt, "\u2068$q\u2069")
         } else TextUtils.ellipsize(label, labelPaint, labelAvail.coerceAtLeast(0f), TextUtils.TruncateAt.END)
-        textLayout = null
+        textLayout = null; titleShown = null
         if (p != null && !p.indicator && !p.masked && avail > 0) {
             val txt = p.info.text ?: ""
             val lines = if (titleText != null) 1 else 2
-            val shown = if (titleText != null) TextUtils.ellipsize(titleText, titlePaint, avail, TextUtils.TruncateAt.END) else null
-            titleShown = shown
+            titleShown = if (titleText != null) TextUtils.ellipsize(titleText, titlePaint, avail, TextUtils.TruncateAt.END) else null
             val flat = txt.replace('\n', ' ')
             // Used for line breaking and ellipsis only; the lines are drawn by hand (see drawPreview) so that they
             // start at the layout's start edge, whatever the direction of the text itself.
-            textLayout = StaticLayout.Builder.obtain(flat, 0, flat.length, textPaint, avail.toInt())
+            textLayout = if (flat.isEmpty()) null else StaticLayout.Builder.obtain(flat, 0, flat.length, textPaint, avail.toInt())
                 .setMaxLines(lines).setEllipsize(TextUtils.TruncateAt.END).setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                .setTextDirection(android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR).build()
+                .setTextDirection(android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR).setIncludePad(false).build()
         }
         shownSubtitle = subtitle?.let { TextUtils.ellipsize(it, subPaint, avail, TextUtils.TruncateAt.END) }
     }
@@ -530,8 +550,8 @@ class AppRowView(
                 pp.draw(c, plateRect, plateRadius())
             }
         }
-        if (markerText != null) c.drawText(markerText!!, mx(padStart + markerW / 2f), h / 2f + markerPaint.textSize * 0.35f, markerPaint)
-        val ix = if (rtl) (width - padStart - markerW - iconSize).toFloat() else (padStart + markerW).toFloat()
+        if (markerText != null && markerAlpha > 0f) drawMarker(c, markerText!!, h)
+        val ix = if (rtl) (width - iconInset - iconSize).toFloat() else iconInset.toFloat()
         val iy = (h - iconSize) / 2f
         val alpha = if (dimmed) 110 else 255
         labelPaint.alpha = alpha
@@ -556,8 +576,9 @@ class AppRowView(
         if (p != null) {
             drawPreview(c, p, tx, h)
         } else if (shownSubtitle != null) {
-            drawLabel(c, tx, h / 2f - sdp(2f))
-            c.drawText(shownSubtitle!!, 0, shownSubtitle!!.length, mx(tx), h / 2f + sdp(16f), subPaint)
+            val top = (h - twoLines()) / 2f
+            drawLabel(c, tx, top - labelPaint.fontMetricsInt.ascent)
+            c.drawText(shownSubtitle!!, 0, shownSubtitle!!.length, mx(tx), top + lineHeight(labelPaint) - subPaint.fontMetricsInt.ascent, subPaint)
         } else {
             drawLabel(c, tx, h / 2f + labelPaint.textSize * 0.35f)
         }
@@ -567,6 +588,17 @@ class AppRowView(
             val p = handlePaint
             for (i in -1..1) c.drawLine(hx - dp(10f), h / 2f + i * dp(6f), hx + dp(10f), h / 2f + i * dp(6f), p)
         }
+    }
+
+    /** The section letter: in the middle of the space before the icon, smaller where a large system font would bring it nearer than 8 dp. */
+    private fun drawMarker(c: Canvas, s: String, h: Float) {
+        val space = iconInset.toFloat()
+        val size = context.ssp(MARKER_SP)
+        markerPaint.textSize = size
+        val w = markerPaint.measureText(s); val room = space - 2f * dp(8f)
+        if (w > room && room > 0f) markerPaint.textSize = size * room / w
+        markerPaint.alpha = (Color.alpha(th.colors.homeAccent) * markerAlpha).toInt()
+        c.drawText(s, mx(space / 2f), h / 2f + markerPaint.textSize * 0.35f, markerPaint)
     }
 
     /** Drawn twice so the dark halo is dense enough to keep white text legible over a light wallpaper. */
@@ -645,8 +677,12 @@ class AppRowView(
     }
 
     private fun drawPreview(c: Canvas, p: RowPreview, tx: Float, h: Float) {
+        // The label and the preview's lines stand together in the row's middle.
+        val block = lineHeight(labelPaint) + if (p.masked) lineHeight(titlePaint) + lineHeight(textPaint) else (if (titleShown != null) lineHeight(titlePaint) else 0) + (textLayout?.height ?: 0)
+        val top = ((h - block) / 2f).coerceAtLeast(0f)
+        val base = top - labelPaint.fontMetricsInt.ascent
         if (p.masked) { // keyguard: only the label, at the place it will have
-            drawLabel(c, tx, if (p.indicator) h / 2f + labelPaint.textSize * 0.35f else sdp(26f))
+            drawLabel(c, tx, if (p.indicator) h / 2f + labelPaint.textSize * 0.35f else base)
             return
         }
         // Expand control: a chevron in its own 48 dp column at the row's end (06 §6.5).
@@ -663,27 +699,27 @@ class AppRowView(
             c.drawCircle(lx, h / 2f - dp(1f), dp(4f), dotPaint)
             return
         }
-        drawLabel(c, tx, sdp(26f))
+        drawLabel(c, tx, base)
         if (dismissedKeys != null) return // the dismissed notification's text is gone; the next preview fades in when it arrives
         val arriving = arrive < 1f
         val old = leaving
         if (arriving && old != null) {
             c.saveLayerAlpha(0f, 0f, width.toFloat(), h, (255 * (1f - arrive)).toInt())
             c.translate(0f, -arrive * sdp(4f))
-            drawPreviewBlock(c, p, tx, old.first, old.second, old.third)
+            drawPreviewBlock(c, p, tx, base, old.first, old.second, old.third)
             c.restore()
         }
         if (arriving) { c.saveLayerAlpha(0f, 0f, width.toFloat(), h, (255 * arrive).toInt()); c.translate(0f, (1f - arrive) * sdp(8f)) }
-        drawPreviewBlock(c, p, tx, timeText, titleShown, textLayout)
+        drawPreviewBlock(c, p, tx, base, timeText, titleShown, textLayout)
         if (arriving) c.restore()
     }
 
-    private fun drawPreviewBlock(c: Canvas, p: RowPreview, tx: Float, time: String?, title: CharSequence?, layout: StaticLayout?) {
-        time?.let { c.drawText(it, mx(width - endInset - (if (p.split) dpi(12f) else expandW) - dp(2f) - timePaint.measureText(it)), sdp(25f), timePaint) }
-        var y = sdp(32f)
+    private fun drawPreviewBlock(c: Canvas, p: RowPreview, tx: Float, base: Float, time: String?, title: CharSequence?, layout: StaticLayout?) {
+        time?.let { c.drawText(it, mx(width - endInset - (if (p.split) dpi(12f) else expandW) - dp(2f) - timePaint.measureText(it)), base, timePaint) }
+        var y = base + labelPaint.fontMetricsInt.descent
         title?.let {
-            c.drawText(it, 0, it.length, mx(tx), y + sdp(13f), titlePaint)
-            y += sdp(17f)
+            c.drawText(it, 0, it.length, mx(tx), y - titlePaint.fontMetricsInt.ascent, titlePaint)
+            y += lineHeight(titlePaint)
         }
         layout?.let { l ->
             val oldAlign = textPaint.textAlign
@@ -761,8 +797,9 @@ class AppRowView(
     }
 }
 
-/** [AppRowView.iconInset] of a favorite's row, for where there is none to ask. */
-internal fun favoriteInset(c: Context) = c.dpi(16f) + c.dpi(34f)
+private const val MARKER_SP = 17f
+/** A theme's panel begins this far before the icon's square, about where it did before the icons moved out (task 020 A1). */
+private const val PANEL_BEFORE_ICON = 14f
 
 /**
  * A row [width] wide moved sideways by [dx] px, with the letter strip beside its resting left and/or right edge: the part of

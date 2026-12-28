@@ -147,6 +147,11 @@ class AnalogFace(context: Context) : View(context) {
         return true
     }
 
+    companion object {
+        /** From the view's edge to the ring as drawn. */
+        fun inset(v: View): Float = v.dp(2f)
+    }
+
     override fun onDraw(c: Canvas) {
         val r = min(width, height) / 2f - dp(3f)
         if (r <= 0f || hour < 0) return

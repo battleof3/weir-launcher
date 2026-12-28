@@ -312,6 +312,13 @@ data class Settings(
     val companion: String = "",
     val companionAnimate: Boolean = true,
     val companionFollow: Boolean = true,
+    // Task 020
+    /** B1: the favorites stand in one block with the clock; [topHeightDp] doesn't count then. */
+    val favoritesInBlock: Boolean = false,
+    /** C1: the larger letter strip; false = the compact one. */
+    val stripLarger: Boolean = true,
+    /** C7: the largest angle of the strip's letters, in degrees. */
+    val letterTilt: Int = dev.cleanroom.launcher.ui.StripGeometry.LEAN_DEFAULT,
 ) {
     companion object {
         const val TOP_HEIGHT_AUTO = -1
@@ -418,6 +425,8 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         parallaxThemes = (str(K_PARALLAX, "") ?: "").split(',').filter { it.isNotEmpty() }.toSet(),
         springyEnds = bool(K_SPRINGY, true), parallaxTilt = bool(K_TILT, false), tiltFull = bool(K_TILT_FULL, false),
         companion = (str(K_COMPANION, "") ?: "").takeIf { it.isEmpty() || dev.cleanroom.launcher.companion.CompanionKind.known(it) } ?: "", companionAnimate = bool(K_COMPANION_ANIMATE, true), companionFollow = bool(K_COMPANION_FOLLOW, true),
+        favoritesInBlock = bool(K_BLOCK, false), stripLarger = bool(K_STRIP_LARGER, true),
+        letterTilt = int(K_LETTER_TILT, dev.cleanroom.launcher.ui.StripGeometry.LEAN_DEFAULT).coerceIn(0, dev.cleanroom.launcher.ui.StripGeometry.LEAN_TOP),
         )
     }
 
@@ -468,6 +477,9 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
             .putInt(K_AGENDA_RANGE, n.agendaRangeDays)
             .putString(K_CALENDARS, n.calendars.encode())
             .putBoolean(K_MEDIA, n.mediaOnHome)
+            .putBoolean(K_BLOCK, n.favoritesInBlock)
+            .putBoolean(K_STRIP_LARGER, n.stripLarger)
+            .putInt(K_LETTER_TILT, n.letterTilt)
             .putString(K_THEME, n.themeId)
             .putString(K_ACCENT, n.accentId)
             .putString(K_CLOCK_LAYOUT, n.clockLayout.id)
@@ -590,5 +602,8 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         const val K_COMPANION = "strip_companion"
         const val K_COMPANION_ANIMATE = "strip_companion_animate"
         const val K_COMPANION_FOLLOW = "strip_companion_follow"
+        const val K_BLOCK = "favorites_in_block"
+        const val K_STRIP_LARGER = "strip_larger"
+        const val K_LETTER_TILT = "letter_tilt"
     }
 }

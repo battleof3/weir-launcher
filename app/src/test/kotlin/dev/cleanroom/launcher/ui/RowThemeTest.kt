@@ -24,7 +24,7 @@ class RowThemeTest {
 
     @Test fun aRowKeptAsideTakesTheThemeWhenItComesBack() {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
-        val row = AppRowView(activity) // made under one theme, not attached: as a cached row
+        val row = AppRowView(activity, 100) // made under one theme, not attached: as a cached row
         val light = ThemeLooks.daylight(null)
         choose(light)
         activity.setContentView(row)

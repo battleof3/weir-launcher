@@ -48,8 +48,8 @@ answer numbers name what an entry implements; later answers and tasks win over e
 
 ## Letter strip and scrubbing
 - **Glyphs:** favorites marker star, more marker "...". Hysteresis 15 % of a slot; haptic tick (`CLOCK_TICK`) at most every 30 ms. How far the letters reach and where the indicator sits: task 013 C below. Magnification keeps its own fall-off (3.5 slots, 100 ms in, 225 ms out); its size is under "The selected letter" in task 013 C.
-- **Geometry:** touch area 72 dp from the edge; band height is 75 % of the original band (top moves down a quarter), ending above the navigation area, the dot button's band (only on the edge the button shares) and 24 dp. Rest letters 11 dp. Gesture exclusion: one rect per edge, 200 dp at most each (API 29+).
-- **Both edges (task 004 B1):** setting "Letter strip from both edges" (on). Second edge has 24 dp room (own edge 40 dp); a touch on the button's edge never starts inside the button's area. The rest strip fades out/in during the 225 ms relax while used from the other edge.
+- **Geometry:** see "Task 020". The compact strip's band is 75 % of the original one (its top moves down a quarter). Either size ends above the navigation area, the dot button's band (only on the edge the button shares) and 24 dp. Gesture exclusion: one rect per edge, 200 dp at most each (API 29+).
+- **Both edges (task 004 B1):** setting "Letter strip from both edges" (on). A touch on the button's edge never starts inside the button's area. The rest strip fades out/in during the 225 ms relax while used from the other edge.
 - **Release:** ACTION_UP's own y decides the selected item. Opening from Home jumps; with the spotlight setting off, a target within one screen scrolls smoothly (90-140 ms), further jumps. Home/list change is a 150 ms fade.
 - **Placement (answer 009 §2):** one pure function (`SectionPlacement.firstEntryTop/layoutOffset`, unit-tested) puts the first entry's top at the placement line, one third of the visible area's height from its top (`SectionPlacement.line`, `LINE_FRACTION`), clamped to the list's top and end. The more marker always uses the list-at-end position (`toEnd`). The action picker uses the same line (`DotPicker.scrubTo`; the built-in actions keep it at its top).
 - **Spotlight (answer 006 S2-S7):** setting "Show only the selected section while scrubbing" (key `scrub_only_section`, default on, read at touch-down). The full list is jumped to the section's final position at every selection change, rows outside the section drawn at alpha 0, section change instant; release fades the others back in over 140 ms (decelerating), nothing scrolls. Same mechanism in the action picker.
@@ -95,7 +95,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Flashlight:** `CameraManager.TorchCallback`; listed only with a flash unit; message "The flashlight isn't available right now" on failure.
 - **Lock:** accessibility service (`LockService`, Android 9+) with no window content, events or gestures; explanation dialog at assignment (kept if "Not now"); at gesture time without access a message with "Open settings". Device-admin route rejected (forces PIN over biometrics).
 - **Work-profile action:** `UserManager.requestQuietModeEnabled` (API 29+), listed only with a managed profile; with several, any running means pause all, all paused means resume all; the system unlock screen handles credentials; not recorded as usage.
-- **Button side and room (A05.2/A05.3):** `dotLeft = dotWithStrip && stripLeft`; favorites keep a 68 dp side column on the button's edge and 40 dp on the strip's; the strip band shortening and shared exclusion apply only on the edge the button is on (`ScrubberView.reserveLeft`, per-edge geometry: the other edge's band has its full length, QA r11 F1). In the app list: same edge widens the side column; opposite edge adds bottom padding of the button column + 4 dp. Sections stay centered in the whole area (`centerExtra`). Built-in actions run from the current view. Menu/picker return reopens the menu in the view it was opened from.
+- **Button side and room (A05.2/A05.3):** `dotLeft = dotWithStrip && stripLeft`; favorites keep a 68 dp side column on the button's edge and 48 dp on the strip's (40 with the compact one); the strip band shortening and shared exclusion apply only on the edge the button is on (`ScrubberView.reserveLeft`, per-edge geometry: the other edge's band has its full length, QA r11 F1). In the app list: same edge widens the side column; opposite edge adds bottom padding of the button column + 4 dp. Sections stay centered in the whole area (`centerExtra`). Built-in actions run from the current view. Menu/picker return reopens the menu in the view it was opened from.
 - **Modal accessibility:** while a full-screen panel is open, every root child below it gets NO_HIDE_DESCENDANTS (`applyModalA11y`), restored on close.
 - **Fading (011 A2, QA r26 p3):** on Android 10 and later the button's face fades as one picture that is 24 dp larger than the button on every side, so the tips of Glass's diamond stay whole. Fading each shape by itself had them all drawn again in every frame, and the first search after a start stood still for a quarter of a second. Android 9 and earlier fade the shapes.
 
@@ -154,7 +154,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 | Clock, weather and agenda | Weather | weather_credit, weather_link_om, weather_link_met, weather_link_license | source credits and license link |
 | Clock, weather and agenda | Agenda (agenda) | agenda_range, agenda_calendars | the agenda settings |
 | App list and letter strip | App list (list) | order, applist_preview, applist_swipes | order inside a letter, preview style, the favorites' swipes |
-| App list and letter strip | Letter strip (strip) | strip, strip_side, strip_both, strip_scrub | strip on Home, side, both edges, only the selected section while scrubbing |
+| App list and letter strip | Letter strip (strip) | strip, strip_side, strip_size, letter_tilt, strip_both, strip_scrub | strip on Home, side, size, tilt, both edges, only the selected section while scrubbing |
 | Dot button | Button (button) | dot_show, dot_position | show; right, left or following the strip (012 G) |
 | Dot button | Icon (icon) | dot_icon | the button's icon (new row; also still in the button's own menu) |
 | Dot button | Gestures (gestures) | dot_gestures | gestures (disabled with the reason while the button is hidden) |
@@ -200,7 +200,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Fonts:** platform families, and three bundled ones for the task 008 themes (Inter, DM Sans, Atkinson Hyperlegible), read only when a theme that uses them is shown; never downloaded.
 
 ## Size, look and motion
-- **Size steps (task 004 B6):** factors 0.90, 1.00, **1.15 (default)**, 1.30, 1.50 (`UiScale.STEPS`) scale row height, icon size and row text (`sdp`/`sdpi`); the system font scale applies on top, so at the largest font and step text can exceed the row (accepted). A change recreates Home.
+- **Size steps (task 004 B6):** factors 0.90, 1.00, **1.15 (default)**, 1.30, 1.50 (`UiScale.STEPS`) scale row height, icon size and row text (`sdp`/`sdpi`); the system font scale applies on top, and rows grow where their lines need it (task 020). A change recreates Home.
 - **Motion (task 004 D2):** `Motion.FAST` 140 ms (fades), `ENTER` 220 ms (slides and pops, overshoot interpolator tension 1.1), `EXIT` 150 ms, `ROW` 200 ms; scaled by the animator duration scale, so animations off is instant (`Motion.enabled()` for code with its own delays). Options sheet 220 ms up with overshoot, 150 ms down; favorites rows 200 ms add/move, 150 ms remove, 28 dp slide along the start side; panel pops from the row (140 ms scrim fade + 220 ms pop, 150 ms leave); picker enter 220 ms spring, 40 dp rise, exit 150 ms; menu sheet 220 ms spring 72 dp rise. Home/list/search transitions stay a quick fade.
 - **Colors:** from the theme (see Theme engine). Default: white text with shadow over the wallpaper and a 60 % black scrim in the app list; sheets, settings and reorder screens in one dark style in light and dark system modes.
 - **Heads-up and wallpaper:** see "Home, favorites and top area".
@@ -541,8 +541,8 @@ Changed:
 - Ten line icons drawn for this project (48 grid, stroke 2), in the theme's icon color with the line packs' shadow; on the device's icon shape with the 22 % wash when the pack is adaptive, as for the monochrome value. The category comes with the app's other data and is kept for paused work apps.
 
 ### C. The strip's reach
-- **Values:** the selected letter stands P from the edge: 2.4 letter sizes (26.4 dp) at the least, growing by 1.15 times the finger's distance d, until its center is a quarter of the screen's width from the opposite edge (306 dp on the emulator, reached at d = 243 dp). The bulge takes in 3 to 7 letters on each side, in proportion to P. Letters lean along the curve by up to 12 degrees at the largest bulge and about 2 at the smallest.
-- **Indicator:** apart from the letters, beside the selected one toward the screen's center on either edge; past the cap beyond the finger; above the letter, or below it near the top, where there is no room beside it.
+- **Values:** see "Task 020"; P grows by 1.15 times the finger's distance d up to the cap.
+- **Indicator:** apart from the letters, beside the selected one toward the screen's center on either edge; out of the finger's way as in "Task 020".
 - **Animations off:** no lean, no growing or relaxing; the bulge still follows the finger's distance.
 - **Frosted glass:** the plate becomes a curved ribbon under the letters, without its outline.
 - **The selected letter (answer 015)** is 2 times its rest size. The letters near the finger move apart: the space between two letters is the mean of their heights plus 1.5 dp wherever that is more than a slot, added up from the finger outward (1.7 dp at most on the emulator), and fades out over the next 4 slots or more. It depends only on a letter's rest place and the finger. Offset and lean are taken at the height a letter is drawn at, and a panel that follows the bulge reaches as much farther as its end letters.
@@ -709,7 +709,7 @@ Numbers are dp at the default size step (1.15) and scale with the step, except t
   title and artist only, as high as their room (55 at the default step), and the buttons have the whole width below, with gaps again where there is room. A3's order, targets and height stay. What gives way is the texts' width: they
   keep at least 3.5 title lines' height (about six letters), and with a very large system font the picture goes back to 0.6.2's size for them. A wide picture is up to 4:3 of that height. This happens at 320 dp
   with the strip on both edges or the button on the left, at 340 in the same cases, and at 360 at the largest step. A square cover is then 43 / 55 / 72 at the smallest, default and largest step on 320 dp (8 at the default step before). At 360 dp and the default step nothing changed (48).
-- **Right-to-left with the strip on the right** has narrower controls than left-to-right (O3 of QA r31 p2): the icons start 50 inside the rows there, and the other edge's touch area takes 48 at the far side. Step 3 would give the room back, but only a picture under 0.6.2's size plus 4 may ask for it. Kept.
+- **Right-to-left with the strip on the right** has narrower controls than left-to-right (O3 of QA r31 p2): the icons start 40 inside the rows there, and the other edge's touch area takes 44 at the far side. Step 3 would give the room back, but only a picture under 0.6.2's size plus 4 may ask for it. Kept.
 - **Skeuomorphic's panel and the controls (T1):** next to the controls the panel's shadow starts lower, so that it fades out below their area instead of being cut along a line. Pulled past its end, the panel is cut off at that line. With the controls on, the panel's
   padding above is smaller (2 instead of 8), so its border lies lower than without them: with the setting off it is where the area would be, and a comparison of the two pictures shows that.
 - **Artwork** is scaled by halves to the shown size on a thread of its own (`MediaArt`); only that size is kept. Until it is ready the text stands without it, for some milliseconds.
@@ -720,12 +720,45 @@ Numbers are dp at the default size step (1.15) and scale with the step, except t
 
 ## Task 022: jumps and dimmed buttons beside play/pause
 - **Sizes (B):** play/pause 30 dp, the symbols beside it 23 dp at the default step (the longer side of the shape). Targets, gaps and places are 019's: at 320 and 432 dp, five steps, they are 0.7.0's to the pixel.
-- **The jumps (A2)** are an arc of about three quarters of a circle that ends in an arrowhead, open at the top, turned back or forward: no triangle with a bar, so it can't be taken for previous or next at
+- **The jumps (A2)** are most of a circle that ends in an arrowhead and turns back or forward: no triangle with a bar, so it can't be taken for previous or next at
   the smallest step. Names: "Jump back" and "Jump forward", without a number of seconds.
-- **How a button is dimmed (A4):** the symbol is mixed with what is around it, not made transparent over its own shadow, and stays on the shadow of the others. Measured in 12 themes, both variants, over a white, a
-  black and a busy wallpaper: 2.22:1 or more, and never over A4's upper limits.
+- **How a button is dimmed (A4):** the symbol is drawn at half its strength and its shadow or halo stays whole. Measured in 12 themes, both variants, over a white, a black and a busy wallpaper: 2.22:1 or more,
+  and never over A4's upper limits.
 - **What each place shows** is decided for each place alone, in `SidePlaces.kt`, without a clock of its own, so the times of A5 (1 s, at most 5 s) are tested without waiting.
 - **A dimmed button takes its touches** and does nothing with them, so they don't reach the controls behind it, which would open the player. A scroll that begins on it goes on as on the others.
+
+## Task 020: roomier Home, the block, the larger strip
+Numbers are dp at the default size step (1.15) unless marked as fixed.
+
+### Rows (`HomeRows`)
+- **Favorites:** pitch 60, icon 40, 24 to the label. Icons start 48 (fixed) from the screen's edge, 40 (fixed) after the strip's or the button's column. **The pitch on a short screen** is what nine rows have between the room for
+  a heads-up card and the lowest place of the last row, 50 at the least; the icon is at most the pitch less 16. It counts the dot button also where it is off, so that switching it doesn't move the rows.
+- **App list** 48, **search** 52, 60 and 80, **options sheet** 52 and 60; search, sheet and favorites never under 48 (fixed). The icon-pack rows and the reorder screen keep their sizes.
+- **Previews:** 24 more for the title and one line, 20 for each further line, and more where the lines need it at a large system font. The label, title and text stand in the row's middle as one group.
+- **The section letters** fade with the strip over them, in `Motion.FAST`, and return on release.
+- **The other edge's touch area** is 44 (fixed) with both strip sizes. Its gesture exclusion is no taller than the compact strip's.
+- No clock layout began at the favorites' icons before, so none had to follow them (A3).
+
+### The block (`BlockPlacement`, `Ink`)
+- **Setting:** "Favorites position": "Low on the screen", "In one block with the clock", "Below a top area of a set height". "Top area height" stays a search word.
+- Places are taken from what is drawn, not from the views' edges: the first line's top, the last line's bottom, and each text's first letter at the start edge. A weather symbol counts with its whole picture, which leaves up to 2 more
+  below Analog and Big with the weather on.
+- **After a start** the agenda's lines keep the room they had last time, as in the low placement, so nothing moves when they come. The first start after a change of theme or layout can move once.
+
+### The strip (`StripGeometry`)
+- **Larger:** line 28 from the edge, P0 72, both fixed; reach 10.5 slots at P0 and 14.5 at the cap, which takes in 10 and 14 letters. **Compact:** 18, 26.4, 3.5 and 7.5. The offset falls as a cosine bell. The magnification keeps 3.5 slots.
+- **The cap** is 37% of the screen's width with both sizes.
+- **The band's upper end** stops 8 below what the top area draws in the strip's own column, line by line: beside a centered clock or Glance's tiles the strip may reach higher.
+- **The indicator** leaves for a place above the finger, or below it near the top, in 120 ms.
+- **The favorites marker** gets no dot in themes where the current letter does: its shape and color stand out.
+- **Letter sizes** are drawn in steps of 2 px while they grow, so the platform's store of letter pictures stays small.
+- **Panels:** 32 wide around the line, the leather's groove 28.
+
+### Letter tilt
+- 0 to 24 degrees in steps of 2, 12 by default, marked on the slider, with "Back to 12°" below it. Angles are drawn in whole degrees up to 12, and in steps of 2 above, so no more pictures of letters are needed at the top end than
+  at 12. Where a short screen leaves less room, the drawn angle is limited so that letters never overlap.
+- The top end of 24 stays: at the smallest, default and largest step, on 360 x 640 dp, with both sizes, no letters touch.
+- The preview's ground is the theme's veil over a mid gray, since a settings page has no wallpaper.
 
 ## QA round 30 part 3 and round 31 (round 34)
 - **The strip's warm-up copy is never seen:** 0.7 s after a start a copy of the strip draws the large letters once, so that the first touch doesn't pay for them. It was opaque for its first 60 ms and its last 200, and it didn't know on which side the dot button is, so with the button on the left its letters stood elsewhere: the second strip of QA r30 p3. It is now made with 1/255 of opacity, keeps it until it is removed, and has the strip's places.

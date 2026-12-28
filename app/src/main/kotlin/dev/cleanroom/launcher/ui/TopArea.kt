@@ -185,17 +185,52 @@ class TopArea(context: Context) : FrameLayout(context) {
      * far side; without weather, time, date and agenda are centered across the width. Right-to-left mirrors this.
      */
     private fun applyArrangement() {
-        if (body != null) return // task 008: the other layouts keep their own arrangement
-        extras?.center(weather == null)
-        dateBar?.let { b -> (b.layoutParams as LinearLayout.LayoutParams).let { p -> p.gravity = if (weather == null) Gravity.CENTER_HORIZONTAL else Gravity.START; b.layoutParams = p } }
-        val centered = weather == null
+        if (body != null) { pad(); return } // task 008: the other layouts keep their own arrangement
+        extras?.center(weather == null && !block)
+        dateBar?.let { b -> (b.layoutParams as LinearLayout.LayoutParams).let { p -> p.gravity = if (weather == null && !block) Gravity.CENTER_HORIZONTAL else Gravity.START; b.layoutParams = p } }
+        val centered = weather == null && !block // 020 B2: in one block with the favorites nothing is centered
         val ta = if (centered) View.TEXT_ALIGNMENT_CENTER else View.TEXT_ALIGNMENT_VIEW_START
         timeView?.textAlignment = ta
         dateView?.textAlignment = ta
-        weatherBadge?.visibility = if (centered) View.GONE else View.VISIBLE
+        weatherBadge?.visibility = if (weather == null) View.GONE else View.VISIBLE
         agendaList?.gravity = if (centered) Gravity.CENTER_HORIZONTAL else Gravity.START
         // QA r16: the paddings differ (44 and 16 dp), which put centered content about 40 px right of the screen's center.
-        clock?.let { c -> val end = sdpi(if (centered) PAD_START_DP else PAD_END_DP); if (c.paddingEnd != end) c.setPaddingRelative(c.paddingStart, c.paddingTop, end, c.paddingBottom) }
+        pads[2] = sdpi(if (centered) PAD_START_DP else PAD_END_DP)
+        pad()
+    }
+
+    /** The clock's own room on its four sides (start, top, end, bottom), which it doesn't have in the block. */
+    private val pads = IntArray(4)
+    private fun keepPads(c: LinearLayout) { pads[0] = c.paddingStart; pads[1] = c.paddingTop; pads[2] = c.paddingEnd; pads[3] = c.paddingBottom }
+    private fun pad() {
+        val c = clock ?: return
+        val p = if (block) NO_PADS else pads
+        if (c.paddingStart != p[0] || c.paddingTop != p[1] || c.paddingEnd != p[2] || c.paddingBottom != p[3]) c.setPaddingRelative(p[0], p[1], p[2], p[3])
+    }
+
+    /**
+     * Task 020 B2: the content forms one block with the favorites: it has no room of its own around it and starts at the area's start edge,
+     * which Home puts where the favorites' icons start.
+     */
+    var block = false
+        set(v) { if (field != v) { field = v; applyArrangement(); clock?.let { Ink.flush(it, v); it.requestLayout() } } }
+
+    /** The room above the content where it isn't in the block. */
+    val padTop: Int get() = if (clock == null) 0 else pads[1]
+
+    /** What the content draws, from the area's top: its first and its last line. Right after [autoHeight], which measured it. */
+    fun ink(out: IntArray) {
+        val c = clock
+        if (c == null) { out[0] = 0; out[1] = autoHeight(width); return }
+        c.layout(0, 0, c.measuredWidth, c.measuredHeight)
+        Ink.vertical(c, out)
+    }
+
+    /** What the content draws ([Ink.boxes]) with the area's left at [dx]; null: all of the area. Right after [autoHeight], which measured it. */
+    fun boxes(dx: Int): IntArray? {
+        val c = clock ?: return null
+        c.layout(0, 0, c.measuredWidth, c.measuredHeight)
+        return Ink.boxes(c, dx)
     }
     private var agendaList: AgendaTopList? = null
     /**
@@ -321,6 +356,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         col.addView(datePart, LinearLayout.LayoutParams(-1, -2).apply { topMargin = sdpi(DATE_GAP_DP) })
         dateLine = datePart
         addAgenda(col)
+        keepPads(col)
         clock = col; head = headRow; timeView = t; dateView = d; weatherBadge = wb
         styleClock(ThemeManager.current)
         wb.bind(weather)
@@ -343,9 +379,11 @@ class TopArea(context: Context) : FrameLayout(context) {
         val col = b.col
         col.gravity = Gravity.START
         addAgenda(col)
+        keepPads(col)
         clock = col; head = b.head; dateLine = b.dateLine; weatherBadge = b.weatherBadge
         styleClock(ThemeManager.current)
         b.setWeather(weather)
+        pad()
         agendaList?.let { it.visibility = if (it.bind(agenda)) View.VISIBLE else View.GONE }
         applyFormats()
         onData()
@@ -526,7 +564,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         col.translationY = if (k == 1f || k * nat <= h + 0.5f) 0f else -k * padT + slack * padT / (padT + padB).coerceAtLeast(1)
         col.pivotY = 0f
         col.pivotX = when {
-            body == null && weather == null -> width / 2f // centered content stays centered
+            body == null && weather == null && !block -> width / 2f // centered content stays centered
             layoutDirection == LAYOUT_DIRECTION_RTL -> (width - col.paddingStart).toFloat()
             else -> col.paddingStart.toFloat() // the text keeps its start edge
         }
@@ -611,6 +649,7 @@ class TopArea(context: Context) : FrameLayout(context) {
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
+        if (block) clock?.let { Ink.flush(it, true) }
         pushWidgetSize()
     }
 
@@ -694,6 +733,7 @@ class TopArea(context: Context) : FrameLayout(context) {
     }
 
     companion object {
+        private val NO_PADS = IntArray(4)
         /** Pixels to the dp the widget options use (rounded, never below 1 for a visible size). */
         /**
          * Answer 007 §2: the height in dp (rounded up, so the clock is shown at full size) that the content needs when it is

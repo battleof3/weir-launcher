@@ -14,13 +14,13 @@ class StripLeanTest {
         val angles = HashSet<Float>()
         for (pull in 0..120) for (y in -700..700) {
             val slots = y / 100f; val p = p0 + pull
-            val free = StripGeometry.lean(slots, p, p0, cap, left = false); val drawn = StripGeometry.drawnLean(slots, p, p0, cap, left = false, grown = 1f)
+            val free = StripGeometry.lean(slots, p, p0, cap, StripGeometry.COMPACT, left = false, most = 12f); val drawn = StripGeometry.drawnLean(slots, p, p0, cap, StripGeometry.COMPACT, left = false, most = 12f, grown = 1f)
             assertTrue("$drawn for $free", abs(drawn - free) <= 0.5f)
             angles.add(drawn + 0f)
         }
         // From -12 to 12 degrees; free angles gave thousands.
-        assertTrue("${angles.size} angles", angles.size in 13..(2 * StripGeometry.MAX_LEAN.toInt() + 1))
+        assertTrue("${angles.size} angles", angles.size in 13..(2 * StripGeometry.LEAN_DEFAULT + 1))
     }
 
-    @Test fun uprightUntilTheStripHasGrown() = assertEquals(0f, StripGeometry.drawnLean(1f, 120f, p0, cap, left = false, grown = 0f), 0f)
+    @Test fun uprightUntilTheStripHasGrown() = assertEquals(0f, StripGeometry.drawnLean(1f, 120f, p0, cap, StripGeometry.COMPACT, left = false, most = 12f, grown = 0f), 0f)
 }

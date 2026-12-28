@@ -335,8 +335,6 @@ data class Look(
     val stripAtRest: Int? = null,
     /** The colon of the Big clock; null = [markAccent]. */
     val colon: Int? = null,
-    /** Space between a row's icon and its label (dp). */
-    val iconGapDp: Float = 12f,
     /** How much larger the text of a preview line is (sp). */
     val previewExtraSp: Float = 0f,
 )

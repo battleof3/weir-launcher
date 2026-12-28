@@ -21,11 +21,8 @@ data class RowPreview(
     val indicator get() = hide || indicatorOnly
 
     companion object {
-        /** Height of a row in px: plain rows keep their size, previews make it taller (06 §6.3). */
-        fun heightPx(ctx: Context, plainDp: Float, rp: RowPreview?): Int = when {
-            rp == null -> ctx.sdpi(plainDp)
-            rp.indicator -> ctx.sdpi(52f)
-            else -> ctx.sdpi(72f)
-        }
+        /** Height of a row [plainPx] high: a preview's text makes it taller (06 §6.3, 020 A1), the indicator alone doesn't. */
+        fun heightPx(ctx: Context, plainPx: Int, compact: Boolean, rp: RowPreview?): Int =
+            if (rp == null || rp.indicator) plainPx else HomeRows.previewPx(ctx, plainPx, compact)
     }
 }

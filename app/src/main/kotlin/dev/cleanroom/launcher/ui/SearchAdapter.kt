@@ -128,7 +128,7 @@ class SearchAdapter(
         val lp = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         val ctx = p.context
         return when (t) {
-            T_APP, T_SIMPLE -> RowHolder(AppRowView(ctx, CompactRows.SEARCH_ROW, compact = true).apply { layoutParams = lp })
+            T_APP, T_SIMPLE -> RowHolder(AppRowView(ctx, HomeRows.rowPx(ctx, HomeRows.SEARCH_PITCH), compact = true, twoLineH = HomeRows.rowPx(ctx, HomeRows.SEARCH_PITCH_TWO_LINES)).apply { layoutParams = lp })
             T_CONTACT -> object : RecyclerView.ViewHolder(ContactRow(ctx).apply { layoutParams = lp }) {}
             T_SMS -> object : RecyclerView.ViewHolder(SmsRow(ctx).apply { layoutParams = lp }) {}
             T_HEADER -> object : RecyclerView.ViewHolder(TextView(ctx).apply {
@@ -241,9 +241,8 @@ class ContactRow(context: Context) : LinearLayout(context) {
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        minimumHeight = sdpi(CompactRows.SEARCH_ROW)
         isClickable = true
-        setPaddingRelative(dpi(28f), 0, dpi(8f), 0) // photo: same 30 dp size and 43 dp center as every row icon
+        setPaddingRelative(dpi(28f), sdpi(4f), dpi(8f), sdpi(4f)) // photo: same 30 dp size and 43 dp center as every row icon
         val frame = android.widget.FrameLayout(context)
         frame.addView(photo, android.widget.FrameLayout.LayoutParams(sdpi(CompactRows.ICON), sdpi(CompactRows.ICON)))
         photo.scaleType = ImageView.ScaleType.FIT_CENTER
@@ -255,7 +254,7 @@ class ContactRow(context: Context) : LinearLayout(context) {
         col.addView(name)
         hint.apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_START; textSize = 12f * UiScale.factor; maxLines = 1; visibility = GONE; text = context.getString(R.string.search_enter_hint) }
         col.addView(hint)
-        addView(col, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dpi(12f) }) // title at 70 dp
+        addView(col, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = HomeRows.listGap(context) })
         for ((b, res, desc) in listOf(Triple(call, R.drawable.ic_call, R.string.search_call), Triple(msg, R.drawable.ic_message, R.string.search_message))) {
             b.setImageResource(res)
             b.contentDescription = context.getString(desc)
@@ -280,6 +279,7 @@ class ContactRow(context: Context) : LinearLayout(context) {
     fun bind(h: ContactHit, act: SearchActions, enterTarget: Boolean = false) {
         bound = h
         hint.visibility = if (enterTarget) VISIBLE else GONE
+        minimumHeight = HomeRows.rowPx(context, if (enterTarget) HomeRows.SEARCH_PITCH_TWO_LINES else HomeRows.SEARCH_PITCH)
         val label = h.name.ifBlank { context.getString(R.string.search_unnamed_contact) }
         name.text = label
         contentDescription = if (enterTarget) label + ", " + context.getString(R.string.search_enter_hint) else label
@@ -328,9 +328,8 @@ class SmsRow(context: Context) : LinearLayout(context) {
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        minimumHeight = sdpi(CompactRows.MESSAGE_ROW)
         isClickable = true
-        setPaddingRelative(dpi(25f), dpi(6f), dpi(16f), dpi(6f)) // icon center 43 dp
+        setPaddingRelative(dpi(28f) - (sdpi(CompactRows.ICON_LARGE) - sdpi(CompactRows.ICON)) / 2, sdpi(4f), dpi(16f), sdpi(4f)) // its center on the line of the others'
         icon.setImageResource(R.drawable.ic_message)
         icon.setPadding(dpi(8f), dpi(8f), dpi(8f), dpi(8f))
         addView(icon, LayoutParams(sdpi(CompactRows.ICON_LARGE), sdpi(CompactRows.ICON_LARGE)))
@@ -344,7 +343,7 @@ class SmsRow(context: Context) : LinearLayout(context) {
         snippet.apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_START; textSize = 13f * UiScale.factor; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         hint.apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_START; textSize = 12f * UiScale.factor; maxLines = 1; visibility = GONE; text = context.getString(R.string.search_enter_hint) }
         col.addView(top); col.addView(snippet); col.addView(hint)
-        addView(col, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dpi(9f) }) // title at 70 dp
+        addView(col, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = HomeRows.listGap(context) - (sdpi(CompactRows.ICON_LARGE) - sdpi(CompactRows.ICON)) / 2 })
         applyTheme(ThemeManager.current)
     }
 
@@ -364,6 +363,7 @@ class SmsRow(context: Context) : LinearLayout(context) {
 
     fun bind(h: MessageHit, act: SearchActions, enterTarget: Boolean = false) {
         hint.visibility = if (enterTarget) VISIBLE else GONE
+        minimumHeight = HomeRows.rowPx(context, HomeRows.SEARCH_PITCH_TWO_LINES + if (enterTarget) HomeRows.LINE else 0f)
         val who = act.senderName(h.address)
         val whenText = DateUtils.getRelativeTimeSpanString(h.date, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS,
             DateUtils.FORMAT_ABBREV_RELATIVE)

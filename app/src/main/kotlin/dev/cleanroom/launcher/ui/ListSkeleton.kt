@@ -17,8 +17,11 @@ import dev.cleanroom.launcher.theme.ThemeManager
 class ListSkeleton(context: Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
-    private val rowH = sdp(CompactRows.ROW)
+    private val rowH = HomeRows.px(context, HomeRows.LIST_PITCH).toFloat()
     private val icon = sdp(CompactRows.ICON)
+    /** As the rows' (020 A2). */
+    var startInset = HomeRows.startInset(context, false)
+        set(v) { if (field != v) { field = v; invalidate() } }
     private var pulse = 0f
     private val animator = ValueAnimator.ofFloat(0f, 1f).apply {
         duration = 900; repeatMode = ValueAnimator.REVERSE; repeatCount = ValueAnimator.INFINITE
@@ -43,9 +46,10 @@ class ListSkeleton(context: Context) : View(context) {
 
     override fun onDraw(c: Canvas) {
         val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
-        val start = dpi(50f).toFloat() // as the rows: 16 dp padding + 34 dp section-letter column
+        val start = startInset + (HomeRows.px(context, HomeRows.ICON) - icon) / 2f
+        val gap = HomeRows.listGap(context).toFloat()
         val top = paddingTop; val bottom = height - paddingBottom
-        val availW = width - paddingLeft - paddingRight - start - icon - dpi(12f) - dpi(40f)
+        val availW = width - paddingLeft - paddingRight - start - icon - gap - dpi(40f)
         paint.color = ((0x22 + (0x1C * pulse).toInt()) shl 24) or tint
         var y = top.toFloat(); var i = 0
         while (y + rowH <= bottom) {
@@ -53,7 +57,7 @@ class ListSkeleton(context: Context) : View(context) {
             val x0 = (if (rtl) width - paddingRight - start - icon else paddingLeft + start)
             c.drawCircle(x0 + icon / 2, cy, icon * 0.42f, paint)
             val bw = availW * widths[i % widths.size]
-            val bx = if (rtl) width - paddingRight - start - icon - dpi(12f) - bw else paddingLeft + start + icon + dpi(12f)
+            val bx = if (rtl) width - paddingRight - start - icon - gap - bw else paddingLeft + start + icon + gap
             rect.set(bx, cy - dpi(6f), bx + bw, cy + dpi(6f))
             c.drawRoundRect(rect, barR, barR, paint) // theme-ok: radius is the theme's barDp
             y += rowH; i++

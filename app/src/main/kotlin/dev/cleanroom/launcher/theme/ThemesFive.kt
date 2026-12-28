@@ -156,7 +156,7 @@ object FiveLooks {
                 veil = 0xFFFBF1DC.toInt(), veilOnDark = 0xC8, veilOnLight = 0x48, list = 0xDC, shadow = rgb(0xFBF1DC, 90))
         val hexagon = if (a == null) HexagonLook(0xFFE3BD6A.toInt(), 0xFFA97A2A.toInt()) else HexagonLook(Contrast.blend(a, WHITE, 0.2f), Contrast.blend(a, BLACK, 0.2f))
         return make(v, a, type(inter(600), inter(600), inter(400), inter(700)), shapes(12f, 12f, 12f),
-            Look(edge = if (dark) rgb(WHITE, 10) else rgb(0x5A3A12, 18), edgeDp = 1f, label = inter(600), iconGapDp = 14f),
+            Look(edge = if (dark) rgb(WHITE, 10) else rgb(0x5A3A12, 18), edgeDp = 1f, label = inter(600)),
             Materials(button = hexagon), symbol = if (a == null) ink else better(ink, cream, hexagon.grounds(0)), own = PlateKind.CELL)
     }
 
@@ -177,7 +177,7 @@ object FiveLooks {
         val fill = a ?: v.accent
         // The digits (and the colon) are Nunito, in every layout; all other text is Quicksand.
         return make(v, a, type(nunito(600), quicksand(700), quicksand(600), quicksand(700)).copy(digits = nunito(600)), shapes(20f, 20f, 14f),
-            Look(edge = if (dark) rgb(0xF3E6D5, 12) else 0, edgeDp = 1f, label = quicksand(700), iconGapDp = 14f, previewExtraSp = 1f),
+            Look(edge = if (dark) rgb(0xF3E6D5, 12) else 0, edgeDp = 1f, label = quicksand(700), previewExtraSp = 1f),
             Materials(button = DiscLook(fill, if (dark) rgb(BLACK, 40) else rgb(0x3A2A22, 30)), trim = if (dark) null else ShadowTrim(rgb(0x3A2A22, 25))),
             symbol = if (a != null) better(light, deep, listOf(fill)) else if (dark) deep else light, own = PlateKind.EARED)
     }

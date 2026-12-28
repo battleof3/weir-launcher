@@ -175,6 +175,21 @@ class AppListAdapter(
     /** Px kept free at each row's end for the letter strip's touch area (06 §6.5). */
     var endInset = 0
         set(v) { if (field != v) { field = v; for (i in 0 until itemCount) host.update(i, { it.row.endInset = v }) { notifyItemChanged(i, INSET_PAYLOAD) } } }
+    /** Px from each row's start edge to its icon's square (020 A1); 0: as a row begins with. */
+    var startInset = 0
+        set(v) { if (field != v) { field = v; for (i in 0 until itemCount) host.update(i, { it.row.startInset = v }) { notifyItemChanged(i, INSET_PAYLOAD) } } }
+
+    /** 020 A2: the section letters fade away while the strip is drawn over them; 0..1. */
+    private var markerAlpha = 1f
+    private var markerFade: android.animation.ValueAnimator? = null
+    fun fadeMarkers(shown: Boolean, ms: Long, ctx: android.content.Context) {
+        val to = if (shown) 1f else 0f
+        markerFade?.cancel(); markerFade = null
+        if (markerAlpha == to) return
+        fun set(a: Float) { markerAlpha = a; attachedRv?.let { rv -> for (i in 0 until rv.childCount) (rv.getChildAt(i) as? AppRowView)?.markerAlpha = a } }
+        if (!Motion.enabled(ctx)) { set(to); return }
+        markerFade = android.animation.ValueAnimator.ofFloat(markerAlpha, to).setDuration(ms).apply { addUpdateListener { set(it.animatedValue as Float) }; start() }
+    }
 
     /** Redraws only the rows whose preview changed since the last call (06 §9.5). */
     fun refreshPreviews() {
@@ -213,7 +228,7 @@ class AppListAdapter(
     fun rowMetrics(ctx: android.content.Context, gapPx: Int): Pair<IntArray, IntArray> {
         val h = IntArray(rows.size) { i ->
             val e = (rows[i] as? AppRow)?.entry ?: (rows[i] as? NewAppRow)?.entry
-            RowPreview.heightPx(ctx, CompactRows.ROW, if (e != null) previewFor(e) else null)
+            RowPreview.heightPx(ctx, HomeRows.px(ctx, HomeRows.LIST_PITCH), true, if (e != null) previewFor(e) else null)
         }
         val g = IntArray(rows.size) { if (isSectionStart(it)) gapPx else 0 }
         return h to g
@@ -295,7 +310,7 @@ class AppListAdapter(
     }
 
     override fun getItemCount() = rows.size
-    override fun onCreateViewHolder(p: ViewGroup, t: Int) = RowHolder(AppRowView(p.context, CompactRows.ROW, markerColumn = true, previews = true, compact = true).apply {
+    override fun onCreateViewHolder(p: ViewGroup, t: Int) = RowHolder(AppRowView(p.context, HomeRows.px(p.context, HomeRows.LIST_PITCH), markerColumn = true, previews = true, compact = true).apply {
         moves = true
         layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     })
@@ -303,7 +318,7 @@ class AppListAdapter(
     override fun onBindViewHolder(h: RowHolder, i: Int, payloads: MutableList<Any>) {
         if (payloads.isNotEmpty() && payloads.all { it == PREVIEW_PAYLOAD || it == INSET_PAYLOAD }) {
             val e = (rows[i] as? AppRow)?.entry ?: (rows[i] as? NewAppRow)?.entry ?: return
-            h.row.endInset = endInset
+            h.row.endInset = endInset; if (startInset > 0) h.row.startInset = startInset
             if (PREVIEW_PAYLOAD in payloads) h.row.setPreview(previewFor(e), animate = animatePreviews())
         } else super.onBindViewHolder(h, i, payloads)
     }
@@ -315,6 +330,8 @@ class AppListAdapter(
             is AppRow -> bindApp(v, r.entry, r.marker)
             is NewAppRow -> bindApp(v, r.entry, null)
             SettingsRow -> {
+                if (startInset > 0) v.startInset = startInset
+                v.markerAlpha = markerAlpha
                 v.bindCustom(v.context.getString(R.string.settings_entry), moreSymbol, settingsIcon, ownIcon = R.drawable.ic_settings, loader = icons)
                 v.setOnClickListener { cb.onSettings() }
                 v.setOnLongClickListener(null)
@@ -327,7 +344,8 @@ class AppListAdapter(
     private fun bindApp(v: AppRowView, e: AppEntry, marker: String?) {
         val p = previewFor(e)
         shown[e.key.id] = p
-        v.endInset = endInset
+        v.endInset = endInset; if (startInset > 0) v.startInset = startInset
+        v.markerAlpha = markerAlpha
         v.bind(e, marker, null, icons, preview = p)
         v.wireNotifications(e, cb)
         v.setOnClickListener { cb.onClick(e, v) }
@@ -352,9 +370,9 @@ class FavoritesAdapter(
     /** Px kept free at each row's end for the letter strip's touch area (06 §6.5). */
     var endInset = 0
         set(v) { if (field != v) { field = v; for (i in 0 until itemCount) host.update(i, { it.row.endInset = v }) { notifyItemChanged(i, INSET_PAYLOAD) } } }
-
-    /** Sum of the final row heights (px), used by Home's grow-upward-then-scroll layout (03 §1). */
-    fun contentHeight(ctx: android.content.Context): Int = items.sumOf { RowPreview.heightPx(ctx, 44f, previewFor(it)) }
+    /** Px from each row's start edge to its icon's square (020 A1); 0: as a row begins with. */
+    var startInset = 0
+        set(v) { if (field != v) { field = v; for (i in 0 until itemCount) host.update(i, { it.row.startInset = v }) { notifyItemChanged(i, INSET_PAYLOAD) } } }
 
     /** Redraws only the rows whose preview changed; returns whether any did. */
     fun refreshPreviews(): Boolean {
@@ -373,7 +391,7 @@ class FavoritesAdapter(
 
     override fun onBindViewHolder(h: RowHolder, i: Int, payloads: MutableList<Any>) {
         if (payloads.isNotEmpty() && payloads.all { it == PREVIEW_PAYLOAD || it == INSET_PAYLOAD }) {
-            h.row.endInset = endInset
+            h.row.endInset = endInset; if (startInset > 0) h.row.startInset = startInset
             if (PREVIEW_PAYLOAD in payloads) h.row.setPreview(previewFor(items[i]), animate = animatePreviews())
         } else super.onBindViewHolder(h, i, payloads)
     }
@@ -392,7 +410,7 @@ class FavoritesAdapter(
     }
 
     override fun getItemCount() = items.size
-    override fun onCreateViewHolder(p: ViewGroup, t: Int) = RowHolder(AppRowView(p.context, 44f, markerColumn = true, previews = true).apply { // markerColumn: B3, the app list's (empty) letter column
+    override fun onCreateViewHolder(p: ViewGroup, t: Int) = RowHolder(AppRowView(p.context, HomeRows.rowPx(p.context, HomeRows.pitch), markerColumn = true, previews = true).apply {
         plate = true // task 008 A7: favorites sit on Glass's plates
         moves = true
         layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -404,7 +422,7 @@ class FavoritesAdapter(
         v.place = i
         val p = previewFor(e)
         shown[e.key.id] = p
-        v.endInset = endInset
+        v.endInset = endInset; if (startInset > 0) v.startInset = startInset
         v.bind(e, null, null, icons, preview = p)
         v.wireNotifications(e, cb)
         v.setOnClickListener { cb.onClick(e, v) }

@@ -107,8 +107,8 @@ object OptionsSheet {
         fun action(text: Int, sub: Int? = null, enabled: Boolean = true, run: () -> Unit) {
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dpi(24f), dpi(12f), dpi(24f), dpi(12f))
-                minimumHeight = sdpi(52f)
+                setPadding(dpi(24f), dpi(6f), dpi(24f), dpi(6f))
+                minimumHeight = HomeRows.rowPx(context, if (sub != null) HomeRows.SEARCH_PITCH_TWO_LINES else HomeRows.SEARCH_PITCH) // 020 A3
                 gravity = Gravity.CENTER_VERTICAL
                 isEnabled = enabled
                 alpha = if (enabled) 1f else 0.45f

@@ -257,7 +257,6 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         val own = if (strip) scrubber.touchWidth + dpi(4f) else 0
         // Rows clear the touch area of every edge that works as a strip, so a tap on a row never lands in a strip area.
         // The second edge is narrower here (QA r14 part 2: rows were squeezed into x 290-890 and names broke mid-word).
-        scrubber.secondTouchWidth = dpi(44f)
         val other = if (strip && stripBoth) scrubber.secondTouchWidth + dpi(4f) else 0
         var l = if (stripLeft) own else other
         var r = if (stripLeft) other else own
@@ -273,6 +272,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
     fun applyStripSettings() {
         app.settings.state.value?.let { stripLeft = it.stripLeft; stripBoth = it.stripBothEdges }
         scrubber.leftSide = stripLeft; scrubber.bothEdges = stripBoth
+        app.settings.state.value?.let { scrubber.larger = it.stripLarger; scrubber.tilt = it.letterTilt }
         padList()
     }
 

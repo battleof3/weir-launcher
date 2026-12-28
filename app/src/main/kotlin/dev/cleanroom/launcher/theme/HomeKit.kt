@@ -115,6 +115,25 @@ object HomeKit {
     /** What the strip's letters lie on. */
     fun stripPanel(c: Context, t: Theme): PanelPainter? = t.look.plate?.let { PlatePainter(c, it) } ?: t.look.materials?.strip?.let { PanelPainters.panel(c, it) }
 
+    /**
+     * Task 020 C2: the larger strip's letters at rest have the color of the labels, unless the theme's own panel or groove under them
+     * leaves that less than 4.5:1 over some wallpaper; then they keep the theme's color for the strip.
+     */
+    fun stripLetters(t: Theme): Int {
+        val panel: (Int) -> List<Int> = t.look.plate?.let { p -> { below: Int -> listOf(Contrast.over(p.fill, below)) } }
+            ?: t.look.materials?.strip?.let { s -> { below: Int -> s.grounds(below) } } ?: return t.colors.homeText
+        val below = homeGrounds(t) + Legibility.over(t.colors.scrimList, Legibility.WALLPAPERS)
+        return if (below.all { b -> panel(b).all { Contrast.ratio(t.colors.homeText, it) >= Legibility.TEXT } }) t.colors.homeText else t.colors.stripText
+    }
+
+    /** Home behind its content: wallpapers from black to white, each under the veil it gets; or the cover. */
+    fun homeGrounds(t: Theme): List<Int> = t.look.cover?.let { listOf(it) } ?: (0..255 step 15).map { g ->
+        val wall = (0xFF shl 24) or (g * 0x010101) // theme-ok: test grays
+        val lum = Contrast.luminance(wall)
+        val strength = if (t.look.veilOnDark < 0) veilStrength(0x40, 0x8C, lum) else veilStrength(t.look.veilOnDark, t.look.veilOnLight, lum)
+        Contrast.over(Contrast.withAlpha(t.colors.homeVeil, strength), wall)
+    }
+
     /** The shadow (or halo) under text on a panel (016 B): setShadowLayer takes a radius, whose standard deviation is 0.57735 x radius + 0.5. */
     fun shade(p: android.graphics.Paint, c: Context, s: TextShade) =
         p.setShadowLayer(((ThemeKit.dp(c, s.blur) - 0.5f) / 0.57735f).coerceAtLeast(0.01f), 0f, ThemeKit.dp(c, s.down), s.color)
