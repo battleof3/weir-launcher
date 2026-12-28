@@ -232,6 +232,11 @@ class ScrubberView(context: Context) : View(context) {
 
     private var th: Theme = ThemeManager.current
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+    /**
+     * While the strip is in use, each letter's shadow comes from a picture made once, with the letter in it. The platform would otherwise blur a shadow
+     * anew for every size and angle a letter passes through, which cost a third of a frame with the larger letters (020 T25).
+     */
+    private val pictures = LetterPictures(paint) { context.dp(13f).toInt() }
     private val bubblePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     /**
      * The size of item [i] at [scale]. While letters grow and shrink it goes in whole pixels: the platform cuts and keeps every
@@ -275,6 +280,7 @@ class ScrubberView(context: Context) : View(context) {
         dense = if (larger) strip?.follows != false else t.look.veilOnDark >= 0 && t.look.cover == null && bare
         platePainter = dev.cleanroom.launcher.theme.HomeKit.stripPanel(context, t)
         plateFollows = strip?.follows ?: true
+        pictures.clear()
         plateHalf = if (strip is dev.cleanroom.launcher.theme.GrooveLook) context.dp(strip.widthDp / 2f * if (larger) 28f / 22f else 1f) else if (larger) dp(16f) else dp(SMALL) * 1.25f
         if (strip != null && plateFollows) t.look.materials.text?.let { dev.cleanroom.launcher.theme.HomeKit.shade(paint, context, it) }
         bubblePaint.color = t.markAccent; bubblePaint.setShadowLayer(context.dp(6f), 0f, context.dp(2f), t.colors.bubbleShadow)
@@ -595,7 +601,11 @@ class ScrubberView(context: Context) : View(context) {
         }
         if (items.size > 2) dev.cleanroom.launcher.Perf.once("stripDrawn")
         if (ta > 0f) dev.cleanroom.launcher.Perf.once("bulgeDrawn")
-        for (i in 0 until n) {
+        val passes = if (!dense && !overLight) 1 else if (larger) 3 else 2
+        val inUse = ta > 0f && !picture
+        // In use the shadows come first and the enlarged letters after them, so that no letter lies under its neighbor's shadow.
+        for (sharp in 0..(if (inUse) 1 else 0)) for (i in 0 until n) {
+            val restLetter = letterSize(i, 1f, left)
             val rest = top + (i + 0.5f) * s
             val restSlots = (rest - fingerY) / s
             // Answer 015: the letters near the finger make room; offset and lean are those of the height a letter is drawn at.
@@ -608,6 +618,7 @@ class ScrubberView(context: Context) : View(context) {
             val isSel = touching && ta > 0f && i == selected
             val isHigh = !touching && i == highlightIndex
             paint.textSize = letterSize(i, scale, left)
+            if (sharp == 1 && paint.textSize == restLetter) continue
             paint.typeface = if (isSel || isHigh) bold else regular
             val base = when {
                 isSel -> th.colors.stripTextActive
@@ -621,10 +632,11 @@ class ScrubberView(context: Context) : View(context) {
             // The letter at the peak stays upright.
             val lean = if (leaning && ta > 0f && i != selected) StripGeometry.drawnLean(slots, p, p0, cap, shape, left, tilt.toFloat(), ta) else 0f
             if (lean != 0f) { c.save(); c.rotate(lean, x, cy) }
-            c.drawText(glyph(items[i]), x, cy + paint.textSize * 0.35f, paint)
-            if (dense || overLight) repeat(if (larger) 2 else 1) { c.drawText(glyph(items[i]), x, cy + paint.textSize * 0.35f, paint) }
+            if (sharp == 1) pictures.sharp(c, glyph(items[i]), x, cy)
+            else if (inUse) pictures.draw(c, glyph(items[i]), x, cy, passes, restLetter, isSel)
+            else repeat(passes) { c.drawText(glyph(items[i]), x, cy + paint.textSize * 0.35f, paint) }
             if (lean != 0f) c.restore()
-            if (isHigh && dotted && items[i] !== StripItem.Favorites) { // the star stands out by its shape
+            if (sharp == 0 && isHigh && dotted && items[i] !== StripItem.Favorites) { // the star stands out by its shape
                 val half = paint.measureText(glyph(items[i])) / 2f
                 c.drawCircle(x + towardCenter * (half + dp(6f)), cy, dp(2f), paint) // 4 dp wide, 4 dp from the letter
             }
@@ -732,5 +744,48 @@ class ScrubberView(context: Context) : View(context) {
         const val BAND_SHARE = 0.75f
         /** A still touch on the second edge starts scrubbing after this long (see [forward]). */
         const val SECOND_EDGE_HOLD_MS = 120L
+    }
+}
+
+/** One picture for each letter in the size at rest; another size, color or shadow starts anew. */
+private class LetterPictures(private val paint: Paint, private val room: () -> Int) {
+    private class Look(val size: Float, val color: Int, val face: android.graphics.Typeface?, val passes: Int, val picture: android.graphics.Bitmap)
+    private val kept = HashMap<String, Look>()
+    /** The selected letter has a color of its own: only the latest one is kept. */
+    private val chosen = HashMap<String, Look>(2)
+    private val plain = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val letter = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+    private val place = android.graphics.RectF()
+
+    fun clear() { kept.clear(); chosen.clear() }
+
+    /** Draws [s] centered on [x], [cy] in [paint]'s size, as its picture; one that is larger than at [rest] needs [sharp] after it. */
+    fun draw(c: Canvas, s: String, x: Float, cy: Float, passes: Int, rest: Float, selected: Boolean) {
+        val solid = paint.color or (0xFF shl 24) // theme-ok: a mask that makes the color opaque
+        val from = if (selected) chosen else kept
+        val now = from[s]?.takeIf { it.size == rest && it.color == solid && it.face === paint.typeface && it.passes == passes }
+            ?: make(s, solid, passes, rest).also { if (selected) chosen.clear(); from[s] = it }
+        val grown = paint.textSize / rest
+        val w = now.picture.width / 2f * grown; val h = now.picture.height / 2f * grown
+        place.set(x - w, cy - h, x + w, cy + h)
+        plain.alpha = paint.alpha
+        c.drawBitmap(now.picture, null, place, plain)
+    }
+
+    /** The enlarged letter itself, over its picture. */
+    fun sharp(c: Canvas, s: String, x: Float, cy: Float) {
+        letter.textSize = paint.textSize; letter.typeface = paint.typeface; letter.color = paint.color
+        c.drawText(s, x, cy + paint.textSize * 0.35f, letter)
+    }
+
+    private fun make(s: String, solid: Int, passes: Int, rest: Float): Look {
+        val size = paint.textSize; val a = paint.alpha
+        paint.textSize = rest; paint.alpha = 255
+        val w = kotlin.math.ceil(paint.measureText(s) / 2f).toInt() + room(); val h = kotlin.math.ceil(rest * 0.6f).toInt() + room()
+        val b = android.graphics.Bitmap.createBitmap(2 * w, 2 * h, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        repeat(passes) { c.drawText(s, w.toFloat(), h + rest * 0.35f, paint) }
+        paint.textSize = size; paint.alpha = a
+        return Look(rest, solid, paint.typeface, passes, b)
     }
 }

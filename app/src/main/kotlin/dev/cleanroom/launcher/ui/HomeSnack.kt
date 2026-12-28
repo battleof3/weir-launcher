@@ -37,7 +37,7 @@ class HomeSnack(context: Context) : TextView(context) {
 
     /**
      * [bottom]: space to keep free below the message. [band] > 0: the message is centered in a band of that height above
-     * [bottom] ([top] > 0: it hangs that far below the screen's top instead) (on Home: the dot button's band below the last favorite row, QA r15 part 1, so it never covers a row), with
+     * [bottom], or with [top] > 0 that far below the screen's top (on Home: the dot button's band below the last favorite row, QA r15 part 1, so it never covers a row), with
      * [sideExtra] kept free on the button's side ([buttonLeft]). A message taller than the band grows upward from it.
      */
     fun setInsets(bottom: Int, left: Int, right: Int, band: Int = 0, sideExtra: Int = 0, buttonLeft: Boolean = false, top: Int = 0) {

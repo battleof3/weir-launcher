@@ -752,6 +752,8 @@ Numbers are dp at the default size step (1.15) unless marked as fixed.
 - **The indicator** leaves for a place above the finger, or below it near the top, in 120 ms.
 - **The favorites marker** gets no dot in themes where the current letter does: its shape and color stand out.
 - **Letter sizes** are drawn in steps of 2 px while they grow, so the platform's store of letter pictures stays small.
+- **Letters in use are drawn from pictures** (T25): each letter with its shadow is drawn once at its size at rest, and that picture is moved, turned and enlarged; an enlarged letter is drawn sharp over it, after
+  all shadows. The platform blurred every shadow anew for each size and angle, which cost 10 points more missed frames than 0.7.0. An enlarged letter's shadow is now as much wider as the letter is.
 - **Panels:** 32 wide around the line, the leather's groove 28.
 
 ### Letter tilt
@@ -780,7 +782,7 @@ The setting is `results_from_bottom` (Search, Results, "Result order"); the defa
   below them, the largest font and the default size step, two results are whole. It goes by the window, not by the keyboard, so nothing shifts during its movement.
 - **The web and store rows' titles** take a short form ("App store: “al”", "Web: “al”") where the sentence leaves no room for the query, and then the query alone.
 - **Rows of the same query again** stay, the messages too, until the new ones are there; before, the messages section went and came back.
-- **Short messages** stand at the top of the list's room in this order, 8 dp below the status bar.
+- **Short messages** stand at the top of the list's room in this order, 12 dp below the status bar.
 - **Arrows and Tab** go by the rows' order from the field; presses that are faster than the layout add up. Left and right reach a contact's buttons. **A screen reader** gets the order through "traverse after" on each row and forward/backward scroll actions that are swapped, so that forward leads away from the field.
 - **Tilts and patterns** of a theme go by a row's place in the list, which is now its place counted from the field in both orders.
 

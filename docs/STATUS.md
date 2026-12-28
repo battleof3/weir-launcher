@@ -1,11 +1,11 @@
 # Status
 
-Round 34, a short fix round before 0.7.0 goes out (versionCode 9): the failures of QA round 30 part 3 and round 31. Weir (package
+Round 35: the observations of QA rounds 30 and 32, then tasks 022, 020 and 021. Version 0.8.0 (versionCode 10). Weir (package
 `dev.cleanroom.launcher`) is a home-screen launcher built with Android Views, minSdk 26, targetSdk 36. Full check:
-`gradle assembleDebug assembleRelease testDebugUnitTest lintDebug` (617 unit tests, 0 failed; lint without errors) and
+`gradle assembleDebug assembleRelease testDebugUnitTest lintDebug` (@@TESTS unit tests, 0 failed; lint without errors) and
 `tools/spelling.py` (nothing found). The APKs in `app/build/outputs` are built from the round's last commit; the release one is unsigned,
 because no release key is kept here. Building, signing and the scripts named below are in `docs/BUILDING.md`. The previous reports are in
-`docs/history` (`STATUS-r33.md` for task 019 in full, QA round 30 on 0.6.2 item by item and the session with music; `STATUS-r32.md` for the memory sessions and the first frame).
+`docs/history` (`STATUS-r34.md` for the media controls' contrast and cover sizes).
 
 ## What the build does
 Everything edition 2 describes, with:
@@ -15,8 +15,11 @@ Everything edition 2 describes, with:
 - **Movement (017):** lists pulled past an end follow the finger and spring back (on by default). Parallax while scrolling, per theme, and
   parallax with tilt, Subtle or Full (both off by default).
 - **Strip companions (018):** Off, the theme's own, or one of ten small characters. Off by default.
-- **Media controls (006, 019):** the cover whole in its own shape, title and artist beside it, previous, play or pause and next below them, straight on the wallpaper
+- **Media controls (006, 019):** the cover whole in its own shape, title and artist beside it, previous, play or pause and next below them (jumps back and forward where a player offers only those, dimmed where it offers neither for the moment), straight on the wallpaper
   without a background. Shown above the favorites while something plays and ten minutes after a pause.
+- **Home (020):** favorites low on the screen (default), in one block with the clock, or below a top area of a set height. Rows of 60 dp with 40 dp icons.
+- **Letter strip (020):** Larger (default) with a wide bulge, or Compact as before. The letters lean 0 to 24 degrees, 12 by default.
+- **Search results (021):** from the top (default) or from the bottom, upward from the field.
 - **Clock (008 B):** layouts Standard, Big, One line, Analog, Glance; next alarm, battery, steps, screen time.
 - **Icons (010, 013, 015, 016):** any installed pack, plates, sticky notes, category icons, an icon of its own for any app. The Icons screen
   gets and updates Arcticons. `-PnoInstaller`, `-PnoSteps`, `-PnoScreenTime`, `-PnoSms` leave parts out.
@@ -24,77 +27,64 @@ Everything edition 2 describes, with:
 - **Start:** Home's first frame is Home, with its favorites, icons, plates, strip, dot button and top area in place. 0.5.0 showed the
   wallpaper first.
 
-## Task 019: the media controls
-Pictures for the owner, of this build, are in `docs/screenshots/033`: `owner-*.png`.
+## This round, item by item
+Pictures for the owner, of this build, are in `docs/screenshots/035`. The frame sheet of the letters' tilt (020 C7) is only in the owner's folder `~/owner-sheets`, not in git.
+
+**Observations of QA r30 parts 2 and 4 and r32:** a title never breaks inside a word; right-to-left controls end 12 dp before the edge; Tab goes to the controls first once the keyboard is used;
+the agenda's timer is taken back when Home goes out of sight. What is kept, and why, is in DECISIONS, "QA round 30 parts 2 and 4, round 32".
+
+**Task 022**
 
 | Criterion | Result |
 |---|---|
-| T1, nothing else drawn | **met** (round 33, and the panel's shadow in this one): controls on against off, 12 themes in their 22 variants over the white, black and busy wallpaper: in 66 of 66 every difference lies within 17 dp of the cover, a letter or a symbol (their shadow) |
-| T2, contrast | **met** in 72 of 72, see the table below |
-| T3, the covers' shapes | **met**: square 72 x 72, 16:9 96 x 54, 9:16 40 x 72, 3:1 cropped to 96 x 48, 1:3 cropped to 36 x 72 dp; the text 12 dp after each, at the start without a cover; the buttons stay: `019-cover-shapes` |
-| T4, sizes and taps | **met** at the smallest, default and largest step with the dot button right and left: targets 56 and 48 dp; symbols 28.4 and 22, 36 and 28, 47.2 and 36.4 dp; 72 of 72 taps near the targets' edges reached the player, taps in the gaps opened the app. A square cover is 56 / 72 / 94 dp (dot button left: 56 / 72 / 70); before: 45 / 57.5 / 60 |
-| T4a, 360 dp wide | **met**, recorded in DECISIONS: gaps 0, a square cover 48 dp (46 before), 24 of 24 taps right |
-| T5, height | **met**: 111 dp at the default step and 8 to the first favorite (limit 124); 99 and 128 at the smallest and largest |
-| T6, nine favorites | **met**: the list's bottom edge stays when the controls come and go; with them the ninth row is scrolled to, all nine reachable; after them the list is the same pixel for pixel; pulled past the end, nothing shows behind the controls |
-| T7, long title, no artist, no previous and next | **met**, also with the system font at 1.3 and 2.0: `019-sizes-long-title` |
-| T8, 006 T6 to T13 | **met**: every button reaches the player, a tap elsewhere opens it, the session started last is shown, nothing as a preview, gone after stop, when notification access is withdrawn and with the setting off; back when it is given again |
-| T9 | **met**: right-to-left mirrors the places and keeps the buttons' order, 3-button bar, keyboard focus on the area and each button, animations off; the names were read from the node tree, not listened to: `019-right-to-left-3-buttons`, `019-focused-and-pressed` |
-| T10 | **met**: against 0.6.2 in round 33: cold start the same, memory with music +0.7 MB (limit 2), APK +4 KB; this round: see "Measurements" |
-| T11 | 0.7.0, versionCode 9 |
+| T1, T2, T4 to T8 | **met** |
+| T3, sizes | **met**: play/pause 30 dp, the symbols beside it 22.8 to 23.2; places as in 0.7.0 to the pixel at 320 and 432 dp, five steps |
+| T9 | **met**: right-to-left; animations off: held for 1 s, then dimmed at once |
+| T10, T11 | pictures looked at; the session with music below |
 
-T2, worst of all 24 variants, measured again in this round (needed: title and artist 4.5, in Paper 7; symbols 3):
+**Task 020**
 
-| Wallpaper | Title | Artist | Symbols | Artist, Paper |
-|---|---|---|---|---|
-| white | 7.34 (default dark) | 6.69 (pure black light) | 7.94 (default dark) | 7.37 |
-| black | 7.57 (skeuomorphic light) | 4.79 (daylight light) | 8.26 (skeuomorphic light) | 7.37 |
-| busy | 6.15 (hive dark) | 5.05 (hive light) | 5.82 (skeuomorphic dark) | 7.37 |
+| Criterion | Result |
+|---|---|
+| T1 to T3, rows | **met**: favorites 60 dp, list 48, nine favorites on 360 x 800 dp |
+| T4, T4a, taps | **met**, 24 of 24 |
+| T5, T6, T7, T12 | **met**, seen in pictures |
+| T8, places in the block | **met**: content from 20.0 to 20.2%, start edge 48.0 to 48.8 dp, gap 24.0 dp; 26.4 below Analog and Big with the weather (DECISIONS) |
+| T9, T10 | @@T9 |
+| T11, T18, contrast | **met** on white, black and busy, but one: in the block over the busy wallpaper, Clear glass has 3.04 where the low placement has 3.19 |
+| T13 to T17, T19, T20, T22, the strip | **met** in stills: both edges, right-to-left, the picker, the smallest and largest step; pitch and letter size in DECISIONS. The recording of T15 was looked at on the emulator, which draws in software |
+| T21 | @@T21 |
+| T23 | **met**: an update keeps a set height, the strip's side and the theme |
+| T24, T25 | see "Measurements" |
+| T27, T28, tilt | **met**: 24 degrees at the smallest and largest step and on 360 x 640 dp without overlaps; off with animations off |
+| T29 | **met** |
 
-With other numbers of favorites, so at other places of the busy wallpaper, the lowest seen were 5.11 (title, hive dark), 4.51 (artist, aero light) and 3.95 (symbols, skeuomorphic dark). Before two more changes of this round the title of Skeuomorphic dark was at 4.46 and the artist of Aero dark at 4.35 in such a place.
+**Task 021** (T8's distances come from recordings, frame by frame)
 
-## QA round 30 part 3 and round 31, item by item
-Pictures in `docs/screenshots/034`. Tests written first and seen to fail: `MediaPlanTest`, `WarmCopyTest`, `BadSettingsTest`. `LeatherShadowTest` came with its fix.
-
-| Item | Cause | Now |
-|---|---|---|
-| Cover 8 dp on a screen 320 dp wide, strip on both edges (r31 p1) | 172 dp are left there; the targets take 152 and the distance to the text 12 | **fixed**: the cover stands beside the texts only, above the buttons; table below. `cover-320dp-before-after`, `cover-320-340-360dp-sizes` |
-| Shadow of Skeuomorphic's panel in the controls' area, 019 T1 (r31 p2 F1) | the panel's blurred shadow reaches above it | **fixed**: over white the pixels stay even to the area's end (light 172 to 172, before 172 to 166). Aero and Hive had none. `skeuomorphic-panel` |
-| The same panel behind the buttons when a long list is pulled past its end (found here) | the panel moved with the pull, uncut | **fixed**: cut off where the controls end |
-| Title under a favorite's label, 019 T2 (r31 p2 F2) | the same shadow adds up to less around smaller letters | **fixed**: one more pass; values below. `label-and-title-same-place` |
-| A second letter strip at a cold start (r30 p3, finding 1) | the unseen copy that warms the large letters was opaque at its start and end, and didn't know the dot button's side | **fixed**: recorded cold starts with a second strip: dot button left 0 of 10, right 0 of 10; 0.7.0 as tested before: 3 of 3 and 3 of 3 (on the right it lay exactly over the first and only made it bolder). `strip-start-before-after` |
-| Companion rows with an unknown stored value (r30 p3, item 7) | the unknown value was passed on as if one were chosen | **fixed**: "Off", and both rows say "Choose a strip companion first." |
-| "noti-fications" broken in the hint at 540 dpi (r31 p1) | text and buttons in one row | **fixed**: buttons below the text there. `notification-hint-320dp` |
-| Tab reaches the favorites before the controls (r31 p2 O5) | the list starts farther out | **fixed**: controls, their buttons, rows, dot button |
-| The test helper crashes with a 2000 x 1 cover (O6) | the platform scales one side to 0 | **fixed**: no picture, with a log line; run once, no crash |
-| O1 to O4, the other observations | | kept, reasons in DECISIONS |
-| "Not responding" under a fixed heavy load (r31 p3) | not known | no fix asked for; what we know of our own start is in DECISIONS |
-
-**A square cover, dp**, dot button on the right, strip on both edges / on one (targets 48, 56, 48 in every case; the 320 dp cases and 340 dp at the default step 36 of 36 taps near the targets' edges right):
-
-| Screen | Smallest step | Default | Largest |
-|---|---|---|---|
-| 320 dp | 43 / 40 | 55 / 50 | 72 / 52 |
-| 340 dp | 43 / 54 | 55 / 51 | 72 / 52 |
-| 360 dp | 49 / 56 | 48 / 70 | 71 / 66 |
-| 432 dp | 56 / 56 | 72 / 72 | 94 / 94 |
-
-With the dot button on the left: 43, 70 and 71 at 320 dp smallest, 320 and 360 dp largest; 55 at 340 dp with the strip on one edge; 70 at 432 dp largest.
-Long title, no artist, no previous and next, five cover shapes and the system font at 2.0 looked at on 320 dp; so were right-to-left, and the 3-button bar with animations off.
-
-**Title and label over the same pixels** (the same word, "Messages", as a label with the controls off and as a title with them on; default dark; letters against the pixels 2 to 4 px around them, median / 10th percentile):
-
-| Wallpaper, height on the screen | Title, 5322e6c | Label, 5322e6c | Title now | Label now |
-|---|---|---|---|---|
-| busy, y 965 | 12.9 / 7.9 | 13.1 / 6.9 | 16.1 / 10.3 | 14.0 / 7.8 |
-| busy, y 1165 | 14.6 / 10.8 | 13.8 / 7.7 | 17.2 / 13.4 | 14.6 / 8.6 |
-| busy, y 1365 | 13.6 / 9.3 | 12.8 / 7.6 | 16.5 / 12.3 | 13.7 / 8.5 |
-| white, y 1165 | 16.9 / 14.2 | 16.3 / 12.5 | 18.3 / 15.2 | 16.3 / 12.5 |
-
-The label itself has not changed; over the busy wallpaper its values differ a little between runs, so compare within a build. No row had the keyboard's focus mark, which lightens what is behind a label.
+| Criterion | Result |
+|---|---|
+| T1 | **met**: default from the top; the setting is found by "thumb", applies to a search still open behind settings, at the list's start, in both directions |
+| T2, T3, T4 | **met**: 12 dp from the best match to the field; "show more": every row nearer the field on the same pixels |
+| T5, T6 | **met** in 32 of 32: keyboard 200, 300, 420 dp and none, gesture and 3-button, at 432 dp, on 360 x 640 dp, at the largest size step and at the largest font |
+| T5a | **met where the platform reports the bar**, in both orders; otherwise open, see below |
+| T6a, 320 x 569 dp | **met** with 300 dp of keys plus the navigation bar: two whole results at the smallest and default step with the largest font, one at the largest step; "Weather and Calendar" and "Alice Martin" in full |
+| T7 | **met**: 300 to 420 to 200 dp, at the start and in the middle, 0 px of change; floating: above the navigation bar |
+| T8 | **met**: rows to field within 2 px, field 21 to 24 px above the keyboard in every frame, so no frame behind; older path and animations off end at the same places, no row behind the field |
+| T9, T9a, T10 | **met**; T10's permission row found a jump of 224 px (the messages section went and came back), fixed |
+| T11, T12, T13, T14, T15 | **met**; T15 with 43 rows up and 50 presses down |
+| T16 | **met** with the probe: 48 steps forward and back through "al" |
+| T17, T18 | **met**; work profile only by the shared ranking, not with a profile |
+| T19 | the other searches don't use this list; settings search looked at |
+| T20 | see "Measurements" |
 
 ## Open or unverified items
 | Item | Source | State |
 |---|---|---|
+| A keyboard's separate suggestions bar that the platform doesn't report | 021 T5a | **open**, asked in QUESTIONS.md: with the platform's default layout Android 14 tells the app nothing of the bar, so the field is behind it in both orders. Where it is reported, the field stands above it |
+| Following the keyboard on Android 10 and earlier | 021 C2 | our own path was run through a debug switch; what those versions really report is not verified |
+| A real keyboard with a number row, a split or a floating mode | 021 C1 | only the test keyboard and the image's own one were used |
+| A screen reader on the results from the bottom | 021 T16 | the order was read and walked with the probe, not listened to |
+| Frame times of the wide bulge on a phone | 020 T25 | emulator only, see Measurements |
 | "Not responding" right after a start with everything on, on an overloaded computer | seen in this round | **open**. While a second emulator ran a session and the computer was swapping, 0.7.0 had 5 in 20 starts and 0.6.2, in turn with it, 0 in 20 (one more run of ten had 5, and one came while taking pictures). The traces show the launcher waiting for the emulator's graphics on the computer. Not repeated since: 0 in 30 for each version on the quiet machine, 0 in 18 and 17 with 9 of 12 processors kept busy. The longest drawing after a start is the same in both, 1.5 s (8 starts each; Glass drawn in software). So no cause in the new version was found, but it isn't ruled out |
 | The five earlier "favorites missing after a start" | QA r30 p1 | not reproduced by QA in 30 of 30 starts; its own two-step database writes may explain them |
 | An emulator went away twice while pictures were taken | seen in this round | **open**: both times with the build from before this round, one favorite and a low set height; no message in its log. The same step repeated once with each build: it stayed. Not known whether the drawing had to do with it |
@@ -142,14 +132,5 @@ The label itself has not changed; over the busy wallpaper its values differ a li
 | Real icon packs other than the test packs | 013 T3 | none can be installed here; a 16,000-icon test pack was used |
 
 
-## Measurements (28 December, release builds, against 5322e6c, interleaved, one emulator, no build running)
-| | 5322e6c | this build |
-|---|---|---|
-| Cold start, Default, ms, median (range), first set, 24 starts each | 265 (254-287) | 272.5 (251-286) |
-| The same, second set, 32 starts each | 273 (257-309) | 271 (259-302) |
-| Memory, PSS 15 s after Home, Default, MB, median of 6 | 79.4 | 79.5 |
-| Memory, previews and media, MB, median of 6 | 85.5 | 85.2 |
-
-The second cold start set was made because the first showed 7.5 ms; together they show no difference. A set in between is left out: notification access was still on from the memory run, and with it the system had restarted the process before Home was asked for.
-**Size:** release APK 2,027,063 bytes unsigned (5322e6c: 2,025,503; +1,560 for the second layout of the controls).
-**Tests:** 617 unit tests, 0 failed; lint without errors. The figures against 0.6.2 are in `history/STATUS-r33.md`.
+## Measurements (28 December, release builds, against 5c308c0 (0.7.0), interleaved, one emulator, no build running)
+@@MEAS
