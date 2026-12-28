@@ -732,6 +732,10 @@ class HomeActivity : ComponentActivity(), SearchHost {
                 if (controls.isEmpty() || at < 0 || mine.indexOf(controls[0]) < at) return
                 mine.removeAll(controls.toSet()); mine.addAll(at, controls)
             }
+            /** The first press of a key only leaves touch mode and gives the focus to the first child that takes it: the controls, not a row (QA r32 O3). */
+            override fun onRequestFocusInDescendants(direction: Int, previouslyFocusedRect: Rect?): Boolean =
+                (direction == View.FOCUS_DOWN || direction == View.FOCUS_FORWARD) && mediaSlot.visibility == View.VISIBLE && mediaSlot.requestFocus(direction, previouslyFocusedRect) ||
+                    super.onRequestFocusInDescendants(direction, previouslyFocusedRect)
         }.apply {
             addView(homeScrim, FrameLayout.LayoutParams(-1, -1))
             addView(favs, FrameLayout.LayoutParams(-1, -1))
@@ -1537,7 +1541,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
             val mr = sideR
             if (::media.isInitialized) {
                 val rtl = window.decorView.layoutDirection == View.LAYOUT_DIRECTION_RTL
-                media.setRoom(root.width - sideL - sideR, favIconLine(), clear(!rtl), clear(rtl), rtl)
+                // QA r32 O2: where no strip or button keeps the end free, the last button stays as far from the screen's edge as a row's end.
+                media.setRoom(root.width - sideL - sideR, favIconLine(), clear(!rtl), max(clear(rtl), dpi(ROW_END_DP) - (if (rtl) sideL - bars.left else sideR - bars.right)), rtl)
             }
             val slotH = (if (mediaReserve > 0 || mediaSlot.visibility != View.GONE) mediaSlotH else 0).coerceAtLeast(1)
             if (mlp.leftMargin != ml || mlp.rightMargin != mr || mlp.height != slotH) {
@@ -2098,7 +2103,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         topArea.start()
         media.onStart(settingsLoaded && settings.mediaOnHome)
         app.weather.onHomeStarted()
-        app.agenda.recheckPermission() // given in the system's settings meanwhile
+        app.agenda.onHomeStarted()
         // Not on the start-up path: the listeners are registered once the first frames are out (cold start must not get slower).
         root.removeCallbacks(registerTime); root.postDelayed(registerTime, 350)
         refreshTimes()
@@ -2172,6 +2177,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         media.onStop()
         favHintPending = false // the hint belongs to the moment of adding; not shown after the user left
         app.weather.onHomeStopped()
+        app.agenda.onHomeStopped()
         agendaSheet.close(animate = false)
         settle()
         sheet?.dismiss()
@@ -2581,6 +2587,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private companion object {
         private var turns = 0
         private var homeWasBuilt = false // in this process
+        /** The space every row leaves free at its end. */
+        const val ROW_END_DP = 12f
         /** Task 012 H: extra room between a clock above the favorites and the first favorite. */
         const val BELOW_CLOCK_DP = 8f
         /** A HOME intent this soon after the settings screen finished itself is its return, not a Home press. */

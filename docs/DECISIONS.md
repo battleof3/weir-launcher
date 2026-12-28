@@ -674,6 +674,18 @@ Changed:
 - **No idle acts** while the strip, and with it the companion, is hidden on Home.
 - **The Pencil's scribble** is a smooth curve through the tip's places, in pieces of about 4 dp whose waver and weight depend on the distance drawn, not on the frame rate (T11). It is drawn in 15 groups with flat ends; one call for each piece cost 8 ms a frame.
 
+## QA round 30 parts 2 and 4, round 32 (round 35)
+- **A title never breaks inside a word** (r32 O1): where the first line would cut a word, the title is one line with an ellipsis. `WordBreaks` asks the platform's rules, so a script without spaces still wraps.
+- **Right-to-left, one strip edge** (r32 O2): the controls end 12 dp before the screen's edge, as a row's label does, where neither strip nor button keeps the end free.
+- **Tab, first press** (r32 O3): out of touch mode the focus goes to the controls. **Kept:** started without touch mode, Android puts the focus on the first row with Home's first frame, before the controls are there,
+  and Tab goes on from that row. Taking the focus away from it a moment later would surprise more than the order does.
+- **The agenda's timer** (r30 p2 O2) is taken back when Home goes out of sight, also with the screen off, and set again on the return; what passed meanwhile is read then.
+- **Kept:**
+  - The Cat isn't drawn at rest where 24 dp don't fit between the agenda and the strip (r30 p2): 018 B3 says so.
+  - Agenda, controls and previews arrive after Home's first frame following a kill (r30 p2): Home doesn't wait for other apps' data (011 A1); its favorites and their places are in the first frame.
+  - The empty Home of F1 (0.6.2, seen once): 0 of 36 on 0.7.0, no cause known, so nothing to change.
+  - A long artist ends with an ellipsis (r32 part B): the texts give way before the targets do.
+
 ## QA round 30 (round 33), kept
 - **A long name beside a preview's time** is shortened on narrow screens ("Messa..." at 540 dpi): name and time share the line, both stay, and the icon and a screen reader give the whole name. The same rule as in 0.6.2.
 - **The weather card without a temperature:** it stands on Home beside the card. **A small clock at a set height of 70 dp:** the height is the user's choice and the clock follows it.

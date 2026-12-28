@@ -97,6 +97,16 @@ class AgendaRepository(private val context: Context, private val scope: Coroutin
     /** Granted from the system's settings while running (no callback arrives): noticed when the sheet is about to open. */
     fun recheckPermission() { if (_state.value.status == AgendaState.Status.NO_PERMISSION && granted()) permissionChanged() }
 
+    /** 011 T6a: while Home is out of sight, and with the screen off, no timer of the agenda is set; what passed meanwhile is read on the return. */
+    private var homeShown = false
+    private var nextAt = 0L
+    fun onHomeStarted() {
+        homeShown = true
+        recheckPermission() // given in the system's settings meanwhile
+        if (live && nextAt > 0) { if (System.currentTimeMillis() >= nextAt) reload(0) else setAlarm() }
+    }
+    fun onHomeStopped() { homeShown = false; dropAlarm() }
+
     /** The sheet is about to open with the state not ready: read now (also when the agenda was not otherwise in use). */
     fun ensureReady() {
         if (_state.value.status != AgendaState.Status.LOADING) return
@@ -142,7 +152,7 @@ class AgendaRepository(private val context: Context, private val scope: Coroutin
         live = false
         context.contentResolver.unregisterContentObserver(observer)
         try { context.unregisterReceiver(receiver) } catch (e: Exception) { }
-        if (alarmSet) { alarms.cancel(alarmListener); alarmSet = false }
+        dropAlarm(); nextAt = 0L
         _state.value = AgendaState.INITIAL
     }
 
@@ -171,11 +181,17 @@ class AgendaRepository(private val context: Context, private val scope: Coroutin
     private fun scheduleNext(st: AgendaState, now: Long) {
         var t = AgendaFormat.dayStart(now, 1)
         for (e in st.events) { val end = AgendaFormat.endLocal(e); if (end > now && end < t) t = end }
-        if (alarmSet) alarms.cancel(alarmListener)
-        alarmSet = true
-        // Non-waking and inexact: the data is only needed when the screen is on, and a late timer is caught by the next read.
-        alarms.set(AlarmManager.RTC, t + 1000, "weir.agenda", alarmListener, main)
+        nextAt = t + 1000
+        if (homeShown) setAlarm()
     }
+
+    private fun setAlarm() {
+        dropAlarm()
+        alarmSet = true
+        // Non-waking and inexact: a late timer is caught by the next read.
+        alarms.set(AlarmManager.RTC, nextAt, "weir.agenda", alarmListener, main)
+    }
+    private fun dropAlarm() { if (alarmSet) { alarms.cancel(alarmListener); alarmSet = false } }
 
     // ------------------------------------------------------------------ provider
 

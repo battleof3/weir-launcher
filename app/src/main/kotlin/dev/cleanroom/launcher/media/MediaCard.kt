@@ -18,6 +18,7 @@ import android.widget.ImageView
 import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.theme.Theme
 import dev.cleanroom.launcher.theme.ThemeKit
+import dev.cleanroom.launcher.text.WordBreaks
 import dev.cleanroom.launcher.theme.ThemeManager
 import dev.cleanroom.launcher.ui.HomeTextView
 import dev.cleanroom.launcher.ui.Motion
@@ -64,7 +65,7 @@ class MediaCard(context: Context) : ViewGroup(context) {
         setTextSize(TypedValue.COMPLEX_UNIT_PX, context.ssp(sp))
         maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textAlignment = TEXT_ALIGNMENT_VIEW_START; includeFontPadding = false
     }
-    private val title = text(TITLE_SP)
+    private val title = text(TITLE_SP).apply { breakStrategy = android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE; hyphenationFrequency = android.text.Layout.HYPHENATION_FREQUENCY_NONE }
     private val artist = text(ARTIST_SP)
     private val k = UiScale.factor / UiScale.forStep(UiScale.DEFAULT_STEP)
     private val prev = button(Symbol.PREV, MediaPlan.SIDE, R.string.media_prev, Control.PREV)
@@ -151,7 +152,9 @@ class MediaCard(context: Context) : ViewGroup(context) {
         // A4: a second line for a long title where the height allows it. Letters of another script may need higher lines, so it is measured.
         val left = p.textH - if (artist.visibility == VISIBLE) artist.measuredHeight else 0
         title.maxLines = 2; title.measure(room, any)
-        if (title.measuredHeight > left && title.lineCount > 1) { title.maxLines = 1; title.measure(room, any) }
+        // QA r32 O1: a word too long for the first line isn't broken: it ends with an ellipsis there, and the title with it.
+        val cut = title.layout?.let { it.lineCount > 1 && WordBreaks.insideWord(title.text, it.getLineEnd(0)) } == true
+        if (title.lineCount > 1 && (cut || title.measuredHeight > left)) { title.maxLines = 1; title.measure(room, any) }
         play.measure(exactly(p.playTarget), exactly(p.playTarget))
         for (b in listOf(prev, next)) b.measure(exactly(p.sideTarget), exactly(p.sideTarget))
     }
