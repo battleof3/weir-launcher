@@ -33,6 +33,8 @@ class FavoritesBoard(private val look: LeatherLook, private val density: Float, 
     val panel = RectF()
     var scrolling = false
         private set
+    /** [BoardLimits.clear] as of the last [measure]. */
+    val clear get() = room.clear
     private var seen = 0L
     private val pad = look.paddingDp * density
 

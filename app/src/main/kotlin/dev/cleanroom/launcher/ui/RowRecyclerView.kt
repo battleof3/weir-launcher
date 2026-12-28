@@ -82,6 +82,16 @@ class RowRecyclerView(context: Context) : SpringyRecyclerView(context) {
     override fun onDetachedFromWindow() { viewTreeObserver.removeOnPreDrawListener(follow); super.onDetachedFromWindow() }
 
     override fun dispatchDraw(c: Canvas) {
+        // 019 A1: pulled up past its end, the panel is cut off where the media controls above it end.
+        val clear = board?.clear ?: 0f
+        if (clear <= 0f || stretch.s >= 0f) { drawRows(c); return }
+        val save = c.save()
+        c.clipRect(0f, clear, width.toFloat(), height.toFloat())
+        drawRows(c)
+        c.restoreToCount(save)
+    }
+
+    private fun drawRows(c: Canvas) {
         val b = board
         // Task 017 B: the panel and the line its rows are cut at go with the stretched content.
         val pulled = stretch.s

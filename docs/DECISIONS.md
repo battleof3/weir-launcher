@@ -685,18 +685,45 @@ Numbers are dp at the default size step (1.15) and scale with the step, except t
 - **No background:** no card, blur, border or panel, in no theme. At rest nothing is drawn around a button either. Pressed or focused, the theme's mark lies over the whole area, 6 wider on both sides of
   the picture and the buttons; its ring is a light and a dark line, so one of them has 3:1 anywhere.
 - **Colors:** title and symbols in the theme's text color over the wallpaper, the artist in its preview color. In themes with row panels the artist takes the color preview lines have without panels.
-- **Shadow (T2):** title and symbols as a favorite's label: a halo of 10 and the label's shadow twice. The artist's letters are fainter, so in dark variants over the wallpaper seven passes
+- **Shadow (T2):** symbols as a favorite's label: a halo of 10 and the label's shadow twice. The title has that shadow three times: its letters are smaller than a label's, so the same shadow
+  adds up to less around them, and over the same pixels it could read a little lower (12.9 against 13.1, QA r31 p2 F2). Dark variants of themes with panels, whose veil is the lightest, have it four times, and nine rims for the artist instead of seven; light variants lay the artist's soft halo three times. The artist's letters are fainter, so in dark variants over the wallpaper seven passes
   of 2.5 in the label's shadow color lie close to them, on a soft halo; without them it stayed under 4.5:1 over the busy wallpaper in nine themes. A wide dense shadow (10 passes of 5) reached it too, but read as a dark label. In Paper the page's plain color lies 2 around the artist's letters, because the ink dots took it under 7:1.
 - **Texts over the wallpaper draw themselves** (`HomeTextView`): a text view cuts its shadow at its own edges.
 - **Measures (A2, A3, A4):** picture box 96 x 72; 12 to the text; symbols 36 and 28 (the longer side of the shape); targets 56 and 48; gaps up to 16; height 116 and 8 to the first favorite, 124 in all. The part
   of the height the targets take doesn't scale. Title 14 sp, artist 13 sp. A second title line shows where it fits the height as measured, so letters of a script with higher lines may leave one.
 - **Short width (A2):** the gaps shrink, then the box, then the controls start before the icons. "Not narrower than before this task" is a square picture 4 larger than the one of 0.6.2 at that step.
   On a screen 360 wide at the default step a square cover is 48 (46 before), not 50: the second edge's strip touch area begins 2 before the icons, and the controls don't reach into it.
+- **When the width runs out (QA r31 p1):** if the picture would be smaller than the one of 0.6.2 even after A2's three steps, the picture gives up its place beside the buttons, not its size: it stands beside the
+  title and artist only, as high as their room (55 at the default step), and the buttons have the whole width below, with gaps again where there is room. A3's order, targets and height stay. What gives way is the texts' width: they
+  keep at least 3.5 title lines' height (about six letters), and with a very large system font the picture goes back to 0.6.2's size for them. A wide picture is up to 4:3 of that height. This happens at 320 dp
+  with the strip on both edges or the button on the left, at 340 in the same cases, and at 360 at the largest step. A square cover is then 43 / 55 / 72 at the smallest, default and largest step on 320 dp (8 at the default step before). At 360 dp and the default step nothing changed (48).
+- **Right-to-left with the strip on the right** has narrower controls than left-to-right (O3 of QA r31 p2): the icons start 50 inside the rows there, and the other edge's touch area takes 48 at the far side. Step 3 would give the room back, but only a picture under 0.6.2's size plus 4 may ask for it. Kept.
+- **Skeuomorphic's panel and the controls (T1):** next to the controls the panel's shadow starts lower, so that it fades out below their area instead of being cut along a line. Pulled past its end, the panel is cut off at that line. With the controls on, the panel's
+  padding above is smaller (2 instead of 8), so its border lies lower than without them: with the setting off it is where the area would be, and a comparison of the two pictures shows that.
 - **Artwork** is scaled by halves to the shown size on a thread of its own (`MediaArt`); only that size is kept. Until it is ready the text stands without it, for some milliseconds.
 - **Track changes** cross-fade from a picture of the old texts and artwork, kept for the fade only.
 - **A text that has no place yet draws nothing:** nothing cuts it off, so it would show in the screen's corner.
 - **The artist's shadow is blurred in every frame:** keeping it as a picture was tried and changed neither the first drawing nor the frames that could be measured, so the simpler way stays.
 - **APK size:** +4 KB for the controls' own shapes and layout, the accent choice and the texts' shadows. No library was added.
+
+## QA round 30 part 3 and round 31 (round 34)
+- **The strip's warm-up copy is never seen:** 0.7 s after a start a copy of the strip draws the large letters once, so that the first touch doesn't pay for them. It was opaque for its first 60 ms and its last 200, and it didn't know on which side the dot button is, so with the button on the left its letters stood elsewhere: the second strip of QA r30 p3. It is now made with 1/255 of opacity, keeps it until it is removed, and has the strip's places.
+- **An unknown strip companion means off** as soon as the settings are read (011 B4), so the rows below it say so too, and Home builds nothing for it. The next change of any setting writes "off".
+- **The notification hint** has its buttons below the text where it is narrower than 240 dp (times the font size): beside them, "notifications" broke in the middle at 320 dp.
+- **Tab** goes from the media controls to the rows and the dot button. The list behind both starts farther out, so the platform took it first.
+- **Observations of the three files that stay as they are:**
+  - Few letters of title and artist with the system font at 2.0 (O1), and "The Quiet Orcha..." at the largest step with the button on the left (O2): the targets don't shrink and the picture has its size from A2; a screen reader has the full texts.
+  - The picture sits a few dp higher or lower with the texts' height (O4): it stands at the middle of what is seen beside it. The buttons don't move.
+  - "This launcher" in the first-run question: the name is a working one (answer 005) and stays in one string.
+  - A download that goes on after the install permission was taken away ends in Android's own question: seen once, nothing is left behind, and the system's text is right.
+  - The agenda sheet says "No events" a few seconds after a developer-tool refusal was lifted: seen by QA with a developer tool only. Not looked into.
+- **What our own start could add to "not responding" on an overloaded machine (QA r31 p3; no investigation, no fix).** In all 36 traces the main thread waits in `HardwareRenderer.setStopped` for the render thread, which waits for the emulator's graphics. What we already know that gives the render thread work in the first seconds:
+  - the first normal frame builds all GPU programs of Home at once, up to 1.5 s in Glass drawn in software. The first frame drawn as a picture puts that off by a frame, it doesn't save it. A start right after an install, as measured there, always pays it;
+  - `RenderWarmUp` opens a second drawing surface at the process's start and closes it after the first frame, on the same render thread;
+  - 0.7 s after Home the list and the strip's large letters are drawn once, unseen: five frames in 0.3 s;
+  - soft ends, the companion, parallax and the tilt sensor's registration (a call into the system on the main thread, in one trace of QA r30 p3) follow within half a second;
+  - 0.7.0's titles and artists are drawn with several blurred shadows in every frame, but nothing was playing there.
+  Moving the unseen drawing later, or leaving it out while frames are late, would be the first thing to try.
 
 ## QA round 28 and 29 (round 32)
 - **Windows are held weakly by a list that is made for it (011 T8):** `WeakSet` keeps the open dialogs and the icon users. The crash was Kotlin's `toList()` on a weak set: with one element it looks at the size and then takes the first element, and the collector can remove it in between. `snapshot()` asks before every step.

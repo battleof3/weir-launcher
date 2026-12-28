@@ -13,7 +13,7 @@ GPL-3.0-or-later. See [LICENSE](../LICENSE). Third-party components and data sou
 
 ## Build
 
-Requirements: JDK 21, the Android SDK with platform `android-36` and build-tools `37.0.0`.
+Requirements: JDK 21 (point `JAVA_HOME` at it if it isn't your default), the Android SDK with platform `android-36` and build-tools `37.0.0`.
 
 1. Tell Gradle where the SDK is, either by creating `local.properties` (not committed):
 
@@ -342,7 +342,7 @@ adb logcat -s NotifierMedia
 `ART` is `red`, `blue`, `green` (plain covers), `none`, one of `square`, `16x9`, `9x16`, `3x1`, `1x3` (task 019 C:
 1000x1000, 960x540, 540x960, 900x300, 300x900; edges red on top, green right, blue bottom, yellow left, so scaling and
 cropping show; the platform may scale a large one down, keeping its proportions) or `file:<name>`, a picture from the
-helper's own `files` directory (none, with a log line, if it can't be read). To put a cover there:
+helper's own `files` directory (none, with a log line, if it can't be read or is more than 300 times longer than wide, which the platform's session fails on). To put a cover there:
 
 ```
 adb shell run-as dev.cleanroom.notifier mkdir -p files
