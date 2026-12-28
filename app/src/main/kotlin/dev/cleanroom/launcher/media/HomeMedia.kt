@@ -46,6 +46,9 @@ class HomeMedia(
         var wanted = 1
         var artFor = 0
         fun dropArt() { art = null; wanted++ }
+        /** Task 022 A5: the places beside play/pause; made anew each time the session takes over the controls. */
+        var back = SidePlace()
+        var forward = SidePlace()
     }
 
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -250,7 +253,6 @@ class HomeMedia(
         card = c
         slot.addView(c, FrameLayout.LayoutParams(1, 1, android.view.Gravity.TOP or android.view.Gravity.LEFT))
         plan(c)
-        c.onControl = { ctl -> control(ctl) }
         c.onOpen = { open() }
     }
 
@@ -270,12 +272,33 @@ class HomeMedia(
         }
     }
 
+    /** The session whose track and buttons the card shows; [shown] is ahead of it while a picture is on its way. */
+    private var bound: Entry? = null
+
+    private fun updatePlaces(e: Entry) {
+        val ps = try { e.controller.playbackState } catch (_: Exception) { null }
+        val acts = ps?.actions ?: 0L; val busy = SidePlace.busy(ps?.state ?: PlaybackState.STATE_NONE)
+        val now = SystemClock.elapsedRealtime()
+        val due = listOf(e.back.update(Offer.back(acts), busy, now), e.forward.update(Offer.forward(acts), busy, now)).filter { it != SidePlace.NEVER }.minOrNull()
+        handler.removeCallbacks(placesDue)
+        if (due != null) handler.postDelayed(placesDue, due - now)
+    }
+    private val placesDue = Runnable {
+        val e = shown ?: return@Runnable
+        updatePlaces(e)
+        if (bound === e) card?.controls(controlsOf(e), Motion.enabled(context) && shownVisible)
+    }
+
+    private fun controlsOf(e: Entry) = MediaControls(e.back.shown ?: Offer.NONE, e.forward.shown ?: Offer.NONE, isPlaying(e.lastState)) { send(e.controller, it) }
+
     private var fetching: Pair<Entry, Int>? = null
 
     private fun show(e: Entry) {
         val c = cardView()
         val p = c.plan ?: return // before Home's first layout; it calls again
-        if (shown !== e) { shown?.dropArt(); if (shown != null || !shownVisible) c.resetTrackMemory(); shown = e }
+        if (shown !== e) { shown?.dropArt(); if (shown != null || !shownVisible) c.resetTrackMemory(); shown = e; e.back = SidePlace(); e.forward = SidePlace() }
+        updatePlaces(e)
+        if (bound === e) c.controls(controlsOf(e), Motion.enabled(context) && shownVisible)
         // A new track shows with its picture, a moment later, not first without it.
         if (e.artFor != e.wanted) {
             if (fetching != e to e.wanted) { fetching = e to e.wanted; fetchArt(e, p) }
@@ -284,8 +307,6 @@ class HomeMedia(
         fetching = null
         val ctl = e.controller
         val md = try { ctl.metadata } catch (_: Exception) { null }
-        val ps = ctl.playbackState
-        val acts = ps?.actions ?: 0L
         val label = try { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(ctl.packageName, 0)).toString() } catch (_: Exception) { ctl.packageName }
         val title = md?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: md?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
         val artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: md?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)
@@ -295,11 +316,10 @@ class HomeMedia(
             artist = artist?.clipped(dev.cleanroom.launcher.text.Clip.TITLE)?.takeIf { it.isNotBlank() },
             art = e.art,
             playing = isPlaying(e.lastState),
-            canPrev = acts and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L,
-            canNext = acts and PlaybackState.ACTION_SKIP_TO_NEXT != 0L,
             appLabel = label.clipped(dev.cleanroom.launcher.text.Clip.LABEL),
         )
         val anim = Motion.enabled(context)
+        if (bound !== e) { bound = e; c.controls(controlsOf(e), anim && shownVisible) }
         c.bind(info, anim && shownVisible)
         if (!shownVisible) {
             shownVisible = true
@@ -319,7 +339,7 @@ class HomeMedia(
     private fun hideNow() { if (shownVisible) hideCommon(false) else { shown?.dropArt(); shown = null } }
 
     private fun hideCommon(anim: Boolean) {
-        shownVisible = false; shown?.dropArt(); shown = null
+        shownVisible = false; shown?.dropArt(); shown = null; bound = null; handler.removeCallbacks(placesDue)
         if (!anim) card?.clearContent()
         setReserve(0, anim)
         slot.animate().cancel()
@@ -327,13 +347,15 @@ class HomeMedia(
         else { slot.visibility = View.GONE; slot.alpha = 1f; card?.clearContent() }
     }
 
-    private fun control(c: MediaCard.Control) {
-        val e = shown ?: return
-        val t = e.controller.transportControls
+    private fun send(to: MediaController, c: MediaCard.Control) {
+        val t = to.transportControls
         when (c) {
             MediaCard.Control.PREV -> t.skipToPrevious()
             MediaCard.Control.NEXT -> t.skipToNext()
-            MediaCard.Control.PLAY_PAUSE -> if (isPlaying(e.lastState)) t.pause() else t.play()
+            MediaCard.Control.JUMP_BACK -> t.rewind()
+            MediaCard.Control.JUMP_FORWARD -> t.fastForward()
+            MediaCard.Control.PLAY -> t.play()
+            MediaCard.Control.PAUSE -> t.pause()
         }
     }
 

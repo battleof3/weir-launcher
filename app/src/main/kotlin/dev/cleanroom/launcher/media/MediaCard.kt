@@ -34,10 +34,11 @@ class MediaInfo(
     val artist: String?,
     val art: Bitmap?,
     val playing: Boolean,
-    val canPrev: Boolean,
-    val canNext: Boolean,
     val appLabel: String,
 )
+
+/** What the three buttons show, and what each does; null: dimmed. */
+class MediaControls(val back: Offer, val forward: Offer, val playing: Boolean, val send: (MediaCard.Control) -> Unit)
 
 /**
  * Task 019: the media controls on Home. They have no background: picture, texts and symbols stand on what is behind Home, with the
@@ -46,10 +47,9 @@ class MediaInfo(
  * play, next from left to right.
  */
 class MediaCard(context: Context) : ViewGroup(context) {
-    var onControl: ((Control) -> Unit)? = null
     var onOpen: (() -> Unit)? = null
 
-    enum class Control { PREV, PLAY_PAUSE, NEXT }
+    enum class Control { PREV, JUMP_BACK, PLAY, PAUSE, JUMP_FORWARD, NEXT }
 
     private var radius = 0f
     private val art = ImageView(context).apply {
@@ -68,11 +68,11 @@ class MediaCard(context: Context) : ViewGroup(context) {
     private val title = text(TITLE_SP).apply { breakStrategy = android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE; hyphenationFrequency = android.text.Layout.HYPHENATION_FREQUENCY_NONE }
     private val artist = text(ARTIST_SP)
     private val k = UiScale.factor / UiScale.forStep(UiScale.DEFAULT_STEP)
-    private val prev = button(Symbol.PREV, MediaPlan.SIDE, R.string.media_prev, Control.PREV)
-    private val play = button(Symbol.PLAY, MediaPlan.PLAY, R.string.media_play, Control.PLAY_PAUSE)
-    private val next = button(Symbol.NEXT, MediaPlan.SIDE, R.string.media_next, Control.NEXT)
+    private val prev = SymbolButton(context, context.dp(MediaPlan.SIDE) * k)
+    private val play = SymbolButton(context, context.dp(MediaPlan.PLAY) * k)
+    private val next = SymbolButton(context, context.dp(MediaPlan.SIDE) * k)
     /** The symbols' colors and the texts by name, for the contrast helper of debug builds. */
-    internal val symbols get() = listOf("previous" to prev, "play or pause" to play, "next" to next).filter { it.second.visibility == VISIBLE }.map { it.first to it.second.ink }
+    internal val symbols get() = listOf(prev, play, next).map { b -> b.face.symbol.name.lowercase().replace('_', ' ') + (if (b.dim) ", dimmed" else "") to b.ink }
     internal val texts get() = listOf("title" to title.text.toString(), "artist" to artist.text.toString())
 
     /** Set by [HomeMedia] before the view is laid out, and when the layout around it changes. */
@@ -89,12 +89,6 @@ class MediaCard(context: Context) : ViewGroup(context) {
         for (v in listOf(art, title, artist, prev, play, next)) addView(v)
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         applyTheme(ThemeManager.current)
-    }
-
-    private fun button(s: Symbol, dp: Float, desc: Int, control: Control) = SymbolButton(context, context.dp(dp) * k).apply {
-        symbol = s
-        contentDescription = context.getString(desc)
-        setOnClickListener { onControl?.invoke(control) }
     }
 
     /** Height of a line of the title and of the artist in the theme's fonts and the system's text size. */
@@ -194,10 +188,10 @@ class MediaCard(context: Context) : ViewGroup(context) {
         val sameArt = lastArt?.width == i.art?.width && lastArt?.height == i.art?.height
         val changed = lastKey != null && !(sameTrack && sameArt)
         lastKey = key
-        if (sameTrack && fadeAnim != null && fade) { applyTrack(i); applyControls(i); return } // the running fade goes on (artwork that came late joins it)
+        if (sameTrack && fadeAnim != null && fade) { applyTrack(i); describe(i); return } // the running fade goes on (artwork that came late joins it)
         val before = if (changed && fade) snapshot() else null
         endFade()
-        applyTrack(i); applyControls(i)
+        applyTrack(i); describe(i)
         if (before != null) startFade(before)
     }
 
@@ -266,11 +260,23 @@ class MediaCard(context: Context) : ViewGroup(context) {
         requestLayout() // a text view asks for none when the new text is as tall as the old one (QA r21 p4)
     }
 
-    private fun applyControls(i: MediaInfo) {
-        prev.visibility = if (i.canPrev) VISIBLE else INVISIBLE
-        next.visibility = if (i.canNext) VISIBLE else INVISIBLE
-        play.symbol = if (i.playing) Symbol.PAUSE else Symbol.PLAY
-        play.contentDescription = context.getString(if (i.playing) R.string.media_pause else R.string.media_play)
+    /** The buttons, apart from the track: they follow the session also while a new track's picture is on its way. */
+    fun controls(m: MediaControls, animate: Boolean) {
+        fun face(symbol: Symbol, name: Int, c: Control?) = SymbolButton.Face(symbol, context.getString(name), c?.let { { m.send(it) } })
+        prev.show(when (m.back) {
+            Offer.SKIP -> face(Symbol.PREV, R.string.media_prev, Control.PREV)
+            Offer.JUMP -> face(Symbol.JUMP_BACK, R.string.media_jump_back, Control.JUMP_BACK)
+            Offer.NONE -> face(Symbol.PREV, R.string.media_prev, null)
+        }, animate)
+        next.show(when (m.forward) {
+            Offer.SKIP -> face(Symbol.NEXT, R.string.media_next, Control.NEXT)
+            Offer.JUMP -> face(Symbol.JUMP_FORWARD, R.string.media_jump_forward, Control.JUMP_FORWARD)
+            Offer.NONE -> face(Symbol.NEXT, R.string.media_next, null)
+        }, animate)
+        play.show(if (m.playing) face(Symbol.PAUSE, R.string.media_pause, Control.PAUSE) else face(Symbol.PLAY, R.string.media_play, Control.PLAY), animate)
+    }
+
+    private fun describe(i: MediaInfo) {
         contentDescription = when {
             i.artist.isNullOrEmpty() -> context.getString(if (i.playing) R.string.media_description_no_artist else R.string.media_description_paused_no_artist, i.title, i.appLabel)
             else -> context.getString(if (i.playing) R.string.media_description else R.string.media_description_paused, i.title, i.artist, i.appLabel)
@@ -280,7 +286,6 @@ class MediaCard(context: Context) : ViewGroup(context) {
     /** Drops everything of the track (texts, artwork, description) so nothing stale stays for accessibility services. */
     fun clearContent() {
         endFade(); resetTrackMemory(); title.text = ""; artist.text = ""; contentDescription = null
-        play.contentDescription = null
     }
 
     fun resetTrackMemory() { lastKey = null; lastArt = null; art.setImageDrawable(null) }

@@ -5,6 +5,8 @@
     <string name="setting_media_needs_access">Needs notification access. Tap to allow it.</string>
     <string name="media_prev">Previous track</string>
     <string name="media_next">Next track</string>
+    <string name="media_jump_back">Jump back</string>
+    <string name="media_jump_forward">Jump forward</string>
     <string name="media_play">Play</string>
     <string name="media_pause">Pause</string>
     <string name="media_description">%1$s, %2$s, playing in %3$s</string>

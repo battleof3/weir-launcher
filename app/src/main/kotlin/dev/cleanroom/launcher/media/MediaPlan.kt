@@ -43,8 +43,9 @@ class MediaPlan(
     companion object {
         private const val BOX_W = 96f
         private const val BOX_H = 72f
-        const val PLAY = 36f
-        const val SIDE = 28f
+        /** Task 022 B. */
+        const val PLAY = 30f
+        const val SIDE = 23f
         const val PLAY_TARGET = 56f
         const val SIDE_TARGET = 48f
         private const val TEXT_GAP = 12f

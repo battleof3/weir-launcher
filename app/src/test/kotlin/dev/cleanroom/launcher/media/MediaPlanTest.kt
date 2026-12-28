@@ -32,8 +32,8 @@ class MediaPlanTest {
     }
 
     @Test fun theSymbolsFollowTheSizeStep() = all { p, f, _, at ->
-        assertEquals(at, 36f * f / 1.15f * density, p.playSymbol, 0.01f)
-        assertEquals(at, 28f * f / 1.15f * density, p.sideSymbol, 0.01f)
+        assertEquals(at, 30f * f / 1.15f * density, p.playSymbol, 0.01f)
+        assertEquals(at, 23f * f / 1.15f * density, p.sideSymbol, 0.01f)
     }
 
     @Test fun nothingReachesBeyondTheRow() = all { p, _, screen, at ->
