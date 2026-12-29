@@ -1214,7 +1214,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (mode == Mode.SEARCH) searchCtl.refresh(searchPanel.field.text.toString())
         scrubber.leftSide = s.stripLeft
         scrubber.bothEdges = s.stripBothEdges
-        scrubber.larger = s.stripLarger; scrubber.tilt = s.letterTilt
+        scrubber.larger = s.stripLarger; scrubber.tilt = s.letterTilt; scrubber.travel = s.letterTravel; scrubber.apart = s.letterSpread
         scrubber.companionRoom = s.companion.isNotEmpty()
         dot.picker.applyStripSettings()
         if (!revealedOnce) topArea.setContent(s)

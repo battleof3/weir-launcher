@@ -320,7 +320,10 @@ data class Settings(
     /** C1: the larger letter strip; false = the compact one. */
     val stripLarger: Boolean = true,
     /** C7: the largest angle of the strip's letters, in degrees. */
-    val letterTilt: Int = dev.cleanroom.launcher.ui.StripGeometry.LEAN_DEFAULT,
+    val letterTilt: Int = dev.cleanroom.launcher.ui.StripTuning.TILT_DEFAULT,
+    /** Task 023 A and C: how far the strip's letters come out, in percent of the width, and how far they move apart, in percent. */
+    val letterTravel: Int = dev.cleanroom.launcher.ui.StripTuning.TRAVEL_DEFAULT,
+    val letterSpread: Int = dev.cleanroom.launcher.ui.StripTuning.SPREAD_DEFAULT,
 ) {
     companion object {
         const val TOP_HEIGHT_AUTO = -1
@@ -428,7 +431,9 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         springyEnds = bool(K_SPRINGY, true), parallaxTilt = bool(K_TILT, false), tiltFull = bool(K_TILT_FULL, false),
         companion = (str(K_COMPANION, "") ?: "").takeIf { it.isEmpty() || dev.cleanroom.launcher.companion.CompanionKind.known(it) } ?: "", companionAnimate = bool(K_COMPANION_ANIMATE, true), companionFollow = bool(K_COMPANION_FOLLOW, true),
         favoritesInBlock = bool(K_BLOCK, false), resultsFromBottom = bool(K_FROM_BOTTOM, false), stripLarger = bool(K_STRIP_LARGER, true),
-        letterTilt = int(K_LETTER_TILT, dev.cleanroom.launcher.ui.StripGeometry.LEAN_DEFAULT).coerceIn(0, dev.cleanroom.launcher.ui.StripGeometry.LEAN_TOP),
+        letterTilt = int(K_LETTER_TILT, dev.cleanroom.launcher.ui.StripTuning.TILT_DEFAULT).coerceIn(0, dev.cleanroom.launcher.ui.StripTuning.TILT_TO),
+        letterTravel = int(K_LETTER_TRAVEL, dev.cleanroom.launcher.ui.StripTuning.TRAVEL_DEFAULT).coerceIn(dev.cleanroom.launcher.ui.StripTuning.TRAVEL_FROM, dev.cleanroom.launcher.ui.StripTuning.TRAVEL_TO),
+        letterSpread = int(K_LETTER_SPREAD, dev.cleanroom.launcher.ui.StripTuning.SPREAD_DEFAULT).coerceIn(dev.cleanroom.launcher.ui.StripTuning.SPREAD_FROM, dev.cleanroom.launcher.ui.StripTuning.SPREAD_TO),
         )
     }
 
@@ -482,7 +487,8 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
             .putBoolean(K_MEDIA, n.mediaOnHome)
             .putBoolean(K_BLOCK, n.favoritesInBlock)
             .putBoolean(K_STRIP_LARGER, n.stripLarger)
-            .putInt(K_LETTER_TILT, n.letterTilt)
+            .putInt(K_LETTER_TILT, n.letterTilt).putInt(K_LETTER_TRAVEL, n.letterTravel).putInt(K_LETTER_SPREAD, n.letterSpread)
+            .remove("letter_tilt")
             .putString(K_THEME, n.themeId)
             .putString(K_ACCENT, n.accentId)
             .putString(K_CLOCK_LAYOUT, n.clockLayout.id)
@@ -608,6 +614,9 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         const val K_COMPANION_FOLLOW = "strip_companion_follow"
         const val K_BLOCK = "favorites_in_block"
         const val K_STRIP_LARGER = "strip_larger"
-        const val K_LETTER_TILT = "letter_tilt"
+        /** Not "letter_tilt": builds before task 023, none of them released, wrote their default of 12 there. */
+        const val K_LETTER_TILT = "letter_tilt_most"
+        const val K_LETTER_TRAVEL = "letter_travel"
+        const val K_LETTER_SPREAD = "letter_spread"
     }
 }

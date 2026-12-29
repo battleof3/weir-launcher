@@ -212,9 +212,13 @@ object SettingsPages {
                 if (s.stripLarger) 0 else 1, keywords = listOf("letters", "big", "small"),
                 optionNotes = listOf(ctx.str(R.string.setting_strip_larger_note), ctx.str(R.string.setting_strip_compact_note))) { i -> ctx.store.update { it.copy(stripLarger = i == 0) } }
             val still = !dev.cleanroom.launcher.ui.Motion.enabled(ctx.activity)
-            panel("letter_tilt", ctx.str(R.string.setting_letter_tilt), Panels.tiltLabel(ctx, s.letterTilt),
+            panel("letter_travel", ctx.str(R.string.setting_letter_travel), Panels.label(ctx, Panels.Bulge.TRAVEL), ctx.str(R.string.setting_letter_travel_note),
+                keywords = listOf("strip", "bulge", "reach", "distance", "width")) { Panels.bulge(ctx, it, Panels.Bulge.TRAVEL) }
+            panel("letter_spread", ctx.str(R.string.setting_letter_spread), Panels.label(ctx, Panels.Bulge.SPREAD), ctx.str(R.string.setting_letter_spread_note),
+                keywords = listOf("strip", "bulge", "apart", "space", "gap", "distance")) { Panels.bulge(ctx, it, Panels.Bulge.SPREAD) }
+            panel("letter_tilt", ctx.str(R.string.setting_letter_tilt), Panels.label(ctx, Panels.Bulge.TILT),
                 ctx.str(if (still) R.string.setting_letter_tilt_off else R.string.setting_letter_tilt_note), enabled = !still,
-                keywords = listOf("strip", "lean", "angle", "slant")) { Panels.letterTilt(ctx, it) }
+                keywords = listOf("strip", "lean", "angle", "slant")) { Panels.bulge(ctx, it, Panels.Bulge.TILT) }
             toggle("strip_both", ctx.str(R.string.setting_both_edges), ctx.str(R.string.setting_both_edges_note), s.stripBothEdges, keywords = listOf("strip")) { on ->
                 ctx.store.update { it.copy(stripBothEdges = on) }; true
             }

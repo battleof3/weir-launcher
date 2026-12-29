@@ -1,23 +1,14 @@
 package dev.cleanroom.launcher.ui
 
 import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.sin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Task 013 B. Lengths here are dp on the emulator: 432 wide, the line 18 from the edge, rest letters 11. */
+/** The strip at rest, the room between its letters and the separate indicator; the bulge itself: [StripBulgeTest]. Lengths are dp. */
 class StripGeometryTest {
     private val g = StripGeometry
-    private val width = 432f
-    private val line = 18f
     private val rest = 11f
-    private val c = g.COMPACT
-    private val p0 = c.p0
-    private val cap = g.cap(width, line, p0)
-
-    private fun p(d: Float) = g.peakOffset(d, p0, cap)
 
     // ---- answer 015
     private val capRest = g.CAP_HEIGHT * rest
@@ -65,66 +56,6 @@ class StripGeometryTest {
         for (t in -100..100) assertTrue(abs(m.at(t / 10f)) <= 14f)
     }
 
-    @Test fun distanceIsZeroOnTheLineAndTowardTheEdge() {
-        assertEquals(0f, g.distance(line, line), 0f)
-        assertEquals(0f, g.distance(2f, line), 0f)
-        assertEquals(42f, g.distance(60f, line), 0f)
-    }
-
-    @Test fun startsAtP0WithoutAJumpAndOnlyGrows() {
-        assertEquals(p0, p(0f), 0f)
-        assertEquals(p0, p(-30f), 0f)
-        assertEquals(p0 + 1.15f * 25f, p(25f), 0.001f)
-        var last = p(0f)
-        var d = 0.5f
-        while (d < 500f) {
-            val now = p(d)
-            assertTrue(now >= last && now - last <= g.FACTOR * 0.5f + 0.001f)
-            last = now; d += 0.5f
-        }
-    }
-
-    // ---- task 020 C: both strip sizes on three widths
-    private val widths = listOf(320f, 360f, 432f)
-    private fun peak(shape: StripGeometry.Shape, w: Float, d: Float) = g.peakOffset(d, shape.p0, g.cap(w, shape.line, shape.p0))
-
-    @Test fun capIs37PercentOfTheWidthFromTheStripsEdge() {
-        for (w in widths) for (s in listOf(g.LARGER, g.COMPACT)) {
-            assertEquals("$w", w * 0.37f, s.line + peak(s, w, 1000f), 0.01f)
-            assertTrue(s.line + peak(s, w, 1000f) in w / 3f..w * 0.4f)
-        }
-    }
-
-    @Test fun peakOffsetsOfT14AndT12() {
-        for ((d, want) in listOf(0f to 72f, 30f to 106.5f, 60f to 131.8f, 120f to 131.8f, 250f to 131.8f)) assertEquals("d=$d", want, peak(g.LARGER, 432f, d), 0.1f)
-        for ((d, want) in listOf(0f to 26.4f, 60f to 95.4f, 120f to 141.8f, 250f to 141.8f)) assertEquals("d=$d", want, peak(g.COMPACT, 432f, d), 0.1f)
-        // Narrow screens: the larger bulge has less left to grow.
-        assertEquals(90.4f, peak(g.LARGER, 320f, 60f), 0.1f)
-        assertEquals(105.2f, peak(g.LARGER, 360f, 60f), 0.1f)
-    }
-
-    @Test fun largerReachesTenLettersThenFourteen() {
-        for (w in widths) {
-            val s = g.LARGER; val cp = g.cap(w, s.line, s.p0)
-            fun moved(p: Float) = (1..28).count { g.fall(it.toFloat(), g.reach(p, s.p0, cp, s)) > 0f }
-            assertEquals(10, moved(s.p0)); assertEquals(14, moved(cp))
-            for (p in listOf(s.p0, cp)) { val r = g.reach(p, s.p0, cp, s); assertTrue(g.offset(r / 2, p, r) / p in 0.4f..0.6f) }
-        }
-    }
-
-    @Test fun anglesFollowTheSettingAndStopAtIt() {
-        for (w in widths) for (s in listOf(g.LARGER, g.COMPACT)) for (most in 0..24 step 2) {
-            val cp = g.cap(w, s.line, s.p0)
-            fun largest(d: Float) = (0..1500).maxOf { abs(g.lean(it / 100f, g.peakOffset(d, s.p0, cp), s.p0, cp, s, false, most.toFloat())) }
-            assertEquals(most.toFloat(), largest(400f), 0.05f)
-            for (d in listOf(0f, 10f, 30f, 60f, 120f)) assertTrue(largest(d) <= most + 0.001f)
-            assertEquals(0f, g.lean(0f, cp, s.p0, cp, s, false, most.toFloat()), 0f)
-        }
-        // C7: at d = 60 on 432 dp, 12 degrees with the larger strip, about 10 with the compact one.
-        fun at60(s: StripGeometry.Shape): Float { val cp = g.cap(432f, s.line, s.p0); return (0..1500).maxOf { abs(g.lean(it / 100f, g.peakOffset(60f, s.p0, cp), s.p0, cp, s, false, 12f)) } }
-        assertEquals(12f, at60(g.LARGER), 0.05f); assertEquals(10f, at60(g.COMPACT), 1f)
-    }
-
     // ---- C3
     private fun band(n: Int, bottom: Float, height: Float, step: Float = 1f, content: Float = 0f, companion: Boolean = false, bar: Float = 24f) =
         StripGeometry.Band().also { g.band(it, n, bottom, height, 18f * step, 16f * step, 1f, bar, content, companion) }
@@ -158,93 +89,13 @@ class StripGeometryTest {
         }
     }
 
-    @Test fun leadOverTheFingerAlwaysGrowsBeforeTheCap() {
-        var last = p(0f)
-        var d = 1f
-        while (p(d) < cap) {
-            val lead = p(d) - d
-            assertTrue(lead > last); last = lead; d += 1f
-        }
-    }
-
-    @Test fun reachWidensFromThreeToSevenLettersEachSide() {
-        assertEquals(3.5f, g.reach(p0, p0, cap, c), 0f)
-        assertEquals(7.5f, g.reach(cap, p0, cap, c), 0f)
-        assertEquals(5.5f, g.reach((p0 + cap) / 2, p0, cap, c), 0.001f)
-        // With the finger level with a letter: that many letters on each side are moved.
-        assertEquals(3, (1..20).count { g.fall(it.toFloat(), 3.5f) > 0f })
-        assertEquals(7, (1..20).count { g.fall(it.toFloat(), 7.5f) > 0f })
-        // A screen too narrow for any growth keeps 02 §3's bulge.
-        assertEquals(3.5f, g.reach(p0, p0, g.cap(40f, line, p0), c), 0f)
-    }
-
-    @Test fun offsetAndSlopeFollowTheBell() {
-        assertEquals(cap, g.offset(0f, cap, 7.5f), 0.001f)
-        assertEquals(cap / 2, g.offset(3.75f, cap, 7.5f), 0.01f)
-        assertEquals(0f, g.offset(7.5f, cap, 7.5f), 0f)
-        for (at in listOf(0.5f, 2f, 3.75f, 6f)) {
-            val numeric = (g.offset(at, cap, 7.5f) - g.offset(at + 0.001f, cap, 7.5f)) / 0.001f
-            assertEquals(numeric, g.slope(at, cap, 7.5f), 0.5f)
-        }
-    }
-
-    @Test fun leanSignsMirrorAndZeros() {
-        // Right edge: above the peak clockwise (positive), below counterclockwise.
-        assertTrue(g.lean(-2f, cap, p0, cap, c, false, 12f) > 0f)
-        assertTrue(g.lean(2f, cap, p0, cap, c, false, 12f) < 0f)
-        assertEquals(-g.lean(-2f, cap, p0, cap, c, false, 12f), g.lean(-2f, cap, p0, cap, c, true, 12f), 0f)
-        assertEquals(-g.lean(2f, cap, p0, cap, c, false, 12f), g.lean(2f, cap, p0, cap, c, true, 12f), 0f)
-        assertEquals(0f, g.lean(0f, cap, p0, cap, c, false, 12f), 0f) // the peak
-        assertEquals(0f, g.lean(7.5f, cap, p0, cap, c, false, 12f), 0f) // at rest
-        assertEquals(0f, g.lean(-12f, p0, p0, cap, c, false, 12f), 0f)
-    }
-
-    @Test fun leanIsTwelveDegreesAtTheSteepestAndGentlerForSmallerBulges() {
-        assertEquals(12f, -g.lean(3.75f, cap, p0, cap, c, false, 12f), 0.01f)
-        var last = 0f
-        for (d in listOf(0f, 25f, 60f, 300f)) {
-            val largest = (1..800).maxOf { abs(g.lean(it / 100f, p(d), p0, cap, c, false, 12f)) }
-            assertTrue(largest > last && largest <= 12.001f)
-            last = largest
-        }
-        assertEquals(4.8f, abs(g.lean(1.75f, p0, p0, cap, c, false, 12f)), 0.2f) // the smallest bulge, against the cap of task 020
-    }
-
-    /** Neighboring letters' boxes stay apart at every finger height, distance, strip size, pitch and angle up to the slider's end. */
-    @Test fun neighboringLettersDoNotOverlap() {
-        class Case(val shape: StripGeometry.Shape, val slot: Float, val letter: Float)
-        val cases = listOf(Case(g.COMPACT, 13.3f, 11f), Case(g.COMPACT, 16f, 11f), Case(g.COMPACT, 40f, 11f),
-            Case(g.LARGER, 18f, 16f), Case(g.LARGER, 15f, 13f), Case(g.LARGER, 14.1f, 12.1f), Case(g.LARGER, 23.5f, 20.9f), Case(g.LARGER, 12f, 11f))
-        for (cs in cases) for (w in widths) for (d in listOf(0f, 25f, 60f, 300f)) {
-            val s = cs.shape; val cp = g.cap(w, s.line, s.p0); val pk = g.peakOffset(d, s.p0, cp); val reach = g.reach(pk, s.p0, cp, s)
-            val sp = StripGeometry.Spread().apply { set(cs.slot, g.CAP_HEIGHT * cs.letter, 1.5f, 14f * cs.letter / 11f) }
-            for (step in 0..9) {
-                val boxes = (-16..16).map { i ->
-                    val rest = i + step / 10f - 0.45f; val slots = rest + sp.at(rest) / cs.slot
-                    val size = cs.letter * g.scale(rest, sp.peak)
-                    val angle = if (abs(rest) <= 0.5f) 0f else Math.toRadians(g.drawnLean(slots, pk, s.p0, cp, s, false, 24f, 1f).toDouble()).toFloat()
-                    // A common capital: 0.66 em by the cap height, turned.
-                    Box(-g.offset(slots, pk, reach), slots * cs.slot, size * 0.66f / 2, size * 0.72f / 2, angle)
-                }
-                for (i in 0 until boxes.size - 1) assertTrue("${cs.slot}/${cs.letter} w=$w d=$d step=$step i=${i - 16}", apart(boxes[i], boxes[i + 1]))
-            }
-        }
-    }
-
-    private class Box(val x: Float, val y: Float, val hw: Float, val hh: Float, val a: Float)
-
-    /** Separating axis test for two turned rectangles. */
-    private fun apart(a: Box, b: Box): Boolean = listOf(a.a, a.a + 1.5708f, b.a, b.a + 1.5708f).any { axis ->
-        fun radius(o: Box) = abs(cos(o.a - axis)) * o.hw + abs(sin(o.a - axis)) * o.hh
-        abs((b.x - a.x) * cos(axis) + (b.y - a.y) * sin(axis)) > radius(a) + radius(b)
-    }
-
     /** C4: beside the letter whatever the finger does, above it (below near the top) only while the finger would cover it. */
     @Test fun indicatorKeepsItsPlaceAndMovesOutOfTheFingersWay() {
-        for (w in widths) for (s in listOf(g.LARGER, g.COMPACT)) {
+        for (w in listOf(320f, 360f, 432f)) for (s in listOf(g.LARGER, g.COMPACT)) {
+            val cap = maxOf(s.p0, w * StripTuning.TRAVEL_DEFAULT / 100f - s.line)
             var was = 0f; var lifted = 0; var d = 0f
             while (s.line + d <= w) {
-                val peakU = s.line + peak(s, w, d); val u = g.indicatorU(peakU, 17f, 6f, 28f)
+                val peakU = s.line + minOf(cap, s.p0 + StripTuning.LEAD * d); val u = g.indicatorU(peakU, 17f, 6f, 28f)
                 assertTrue(u + 28f <= w - 4f)
                 was = g.indicatorLift(was, u, s.line + d, 600f, 28f, 24f, 24f)
                 assertTrue("w=$w d=$d", kotlin.math.hypot(u - s.line - d, was) >= 52f - 0.01f)

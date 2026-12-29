@@ -22,7 +22,7 @@ android {
         applicationId = appId
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
+        versionCode = 11
         versionName = "0.8.0"
         // Message search (READ_SMS) can be left out: ./gradlew assembleDebug -PnoSms. The setting is then hidden.
         val sms = !project.hasProperty("noSms")

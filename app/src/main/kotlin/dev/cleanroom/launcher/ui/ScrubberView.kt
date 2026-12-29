@@ -90,28 +90,17 @@ class ScrubberView(context: Context) : View(context) {
     fun obstacles(left: Boolean, out: dev.cleanroom.launcher.companion.Placement.Obstacles, selectedOut: FloatArray? = null) {
         if (height == 0 || items.isEmpty()) return
         val ta = if (left == drawLeft) touchAnim else 0f
-        val n = items.size
-        val s = slot(left)
-        val top = bandTop(left)
-        val cap = StripGeometry.cap(width.toFloat(), restOffset, p0)
-        val fingerU = fromEdge(fingerX, left)
-        val p = StripGeometry.peakOffset(StripGeometry.distance(fingerU, restOffset), p0, cap)
-        val reach = StripGeometry.reach(p, p0, cap, shape)
-        if (ta > 0f) spreadFor(left)
-        for (i in 0 until n) {
-            val rest = top + (i + 0.5f) * s
-            val restSlots = (rest - fingerY) / s
-            val cy = if (ta > 0f) rest + spread.at(restSlots) * ta else rest
-            val scale = if (ta > 0f) 1f + (StripGeometry.scale(restSlots, spread.peak) - 1f) * ta else 1f
-            val u = restOffset + if (ta > 0f) StripGeometry.offset((cy - fingerY) / s, p, reach) * ta else 0f
-            size(i, scale, left)
+        val b = bulgeFor(left, fromEdge(fingerX, left), fingerY, ta)
+        for (i in items.indices) {
+            if (b.alpha[i] < SEEN) continue // faded at an end (task 023 C)
+            size(i, b.scale[i], left)
             paint.typeface = if (touching && i == selected) bold else regular
             val half = paint.measureText(glyph(items[i])) / 2f
-            out.add(u - half, cy - paint.textSize * LETTER_HALF, u + half, cy + paint.textSize * LETTER_HALF)
-            if (i == selected && selectedOut != null) { selectedOut[0] = u; selectedOut[1] = cy }
+            out.add(b.u[i] - half, b.y[i] - paint.textSize * LETTER_HALF, b.u[i] + half, b.y[i] + paint.textSize * LETTER_HALF)
+            if (i == selected && selectedOut != null) { selectedOut[0] = b.u[i]; selectedOut[1] = b.y[i] }
         }
         if (ta > 0.01f) {
-            placeIndicator(spot, fingerY, restOffset + p * ta, left)
+            placeIndicator(spot, fingerY, restOffset + b.p * ta, left)
             val r = dp(28f) * (0.85f + 0.15f * ta)
             out.add(spot.u - r, spot.y - r, spot.u + r, spot.y + r)
         }
@@ -135,7 +124,7 @@ class ScrubberView(context: Context) : View(context) {
     var items: List<StripItem> = listOf(StripItem.Favorites, StripItem.More)
         set(v) {
             if (touching) { pendingItems = v; return } // applied after release (spec 02 §9)
-            field = v; invalidate(); onBulge?.invoke()
+            field = v; entriesKnown = false; invalidate(); onBulge?.invoke()
         }
     private var pendingItems: List<StripItem>? = null
 
@@ -187,9 +176,12 @@ class ScrubberView(context: Context) : View(context) {
         set(v) { if (field != v) { field = v; applyTheme(th); updateExclusion(); invalidate(); onBulge?.invoke() } }
     private val shape get() = if (larger) StripGeometry.LARGER else StripGeometry.COMPACT
     private val restOffset get() = dp(shape.line)
-    private val p0 get() = dp(shape.p0)
-    /** C7: the largest angle of a letter, in degrees. */
-    var tilt = StripGeometry.LEAN_DEFAULT
+    /** Task 023 A, C and D: the settings of the bulge, in percent of the width, percent and degrees. */
+    var travel = StripTuning.TRAVEL_DEFAULT
+        set(v) { if (field != v) { field = v; invalidate(); onBulge?.invoke() } }
+    var apart = StripTuning.SPREAD_DEFAULT
+        set(v) { if (field != v) { field = v; invalidate(); onBulge?.invoke() } }
+    var tilt = StripTuning.TILT_DEFAULT
         set(v) { if (field != v) { field = v; invalidate() } }
     /** C3, larger strip: the lower edge of the top area's content (px) where it reaches into the column on each edge; 0 without. */
     var contentLeft = 0
@@ -216,9 +208,32 @@ class ScrubberView(context: Context) : View(context) {
     /** Task 013 B2: no lean with system animations off (read at each touch). */
     private var leaning = true
     private val spot = StripGeometry.Spot()
-    /** Answer 015: how far the letters near the finger move apart. */
-    private val spread = StripGeometry.Spread()
-    private fun spreadFor(left: Boolean) = spread.apply { set(slot(left), StripGeometry.CAP_HEIGHT * restSize(left), dp(1.5f), dp(14f) * restSize(left) / dp(SMALL)) }
+    private val bulge = StripBulge()
+    private var entriesKnown = false
+
+    /** The bulge on the edge [left] for a finger [fingerU] from that edge at the height [fingerY], grown in as far as [ta]. */
+    private fun bulgeFor(left: Boolean, fingerU: Float, fingerY: Float, ta: Float): StripBulge {
+        val b = bulge; val at = band(left)
+        b.dp = dp(1f); b.shape = shape; b.width = width.toFloat(); b.height = height.toFloat(); b.left = left
+        b.top = at.top; b.slot = at.pitch; b.letter = at.letter
+        b.step = UiScale.factor / UiScale.STEPS[UiScale.DEFAULT_STEP]
+        b.ceiling = insetTop.toFloat(); b.ground = (height - insetBottom).toFloat()
+        b.button = b.ground - if (left == reserveLeft) maxOf(extraBottom, buttonBottom) else 0
+        b.travel = travel; b.apart = apart; b.tilt = if (leaning) tilt else 0
+        if (!entriesKnown) {
+            entriesKnown = true
+            b.count(items.size)
+            paint.typeface = regular; paint.textSize = 100f
+            for (i in items.indices) {
+                val g = glyph(items[i])
+                b.own[i] = StripTuning.own(g); b.size[i] = share(items[i]); b.half[i] = paint.measureText(g) / 200f
+            }
+        }
+        b.set(fingerU, fingerY, ta)
+        return b
+    }
+    /** The markers' size against a letter's. */
+    private fun share(i: StripItem) = if (i === StripItem.Favorites || i === StripItem.Actions) 0.85f else 1f
     private var regular: Typeface = ThemeKit.typeface(context, ThemeManager.current.type.body)
     private var bold: Typeface = ThemeKit.typeface(context, ThemeManager.current.type.bold)
 
@@ -243,7 +258,7 @@ class ScrubberView(context: Context) : View(context) {
      * letter anew for each size it is drawn in, and a size of its own for every frame filled 20 MB and more (task 011 B1, T5).
      */
     private fun letterSize(i: Int, scale: Float, left: Boolean): Float {
-        val rest = restSize(left) * (if (items[i] === StripItem.Favorites || items[i] === StripItem.Actions) 0.85f else 1f)
+        val rest = restSize(left) * share(items[i])
         if (scale == 1f) return rest
         // The larger letters pass through twice as many sizes: every other one, a step that can't be seen on them.
         return if (larger) Math.round(rest * scale / 2f) * 2f else Math.round(rest * scale).toFloat()
@@ -269,7 +284,7 @@ class ScrubberView(context: Context) : View(context) {
 
     /** Task 007 B: letters, shadow, bubble and fonts from [t] (live). */
     fun applyTheme(t: Theme) {
-        th = t
+        th = t; entriesKnown = false
         regular = ThemeKit.typeface(context, if (larger) t.type.medium else t.type.body); bold = ThemeKit.typeface(context, t.type.bold)
         val strip = t.look.materials?.strip
         val bare = t.look.plate == null && strip == null
@@ -328,7 +343,7 @@ class ScrubberView(context: Context) : View(context) {
         t.leftSide = leftSide; t.bothEdges = bothEdges
         t.insetTop = insetTop; t.insetBottom = insetBottom; t.extraBottom = extraBottom
         t.reserveLeft = reserveLeft; t.buttonBottom = buttonBottom
-        t.larger = larger; t.tilt = tilt; t.contentLeft = contentLeft; t.contentRight = contentRight; t.companionRoom = companionRoom
+        t.larger = larger; t.travel = travel; t.apart = apart; t.tilt = tilt; t.contentLeft = contentLeft; t.contentRight = contentRight; t.companionRoom = companionRoom
         t.items = items
         t.highlightIndex = -1
     }
@@ -557,13 +572,9 @@ class ScrubberView(context: Context) : View(context) {
         if (vis <= 0.01f) return
         val n = items.size
         val s = slot(left)
-        val top = bandTop(left)
         val ex = edgeX(left)
         val towardCenter = if (left) 1f else -1f
-        val cap = StripGeometry.cap(width.toFloat(), restOffset, p0)
-        val p = StripGeometry.peakOffset(StripGeometry.distance(fingerU, restOffset), p0, cap)
-        val reach = StripGeometry.reach(p, p0, cap, shape)
-        if (ta > 0f) spreadFor(left)
+        val b = bulgeFor(left, fingerU, fingerY, ta)
         platePainter?.let { pp ->
             // 017 A: the panel alone moves; the letters on it stay.
             val px = if (moves) Fx.panelX else 0f
@@ -582,19 +593,19 @@ class ScrubberView(context: Context) : View(context) {
                 pp.draw(c, plateRect, minOf(pp.radius, half), a)
             }
             if (ta > 0f && plateFollows) {
-                // Along the outline, one point every few dp: the plate under the letters, bent with them (QA r21 p1).
-                // The first and last letters may have moved outward (answer 015): the plate reaches as much farther.
-                val from = bandTop(left) - dp(6f) + half + minOf(0f, spread.at((top + 0.5f * s - fingerY) / s)) * ta
-                val to = bandBottom(left) + dp(6f) - half + maxOf(0f, spread.at((top + (n - 0.5f) * s - fingerY) / s)) * ta
-                val step = dp(4f)
-                var y = from
-                ribbon.rewind()
-                while (true) {
-                    val x = ex + towardCenter * (restOffset + StripGeometry.offset((y - fingerY) / s, p, reach) * ta)
-                    if (y == from) ribbon.moveTo(x, y) else ribbon.lineTo(x, y)
-                    if (y >= to) break
-                    y = minOf(to, y + step)
+                // Under the letters from the first to the last, one point every few dp (QA r21 p1). Where letters fade, before a bar, the
+                // panel ends with them in its own rounding (task 023 F).
+                val spare = s / 2f + dp(6f) - half
+                val from = maxOf(b.y[0] - spare, b.ceiling + half + dp(PANEL_FREE))
+                val to = maxOf(from, minOf(b.y[n - 1] + spare, b.ground - half - dp(PANEL_FREE)))
+                var at = b.slotsAt(from); val last = b.slotsAt(to)
+                ribbon.rewind(); ribbon.moveTo(ex + towardCenter * b.uAt(at), from)
+                while (at < last) {
+                    val y = b.yAt(at)
+                    if (y > from && y < to) ribbon.lineTo(ex + towardCenter * b.uAt(at), y)
+                    at += dp(4f) / (s * b.stretch(at))
                 }
+                ribbon.lineTo(ex + towardCenter * b.uAt(last), to)
                 pp.ribbon(c, ribbon, 2f * half, (255 * vis * ta).toInt())
             }
             c.restoreToCount(shifted)
@@ -607,15 +618,9 @@ class ScrubberView(context: Context) : View(context) {
         // In use the shadows come first and the enlarged letters after them, so that no letter lies under its neighbor's shadow.
         for (sharp in 0..(if (inUse) 1 else 0)) for (i in 0 until n) {
             val restLetter = letterSize(i, 1f, left)
-            val rest = top + (i + 0.5f) * s
-            val restSlots = (rest - fingerY) / s
-            // Answer 015: the letters near the finger make room; offset and lean are those of the height a letter is drawn at.
-            val cy = if (ta > 0f) rest + spread.at(restSlots) * ta else rest
-            val slots = (cy - fingerY) / s
-            // The magnification keeps 02 §3's reach; only the sideways bulge grows and widens with the finger's distance.
-            val scale = if (ta > 0f) 1f + (StripGeometry.scale(restSlots, spread.peak) - 1f) * ta else 1f
-            val bulge = if (ta > 0f) StripGeometry.offset(slots, p, reach) * ta else 0f
-            val x = ex + towardCenter * (restOffset + bulge)
+            val seen = vis * b.alpha[i]
+            if (seen <= 0.01f) continue
+            val cy = b.y[i]; val scale = b.scale[i]; val x = ex + towardCenter * b.u[i]
             val isSel = touching && ta > 0f && i == selected
             val isHigh = !touching && i == highlightIndex
             paint.textSize = letterSize(i, scale, left)
@@ -628,10 +633,9 @@ class ScrubberView(context: Context) : View(context) {
                 isHigh -> th.look.stripAtRest ?: th.markAccent
                 else -> restColor
             }
-            val a = ((if (overLight) 255 else Color.alpha(base)) * vis).toInt()
+            val a = ((if (overLight) 255 else Color.alpha(base)) * seen).toInt()
             paint.color = (base and 0x00FFFFFF) or (a shl 24) // theme-ok: bit mask that sets the alpha byte of a theme color
-            // The letter at the peak stays upright.
-            val lean = if (leaning && ta > 0f && i != selected) StripGeometry.drawnLean(slots, p, p0, cap, shape, left, tilt.toFloat(), ta) else 0f
+            val lean = b.angle[i]
             if (lean != 0f) { c.save(); c.rotate(lean, x, cy) }
             if (sharp == 1) pictures.sharp(c, glyph(items[i]), x, cy)
             else if (warm) Unit // the shadows in use come from pictures, which are made at the first touch: preparing them here kept 2 MB
@@ -646,7 +650,7 @@ class ScrubberView(context: Context) : View(context) {
         if (ta > 0.01f && !picture) {
             // Letter indicator beside the selected letter on the center side, so the thumb doesn't cover it.
             val r = dp(28f)
-            placeIndicator(spot, fingerY, restOffset + p * ta, left)
+            placeIndicator(spot, fingerY, restOffset + b.p * ta, left)
             val bx = ex + towardCenter * spot.u
             bubblePaint.alpha = (255 * ta).toInt()
             bubbleText.alpha = (255 * ta).toInt()
@@ -668,8 +672,7 @@ class ScrubberView(context: Context) : View(context) {
 
     private fun liftIndicator(atOnce: Boolean = false) {
         val fingerU = fromEdge(fingerX, drawLeft)
-        val cap = StripGeometry.cap(width.toFloat(), restOffset, p0)
-        val peak = restOffset + StripGeometry.peakOffset(StripGeometry.distance(fingerU, restOffset), p0, cap)
+        val peak = restOffset + bulgeFor(drawLeft, fingerU, fingerY, touchAnim).p
         val to = StripGeometry.indicatorLift(liftTo, indicatorU(peak, drawLeft), fingerU, fingerY, dp(28f), dp(24f), insetTop.toFloat())
         if (to == liftTo) return
         liftTo = to
@@ -686,15 +689,21 @@ class ScrubberView(context: Context) : View(context) {
 
     /** 020 C7: a still picture of the bulge at its cap with [item] selected, for the settings' preview; the indicator is left out. */
     fun showAtCap(item: Int) {
-        picture = true; touching = true; leaning = true; touchAnim = 1f; drawLeft = leftSide
+        picture = true; touching = true; leaning = ValueAnimator.areAnimatorsEnabled(); touchAnim = 1f; drawLeft = leftSide
         selected = item
-        fingerX = if (leftSide) width.toFloat() else 0f
+        val u = restOffset + bulgeFor(leftSide, 0f, 0f, 1f).fullAt() + 1f
+        fingerX = if (leftSide) u else width - u
         fingerY = centerY(item, leftSide)
         invalidate()
     }
     private var picture = false
-    /** The selected letter's height and how far the bulge reaches from it (px). */
-    fun bulgeReach(): Float = shape.reachMax * slot(leftSide)
+    /** How far above the selected letter the bulge of [showAtCap] ends (px) with a letter spread of [percent]. */
+    fun flank(item: Int, percent: Int): Float {
+        val was = apart; apart = percent
+        val b = bulgeFor(leftSide, restOffset + width, centerY(item, leftSide), 1f)
+        apart = was
+        return centerY(item, leftSide) - b.yAt(-StripTuning.REACH_AT_CAP)
+    }
 
     /** Debug aid (the debug build's strip command): where a finger at [d] beyond the line on the edge [left] and item [item] is. */
     fun debugPoint(left: Boolean, d: Float, item: Int): android.graphics.PointF =
@@ -703,16 +712,14 @@ class ScrubberView(context: Context) : View(context) {
     /** Debug aid: the numbers of the bulge as drawn now, in dp. */
     fun debugState(): String {
         val d = resources.displayMetrics.density
-        val cap = StripGeometry.cap(width.toFloat(), restOffset, p0)
-        val dist = StripGeometry.distance(fromEdge(fingerX, drawLeft), restOffset)
-        val p = StripGeometry.peakOffset(dist, p0, cap)
-        val reach = StripGeometry.reach(p, p0, cap, shape)
+        val b = bulgeFor(drawLeft, fromEdge(fingerX, drawLeft), fingerY, touchAnim)
         val at = StripGeometry.Spot()
-        placeIndicator(at, fingerY, restOffset + p, drawLeft)
-        return "touching=$touching left=$drawLeft grown=$touchAnim lean=$leaning d=${dist / d} P=${p / d} P0=${p0 / d} cap=${cap / d} " +
-            "reach=$reach larger=$larger tilt=$tilt band=${bandTop() / d}..${bandBottom() / d} letter=${restSize(drawLeft) / d} slot=${slot() / d} line=${restOffset / d} width=${width / d} selected=${items.getOrNull(selected)?.let { glyph(it) }} " +
-            "peak=${spreadFor(drawLeft).peak} moved=${(0 until items.size).maxOf { abs(spread.at((bandTop() + (it + 0.5f) * slot() - fingerY) / slot())) } / d} " +
-            "indicator=${at.u / d},${at.y / d} finger=${fromEdge(fingerX, drawLeft) / d},${fingerY / d}"
+        placeIndicator(at, fingerY, restOffset + b.p, drawLeft)
+        return "touching=$touching left=$drawLeft grown=$touchAnim lean=$leaning d=${b.d / d} P=${b.p / d} P0=${b.p0 / d} cap=${b.cap / d} q=${b.q} " +
+            "reach=${b.reach} larger=$larger travel=$travel apart=$apart tilt=$tilt band=${bandTop() / d}..${bandBottom() / d} letter=${restSize(drawLeft) / d} slot=${slot() / d} line=${restOffset / d} width=${width / d} selected=${items.getOrNull(selected)?.let { glyph(it) }} " +
+            "peak=${b.spread.peak} whole=${b.wholeFrom / d}..${b.wholeTo / d} button=${b.button / d} " +
+            "indicator=${at.u / d},${at.y / d} finger=${fromEdge(fingerX, drawLeft) / d},${fingerY / d} letters=" +
+            items.indices.joinToString(";") { "${glyph(items[it])}:%.1f,%.1f,%.2f,%.0f,%.2f".format(java.util.Locale.ROOT, b.u[it] / d, b.y[it] / d, b.scale[it], b.angle[it], b.alpha[it]) }
     }
 
     override fun onAttachedToWindow() {
@@ -738,6 +745,10 @@ class ScrubberView(context: Context) : View(context) {
         private const val LIFT_MS = 120L
         /** Half a letter's drawn height in text sizes, with a little to spare. */
         const val LETTER_HALF = 0.42f
+        /** Letters fainter than this are no obstacle to a companion. */
+        private const val SEEN = 0.1f
+        /** What the panel in use leaves free before a bar where letters fade. */
+        private const val PANEL_FREE = 3f
         /** About 1/255: drawn, but not to be seen. */
         private const val UNSEEN = 0.004f
         /** Debug builds only: the strips now in a window, for the debug strip command. */

@@ -11,12 +11,13 @@ import dev.cleanroom.launcher.theme.HomeKit
 import dev.cleanroom.launcher.theme.Theme
 import dev.cleanroom.launcher.theme.ThemeKit
 import dev.cleanroom.launcher.ui.ScrubberView
+import dev.cleanroom.launcher.ui.StripTuning
 import dev.cleanroom.launcher.ui.dp
 import kotlin.math.ceil
 import kotlin.math.min
 
 /**
- * Task 020 C7: a piece of the letter strip with its bulge at the cap, from the selected letter up to where the bulge ends. It is the strip
+ * Tasks 020 C7 and 023 E: a piece of the letter strip with its bulge at the cap, from the selected letter up to where the bulge ends. It is the strip
  * itself, laid out as on this screen and drawn smaller, so that shape, colors and angles are the real ones.
  */
 class StripPreview(context: Context, s: Settings, private val t: Theme) : FrameLayout(context) {
@@ -26,9 +27,8 @@ class StripPreview(context: Context, s: Settings, private val t: Theme) : FrameL
         items = ('A'..'Z').map { StripItem.Letter(it.toString()) }
         applyTheme(t)
     }
-    var tilt: Int
-        get() = strip.tilt
-        set(v) { strip.tilt = v }
+    /** The bulge's three settings as in [s]; the preview keeps its height. */
+    fun show(s: Settings) { strip.travel = s.letterTravel; strip.apart = s.letterSpread; strip.tilt = s.letterTilt; if (strip.height > 0) strip.showAtCap(SELECTED) }
     private val screenW = resources.displayMetrics.widthPixels
     private val screenH = resources.displayMetrics.heightPixels
 
@@ -44,7 +44,7 @@ class StripPreview(context: Context, s: Settings, private val t: Theme) : FrameL
     override fun onMeasure(w: Int, h: Int) {
         strip.measure(MeasureSpec.makeMeasureSpec(screenW, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(screenH, MeasureSpec.EXACTLY))
         strip.layout(0, 0, screenW, screenH)
-        setMeasuredDimension(MeasureSpec.getSize(w), ceil((strip.bulgeReach() + BELOW * strip.bulgeReach() + 2 * dp(ROOM)) * SCALE).toInt())
+        setMeasuredDimension(MeasureSpec.getSize(w), ceil((strip.flank(SELECTED, StripTuning.SPREAD_TO) + dp(BELOW)) * SCALE).toInt())
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
@@ -57,18 +57,17 @@ class StripPreview(context: Context, s: Settings, private val t: Theme) : FrameL
         val k = min(SCALE, width.toFloat() / screenW)
         c.save()
         c.clipRect(0, 0, width, height)
-        c.translate(if (strip.leftSide) 0f else width - k * screenW, height - k * (strip.centerY(SELECTED, strip.leftSide) + BELOW * strip.bulgeReach() + dp(ROOM)))
+        c.translate(if (strip.leftSide) 0f else width - k * screenW, height - k * (strip.centerY(SELECTED, strip.leftSide) + dp(BELOW)))
         c.scale(k, k)
         super.dispatchDraw(c)
         c.restore()
     }
 
     private companion object {
-        const val SCALE = 0.62f
+        const val SCALE = 0.6f
         /** Q: with room above it for the whole flank. */
         const val SELECTED = 16
-        /** How much of the other flank is shown. */
-        const val BELOW = 0.3f
-        const val ROOM = 8f
+        /** How much is shown below the selected letter's center: at the default it and the next one. */
+        const val BELOW = 100f
     }
 }

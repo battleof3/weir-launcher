@@ -9,42 +9,19 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * The shape of the letter strip's bulge (spec 02 §3, task 013 B), free of Android so it can be unit tested. Sideways values are
- * measured from the strip's edge toward the screen's center ("u"), so both edges share one set of numbers and only [lean] has
+ * The shape of the letter strip's bulge (spec 02 §3, tasks 013 B and 020 C; with a finger on it: [StripBulge]), free of Android so it can be unit tested. Sideways values are
+ * measured from the strip's edge toward the screen's center ("u"), so both edges share one set of numbers and only the angles have
  * to know which edge it is. Lengths are in any one unit (the view uses pixels); distances along the strip are in slots.
  */
 object StripGeometry {
-    /** P = P0 + [FACTOR] * d (task 013 B1; allowed 1.1 to 1.3). */
-    const val FACTOR = 1.15f
-    /** The selected letter's center never stands farther from the strip's own edge than this share of the width (task 020 C4). */
-    const val CAP_SHARE = 0.37f
     /** The reach of the magnification and of the room between letters (02 §3, answer 015), in slots, with both strip sizes. */
     const val NEAR = 3.5f
-    /** The largest angle's default and the slider's end, in degrees (task 020 C7). */
-    const val LEAN_DEFAULT = 12
-    const val LEAN_TOP = 24
 
-    /**
-     * What a strip size makes of the bulge, in dp (tasks 013 B1 and 020 C): the letters' center line from the edge, P0, and where the
-     * fall-off reaches zero at P0 and at the cap, in slots from the finger (half a slot past the last letter that moves).
-     */
-    class Shape(val line: Float, val p0: Float, val reachMin: Float, val reachMax: Float)
-    /** 3 letters on each side at P0, 7 at the cap; P0 is 2.4 letters of 11. */
-    val COMPACT = Shape(18f, 26.4f, 3.5f, 7.5f)
-    /** 10 letters on each side at P0, 14 at the cap. */
-    val LARGER = Shape(28f, 72f, 10.5f, 14.5f)
-
-    /** The finger's distance from the letters' center line toward the screen's center; 0 on the line or beyond it. */
-    fun distance(fingerU: Float, lineU: Float): Float = max(0f, fingerU - lineU)
-
-    /** The largest peak offset on a screen [width] wide, the line being [lineU] from the strip's edge (never below [p0]). */
-    fun cap(width: Float, lineU: Float, p0: Float): Float = max(p0, width * CAP_SHARE - lineU)
-
-    fun peakOffset(d: Float, p0: Float, cap: Float): Float = min(cap, p0 + FACTOR * max(0f, d))
-
-    /** The fall-off's reach in slots for the peak offset [p], in proportion between P0 and the cap. */
-    fun reach(p: Float, p0: Float, cap: Float, shape: Shape): Float =
-        if (cap <= p0) shape.reachMin else shape.reachMin + (shape.reachMax - shape.reachMin) * ((p - p0) / (cap - p0)).coerceIn(0f, 1f)
+    /** What a strip size makes of the bulge, in dp (tasks 013 B1 and 020 C): the letters' center line from the edge, and P0. */
+    class Shape(val line: Float, val p0: Float)
+    /** P0 is 2.4 letters of 11. */
+    val COMPACT = Shape(18f, 26.4f)
+    val LARGER = Shape(28f, 72f)
 
     /** The band of the larger strip: its upper end, the entries' pitch and the letters' size, in one unit of length. */
     class Band { var top = 0f; var pitch = 0f; var letter = 0f }
@@ -131,35 +108,6 @@ object StripGeometry {
 
     /** The bulge's sideways offset [slots] away from the finger. */
     fun offset(slots: Float, p: Float, reach: Float): Float = p * fall(slots, reach)
-
-    /** The outline's slope (offset per slot of height, without its sign) [slots] away from the finger. */
-    fun slope(slots: Float, p: Float, reach: Float): Float {
-        val u = abs(slots) / reach
-        return if (u >= 1f) 0f else p * PI.toFloat() / (2f * reach) * sin(PI.toFloat() * u)
-    }
-
-    /**
-     * A letter's rotation in degrees, clockwise positive as on a Canvas, [slots] below the finger (negative: above). It is
-     * the outline's slope at that height, scaled so the steepest point of the bulge at the cap gets [most], and never more than that
-     * (a narrow screen's larger strip is a little steeper near the edge). On the right edge letters above the peak turn clockwise;
-     * mirrored on the left.
-     */
-    fun lean(slots: Float, p: Float, p0: Float, cap: Float, shape: Shape, left: Boolean, most: Float): Float {
-        val steepest = cap * PI.toFloat() / (2f * reach(cap, p0, cap, shape))
-        if (steepest <= 0f || slots == 0f) return 0f
-        val a = min(most, most * slope(slots, p, reach(p, p0, cap, shape)) / steepest)
-        return if ((slots < 0f) != left) a else -a
-    }
-
-    /**
-     * [lean] as it is drawn: in whole degrees, at most 13 of them to each side. The platform keeps every letter for each angle it was
-     * drawn at, for as long as the process lives; with an angle of its own for every letter and frame that grew by about a megabyte in
-     * half an hour of use (task 011 T5).
-     */
-    fun drawnLean(slots: Float, p: Float, p0: Float, cap: Float, shape: Shape, left: Boolean, most: Float, grown: Float): Float {
-        val step = max(1f, kotlin.math.ceil(most / LEAN_DEFAULT))
-        return Math.round(lean(slots, p, p0, cap, shape, left, most) * grown / step) * step
-    }
 
     /** Where the separate letter indicator goes: [u] from the strip's edge, [y] its center. Reused, so drawing allocates nothing. */
     class Spot { var u = 0f; var y = 0f }
