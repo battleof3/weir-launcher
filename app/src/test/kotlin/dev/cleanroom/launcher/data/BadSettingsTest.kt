@@ -29,7 +29,7 @@ class BadSettingsTest {
     private val chosen: Map<String, Any> by lazy {
         val p = FakePrefs()
         store(p).update {
-            it.copy(mostUsedFirst = true, swipeDown = SwipeDown.SHADE, stripLeft = true, dotPosition = DotPosition.LEFT, sizeStep = 0,
+            it.copy(mostUsedFirst = true, swipeDown = SwipeDown.SEARCH, quickSettingsSide = false, tapEmpty = true, stripLeft = true, dotPosition = DotPosition.LEFT, sizeStep = 0,
                 topContent = TopContent.CLOCK, topHeightDp = 200, weatherOn = true, weatherPlace = WeatherPlace("Here", 1.0, 2.0),
                 themeId = Themes.PAPER_ID, accentId = "wallpaper2", agendaRangeDays = 14, lightFrom = 360, darkFrom = 1200,
                 devicePlace = 3.0 to 4.0, iconPlate = "disc", noteSeed = 5, companion = "cat", tiltFull = true,
@@ -85,7 +85,7 @@ class BadSettingsTest {
     @Test fun unknownIdsAndDamagedLists() {
         val s = read(
             "theme" to "vanished", "accent" to "plaid", "icon_plate" to "hexagon9", "icon_plate_shape" to "star", "note_color" to "?",
-            "strip_companion" to "dragon", "clock_layout" to "round", "top_content" to "x", "swipe_down" to "up", "web_target" to "x",
+            "strip_companion" to "dragon", "clock_layout" to "round", "top_content" to "x", "swipe_down_v2" to "up", "web_target" to "x",
             "result_density" to "x", "temp_unit" to "k", "day_times" to "moon", "weather_where" to "x", "dot_position" to "middle",
             "light_dark" to "paper=sideways;=;;glass=dark;x", "calendars_shown" to "a:1,,5,:,6:0,7:z", "parallax_scroll_themes" to ",,,x,",
         )

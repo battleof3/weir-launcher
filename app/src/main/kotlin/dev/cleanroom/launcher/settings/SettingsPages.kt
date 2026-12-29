@@ -13,6 +13,8 @@ import dev.cleanroom.launcher.data.Density
 import dev.cleanroom.launcher.data.DotPosition
 import dev.cleanroom.launcher.data.GroupPreview
 import dev.cleanroom.launcher.data.SwipeDown
+import dev.cleanroom.launcher.dot.LockService
+import dev.cleanroom.launcher.ui.QuickRoute
 import dev.cleanroom.launcher.data.TopContent
 import dev.cleanroom.launcher.data.WebTarget
 import dev.cleanroom.launcher.dot.DotSymbols
@@ -159,9 +161,14 @@ object SettingsPages {
                 ctx.store.update { it.copy(homeOpensSearch = on) }; true
             }
             choice("swipe_down", ctx.str(R.string.setting_swipe), if (s.swipeDown == SwipeDown.SHADE) ctx.str(R.string.setting_swipe_shade_note) else null,
-                listOf(ctx.str(R.string.setting_swipe_search), ctx.str(R.string.setting_swipe_shade)), s.swipeDown.ordinal) { i ->
-                ctx.store.update { it.copy(swipeDown = if (i == 1) SwipeDown.SHADE else SwipeDown.SEARCH) }
+                listOf(ctx.str(R.string.setting_swipe_shade), ctx.str(R.string.setting_swipe_search)), if (s.swipeDown == SwipeDown.SHADE) 0 else 1) { i ->
+                ctx.store.update { it.copy(swipeDown = if (i == 0) SwipeDown.SHADE else SwipeDown.SEARCH) }
             }
+            val needsAccess = s.quickSettingsSide && QuickRoute.of(ctx.activity).broken && !LockService.enabled(ctx.activity)
+            toggle("quick_side", ctx.str(R.string.setting_quick_side), ctx.str(if (needsAccess) R.string.setting_quick_side_needs else R.string.setting_quick_side_note),
+                s.quickSettingsSide, keywords = listOf("panel", "tiles", "swipe")) { on -> ctx.store.update { it.copy(quickSettingsSide = on) }; true }
+            if (needsAccess || ctx.expanded("quick_access")) panel("quick_access", ctx.str(R.string.setting_quick_access), null, null) { p -> Panels.lockAccess(ctx, p, R.string.setting_quick_access) { p.close() } }
+            LockTaps.build(this, ctx)
         }
         section("media", ctx.str(R.string.sec_media)) {
             val access = NotificationAccess.isGranted(ctx.activity)

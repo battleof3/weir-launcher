@@ -20,6 +20,8 @@ import kotlin.math.hypot
  *   --es op move --es by 0,-192 [--ef speed 400]    the same, by a distance
  *   --es op up   --es op cancel   --es op state
  *
+ *   --es op quick --es fails error|silent|no        the way to the quick settings fails from now on, or works; what was remembered about it is forgotten (024 B2)
+ *
  * One event a frame, with the time of the frame. "WeirTouch" in logcat tells when a movement has ended.
  */
 class TouchDebugReceiver : BroadcastReceiver() {
@@ -41,6 +43,11 @@ class TouchDebugReceiver : BroadcastReceiver() {
             }
             "up" -> { finger?.end(MotionEvent.ACTION_UP); finger = null; Log.i(TAG, "up") }
             "cancel" -> { finger?.end(MotionEvent.ACTION_CANCEL); finger = null; Log.i(TAG, "canceled") }
+            "quick" -> {
+                dev.cleanroom.launcher.DebugAids.quickRouteFails = intent.getStringExtra("fails")?.takeIf { it != "no" }
+                QuickRoute.of(context).worked()
+                Log.i(TAG, "quick settings: ${dev.cleanroom.launcher.DebugAids.quickRouteFails ?: "as they are"}")
+            }
             "state" -> Log.i(TAG, finger?.let { "down ${it.at(d)}" } ?: "no finger")
         }
     }

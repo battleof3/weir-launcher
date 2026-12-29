@@ -18,7 +18,8 @@ class RootLayout(context: Context) : FrameLayout(context) {
     var inStrip: (Float, Float) -> Boolean = { _, _ -> false }
     /** dir: +1 downward, -1 upward. Returns whether the content underneath allows the swipe to count. */
     var allowed: (Int) -> Boolean = { false }
-    var onSwipe: (Int) -> Unit = {}
+    /** The direction, and where the swipe began (task 024 B2). */
+    var onSwipe: (dir: Int, fromX: Float) -> Unit = { _, _ -> }
     /** Task 018 C: asked when a finger goes down; true = the whole touch is the companion's, and goes to [claimed]. */
     var claim: ((MotionEvent) -> Boolean)? = null
     var claimed: ((MotionEvent) -> Unit)? = null
@@ -108,7 +109,7 @@ class RootLayout(context: Context) : FrameLayout(context) {
                 val fling = vy > cfg.scaledMinimumFlingVelocity
                 if ((far || fling) && allowed(dir)) {
                     tracking = false
-                    onSwipe(dir)
+                    onSwipe(dir, downX)
                     return true // children get a cancel; the gesture is ours
                 }
             }
@@ -119,7 +120,7 @@ class RootLayout(context: Context) : FrameLayout(context) {
                     val dir = if (dy > 0) 1 else -1
                     if (abs(dy) > height / 8f && abs(dy) >= abs(dx) * 1.2f && allowed(dir)) {
                         tracking = false; tracker?.recycle(); tracker = null
-                        onSwipe(dir)
+                        onSwipe(dir, downX)
                         return true
                     }
                 }

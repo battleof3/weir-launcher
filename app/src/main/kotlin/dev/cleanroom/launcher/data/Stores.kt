@@ -207,7 +207,7 @@ data class CalendarChoices(val map: Map<Long, Boolean> = emptyMap()) {
 data class Settings(
     val mostUsedFirst: Boolean = false,
     val stripShownOnHome: Boolean = true,
-    val swipeDown: SwipeDown = SwipeDown.SEARCH,
+    val swipeDown: SwipeDown = SwipeDown.SHADE,
     val stripLeft: Boolean = false,
     // 05
     val dotShown: Boolean = true,
@@ -320,6 +320,12 @@ data class Settings(
     val resultsFromBottom: Boolean = false,
     /** C1: the larger letter strip; false = the compact one. */
     val stripLarger: Boolean = true,
+    /** Task 024 B2: a swipe down on the strip's side of Home opens the quick settings. */
+    val quickSettingsSide: Boolean = true,
+    /** Task 024 B3: where a double tap locks the screen. */
+    val tapEmpty: Boolean = false,
+    val tapStrip: Boolean = false,
+    val tapEdge: Boolean = false,
     /** C7: the largest angle of the strip's letters, in degrees. */
     val letterTilt: Int = dev.cleanroom.launcher.ui.StripTuning.TILT_DEFAULT,
     /** Task 023 A and C: how far the strip's letters come out, in percent of the width, and how far they move apart, in percent. */
@@ -381,7 +387,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         return Settings(
         bool(K_MOST_USED, false),
         bool(K_STRIP_SHOWN, true),
-        if (str(K_SWIPE, "search") == "shade") SwipeDown.SHADE else SwipeDown.SEARCH,
+        if (str(K_SWIPE, "shade") == "search") SwipeDown.SEARCH else SwipeDown.SHADE,
         bool(K_LEFT, false),
         bool(K_DOT, true),
         dotPosition(),
@@ -432,6 +438,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         springyEnds = bool(K_SPRINGY, true), parallaxTilt = bool(K_TILT, false), tiltFull = bool(K_TILT_FULL, false),
         companion = (str(K_COMPANION, "") ?: "").takeIf { it.isEmpty() || dev.cleanroom.launcher.companion.CompanionKind.known(it) } ?: "", companionAnimate = bool(K_COMPANION_ANIMATE, true), companionFollow = bool(K_COMPANION_FOLLOW, true),
         favoritesInBlock = bool(K_BLOCK, false), resultsFromBottom = bool(K_FROM_BOTTOM, false), stripLarger = bool(K_STRIP_LARGER, true),
+        quickSettingsSide = bool(K_QUICK_SIDE, true), tapEmpty = bool(K_TAP_EMPTY, false), tapStrip = bool(K_TAP_STRIP, false), tapEdge = bool(K_TAP_EDGE, false),
         letterTilt = int(K_LETTER_TILT, dev.cleanroom.launcher.ui.StripTuning.TILT_DEFAULT).coerceIn(0, dev.cleanroom.launcher.ui.StripTuning.TILT_TO),
         letterTravel = int(K_LETTER_TRAVEL, dev.cleanroom.launcher.ui.StripTuning.TRAVEL_DEFAULT).coerceIn(dev.cleanroom.launcher.ui.StripTuning.TRAVEL_FROM, dev.cleanroom.launcher.ui.StripTuning.TRAVEL_TO),
         letterSpread = int(K_LETTER_SPREAD, dev.cleanroom.launcher.ui.StripTuning.SPREAD_DEFAULT).coerceIn(dev.cleanroom.launcher.ui.StripTuning.SPREAD_FROM, dev.cleanroom.launcher.ui.StripTuning.SPREAD_TO),
@@ -488,6 +495,8 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
             .putBoolean(K_MEDIA, n.mediaOnHome)
             .putBoolean(K_BLOCK, n.favoritesInBlock)
             .putBoolean(K_STRIP_LARGER, n.stripLarger)
+            .putBoolean(K_QUICK_SIDE, n.quickSettingsSide)
+            .putBoolean(K_TAP_EMPTY, n.tapEmpty).putBoolean(K_TAP_STRIP, n.tapStrip).putBoolean(K_TAP_EDGE, n.tapEdge)
             .putInt(K_LETTER_TILT, n.letterTilt).putInt(K_LETTER_TRAVEL, n.letterTravel).putInt(K_LETTER_SPREAD, n.letterSpread)
             .remove("letter_tilt")
             .putString(K_THEME, n.themeId)
@@ -549,7 +558,8 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         const val K_MOST_USED = "most_used_first"
         const val K_SCRUB_ONLY = "scrub_only_section"
         const val K_STRIP_SHOWN = "strip_shown_on_home"
-        const val K_SWIPE = "swipe_down"
+        /** Builds up to 0.8.0 stored "swipe_down" for everyone, chosen or not: it isn't read any more (024 B1). */
+        const val K_SWIPE = "swipe_down_v2"
         const val K_LEFT = "strip_left"
         const val K_PROMPT = "home_prompt_shown"
         const val K_DOT = "dot_shown"
@@ -615,6 +625,10 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         const val K_COMPANION_FOLLOW = "strip_companion_follow"
         const val K_BLOCK = "favorites_in_block"
         const val K_STRIP_LARGER = "strip_larger"
+        const val K_QUICK_SIDE = "quick_settings_side"
+        const val K_TAP_EMPTY = "double_tap_empty"
+        const val K_TAP_STRIP = "double_tap_strip"
+        const val K_TAP_EDGE = "double_tap_edge"
         /** Not "letter_tilt": builds before task 023, none of them released, wrote their default of 12 there. */
         const val K_LETTER_TILT = "letter_tilt_most"
         const val K_LETTER_TRAVEL = "letter_travel"

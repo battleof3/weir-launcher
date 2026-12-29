@@ -127,6 +127,9 @@ class LockService : AccessibilityService() {
             return flat.split(':').any { ComponentName.unflattenFromString(it) == me }
         }
 
+        /** Task 024 B2: opens the quick settings where the status-bar service's way doesn't; false when the access is missing. */
+        fun quickSettings(): Boolean = instance?.performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS) == true
+
         /** Locks the screen; false when the access is missing. */
         fun lock(context: Context): Boolean {
             val s = instance ?: return false

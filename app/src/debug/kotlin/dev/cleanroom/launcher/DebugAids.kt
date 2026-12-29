@@ -18,6 +18,8 @@ object DebugAids {
     @Volatile var noWallpaperColors = false
     /** DEBUG_WEATHER `steps_fake`: a step counter reading (-1: the sensor). */
     @Volatile var stepsFake = -1L
+    /** DEBUG_TOUCH `quick`: the status-bar service's way to the quick settings fails: "error", "silent"; null: as it is. */
+    @Volatile var quickRouteFails: String? = null
     /** DEBUG_LOOK `place`/`weather`: no request leaves. */
     @Volatile var netOff = false
 

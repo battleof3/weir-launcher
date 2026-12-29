@@ -28,6 +28,15 @@ object Panels {
         p.views.panelButton(ctx.str(android.R.string.cancel)) { p.close() },
     )
 
+    /** 05 §2a's explanation of the accessibility access, in the page; [later]: "Not now". */
+    fun lockAccess(ctx: SettingsContext, p: PanelScope, title: Int = R.string.dot_lock_dialog_title, later: () -> Unit): View = p.views.question(
+        ctx.str(title), ctx.str(R.string.dot_lock_dialog_message),
+        p.views.panelButton(ctx.str(R.string.dot_lock_dialog_open)) { system(ctx, android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+        p.views.panelButton(ctx.str(R.string.dot_lock_dialog_info)) { NotificationAccess.openAppDetails(ctx.activity) },
+        p.views.panelButton(ctx.str(R.string.dot_lock_dialog_later)) { later() },
+    )
+    private fun system(ctx: SettingsContext, i: android.content.Intent) { try { ctx.activity.startActivity(i) } catch (e: Exception) { ctx.message(R.string.action_failed) } }
+
     /** The snap point of answer 007 §2: the height the top area's content needs in full; null for "nothing". */
     fun contentHeight(ctx: SettingsContext): Int? {
         val a = ctx.activity

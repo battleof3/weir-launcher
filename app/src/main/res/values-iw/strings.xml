@@ -193,11 +193,7 @@
     <string name="dot_msg_work_refused">לא ניתן לשנות את פרופיל העבודה כרגע</string>
     <string name="dot_msg_lock_missing">הנעילה דורשת גישת נגישות, והיא כבויה</string>
     <string name="dot_msg_open_system">פתיחת ההגדרות</string>
-    <string name="lock_service_label">לחצן הנקודה: נעילת המסך</string>
-    <string name="lock_service_summary">מאפשר ללחצן הנקודה לנעול את המסך. לא קורא שום דבר מהמסך.</string>
-    <string name="lock_service_description">משמש רק כדי להפעיל את פעולת נעילת המסך של המערכת כשמבצעים את התנועה של לחצן הנקודה שהוקצתה לה. הוא לא קורא את המסך, לא עוקב אחרי מה שעושים ולא עושה שום דבר אחר.</string>
     <string name="dot_lock_dialog_title">אישור פעולת הנעילה</string>
-    <string name="dot_lock_dialog_message">כדי לנעול את המסך, מסך הבית צריך ששירות הנגישות שלו, ״לחצן הנקודה: נעילת המסך״, יהיה מופעל. הוא משמש רק להפעלת פעולת נעילת המסך ולא קורא את מה שמוצג במסך.\n\nב-Android 13 ואילך, באפליקציה שהותקנה שלא מחנות המתג עשוי להיות אפור. במקרה כזה פותחים את פרטי האפליקציה של מסך הבית, בוחרים בתפריט שלוש הנקודות, מקישים על ״אישור הגדרות מוגבלות״ וחוזרים לנגישות.</string>
     <string name="dot_lock_dialog_open">פתיחת הנגישות</string>
     <string name="dot_lock_dialog_info">פרטי האפליקציה</string>
     <string name="dot_lock_dialog_later">לא עכשיו</string>

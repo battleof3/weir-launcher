@@ -391,6 +391,9 @@ class TopArea(context: Context) : FrameLayout(context) {
         addView(col, LayoutParams(-1, -2, Gravity.TOP))
     }
 
+    /** The agenda's column takes touches over its whole height, but a tap does something only from the agenda down. */
+    fun tapsFrom(v: View): Float = agendaList?.let { if (v === it.parent) if (it.visibility == View.VISIBLE) it.top.toFloat() else Float.MAX_VALUE else null } ?: 0f
+
     private fun addAgenda(col: LinearLayout) {
         if (content == TopContent.CLOCK_AGENDA) {
             val al = AgendaTopList(context).apply {

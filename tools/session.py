@@ -115,7 +115,7 @@ CHOICE = {  # stored name: (file, category, row, {stored value: option}, the val
     "note_color": ("settings", A, "Note color", NOTE, ""),
     "parallax_tilt_full": ("settings", A, "Tilt strength", {"false": "Subtle", "true": "Full"}, "false"),
     "top_content": ("settings", H, "Top area", ids(nothing="setting_top_nothing", clock="setting_top_clock", clock_agenda="setting_top_clock_agenda", widget="setting_top_widget"), "nothing"),
-    "swipe_down": ("settings", H, "Swipe down on Home", ids(search="setting_swipe_search", shade="setting_swipe_shade"), "search"),
+    "swipe_down_v2": ("settings", H, "Swipe down on Home", ids(search="setting_swipe_search", shade="setting_swipe_shade"), "shade"),
     "clock_layout": ("settings", C, "Clock layout", dict(standard="Standard", big="Big", one_line="One line", analog="Analog", glance="Glance"), "standard"),
     "weather_where": ("settings", C, "Weather location", ids(place="weather_where_place", device="weather_where_device"), "place"),
     "temp_unit": ("settings", C, "Temperature unit", ids(auto="weather_unit_auto", c="weather_unit_c", f="weather_unit_f"), "auto"),

@@ -54,6 +54,8 @@ import dev.cleanroom.launcher.data.AppListPreview
 import dev.cleanroom.launcher.data.Fav
 import dev.cleanroom.launcher.data.Settings
 import dev.cleanroom.launcher.data.SwipeDown
+import dev.cleanroom.launcher.dot.LockService
+import dev.cleanroom.launcher.ui.DoubleTap
 import dev.cleanroom.launcher.dot.DotController
 import dev.cleanroom.launcher.dot.DotHome
 import dev.cleanroom.launcher.dot.DotView
@@ -797,8 +799,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
             override fun onItemRangeMoved(fromPosition: Int, toPosition: Int, itemCount: Int) { listMetrics = null }
         })
         listLayer = object : FrameLayout(this) {
-            /** While the list is only being drawn once invisibly (warm-up), touches pass through to Home behind it (round 8). */
-            override fun dispatchTouchEvent(ev: MotionEvent): Boolean = if (warming) false else super.dispatchTouchEvent(ev)
+            /** While the list is only being drawn once invisibly (warm-up), touches pass through to Home behind it (round 8); while it fades out too. */
+            override fun dispatchTouchEvent(ev: MotionEvent): Boolean =
+                if (warming || !listShown && ev.actionMasked == MotionEvent.ACTION_DOWN) false else super.dispatchTouchEvent(ev)
         }.apply {
             setBackgroundColor(ThemeManager.current.colors.scrimList)
             isClickable = true; defaultFocusHighlightEnabled = false
@@ -922,8 +925,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
             if (dir > 0) !favs.canScrollVertically(-1)
             else settings.swipeDown == SwipeDown.SHADE && !favs.canScrollVertically(1)
         }
-        root.onSwipe = { dir ->
-            if (dir > 0 && settings.swipeDown == SwipeDown.SHADE) expandShade() else openSearch()
+        root.onSwipe = { dir, x ->
+            if (dir > 0 && settings.quickSettingsSide && dev.cleanroom.launcher.ui.QuickRoute.inZone(x, root.width, settings.stripLeft)) openQuickSettings()
+            else if (dir > 0 && settings.swipeDown == SwipeDown.SHADE) expandShade() else openSearch()
         }
     }
 
@@ -1128,6 +1132,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
      * bring it back, the options sheet and cards in windows of their own too. Checked before every draw and when the window's focus changes; the system is only told about changes.
      */
     private fun updateStatusBar() {
+        val plain = hasWindowFocus() && plainHome()
+        if (plain != homePlain) { homePlain = plain; if (plain) homeSince = android.os.SystemClock.uptimeMillis() }
         val rest = mode == Mode.HOME && !listShown && !reorderShown && !scrubbing && !notifPanel.isOpen && !agendaSheet.isOpen && !dot.overlayOpen && !choosingIcon &&
             sheet?.isShowing != true && !HomeDialogs.anyShowing && !favs.canScrollVertically(-1)
         if (rest == statusHidden) return
@@ -2246,6 +2252,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     override fun onStop() {
         super.onStop()
+        lockedFrom?.let { lockedFrom = null; showAgain(it) } // task 024 B3: unlocking shows what was there before the first tap
         lookFade.unregister()
         startedNow = false; startedLifecycle = false
         topHeld = false
@@ -2310,6 +2317,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus && quickPending && resumedNow) { quickPending = false; quickRoute.worked() }
         if (::homeLayer.isInitialized) updateFront()
         if (::homeLayer.isInitialized) updateStatusBar() // a sheet or card in a window of its own came or went (QA r24 p2, 012 T16)
         if (hasFocus) {
@@ -2358,23 +2366,137 @@ class HomeActivity : ComponentActivity(), SearchHost {
     override fun onSearchRequested(): Boolean { openSearch(); return true }
 
     /** Expands the notification shade through the status-bar service (needs EXPAND_STATUS_BAR). */
-    private fun expandShade() {
-        try {
-            val sb = getSystemService("statusbar")
-            sb.javaClass.getMethod("expandNotificationsPanel").invoke(sb)
-        } catch (e: Exception) {
-            toast(R.string.action_failed)
+    private fun expandShade() { if (!statusBar("expandNotificationsPanel")) toast(R.string.action_failed) }
+
+    /** Whether the call went through; that says nothing about what opened. */
+    private fun statusBar(method: String): Boolean = try {
+        val sb = getSystemService("statusbar")
+        sb.javaClass.getMethod(method).invoke(sb)
+        true
+    } catch (e: Exception) { false }
+
+    private val quickRoute by lazy { dev.cleanroom.launcher.ui.QuickRoute.of(this) }
+    /** Set while it isn't known yet whether the quick settings opened. */
+    private var quickPending = false
+    private val quickCheck = Runnable {
+        if (!quickPending) return@Runnable
+        quickPending = false
+        if (resumedNow && hasWindowFocus()) { quickRoute.failed(); openQuickOtherwise() }
+    }
+
+    /**
+     * Task 024 B2: the quick settings, by the status-bar service. A call without an error may still open nothing: Home has to lose the window
+     * focus. If it doesn't, the accessibility service does it, where it is on already, or the notification shade opens.
+     */
+    private fun openQuickSettings() {
+        if (quickPending) return
+        DebugAids.log("WeirTap") { "quick settings asked for" }
+        if (quickRoute.broken) return openQuickOtherwise()
+        val fake = DebugAids.quickRouteFails
+        if (fake == "error" || fake == null && !statusBar("expandSettingsPanel")) { quickRoute.failed(); return openQuickOtherwise() }
+        if (!resumedNow || !hasWindowFocus()) return // nothing to tell it by
+        quickPending = true
+        root.removeCallbacks(quickCheck); root.postDelayed(quickCheck, dev.cleanroom.launcher.ui.QuickRoute.WAIT_MS)
+    }
+
+    private fun openQuickOtherwise() {
+        val service = LockService.quickSettings()
+        DebugAids.log("WeirTap") { if (service) "quick settings by the service" else "the shade instead" }
+        if (!service) expandShade()
+    }
+
+    // ---- task 024 B3: double tap to lock
+
+    private val doubleTap by lazy {
+        val c = android.view.ViewConfiguration.get(this)
+        DoubleTap(c.scaledTouchSlop.toFloat(), c.scaledDoubleTapSlop.toFloat(), android.view.ViewConfiguration.getDoubleTapTimeout().toLong(), android.view.ViewConfiguration.getLongPressTimeout().toLong())
+    }
+    private val touchReader by lazy { getSystemService(android.view.accessibility.AccessibilityManager::class.java) }
+    private var homeSince = 0L
+    private var homePlain = false
+    /** What was on the screen before the pair's first tap; [lockedFrom]: to be shown again after unlocking. */
+    private var tapFrom: Shown? = null
+    private var lockedFrom: Shown? = null
+    private class Shown(val list: Boolean, val position: Int, val offset: Int, val highlight: Int, val pinned: Boolean)
+
+    private fun viewNow(): Shown {
+        val lm = listRv.layoutManager as LinearLayoutManager
+        val p = lm.findFirstVisibleItemPosition()
+        return Shown(listShown, p, (lm.findViewByPosition(p)?.let { lm.getDecoratedTop(it) } ?: 0) - listRv.paddingTop, scrubber.highlightIndex, stripPinned)
+    }
+
+    private fun showAgain(v: Shown) {
+        if (!v.list) { if (listShown) hideList(false); return }
+        if (!listShown) showList(false)
+        listRv.stopScroll()
+        if (v.position >= 0) (listRv.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(v.position, v.offset)
+        scrubber.highlightIndex = v.highlight; stripPinned = v.pinned
+    }
+
+    /** Where a double tap that begins at (x, y) would lock the screen now; null: nowhere. */
+    private fun tapArea(x: Float, y: Float): DoubleTap.Area? {
+        val s = settings
+        if (!s.tapEmpty && !s.tapStrip && !s.tapEdge || LockService.instance == null || !ready || touchReader.isTouchExplorationEnabled) return null
+        val home = plainHome()
+        if (!home && (!listShown || mode != Mode.LIST || dot.overlayOpen || notifPanel.isOpen || agendaSheet.isOpen || choosingIcon || sheet?.isShowing == true || HomeDialogs.anyShowing)) return null
+        if (statusHidden && y < statusHeight()) return if (home && s.tapEdge) DoubleTap.Area.EDGE else null
+        if (dot.hits(x, y)) return null
+        if (scrubber.visibility == View.VISIBLE && scrubber.hits(x - scrubber.left, y - scrubber.top)) return if (s.tapStrip) DoubleTap.Area.STRIP else null
+        return if (home && s.tapEmpty && free(x, y)) DoubleTap.Area.EMPTY else null
+    }
+
+    /** Whether (x, y) on Home is a place where a tap does nothing: no row (over the whole width), nothing to tap, no widget, media controls, companion or message. */
+    private fun free(x: Float, y: Float): Boolean {
+        if (companion?.covers(x, y) == true) return false
+        if (snack.visibility == View.VISIBLE && inside(snack, x, y)) return false
+        for (i in 0 until favs.childCount) favs.getChildAt(i).let { v ->
+            val top = favs.top + favs.translationY + v.top + v.translationY
+            if (v !== mediaSlot && v.height > 0 && y >= top && y < top + v.height) return false
+        }
+        for (i in 0 until homeLayer.childCount) {
+            val v = homeLayer.getChildAt(i)
+            if (taps(v, x - v.left - v.translationX, y - v.top - v.translationY)) return false
+        }
+        return true
+    }
+    private fun inside(v: View, x: Float, y: Float) = x >= v.left + v.translationX && x < v.right + v.translationX && y >= v.top + v.translationY && y < v.bottom + v.translationY
+
+    private fun taps(v: View, x: Float, y: Float): Boolean {
+        if (v.visibility != View.VISIBLE || v.alpha == 0f || x < 0 || y < 0 || x >= v.width || y >= v.height) return false
+        if (v === mediaSlot || v is android.appwidget.AppWidgetHostView || v.isClickable && y >= topArea.tapsFrom(v)) return true
+        if (v is ViewGroup) for (i in 0 until v.childCount) {
+            val c = v.getChildAt(i)
+            if (taps(c, x + v.scrollX - c.left - c.translationX, y + v.scrollY - c.top - c.translationY)) return true
+        }
+        return false
+    }
+
+    /** Watches one event for [doubleTap]; [after]: Home has had it already. */
+    private fun watchTaps(ev: MotionEvent, after: Boolean) {
+        val a = ev.actionMasked
+        if (a == MotionEvent.ACTION_UP != after) return
+        when (a) {
+            MotionEvent.ACTION_DOWN -> {
+                val area = tapArea(ev.x, ev.y)
+                val still = favs.scrollState == RecyclerView.SCROLL_STATE_IDLE && listRv.scrollState == RecyclerView.SCROLL_STATE_IDLE
+                doubleTap.down(ev.x, ev.y, ev.eventTime, area, still, if (listShown) 0L else homeSince)
+                if (doubleTap.first) tapFrom = viewNow()
+                DebugAids.log("WeirTap") { "down $area still=$still home=${ev.eventTime - homeSince} list=${listRv.scrollState} favorites=${favs.scrollState}" }
+            }
+            MotionEvent.ACTION_MOVE -> doubleTap.move(ev.x, ev.y)
+            MotionEvent.ACTION_UP -> {
+                val done = doubleTap.up(ev.eventTime, stripTapKey()) ?: return
+                val from = tapFrom
+                if (!LockService.lock(this)) return
+                root.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                DebugAids.log("WeirTap") { "locked by $done" }
+                lockedFrom = from
+            }
+            else -> doubleTap.other()
         }
     }
 
-    private fun expandQuickSettings() {
-        try {
-            val sb = getSystemService("statusbar")
-            sb.javaClass.getMethod("expandSettingsPanel").invoke(sb)
-        } catch (e: Exception) {
-            toast(R.string.action_failed)
-        }
-    }
+    private fun stripTapKey(): Any? = if (doubleTap.on == DoubleTap.Area.STRIP) touchedItem else null
 
     /** Task 005 C1: opens the agenda sheet over the current view (Home or the app list). */
     private fun openAgenda() {
@@ -2420,7 +2542,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             listRv.post { if (listShown) (listRv.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(0, 0) }
         }
         override fun expandShade() = this@HomeActivity.expandShade()
-        override fun expandQuickSettings() = this@HomeActivity.expandQuickSettings()
+        override fun expandQuickSettings() = this@HomeActivity.openQuickSettings()
         override fun openSettings() = startActivity(Intents.settings(this@HomeActivity))
         override fun startExternal(i: Intent, from: View): Boolean = try {
             startActivity(i, ActivityOptions.makeScaleUpAnimation(from, 0, 0, from.width.coerceAtLeast(1), from.height.coerceAtLeast(1)).toBundle())
@@ -2654,9 +2776,10 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN && ev.eventTime < ignoreTouchUntil) return true
         // Task 012 H: while the status bar is hidden, a touch that starts where it would be stays the system's (it brings the bar back), as when the bar is shown.
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) edgeTouch = statusHidden && ev.y < statusHeight()
-        if (edgeTouch) return true
-        companion?.anyTouch(ev)
-        return super.dispatchTouchEvent(ev)
+        watchTaps(ev, after = false)
+        val taken = if (edgeTouch) true else { companion?.anyTouch(ev); super.dispatchTouchEvent(ev) }
+        watchTaps(ev, after = true)
+        return taken
     }
 
     private var edgeTouch = false

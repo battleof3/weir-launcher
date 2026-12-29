@@ -17,7 +17,7 @@ class SettingsCategoriesTest {
 
     private val expected = mapOf(
         "APPEARANCE" to listOf("theme", "accent", "size", "icon_plate", "plate_shape", "note_color"),
-        "HOME" to listOf("favorites", "top_content", "top_widget", "top_height", "home_search", "swipe_down", "media"),
+        "HOME" to listOf("favorites", "top_content", "top_widget", "top_height", "home_search", "swipe_down", "quick_side", "quick_access", "lock_taps", "media"),
         "CLOCK_WEATHER_AGENDA" to listOf("weather_show", "weather_where", "weather_place", "weather_unit", "weather_credit",
             "weather_link_om", "weather_link_met", "weather_link_license", "agenda_range", "agenda_calendars",
             "clock_layout", "clock_alarm", "clock_battery", "clock_steps", "clock_screen_time"),
@@ -43,6 +43,7 @@ class SettingsCategoriesTest {
         out.getOrPut("CLOCK_WEATHER_AGENDA") { ArrayList() } +=
             ids(File(kotlin, "weather/WeatherSettings.kt").readText()) + ids(File(kotlin, "agenda/AgendaSettings.kt").readText()) +
                 ids(File(kotlin, "settings/ClockSettings.kt").readText())
+        out.getOrPut("HOME") { ArrayList() } += ids(File(kotlin, "settings/LockTaps.kt").readText())
         out.getOrPut("APPEARANCE") { ArrayList() } += ids(File(kotlin, "settings/PlateSettings.kt").readText())
         return out
     }

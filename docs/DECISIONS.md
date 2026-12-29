@@ -144,11 +144,14 @@ answer numbers name what an entry implements; later answers and tasks win over e
 |---|---|---|---|
 | Appearance | Theme (theme) | theme, wallpaper, accent | theme (007 B3), matching wallpaper (012 A; not with Default), accent color |
 | Appearance | Size (size) | size | size step |
-| Home | Top area (top) | top_content | top area content |
+| Home | Top area (top) | favorites | the page for choosing favorites, with their number (024 A) |
+| Home | Top area | top_content | top area content |
 | Home | Top area | top_widget | widget (only with content "widget") |
 | Home | Top area | top_height | top area height (slider with the snap, in the page) |
 | Home | Gestures (gestures) | home_search | the Home button on Home opens search |
 | Home | Gestures | swipe_down | swipe down on Home |
+| Home | Gestures | quick_side, quick_access | quick settings from the strip's side; the access it needs (only on a phone where the other way is known to fail) (024 B2) |
+| Home | Gestures | lock_taps | double tap to lock: empty space, letter strip, top edge (024 B3) |
 | Home | Media (media) | media | media controls on Home (task 006 B; explains and offers the access flow without notification access) |
 | Clock, weather and agenda | Weather (weather) | weather_show, weather_where, weather_place, weather_unit | the weather settings |
 | Clock, weather and agenda | Weather | weather_credit, weather_link_om, weather_link_met, weather_link_license | source credits and license link |
@@ -676,6 +679,21 @@ Changed:
 - **The Needle** shows its own short thread only at rest; while the dashed thread is behind it there is one thread (QA r27 p3 V1).
 - **No idle acts** while the strip, and with it the companion, is hidden on Home.
 - **The Pencil's scribble** is a smooth curve through the tip's places, in pieces of about 4 dp whose waver and weight depend on the distance drawn, not on the frame rate (T11). It is drawn in 15 groups with flat ends; one call for each piece cost 8 ms a frame.
+
+## Task 024 B: gestures on Home
+- **Swipe down (B1):** the default is the notification shade. 0.8.0 and earlier wrote `swipe_down` with every change of any setting, so a stored "search" doesn't tell a choice from the old default: that key isn't read any
+  more. `swipe_down_v2` holds the choice from now on. The shade is the first option in the list.
+- **Zone (B2):** the outer quarter of the root view's width on the strip's side, compared with where the finger went down. The strip's touch area, the dot button and a companion with Follow on are asked first, as for every swipe.
+- **Way to the quick settings:** `expandSettingsPanel` of the status-bar service, also for the dot button's action. An error counts as failed at once; without one, Home has to lose the window focus within 500 ms. If Home had
+  no focus at the start, or was paused meanwhile, nothing is concluded. Then the accessibility service's action, if it is on, else the shade. Two failures in a row are kept with `Build.FINGERPRINT` (preferences file `routes`), a success clears them.
+- **The access row (B2):** the switch's row says what is missing; since a tap on that row turns the switch, a row of its own below it, "Allow opening the quick settings", offers the access. It exists only then.
+- **Accessibility service:** renamed "Lock the screen, open quick settings", because it is no longer the dot button's alone. Its Hebrew texts, and the Hebrew explanation, said that it only locks; they were removed and fall back to English.
+- **Double tap (B3):** `ui/DoubleTap.kt` only watches the touches Home gets, so a single tap is never held back. The switches store the wish; they show as on, and count, while the access is there. "Not now" takes the wish back.
+- **Empty space** is what is left when nothing below the finger can be tapped. Rows count over the whole width, a widget and the media controls over their whole area. In the agenda's column only the part from the agenda down counts, as for its tap.
+- **"Home appears"** is the moment Home has the window focus and nothing lies over it; that includes the shade closing and the return from an app.
+- **After unlocking:** what was there before the first tap (Home, or the list with its place and letter) is put back while the screen is off.
+- **Top edge:** disabled where the window has no status-bar inset or shares the screen with another. No public call says whether taps there arrive; STATUS lists what was tried.
+- **A tap within 150 ms after the list closed** started the app whose row was still fading out; the list takes no new touches once it is closing.
 
 ## Task 024 A: the favorites page
 - **`favorites/`:** `FavoritesPick` holds what the page shows and remembers (unit-tested), `FavoritesActivity` draws it, a screen of its own in the settings' task. From the empty Home it opens a task of its own, so that Back returns there.

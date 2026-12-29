@@ -987,6 +987,7 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
     // ------------------------------------------------------------------ touches (B4, C)
 
     /** Whether the point is on the companion (its drawn bounds, at least 48 dp each way) at an empty spot. */
+    fun covers(px: Float, py: Float) = on(px, py)
     private fun on(px: Float, py: Float): Boolean {
         if (view.visibility != View.VISIBLE || view.alpha < 0.5f || !host.surface()) return false
         val e = extent(size, angle)

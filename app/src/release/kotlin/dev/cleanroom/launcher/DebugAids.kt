@@ -10,6 +10,7 @@ object DebugAids {
     val wallpaperColors: List<Int>? get() = null
     val noWallpaperColors: Boolean get() = false
     val stepsFake: Long get() = -1L
+    val quickRouteFails: String? get() = null
     val netOff: Boolean get() = false
     inline fun log(tag: String, message: () -> String) {}
     fun request(purpose: Any, url: String) {}
