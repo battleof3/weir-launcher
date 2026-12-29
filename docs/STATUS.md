@@ -2,7 +2,7 @@
 
 Round 37: the feedback of QA round 36 and task 024, which make version 0.9.0 (versionCode 12). Weir (package
 `dev.cleanroom.launcher`) is a home-screen launcher built with Android Views, minSdk 26, targetSdk 36. Full check:
-`gradle assembleDebug assembleRelease testDebugUnitTest lintDebug` (@TESTS@ unit tests, 0 failed; lint without errors) and
+`gradle assembleDebug assembleRelease testDebugUnitTest lintDebug` (700 unit tests, 0 failed; lint without errors) and
 `tools/spelling.py` (nothing found). The APKs in `app/build/outputs` are built from the round's last commit; the release one is unsigned,
 because no release key is kept here. Building, signing and the scripts named below are in `docs/BUILDING.md`. The previous reports are in
 `docs/history` (`STATUS-r36.md` for task 023).
@@ -38,7 +38,7 @@ Everything edition 2 describes, with:
 | Item | Result |
 |---|---|
 | Memory after the first scrub (part C) | **Cause:** not memory in use, but pictures no longer used, native memory that the runtime frees only when it collects. After a forced collection both builds have the same (56.9 to 57.1 MB native). Fixed: one collection, off the main thread, 4 s after the strip was used. See "Measurements" |
-| Typing with results from the bottom (part C) | no cost of its own found: 31.3% missed from the bottom, 31.8% from the top in a first run. Nothing changed. See "Measurements" |
+| Typing with results from the bottom (part C) | no cost of its own found: 31.3% missed from the bottom, 31.8% from the top in a first run. Nothing changed. **Not met in every run**, see "Measurements" |
 | 020 T18, the letters' contrast against a label (part D) | **better**: before, 15 of 48 states were below the label, by up to 4%; now 4 are, by at most 2% |
 | 020 T8, the weather symbol with Big (part D) | **fixed**: what is drawn starts on the shared edge (x = 120 px, was 128) |
 | 022 T4, contrast of the media symbols (part E) | **measured**: symbols that can be used have at least 8.5:1 (jumps 7.9:1), dimmed ones at least 2.5:1 and at most 0.34 of the usable ones' contrast. Over a busy wallpaper a dimmed one goes down to 1.62:1 in 5 cases |
@@ -47,7 +47,7 @@ Everything edition 2 describes, with:
 **Task 024**
 | Part | Result |
 |---|---|
-| A, favorites page | **met**: order, suggestions, slips, dragging, search, keyboard, right-to-left, an app removed during a drag. Opens in about 74 ms (debug build, more than 200 apps; limit 300) |
+| A, favorites page | **met**: order, suggestions, slips, dragging, search, keyboard, right-to-left, 3 buttons, an app removed during a drag. Opens in about 74 ms (debug build, more than 200 apps; limit 300) |
 | B, gestures | **met** on Android 14: the shade, the quick settings within 4 dp of the zone's border, no panel from a scrub, the ways to fall back with an error, with nothing happening (500 ms) and with the service; each switch locks only in its area; after unlocking, the earlier view is back. Also with 3 buttons, animations off and the strip on the left |
 | C, the clock's look | **met**: all weights, sizes and alignments in the five layouts (Glance has no alignment), 12-hour format, smallest and largest step, right-to-left. Centers at most 1.8 dp from the middle. In the other 11 themes the clock is the same as in 0.8.0 pixel by pixel; in Default only the date, the weather and the chips are lighter |
 | C, T14 (contrast) | thin letters lost 3 to 17% over a busy wallpaper, so their shadow is drawn two or three times. Of 264 values, over white, black and busy, one is still below both its target and its value of today, by 1% (4.08 for 4.13, Cat café's date) |
@@ -135,5 +135,33 @@ Now the square's center is 0.0 dp from the screen's middle in Low and at set hei
 | Letters of the bulge over app names, Compact's above all | 013 T9, 023 | readable by their shadow, faint over busy icons |
 | Real icon packs other than the test packs | 013 T3 | none can be installed here; a 16,000-icon test pack was used |
 
+## Measurements (29 December, release builds, against 8fbd8d0 (0.8.0), interleaved, one emulator, no build running)
+Measured with the build before the last two commits, which add a tick to check boxes and change scripts and documents.
 
-@MEAS@
+| | 0.8.0 | this build |
+|---|---|---|
+| Cold start, defaults, ms, median (range), 42 starts each | 299.5 (277-333) | 301.5 (277-349) |
+| Cold start, centered clock with weather and all three double-tap switches on, 42 starts | | 299.0 (283-319) |
+| Memory, PSS 15 s after Home, Default, MB, median of 8 | 79.1 | 79.1 |
+| Memory, previews and media, MB, median of 8 | 82.8 | 82.7 |
+| Release APK, unsigned, bytes | 2,061,267 | 2,131,119 (+68 KB, 3.4%) |
+
+The medians of the cold start are 2 ms (0.7%) apart, less than one start differs from the next.
+
+**Scrubbing**, 4 blocks of 20 s, each after a new install, median:
+| | 90% of frames within, ms | Missed, % | Memory 10 s after, MB |
+|---|---|---|---|
+| Default: 0.8.0 / this build / tilt at 36 degrees | 48 / 48 / 48 | 20.5 / 19.7 / 20.2 | 79.6 / 73.1 / 73.6 |
+| Glass: 0.8.0 / this build | 53 / 53 | 28.9 / 29.0 | 77.2 / 71.5 |
+
+**Typing in search:** missed frames, all blocks together:
+| | 0.8.0, from the top | from the top | from the bottom |
+|---|---|---|---|
+| Frames only, 5 blocks (about 1,600 frames each) | 36.2% | 36.0% | 36.8% |
+| Letter by letter, 3 blocks (about 1,100 frames each) | 41.9% | 39.7% | 43.1% |
+| A letter to its rows, ms, median of 120 | 32.0 | 32.5 | 31.6 |
+
+From the top is as good as 0.8.0. From the bottom the longer run is 0.8 points above the top (limit 1), the shorter one 3.4, as QA saw; single blocks of the same way lie up to 3.7 points apart. The time from a letter to its rows is no longer. So no cost of its own could be
+shown, but the limit isn't met in every run.
+
+Not measured against 0.8.0: the favorites page's opening on a release build (74 ms in the debug build).

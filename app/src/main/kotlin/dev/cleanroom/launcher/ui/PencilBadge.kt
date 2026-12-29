@@ -28,7 +28,7 @@ class PencilBadge(context: Context) : View(context) {
         val half = width / 2f
         paint.color = ground; c.drawCircle(half, half, half, paint)
         paint.color = Contrast.withAlpha(t.colors.textPrimary, 0xFF); c.drawCircle(half, half, half - dp(RING_DP), paint)
-        // Drawn upright on a 16-unit disc, then leant: point, shaft and the end apart from it.
+        // Drawn upright on a 16-unit disc, then tilted: point, shaft and the end apart from it.
         val u = (width - 2 * dp(RING_DP)) / DISC_DP
         pencil.rewind()
         pencil.moveTo(0f, 5f * u); pencil.lineTo(-1.6f * u, 2.6f * u); pencil.lineTo(1.6f * u, 2.6f * u); pencil.close()

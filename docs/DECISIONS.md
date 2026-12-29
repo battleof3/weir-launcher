@@ -251,6 +251,9 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Round 27 size and memory:** the release APK grows by 491,710 bytes: 401,756 of it the two fonts task 016 asks for, 89,954 the five themes, five plates and ten wallpapers drawn in code (T21 allows 150 KB). Memory with Default reads 0.4 to 0.5 MB (0.5 %) more in three readings each, probably the added code and theme values. Accepted, as the task asks for them. The new themes keep panel and button pictures while they are shown; Skeuomorphic's leather is the largest (about 20 MB more than Default).
 - **Round 28 size:** the release APK grows by 116,828 bytes: about 50 KB for the springy ends and the parallax, 62 KB for the ten companions, all drawn in code, and 5 KB for answer 016 and the QA fixes. Each task may add 100 KB. Memory with Default reads at most 0.4 MB more, within what readings of one build differ by; cold start is level.
 - **Round 29 size:** the release APK shrinks from 4.37 to 2.03 MB (signed): the libraries' and the app's code and resources that nothing uses are taken out by the shrinker. Names in the code are kept, so that a stack trace in a report can be read.
+- **Size of 0.9.0:** the release APK grows by about 70 KB (3.4%) over 0.8.0 for task 024: the favorites page, the weather card, the widget picker, the clock's settings, the gestures and their texts. No pictures or libraries.
+- **Memory after scrubbing:** the runtime is asked once, 4 s after the strip was used, to give back pictures no longer used.
+- **Typing with results from the bottom** is left as it is: no cost of its own was found, and the difference is within what runs of the same build differ by.
 - **Size of 0.8.0:** the release APK grows by 34 KB (1.7%) over 0.7.0 for tasks 020 to 023; no new pictures or libraries.
 - **Cold start of 0.8.0:** its median is 3.5 to 7 ms (1 to 2%) above 0.7.0's on the emulator, with equal means in one of the runs. Task 023 adds nothing to it: a build from the middle of round 35 is as slow. Which part of tasks 020 to 022 it comes from was not looked for: it is less than one start differs from the next (270 to 339 ms). Accepted for that reason.
 - **Round 32 size:** the release APK grows by 7,412 bytes (0.4 %) for the fixes of QA rounds 28 and 29; no new pictures or libraries.
@@ -714,6 +717,7 @@ Changed:
 - **While a row is dragged** apps that come or go show after the drop.
 - **Unavailable favorites** stay behind the one they followed after every reorder, on the reorder screen too (`FavoritesLogic.reorder`); they went to the end before.
 - **Suggestions** are made once per visit; ties go by the alphabet.
+- **Check boxes** drawn from a theme's control colors have a tick in the page's background color (at least 3:1, a unit test); they were filled squares before.
 - **Keyboard:** the arrow toward the row's end leads to the handle, up and down on it move the row. The screen reader has the same as actions of the row.
 - **The hint on the empty Home** has a new text; its Hebrew text was about the app list and is gone, so Hebrew shows the English one.
 
