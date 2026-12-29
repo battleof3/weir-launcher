@@ -318,6 +318,8 @@ data class Settings(
     val favoritesInBlock: Boolean = false,
     /** Task 021 A: search results run upward from the field. */
     val resultsFromBottom: Boolean = false,
+    /** Task 024 F3: the newly installed apps follow the settings entry at the end of the app list. */
+    val recentApps: Boolean = true,
     /** C1: the larger letter strip; false = the compact one. */
     val stripLarger: Boolean = true,
     /** Task 024 B2: a swipe down on the strip's side of Home opens the quick settings. */
@@ -437,7 +439,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         parallaxThemes = (str(K_PARALLAX, "") ?: "").split(',').filter { it.isNotEmpty() }.toSet(),
         springyEnds = bool(K_SPRINGY, true), parallaxTilt = bool(K_TILT, false), tiltFull = bool(K_TILT_FULL, false),
         companion = (str(K_COMPANION, "") ?: "").takeIf { it.isEmpty() || dev.cleanroom.launcher.companion.CompanionKind.known(it) } ?: "", companionAnimate = bool(K_COMPANION_ANIMATE, true), companionFollow = bool(K_COMPANION_FOLLOW, true),
-        favoritesInBlock = bool(K_BLOCK, false), resultsFromBottom = bool(K_FROM_BOTTOM, false), stripLarger = bool(K_STRIP_LARGER, true),
+        favoritesInBlock = bool(K_BLOCK, false), resultsFromBottom = bool(K_FROM_BOTTOM, false), recentApps = bool(K_RECENT_APPS, true), stripLarger = bool(K_STRIP_LARGER, true),
         quickSettingsSide = bool(K_QUICK_SIDE, true), tapEmpty = bool(K_TAP_EMPTY, false), tapStrip = bool(K_TAP_STRIP, false), tapEdge = bool(K_TAP_EDGE, false),
         letterTilt = int(K_LETTER_TILT, dev.cleanroom.launcher.ui.StripTuning.TILT_DEFAULT).coerceIn(0, dev.cleanroom.launcher.ui.StripTuning.TILT_TO),
         letterTravel = int(K_LETTER_TRAVEL, dev.cleanroom.launcher.ui.StripTuning.TRAVEL_DEFAULT).coerceIn(dev.cleanroom.launcher.ui.StripTuning.TRAVEL_FROM, dev.cleanroom.launcher.ui.StripTuning.TRAVEL_TO),
@@ -448,6 +450,9 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
     /** The size step, read straight from the prefs file: Home needs it to build its rows before the settings flow has delivered. */
     fun sizeStepNow(): Int = int(K_SIZE, dev.cleanroom.launcher.ui.UiScale.DEFAULT_STEP)
         .takeIf { it in dev.cleanroom.launcher.ui.UiScale.STEPS.indices } ?: dev.cleanroom.launcher.ui.UiScale.DEFAULT_STEP
+
+    /** Task 024 F3, read straight from the prefs file like [sizeStepNow]: the list's model is also built before the settings have arrived. */
+    fun recentAppsNow(): Boolean = bool(K_RECENT_APPS, true)
 
     /** Synchronous read for the settings screen, which is allowed to wait for its own small prefs file. */
     fun current(): Settings = _state.value ?: read()
@@ -471,6 +476,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
             .putBoolean(K_STORE_ROW, n.appStoreRow)
             .putString(K_DENSITY, n.density.id)
             .putBoolean(K_FROM_BOTTOM, n.resultsFromBottom)
+            .putBoolean(K_RECENT_APPS, n.recentApps)
             .putBoolean(K_NOTIF, n.notificationsOn)
             .putBoolean(K_NOTIF_HIDE, n.hideNotificationText)
             .putBoolean(K_CONTACTS, n.searchContacts)
@@ -580,6 +586,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         const val K_STORE_ROW = "store_row"
         const val K_DENSITY = "result_density"
         const val K_FROM_BOTTOM = "results_from_bottom"
+        const val K_RECENT_APPS = "recent_apps_at_end"
         const val K_SETTINGS_SEARCH = "search_settings"
         const val K_SMS = "search_messages"
         const val K_LAST_MSGS = "notif_last_messages"

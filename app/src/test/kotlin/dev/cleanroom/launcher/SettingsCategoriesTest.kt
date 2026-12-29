@@ -21,7 +21,7 @@ class SettingsCategoriesTest {
         "CLOCK_WEATHER_AGENDA" to listOf("weather_show", "weather_where", "weather_place", "weather_unit", "weather_credit",
             "weather_link_om", "weather_link_met", "weather_link_license", "agenda_range", "agenda_calendars",
             "clock_layout", "clock_alarm", "clock_battery", "clock_steps", "clock_screen_time"),
-        "APP_LIST" to listOf("order", "strip", "strip_side", "strip_both", "strip_scrub", "applist_preview", "applist_swipes"),
+        "APP_LIST" to listOf("order", "strip", "strip_side", "strip_both", "strip_scrub", "applist_preview", "applist_swipes", "recent_apps"),
         "DOT" to listOf("dot_show", "dot_position", "dot_gestures"),
         "NOTIFICATIONS" to listOf("notif", "notif_broken", "notif_hide", "notif_group", "notif_last", "notif_call"),
         "SEARCH" to listOf("contacts", "device_settings", "messages", "web", "web_target", "store", "density"),

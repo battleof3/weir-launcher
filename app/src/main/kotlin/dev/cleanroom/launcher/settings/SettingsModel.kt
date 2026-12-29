@@ -191,7 +191,7 @@ class SettingsHit(val category: SettingsCategory, val sectionId: String, val sec
 /**
  * A3: matches the words of a setting's name, its values (all options of a choice), its note and its keywords, in the
  * current language. Each word of the query must start a word of that text (accents and case folded), so "strip" finds
- * "Letter strip on Home" and "dens" finds "Result density".
+ * "Letter strip on Home" and "dens" finds it by the keyword "density".
  */
 object SettingsSearchMatcher {
     fun fold(s: CharSequence): String =

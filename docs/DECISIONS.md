@@ -42,7 +42,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Work profile:** a locked profile is treated like an unavailable one; a paused profile's entries are drawn dimmed. Tapping a dimmed row launches through `LauncherApps.startMainActivity` (the system's own unpause prompt); not recorded in usage. Dimmed launches never call `requestQuietModeEnabled`.
 - **Caching:** labels and normalized forms cached on disk per component (APK stamp); icons of all entries likewise (24 MB memory cache, about 430 icons at 400 dpi, demand-first queue, failed loads retry after 1, 2, 3 s; availability callbacks do not evict icons). The entry list itself is never cached (live query every start).
 - **Pull-down at the top of the list** (more than 1/8 of the list's height) returns to Home; so does a quick flick down there (released within 300 ms after at least 1/16 of the height, `PULL_FLICK_MS`), however few move events the drag delivers (QA r19 part 1, 001 #29).
-- **Options sheet:** bottom dialog; Uninstall for system apps shown disabled with an explanation; uninstall uses `ACTION_DELETE` with `EXTRA_USER` for work apps. "Change icon" (013) comes last.
+- **Options sheet:** bottom dialog; Uninstall for system apps shown disabled with an explanation; uninstall uses `ACTION_DELETE` with `EXTRA_USER` for work apps. The header icon is the button for the icon choice (task 024 F1, below).
 - **Loading:** a strip touch before the entries are loaded shows a skeleton list (`ListSkeleton`, "Loading apps" for screen readers) that cross-fades (140 ms) to the rows at the touched section (matched by letter; letter gone: next section, or the end).
 - **Package replaced while scrubbing:** the new model is held (`heldModel`) and applied after release.
 
@@ -74,7 +74,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Plain Home** = started, window focused, mode Home, nothing else open ("started", not "resumed"). Home resets to plain Home when it stops after launching something and on a Home press.
 - **Legibility:** a soft black veil (`HomeScrim`) behind the status-bar zone, top area and favorites (to the last row, then ending along a soft curve over 160 dp, without a visible edge; strength 25-55 % from the brightest of the wallpaper's three main colors, `WallpaperTone.scrimAlpha`); status-bar icons stay white; labels have a wide soft halo under two dense shadows.
 - **Taps after a swipe:** a row ignores an UP far from its DOWN with no MOVE between, unless it ends a clearly sideways swipe on a row with a preview; Home's root recognizes such a DOWN-UP pair by its travel. Touches pass through while the list warms up invisibly.
-- **Home messages** use the launcher's own pill (`HomeSnack`, 2.5 s). On Home it is centered in the dot button's band below the last favorite row, keeping the button's column free on the button's side only and centered in the remaining width (QA r19 part 1: a two-line message grew upward over the last favorite); a message still taller than the band first gets smaller text (14 sp down to 12 sp), and only then grows upward. The tenth-favorite message is shorter ("Over 9 favorites may need scrolling"), so it fits on one line. With the keyboard up it sits above the search field. Search and the notification panel use the same pill (task 007: no system toasts on the launcher's own surfaces).
+- **Home messages** use the launcher's own pill (`HomeSnack`, 2.5 s; it can be swiped away, task 024 F2). On Home it is centered in the dot button's band below the last favorite row, keeping the button's column free on the button's side only and centered in the remaining width (QA r19 part 1: a two-line message grew upward over the last favorite); a message still taller than the band first gets smaller text (14 sp down to 12 sp), and only then grows upward. The tenth-favorite message is shorter ("Over 9 favorites may need scrolling"), so it fits on one line. With the keyboard up it sits above the search field. Search and the notification panel use the same pill (task 007: no system toasts on the launcher's own surfaces).
 - **Home prompt:** shown once, only if the launcher lacks the home role; `RoleManager` (API 29+) or `ACTION_HOME_SETTINGS`. Touches are swallowed for 400 ms after its dialog closes.
 - **Cold-start reveal:** favorites, strip and dot button are revealed together with one 150 ms fade once ready; With notifications on the reveal also waits for the first notification snapshot. After a 600 ms grace the icons alone are waited for, up to 2.5 s in all, while any favorite's icon is still being drawn (the first start after an update or a change of look): Home comes a little later, but no row shows a blank disc (QA r25 p3 F1). An icon that can't be drawn is not waited for. The rows' low place is worked out with the first placement; before round 28 the first frame of every start had them at the top. The favorites list has no item animator until the reveal has finished.
 - **Swipe down (task 004, spec 04):** setting search (default) or notification shade. Search triggers on a drag of more than 1/8 of the screen height or a fling above the platform minimum (after 2x touch slop), anywhere except the strip, and on the favorites only when the list is at its top. Shade uses reflection on the status-bar service (`EXPAND_STATUS_BAR`, toast on failure); in shade mode swipe up on Home opens search (when favorites cannot scroll further). Setting "Home opens search by typing" (`homeOpensSearch`, on); the hardware search key and hardware-keyboard typing also open search.
@@ -88,7 +88,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Unassigned tap** opens the picker for tap and returns to plain Home (from the menu: back to the menu). A screen-reader double tap behaves like a tap (answer 002). The options menu stays on top of the button and halo (answer 002 item 6); the halo fades within 80 ms when an assigned action starts.
 - **Assigned app in a paused work profile (answer 004 item 2):** launches exactly like a tap on the list entry (the system's unpause prompt); assignment kept. "Does nothing, with a short message" applies only to other temporarily unavailable cases.
 - **Fast start:** each assignment's face is saved in `cacheDir/dot-faces`, read synchronously at the next start and re-resolved once per process; resolving and launching go straight to `LauncherApps`. The button is not shown until the stored assignments are read and the tap face is known, and only after Home is revealed.
-- **Menu:** rows "Gesture, Action" (work copies add ", work profile"), then change icon, open settings, hide the button, leaving the button's band free; hide shows a message (6 s with an action, 3.5 s without). The assignment text wraps to two lines (max 200 dp).
+- **Menu:** rows "Gesture, Action" (work copies add ", work profile"), then change icon, open settings, hide the button, leaving the button's band free; hide shows a message (9 s with an action, 4 s without). The assignment text wraps to two lines (max 200 dp).
 - **Icon chooser:** "Follow the tap action" (default) plus 10 symbols (dot, ring, plus, star, heart, bolt, diamond, moon, sun, drop), stored in `dot.db` table `meta`; the label stays the tap action's; spoken names with ", Current" on the chosen one.
 - **Picker:** search field, apps expand to show shortcuts (one background pass per open finds which apps have shortcuts, cached; unknown = no expand control; DiffUtil keeps the control's view), "Remove assignment" on top; strip with a diamond top marker for the built-in actions, then `#` and letters, no end marker, hidden while the search field has text, releasing only scrolls. Rows 56 dp, icon 36 dp, 12 dp start padding, names up to two lines; the 190 px beside the rows (touch width + 4 dp) is the strip's touch area on both edges while both edges is on; the picker's strip declares its own exclusion rect and follows strip settings live. A row taller than its view after layout is measured again once per bind. Labels take the paragraph direction of their first strong letter.
 - **Built-in actions:** open app list, search, agenda (task 005 C1), settings, camera, notification shade, quick settings (by reflection), lock screen, flashlight, work-profile pause/resume, plus apps, shortcuts. Not offered: recents, assistant, freeing memory (no API can do what the name promises, A05.5).
@@ -132,7 +132,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Enter with no app result:** acts on the first Contact, Setting, Message or Web row in display order, computed at the press; that row shows "Press Go to open" in the accent color.
 - **Messages:** SMS search behind a setting (default off); rows show name at the start and time at the end by layout direction.
 - **Restore:** the open query is saved in `onSaveInstanceState` (only when search is open and nothing launched) so search returns after the Activity was destroyed under launcher settings.
-- **Result density:** setting fewest / standard / most for contacts, settings and messages counts.
+- **Number of results** (024 F5; before: result density): few / medium / many for contacts, settings and messages counts.
 - **Device-dependent index items (QA r10 part 4 obs. 2):** "Adaptive brightness" items are left out unless the framework's `config_automatic_brightness_available` is true (read through the app's resources, so a runtime overlay that enables it counts).
 - **Web row with a browser that lacks the web-search action** (e.g. Chrome as default): the row uses the unrestricted web-search path (system chooser); viewing a search URL instead is ruled out by 003 C07.2.
 
@@ -156,7 +156,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 | Clock, weather and agenda | Weather (weather) | weather_show, weather_where, weather_place, weather_unit | the weather settings |
 | Clock, weather and agenda | Weather | weather_credit, weather_link_om, weather_link_met, weather_link_license | source credits and license link |
 | Clock, weather and agenda | Agenda (agenda) | agenda_range, agenda_calendars | the agenda settings |
-| App list and letter strip | App list (list) | order, applist_preview, applist_swipes | order inside a letter, preview style, the favorites' swipes |
+| App list and letter strip | App list (list) | order, applist_preview, applist_swipes, recent_apps | order inside a letter, preview style, the favorites' swipes, recently installed apps at the end |
 | App list and letter strip | Letter strip (strip) | strip, strip_side, strip_size, letter_travel, letter_spread, letter_tilt, strip_both, strip_scrub | strip on Home, side, size, travel, spread, tilt, both edges, only the selected section while scrubbing |
 | Dot button | Button (button) | dot_show, dot_position | show; right, left or following the strip (012 G) |
 | Dot button | Icon (icon) | dot_icon | the button's icon (new row; also still in the button's own menu) |
@@ -166,7 +166,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 | Notifications | Calls and progress (ongoing) | notif_call | call and progress notifications |
 | Search | Sources (sources) | contacts, device_settings, messages (only builds with SMS search) | search sources |
 | Search | Web and store (web) | web, web_target, store | web row, where it goes, app-store row |
-| Search | Results (results) | density, result_order | result density, result order |
+| Search | Results (results) | density, result_order | number of results, result order |
 | About | The app (app) | about_version, about_license, about_license_link, about_source | name and version, GPL-3.0 with a link to the license text, source address (only when `projectUrl` is not the placeholder) |
 | About | Credits (credits) | about_credits | third-party components (short text in strings; the full list stays in docs/CREDITS.md) |
 
@@ -705,6 +705,19 @@ Changed:
 - **Suggestions** are made once per visit; ties go by the alphabet.
 - **Keyboard:** the arrow toward the row's end leads to the handle, up and down on it move the row. The screen reader has the same as actions of the row.
 - **The hint on the empty Home** has a new text; its Hebrew text was about the app list and is gone, so Hebrew shows the English one.
+
+## Task 024 F: small things
+
+- **Pencil on the sheet's icon:** our own drawing (`PencilBadge`): a 16 dp disc in the theme's text color, the pencil in the sheet's solid color, a 1.5 dp ring of the latter around it, so it stands out of any icon (at least 3:1 in every theme, a unit
+  test). Upper corner at the end side; the work badge is at the lower one. The button is the icon with at least 48 dp around it (4 dp beyond it on each side or more); the header's spaces are that much smaller, so nothing moved.
+- **Messages** (`SwipeAway`): the direction, sideways or down, is settled at the touch slop. Gone past a third of the width or height, or flung at 4 times the platform's minimum fling speed the way it was moved (150 ms out); else back with the usual spring.
+  Its time stops at the finger's DOWN and what was left goes on at UP. A moved finger takes the touch from the message's button. Screen readers get "dismiss" on the message, its text and its button. Home's swipes and the companion leave a
+  touch that starts on a message alone. A swiped wallpaper message counts as seen.
+- **Room under a message** (settings pages, Icons, Wallpapers): while it shows, the page gets bottom padding up to 8 dp above its top; it goes with the message.
+- **The system toast** for a message over another app (the calendar opened on a wrong day) stays the platform's: it can't be swiped.
+- **Recently installed apps:** stored as `recent_apps_at_end`, default on; read straight from the preferences, since the list's model is also built before the settings arrive.
+- **Pure black's dot button:** Default's plate (`#EB262B33`, white symbol, no ring); light: `#E4E6EA` with Default light's `#1B1B1B`. The accent ring mark is gone from the themes; in the previews the mark takes the symbol's color.
+- **Number of results:** the values are Few, Medium and Many; the stored values are unchanged, and "density" is a keyword of the row.
 
 ## QA round 36 (round 37)
 - **Memory after a scrub:** what differed from one start to the next was not memory in use but pictures no longer used, native memory the runtime frees only when it collects: after a forced collection 0.8.0

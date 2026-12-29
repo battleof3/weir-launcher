@@ -65,6 +65,17 @@ class SortingTest {
         assertEquals("App1", extra.first())
     }
 
+    @Test fun withoutRecentAppsTheEndHoldsOnlyTheSettingsEntry() {
+        val now = 10 * DAY_MS
+        val e = listOf(entry("Apple"), entry("Avocado", installed = now - 1000))
+        val m = AppListBuilder.build(e, false, emptyMap(), now, recent = false)
+        assertTrue(m.rows.last() === SettingsRow)
+        assertEquals(m.extraRow, m.rows.size - 1)
+        assertEquals(StripItem.More, m.stripItems.last())
+        assertEquals(m.extraRow, m.rowForStrip(m.stripItems.size - 1))
+        assertEquals(listOf("Apple", "Avocado"), m.rows.filterIsInstance<AppRow>().map { it.entry.label })
+    }
+
     @Test fun usageMapKeyType() { assertEquals("0/x", EntryKey("x", 0).id) }
 }
 

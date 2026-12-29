@@ -11,10 +11,15 @@ import android.widget.TextView
 
 /**
  * The launcher's own transient message (replaces system toasts on Home): a pill centered above the navigation area and the dot
- * button's band, so it never covers the button or the bar. Touches pass through it.
+ * button's band, so it never covers the button or the bar. A touch on it stays on it, and a finger can swipe it away (task 024 F2).
  */
-class HomeSnack(context: Context) : TextView(context) {
+class HomeSnack(context: Context) : TextView(context), dev.cleanroom.launcher.ui.MessageSurface {
+    /** Where [onLayout] puts the message; a swipe moves it from there. */
+    private var restX = 0f
+    private var restY = 0f
     private val hide = Runnable { animate().alpha(0f).setDuration(150).withEndAction { visibility = View.GONE }.start() }
+    private val swipe: SwipeAway = SwipeAway(this, expire = { hide.run() }, swiped = { visibility = View.GONE },
+        place = { x, y -> translationX = restX + x; translationY = restY + y })
 
     init {
         visibility = View.GONE
@@ -23,7 +28,10 @@ class HomeSnack(context: Context) : TextView(context) {
         applyTheme(ThemeManager.current)
         isClickable = false
         accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
+        swipe.dismissAction(this)
     }
+
+    override fun onTouchEvent(event: android.view.MotionEvent): Boolean = swipe.touch(event)
 
     fun applyTheme(t: Theme) {
         setTextColor(t.colors.textPrimary)
@@ -72,10 +80,11 @@ class HomeSnack(context: Context) : TextView(context) {
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
-        translationY = if (band > 0) -maxOf(0, (band - height) / 2).toFloat() else 0f
+        restY = if (band > 0) -maxOf(0, (band - height) / 2).toFloat() else 0f
         val lp = layoutParams as? FrameLayout.LayoutParams
         val parentW = (parent as? View)?.width ?: 0
-        translationX = if (lp == null || parentW == 0) 0f else maxOf(0, (parentW - lp.leftMargin - lp.rightMargin - width) / 2).toFloat()
+        restX = if (lp == null || parentW == 0) 0f else maxOf(0, (parentW - lp.leftMargin - lp.rightMargin - width) / 2).toFloat()
+        translationX = restX + swipe.offsetX; translationY = restY + swipe.offsetY
     }
 
     private companion object {
@@ -84,13 +93,12 @@ class HomeSnack(context: Context) : TextView(context) {
     }
 
     fun show(message: CharSequence) {
-        removeCallbacks(hide)
         text = message
         animate().cancel()
+        swipe.stay(2500)
         alpha = 0f; visibility = View.VISIBLE
         animate().alpha(1f).setDuration(150).start()
         announceForAccessibility(message)
         dev.cleanroom.launcher.DebugAids.log("HomeSnack") { "a message is shown" } // not its words: they can name an app or a shortcut
-        postDelayed(hide, 2500)
     }
 }

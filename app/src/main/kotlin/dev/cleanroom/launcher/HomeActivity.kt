@@ -405,7 +405,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         override fun stripColumn(left: Boolean) = sideReserve(left).toFloat()
         override fun emptySpot(x: Float, y: Float): Boolean {
             if (!surface() || notifPanel.isOpen || agendaSheet.isOpen || dot.overlayOpen || choosingIcon || dot.hits(x, y) || scrubber.hits(x, y)) return false
-            if (snack.visibility == View.VISIBLE && takes(snack, x - snack.left - snack.translationX, y - snack.top - snack.translationY)) return false
+            if (root.messageAt(x, y)) return false
             val layer: ViewGroup = if (listShown) listLayer else homeLayer
             for (i in 0 until layer.childCount) {
                 val v = layer.getChildAt(i)
@@ -471,7 +471,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         UiScale.factor = UiScale.forStep(app.settings.sizeStepNow()) // before any row view exists (task 004 B6)
         builtScale = UiScale.factor
         dev.cleanroom.launcher.ui.HomeRows.measure(this)
-        app.repo.modelBuilder = { list -> val n = System.currentTimeMillis(); Built(list, false, emptyMap(), n, AppListBuilder.build(list, false, emptyMap(), n, ::hides)) }
+        app.repo.modelBuilder = { list -> val n = System.currentTimeMillis(); val recent = app.settings.recentAppsNow(); Built(list, false, emptyMap(), n, AppListBuilder.build(list, false, emptyMap(), n, recent, ::hides), recent) }
         lastDensity = resources.configuration.densityDpi; lastFontScale = resources.configuration.fontScale
         WindowCompat.setDecorFitsSystemWindows(window, false)
         if (Build.VERSION.SDK_INT >= 28) window.attributes.layoutInDisplayCutoutMode =
@@ -1252,18 +1252,19 @@ class HomeActivity : ComponentActivity(), SearchHost {
             return
         }
         val usage = app.usage.counts(now)
+        val recent = app.settings.recentAppsNow()
         Thread({
-            val m = AppListBuilder.build(list, mostUsed, usage, now, ::hides)
+            val m = AppListBuilder.build(list, mostUsed, usage, now, recent, ::hides)
             runOnUiThread {
                 if (isDestroyed || entriesLoaded) return@runOnUiThread
                 Perf.once("entriesLoaded")
                 entries = list; entriesLoaded = true
-                onEntriesChanged(Built(list, mostUsed, usage, now, m))
+                onEntriesChanged(Built(list, mostUsed, usage, now, m, recent))
             }
         }, "list-model").start()
     }
 
-    private class Built(val entries: List<AppEntry>, val mostUsed: Boolean, val usage: Map<EntryKey, Int>, val now: Long, val model: ListModel)
+    private class Built(val entries: List<AppEntry>, val mostUsed: Boolean, val usage: Map<EntryKey, Int>, val now: Long, val model: ListModel, val recent: Boolean)
 
     private fun onEntriesChanged(built: Built?) {
         app.icons.retryFailed()
@@ -1271,7 +1272,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         checkReady()
         updateScrubberVisibility()
         dot.onEntriesChanged()
-        if (built != null && settings.mostUsedFirst == built.mostUsed) { usageSnapshot = built.usage; applyModel(built.model, built.entries, built.now, snapshot = true) }
+        if (built != null && settings.mostUsedFirst == built.mostUsed && app.settings.recentAppsNow() == built.recent) { usageSnapshot = built.usage; applyModel(built.model, built.entries, built.now, snapshot = true) }
         else refreshListModel(snapshot = false)
         applyPendingSelect()
         updateLoadingState(animate = true)
@@ -1334,6 +1335,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     private var modelEntries: List<AppEntry>? = null
     private var modelMostUsed = false
+    private var modelRecent = true
     private var modelExpires = 0L // when the first app now in the "new" section ages out
 
     /** A model that arrived while the strip was touched; applied after release (spec 02 §9, answer 006 §2: nothing else may appear mid-scrub). */
@@ -1353,7 +1355,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (scrubbing && modelEntries != null) { heldModel = HeldModel(m, forEntries, now); return }
         heldModel = null
         model = m
-        modelEntries = forEntries; modelMostUsed = settings.mostUsedFirst
+        modelEntries = forEntries; modelMostUsed = settings.mostUsedFirst; modelRecent = app.settings.recentAppsNow()
         modelExpires = forEntries.filter { it.firstInstallTime > now - NEW_APP_DAYS * DAY_MS }.minOfOrNull { it.firstInstallTime + NEW_APP_DAYS * DAY_MS } ?: Long.MAX_VALUE
         if (entriesLoaded) { scrubber.items = model.stripItems; saveStrip(model.stripItems) }
         listAdapter.submit(model.rows, animate = listShown && !snapshot && pendingSelect == null)
@@ -1370,9 +1372,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (snapshot) { val c = app.usage.counts(now); usageChanged = c != usageSnapshot; usageSnapshot = c }
         // Opening the list again must not sort ~1,000 rows on the main thread (150 ms on the first touch after a start)
         // when nothing that the order depends on changed (entries, order setting, usage in most-used mode, a new app aging out).
-        val unchanged = entries === modelEntries && settings.mostUsedFirst == modelMostUsed && now < modelExpires &&
+        val unchanged = entries === modelEntries && settings.mostUsedFirst == modelMostUsed && app.settings.recentAppsNow() == modelRecent && now < modelExpires &&
             !(usageChanged && settings.mostUsedFirst)
-        if (!unchanged || !snapshot) applyModel(AppListBuilder.build(entries, settings.mostUsedFirst, usageSnapshot, now, ::hides), entries, now, snapshot)
+        if (!unchanged || !snapshot) applyModel(AppListBuilder.build(entries, settings.mostUsedFirst, usageSnapshot, now, app.settings.recentAppsNow(), ::hides), entries, now, snapshot)
         if (listShown && !scrubbing) updateHighlightFromScroll()
     }
 

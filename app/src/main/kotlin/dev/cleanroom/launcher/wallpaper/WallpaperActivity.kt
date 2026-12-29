@@ -60,7 +60,7 @@ class WallpaperActivity : ComponentActivity() {
     private lateinit var content: LinearLayout
     private lateinit var scroll: SettingsScroll
     private lateinit var views: SettingsViews
-    private lateinit var messageBar: TextView
+    private lateinit var messageBar: dev.cleanroom.launcher.ui.MessageText
     private var t: Theme = ThemeManager.current
     private var themeId = ""
 
@@ -85,6 +85,7 @@ class WallpaperActivity : ComponentActivity() {
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(24f)) }
         scroll = SettingsScroll(this).apply { addView(content); defaultFocusHighlightEnabled = false }
         root = FrameLayout(this).apply { addView(scroll, FrameLayout.LayoutParams(-1, -1)) }
+        dev.cleanroom.launcher.ui.roomForMessage(content) { if (this::messageBar.isInitialized) messageBar else null }
         setContentView(root)
         syncLayoutDirection(resources.configuration)
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
@@ -156,7 +157,7 @@ class WallpaperActivity : ComponentActivity() {
         views = SettingsViews(this, t)
         ThemeKit.applyWindow(this, t)
         if (this::messageBar.isInitialized) root.removeView(messageBar)
-        messageBar = views.messageBar().also { root.addView(it, views.messageParams()) }
+        messageBar = views.messageBar().also { it.onGone = { WallpaperSetter.acknowledge() }; root.addView(it, views.messageParams()) }
         if (WallpaperSetter.status.value in listOf(WallpaperSetter.Status.DONE, WallpaperSetter.Status.FAILED)) root.post { onStatus(WallpaperSetter.status.value) }
         val focused = previews.entries.firstOrNull { it.value.isFocused }?.key
         content.removeAllViews()
@@ -308,13 +309,7 @@ class WallpaperActivity : ComponentActivity() {
         }
     }
 
-    private var hideMessage: Runnable? = null
-    private fun message(text: CharSequence, ms: Long) {
-        messageBar.text = text
-        messageBar.visibility = View.VISIBLE
-        hideMessage?.let { messageBar.removeCallbacks(it) }
-        hideMessage = Runnable { messageBar.visibility = View.GONE; WallpaperSetter.acknowledge() }.also { messageBar.postDelayed(it, ms) }
-    }
+    private fun message(text: CharSequence, ms: Long) = messageBar.show(text, ms)
 
     private companion object {
         const val S_PICKED = "picked"

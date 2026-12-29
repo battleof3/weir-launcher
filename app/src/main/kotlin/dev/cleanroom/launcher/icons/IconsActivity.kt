@@ -54,7 +54,7 @@ class IconsActivity : ComponentActivity() {
     private lateinit var content: LinearLayout
     private lateinit var scroll: SettingsScroll
     private lateinit var views: SettingsViews
-    private lateinit var bar: LinearLayout
+    private lateinit var bar: dev.cleanroom.launcher.ui.MessageBox
     private lateinit var barText: TextView
     private lateinit var barAction: Button
     private var t: Theme = ThemeManager.current
@@ -89,6 +89,7 @@ class IconsActivity : ComponentActivity() {
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll = SettingsScroll(this).apply { addView(content); defaultFocusHighlightEnabled = false }
         root = FrameLayout(this).apply { addView(scroll, FrameLayout.LayoutParams(-1, -1)) }
+        dev.cleanroom.launcher.ui.roomForMessage(content) { if (this::bar.isInitialized) bar else null }
         setContentView(root)
         syncLayoutDirection(resources.configuration)
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
@@ -662,7 +663,7 @@ class IconsActivity : ComponentActivity() {
     }
 
     private fun buildBar() {
-        bar = LinearLayout(this).apply {
+        bar = dev.cleanroom.launcher.ui.MessageBox(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             background = ThemeKit.rounded(t.colors.surface, ThemeKit.dp(this@IconsActivity, t.shapes.cardDp))
                 .apply { setStroke(dp(1f), t.colors.accent) } // set off from the cards it may lie over
@@ -679,17 +680,14 @@ class IconsActivity : ComponentActivity() {
         root.addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(16f), 0, dp(16f), dp(16f)) })
     }
 
-    private var hideBar: Runnable? = null
     private fun showBar(msg: CharSequence, action: CharSequence? = null, onAction: (() -> Unit)? = null) {
         barText.text = msg
         if (action != null && onAction != null) {
             barAction.visibility = View.VISIBLE; barAction.text = action
-            barAction.setOnClickListener { bar.visibility = View.GONE; onAction() }
+            barAction.setOnClickListener { bar.hideNow(); onAction() }
         } else barAction.visibility = View.GONE
-        bar.visibility = View.VISIBLE
-        hideBar?.let { bar.removeCallbacks(it) }
         // A message with an action stays longer, so it can be reached (also with a screen reader).
-        hideBar = Runnable { bar.visibility = View.GONE }.also { bar.postDelayed(it, if (action != null) 10_000 else 4_000) }
+        bar.stay(if (action != null) 10_000 else 4_000, barText, barAction)
     }
 
     private fun showNotices() {

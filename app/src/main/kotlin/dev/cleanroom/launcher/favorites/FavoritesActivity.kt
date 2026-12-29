@@ -63,7 +63,7 @@ class FavoritesActivity : ComponentActivity() {
     private lateinit var page: LinearLayout
     private lateinit var list: SpringyRecyclerView
     private lateinit var views: SettingsViews
-    private lateinit var bar: TextView
+    private lateinit var bar: dev.cleanroom.launcher.ui.MessageText
     private var field: EditText? = null
     private var t: Theme = ThemeManager.current
 
@@ -92,7 +92,7 @@ class FavoritesActivity : ComponentActivity() {
             val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val keys = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
             v.setPadding(b.left, b.top, b.right, if (keys > b.bottom) keys else 0)
-            list.setPadding(0, 0, 0, (if (keys > b.bottom) 0 else b.bottom) + dp(16f))
+            restBelow = (if (keys > b.bottom) 0 else b.bottom) + dp(16f); roomBelow()
             (bar.layoutParams as FrameLayout.LayoutParams).bottomMargin = dp(16f) + if (keys > b.bottom) 0 else b.bottom
             bar.requestLayout()
             WindowInsetsCompat.CONSUMED
@@ -144,7 +144,8 @@ class FavoritesActivity : ComponentActivity() {
         page.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
         if (focused) field?.requestFocus()
         if (this::bar.isInitialized) root.removeView(bar)
-        bar = views.messageBar(); root.addView(bar, views.messageParams())
+        bar = views.messageBar(); bar.onGone = ::roomBelow; bar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> bar.post { roomBelow() } }
+        root.addView(bar, views.messageParams())
         list.recycledViewPool.clear(); list.adapter = rowsAdapter // rows are made anew in the theme's look
         ViewCompat.requestApplyInsets(root)
     }
@@ -195,8 +196,14 @@ class FavoritesActivity : ComponentActivity() {
     }
     private fun inOrder() = rowsAdapter.rows.mapNotNull { x -> (x as? FavoritesPick.Row.App)?.takeIf { it.part == FavoritesPick.Part.FAVORITES && it.on }?.entry?.key }
 
-    private val hide = Runnable { bar.visibility = View.GONE }
-    private fun say(s: String) { bar.text = s; bar.visibility = View.VISIBLE; bar.removeCallbacks(hide); bar.postDelayed(hide, MESSAGE_MS) }
+    private fun say(s: String) { bar.show(s, MESSAGE_MS) }
+
+    private var restBelow = 0
+    /** 024 F2: while the message shows, the last row can be scrolled clear of it. */
+    private fun roomBelow() {
+        val want = if (bar.visibility == View.VISIBLE && bar.height > 0) maxOf(restBelow, list.height - (bar.top - page.top - list.top) + dp(8f)) else restBelow
+        if (want != list.paddingBottom) list.setPadding(0, 0, 0, want)
+    }
 
     // ------------------------------------------------------------------ dragging
 

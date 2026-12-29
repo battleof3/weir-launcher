@@ -351,7 +351,8 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
     fun setToggle(row: View, on: Boolean) { row.findViewWithTag<Switch>(SWITCH)?.let { if (it.isChecked != on) it.isChecked = on } }
 
     /** The themed message bar at the bottom of the screen (replaces system toasts). */
-    fun messageBar(): TextView = text(t.type.secondarySp, t.colors.textPrimary).apply {
+    fun messageBar(): dev.cleanroom.launcher.ui.MessageText = dev.cleanroom.launcher.ui.MessageText(a).apply {
+        textSize = t.type.secondarySp; setTextColor(t.colors.textPrimary); typeface = ThemeKit.typeface(a, t.type.body)
         background = dev.cleanroom.launcher.theme.HomeKit.surface(a, t, t.colors.surface, ThemeKit.dp(a, t.shapes.cardDp))
         elevation = ThemeKit.dp(a, t.effects.elevationDp)
         setPaddingRelative(dp(16f), dp(12f), dp(16f), dp(12f))

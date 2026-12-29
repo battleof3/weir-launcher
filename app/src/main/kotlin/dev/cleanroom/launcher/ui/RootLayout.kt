@@ -71,10 +71,19 @@ class RootLayout(context: Context) : FrameLayout(context) {
 
     override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
         if (e.actionMasked == MotionEvent.ACTION_DOWN) {
-            owned = claim?.invoke(e) == true
+            owned = !onMessage(e) && claim?.invoke(e) == true // a touch on a message is the message's (task 024 F2)
             if (owned) { tracking = false; return true }
         }
         return if (owned) true else track(e)
+    }
+
+    private fun onMessage(e: MotionEvent) = messageAt(e.x, e.y)
+
+    /** Whether a message is shown at ([x], [y]). */
+    fun messageAt(x: Float, y: Float): Boolean = (0 until childCount).any { i ->
+        val v = getChildAt(i)
+        v is MessageSurface && v.visibility == VISIBLE &&
+            x >= v.left + v.translationX && x < v.right + v.translationX && y >= v.top + v.translationY && y < v.bottom + v.translationY
     }
 
     /** Ends the current gesture for swipe purposes (a long press already acted on it, spec 03 §6). */
@@ -94,7 +103,7 @@ class RootLayout(context: Context) : FrameLayout(context) {
                 tracker?.recycle()
                 tracker = VelocityTracker.obtain().also { it.addMovement(e) }
                 downX = e.x; downY = e.y
-                tracking = enabled() && !inStrip(e.x, e.y)
+                tracking = enabled() && !inStrip(e.x, e.y) && !onMessage(e)
             }
             MotionEvent.ACTION_MOVE -> {
                 tracker?.addMovement(e)

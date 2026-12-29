@@ -32,7 +32,9 @@ class TodayLookTest {
         val today = mapOf(Themes.DEFAULT to true, Themes.DAYLIGHT to false, Themes.NIGHT to true, Themes.PURE_BLACK to true, Themes.PAPER to false, Themes.FROSTED_GLASS to true)
         for ((s, dark) in today) {
             assertTrue(s.id, (s.defaultMode == LightDark.DARK) == dark)
-            val d = differences(s.id, s.resolve(dark, null, null))
+            // Task 024 F4: Pure black's dot button alone has changed.
+            val button = if (s == Themes.PURE_BLACK) setOf("colors.dotDisc", "colors.dotRing", "colors.dotSymbol", "look.dotMark") else emptySet()
+            val d = differences(s.id, s.resolve(dark, null, null)) - button
             assertTrue("${s.id}: $d", d.isEmpty())
         }
     }
