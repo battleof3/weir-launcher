@@ -153,6 +153,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 | Home | Gestures | quick_side, quick_access | quick settings from the strip's side; the access it needs (only on a phone where the other way is known to fail) (024 B2) |
 | Home | Gestures | lock_taps | double tap to lock: empty space, letter strip, top edge (024 B3) |
 | Home | Media (media) | media | media controls on Home (task 006 B; explains and offers the access flow without notification access) |
+| Clock, weather and agenda | Clock (clock) | clock_layout, clock_look, clock_alarm, clock_battery, clock_steps, clock_screen_time | layout, weights, size and alignment (024 C), extras, Glance's tiles |
 | Clock, weather and agenda | Weather (weather) | weather_show, weather_where, weather_place, weather_unit | the weather settings |
 | Clock, weather and agenda | Weather | weather_credit, weather_link_om, weather_link_met, weather_link_license | source credits and license link |
 | Clock, weather and agenda | Agenda (agenda) | agenda_range, agenda_calendars | the agenda settings |
@@ -705,6 +706,19 @@ Changed:
 - **Suggestions** are made once per visit; ties go by the alphabet.
 - **Keyboard:** the arrow toward the row's end leads to the handle, up and down on it move the row. The screen reader has the same as actions of the row.
 - **The hint on the empty Home** has a new text; its Hebrew text was about the app list and is gone, so Hebrew shows the English one.
+
+## Task 024 C: the clock's look
+- **One place:** `Theme.forClock(look)` copies the theme with other fonts; the clock and what belongs to it (date, weather, chips) are drawn from the copy, the agenda from the theme itself.
+- **Weights** are those of 200, 300, 400, 500, 700 and 900 that look different in the theme's font, each once. A stored one that a font lacks shows as the nearest; the stored value stays. Before Android 9 the platform's
+  named families stand in.
+- **Default** draws the texts beside its clock light (300) from now on; every other theme keeps its own weights until the owner of the phone picks one.
+- **The weekday,** where a theme makes it bolder, stays bolder: by 200 or more if the font has that, else its boldest.
+- **Shadow under thin letters:** a clock text thinner than the theme's own casts a weaker shadow and lost up to 17% contrast over a busy wallpaper. Its shadow is drawn twice, below 300 three times. Contrast is then what it was (1% less at most).
+- **Size** is 60 to 140% of the size drawn before, in steps of 10. Above 100% the width is the limit, measured with the small day period; the panel says when it was reached. The One line layout scales everything on its line.
+  Analog's face takes at most 0.46 of the width. The first favorite stays where it is.
+- **Alignment:** left and right are the screen's sides, also from right to left; "own" is what the layout did before and is mirrored as before. Glance has none, its tiles fill the width.
+- **Centered Standard** has date and weather on one line below the time (short date, symbol 24, number 19 sp, 48 high for the finger), since a weather badge at the side would leave the time off center.
+- **The panel's preview** is drawn by the clock itself in the current theme.
 
 ## Task 024 F: small things
 

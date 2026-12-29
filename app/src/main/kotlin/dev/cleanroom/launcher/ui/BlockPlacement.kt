@@ -99,6 +99,13 @@ object Ink {
     /** Moves the texts that begin at [root]'s start edge so that their first letter is drawn there; [on] false: puts them back. */
     fun flush(root: ViewGroup, on: Boolean) = flush(root, root, 0f, 1f, on)
 
+    /** The paint of the letter at [at]: a day period is smaller than the digits beside it. */
+    private fun sized(v: TextView, text: CharSequence, at: Int): android.text.TextPaint {
+        val spans = (text as? android.text.Spanned)?.getSpans(at, at + 1, android.text.style.MetricAffectingSpan::class.java)
+        if (spans.isNullOrEmpty()) return v.paint
+        return android.text.TextPaint(v.paint).also { p -> for (s in spans) s.updateMeasureState(p) }
+    }
+
     private fun flush(v: View, root: ViewGroup, x: Float, k: Float, on: Boolean) {
         val rtl = root.layoutDirection == View.LAYOUT_DIRECTION_RTL
         when (v) {
@@ -113,8 +120,9 @@ object Ink {
                         val at = x + k * (v.totalPaddingLeft + if (rtl) l.getLineRight(i) else l.getLineLeft(i))
                         if (kotlin.math.abs(if (rtl) root.width - at else at) > 3f) { least = 0f; continue } // it begins somewhere else
                         val c = l.text.subSequence(if (rtl) b - 1 else a, if (rtl) b else a + 1).toString()
-                        v.paint.getTextBounds(c, 0, 1, r)
-                        least = min(least, if (rtl) v.paint.measureText(c) - r.right else r.left.toFloat())
+                        val p = sized(v, l.text, if (rtl) b - 1 else a)
+                        p.getTextBounds(c, 0, 1, r)
+                        least = min(least, if (rtl) p.measureText(c) - r.right else r.left.toFloat())
                     }
                     if (least != Float.MAX_VALUE) shift = if (rtl) k * least else -k * least
                 }

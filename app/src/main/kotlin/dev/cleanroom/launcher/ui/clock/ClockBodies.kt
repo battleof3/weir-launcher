@@ -9,7 +9,10 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.data.ClockLayout
+import dev.cleanroom.launcher.theme.ClockAlign
+import dev.cleanroom.launcher.theme.ClockLook
 import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.clockFonts
 import dev.cleanroom.launcher.theme.colonColor
 import dev.cleanroom.launcher.theme.ThemeKit
 import dev.cleanroom.launcher.ui.FitTextView
@@ -36,7 +39,7 @@ data class ClockWants(val alarm: Boolean, val battery: Boolean, val steps: Boole
  * [head] is the part that always shows, [dateLine] (may be null) the part the top area leaves out first at a small set
  * height (TopArea.fit). The agenda list is added below by the top area.
  */
-abstract class ClockBody(protected val c: Context, protected val act: ClockActions, protected val wants: ClockWants) {
+abstract class ClockBody(protected val c: Context, protected val act: ClockActions, protected val wants: ClockWants, protected val look: ClockLook = ClockLook()) {
     val col = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
     abstract val head: View
     open val dateLine: View? = null
@@ -60,7 +63,20 @@ abstract class ClockBody(protected val c: Context, protected val act: ClockActio
 
     /** Sets times and dates from [now]; returns whether a text changed (the size may have). */
     abstract fun refresh(now: Date, loc: Locale, is24: Boolean): Boolean
+    /** [t] as the clock is drawn in it ([dev.cleanroom.launcher.theme.forClock]). */
     abstract fun applyTheme(t: Theme)
+    /**
+     * Task 024 C3: puts the content on the side [look] names. The column has the layout direction of that side already; lines of several items keep
+     * the screen's own ([dir]) and with it their order.
+     */
+    open fun arrange(dir: Int) {}
+    /** Whether the time could not become as large as its size setting asks for. */
+    open val limited: Boolean get() = false
+
+    protected fun edge(v: TextView) {
+        if (look.align != ClockAlign.OWN) v.textAlignment = if (look.align == ClockAlign.CENTER) View.TEXT_ALIGNMENT_CENTER else View.TEXT_ALIGNMENT_VIEW_START
+    }
+    protected fun line(v: FlowLine, dir: Int) { if (look.align != ClockAlign.OWN) v.layoutDirection = dir; v.align = look.align }
     open fun setWeather(w: WeatherDisplay?) { wx = w; weatherBadge?.bind(w) }
     /** The extras and tiles from [d]; returns whether something appeared, went or changed. */
     abstract fun setData(d: ClockData, loc: Locale, is24: Boolean): Boolean
@@ -83,10 +99,10 @@ abstract class ClockBody(protected val c: Context, protected val act: ClockActio
 
     protected fun clickable(v: View, tap: (View) -> Unit) { v.setOnClickListener { tap(it) }; v.setOnLongClickListener { act.longPress(); true } }
 
-    protected fun homeText(v: TextView, t: Theme, font: dev.cleanroom.launcher.theme.FontSpec, shadowDp: Float = 6f) {
+    protected fun homeText(v: TextView, t: Theme, font: dev.cleanroom.launcher.theme.FontSpec, shadowDp: Float = 6f, shades: Int = t.clockFonts.textShades) {
         v.setTextColor(t.colors.homeText)
         v.typeface = ThemeKit.typeface(c, font)
-        v.setShadowLayer(c.dp(shadowDp), 0f, c.dp(1f), t.colors.homeShadowClock)
+        (v as dev.cleanroom.launcher.ui.HomeTextView).clockShade(c.dp(shadowDp), c.dp(1f), t.colors.homeShadowClock, shades)
     }
 
     protected fun badge() = WeatherBadge(c, small = true).also { b -> clickable(b) { act.weatherTap(it) }; weatherBadge = b }
@@ -131,20 +147,21 @@ abstract class ClockBody(protected val c: Context, protected val act: ClockActio
     }
 
     companion object {
-        fun create(layout: ClockLayout, c: Context, act: ClockActions, wants: ClockWants): ClockBody? = when (layout) {
+        fun create(layout: ClockLayout, c: Context, act: ClockActions, wants: ClockWants, look: ClockLook): ClockBody? = when (layout) {
             ClockLayout.STANDARD -> null
-            ClockLayout.BIG -> BigClock(c, act, wants)
-            ClockLayout.ONE_LINE -> OneLineClock(c, act, wants)
-            ClockLayout.ANALOG -> AnalogClock(c, act, wants)
-            ClockLayout.GLANCE -> GlanceClock(c, act, wants)
+            ClockLayout.BIG -> BigClock(c, act, wants, look)
+            ClockLayout.ONE_LINE -> OneLineClock(c, act, wants, look)
+            ClockLayout.ANALOG -> AnalogClock(c, act, wants, look)
+            ClockLayout.GLANCE -> GlanceClock(c, act, wants, look)
         }
     }
 }
 
 /** B "Big": a very large time as wide as the area allows (colon in the accent), the full date, a small line (weather, extras). */
-class BigClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(c, act, wants) {
+class BigClock(c: Context, act: ClockActions, wants: ClockWants, look: ClockLook) : ClockBody(c, act, wants, look) {
     private val time = FitTextView(c).apply {
         withSpans = true
+        scale = look.scale
         maxSp = 200f * UiScale.factor; minSp = 36f; // the width is the limit, also for a short time ("6:36 PM", QA r21 p2)
         includeFontPadding = false; maxLines = 1; setHorizontallyScrolling(false)
         setLayerType(View.LAYER_TYPE_SOFTWARE, null) // as in [AnalogFace]: digits this large with a shadow need GPU programs of their own
@@ -173,6 +190,14 @@ class BigClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(c, 
         small.visibility = View.GONE
     }
 
+    override fun arrange(dir: Int) {
+        edge(time); edge(date); line(small, dir)
+        (bar.layoutParams as LinearLayout.LayoutParams).let { it.gravity = if (look.align == ClockAlign.CENTER) Gravity.CENTER_HORIZONTAL else Gravity.START; bar.layoutParams = it }
+        flip?.let { if (look.align != ClockAlign.OWN) it.layoutDirection = dir; it.align = look.align }
+    }
+    /** The time fills the width at 100% already. */
+    override val limited get() = look.size > 100
+
     /** Task 016 B3: the flip cards, in the themes that have them, instead of [time]. */
     private var flip: FlipClockView? = null
 
@@ -183,6 +208,7 @@ class BigClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(c, 
         }
         val f = flip ?: FlipClockView(c).also {
             flip = it
+            it.size = look.scale; it.align = look.align
             clickable(it) { v -> act.openClock(v) }
             head.addView(it, 0, LinearLayout.LayoutParams(-1, -2))
             head.clipChildren = false; col.clipChildren = false; col.clipToPadding = false // the cards' shadows reach beside them
@@ -207,7 +233,7 @@ class BigClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(c, 
     override fun applyTheme(t: Theme) {
         th = t
         applyFlip(t)
-        homeText(time, t, t.type.clock, shadowDp = 8f); time.letterSpacing = t.look.clockTracking
+        homeText(time, t, t.clockFonts.time, shadowDp = 8f, shades = t.clockFonts.timeShades); time.letterSpacing = t.look.clockTracking
         homeText(date, t, t.type.medium); date.letterSpacing = t.look.dateTracking
         bar.visibility = if (t.look.dateBar) View.VISIBLE else View.GONE
         bar.setBackgroundColor(t.colors.homeText)
@@ -222,11 +248,11 @@ class BigClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(c, 
 }
 
 /** B "One line": time · short date · weather · next alarm · battery, each when on; items that do not fit are left out from the end. */
-class OneLineClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(c, act, wants) {
+class OneLineClock(c: Context, act: ClockActions, wants: ClockWants, look: ClockLook) : ClockBody(c, act, wants, look) {
     private val time = timeDirection(text(26f))
     private val date = text(17f)
     private val alarm = alarmChip(15f); private val battery = batteryChip(15f)
-    private val row = OneLineRow(c)
+    private val row = OneLineRow(c).apply { scale = look.scale }
     override val head: View = row
 
     init {
@@ -236,9 +262,12 @@ class OneLineClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody
         clickable(time) { act.openClock(it) }
         clickable(date) { act.openCalendar(it) }
         row.add(time, 26f); row.add(date, 17f); row.add(badge(), WeatherBadge.SMALL_TEMP_SP); row.add(alarm, 15f); row.add(battery, 15f)
-        for (i in 0 until row.childCount) row.getChildAt(i).setPadding(0, s(12f), 0, s(12f))
+        val room = (s(12f) / look.scale.coerceAtMost(1f)).toInt() // a smaller line is as easy to hit
+        for (i in 0 until row.childCount) row.getChildAt(i).setPadding(0, room, 0, room)
         col.addView(row, LinearLayout.LayoutParams(-1, -2))
     }
+    override fun arrange(dir: Int) { if (look.align != ClockAlign.OWN) row.layoutDirection = dir; row.align = look.align }
+    override val limited get() = row.limited
 
     private var lastTime = ""; private var lastDate = ""
     override fun refresh(now: Date, loc: Locale, is24: Boolean): Boolean {
@@ -254,7 +283,7 @@ class OneLineClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody
 
     override fun applyTheme(t: Theme) {
         th = t
-        homeText(time, t, t.type.digits ?: t.type.medium); time.letterSpacing = t.look.clockTracking
+        homeText(time, t, t.clockFonts.line, shades = t.clockFonts.timeShades); time.letterSpacing = t.look.clockTracking
         homeText(date, t, t.type.medium); date.letterSpacing = t.look.dateTracking
         alarm.applyTheme(t); battery.applyTheme(t); weatherBadge?.applyTheme(t); row.applyTheme(t)
         lastTime = ""; lastDate = ""
@@ -265,7 +294,7 @@ class OneLineClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody
 }
 
 /** B "Analog": the face (taps open the clock app) beside the weekday, the day in large numerals, the month and a small line. */
-class AnalogClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(c, act, wants) {
+class AnalogClock(c: Context, act: ClockActions, wants: ClockWants, look: ClockLook) : ClockBody(c, act, wants, look) {
     private val face = AnalogFace(c)
     private val weekday = fit(13f)
     private val day = text(50f)
@@ -274,13 +303,16 @@ class AnalogClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(
     private val small = smallLine(badge(), alarm, battery)
     override val head = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     private val dateCol = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
+    override var limited = false; private set
 
     init {
         col.setPaddingRelative(side(28f), s(52f), side(28f), s(24f))
         clickable(face) { act.openClock(it) }
         clickable(dateCol) { act.openCalendar(it) }
         val fs = minOf(s(118f), (c.resources.displayMetrics.widthPixels * 0.36f).toInt()) // the date beside it keeps its room at large steps
-        head.addView(face, LinearLayout.LayoutParams(fs, fs))
+        val size = minOf((fs * look.scale).toInt(), (c.resources.displayMetrics.widthPixels * FACE_MOST).toInt())
+        limited = size < (fs * look.scale).toInt()
+        head.addView(face, LinearLayout.LayoutParams(size, size))
         dateCol.addView(weekday, LinearLayout.LayoutParams(-2, -2))
         dateCol.addView(day, LinearLayout.LayoutParams(-2, -2).apply { topMargin = s(2f) })
         dateCol.addView(month, LinearLayout.LayoutParams(-2, -2).apply { topMargin = s(2f) })
@@ -288,9 +320,12 @@ class AnalogClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(
         right.addView(dateCol, LinearLayout.LayoutParams(-2, -2))
         right.addView(small, LinearLayout.LayoutParams(-2, -2).apply { topMargin = s(8f) })
         small.visibility = View.GONE
-        head.addView(right, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = side(22f) })
+        // Centered, face and text stand together; else the text has the rest of the width.
+        head.addView(right, (if (look.align == ClockAlign.CENTER) LinearLayout.LayoutParams(-2, -2) else LinearLayout.LayoutParams(0, -2, 1f)).apply { marginStart = side(22f) })
+        if (look.align == ClockAlign.CENTER) head.gravity = Gravity.CENTER
         col.addView(head, LinearLayout.LayoutParams(-1, -2))
     }
+    override fun arrange(dir: Int) { if (look.align != ClockAlign.CENTER) line(small, dir) else small.layoutDirection = dir }
 
     private var lastKey = ""
     override fun refresh(now: Date, loc: Locale, is24: Boolean): Boolean {
@@ -313,8 +348,7 @@ class AnalogClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(
         th = t
         face.applyTheme(t)
         homeText(weekday, t, if (t.look.dateWeekdayBold) t.type.bold else t.type.medium); weekday.letterSpacing = 0.12f
-        // The day is a date, not the clock's digits (016 B5).
-        homeText(day, t, if (t.type.digits != null) t.type.medium else t.type.clock, shadowDp = 8f); day.letterSpacing = t.look.clockTracking
+        homeText(day, t, t.clockFonts.day, shadowDp = 8f); day.letterSpacing = t.look.clockTracking
         homeText(month, t, t.type.medium); month.letterSpacing = t.look.dateTracking
         alarm.applyTheme(t); battery.applyTheme(t); weatherBadge?.applyTheme(t)
         lastKey = ""
@@ -323,15 +357,18 @@ class AnalogClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(
     override fun setWeather(w: WeatherDisplay?) { super.setWeather(w); hideEmpty(small, weatherBadge!!, alarm, battery) }
     override fun setData(d: ClockData, loc: Locale, is24: Boolean): Boolean =
         bindChips(alarm, battery, d, loc, is24) or hideEmpty(small, weatherBadge!!, alarm, battery)
+
+    /** The face's largest part of the screen's width: the date beside it has the rest. */
+    private companion object { const val FACE_MOST = 0.46f }
 }
 
 /**
  * B "Glance": the full date as the main line with the time small on the far side; a row of tiles (weather, next alarm,
  * battery, steps, screen time, each when on; no row at all with none); a small line with today's high and low.
  */
-class GlanceClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(c, act, wants) {
+class GlanceClock(c: Context, act: ClockActions, wants: ClockWants, look: ClockLook) : ClockBody(c, act, wants, look) {
     private val date = FitLinesView(c, 24f * UiScale.factor, 2)
-    private val time = timeDirection(text(18f))
+    private val time = timeDirection(text(18f * look.scale))
     private val wxTile: Tile
     private val alarmTile = Tile(c, R.drawable.ic_clk_alarm).apply { visibility = View.GONE }
     private val batteryTile = Tile(c, 0).apply { visibility = View.GONE }
@@ -386,7 +423,7 @@ class GlanceClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(
     override fun applyTheme(t: Theme) {
         th = t
         homeText(date, t, t.type.medium); date.letterSpacing = t.look.dateTracking
-        homeText(time, t, t.type.clock); time.letterSpacing = t.look.clockTracking
+        homeText(time, t, t.clockFonts.time, shades = t.clockFonts.timeShades); time.letterSpacing = t.look.clockTracking
         homeText(hiLo, t, t.type.body) // over the wallpaper: as readable as the date line (T3)
         for (x in allTiles) x.applyTheme(t)
         weatherBadge?.applyTheme(t)
@@ -438,7 +475,7 @@ class GlanceClock(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(
 }
 
 /** For TopArea's Standard layout: the extras' small line under the date (B2), built only when an extra is on. */
-class StandardExtras(c: Context, act: ClockActions, wants: ClockWants) : ClockBody(c, act, wants) {
+class StandardExtras(c: Context, act: ClockActions, wants: ClockWants, look: ClockLook) : ClockBody(c, act, wants, look) {
     private val alarm = alarmChip(); private val battery = batteryChip()
     private val line = smallLine(alarm, battery).apply { visibility = View.GONE }
     override val head: View = line
@@ -447,6 +484,7 @@ class StandardExtras(c: Context, act: ClockActions, wants: ClockWants) : ClockBo
     override fun setData(d: ClockData, loc: Locale, is24: Boolean) = bindChips(alarm, battery, d, loc, is24) or hideEmpty(head, alarm, battery)
     /** Centered with the date while the weather is off (answer 009 §1). */
     fun center(on: Boolean) { line.centered = on }
+    override fun arrange(dir: Int) = line(line, dir)
 }
 
 /** Text on at most [lines] lines that shrinks from [maxSp] until every word and the whole text fit (Glance's full date). */

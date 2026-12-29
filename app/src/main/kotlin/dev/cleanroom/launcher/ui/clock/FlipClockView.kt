@@ -4,7 +4,9 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.view.View
+import dev.cleanroom.launcher.theme.ClockAlign
 import dev.cleanroom.launcher.theme.HomeKit
+import dev.cleanroom.launcher.theme.clockFonts
 import dev.cleanroom.launcher.theme.TextShade
 import dev.cleanroom.launcher.theme.Theme
 import dev.cleanroom.launcher.theme.ThemeKit
@@ -31,7 +33,7 @@ class FlipClockView(context: Context) : View(context) {
     fun applyTheme(t: Theme) {
         theme = t; painter = null; scale = 0f
         periodPaint.color = t.colors.homeText
-        periodPaint.typeface = ThemeKit.typeface(context, t.type.medium)
+        periodPaint.typeface = ThemeKit.typeface(context, t.clockFonts.period ?: t.type.medium)
         HomeKit.shade(periodPaint, context, TextShade(t.colors.homeShadowClock, 1f, 3f))
         requestLayout(); invalidate()
     }
@@ -52,6 +54,12 @@ class FlipClockView(context: Context) : View(context) {
         return true
     }
 
+    /** Task 024 C2, C3. */
+    var size = 1f
+        set(v) { if (field != v) { field = v; requestLayout() } }
+    var align = ClockAlign.OWN
+        set(v) { if (field != v) { field = v; invalidate() } }
+
     /** Width in card units of the cards and dots. */
     private fun cardsUnits(): Float {
         val cards = hours.length + minutes.length
@@ -64,7 +72,7 @@ class FlipClockView(context: Context) : View(context) {
         val avail = width - paddingLeft - paddingRight
         var units = if (hours.isEmpty()) 4 * Flip.WIDTH + Flip.DOT + 4 * Flip.APART else cardsUnits()
         if (period.isNotEmpty()) { periodPaint.textSize = PERIOD; units += PERIOD_GAP + periodPaint.measureText(period) }
-        val s = min(avail / units, MOST * d).coerceAtLeast(0f)
+        val s = min(avail / units, min(avail / units, MOST * d) * size).coerceAtLeast(0f)
         if (s != scale) { scale = s; painter = null }
         setMeasuredDimension(width, Math.ceil(((Flip.HEIGHT + Flip.BELOW) * s).toDouble()).toInt() + paddingTop + paddingBottom)
     }
@@ -73,13 +81,15 @@ class FlipClockView(context: Context) : View(context) {
         val t = theme ?: return
         val look = t.look.materials?.flip ?: return
         if (scale <= 0f || hours.isEmpty()) return
-        val p = painter ?: Flip(look, scale, ThemeKit.typeface(context, look.font)).also { painter = it }
+        val p = painter ?: Flip(look, scale, ThemeKit.typeface(context, t.clockFonts.flip ?: look.font)).also { painter = it }
         val s = scale
         periodPaint.textSize = PERIOD * s
         val periodWidth = if (period.isEmpty()) 0f else periodPaint.measureText(period) + PERIOD_GAP * s
         val whole = cardsUnits() * s + periodWidth
-        // At the start edge, like the date below; narrower than the line only where the cards' size is capped.
-        var x = if (layoutDirection == LAYOUT_DIRECTION_RTL) width - paddingRight - whole else paddingLeft.toFloat()
+        // At its edge, like the date below; narrower than the line only where the cards' size is capped.
+        val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+        val lead = align.lead((width - paddingLeft - paddingRight).toFloat(), whole, rtl)
+        var x = if (rtl) width - paddingRight - whole - lead else paddingLeft + lead
         val top = paddingTop.toFloat()
         val base = top + Flip.HEIGHT * s
         if (period.isNotEmpty() && periodFirst) { c.drawText(period, x, base, periodPaint); x += periodWidth }

@@ -239,6 +239,38 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
     /** Buttons beside each other, the main one first; they wrap when the texts are long. */
     fun panelButtons(vararg buttons: View): View = WrapRow(a, dp(4f)).apply { for (b in buttons) addView(b) }
 
+    /**
+     * Task 024 C1: a value picked from a few short [options], side by side on as many lines as they need; [faces]: the font each is written in.
+     * Each is a radio button named with [group]. [onPick] gets its place.
+     */
+    fun pills(group: CharSequence, options: List<CharSequence>, current: Int, faces: List<android.graphics.Typeface>? = null, onPick: (Int) -> Unit): View {
+        val row = WrapRow(a, dp(8f))
+        fun mark(at: Int) {
+            for (i in 0 until row.childCount) (row.getChildAt(i) as TextView).let { v ->
+                v.isSelected = i == at
+                v.setTextColor(if (i == at) t.colors.onAccent else t.colors.textPrimary)
+                val shape = ThemeKit.rounded(if (i == at) t.colors.accent else t.colors.field, dp(20f).toFloat())
+                v.background = android.graphics.drawable.InsetDrawable(shape, 0, dp(4f), 0, dp(4f))
+            }
+        }
+        for ((i, o) in options.withIndex()) row.addView(text(t.type.secondarySp, t.colors.textPrimary).apply {
+            text = o; faces?.get(i)?.let { typeface = it }
+            gravity = Gravity.CENTER; minWidth = dp(48f); minHeight = dp(48f); setPaddingRelative(dp(14f), 0, dp(14f), 0)
+            isClickable = true; isFocusable = true; defaultFocusHighlightEnabled = false
+            foreground = ThemeKit.ripple(t.colors.ripple, dp(20f).toFloat())
+            contentDescription = "$group, $o"
+            ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.className = "android.widget.RadioButton"; info.isCheckable = true; info.isChecked = host.isSelected
+                }
+            })
+            setOnClickListener { mark(i); onPick(i) }
+        }, ViewGroup.LayoutParams(-2, -2))
+        mark(current)
+        return row
+    }
+
     /** A question or explanation: title, text, then the buttons. */
     fun question(title: CharSequence?, message: CharSequence, vararg buttons: View): View = panelBox().apply {
         if (title != null) addView(text(t.type.rowSp, t.colors.textPrimary).apply { text = title; setPadding(0, dp(4f), 0, dp(4f)); ViewCompat.setAccessibilityHeading(this, true) }, lp(-1, -2))

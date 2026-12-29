@@ -99,7 +99,8 @@ class StoredNamesTest {
         assertEquals("ff102030,ff405060", s.wallpaperColors)
         s.update { it } // everything is written back under the same names, with the same values, and what came later with its default
         val later = mapOf("favorites_in_block" to false, "strip_larger" to true, "letter_tilt_most" to 24, "letter_travel" to 40, "letter_spread" to 110, "results_from_bottom" to false, // 0.8.0
-            "recent_apps_at_end" to true, "swipe_down_v2" to "shade", "quick_settings_side" to true, "double_tap_empty" to false, "double_tap_strip" to false, "double_tap_edge" to false) // 0.9.0
+            "recent_apps_at_end" to true, "swipe_down_v2" to "shade", "quick_settings_side" to true, "double_tap_empty" to false, "double_tap_strip" to false, "double_tap_edge" to false,
+            "clock_weight" to 0, "clock_date_weight" to 0, "clock_size" to 100, "clock_align" to "own") // 0.9.0
         assertEquals(before + later, p.all)
         s.update { it.copy(favoritesInBlock = true, stripLarger = false, letterTilt = 20, letterTravel = 55, letterSpread = 90, resultsFromBottom = true) }
         val again = SettingsStore(c, CoroutineScope(u), u).current()

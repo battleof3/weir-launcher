@@ -322,6 +322,8 @@ data class Settings(
     val recentApps: Boolean = true,
     /** C1: the larger letter strip; false = the compact one. */
     val stripLarger: Boolean = true,
+    /** Task 024 C: how the clock is drawn: weights (0: the theme's own), size in percent, alignment. */
+    val clockLook: dev.cleanroom.launcher.theme.ClockLook = dev.cleanroom.launcher.theme.ClockLook(),
     /** Task 024 B2: a swipe down on the strip's side of Home opens the quick settings. */
     val quickSettingsSide: Boolean = true,
     /** Task 024 B3: where a double tap locks the screen. */
@@ -440,11 +442,18 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         springyEnds = bool(K_SPRINGY, true), parallaxTilt = bool(K_TILT, false), tiltFull = bool(K_TILT_FULL, false),
         companion = (str(K_COMPANION, "") ?: "").takeIf { it.isEmpty() || dev.cleanroom.launcher.companion.CompanionKind.known(it) } ?: "", companionAnimate = bool(K_COMPANION_ANIMATE, true), companionFollow = bool(K_COMPANION_FOLLOW, true),
         favoritesInBlock = bool(K_BLOCK, false), resultsFromBottom = bool(K_FROM_BOTTOM, false), recentApps = bool(K_RECENT_APPS, true), stripLarger = bool(K_STRIP_LARGER, true),
+        clockLook = clockLook(),
         quickSettingsSide = bool(K_QUICK_SIDE, true), tapEmpty = bool(K_TAP_EMPTY, false), tapStrip = bool(K_TAP_STRIP, false), tapEdge = bool(K_TAP_EDGE, false),
         letterTilt = int(K_LETTER_TILT, dev.cleanroom.launcher.ui.StripTuning.TILT_DEFAULT).coerceIn(0, dev.cleanroom.launcher.ui.StripTuning.TILT_TO),
         letterTravel = int(K_LETTER_TRAVEL, dev.cleanroom.launcher.ui.StripTuning.TRAVEL_DEFAULT).coerceIn(dev.cleanroom.launcher.ui.StripTuning.TRAVEL_FROM, dev.cleanroom.launcher.ui.StripTuning.TRAVEL_TO),
         letterSpread = int(K_LETTER_SPREAD, dev.cleanroom.launcher.ui.StripTuning.SPREAD_DEFAULT).coerceIn(dev.cleanroom.launcher.ui.StripTuning.SPREAD_FROM, dev.cleanroom.launcher.ui.StripTuning.SPREAD_TO),
         )
+    }
+
+    private fun clockLook(): dev.cleanroom.launcher.theme.ClockLook {
+        fun weight(key: String) = int(key, 0).takeIf { it in dev.cleanroom.launcher.theme.ClockLook.WEIGHTS } ?: 0
+        val size = int(K_CLOCK_SIZE, 100).coerceIn(dev.cleanroom.launcher.theme.ClockLook.SIZE_FROM, dev.cleanroom.launcher.theme.ClockLook.SIZE_TO)
+        return dev.cleanroom.launcher.theme.ClockLook(weight(K_CLOCK_WEIGHT), weight(K_DATE_WEIGHT), size, dev.cleanroom.launcher.theme.ClockAlign.fromId(str(K_CLOCK_ALIGN, null)))
     }
 
     /** The size step, read straight from the prefs file: Home needs it to build its rows before the settings flow has delivered. */
@@ -501,6 +510,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
             .putBoolean(K_MEDIA, n.mediaOnHome)
             .putBoolean(K_BLOCK, n.favoritesInBlock)
             .putBoolean(K_STRIP_LARGER, n.stripLarger)
+            .putInt(K_CLOCK_WEIGHT, n.clockLook.timeWeight).putInt(K_DATE_WEIGHT, n.clockLook.textWeight).putInt(K_CLOCK_SIZE, n.clockLook.size).putString(K_CLOCK_ALIGN, n.clockLook.align.id)
             .putBoolean(K_QUICK_SIDE, n.quickSettingsSide)
             .putBoolean(K_TAP_EMPTY, n.tapEmpty).putBoolean(K_TAP_STRIP, n.tapStrip).putBoolean(K_TAP_EDGE, n.tapEdge)
             .putInt(K_LETTER_TILT, n.letterTilt).putInt(K_LETTER_TRAVEL, n.letterTravel).putInt(K_LETTER_SPREAD, n.letterSpread)
@@ -632,6 +642,10 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         const val K_COMPANION_FOLLOW = "strip_companion_follow"
         const val K_BLOCK = "favorites_in_block"
         const val K_STRIP_LARGER = "strip_larger"
+        const val K_CLOCK_WEIGHT = "clock_weight"
+        const val K_DATE_WEIGHT = "clock_date_weight"
+        const val K_CLOCK_SIZE = "clock_size"
+        const val K_CLOCK_ALIGN = "clock_align"
         const val K_QUICK_SIDE = "quick_settings_side"
         const val K_TAP_EMPTY = "double_tap_empty"
         const val K_TAP_STRIP = "double_tap_strip"

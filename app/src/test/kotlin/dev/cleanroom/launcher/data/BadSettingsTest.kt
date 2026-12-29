@@ -29,7 +29,8 @@ class BadSettingsTest {
     private val chosen: Map<String, Any> by lazy {
         val p = FakePrefs()
         store(p).update {
-            it.copy(mostUsedFirst = true, swipeDown = SwipeDown.SEARCH, quickSettingsSide = false, tapEmpty = true, stripLeft = true, dotPosition = DotPosition.LEFT, sizeStep = 0,
+            it.copy(mostUsedFirst = true, swipeDown = SwipeDown.SEARCH, quickSettingsSide = false, tapEmpty = true,
+                clockLook = dev.cleanroom.launcher.theme.ClockLook(700, 200, 80, dev.cleanroom.launcher.theme.ClockAlign.RIGHT), stripLeft = true, dotPosition = DotPosition.LEFT, sizeStep = 0,
                 topContent = TopContent.CLOCK, topHeightDp = 200, weatherOn = true, weatherPlace = WeatherPlace("Here", 1.0, 2.0),
                 themeId = Themes.PAPER_ID, accentId = "wallpaper2", agendaRangeDays = 14, lightFrom = 360, darkFrom = 1200,
                 devicePlace = 3.0 to 4.0, iconPlate = "disc", noteSeed = 5, companion = "cat", tiltFull = true,
@@ -55,7 +56,7 @@ class BadSettingsTest {
 
     @Test fun numbersOutOfRange() {
         for (n in listOf(-1000, -2, 99999, Int.MAX_VALUE, Int.MIN_VALUE)) {
-            val s = read("size_step" to n, "top_height_dp" to n, "agenda_range_days" to n, "light_from" to n, "dark_from" to n)
+            val s = read("size_step" to n, "top_height_dp" to n, "agenda_range_days" to n, "light_from" to n, "dark_from" to n, "clock_weight" to n, "clock_date_weight" to n)
             assertEquals(Settings().sizeStep, s.sizeStep)
             assertEquals(Settings.TOP_HEIGHT_AUTO, s.topHeightDp)
             assertEquals(7, s.agendaRangeDays)

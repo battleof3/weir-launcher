@@ -15,6 +15,7 @@ import android.widget.TextView
 import dev.cleanroom.launcher.theme.HomeKit
 import dev.cleanroom.launcher.theme.Theme
 import dev.cleanroom.launcher.theme.ThemeKit
+import dev.cleanroom.launcher.theme.clockFonts
 import dev.cleanroom.launcher.theme.ThemeManager
 import dev.cleanroom.launcher.ui.Motion
 import dev.cleanroom.launcher.ui.sdp
@@ -27,10 +28,10 @@ import dev.cleanroom.launcher.ui.dpi
  * (transform, alpha, canvas overlay inside its box), so the badge's measured size never changes, they consume no touches, and
  * the badge's own alpha (the faded look of an old value) is untouched.
  */
-class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = false) : LinearLayout(context) {
+class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = false, onDateLine: Boolean = false) : LinearLayout(context) {
     private val icon = SymbolView(context)
-    private val temp: TextView = dev.cleanroom.launcher.ui.HomeTextView(context).apply {
-        textSize = if (large) LARGE_TEMP_SP else (if (small) SMALL_TEMP_SP else 22f) * dev.cleanroom.launcher.ui.UiScale.factor
+    private val temp = dev.cleanroom.launcher.ui.HomeTextView(context).apply {
+        textSize = if (large) LARGE_TEMP_SP else if (onDateLine) LINE_TEMP_SP else (if (small) SMALL_TEMP_SP else 22f) * dev.cleanroom.launcher.ui.UiScale.factor
         includeFontPadding = false; maxLines = 1
         textDirection = View.TEXT_DIRECTION_LOCALE
     }
@@ -45,9 +46,10 @@ class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = fa
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         clipChildren = false; clipToPadding = false
-        val s = if (large) dpi(LARGE_ICON_DP) else sdpi(if (small) SMALL_ICON_DP else 28f)
+        val s = if (large) dpi(LARGE_ICON_DP) else if (onDateLine) dpi(LINE_ICON_DP) else sdpi(if (small) SMALL_ICON_DP else 28f)
         addView(icon, LayoutParams(s, s).apply { marginEnd = if (large) dpi(8f) else sdpi(if (small) 4f else 6f) })
         addView(temp, LayoutParams(-2, -2))
+        if (large || onDateLine) { minimumHeight = dpi(48f); minimumWidth = dpi(48f) }
         visibility = GONE
         isClickable = true; isFocusable = true
         applyTheme(th)
@@ -63,7 +65,7 @@ class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = fa
     /** How far in from its view's edge the symbol's drawing begins (px), on the right side or the left; 0 when the symbol isn't first in its line. */
     fun symbolMargin(right: Boolean): Float {
         val d = shown ?: return 0f
-        if (orientation != HORIZONTAL) return 0f
+        if (orientation != HORIZONTAL || right != (layoutDirection == LAYOUT_DIRECTION_RTL)) return 0f
         val s = icon.layoutParams.width
         return s * WeatherSymbols.margins(context, WeatherSymbols.drawable(d.condition, d.isDay))[if (right) 1 else 0]
     }
@@ -79,7 +81,7 @@ class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = fa
         th = t
         icon.colorFilter = if (shown == null) null else HomeKit.symbolFilter(t, shown?.faded == true)
         temp.setTextColor(t.colors.homeText)
-        temp.setShadowLayer(sdp(6f), 0f, sdp(1f), t.colors.homeShadowClock)
+        temp.clockShade(sdp(6f), sdp(1f), t.colors.homeShadowClock, t.clockFonts.textShades)
         temp.typeface = ThemeKit.typeface(context, if (shown?.faded == true) t.type.light else t.type.medium)
     }
 
@@ -215,5 +217,8 @@ class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = fa
         /** Answer 009 §1: the weather level with the larger time (not scaled by the size step, like the time). */
         const val LARGE_ICON_DP = 40f
         const val LARGE_TEMP_SP = 30f
+        /** Task 024 C3: beside the date of a centered Standard clock, whose size doesn't follow the size step either. */
+        const val LINE_TEMP_SP = 19f
+        const val LINE_ICON_DP = 24f
     }
 }

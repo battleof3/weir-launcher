@@ -75,10 +75,11 @@ notif_call_progress web_search_row store_row search_settings search_messages not
 home_opens_search weather_on media_on_home clock_show_alarm clock_show_battery clock_show_steps clock_show_screen_time
 notes_random springy_list_ends parallax_tilt parallax_tilt_full strip_companion_animate strip_companion_follow quick_settings_side double_tap_empty double_tap_strip
 double_tap_edge""".split()
-INTS = "top_height_dp top_widget_id size_step agenda_range_days light_from dark_from note_seed".split()
+INTS = "top_height_dp top_widget_id size_step agenda_range_days light_from dark_from note_seed clock_weight clock_date_weight clock_size".split()
 STRINGS = """swipe_down_v2 dot_position applist_preview group_preview web_target result_density top_content top_widget_provider
 weather_where weather_place temp_unit calendars_shown theme accent clock_layout light_dark day_times device_place
-wallpaper_colors color_memo icon_plate icon_plate_shape note_color parallax_scroll_themes strip_companion""".split()
+wallpaper_colors color_memo icon_plate icon_plate_shape note_color parallax_scroll_themes strip_companion
+clock_align""".split()
 BASE = {"home_prompt_shown": True, "notifications_hint_done": True}
 
 

@@ -35,6 +35,10 @@ import dev.cleanroom.launcher.agenda.AgendaEvent
 import dev.cleanroom.launcher.agenda.AgendaTopList
 import dev.cleanroom.launcher.theme.Theme
 import dev.cleanroom.launcher.theme.colonColor
+import dev.cleanroom.launcher.theme.ClockAlign
+import dev.cleanroom.launcher.theme.ClockLook
+import dev.cleanroom.launcher.theme.clockFonts
+import dev.cleanroom.launcher.theme.forClock
 import dev.cleanroom.launcher.theme.ThemeKit
 import dev.cleanroom.launcher.theme.ThemeManager
 import dev.cleanroom.launcher.weather.WeatherBadge
@@ -53,6 +57,8 @@ open class HomeTextView(context: Context) : TextView(context) {
     private var shades: List<Shade> = emptyList()
     /** Several shadows, one over the other, as under the favorites' labels. */
     fun shade(list: List<Shade>) { shades = list; list.last().let { setShadowLayer(it.radius, 0f, it.down, it.color) }; invalidate() }
+    /** A clock text's shadow; drawn [times] times, for letters thinner than the theme's own (task 024 T14). */
+    fun clockShade(radius: Float, down: Float, color: Int, times: Int = 1) = shade(List(times) { Shade(radius, down, color) })
 
     /** How far around the letters [outlineColor] covers what is behind them, px; 0: not. */
     var outline = 0f
@@ -92,6 +98,10 @@ class FitTextView(context: Context) : HomeTextView(context) {
     var minSp = 24f
     /** Measure the text with its spans (a small day period), so that it really fills the width; Standard keeps its size of before. */
     var withSpans = false
+    /** Task 024 C2: the size asked for, 1 = as large as [maxSp] and the width allow. A larger one ends at the width. */
+    var scale = 1f
+    /** Whether the width kept the text smaller than [scale] asks for. */
+    var limited = false; private set
     private fun textWidth() = if (withSpans) android.text.Layout.getDesiredWidth(text, paint) else paint.measureText(text, 0, text.length)
     /** Width of the text at [maxSp], measured the way [onMeasure] measures it (so the two can never disagree). */
     fun fullSizeWidth(): Float {
@@ -106,14 +116,64 @@ class FitTextView(context: Context) : HomeTextView(context) {
         val avail = MeasureSpec.getSize(wSpec) - paddingLeft - paddingRight
         var sp = maxSp
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
-        if (avail > 0 && MeasureSpec.getMode(wSpec) != MeasureSpec.UNSPECIFIED) {
+        val bound = avail > 0 && MeasureSpec.getMode(wSpec) != MeasureSpec.UNSPECIFIED
+        if (bound) {
             repeat(3) {
                 val w = textWidth()
                 if (w > avail && sp > minSp) { sp = maxOf(minSp, sp * avail / w * 0.99f); setTextSize(TypedValue.COMPLEX_UNIT_SP, sp) }
             }
         }
+        limited = false
+        if (scale != 1f) {
+            sp *= scale
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+            val w = if (scale > 1f && bound) android.text.Layout.getDesiredWidth(text, paint) else 0f // as drawn, with a small day period
+            if (w > avail) { limited = true; setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * avail / w * 0.99f) }
+        }
         super.onMeasure(wSpec, hSpec)
     }
+}
+
+/**
+ * Task 024 C3: the date with the weather behind it, the line of a centered Standard clock. Where both don't fit, the date takes its [short] form.
+ * The weather is at least [TOUCH_DP] each way, apart from the date.
+ */
+class DateWeatherLine(context: Context, private val date: TextView, private val badge: WeatherBadge) : android.view.ViewGroup(context) {
+    private var full: CharSequence = ""
+    private var short: CharSequence = ""
+    private val gap get() = sdpi(12f)
+
+    init { clipChildren = false; addView(date); addView(badge) }
+
+    fun texts(full: CharSequence, short: CharSequence) { this.full = full; this.short = short; date.text = full; requestLayout() }
+
+    override fun onMeasure(wSpec: Int, hSpec: Int) {
+        val w = MeasureSpec.getSize(wSpec); val any = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+        val shown = badge.visibility != GONE
+        if (shown) badge.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.AT_MOST), any)
+        val room = (w - if (shown) badge.measuredWidth + gap else 0).coerceAtLeast(0)
+        val fits = Math.ceil(android.text.Layout.getDesiredWidth(full, date.paint).toDouble()) <= room
+        val want = if (fits) full else short
+        if (date.text.toString() != want.toString()) date.text = want
+        date.measure(MeasureSpec.makeMeasureSpec(room, MeasureSpec.AT_MOST), any)
+        setMeasuredDimension(w, maxOf(date.measuredHeight, if (shown) badge.measuredHeight else 0))
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val shown = badge.visibility != GONE
+        val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+        val all = date.measuredWidth + if (shown) gap + badge.measuredWidth else 0
+        fun put(v: View, from: Int) { // from the start edge
+            val x = if (rtl) r - l - from - v.measuredWidth else from
+            val y = (b - t - v.measuredHeight) / 2
+            v.layout(x, y, x + v.measuredWidth, y + v.measuredHeight)
+        }
+        val start = (r - l - all) / 2
+        put(date, start)
+        if (shown) put(badge, start + date.measuredWidth + gap)
+    }
+
+    companion object { const val TOUCH_DP = 48f }
 }
 
 /** The app widget host shared by Home (shows the widget) and settings (allocates, binds and configures it). */
@@ -161,6 +221,7 @@ class TopArea(context: Context) : FrameLayout(context) {
     private var content = TopContent.NOTHING
     // Task 008 B: the clock's layout, the extras that are on, and the non-Standard layout's body (null for Standard).
     private var layout = dev.cleanroom.launcher.data.ClockLayout.STANDARD
+    private var look = ClockLook()
     private var wants = dev.cleanroom.launcher.ui.clock.ClockWants(false, false, false, false)
     private var body: dev.cleanroom.launcher.ui.clock.ClockBody? = null
     private var extras: dev.cleanroom.launcher.ui.clock.StandardExtras? = null
@@ -185,15 +246,29 @@ class TopArea(context: Context) : FrameLayout(context) {
      * far side; without weather, time, date and agenda are centered across the width. Right-to-left mirrors this.
      */
     private fun applyArrangement() {
-        if (body != null) { pad(); return } // task 008: the other layouts keep their own arrangement
-        extras?.center(weather == null && !block)
-        dateBar?.let { b -> (b.layoutParams as LinearLayout.LayoutParams).let { p -> p.gravity = if (weather == null && !block) Gravity.CENTER_HORIZONTAL else Gravity.START; b.layoutParams = p } }
-        val centered = weather == null && !block // 020 B2: in one block with the favorites nothing is centered
+        // Task 024 C3: "left" and "right" are the layout with the direction of that side; what stands in a line keeps the screen's own.
+        clock?.layoutDirection = when (look.align) { ClockAlign.LEFT -> LAYOUT_DIRECTION_LTR; ClockAlign.RIGHT -> LAYOUT_DIRECTION_RTL; else -> LAYOUT_DIRECTION_INHERIT }
+        val dir = layoutDirection
+        agendaList?.let { a -> if (look.align != ClockAlign.OWN) a.layoutDirection = dir }
+        body?.let { b -> // task 008: the other layouts have their own arrangement
+            b.arrange(dir)
+            agendaList?.side(look.align, own = Gravity.START)
+            pad(); return
+        }
+        val centered = if (look.align == ClockAlign.OWN) weather == null && !block else look.align == ClockAlign.CENTER // 020 B2: in one block with the favorites nothing is centered by itself
+        extras?.let { it.arrange(dir); it.center(centered) }
+        dateBar?.let { b -> (b.layoutParams as LinearLayout.LayoutParams).let { p -> p.gravity = if (centered) Gravity.CENTER_HORIZONTAL else Gravity.START; b.layoutParams = p } }
+        if (look.align != ClockAlign.OWN) weatherBadge?.layoutDirection = dir
+        dateRow?.layoutDirection = dir
+        dateLine?.let { l -> (l.layoutParams as LinearLayout.LayoutParams).let { p -> // the weather's room to touch reaches up into the time's empty lower part
+            val up = sdpi(DATE_GAP_DP) - if (dateRow != null && weather != null) dpi(10f) else 0
+            if (p.topMargin != up) { p.topMargin = up; l.layoutParams = p }
+        } }
         val ta = if (centered) View.TEXT_ALIGNMENT_CENTER else View.TEXT_ALIGNMENT_VIEW_START
         timeView?.textAlignment = ta
         dateView?.textAlignment = ta
         weatherBadge?.visibility = if (weather == null) View.GONE else View.VISIBLE
-        agendaList?.gravity = if (centered) Gravity.CENTER_HORIZONTAL else Gravity.START
+        agendaList?.side(look.align, own = if (centered) Gravity.CENTER_HORIZONTAL else Gravity.START)
         // QA r16: the paddings differ (44 and 16 dp), which put centered content about 40 px right of the screen's center.
         pads[2] = sdpi(if (centered) PAD_START_DP else PAD_END_DP)
         pad()
@@ -204,7 +279,7 @@ class TopArea(context: Context) : FrameLayout(context) {
     private fun keepPads(c: LinearLayout) { pads[0] = c.paddingStart; pads[1] = c.paddingTop; pads[2] = c.paddingEnd; pads[3] = c.paddingBottom }
     private fun pad() {
         val c = clock ?: return
-        val p = if (block) NO_PADS else pads
+        val p = if (block) NO_PADS else if (body != null && look.align == ClockAlign.CENTER) minOf(pads[0], pads[2]).let { intArrayOf(it, pads[1], it, pads[3]) } else pads
         if (c.paddingStart != p[0] || c.paddingTop != p[1] || c.paddingEnd != p[2] || c.paddingBottom != p[3]) c.setPaddingRelative(p[0], p[1], p[2], p[3])
     }
 
@@ -213,7 +288,7 @@ class TopArea(context: Context) : FrameLayout(context) {
      * which Home puts where the favorites' icons start.
      */
     var block = false
-        set(v) { if (field != v) { field = v; applyArrangement(); clock?.let { Ink.flush(it, v); it.requestLayout() } } }
+        set(v) { if (field != v) { field = v; applyArrangement(); clock?.let { Ink.flush(it, v && look.align != ClockAlign.CENTER); it.requestLayout() } } }
 
     /** The room above the content where it isn't in the block. */
     val padTop: Int get() = if (clock == null) 0 else pads[1]
@@ -233,6 +308,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         return Ink.boxes(c, dx)
     }
     private var agendaList: AgendaTopList? = null
+    private var dateRow: DateWeatherLine? = null
     /**
      * Task 011 C3: the keyguard is up. The agenda's rows keep their room (nothing moves) and show nothing, to the eye and to
      * screen readers, as notification previews do.
@@ -273,7 +349,13 @@ class TopArea(context: Context) : FrameLayout(context) {
     /** Whether [setContent] with [s] would change what the area shows. */
     fun changes(s: Settings) = s.topContent != content ||
         (s.topContent == TopContent.WIDGET && (s.topWidgetId != widgetId || s.topWidgetProvider != widgetProvider)) ||
-        (s.topContent.hasClock && (s.clockLayout != layout || wantsOf(s) != wants))
+        (s.topContent.hasClock && (s.clockLayout != layout || lookOf(s) != look || wantsOf(s) != wants))
+
+    /** Glance uses the full width: it has no other arrangement. */
+    private fun lookOf(s: Settings) = if (s.clockLayout == dev.cleanroom.launcher.data.ClockLayout.GLANCE) s.clockLook.copy(align = ClockAlign.OWN) else s.clockLook
+
+    /** Whether the time is smaller than the size setting asks for, because the width ends. After a layout or [autoHeight]. */
+    val timeLimited: Boolean get() = body?.limited ?: (timeView as? FitTextView)?.limited ?: false
 
     /** Task 008 B2/B3: the extras the settings turn on; steps and screen time count in the Glance layout only. */
     private fun wantsOf(s: Settings) = dev.cleanroom.launcher.ui.clock.ClockWants(s.showAlarm, s.showBattery,
@@ -285,10 +367,10 @@ class TopArea(context: Context) : FrameLayout(context) {
         val newContent = s.topContent
         val changed = changes(s)
         content = newContent; widgetId = s.topWidgetId; widgetProvider = s.topWidgetProvider
-        layout = s.clockLayout; wants = wantsOf(s)
+        layout = s.clockLayout; look = lookOf(s); wants = wantsOf(s)
         if (!changed) return false
         removeAllViews(); clock = null; head = null; weatherBadge = null; dateLine = null; agendaList = null; timeView = null; dateView = null; widgetView = null
-        body = null; extras = null; dateBar = null
+        body = null; extras = null; dateBar = null; dateRow = null
         clipChildren = !content.hasClock
         when (content) {
             TopContent.NOTHING -> Unit
@@ -302,7 +384,7 @@ class TopArea(context: Context) : FrameLayout(context) {
     // ------------------------------------------------------------------ clock and date
 
     private fun buildClock() {
-        if (layout != dev.cleanroom.launcher.data.ClockLayout.STANDARD) dev.cleanroom.launcher.ui.clock.ClockBody.create(layout, context, actions, wants)?.let { buildBody(it); return }
+        if (layout != dev.cleanroom.launcher.data.ClockLayout.STANDARD) dev.cleanroom.launcher.ui.clock.ClockBody.create(layout, context, actions, wants, look)?.let { buildBody(it); return }
         val col = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             // Task 005 A, answer 009 §1: room on all sides (much more above), scaled with the size step.
@@ -315,7 +397,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         // Time on ONE line in every language and format: the text shrinks to the width (autosize) and the day period
         // ("AM", "לפנה״צ", any length) is a smaller span. Plain TextViews, updated by this class (see [refreshClock]).
         val t = FitTextView(context).apply {
-            maxSp = TIME_SP; minSp = CLOCK_MIN_SP.toFloat()
+            maxSp = TIME_SP; minSp = CLOCK_MIN_SP.toFloat(); scale = look.scale
             includeFontPadding = false
             maxLines = 1; setHorizontallyScrolling(false)
             // Digits alone follow the layout, a day period its own letters ("7:00 PM" also in a mirrored layout, QA r21 p2); the layout
@@ -333,14 +415,16 @@ class TopArea(context: Context) : FrameLayout(context) {
         }
         timeCol.addView(t, LinearLayout.LayoutParams(-1, -2))
         headRow.addView(timeCol, LinearLayout.LayoutParams(0, -2, 1f))
-        val wb = WeatherBadge(context, large = true).apply {
+        val centered = look.align == ClockAlign.CENTER
+        val wb = WeatherBadge(context, large = !centered, onDateLine = centered).apply {
             setOnClickListener { onWeatherTap(it) }
             setOnLongClickListener { onLongPress(); true }
         }
-        headRow.addView(wb, LinearLayout.LayoutParams(-2, -2).apply { marginStart = sdpi(WEATHER_GAP_DP) })
+        if (!centered) headRow.addView(wb, LinearLayout.LayoutParams(-2, -2).apply { marginStart = sdpi(WEATHER_GAP_DP) })
         col.addView(headRow, LinearLayout.LayoutParams(-1, -2))
         val dateRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        dateRow.addView(d, LinearLayout.LayoutParams(0, -2, 1f))
+        if (centered) DateWeatherLine(context, d, wb).let { this.dateRow = it; dateRow.addView(it, LinearLayout.LayoutParams(-1, -2)) }
+        else dateRow.addView(d, LinearLayout.LayoutParams(0, -2, 1f))
         // Task 008: the date part holds the date row, Paper's short ink bar (A6) and the extras' small line (B2) below it; with
         // neither shown it is exactly the date row's height, as before.
         val datePart = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -349,7 +433,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         datePart.addView(bar, LinearLayout.LayoutParams(sdpi(36f), sdpi(3f)).apply { topMargin = sdpi(10f) })
         dateBar = bar
         if (wants.alarm || wants.battery) {
-            val ex = dev.cleanroom.launcher.ui.clock.StandardExtras(context, actions, wants)
+            val ex = dev.cleanroom.launcher.ui.clock.StandardExtras(context, actions, wants, look)
             datePart.addView(ex.head, LinearLayout.LayoutParams(-1, -2).apply { topMargin = sdpi(8f) })
             extras = ex
         }
@@ -419,18 +503,19 @@ class TopArea(context: Context) : FrameLayout(context) {
     /** Task 007 B: clock, date, weather and agenda lines take their colors, shadows and fonts from [t] (live). */
     fun applyTheme(t: Theme) { styleClock(t); requestLayout() }
 
-    private fun styleClock(t: Theme) {
+    private fun styleClock(base: Theme) {
+        val t = base.forClock(look)
         styled = t
         timeView?.apply {
-            setTextColor(t.colors.homeText); typeface = ThemeKit.typeface(context, t.type.clock)
-            setShadowLayer(dp(8f), 0f, dp(1f), t.colors.homeShadowClock)
+            setTextColor(t.colors.homeText); typeface = ThemeKit.typeface(context, t.clockFonts.time)
+            (this as HomeTextView).clockShade(dp(8f), dp(1f), t.colors.homeShadowClock, t.clockFonts.timeShades)
             // Task 008: the theme's clock size (Default 76 sp, as before), letter spacing and the colon in the accent.
             (this as? FitTextView)?.maxSp = t.type.clockSp
             letterSpacing = t.look.clockTracking
         }
         dateView?.apply {
             setTextColor(t.colors.homeText); typeface = ThemeKit.typeface(context, t.type.medium)
-            setShadowLayer(dp(6f), 0f, dp(1f), t.colors.homeShadowClock)
+            (this as HomeTextView).clockShade(dp(6f), dp(1f), t.colors.homeShadowClock, t.clockFonts.textShades)
             textSize = t.type.dateSp
             letterSpacing = t.look.dateTracking
         }
@@ -438,11 +523,12 @@ class TopArea(context: Context) : FrameLayout(context) {
         extras?.applyTheme(t)
         body?.applyTheme(t)
         weatherBadge?.applyTheme(t)
-        agendaList?.applyTheme(t)
-        timeView?.text = ""; dateView?.text = "" // texts are rebuilt with the theme's spans
+        agendaList?.applyTheme(base)
+        timeView?.text = ""; dateView?.text = ""; lastDate = "" // texts are rebuilt with the theme's spans
         refreshClock()
     }
     private var styled: Theme = ThemeManager.current
+    private var lastDate = ""
 
     /** Text of the time: pattern by locale and the system's 12/24-hour choice; the day period is a smaller span. */
     private fun timeText(now: Date, loc: Locale, is24: Boolean): CharSequence =
@@ -470,12 +556,18 @@ class TopArea(context: Context) : FrameLayout(context) {
         agendaList?.refreshLabels() // day labels move on at midnight; times follow the 12/24-hour setting
         var changed = false
         if (t.text.toString() != tx.toString()) { t.text = tx; changed = true }
-        if (d.text.toString() != dx.toString()) { d.text = dx; changed = true }
+        if (lastDate != dx.toString()) {
+            lastDate = dx.toString(); changed = true
+            dateRow?.texts(dx, dev.cleanroom.launcher.ui.clock.ClockFormat.date(now, loc, "EEEdMMM", styled.look.dateUpper, dev.cleanroom.launcher.ui.clock.weekdayFace(context, styled))) ?: run { d.text = dx }
+        }
         if (changed) { clock?.requestLayout(); post { onContentChanged() } }
         if (wants.alarm) onData() // the alarm's 12/24-hour form
         tickHandler.removeCallbacks(tick)
         if (listening && content.hasClock) tickHandler.postDelayed(tick, 60_000L - now.time % 60_000L + 50)
     }
+
+    /** The arrangement names sides of the screen: it follows the screen's own direction. */
+    override fun onRtlPropertiesChanged(layoutDirection: Int) { super.onRtlPropertiesChanged(layoutDirection); if (clock != null && look.align != ClockAlign.OWN) applyArrangement() }
 
     private val tickHandler = Handler(Looper.getMainLooper())
     private val tick = Runnable { refreshClock() }
@@ -497,6 +589,9 @@ class TopArea(context: Context) : FrameLayout(context) {
         applyArrangement()
         if (sizeChange && clock != null) { clock?.requestLayout(); post { onContentChanged() } }
     }
+
+    /** For a clock that isn't Home's: what it shows is read once. */
+    fun showOnce(w: WeatherDisplay?) { clockData?.readOnce(); if (clockData != null) onData(); setWeather(w) }
 
     /** Task 005 C2: the next events (content CLOCK_AGENDA only; ignored otherwise). An empty list shows clock and date only. */
     fun setAgenda(events: List<AgendaEvent>) {
@@ -521,7 +616,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         var nat = naturalClockHeight
         if (al != null && al.visibility == View.VISIBLE && al.childCount > 0) {
             // The clock part alone: padding + head row; the agenda gets what is left, in whole rows.
-            val clockPart = body?.clockHeight() ?: (col.paddingTop + (head?.measuredHeight ?: 0) + (dateLine?.measuredHeight ?: 0) + col.paddingBottom)
+            val clockPart = body?.clockHeight() ?: (col.paddingTop + (head?.measuredHeight ?: 0) + (dateLine?.let { it.measuredHeight + (it.layoutParams as LinearLayout.LayoutParams).topMargin.coerceAtMost(0) } ?: 0) + col.paddingBottom)
             var room = h - clockPart - al.paddingTop
             var changedRows = false
             for (i in 0 until al.childCount) {
@@ -567,8 +662,8 @@ class TopArea(context: Context) : FrameLayout(context) {
         col.translationY = if (k == 1f || k * nat <= h + 0.5f) 0f else -k * padT + slack * padT / (padT + padB).coerceAtLeast(1)
         col.pivotY = 0f
         col.pivotX = when {
-            body == null && weather == null && !block -> width / 2f // centered content stays centered
-            layoutDirection == LAYOUT_DIRECTION_RTL -> (width - col.paddingStart).toFloat()
+            look.align == ClockAlign.CENTER || look.align == ClockAlign.OWN && body == null && weather == null && !block -> width / 2f // centered content stays centered
+            col.layoutDirection == LAYOUT_DIRECTION_RTL -> (width - col.paddingStart).toFloat()
             else -> col.paddingStart.toFloat() // the text keeps its start edge
         }
         col.scaleX = k; col.scaleY = k
@@ -580,7 +675,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         val col = clock ?: return naturalClockHeight
         val al = agendaList
         if (al == null || al.visibility != View.VISIBLE) return naturalClockHeight
-        return body?.clockHeight() ?: (col.paddingTop + (head?.measuredHeight ?: 0) + (dateLine?.measuredHeight ?: 0) + col.paddingBottom)
+        return body?.clockHeight() ?: (col.paddingTop + (head?.measuredHeight ?: 0) + (dateLine?.let { it.measuredHeight + (it.layoutParams as LinearLayout.LayoutParams).topMargin.coerceAtMost(0) } ?: 0) + col.paddingBottom)
     }
     private var dateHeight = 0
 
@@ -652,7 +747,7 @@ class TopArea(context: Context) : FrameLayout(context) {
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
-        if (block) clock?.let { Ink.flush(it, true) }
+        if (block && look.align != ClockAlign.CENTER) clock?.let { Ink.flush(it, true) }
         pushWidgetSize()
     }
 

@@ -39,6 +39,27 @@ class AgendaTopList(context: Context) : LinearLayout(context) {
         v.setShadowLayer(sdp(6f), 0f, sdp(1f), th.colors.homeShadowClock)
     }
 
+    /** Task 024 C3: the lines stand with the clock's; [own]: where the clock's own arrangement puts them. */
+    fun side(align: dev.cleanroom.launcher.theme.ClockAlign, own: Int) {
+        gravity = when (align) {
+            dev.cleanroom.launcher.theme.ClockAlign.OWN -> own
+            dev.cleanroom.launcher.theme.ClockAlign.LEFT -> android.view.Gravity.LEFT
+            dev.cleanroom.launcher.theme.ClockAlign.CENTER -> android.view.Gravity.CENTER_HORIZONTAL
+            dev.cleanroom.launcher.theme.ClockAlign.RIGHT -> android.view.Gravity.RIGHT
+        }
+        middle = gravity and android.view.Gravity.HORIZONTAL_GRAVITY_MASK == android.view.Gravity.CENTER_HORIZONTAL
+        val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+        atEnd = align == (if (rtl) dev.cleanroom.launcher.theme.ClockAlign.LEFT else dev.cleanroom.launcher.theme.ClockAlign.RIGHT)
+        for (i in 0 until childCount) pad(getChildAt(i))
+    }
+    private var middle = false
+    private var atEnd = false
+    /** A little room to touch behind the text; none at the side it stands on, on both sides alike where it is centered. */
+    private fun pad(v: android.view.View) {
+        val x = sdpi(8f); val y = sdpi(4f)
+        if (middle) v.setPaddingRelative(x / 2, y, x / 2, y) else if (atEnd) v.setPaddingRelative(x, y, 0, y) else v.setPaddingRelative(0, y, x, y)
+    }
+
     /** Shows up to [MAX_ROWS] of [events]; returns whether anything is shown. */
     fun bind(events: List<AgendaEvent>): Boolean {
         removeAllViews()
@@ -50,7 +71,7 @@ class AgendaTopList(context: Context) : LinearLayout(context) {
                 textSize = 15f * UiScale.factor
                 maxLines = 1; ellipsize = TextUtils.TruncateAt.END
                 style(this)
-                setPaddingRelative(0, sdpi(4f), sdpi(8f), sdpi(4f))
+                pad(this)
                 textAlignment = View.TEXT_ALIGNMENT_VIEW_START
                 setOnClickListener { v -> onEvent(e, v) }
                 contentDescription = null

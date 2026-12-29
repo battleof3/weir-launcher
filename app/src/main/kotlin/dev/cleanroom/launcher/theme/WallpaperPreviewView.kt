@@ -106,7 +106,7 @@ class WallpaperPreviewView(
             x += paint.measureText(s)
         }
         paint.letterSpacing = t.look.dateTracking
-        paint.typeface = ThemeKit.typeface(context, t.type.medium); paint.textSize = 18f * u; paint.color = col.homeText
+        paint.typeface = ThemeKit.typeface(context, clockTextFont(t)); paint.textSize = 18f * u; paint.color = col.homeText
         val day = if (t.look.dateUpper) date.uppercase() else date
         c.drawText(day, (w - paint.measureText(day)) / 2f, 150f * u, paint)
         paint.letterSpacing = 0f

@@ -85,7 +85,7 @@ object Panels {
         return p.views.panelBox().apply { addView(label); addView(bar, LinearLayout.LayoutParams(-1, a.dpi(48f))) }
     }
 
-    private fun slider(p: PanelScope, most: Int, value: Int, tick: Int) = TickSeekBar(p.activity).apply {
+    internal fun slider(p: PanelScope, most: Int, value: Int, tick: Int) = TickSeekBar(p.activity).apply {
         max = most; progress = value; tickAt = tick
         ThemeKit.tintSeek(this, p.theme)
         if (p.theme.colors.switchThumbOn == null) { // Default: the platform's shape, readable on this screen

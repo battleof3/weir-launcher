@@ -81,6 +81,7 @@ object Themes {
         light = FontSpec("sans-serif-light"),
         clockSp = 76f, dateSp = 19f, weatherSp = 30f,
         titleSp = 28f, rowSp = 17f, secondarySp = 14f, captionSp = 13f,
+        clockText = FontSpec("sans-serif-light"),
     )
 
     private val defaultShapes = Shapes(

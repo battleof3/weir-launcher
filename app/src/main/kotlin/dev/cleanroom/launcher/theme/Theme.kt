@@ -188,6 +188,10 @@ data class Typography(
     val captionSp: Float,
     /** Task 016 B5: the digits of the time in the clock layouts that draw it in [medium]; null = [medium]. */
     val digits: FontSpec? = null,
+    /** Task 024 C1: the clock's texts beside the time; null = [medium]. */
+    val clockText: FontSpec? = null,
+    /** Only in the copy the clock is drawn with ([forClock]). */
+    val onClock: ClockFonts? = null,
 )
 
 enum class DotShapeKind { CIRCLE, ROUNDED_SQUARE }

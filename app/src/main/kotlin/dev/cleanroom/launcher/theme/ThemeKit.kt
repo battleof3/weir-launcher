@@ -41,6 +41,10 @@ object ThemeKit {
             when {
                 f.weight == 400 && !f.italic -> fam
                 Build.VERSION.SDK_INT >= 28 -> Typeface.create(fam, f.weight, f.italic)
+                f.family == "sans-serif" && !f.italic && base == null -> Typeface.create(when { // before Android 9 the weights have names
+                    f.weight < 300 -> "sans-serif-thin"; f.weight < 400 -> "sans-serif-light"; f.weight < 500 -> "sans-serif"; f.weight < 600 -> "sans-serif-medium"
+                    else -> if (f.weight < 800) "sans-serif" else "sans-serif-black"
+                }, if (f.weight in 600..799) Typeface.BOLD else Typeface.NORMAL)
                 else -> Typeface.create(fam, when {
                     f.weight >= 600 && f.italic -> Typeface.BOLD_ITALIC
                     f.weight >= 600 -> Typeface.BOLD

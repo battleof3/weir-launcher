@@ -24,6 +24,7 @@ object ClockSettings {
         b.choice("clock_layout", ctx.str(R.string.setting_clock_layout),
             ctx.str(if (s.topContent.hasClock) R.string.setting_clock_layout_note else R.string.setting_clock_layout_note_off),
             ClockLayout.entries.map { ctx.str(label(it)) }, s.clockLayout.ordinal, keywords = listOf("time", "face")) { i -> ctx.store.update { it.copy(clockLayout = ClockLayout.entries[i]) } }
+        ClockLookPanel.build(b, ctx)
         b.toggle("clock_alarm", ctx.str(R.string.setting_show_alarm), ctx.str(R.string.setting_show_alarm_note), s.showAlarm) { on ->
             ctx.store.update { it.copy(showAlarm = on) }; true
         }

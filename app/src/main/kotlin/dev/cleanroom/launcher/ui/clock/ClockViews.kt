@@ -21,6 +21,8 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import dev.cleanroom.launcher.R
+import dev.cleanroom.launcher.theme.ClockAlign
+import dev.cleanroom.launcher.theme.clockFonts
 import dev.cleanroom.launcher.theme.Contrast
 import dev.cleanroom.launcher.theme.HomeKit
 import dev.cleanroom.launcher.theme.Theme
@@ -223,7 +225,7 @@ class BatteryGlyph(private val density: Float) : Drawable() {
 class Chip(context: Context, iconRes: Int = 0, sizeSp: Float = 14f, stacked: Boolean = false) : LinearLayout(context) {
     val icon = ImageView(context)
     /** Always one line, smaller where it has to be (QA r28 p4b: an alarm's "Sun 7:01 am" stood on two in Glance's tile). */
-    val text: TextView = dev.cleanroom.launcher.ui.FitTextView(context).apply { maxSp = sizeSp * UiScale.factor; minSp = 9f }
+    val text = dev.cleanroom.launcher.ui.FitTextView(context).apply { maxSp = sizeSp * UiScale.factor; minSp = 9f }
     val battery: BatteryGlyph? = if (iconRes == 0) BatteryGlyph(context.resources.displayMetrics.density) else null
 
     init {
@@ -250,7 +252,7 @@ class Chip(context: Context, iconRes: Int = 0, sizeSp: Float = 14f, stacked: Boo
     fun applyTheme(t: Theme, onCard: Boolean = false) {
         val col = if (onCard) t.colors.textPrimary else t.colors.homeText
         text.setTextColor(col); text.typeface = ThemeKit.typeface(context, t.type.medium)
-        if (!onCard) text.setShadowLayer(dp(5f), 0f, dp(1f), t.colors.homeShadowClock) else text.setShadowLayer(0f, 0f, 0f, 0)
+        if (!onCard) text.clockShade(dp(5f), dp(1f), t.colors.homeShadowClock, t.clockFonts.textShades) else text.clockShade(0f, 0f, 0)
         if (battery != null) { battery.color = col; battery.boltColor = if (onCard) t.colors.accent else t.markAccent; icon.invalidate() }
         else ThemeKit.tintIcon(icon, col)
     }
@@ -278,6 +280,9 @@ class Tile(context: Context, iconRes: Int, content: View? = null) : LinearLayout
 /** A line of small items that goes on to a second line when they do not fit; mirrors in right-to-left. [centered]: lines are centered. */
 class FlowLine(context: Context, private val gapPx: Int, private val rowGapPx: Int) : ViewGroup(context) {
     var centered = false
+        set(v) { if (field != v) { field = v; requestLayout() } }
+    /** Task 024 C3: where the lines stand; the items keep their order. */
+    var align = ClockAlign.OWN
         set(v) { if (field != v) { field = v; requestLayout() } }
     /** Before going on to a second line, the texts shrink together down to this part of their size (1: they do not). */
     var shrinkTo = 1f
@@ -324,7 +329,7 @@ class FlowLine(context: Context, private val gapPx: Int, private val rowGapPx: I
         val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
         var y = 0
         for (row in rows) {
-            var x = if (centered) (w - row.w) / 2 else 0 // from the start edge
+            var x = align.lead(w.toFloat(), row.w.toFloat(), rtl, if (centered) (w - row.w) / 2f else 0f).toInt() // from the start edge
             for (v in row.views) {
                 val left = if (rtl) w - x - v.measuredWidth else x
                 val top = y + (row.h - v.measuredHeight) / 2
@@ -345,6 +350,13 @@ class OneLineRow(context: Context) : ViewGroup(context) {
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shown = ArrayList<View>()
     private val size = HashMap<View, Float>()
+    /** Task 024 C2: the whole line's size, 1 = as it was. */
+    var scale = 1f
+        set(v) { if (field != v) { field = v; requestLayout() } }
+    var align = ClockAlign.OWN
+        set(v) { if (field != v) { field = v; requestLayout() } }
+    /** Whether the line had to be made smaller than [scale] asks for. */
+    var limited = false; private set
     private var cap = 0f // the common largest text size now, sp
 
     fun applyTheme(t: Theme) { dotPaint.color = t.colors.homeTextSecondary; dotPaint.setShadowLayer(dp(3f), 0f, dp(1f), t.colors.homeShadowClock); invalidate() }
@@ -355,7 +367,7 @@ class OneLineRow(context: Context) : ViewGroup(context) {
     fun add(v: View, sp: Float) { size[v] = sp * UiScale.factor; addView(v) }
 
     /** The first item (the time) keeps a quarter more than the rest, so it still leads the line. */
-    private fun k(v: View) = ((if (v === getChildAt(0)) cap * 1.25f else cap) / size.getValue(v)).coerceAtMost(1f)
+    private fun k(v: View) = ((if (v === getChildAt(0)) cap * 1.25f else cap) / size.getValue(v)).coerceAtMost(scale)
     private val gap get() = dp((cap * 0.7f).coerceAtMost(14f * UiScale.factor))
 
     override fun onMeasure(wSpec: Int, hSpec: Int) {
@@ -368,18 +380,21 @@ class OneLineRow(context: Context) : ViewGroup(context) {
             shown += c
         }
         fun need() = shown.sumOf { (it.measuredWidth * k(it)).toDouble() } + gap * (shown.size - 1)
-        cap = size.values.maxOrNull() ?: 1f
+        cap = (size.values.maxOrNull() ?: 1f) * scale
+        val asked = cap; val all = shown.size
         while (shown.isNotEmpty() && need() > w) {
             if (cap > MIN_SP) cap = maxOf(MIN_SP, cap - 0.25f)
             else if (shown.size > 1) shown.removeAt(shown.size - 1)
             else break
         }
+        limited = cap < asked || shown.size < all
         setMeasuredDimension(w, Math.ceil(shown.maxOfOrNull { (it.measuredHeight * k(it)).toDouble() } ?: 0.0).toInt())
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
-        var x = 0f // drawn distance from the start edge
+        val line = (shown.sumOf { (it.measuredWidth * k(it)).toDouble() } + gap * (shown.size - 1)).toFloat()
+        var x = align.lead((r - l).toFloat(), line, rtl) // drawn distance from the start edge
         for (i in 0 until childCount) {
             val c = getChildAt(i)
             if (c !in shown) { c.layout(0, 0, 0, 0); continue }
@@ -412,4 +427,4 @@ internal fun nowHm(now: Date): Pair<Int, Int> = Calendar.getInstance().run { tim
 internal fun weekdayFace(c: Context, t: Theme): Typeface? = if (t.look.dateWeekdayBold) ThemeKit.typeface(c, t.type.bold) else null
 
 /** Task 016 B5: where the clock's digits have a font of their own (Cat café), the day period beside them keeps the text's. */
-internal fun periodFace(c: Context, t: Theme): Typeface? = t.type.digits?.let { ThemeKit.typeface(c, t.type.medium) }
+internal fun periodFace(c: Context, t: Theme): Typeface? = t.clockFonts.period?.let { ThemeKit.typeface(c, it) }
