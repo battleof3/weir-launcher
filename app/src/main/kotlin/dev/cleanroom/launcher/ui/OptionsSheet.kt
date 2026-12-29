@@ -128,8 +128,8 @@ object OptionsSheet {
             })
         }
         // The button reaches [edge] beyond the icon on each side: the header's spaces are that much smaller, so nothing moves.
-        header.setPaddingRelative(dpi(24f) - edge, dpi(12f) - edge, dpi(24f), dpi(12f) - edge)
-        header.addView(change, LinearLayout.LayoutParams(touch, touch).apply { marginEnd = dpi(16f) - edge })
+        header.setPaddingRelative(context.dpi(24f) - edge, context.dpi(12f) - edge, context.dpi(24f), context.dpi(12f) - edge)
+        header.addView(change, LinearLayout.LayoutParams(touch, touch).apply { marginEnd = context.dpi(16f) - edge })
         header.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(header)
 
