@@ -120,6 +120,12 @@ object Ink {
                 }
                 if (v.translationX != shift) v.translationX = shift
             }
+            is dev.cleanroom.launcher.weather.WeatherBadge -> {
+                val at = if (rtl) root.width - (x + k * v.width) else x
+                val by = if (on && v.visibility == View.VISIBLE && kotlin.math.abs(at) <= 3f) k * v.symbolMargin(rtl) else 0f
+                val shift = if (rtl) by else -by
+                if (v.translationX != shift) v.translationX = shift
+            }
             is AnalogFace -> v.translationX = if (!on) 0f else if (rtl) AnalogFace.inset(v) else -AnalogFace.inset(v)
             is ViewGroup -> for (i in 0 until v.childCount) v.getChildAt(i).let { flush(it, root, x + k * it.left, k * it.scaleX, on) }
         }

@@ -59,7 +59,8 @@ class LauncherApp : Application() {
 
     /**
      * Task 011 B1: pictures that are no longer used are native memory, which the runtime only gives back when it collects, and an idle
-     * Home gives it no reason to. So it is asked once, off the main thread, a few seconds after a screen was left or the icons changed.
+     * Home gives it no reason to. So it is asked once, off the main thread, a few seconds after a screen was left,
+     * the strip was used or the icons changed.
      */
     fun tidyMemory() { tidier.removeCallbacksAndMessages(null); tidier.postDelayed({ Thread({ Runtime.getRuntime().gc() }, "launcher-tidy").start() }, TIDY_MS) }
     private val tidier by lazy { android.os.Handler(mainLooper) }

@@ -612,7 +612,7 @@ class ScrubberView(context: Context) : View(context) {
         }
         if (items.size > 2) dev.cleanroom.launcher.Perf.once("stripDrawn")
         if (ta > 0f) dev.cleanroom.launcher.Perf.once("bulgeDrawn")
-        val passes = if (!dense && !overLight) 1 else if (larger) 3 else 2
+        val passes = if (!dense && !overLight) 1 else if (larger) 4 else 2
         val inUse = ta > 0f && !picture
         pictures.nextFrame()
         // In use the shadows come first and the enlarged letters after them, so that no letter lies under its neighbor's shadow.

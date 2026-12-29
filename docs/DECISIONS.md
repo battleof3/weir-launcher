@@ -677,6 +677,17 @@ Changed:
 - **No idle acts** while the strip, and with it the companion, is hidden on Home.
 - **The Pencil's scribble** is a smooth curve through the tip's places, in pieces of about 4 dp whose waver and weight depend on the distance drawn, not on the frame rate (T11). It is drawn in 15 groups with flat ends; one call for each piece cost 8 ms a frame.
 
+## QA round 36 (round 37)
+- **Memory after a scrub:** what differed from one start to the next was not memory in use but pictures no longer used, native memory the runtime frees only when it collects: after a forced collection 0.8.0
+  holds the same 57 MB after an install and after a restart, and without one up to 5 MB more. So the collection of 011 B1 is asked for 4 s after the strip was used, too.
+- **The strip's larger letters over the bare wallpaper** have their shadow four times instead of three: they stand lower than the labels, where the veil is thinner. They are then at most 2% below the lower of two labels.
+- **A weather symbol that begins a line in the block** is moved by its own empty margin, read from the drawing (`WeatherSymbols.margins`), so that what is drawn begins at the shared edge.
+- **The hint about notifications** gets smaller rather than break inside a word (`WholeWords`).
+- **Kept from the reports:** the media picture's size at 320 dp (69 against 68 dp: rounding of the size step); the room below Analog and Big with the weather (the symbol counts with its whole picture, see "The block"); Skeuomorphic's panel 6 dp
+  lower with media (it belongs to the controls' own room, T6 of 019); a downward swipe that starts on the media controls doesn't scroll the favorites (the controls are not part of the list, and a swipe there is one on Home); short labels cut at
+  320 dp with font 2.0 and the largest step (three choices for larger text at once); the small preview of the strip's sliders (true to scale); M and P lean less (their own share, 023 D); the web row cut on a screen of 640 dp under a
+  keyboard of 420; a suggestions bar that a keyboard doesn't declare.
+
 ## QA round 30 parts 2 and 4, round 32 (round 35)
 - **A title never breaks inside a word** (r32 O1): where the first line would cut a word, the title is one line with an ellipsis. `WordBreaks` asks the platform's rules, so a script without spaces still wraps.
 - **Right-to-left, one strip edge** (r32 O2): the controls end 12 dp before the screen's edge, as a row's label does, where neither strip nor button keeps the end free.

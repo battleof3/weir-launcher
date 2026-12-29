@@ -17,4 +17,15 @@ object WeatherSymbols {
         WeatherCondition.SNOW -> R.drawable.ic_wx_snow
         WeatherCondition.THUNDER -> R.drawable.ic_wx_thunder
     }
+
+    private val margins = HashMap<Int, FloatArray>()
+    /** The empty share of a symbol's width before and after what it draws, read once from a small picture of it. */
+    fun margins(c: android.content.Context, res: Int): FloatArray = margins.getOrPut(res) {
+        val n = 96; val b = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888)
+        val d = c.getDrawable(res) ?: return@getOrPut floatArrayOf(0f, 0f)
+        d.setBounds(0, 0, n, n); d.draw(android.graphics.Canvas(b))
+        val px = IntArray(n * n); b.getPixels(px, 0, n, 0, 0, n, n); b.recycle()
+        val used = (0 until n).filter { x -> (0 until n).any { y -> (px[y * n + x] ushr 24) > 100 } }
+        if (used.isEmpty()) floatArrayOf(0f, 0f) else floatArrayOf(used.first() / n.toFloat(), (n - 1 - used.last()) / n.toFloat())
+    }
 }

@@ -179,7 +179,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private lateinit var dot: DotController
     private lateinit var notifPanel: NotificationPanel
     private lateinit var notifHint: LinearLayout
-    private val notifHintText by lazy { TextView(this) }
+    private val notifHintText by lazy { dev.cleanroom.launcher.ui.WholeWords(this, 14f) }
     private val notifHintButtons by lazy { LinearLayout(this) }
     private val notifHintOn by lazy { Button(this, null, android.R.attr.borderlessButtonStyle) }
     private val notifHintOff by lazy { Button(this, null, android.R.attr.borderlessButtonStyle) }
@@ -857,6 +857,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
                     if (!spot) applyHeldModel()
                     if (index > 0 && listShown) { stripPinned = true; scrubber.highlightIndex = index } else scrubber.highlightIndex = 0
                     parallax.onScrub(-1, items.size)
+                    app.tidyMemory() // the pictures a scrub leaves behind
                 }
             }
         }
@@ -880,7 +881,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
             setPaddingRelative(dpi(16f), dpi(4f), dpi(4f), dpi(4f))
-            addView(notifHintText.apply { setText(R.string.notif_hint_text); textSize = 14f },
+            addView(notifHintText.apply { setText(R.string.notif_hint_text) },
                 LinearLayout.LayoutParams(0, -2, 1f))
             addView(notifHintButtons, LinearLayout.LayoutParams(-2, -2))
             notifHintButtons.addView(notifHintOn.apply {

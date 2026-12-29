@@ -60,6 +60,14 @@ class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = fa
         if (temp.textSize != s) { temp.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, s); temp.forceLayout(); forceLayout() }
     }
 
+    /** How far in from its view's edge the symbol's drawing begins (px), on the right side or the left; 0 when the symbol isn't first in its line. */
+    fun symbolMargin(right: Boolean): Float {
+        val d = shown ?: return 0f
+        if (orientation != HORIZONTAL) return 0f
+        val s = icon.layoutParams.width
+        return s * WeatherSymbols.margins(context, WeatherSymbols.drawable(d.condition, d.isDay))[if (right) 1 else 0]
+    }
+
     /** Task 008 B: the symbol above the number, for Glance's tile. */
     fun stack() {
         orientation = VERTICAL; gravity = Gravity.CENTER
