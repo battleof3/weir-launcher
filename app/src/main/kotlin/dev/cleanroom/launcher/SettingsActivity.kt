@@ -57,7 +57,7 @@ class SettingsActivity : ComponentActivity() {
     private lateinit var root: FrameLayout
     private lateinit var content: LinearLayout
     private lateinit var scroll: SettingsScroll
-    private lateinit var messageBar: TextView
+    private lateinit var messageBar: dev.cleanroom.launcher.ui.MessageText
     private lateinit var views: SettingsViews
     private var renderedTheme: Theme? = null
 
@@ -143,6 +143,7 @@ class SettingsActivity : ComponentActivity() {
             addView(scroll, FrameLayout.LayoutParams(-1, -1))
             addView(messageBar, views.messageParams())
         }
+        dev.cleanroom.launcher.ui.roomForMessage(content) { messageBar }
         setContentView(root)
         syncLayoutDirection(resources.configuration)
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
@@ -496,14 +497,8 @@ class SettingsActivity : ComponentActivity() {
         if (n.isNotEmpty()) showMessage(n.joinToString("\n") { dev.cleanroom.launcher.icons.IconNoticeText.of(this, it) })
     }
 
-    private var hideMessage: Runnable? = null
     private fun showMessage(res: Int) = showMessage(getString(res))
-    private fun showMessage(text: CharSequence) {
-        messageBar.text = text
-        messageBar.visibility = View.VISIBLE
-        hideMessage?.let { messageBar.removeCallbacks(it) }
-        hideMessage = Runnable { messageBar.visibility = View.GONE }.also { messageBar.postDelayed(it, 3500) }
-    }
+    private fun showMessage(text: CharSequence) = messageBar.show(text, 3500)
 
     /** Hook for the widget picker (home worker): content "widget" starts the bind flow; the other two just store the choice. */
     private fun chooseTopContent(c: TopContent) {

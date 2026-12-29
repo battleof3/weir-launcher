@@ -403,7 +403,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         override fun stripColumn(left: Boolean) = sideReserve(left).toFloat()
         override fun emptySpot(x: Float, y: Float): Boolean {
             if (!surface() || notifPanel.isOpen || agendaSheet.isOpen || dot.overlayOpen || choosingIcon || dot.hits(x, y) || scrubber.hits(x, y)) return false
-            if (snack.visibility == View.VISIBLE && takes(snack, x - snack.left - snack.translationX, y - snack.top - snack.translationY)) return false
+            if (root.messageAt(x, y)) return false
             val layer: ViewGroup = if (listShown) listLayer else homeLayer
             for (i in 0 until layer.childCount) {
                 val v = layer.getChildAt(i)
