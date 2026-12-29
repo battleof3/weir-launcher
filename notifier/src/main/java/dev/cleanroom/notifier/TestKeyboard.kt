@@ -155,7 +155,7 @@ class TestKeyboard : InputMethodService() {
         if (open) {
             val wanted = onEvaluateInputViewShown()
             showCandidates(wanted || bar)
-            if (wanted && !isInputViewShown) requestShowSelf(0) // the window was up for the bar alone
+            if (wanted && android.os.Build.VERSION.SDK_INT >= 28 && !isInputViewShown) requestShowSelf(0) // the window was up for the bar alone
         }
         window.window?.decorView?.requestLayout()
     }
