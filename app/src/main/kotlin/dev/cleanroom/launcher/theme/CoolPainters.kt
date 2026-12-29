@@ -371,8 +371,8 @@ internal object CoolPainters {
         private val ys = FloatArray(SIZE + 24)
         private var step = 1f
         private var rows = 0
-        /** The bend is so narrow (a finger on the strip) that every point is needed for a round edge. */
-        private var tight = false
+        /** How many rows apart the drawn points may be at each row: all of them in a narrow bend, few where the sides are straight. */
+        private val apart = IntArray(SIZE)
         private var half = 0f
 
         fun set(source: Path, halfWidth: Float): Boolean {
@@ -404,8 +404,6 @@ internal object CoolPainters {
                 spine[m] = if (y1 > y0) x0 + (x1 - x0) * ((y - y0) / (y1 - y0)).coerceIn(0f, 1f) else x1
                 m++
             }
-            tight = false
-            for (i in 6 until n step 3) if (kotlin.math.abs(spine[i] - 2f * spine[i - 3] + spine[i - 6]) > d) { tight = true; break }
             top = first - half; bottom = last + half
             rows = n + 2 * k
             for (i in 0 until rows) {
@@ -417,6 +415,11 @@ internal object CoolPainters {
                     if (x + w > hi) hi = x + w
                 }
                 lefts[i] = lo; rights[i] = hi
+            }
+            for (i in 0 until rows) {
+                val a = maxOf(0, i - POINTS); val b = minOf(rows - 1, i + POINTS)
+                val bent = maxOf(kotlin.math.abs(lefts[a] - 2f * lefts[i] + lefts[b]), kotlin.math.abs(rights[a] - 2f * rights[i] + rights[b]))
+                apart[i] = if (b - a < 2 * POINTS) POINTS else if (bent > d) 1 else if (bent > d / 8f) POINTS else STRAIGHT
             }
             return true
         }
@@ -446,9 +449,11 @@ internal object CoolPainters {
                 if (low > from && low < to) ys[n++] = low
                 if (high > from && high < to) ys[n++] = high
             }
-            val apart = (if (tight) 1 else POINTS) * step // straight in between: on a wide curve, less than a tenth of a dp off
-            var y = from + apart
-            while (y < to && n < ys.size - 1) { if (y > a + r && y < b - r) ys[n++] = y; y += apart }
+            var y = from + step; var since = 1
+            while (y < to && n < ys.size - 1) {
+                if (since >= apart[((y - top) / step).toInt().coerceIn(0, rows - 1)]) { if (y > a + r && y < b - r) ys[n++] = y; since = 0 }
+                y += step; since++
+            }
             ys[n++] = to
             java.util.Arrays.sort(ys, 0, n)
             return n
@@ -531,6 +536,7 @@ internal object CoolPainters {
             const val SIZE = 1024
             /** The side of a bend is drawn through every so many of its measured points. */
             const val POINTS = 3
+            const val STRAIGHT = 15
             const val WHOLE = 0
             const val LEFT = 1
             const val RIGHT = 2

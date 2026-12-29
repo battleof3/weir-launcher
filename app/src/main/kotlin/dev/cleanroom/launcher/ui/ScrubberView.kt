@@ -637,7 +637,7 @@ class ScrubberView(context: Context) : View(context) {
             paint.color = (base and 0x00FFFFFF) or (a shl 24) // theme-ok: bit mask that sets the alpha byte of a theme color
             val lean = b.angle[i]
             if (lean != 0f) { c.save(); c.rotate(lean, x, cy) }
-            if (sharp == 1) pictures.sharp(c, glyph(items[i]), x, cy)
+            if (sharp == 1) pictures.sharp(c, glyph(items[i]), x, cy, letterSize(i, StripGeometry.PEAK, left), isSel)
             else if (warm) Unit // the shadows in use come from pictures, which are made at the first touch: preparing them here kept 2 MB
             else if (inUse && pictures.draw(c, glyph(items[i]), x, cy, passes, restLetter, isSel)) Unit
             else repeat(passes) { c.drawText(glyph(items[i]), x, cy + paint.textSize * 0.35f, paint) }
@@ -771,8 +771,8 @@ private class LetterPictures(private val paint: Paint, private val room: () -> I
     private val place = android.graphics.RectF()
 
     private var made = 0
-    fun nextFrame() { made = 0 }
-    fun clear() { kept.clear(); chosen.clear() }
+    fun nextFrame() { made = 0; cut = 0 }
+    fun clear() { kept.clear(); chosen.clear(); masks.clear(); boldMasks.clear() }
 
     /** Draws [s] centered on [x], [cy] in [paint]'s size, as its picture; one that is larger than at [rest] needs [sharp] after it.
      * False: it has no picture yet and this frame has made enough of them, so that the first touch isn't late. */
@@ -789,10 +789,33 @@ private class LetterPictures(private val paint: Paint, private val room: () -> I
         return true
     }
 
-    /** The enlarged letter itself, over its picture. */
-    fun sharp(c: Canvas, s: String, x: Float, cy: Float) {
-        letter.textSize = paint.textSize; letter.typeface = paint.typeface; letter.color = paint.color
-        c.drawText(s, x, cy + paint.textSize * 0.35f, letter)
+    /**
+     * The enlarged letter itself, over its picture. It is a mask made once at the largest size and drawn smaller and turned: as text, the platform
+     * cuts and keeps every letter anew for each size and angle, and with an angle of its own for every letter there are many (023 D, F).
+     */
+    fun sharp(c: Canvas, s: String, x: Float, cy: Float, largest: Float, selected: Boolean) {
+        val from = if (selected) boldMasks else masks
+        val m = from[s]?.takeIf { it.size == largest && it.face === paint.typeface } ?: if (cut >= A_FRAME) null else mask(s, largest).also { cut++; if (selected) boldMasks.clear(); from[s] = it }
+        letter.typeface = paint.typeface; letter.color = paint.color
+        if (m == null) { letter.textSize = paint.textSize; c.drawText(s, x, cy + paint.textSize * 0.35f, letter); return }
+        val k = paint.textSize / largest; val w = m.picture.width / 2f * k; val h = m.picture.height / 2f * k
+        place.set(x - w, cy - h, x + w, cy + h)
+        stamp.color = paint.color
+        c.drawBitmap(m.picture, null, place, stamp)
+    }
+
+    private class Mask(val size: Float, val face: android.graphics.Typeface?, val picture: android.graphics.Bitmap)
+    private val masks = HashMap<String, Mask>()
+    private val boldMasks = HashMap<String, Mask>(2)
+    private val stamp = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+    private var cut = 0
+
+    private fun mask(s: String, largest: Float): Mask {
+        letter.textSize = largest; letter.typeface = paint.typeface; letter.color = 0xFF shl 24 // theme-ok: a mask has no color
+        val w = kotlin.math.ceil(letter.measureText(s) / 2f).toInt() + 3; val h = kotlin.math.ceil(largest * 0.62f).toInt() + 3
+        val b = android.graphics.Bitmap.createBitmap(2 * w, 2 * h, android.graphics.Bitmap.Config.ALPHA_8)
+        Canvas(b).drawText(s, w.toFloat(), h + largest * 0.35f, letter)
+        return Mask(largest, paint.typeface, b)
     }
 
     private fun make(s: String, solid: Int, passes: Int, rest: Float): Look {

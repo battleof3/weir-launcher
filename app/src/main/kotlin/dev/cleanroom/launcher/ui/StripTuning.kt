@@ -55,8 +55,6 @@ object StripTuning {
     const val TILT_FULL = 1f
     /** What stays free between two turned letters. */
     const val TURNED_GAP = 0.5f
-    /** At most this many different angles to each side for enlarged letters: the platform keeps a picture of every one (task 011 T5). */
-    const val ANGLES = 12
 
     /** Each entry's own amount, as a share of the setting's value: neighbors differ by 0.24 or more, and A to Z add up to 0. */
     private val OWN = floatArrayOf(0.30f, 0.02f, -0.34f, -0.08f, 0.18f, -0.30f, 0.27f, -0.21f, 0.05f, 0.40f, 0.14f, -0.11f, -0.37f,

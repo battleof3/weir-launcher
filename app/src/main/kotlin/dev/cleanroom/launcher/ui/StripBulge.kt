@@ -166,9 +166,7 @@ class StripBulge {
         // Twice, because giving way to one neighbor can bring a letter nearer to the other.
         for (pass in 0..1) for (i in 0 until n - 1) keepApart(i, i + 1)
         for (i in 0 until n) {
-            // Letters at rest size are turned as pictures. An enlarged one is drawn anew for each angle, so it gets fewer of them.
-            val by = if (scale[i] == 1f) 1f else max(1f, kotlin.math.ceil(most / StripTuning.ANGLES))
-            angle[i] = if (limited(i)) (angle[i] / by).toInt() * by else Math.round(angle[i] / by) * by
+            angle[i] = if (limited(i)) angle[i].toInt().toFloat() else Math.round(angle[i]).toFloat()
         }
     }
 

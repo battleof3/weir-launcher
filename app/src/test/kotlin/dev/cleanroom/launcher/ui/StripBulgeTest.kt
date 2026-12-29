@@ -170,12 +170,9 @@ class StripBulgeTest {
         for (c in 0x5D0..0x5EA) assertTrue(abs(StripTuning.own(String(Character.toChars(c)))) <= 0.4f)
     }
 
-    @Test fun fewAnglesForEnlargedLetters() {
-        for (tilt in listOf(24, 36)) {
-            val seen = HashSet<Float>(); val b = strip(phone, tilt = tilt)
-            for (y in 0..580) for (d in listOf(0f, 20f, 40f, 63f, 200f)) { b.set(b.line + d, b.top + y * 0.9f, 1f); for (i in glyphs.indices) { assertEquals(0f, b.angle[i] % 1f, 0f); if (b.scale[i] > 1f) seen.add(b.angle[i] + 0f) } }
-            assertTrue("${seen.size}", seen.size <= 2 * StripTuning.ANGLES + 1)
-        }
+    @Test fun anglesAreWholeDegrees() {
+        val b = strip(phone, tilt = 36)
+        for (y in 0..580) for (d in listOf(0f, 20f, 40f, 63f, 200f)) { b.set(b.line + d, b.top + y * 0.9f, 1f); for (i in glyphs.indices) assertEquals(0f, b.angle[i] % 1f, 0f) }
     }
 
     /** Neighboring letters stay apart at every finger height, distance, size and setting. */

@@ -47,7 +47,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Package replaced while scrubbing:** the new model is held (`heldModel`) and applied after release.
 
 ## Letter strip and scrubbing
-- **Glyphs:** favorites marker star, more marker "...". Hysteresis 15 % of a slot; haptic tick (`CLOCK_TICK`) at most every 30 ms. How far the letters reach and where the indicator sits: task 013 C below. Magnification keeps its own fall-off (3.5 slots, 100 ms in, 225 ms out); its size is under "The selected letter" in task 013 C.
+- **Glyphs:** favorites marker star, more marker "...". Hysteresis 15 % of a slot; haptic tick (`CLOCK_TICK`) at most every 30 ms. The bulge in use: "Task 023". Magnification keeps its own fall-off (3.5 slots, 100 ms in, 225 ms out); its size is under "The selected letter" in task 013 C.
 - **Geometry:** see "Task 020". The compact strip's band is 75 % of the original one (its top moves down a quarter). Either size ends above the navigation area, the dot button's band (only on the edge the button shares) and 24 dp. Gesture exclusion: one rect per edge, 200 dp at most each (API 29+).
 - **Both edges (task 004 B1):** setting "Letter strip from both edges" (on). A touch on the button's edge never starts inside the button's area. The rest strip fades out/in during the 225 ms relax while used from the other edge.
 - **Release:** ACTION_UP's own y decides the selected item. Opening from Home jumps; with the spotlight setting off, a target within one screen scrolls smoothly (90-140 ms), further jumps. Home/list change is a 150 ms fade.
@@ -543,13 +543,13 @@ Changed:
 - Ten line icons drawn for this project (48 grid, stroke 2), in the theme's icon color with the line packs' shadow; on the device's icon shape with the 22 % wash when the pack is adaptive, as for the monochrome value. The category comes with the app's other data and is kept for paused work apps.
 
 ### C. The strip's reach
-- **Values:** see "Task 020"; P grows by 1.15 times the finger's distance d up to the cap.
+- **Values:** see "Task 023"; P grows by 1.15 times the finger's distance d up to the cap.
 - **Indicator:** apart from the letters, beside the selected one toward the screen's center on either edge; out of the finger's way as in "Task 020".
 - **Animations off:** no lean, no growing or relaxing; the bulge still follows the finger's distance.
 - **Frosted glass:** the plate becomes a curved ribbon under the letters, without its outline.
-- **The selected letter (answer 015)** is 2 times its rest size. The letters near the finger move apart: the space between two letters is the mean of their heights plus 1.5 dp wherever that is more than a slot, added up from the finger outward (1.7 dp at most on the emulator), and fades out over the next 4 slots or more. It depends only on a letter's rest place and the finger. Offset and lean are taken at the height a letter is drawn at, and a panel that follows the bulge reaches as much farther as its end letters.
-- **Very short screens:** the letters may leave the band by 14 dp at each end. Where 2 times would need more (all 29 entries on slots under about 9.5 dp, a screen about 650 dp high or less), the size is the largest that fits, in steps of 0.05.
-- `StripGeometry` holds the numbers and is tested without a screen.
+- **The selected letter (answer 015)** is 2 times its rest size. With the finger on the strip the space between two letters near it is the mean of their heights plus 1.5 dp wherever that is more than a slot, added up from the finger outward, and fades out over the next 4 slots or more. It depends only on a letter's rest place and the finger.
+- **Very short screens:** at P0 the letters may leave the band by 14 dp at each end. Where 2 times would need more (all 29 entries on slots under about 9.5 dp, a screen about 650 dp high or less), the size is the largest that fits, in steps of 0.05.
+- `StripGeometry` (at rest) and `StripBulge` (in use) are tested without a screen.
 
 ## Task 014: light and dark, the legibility rule, wallpaper accents
 
@@ -749,24 +749,35 @@ Numbers are dp at the default size step (1.15) unless marked as fixed.
 - **After a start** the agenda's lines keep the room they had last time, as in the low placement, so nothing moves when they come. The first start after a change of theme or layout can move once.
 
 ### The strip (`StripGeometry`)
-- **Larger:** line 28 from the edge, P0 72, both fixed; reach 10.5 slots at P0 and 14.5 at the cap, which takes in 10 and 14 letters. **Compact:** 18, 26.4, 3.5 and 7.5. The offset falls as a cosine bell. The magnification keeps 3.5 slots.
-- **The cap** is 37% of the screen's width with both sizes.
+- **Larger:** line 28 from the edge, P0 72, both fixed. **Compact:** 18 and 26.4. The offset falls as a cosine bell. The magnification keeps 3.5 slots. The bulge itself: "Task 023".
 - **The band's upper end** stops 8 below what the top area draws in the strip's own column, line by line: beside a centered clock or Glance's tiles the strip may reach higher.
 - **The indicator** leaves for a place above the finger, or below it near the top, in 120 ms.
 - **The favorites marker** gets no dot in themes where the current letter does: its shape and color stand out.
 - **Letter sizes** are drawn in steps of 2 px while they grow, so the platform's store of letter pictures stays small.
 - **Letters in use are drawn from pictures** (T25): each letter with its shadow is drawn once at its size at rest, and that picture is moved, turned and enlarged; an enlarged letter is drawn sharp over it, after
-  all shadows. The platform blurred every shadow anew for each size and angle, which cost 10 points more missed frames than 0.7.0. An enlarged letter's shadow is now as much wider as the letter is. The pictures are made at the first touch, four a frame. The unseen copy that warms the letters after a start draws only the letters themselves: it neither makes the pictures (2.6 MB) nor blurs shadows nobody would see (1.9 MB); the first touch is as fast without.
-- **Glass's bent panel** (T25): from Android 10 on its fill is a strip of triangles instead of three outlines, because an outline costs the whole box around the bulge, which is mostly empty. Its sides lie under the edge line. The bend goes through every third measured point.
+  all shadows. The platform blurred every shadow anew for each size and angle, which cost 10 points more missed frames than 0.7.0. The sharp letter comes from a mask made once at the largest size ("Task 023"). An enlarged letter's shadow is now as much wider as the letter is. The pictures are made at the first touch, four a frame. The unseen copy that warms the letters after a start draws only the letters themselves: it neither makes the pictures (2.6 MB) nor blurs shadows nobody would see (1.9 MB); the first touch is as fast without.
+- **Glass's bent panel** (T25): from Android 10 on its fill is a strip of triangles instead of three outlines, because an outline costs the whole box around the bulge, which is mostly empty. Its sides lie under the edge line. The bend goes through every measured point (about 2.7 dp) where it is narrow, every third where it is wide, and every fifteenth where the sides are straight.
 - **Panels:** 32 wide around the line, the leather's groove 28.
 - **Letter size and pitch with a full strip** (T17; dp, all 29 entries selectable in order): 13.0 and 15.0 on 360 x 640 with 3 buttons; 13.9 and 15.9 on 360 x 800; 17.7 and 19.7 at the largest step; 16.0 and 18.0 with Glance and an agenda, low
   and in the block, and with the button on either edge or off. Compact: 11.0 and 15.6.
 
-### Letter tilt
-- 0 to 24 degrees in steps of 2, 12 by default, marked on the slider, with "Back to 12°" below it. Angles are drawn in whole degrees up to 12, and in steps of 2 above, so no more pictures of letters are needed at the top end than
-  at 12. Where a short screen leaves less room, the drawn angle is limited so that letters never overlap.
-- The top end of 24 stays: at the smallest, default and largest step, on 360 x 640 dp, with both sizes, no letters touch.
-- The preview's ground is the theme's veil over a mid gray, since a settings page has no wallpaper.
+## Task 023: letters that spread and tilt
+**All numbers that may be adjusted are in one file, `ui/StripTuning.kt`**, by the task's parts A to D. `StripBulge` works out place, size, angle and opacity of every letter once per frame, for the letters, the panel, the companion and the previews alike.
+- **The task's formula as it stands,** for each side of the finger apart. K on a side is made smaller where the second letter from the selected one would otherwise fade or touch the button. That is worked out for the place 2.65 slots from the finger (2 letters and the
+  0.65 slots the finger can be off the selected letter), not for the letter itself, so nothing jumps when the selection changes.
+- **The dot button:** beside it the letters needn't stay above it. Over the first 36 dp of room between the button's area and those letters the limit moves from the button's upper edge to the navigation bar.
+- **Fading:** over 28 dp before the status bar, the cutout or the navigation bar; less where the first or last letter stands nearer to it without spreading. At P0 nothing fades.
+- **Past the first or last letter** the bulge stays at that letter, so it stays the large one. Before, the bulge went off the strip's end with the finger.
+- **The aim point** is the task's: at the finger's height and as far out as the finger, at least 80 dp beyond the selected letter.
+- **Own amounts:** a fixed table for A to Z, by the letter and not by its place, so it stays the same when entries come and go. Neighbors in a full strip differ by 23% of the setting's value or more; all together add up to 0. Letters of other scripts use the same table by their
+  code. On the left edge the whole picture is mirrored, the own amounts too.
+- **Between two letters:** the angle is 0 up to half a slot from the finger. The selected letter can be up to 0.65 slots away (the hysteresis), and is then turned by a few degrees at most. The task's formula says so, and upright at once would be a jump.
+- **No overlap:** two neighbors whose turned boxes would come nearer than 0.5 dp both turn less, as far as needed.
+- **The slider's end stays at 36°:** no letters touch in any of the tests' sizes and settings, and they can be read.
+- **Whole degrees at every setting.** An enlarged letter is drawn from a mask made once per letter at its largest size, so no angle or size makes a new picture. Drawn as text, the letters' own angles cost 4 points more missed frames in Glass than 0.7.0.
+- **The panel** ends 3 dp before a bar with its own rounding where letters fade; the letters there are inside it.
+- **Settings:** `letter_travel`, `letter_spread`, `letter_tilt_most`. The last is a new name because builds between 020 and 023, none of them released, stored 12 under `letter_tilt`; everybody gets 24.
+- **The previews** hold the finger just where the bulge reaches its cap. They keep their height while a slider moves: room for the flank at the largest spread. With animations off nothing leans there either.
 
 ## Task 021: search results from the bottom
 The setting is `results_from_bottom` (Search, Results, "Result order"); the default is from the top. From the top nothing changed but the field's place.
@@ -780,7 +791,7 @@ The setting is `results_from_bottom` (Search, Results, "Result order"); the defa
   reads the visible area before each drawn frame on Android 11 and later (nobody outside the process is asked there), before that after each layout.
 - **A suggestions bar is only seen where the platform reports it.** On the Android 14 image a bar in the platform's candidates view is left out of the visible area when the keyboard's window begins exactly
   at the bar: a keyboard's inset of 0 px is dropped, and the visible area then ends at the keys. No public call tells an app about such a bar. With a window that begins above the bar (the
-  test keyboard's `--ez tall true`) the area ends above the bar, and the field stands there. This is a question for the spec team (QUESTIONS.md).
+  test keyboard's `--ez tall true`) the area ends above the bar, and the field stands there. **Known limit, accepted (spec team, round 36):** no fixed room is left for a bar nobody reports; the field is then behind it, as in every app.
 - **Movement (C2):** on Android 11 and later the field goes by the animation's height in every frame and the rows with it, as the list's lower end is the field's upper edge. Earlier, and for keyboards that
   change without an animation, all go to the place in one step.
 - **With 3 buttons** the field stands 12 dp higher than needed when no keyboard is up, as before; a closing keyboard now ends at that place without a jump.
