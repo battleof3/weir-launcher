@@ -79,12 +79,13 @@ object WeatherTapSettings {
 
         fun row(i: Item): View {
             val e = i.entry
-            val icon = ImageView(activity).apply {
-                val size = dpi(32f)
-                layoutParams = LinearLayout.LayoutParams(size, size)
+            val size = activity.dpi(32f)
+            val image = ImageView(activity).apply {
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 app.icons.cached(e)?.let { showFace(it, size, e.key.id) } ?: app.icons.load(e) { app.icons.cached(e)?.let { showFace(it, size, e.key.id) } }
             }
+            // The row gives its picture the size the picture asks for: the box keeps it at the list's size.
+            val icon = android.widget.FrameLayout(activity).apply { addView(image, android.widget.FrameLayout.LayoutParams(size, size)) }
             val picked = ctx.store.current().weatherApp
             return p.views.optionRow(i.label, i.note, icon, picked != null && picked.serial == i.serial && picked.component == i.component) { mark ->
                 ctx.store.update { it.copy(weatherApp = WeatherApp(i.serial, i.component, i.label)) }
@@ -106,7 +107,16 @@ object WeatherTapSettings {
             filter()
         }
 
-        box.addView(p.views.searchField("") { query = it; filter() }.apply { setHint(R.string.search_hint); contentDescription = ctx.str(R.string.search_hint) }, p.views.searchFieldParams())
+        // While the keyboard is up the first matches have to show above it, not only the field.
+        lateinit var field: android.widget.EditText
+        val bringUp = Runnable { if (field.hasFocus()) field.requestRectangleOnScreen(android.graphics.Rect(0, 0, field.width, field.height + activity.dpi(200f))) }
+        fun showMatches() { field.removeCallbacks(bringUp); field.postDelayed(bringUp, 300) }
+        field = p.views.searchField("") { query = it; filter(); showMatches() }.apply {
+            setHint(R.string.search_hint); contentDescription = ctx.str(R.string.search_hint)
+            setOnFocusChangeListener { _, has -> if (has) showMatches() }
+            setOnClickListener { showMatches() }
+        }
+        box.addView(field, p.views.searchFieldParams())
         box.addView(list)
         box.addView(none)
         activity.lifecycleScope.launch {

@@ -118,6 +118,7 @@ CHOICE = {  # stored name: (file, category, row, {stored value: option}, the val
     "swipe_down_v2": ("settings", H, "Swipe down on Home", ids(search="setting_swipe_search", shade="setting_swipe_shade"), "shade"),
     "clock_layout": ("settings", C, "Clock layout", dict(standard="Standard", big="Big", one_line="One line", analog="Analog", glance="Glance"), "standard"),
     "weather_where": ("settings", C, "Weather location", ids(place="weather_where_place", device="weather_where_device"), "place"),
+    "weather_tap": ("settings", C, "Tapping the weather", ids(auto="weather_tap_auto", app="weather_tap_app", card="weather_tap_card"), "auto"),
     "temp_unit": ("settings", C, "Temperature unit", ids(auto="weather_unit_auto", c="weather_unit_c", f="weather_unit_f"), "auto"),
     "most_used_first": ("settings", L, RES["setting_order"], {"false": RES["setting_order_alpha"], "true": RES["setting_order_used"]}, "false"),
     "applist_preview": ("settings", L, RES["setting_applist_preview"], ids(full="setting_applist_preview_full", indicator="setting_applist_preview_indicator"), "full"),

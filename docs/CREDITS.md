@@ -97,8 +97,9 @@ Used only while the user has weather turned on. The terms below were checked by 
   terms count apps with subscriptions or advertising as commercial. The launcher has neither; if that ever changes, the
   weather source must change too.
 - **Credit next to the data.** Open-Meteo's license asks for a link next to any location where its data are displayed
-  ("Weather data by Open-Meteo.com"). The credit in the weather card (one tap from the value on Home) and the rows in
-  settings are links that open the source's site (and the CC BY 4.0 license text) in the user's browser; the launcher
+  ("Weather data by Open-Meteo.com"). The credit is in the weather card (a long press on the value on Home, and a tap where
+  the tap doesn't open a weather app; task 024 D1 releases the "one tap" rule) and in the rows in
+  settings. Both are links that open the source's site (and the CC BY 4.0 license text) in the user's browser; the launcher
   makes no request for them. Data are shown as received except rounding to whole degrees and unit conversion (stated in
   settings).
 - **Not in use.** MET Norway: no new data while the application is not in use. A refresh attempt is made only while the

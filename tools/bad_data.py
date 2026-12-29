@@ -77,7 +77,7 @@ notes_random springy_list_ends parallax_tilt parallax_tilt_full strip_companion_
 double_tap_edge""".split()
 INTS = "top_height_dp top_widget_id size_step agenda_range_days light_from dark_from note_seed".split()
 STRINGS = """swipe_down_v2 dot_position applist_preview group_preview web_target result_density top_content top_widget_provider
-weather_where weather_place temp_unit calendars_shown theme accent clock_layout light_dark day_times device_place
+weather_where weather_place weather_tap weather_tap_app temp_unit calendars_shown theme accent clock_layout light_dark day_times device_place
 wallpaper_colors color_memo icon_plate icon_plate_shape note_color parallax_scroll_themes strip_companion""".split()
 BASE = {"home_prompt_shown": True, "notifications_hint_done": True}
 
