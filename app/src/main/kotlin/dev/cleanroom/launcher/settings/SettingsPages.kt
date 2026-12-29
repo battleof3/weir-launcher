@@ -350,7 +350,7 @@ object SettingsPages {
                 optionNotes = listOf(ctx.str(R.string.setting_result_order_top_note), ctx.str(R.string.setting_result_order_bottom_note))) { i -> ctx.store.update { it.copy(resultsFromBottom = i == 1) } }
             choice("density", ctx.str(R.string.setting_density), null,
                 listOf(ctx.str(R.string.setting_density_fewest), ctx.str(R.string.setting_density_standard), ctx.str(R.string.setting_density_most)),
-                s.density.ordinal) { i -> ctx.store.update { it.copy(density = Density.entries[i]) } }
+                s.density.ordinal, keywords = listOf("density")) { i -> ctx.store.update { it.copy(density = Density.entries[i]) } }
         }
     }) { ctx ->
         val s = ctx.settings
