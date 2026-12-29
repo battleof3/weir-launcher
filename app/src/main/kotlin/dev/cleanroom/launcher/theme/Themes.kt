@@ -11,6 +11,8 @@ import dev.cleanroom.launcher.R
  */
 object Themes {
     const val DEFAULT_ID = "default"
+    /** Default's dot button plate, which Pure black's is too (task 024 F4). */
+    const val DEFAULT_DOT_DISC = 0xEB262B33.toInt()
     const val TEST_ID = "test"
 
     // ------------------------------------------------------------------ Default: today's look
@@ -66,7 +68,7 @@ object Themes {
         dotHalo = 0xFF2F8BFF.toInt(),
         buttonFill = null,
         iconColor = 0xFFFFFFFF.toInt(), // = homeText
-        dotDisc = 0xEB262B33.toInt(),
+        dotDisc = DEFAULT_DOT_DISC,
         dotRing = 0x40FFFFFF,
         dotSymbol = 0xFFFFFFFF.toInt(),
     )

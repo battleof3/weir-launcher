@@ -341,7 +341,8 @@ data class Look(
 
 enum class SymbolTone { ARTWORK, SHADED, INK, LIGHT_INK }
 
-enum class DotMark { NONE, ACCENT_DOT, GLOW, ACCENT_RING }
+/** SYMBOL: no mark on the button, and the previews draw its symbol's color (task 024 F4). */
+enum class DotMark { NONE, ACCENT_DOT, GLOW, SYMBOL }
 
 /**
  * Task 008 A7: Glass plates. An app cannot blur the wallpaper behind part of its window, so plates are always the solid,

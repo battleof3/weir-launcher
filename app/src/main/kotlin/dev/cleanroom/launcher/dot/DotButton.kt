@@ -273,7 +273,7 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
         }
         private val rect = RectF()
 
-        /** Task 008: the mark in the accent (dot, glow or ring), and Glass's plate. */
+        /** Task 008: the mark in the accent (dot or glow), and Glass's plate. */
         private var mark = dev.cleanroom.launcher.theme.DotMark.NONE
         private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private var platePainter: dev.cleanroom.launcher.theme.HomeKit.PlatePainter? = null
@@ -294,8 +294,6 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
             ring.strokeWidth = context.dp(if (t.look.edge != 0 && t.look.edgeDp >= 1f) t.look.edgeDp else 1f)
             mark = t.look.dotMark
             markPaint.color = t.markAccent
-            markPaint.style = if (mark == dev.cleanroom.launcher.theme.DotMark.ACCENT_RING) Paint.Style.STROKE else Paint.Style.FILL
-            markPaint.strokeWidth = context.dp(1.5f)
             markPaint.shader = null
             platePainter = t.look.plate?.let { dev.cleanroom.launcher.theme.HomeKit.PlatePainter(context, it) }
             shape = t.look.materials?.button?.let { dev.cleanroom.launcher.theme.PanelPainters.button(it) }
@@ -330,7 +328,6 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
                 c.drawCircle(r, r, r - ring.strokeWidth / 2f, ring)
             }
             when (mark) {
-                dev.cleanroom.launcher.theme.DotMark.ACCENT_RING -> c.drawCircle(r, r, r - ring.strokeWidth - context.dp(3f), markPaint)
                 dev.cleanroom.launcher.theme.DotMark.ACCENT_DOT -> {
                     val off = r * 0.52f
                     c.drawCircle(if (layoutDirection == LAYOUT_DIRECTION_RTL) r - off else r + off, r - off, context.dp(3.5f), markPaint)
@@ -341,7 +338,7 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
                         android.graphics.Shader.TileMode.CLAMP)
                     c.drawCircle(r, r, r * 0.8f, markPaint)
                 }
-                dev.cleanroom.launcher.theme.DotMark.NONE -> Unit
+                dev.cleanroom.launcher.theme.DotMark.NONE, dev.cleanroom.launcher.theme.DotMark.SYMBOL -> Unit
             }
             prev?.let { if (p < 1f) draw(c, it, 1f - p) }
             cur?.let { draw(c, it, p) }

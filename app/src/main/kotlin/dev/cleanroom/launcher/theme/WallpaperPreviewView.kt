@@ -156,10 +156,8 @@ class WallpaperPreviewView(
             paint.style = Paint.Style.STROKE; paint.strokeWidth = 1.5f * u; paint.color = col.dotRing; c.drawCircle(dx, dy, dr, paint)
             paint.style = Paint.Style.FILL
         }
-        paint.color = if (button != null) t.colors.dotSymbol else t.markAccent
-        if (t.look.dotMark == DotMark.ACCENT_RING) {
-            paint.style = Paint.Style.STROKE; paint.strokeWidth = 3f * u; c.drawCircle(dx, dy, dr - 10f * u, paint); paint.style = Paint.Style.FILL
-        } else c.drawCircle(dx, dy, 7f * u, paint)
+        paint.color = if (button != null || t.look.dotMark == DotMark.SYMBOL) t.colors.dotSymbol else t.markAccent
+        c.drawCircle(dx, dy, 7f * u, paint)
     }
 
     private companion object { const val OPAQUE = -0x1000000 }

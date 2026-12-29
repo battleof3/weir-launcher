@@ -101,8 +101,7 @@ class ThemePreview(context: Context, private val t: Theme, private val label: St
         else { c.drawCircle(dx, dy, dr, disc); c.drawCircle(dx, dy, dr - ring.strokeWidth / 2f, ring) }
         if (button != null) { dotMark.style = Paint.Style.FILL; dotMark.color = t.colors.dotSymbol; c.drawCircle(dx, dy, 3.5f * d, dotMark) }
         else when (t.look.dotMark) {
-            DotMark.ACCENT_RING -> { dotMark.style = Paint.Style.STROKE; dotMark.strokeWidth = 1.5f * d; c.drawCircle(dx, dy, dr - 5f * d, dotMark) }
-            else -> { dotMark.style = Paint.Style.FILL; c.drawCircle(dx, dy, 3.5f * d, dotMark) }
+            else -> { dotMark.style = Paint.Style.FILL; if (t.look.dotMark == DotMark.SYMBOL) dotMark.color = t.colors.dotSymbol; c.drawCircle(dx, dy, 3.5f * d, dotMark) }
         }
         c.restoreToCount(save)
         r.set(d / 2f, d / 2f, w - d / 2f, h - d / 2f)

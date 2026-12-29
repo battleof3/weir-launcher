@@ -24,6 +24,9 @@ object ThemeLooks {
     private fun atkinson(w: Int) = FontSpec("sans-serif", weight = w,
         asset = if (w >= 600) "fonts/atkinson_bold.ttf" else "fonts/atkinson_regular.ttf", variable = false)
 
+    /** The text and symbol color of Default's light variant. */
+    private const val DEFAULT_LIGHT_TEXT = 0xFF1B1B1B.toInt()
+
     // ------------------------------------------------------------------ the shared derivation
 
     /** The few values that make a theme; [assemble] derives every other field of [Palette] from them. */
@@ -176,7 +179,8 @@ object ThemeLooks {
             homeText = text, homeText2 = text2, strip = 0xFF7A7A7A.toInt(),
             homeShadow = 0x99000000.toInt(), veil = black,
             scrimList = black, scrimPanel = 0xE6000000.toInt(), scrimSheet = 0xB3000000.toInt(),
-            dotDisc = black, dotRing = 0xFF5C5C5C.toInt(), dotSymbol = text, onAccent = black,
+            // Task 024 F4: the plate of Default's dot button, without its edge.
+            dotDisc = Themes.DEFAULT_DOT_DISC, dotRing = 0, dotSymbol = 0xFFFFFFFF.toInt(), onAccent = black,
             switchOff = 0xFF8A8A8A.toInt(), fixed = if (accentChoice == null) Fixed(accent, accent) else null,
         )
         val p = assemble(k).copy(divider = edge)
@@ -187,7 +191,7 @@ object ThemeLooks {
                 tipDp = 10f, pickerFieldDp = 12f, barDp = 4f, dot = DotShapeKind.CIRCLE),
             Effects(translucent = false, blurDp = 0f, elevationDp = 0f),
             Look(cover = black, edge = edge, edgeDp = HAIRLINE, previewTime = p.homeAccent, dateUpper = true, dateTracking = 0.14f,
-                colonAccent = true, dotMark = DotMark.ACCENT_RING),
+                colonAccent = true, dotMark = DotMark.SYMBOL),
             PlateColors.dark(PlateKind.OUTLINE).copy(discFill = 0xFF1C1C1C.toInt(), iconOther = black),
         )
     }
@@ -303,7 +307,7 @@ object ThemeLooks {
 
     /** Default's light variant: its roles swapped, with its own accent adjusted by the legibility rule. */
     fun defaultLight(type: Typography, shapes: Shapes, effects: Effects): Theme {
-        val white = 0xFFFFFFFF.toInt(); val text = 0xFF1B1B1B.toInt(); val text2 = 0xFF4F5257.toInt()
+        val white = 0xFFFFFFFF.toInt(); val text = DEFAULT_LIGHT_TEXT; val text2 = 0xFF4F5257.toInt()
         val screen = 0xFFF5F6F7.toInt()
         val k = Keys(Themes.DEFAULT_ID,
             screen = screen, sheet = white, sheetSolid = white, surface = white, card = 0xF2FFFFFF.toInt(), hintCard = 0xEBFFFFFF.toInt(),
@@ -327,7 +331,8 @@ object ThemeLooks {
             homeText = text, homeText2 = text2, strip = 0xFF6E6E6E.toInt(),
             homeShadow = 0x99FFFFFF.toInt(), veil = white,
             scrimList = white, scrimPanel = 0xE6FFFFFF.toInt(), scrimSheet = 0x59000000,
-            dotDisc = white, dotRing = edge, dotSymbol = text, onAccent = white, switchOff = 0xFF767676.toInt(), iconColor = text,
+            // Task 024 F4: Default's plate would vanish on white; the symbol is Default's light one.
+            dotDisc = 0xFFE4E6EA.toInt(), dotRing = 0, dotSymbol = DEFAULT_LIGHT_TEXT, onAccent = white, switchOff = 0xFF767676.toInt(), iconColor = text,
         )
         val p = assemble(k).copy(divider = edge)
         val dark = pureBlack(null)
