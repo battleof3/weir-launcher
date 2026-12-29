@@ -56,11 +56,17 @@ android {
         // Task 021 T6a: a long name in the results.
         create("longname") { dimension = "app"; applicationIdSuffix = ".longname"; resValue("string", "app_label", "Weather and Calendar"); resValue("color", "icon_bg", "#26A69A") }
     }
+    // Task 024 H: two apps that answer the weather category (src/category/weather.xml).
+    productFlavors {
+        create("weatherA") { dimension = "app"; applicationIdSuffix = ".weatherA"; resValue("string", "app_label", "Clear Skies"); resValue("color", "icon_bg", "#29B6F6") }
+        create("weatherB") { dimension = "app"; applicationIdSuffix = ".weatherB"; resValue("string", "app_label", "Rain Radar"); resValue("color", "icon_bg", "#3949AB") }
+    }
     // Task 013 C: declared categories (android:appCategory), for the generic icon by category. The test packs leave these
     // apps out (Contacts, Radio, Video, Sudoku, Notes Plus, Maps Lite, Photos, Translate, News); the other samples declare none.
     sourceSets {
         listOf("social" to "s06", "audio" to "s22", "video" to "s26", "game" to "s38", "productivity" to "s39", "maps" to "s41", "image" to "s42", "accessibility" to "s46", "news" to "s47")
             .forEach { (category, flavor) -> getByName(flavor).manifest.srcFile("src/category/$category.xml") }
+        listOf("weatherA", "weatherB").forEach { getByName(it).manifest.srcFile("src/category/weather.xml") }
     }
     signingConfigs {
         // The development key of this machine (root build.gradle.kts), shared by every module, so each APK installs over the previous one.

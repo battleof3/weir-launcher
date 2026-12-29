@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#AD1457">
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center"
+        android:padding="8dp"
+        android:text="Broken preview"
+        android:textColor="#FFFFFF"
+        android:textSize="16sp" />
+    <!-- On purpose: no such class, so inflating this fails at run time. -->
+    <dev.cleanroom.widgets.NoSuchView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+</FrameLayout>

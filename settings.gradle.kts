@@ -5,4 +5,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "launcher"
-include(":app", ":samples", ":notifier", ":a11yprobe", ":testpacks", ":color")
+include(":app", ":samples", ":notifier", ":a11yprobe", ":testpacks", ":color", ":widgets")

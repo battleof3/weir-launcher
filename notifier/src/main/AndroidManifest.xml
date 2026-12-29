@@ -40,6 +40,19 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_config" />
         </receiver>
+        <!-- Task 024 H: square widgets for centering and size checks (see SquareWidget). -->
+        <receiver android:name=".SquareResize" android:label="Square resizable" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_square_resize" />
+        </receiver>
+        <receiver android:name=".SquareFixed" android:label="Square fixed" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_square_fixed" />
+        </receiver>
+        <receiver android:name=".SquareCells" android:label="Square 2x2 cells" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_square_cells" />
+        </receiver>
         <activity android:name=".WidgetConfigActivity" android:exported="true" android:label="Configure test widget">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
         </activity>

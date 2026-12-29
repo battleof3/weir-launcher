@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <!-- The square: side = the smaller side less 8 dp. -->
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:padding="4dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/square_fill"
+        android:contentDescription="Square" />
+    <ImageView
+        android:layout_width="16dp"
+        android:layout_height="16dp"
+        android:layout_gravity="center"
+        android:src="@drawable/square_cross"
+        android:contentDescription="Center" />
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:src="@drawable/square_frame"
+        android:contentDescription="Frame" />
+    <TextView
+        android:id="@+id/square_told"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="8dp"
+        android:background="#333333"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:maxLines="3"
+        android:paddingHorizontal="2dp"
+        android:textColor="#FFFFFF"
+        android:textSize="8dp" />
+</FrameLayout>
