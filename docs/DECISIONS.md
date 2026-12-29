@@ -154,7 +154,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 | Clock, weather and agenda | Weather | weather_credit, weather_link_om, weather_link_met, weather_link_license | source credits and license link |
 | Clock, weather and agenda | Agenda (agenda) | agenda_range, agenda_calendars | the agenda settings |
 | App list and letter strip | App list (list) | order, applist_preview, applist_swipes | order inside a letter, preview style, the favorites' swipes |
-| App list and letter strip | Letter strip (strip) | strip, strip_side, strip_size, letter_tilt, strip_both, strip_scrub | strip on Home, side, size, tilt, both edges, only the selected section while scrubbing |
+| App list and letter strip | Letter strip (strip) | strip, strip_side, strip_size, letter_travel, letter_spread, letter_tilt, strip_both, strip_scrub | strip on Home, side, size, travel, spread, tilt, both edges, only the selected section while scrubbing |
 | Dot button | Button (button) | dot_show, dot_position | show; right, left or following the strip (012 G) |
 | Dot button | Icon (icon) | dot_icon | the button's icon (new row; also still in the button's own menu) |
 | Dot button | Gestures (gestures) | dot_gestures | gestures (disabled with the reason while the button is hidden) |
@@ -247,7 +247,8 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Round 27 size and memory:** the release APK grows by 491,710 bytes: 401,756 of it the two fonts task 016 asks for, 89,954 the five themes, five plates and ten wallpapers drawn in code (T21 allows 150 KB). Memory with Default reads 0.4 to 0.5 MB (0.5 %) more in three readings each, probably the added code and theme values. Accepted, as the task asks for them. The new themes keep panel and button pictures while they are shown; Skeuomorphic's leather is the largest (about 20 MB more than Default).
 - **Round 28 size:** the release APK grows by 116,828 bytes: about 50 KB for the springy ends and the parallax, 62 KB for the ten companions, all drawn in code, and 5 KB for answer 016 and the QA fixes. Each task may add 100 KB. Memory with Default reads at most 0.4 MB more, within what readings of one build differ by; cold start is level.
 - **Round 29 size:** the release APK shrinks from 4.37 to 2.03 MB (signed): the libraries' and the app's code and resources that nothing uses are taken out by the shrinker. Names in the code are kept, so that a stack trace in a report can be read.
-- **Round 35 size:** the release APK grows by 28 KB (1.4 %) for tasks 020 to 022; no new pictures or libraries.
+- **Size of 0.8.0:** the release APK grows by 34 KB (1.7%) over 0.7.0 for tasks 020 to 023; no new pictures or libraries.
+- **Cold start of 0.8.0:** its median is 3.5 to 7 ms (1 to 2%) above 0.7.0's on the emulator, with equal means in one of the runs. Task 023 adds nothing to it: a build from the middle of round 35 is as slow. Which part of tasks 020 to 022 it comes from was not looked for: it is less than one start differs from the next (270 to 339 ms). Accepted for that reason.
 - **Round 32 size:** the release APK grows by 7,412 bytes (0.4 %) for the fixes of QA rounds 28 and 29; no new pictures or libraries.
 - **Debug builds store their code uncompressed:** it was unpacked at every start, which made debug cold start grow with the code (393 to 417 ms; 382 against 403 ms after the change). The debug APK is therefore about 11 MB. Release is not changed.
 
@@ -774,7 +775,7 @@ Numbers are dp at the default size step (1.15) unless marked as fixed.
 - **Between two letters:** the angle is 0 up to half a slot from the finger. The selected letter can be up to 0.65 slots away (the hysteresis), and is then turned by a few degrees at most. The task's formula says so, and upright at once would be a jump.
 - **No overlap:** two neighbors whose turned boxes would come nearer than 0.5 dp both turn less, as far as needed.
 - **The slider's end stays at 36°:** no letters touch in any of the tests' sizes and settings, and they can be read.
-- **Whole degrees at every setting.** An enlarged letter is drawn from a mask made once per letter at its largest size, so no angle or size makes a new picture. Drawn as text, the letters' own angles cost 4 points more missed frames in Glass than 0.7.0.
+- **Whole degrees at every setting.** An enlarged letter is drawn from a mask made once per letter at its largest size, so no angle or size makes a new picture. Drawn as text, the letters' own angles cost about 4 points more missed frames in Glass than 0.7.0.
 - **The panel** ends 3 dp before a bar with its own rounding where letters fade; the letters there are inside it.
 - **Settings:** `letter_travel`, `letter_spread`, `letter_tilt_most`. The last is a new name because builds between 020 and 023, none of them released, stored 12 under `letter_tilt`; everybody gets 24.
 - **The previews** hold the finger just where the bulge reaches its cap. They keep their height while a slider moves: room for the flank at the largest spread. With animations off nothing leans there either.
@@ -802,7 +803,7 @@ The setting is `results_from_bottom` (Search, Results, "Result order"); the defa
 - **Short messages** stand at the top of the list's room in this order, 12 dp below the status bar.
 - **Arrows and Tab** go by the rows' order from the field; presses that are faster than the layout add up. Left and right reach a contact's buttons. **A screen reader** gets the order through "traverse after" on each row and forward/backward scroll actions that are swapped, so that forward leads away from the field.
 - **Tilts and patterns** of a theme go by a row's place in the list, which is now its place counted from the field in both orders.
-- **Missed frames while typing (T20):** 1.8 points more than 0.7.0 with the results from the top (limit 1), 0.8 more from the bottom. The rows are as many and drawn alike; about as many frames are drawn for each key. Opening search misses 13 points fewer. Kept.
+- **Missed frames while typing (T20):** search rows have two heights since task 020 (60 for the best match with its second line, 52 for the others), so a reused row is laid out once more, about 50 frames more in 80 letters typed and deleted. With one height for all the frames go away but the share of missed ones stays, so the heights stay.
 
 ## QA round 30 part 3 and round 31 (round 34)
 - **The strip's warm-up copy is never seen:** 0.7 s after a start a copy of the strip draws the large letters once, so that the first touch doesn't pay for them. It was opaque for its first 60 ms and its last 200, and it didn't know on which side the dot button is, so with the button on the left its letters stood elsewhere: the second strip of QA r30 p3. It is now made with 1/255 of opacity, keeps it until it is removed, and has the strip's places.
