@@ -32,6 +32,7 @@ class BadSettingsTest {
             it.copy(mostUsedFirst = true, swipeDown = SwipeDown.SEARCH, quickSettingsSide = false, tapEmpty = true,
                 clockLook = dev.cleanroom.launcher.theme.ClockLook(700, 200, 80, dev.cleanroom.launcher.theme.ClockAlign.RIGHT), stripLeft = true, dotPosition = DotPosition.LEFT, sizeStep = 0,
                 topContent = TopContent.CLOCK, topHeightDp = 200, weatherOn = true, weatherPlace = WeatherPlace("Here", 1.0, 2.0),
+                weatherTap = WeatherTapMode.APP, weatherApp = WeatherApp(10, "org.example.weather/.Main", "Name"),
                 themeId = Themes.PAPER_ID, accentId = "wallpaper2", agendaRangeDays = 14, lightFrom = 360, darkFrom = 1200,
                 devicePlace = 3.0 to 4.0, iconPlate = "disc", noteSeed = 5, companion = "cat", tiltFull = true,
                 lightDark = mapOf(Themes.PAPER_ID to LightDark.DARK), parallaxThemes = setOf("paper"))
@@ -87,7 +88,7 @@ class BadSettingsTest {
         val s = read(
             "theme" to "vanished", "accent" to "plaid", "icon_plate" to "hexagon9", "icon_plate_shape" to "star", "note_color" to "?",
             "strip_companion" to "dragon", "clock_layout" to "round", "top_content" to "x", "swipe_down_v2" to "up", "web_target" to "x",
-            "result_density" to "x", "temp_unit" to "k", "day_times" to "moon", "weather_where" to "x", "dot_position" to "middle",
+            "result_density" to "x", "temp_unit" to "k", "day_times" to "moon", "weather_where" to "x", "weather_tap" to "x", "weather_tap_app" to "x", "dot_position" to "middle",
             "light_dark" to "paper=sideways;=;;glass=dark;x", "calendars_shown" to "a:1,,5,:,6:0,7:z", "parallax_scroll_themes" to ",,,x,",
         )
         assertEquals(Themes.DEFAULT_ID, Themes.byId(s.themeId, false).id)

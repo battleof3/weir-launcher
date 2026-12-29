@@ -215,6 +215,8 @@ class TopArea(context: Context) : FrameLayout(context) {
     var onContentChanged: () -> Unit = {}
     /** Task 005: a tap on the weather, on an agenda event, and on the agenda area outside an event. */
     var onWeatherTap: (View) -> Unit = {}
+    /** Task 024 D1: a long press on the weather (the rest of the area keeps [onLongPress]). */
+    var onWeatherHold: (View) -> Unit = {}
     var onAgendaEventTap: (AgendaEvent, View) -> Unit = { _, _ -> }
     var onAgendaAreaTap: (View) -> Unit = {}
 
@@ -232,6 +234,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         openClock = { v -> open(Intent(AlarmClock.ACTION_SHOW_ALARMS), v) },
         openCalendar = { v -> open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), v) },
         weatherTap = { v -> onWeatherTap(v) },
+        weatherHold = { v -> onWeatherHold(v) },
         longPress = { onLongPress() },
     )
     private var widgetId = -1
@@ -418,7 +421,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         val centered = look.align == ClockAlign.CENTER
         val wb = WeatherBadge(context, large = !centered, onDateLine = centered).apply {
             setOnClickListener { onWeatherTap(it) }
-            setOnLongClickListener { onLongPress(); true }
+            dev.cleanroom.launcher.weather.WeatherUi.holdOpensCard(this) { onWeatherHold(it) }
         }
         if (!centered) headRow.addView(wb, LinearLayout.LayoutParams(-2, -2).apply { marginStart = sdpi(WEATHER_GAP_DP) })
         col.addView(headRow, LinearLayout.LayoutParams(-1, -2))

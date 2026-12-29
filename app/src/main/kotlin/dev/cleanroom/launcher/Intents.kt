@@ -33,6 +33,9 @@ object Intents {
      * The intent that opens the settings screen. Settings are a task of their own (task 012 D: own affinity, single task), listed
      * in the recent apps: a second start brings the task to the front at the requested place ([SettingsActivity.onNewIntent]).
      */
+    /** With [EXTRA_TARGET]: that row's section opens. */
+    const val EXTRA_EXPAND = "expand"
+
     fun settings(c: Context, category: dev.cleanroom.launcher.settings.SettingsCategory? = null, target: String? = null): Intent = Intent(c, SettingsActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         .apply { if (category != null) putExtra(EXTRA_CATEGORY, category.key); if (target != null) putExtra(EXTRA_TARGET, target) }

@@ -28,6 +28,7 @@ class ClockActions(
     val openClock: (View) -> Unit,
     val openCalendar: (View) -> Unit,
     val weatherTap: (View) -> Unit,
+    val weatherHold: (View) -> Unit,
     val longPress: () -> Unit,
 )
 
@@ -105,7 +106,13 @@ abstract class ClockBody(protected val c: Context, protected val act: ClockActio
         (v as dev.cleanroom.launcher.ui.HomeTextView).clockShade(c.dp(shadowDp), c.dp(1f), t.colors.homeShadowClock, shades)
     }
 
-    protected fun badge() = WeatherBadge(c, small = true).also { b -> clickable(b) { act.weatherTap(it) }; weatherBadge = b }
+    /** A view that stands for the weather: a tap goes to [badge], a long press opens the card (task 024 D1). */
+    protected fun weatherPress(v: View, badge: () -> View) {
+        v.setOnClickListener { act.weatherTap(badge()) }
+        dev.cleanroom.launcher.weather.WeatherUi.holdOpensCard(v) { act.weatherHold(badge()) }
+    }
+
+    protected fun badge() = WeatherBadge(c, small = true).also { b -> weatherPress(b) { b }; weatherBadge = b }
 
     /** Next alarm and battery chips, shown or gone from [d]; returns whether visibility or text changed. */
     protected fun bindChips(alarm: Chip?, battery: Chip?, d: ClockData, loc: Locale, is24: Boolean): Boolean {
@@ -389,12 +396,12 @@ class GlanceClock(c: Context, act: ClockActions, wants: ClockWants, look: ClockL
         col.setPaddingRelative(side(28f), s(52f), side(28f), s(20f))
         // One stop per tile for screen readers and touch: the tile speaks and takes the tap, not the view in it.
         val b = badge().apply { stack(); isClickable = false; isLongClickable = false; isFocusable = false }
-        wxTile = Tile(c, 0, b).apply { visibility = View.GONE; clickable(this) { act.weatherTap(b) } }
+        wxTile = Tile(c, 0, b).apply { visibility = View.GONE; weatherPress(this) { b } }
         clickable(date) { act.openCalendar(it) }
         clickable(time) { act.openClock(it) }
         clickable(alarmTile) { act.openClock(it) }
         for (t in listOf(batteryTile, stepsTile, screenTile)) t.setOnLongClickListener { act.longPress(); true }
-        hiLo.setOnClickListener { act.weatherTap(b) }; hiLo.setOnLongClickListener { act.longPress(); true }
+        weatherPress(hiLo) { b }
         val main = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM }
         main.addView(date, LinearLayout.LayoutParams(0, -2, 1f))
         main.addView(time, LinearLayout.LayoutParams(-2, -2).apply { marginStart = s(12f) })

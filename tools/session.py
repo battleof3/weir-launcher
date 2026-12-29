@@ -119,6 +119,7 @@ CHOICE = {  # stored name: (file, category, row, {stored value: option}, the val
     "clock_layout": ("settings", C, "Clock layout", dict(standard="Standard", big="Big", one_line="One line", analog="Analog", glance="Glance"), "standard"),
     "clock_align": ("settings", C, RES["setting_clock_look"], ids(own="clock_align_own", left="clock_align_left", center="clock_align_center", right="clock_align_right"), "own"),
     "weather_where": ("settings", C, "Weather location", ids(place="weather_where_place", device="weather_where_device"), "place"),
+    "weather_tap": ("settings", C, "Tapping the weather", ids(auto="weather_tap_auto", app="weather_tap_app", card="weather_tap_card"), "auto"),
     "temp_unit": ("settings", C, "Temperature unit", ids(auto="weather_unit_auto", c="weather_unit_c", f="weather_unit_f"), "auto"),
     "most_used_first": ("settings", L, RES["setting_order"], {"false": RES["setting_order_alpha"], "true": RES["setting_order_used"]}, "false"),
     "applist_preview": ("settings", L, RES["setting_applist_preview"], ids(full="setting_applist_preview_full", indicator="setting_applist_preview_indicator"), "full"),

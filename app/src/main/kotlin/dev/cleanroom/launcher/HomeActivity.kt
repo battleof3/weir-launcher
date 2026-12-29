@@ -564,7 +564,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
                 is dev.cleanroom.launcher.weather.ManualEvent.Started -> topArea.setWeatherWorking(true)
                 is dev.cleanroom.launcher.weather.ManualEvent.Finished -> {
                     topArea.playWeatherRefresh()
-                    if (ev.outcome == dev.cleanroom.launcher.weather.ManualOutcome.FAILED) snack.show(getString(R.string.weather_refresh_failed))
+                    if (ev.outcome == dev.cleanroom.launcher.weather.ManualOutcome.FAILED && !dev.cleanroom.launcher.weather.WeatherCard.isOpen) snack.show(getString(R.string.weather_refresh_failed))
                 }
             }
         } }
@@ -724,7 +724,12 @@ class HomeActivity : ComponentActivity(), SearchHost {
             launch = { i, from -> startTopIntent(i, from) }
             onLongPress = { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); startActivity(Intents.settings(this@HomeActivity, dev.cleanroom.launcher.settings.SettingsCategory.HOME, "top")) }
             onContentChanged = { layoutFavs(animate = homeLayer.isShown && revealedOnce) }
-            onWeatherTap = { v -> dev.cleanroom.launcher.weather.WeatherUi.onTap(this@HomeActivity, v) { toast(it) } }
+            onWeatherTap = { v -> notifPanel.close(); dev.cleanroom.launcher.weather.WeatherUi.onTap(this@HomeActivity, v, { awayFromHome = true }) { toast(it) } }
+            onWeatherHold = { v ->
+                root.cancelGesture() // the long press ended this gesture: moving on must not swipe Home
+                notifPanel.close()
+                dev.cleanroom.launcher.weather.WeatherCard.show(this@HomeActivity, v, { awayFromHome = true }) { toast(it) }
+            }
             onAgendaEventTap = { e, v -> dev.cleanroom.launcher.agenda.AgendaActions.openEvent(agendaHost, e, v) }
             onAgendaAreaTap = { openAgenda() }
         }
