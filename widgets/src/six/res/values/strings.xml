@@ -1,0 +1,7 @@
+<resources>
+    <string name="six_generated_about">A preview the app draws itself (Android 15). Older versions show a picture.</string>
+    <string name="six_layout_about">A preview made from a layout.</string>
+    <string name="six_image_about">A preview that is a picture.</string>
+    <string name="six_broken_about">A preview that cannot be loaded; the app icon stands in for it.</string>
+    <string name="six_huge_about">A very large preview picture together with a long description. It shows the whole month at a glance, marks the days that have something planned, and keeps the next three entries below the grid, so that nothing needs to be opened to see what is coming. Resize it to show more weeks or fewer, as the space allows.</string>
+</resources>

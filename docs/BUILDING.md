@@ -460,3 +460,36 @@ adb shell pm install --force-uuid <uuid> /data/local/tmp/app.apk
 adb shell sm unmount private:7,<n+2>; adb shell sm mount private:7,<n+2>
 adb shell sm set-virtual-disk false; adb shell sm forget <uuid>; adb shell sm set-force-adoptable default
 ```
+
+## Helpers of task 024
+
+Debug only, never part of the launcher.
+
+- Square widgets (in the notifier): `Square resizable`, `Square fixed`, `Square 2x2 cells`. Frame #FF00FF, square #00C853
+  (smaller side less 8 dp), cross #000000; the text is the size the widget was told, also logged as `SquareWidget`.
+- `Six Widgets` (`dev.cleanroom.widgets`): generated preview, preview layout, preview picture, none, a preview that fails, and a
+  4000x4000 picture with a long description. The generated preview (Android 15 and later) is published when the app is opened;
+  the platform limits how often.
+- `bulk01` to `bulk20` (`dev.cleanroom.widgets.bulkNN`): 20 apps with three widgets each (2x1, 2x2, 4x2).
+- `Clear Skies` and `Rain Radar` (`dev.cleanroom.sample.weatherA`, `.weatherB`) answer the weather category.
+
+```
+gradle :notifier:assembleDebug :widgets:assembleDebug :samples:assembleWeatherADebug :samples:assembleWeatherBDebug
+
+adb install -r notifier/build/outputs/apk/debug/notifier-debug.apk
+adb install -r widgets/build/outputs/apk/six/debug/widgets-six-debug.apk
+adb shell am start -n dev.cleanroom.widgets/.MainActivity
+for n in $(seq -w 1 20); do adb install -r widgets/build/outputs/apk/bulk$n/debug/widgets-bulk$n-debug.apk; done
+adb install -r samples/build/outputs/apk/weatherA/debug/samples-weatherA-debug.apk
+adb install -r samples/build/outputs/apk/weatherB/debug/samples-weatherB-debug.apk
+
+# disable and enable, one by one
+adb shell pm disable-user --user 0 dev.cleanroom.sample.weatherA
+adb shell pm enable dev.cleanroom.sample.weatherA
+adb shell pm disable-user --user 0 dev.cleanroom.sample.weatherB
+adb shell pm enable dev.cleanroom.sample.weatherB
+adb shell pm disable-user --user 0 dev.cleanroom.widgets
+adb shell pm enable dev.cleanroom.widgets
+for n in $(seq -w 1 20); do adb shell pm disable-user --user 0 dev.cleanroom.widgets.bulk$n; done
+for n in $(seq -w 1 20); do adb shell pm enable dev.cleanroom.widgets.bulk$n; done
+```
