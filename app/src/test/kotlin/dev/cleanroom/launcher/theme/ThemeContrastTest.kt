@@ -51,6 +51,15 @@ class ThemeContrastTest {
         if (bad.isNotEmpty()) fail("Contrast below 4.5:1:\n" + bad.distinct().joinToString("\n"))
     }
 
+    /** Task 024 F1: the pencil on the options sheet's icon is the text color on a disc with a ring of the sheet's color. */
+    @Test fun thePencilBadgeStandsOutOfItsRingInEveryTheme() {
+        for (spec in Themes.ALL) for (dark in listOf(false, true)) for (wp in wallpapers) {
+            val c = spec.resolve(dark, wp).colors
+            val r = Contrast.ratio(Contrast.withAlpha(c.textPrimary, 0xFF), Contrast.withAlpha(c.sheetSolid, 0xFF))
+            assertTrue("${spec.id} dark=$dark: $r", r >= 3.0)
+        }
+    }
+
     @Test fun textOverTheWallpaperHasAShadowOrVeil() {
         for (spec in Themes.ALL) for (dark in listOf(false, true)) {
             val c = spec.resolve(dark, null).colors
