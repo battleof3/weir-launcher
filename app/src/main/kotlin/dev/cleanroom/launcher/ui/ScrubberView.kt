@@ -634,7 +634,8 @@ class ScrubberView(context: Context) : View(context) {
             val lean = if (leaning && ta > 0f && i != selected) StripGeometry.drawnLean(slots, p, p0, cap, shape, left, tilt.toFloat(), ta) else 0f
             if (lean != 0f) { c.save(); c.rotate(lean, x, cy) }
             if (sharp == 1) pictures.sharp(c, glyph(items[i]), x, cy)
-            else if (inUse && !warm && pictures.draw(c, glyph(items[i]), x, cy, passes, restLetter, isSel)) Unit // the copy that warms the letters makes no pictures: it is thrown away
+            else if (warm) Unit // the shadows in use come from pictures, which are made at the first touch: preparing them here kept 2 MB
+            else if (inUse && pictures.draw(c, glyph(items[i]), x, cy, passes, restLetter, isSel)) Unit
             else repeat(passes) { c.drawText(glyph(items[i]), x, cy + paint.textSize * 0.35f, paint) }
             if (lean != 0f) c.restore()
             if (sharp == 0 && isHigh && dotted && items[i] !== StripItem.Favorites) { // the star stands out by its shape

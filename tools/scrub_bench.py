@@ -1,21 +1,23 @@
 #!/usr/bin/env python3
 """Task 020 T24 and T25: 20 s of scrubbing on release builds, two builds interleaved: frame times, missed frames, and memory (total PSS) 10 s after.
 
-    tools/scrub_bench.py [-s serial] [-n blocks] old.apk new.apk
+    tools/scrub_bench.py [-s serial] [-n blocks] [-w only the ways with this word] old.apk new.apk
 
 Ways: each build in Default and in Glass ("clear_glass"), and the new one in Default with the letters' tilt at its top end. Both builds must be signed with the same key.
 """
 import os, re, statistics as st, subprocess, sys
-args = sys.argv[1:]; serial = os.environ.get("ANDROID_SERIAL", "emulator-5554"); blocks = 5
-while args and args[0] in ("-s", "-n"):
+args = sys.argv[1:]; serial = os.environ.get("ANDROID_SERIAL", "emulator-5554"); blocks = 5; word = ""
+while args and args[0] in ("-s", "-n", "-w"):
     k, v, args = args[0], args[1], args[2:]
     if k == "-s": serial = v
+    elif k == "-w": word = v
     else: blocks = int(v)
 old, new = args
 P = "dev.cleanroom.launcher"; HERE = os.path.dirname(os.path.abspath(__file__))
 HOME = "cmd activity start-activity -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null"
 def sh(c): return subprocess.run(["adb", "-s", serial, "shell", c], capture_output=True, text=True, timeout=120).stdout
 WAYS = {"old Default": (old, []), "new Default": (new, []), "new Default 24°": (new, ["letter_tilt=24"]), "old Glass": (old, ["theme=clear_glass"]), "new Glass": (new, ["theme=clear_glass"])}
+WAYS = {w: v for w, v in WAYS.items() if word in w}
 got = {w: {"p90": [], "janky": [], "pss": []} for w in WAYS}; names = list(WAYS); last = None
 for b in range(blocks):
     turn = names[b % len(names):] + names[:b % len(names)]

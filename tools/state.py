@@ -78,8 +78,9 @@ def main():
         names = order[:int(fav)] if fav.isdigit() else fav.split(",")
         miss = [n for n in names if n not in comps]
         if miss: sys.exit(f"not installed: {miss}")
-        q = "DELETE FROM favourites;" + "".join(f"INSERT INTO favourites VALUES({i},'{comps[n]}',0,'{n}',NULL);" for i, n in enumerate(names))
-        sh.append(f'sqlite3 {D}/databases/launcher.db "{q}"')
+        q = "BEGIN IMMEDIATE;DELETE FROM favourites;" + "".join(f"INSERT INTO favourites VALUES({i},'{comps[n]}',0,'{n}',NULL);" for i, n in enumerate(names)) + "COMMIT;"
+        # The system may start the launcher again by itself meanwhile (notification access): it must see all of the favorites or none, and is stopped once more.
+        sh.append(f'sqlite3 -cmd ".timeout 3000" {D}/databases/launcher.db "{q}"')
     def file(name, text):
         subprocess.run(["adb", "-s", serial, "shell", f"cat > /data/local/tmp/{name}"], input=text, text=True)
         sh.append(f"cp /data/local/tmp/{name} {D}/files/{name}; chown $(stat -c %u:%g {D}) {D}/files/{name}; chmod 600 {D}/files/{name}; restorecon {D}/files/{name}")

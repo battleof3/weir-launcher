@@ -2,7 +2,7 @@
 
 Round 35: the observations of QA rounds 30 and 32, then tasks 022, 020 and 021. Version 0.8.0 (versionCode 10). Weir (package
 `dev.cleanroom.launcher`) is a home-screen launcher built with Android Views, minSdk 26, targetSdk 36. Full check:
-`gradle assembleDebug assembleRelease testDebugUnitTest lintDebug` (@@TESTS unit tests, 0 failed; lint without errors) and
+`gradle assembleDebug assembleRelease testDebugUnitTest lintDebug` (651 unit tests, 0 failed; lint without errors) and
 `tools/spelling.py` (nothing found). The APKs in `app/build/outputs` are built from the round's last commit; the release one is unsigned,
 because no release key is kept here. Building, signing and the scripts named below are in `docs/BUILDING.md`. The previous reports are in
 `docs/history` (`STATUS-r34.md` for the media controls' contrast and cover sizes).
@@ -40,7 +40,7 @@ the agenda's timer is taken back when Home goes out of sight. What is kept, and 
 | T1, T2, T4 to T8 | **met** |
 | T3, sizes | **met**: play/pause 30 dp, the symbols beside it 22.8 to 23.2; places as in 0.7.0 to the pixel at 320 and 432 dp, five steps |
 | T9 | **met**: right-to-left; animations off: held for 1 s, then dimmed at once |
-| T10, T11 | pictures looked at; the session with music below |
+| T10, T11 | pictures looked at; the session with music: see "Measurements" |
 
 **Task 020**
 
@@ -84,7 +84,9 @@ the agenda's timer is taken back when Home goes out of sight. What is kept, and 
 | Following the keyboard on Android 10 and earlier | 021 C2 | our own path was run through a debug switch; what those versions really report is not verified |
 | A real keyboard with a number row, a split or a floating mode | 021 C1 | only the test keyboard and the image's own one were used |
 | A screen reader on the results from the bottom | 021 T16 | the order was read and walked with the probe, not listened to |
-| Frame times of the wide bulge on a phone | 020 T25 | emulator only, see Measurements |
+| Missed frames in Glass while scrubbing | 020 T25 | **on the limit** on the emulator: 0.9 and 1.1 points more than 0.7.0, limit 1. A phone has to judge |
+| Missed frames while typing, results from the top | 021 T20 | **missed** on the emulator: 1.8 points more than 0.7.0, limit 1. See Measurements |
+| Favorites without their last rows after `tools/state.py` | seen in this round | twice (1 of 6 with 0.7.0, 5 of 6 with this build) while pictures were taken; 0 in 68 tries after it. Probably the tool, which wrote row by row; it writes in one step now. Not proven |
 | "Not responding" right after a start with everything on, on an overloaded computer | seen in this round | **open**. While a second emulator ran a session and the computer was swapping, 0.7.0 had 5 in 20 starts and 0.6.2, in turn with it, 0 in 20 (one more run of ten had 5, and one came while taking pictures). The traces show the launcher waiting for the emulator's graphics on the computer. Not repeated since: 0 in 30 for each version on the quiet machine, 0 in 18 and 17 with 9 of 12 processors kept busy. The longest drawing after a start is the same in both, 1.5 s (8 starts each; Glass drawn in software). So no cause in the new version was found, but it isn't ruled out |
 | The five earlier "favorites missing after a start" | QA r30 p1 | not reproduced by QA in 30 of 30 starts; its own two-step database writes may explain them |
 | An emulator went away twice while pictures were taken | seen in this round | **open**: both times with the build from before this round, one favorite and a low set height; no message in its log. The same step repeated once with each build: it stayed. Not known whether the drawing had to do with it |
@@ -133,4 +135,28 @@ the agenda's timer is taken back when Home goes out of sight. What is kept, and 
 
 
 ## Measurements (28 December, release builds, against 5c308c0 (0.7.0), interleaved, one emulator, no build running)
-@@MEAS
+| | 0.7.0 | this build | in the block |
+|---|---|---|---|
+| Cold start, ms, median (range), 28 starts each, before the last two code changes | 284.0 (261-303) | 285.0 (261-300) | 280.0 (268-290) |
+| The same, final build, 24 starts each | 313.5 (297-397) | 304.5 (281-344) | 307.0 (292-436) |
+| Memory, PSS 15 s after Home, Default, MB, median of 6 | 78.5 | 79.0 | |
+| Memory, previews and media, MB, median of 6 | 82.8 | 82.9 | |
+| Release APK, unsigned, bytes | 2,027,063 | 2,055,287 (+28 KB) | |
+
+The first frame of the first touch after a start takes 67 ms instead of 33, because the letters' pictures are made then; the longest of the first six is unchanged (about 217).
+
+**Scrubbing for 20 s (020 T24, T25)**, five blocks, Glass once more with six on the final build:
+| | 90 % of frames within, ms | Missed, % | Memory after, MB |
+|---|---|---|---|
+| Default, 0.7.0 / this build / letters at 24 degrees | 48 / 48 / 48 | 24.4 / 25.0 / 23.4 | 88.9 / 81.4 / 83.5 |
+| Glass, 0.7.0 / this build | 53 / 48 | 31.3 / 32.2 | 85.1 / 83.4 |
+| Glass, final build | 53 / 53 | 32.3 / 33.4 | 92.3 / 85.2 |
+
+T24 is met, Default meets T25. Glass is **on the limit** of 1 point: 0.9 in one run, 1.1 in the other.
+
+**Typing in search (021 T20):** letter to rows 31.1 ms in 0.7.0, 32.0 from the top, 31.3 from the bottom (160 letters each): met. Missed frames 31.0 / 32.8 / 33.6 %: from the bottom 0.8 points more than from the top, met; from the top
+**1.8 more than 0.7.0, limit 1: missed** (DECISIONS). Opening search misses fewer: 37.6 / 24.4 / 24.8 %.
+
+**One session with everything on and music** (`tools/session.py -n 4 -t true everything`, 86 minutes, all 76 things on the list done): no crash, no "not responding", the same process to the end. Memory at the start 64.9 MB, after the rounds 109.1, 107.9, 128.1 and
+128.9; native memory in use 77.7, 86.1, 96.4 and 93.8. The same session on 0.7.0's content in round 33: 124.2, 120.1, 108.6, 125.1 and 92.8, 87.7, 88.2, 91.7. One Home and 173 views were alive at the end, and 36 more scrubs in that process changed nothing (118.1 to 118.7 MB).
+So nothing new was seen to keep memory, but four rounds end in the middle of a range of 20 MB. It ran before the last two code changes: the media controls' choice of layout and the smaller warm-up.
