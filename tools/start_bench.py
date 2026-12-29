@@ -22,7 +22,8 @@ while args and args[0] in ("-s", "-n", "-o"):
     else: out = v
 
 def sh(c, t=60): return subprocess.run(["adb", "-s", serial, "shell", c], capture_output=True, text=True, timeout=t).stdout
-def state(*a): 
+def state(*a):
+    if not any(x.startswith("swipe_down_v2=") for x in a): a = (*a, "swipe_down_v2=search")  # the scripts open search with a swipe down
     r = subprocess.run([HERE + "/state.py", "-s", serial, *a], capture_output=True, text=True)
     if r.returncode or r.stdout.strip(): print("  state:", r.stdout.strip(), r.stderr.strip()[-300:])
 def notifier(c, sfx=""): sh(f"am broadcast -a dev.cleanroom.notifier.CMD -n dev.cleanroom.notifier{sfx}/dev.cleanroom.notifier.CmdReceiver {c} >/dev/null")

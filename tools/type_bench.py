@@ -43,7 +43,7 @@ for b in range(blocks):
         apk, order = ARMS[a]; g = got[a]
         r = subprocess.run(["adb", "-s", serial, "install", "-r", "-d", "-g", apk], capture_output=True, text=True)
         if "Success" not in r.stdout: sys.exit(r.stdout + r.stderr)
-        subprocess.run([HERE + "/state.py", "-s", serial, "fav=5", "top_content=clock", "search_messages=true"] + (["results_from_bottom=" + order] if order else []), capture_output=True)
+        subprocess.run([HERE + "/state.py", "-s", serial, "fav=5", "top_content=clock", "search_messages=true", "swipe_down_v2=search"] + (["results_from_bottom=" + order] if order else []), capture_output=True)
         sh(f"{HOME}; sleep 4; input swipe 540 700 540 1300 120; sleep 1.2; input text al; sleep 1; input keyevent 67 67; sleep 0.5; input keyevent 4; input keyevent 4; sleep 1")
         if what == "frames":
             words = " ".join(QUERIES)

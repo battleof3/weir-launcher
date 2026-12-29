@@ -161,6 +161,26 @@ object ThemeKit {
         checkMark(b.context, t, multi = b !is android.widget.RadioButton)?.let { b.buttonDrawable = it }
     }
 
+    /** The tick in a filled check box, [size] px wide and high. */
+    private class Tick(color: Int, private val size: Int) : Drawable() {
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color; style = android.graphics.Paint.Style.STROKE; strokeWidth = size * 0.11f
+        }
+        private val path = android.graphics.Path()
+        override fun draw(canvas: android.graphics.Canvas) {
+            val b = bounds
+            fun x(k: Float) = b.left + b.width() * k
+            fun y(k: Float) = b.top + b.height() * k
+            path.rewind(); path.moveTo(x(0.23f), y(0.52f)); path.lineTo(x(0.42f), y(0.71f)); path.lineTo(x(0.78f), y(0.32f))
+            canvas.drawPath(path, paint)
+        }
+        override fun getIntrinsicWidth() = size
+        override fun getIntrinsicHeight() = size
+        override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+        override fun setColorFilter(filter: android.graphics.ColorFilter?) { paint.colorFilter = filter }
+        @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+    }
+
     /**
      * Radio and check box marks drawn from the theme's control colors. The platform's own marks take their color from theme
      * attributes that a runtime color cannot replace, so a theme with control colors draws its own; null (Default) keeps the platform's.
@@ -174,7 +194,7 @@ object ThemeKit {
             if (multi) { shape = GradientDrawable.RECTANGLE; cornerRadius = dp(c, t.shapes.smallDp / 2f) } else shape = GradientDrawable.OVAL
             setSize(size, size); setColor(fill); setStroke(stroke, line)
         }
-        val checked: Drawable = if (multi) box(on, on) else android.graphics.drawable.LayerDrawable(arrayOf(box(0, on), oval(on).apply { setSize(size, size) }))
+        val checked: Drawable = if (multi) android.graphics.drawable.LayerDrawable(arrayOf(box(on, on), Tick(t.colors.background, size))) else android.graphics.drawable.LayerDrawable(arrayOf(box(0, on), oval(on).apply { setSize(size, size) }))
             .also { it.setLayerSize(1, size / 2, size / 2); it.setLayerGravity(1, android.view.Gravity.CENTER) } // the ring keeps its size
         return android.graphics.drawable.StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_checked), checked)

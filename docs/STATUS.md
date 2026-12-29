@@ -1,11 +1,11 @@
 # Status
 
-Round 36: task 023, which finishes version 0.8.0 (versionCode 11), and two leftovers of round 35. Weir (package
+Round 37: the feedback of QA round 36 and task 024, which make version 0.9.0 (versionCode 12). Weir (package
 `dev.cleanroom.launcher`) is a home-screen launcher built with Android Views, minSdk 26, targetSdk 36. Full check:
-`gradle assembleDebug assembleRelease testDebugUnitTest lintDebug` (651 unit tests, 0 failed; lint without errors) and
+`gradle assembleDebug assembleRelease testDebugUnitTest lintDebug` (@TESTS@ unit tests, 0 failed; lint without errors) and
 `tools/spelling.py` (nothing found). The APKs in `app/build/outputs` are built from the round's last commit; the release one is unsigned,
 because no release key is kept here. Building, signing and the scripts named below are in `docs/BUILDING.md`. The previous reports are in
-`docs/history` (`STATUS-r35.md` for the results of tasks 020, 021 and 022).
+`docs/history` (`STATUS-r36.md` for task 023).
 
 ## What the build does
 Everything edition 2 describes, with:
@@ -20,7 +20,11 @@ Everything edition 2 describes, with:
 - **Home (020):** favorites low on the screen (default), in one block with the clock, or below a top area of a set height. Rows of 60 dp with 40 dp icons.
 - **Letter strip (020, 023):** Larger (default) or Compact. The strip opens up with the finger: the selected letter comes out to 40% of the width at most, its neighbors move 77 dp apart, and the letters lean toward the finger, each a little differently, by 24 degrees at most. Letter travel, Letter spread and Letter tilt change these.
 - **Search results (021):** from the top (default) or from the bottom, upward from the field.
-- **Clock (008 B):** layouts Standard, Big, One line, Analog, Glance; next alarm, battery, steps, screen time.
+- **Clock (008 B, 024 C):** layouts Standard, Big, One line, Analog, Glance; next alarm, battery, steps, screen time. Clock style sets the weight of the time and of the other texts, the size (60 to 140%) and the alignment.
+- **Weather (005, 024 D):** a tap opens a weather app (found automatically or picked) or the weather card; a long press always opens the card.
+- **Widget (004, 024 E):** picked by app, with previews; centered, a square one stays square.
+- **Favorites (024 A):** a page of their own to choose and order them.
+- **Gestures (024 B):** swipe down for the notifications (or search), on the strip's side for the quick settings; double tap to lock on empty space, the strip or the top edge (off by default).
 - **Icons (010, 013, 015, 016):** any installed pack, plates, sticky notes, category icons, an icon of its own for any app. The Icons screen
   gets and updates Arcticons. `-PnoInstaller`, `-PnoSteps`, `-PnoScreenTime`, `-PnoSms` leave parts out.
 - **Settings:** every choice, explanation and question opens in the page; settings are a task of their own in the recent apps.
@@ -28,41 +32,57 @@ Everything edition 2 describes, with:
   wallpaper first.
 
 ## This round, item by item
-**For the owner (T9):** `~/owner-sheets/letters-023-light.png` and `~/owner-sheets/letters-023-dark.png`, not in git. Each has Larger above and Compact below, with the finger 0, 30, 60, 120 and 250 dp out, near the top and near the bottom.
-(`letter-tilt.png` beside them is round 35's and out of date.) The owner's pictures in `docs/screenshots/035` show the strip at rest only; nothing in them changed, so they stay. All numbers to adjust are in `ui/StripTuning.kt`.
+**For the owner:** pictures of the final build are in `docs/screenshots/037`. The sheets T27 asks for, light and dark, are in `~/owner-sheets` (`024-*.png`), not in git.
 
-**Task 023.** Places, sizes, angles and opacity were read from the strip as drawn (the debug build's held touch) and checked by a script, and the screenshots were looked at. With a real gesture bar unless said otherwise.
-
-| Criterion | Result |
+**Feedback of QA round 36**
+| Item | Result |
 |---|---|
-| T1 | **met**, both sizes: Larger 72, 106, 141, 145 and 145 dp, Compact 26, 61, 95, 155 and 155 (d = 0, 30, 60, 120, 250); 3 letters on each side bend at d = 0, 7 at the cap; neighbors 24, 49, 77, 77, 77 dp apart with Larger, 17, 28, 50, 77, 77 with Compact; size 2.0; readable at 130 dp too |
-| T2 | **met** in 180 of 180 states: 320 x 711, 360 x 800 and 360 x 640 dp with 3 buttons, 432 dp with 3 buttons, the other edge, the strip on the left, right-to-left with either edge; 40% of the width everywhere, 70 dp apart on 640 dp. `023-small-screens-3-buttons`, `023-right-to-left-and-picker` |
-| T3 | **met**: the selected letter and two on each side whole at the first, second, middle, last but one and last entry; a slow scrub at 250 dp selects all 29 entries once, in order, with both sizes |
-| T4 | **met**: 10 of 10 letters nearest to M turn toward the aim point (8 or more asked); at most 24 degrees. The unit tests check direction, limits, the smooth start and the fixed own amounts |
-| T5 | **met** in the recording's frames (the emulator draws in software, so lag has to be judged on a phone); unit tests check that nothing jumps. Animations off: every angle 0, travel and spread hold |
-| T6 | **met**: all three at the low and at the top end on the device, each alone in the unit tests; values survive a restart; previews looked at. `023-settings` |
-| T7 | **met** in stills in Frosted glass, Glass and Aero. `023-panel-aero-first-middle-last` |
-| T8 | 020 T15 to T17, T19, T27 and T28 as above and in the picker; T20: Bee and Pencil in Default, Cat in Glass at five distances, looked at with Larger; T21: by the unit tests for the button's area, taps not repeated; T24 and T25: "Measurements" |
-| Settings | found by "travel", "spread" and "tilt"; keyboard steps, "Back to", 48 dp of touch height checked; the spoken value is set but wasn't listened to |
+| Memory after the first scrub (part C) | **Cause:** not memory in use, but pictures no longer used, native memory that the runtime frees only when it collects. After a forced collection both builds have the same (56.9 to 57.1 MB native). Fixed: one collection, off the main thread, 4 s after the strip was used. See "Measurements" |
+| Typing with results from the bottom (part C) | no cost of its own found: 31.3% missed from the bottom, 31.8% from the top in a first run. Nothing changed. See "Measurements" |
+| 020 T18, the letters' contrast against a label (part D) | **better**: before, 15 of 48 states were below the label, by up to 4%; now 4 are, by at most 2% |
+| 020 T8, the weather symbol with Big (part D) | **fixed**: what is drawn starts on the shared edge (x = 120 px, was 128) |
+| 022 T4, contrast of the media symbols (part E) | **measured**: symbols that can be used have at least 8.5:1 (jumps 7.9:1), dimmed ones at least 2.5:1 and at most 0.34 of the usable ones' contrast. Over a busy wallpaper a dimmed one goes down to 1.62:1 in 5 cases |
+| Notification hint on a small screen with large text | **fixed**: "notifications" stays whole at 320 dp and font size 2.0 |
 
-**A keyboard's suggestions bar nobody reports (021 C1):** closed as told, no fixed room; noted in DECISIONS as a known limit.
+**Task 024**
+| Part | Result |
+|---|---|
+| A, favorites page | **met**: order, suggestions, slips, dragging, search, keyboard, right-to-left, an app removed during a drag. Opens in about 74 ms (debug build, more than 200 apps; limit 300) |
+| B, gestures | **met** on Android 14: the shade, the quick settings within 4 dp of the zone's border, no panel from a scrub, the ways to fall back with an error, with nothing happening (500 ms) and with the service; each switch locks only in its area; after unlocking, the earlier view is back. Also with 3 buttons, animations off and the strip on the left |
+| C, the clock's look | **met**: all weights, sizes and alignments in the five layouts (Glance has no alignment), 12-hour format, smallest and largest step, right-to-left. Centers at most 1.8 dp from the middle. In the other 11 themes the clock is the same as in 0.8.0 pixel by pixel; in Default only the date, the weather and the chips are lighter |
+| C, T14 (contrast) | thin letters lost 3 to 17% over a busy wallpaper, so their shadow is drawn two or three times. Of 264 values, over white, black and busy, one is still below both its target and its value of today, by 1% (4.08 for 4.13, Cat café's date) |
+| D, weather | **met**: T15 in every case (two apps, one, none, a default, a picked one, disabled), T16 in all twelve themes; no request by a tap or a long press. `024d-*.png` |
+| E1, widget picker | **met**: 26 apps with more than 60 widgets, every kind of preview that Android 14 has, the icon for none and for one that fails, a picture of 4000 x 4000. Scrolling: 95% of the frames within 16 ms. Canceling a widget's own setup keeps the old widget |
+| E2, place and size | **met**, see below |
+| F, small things | **met**: the pencil on the icon, messages that swipe away, recently installed apps, Pure black's dot button, "Number of results". `024f-*.png` |
+| G, speed | nothing new is read before the first frame. See "Measurements" |
+| H, helpers | built, in `docs/BUILDING.md`, "Helpers of task 024" |
 
-**Missed frames while typing (021 T20):** the cause of what could be found is task 020's commit `be9d1cc`. Its rows in search have two heights, 60 dp for the first result with its second line and 52 for the others (0.7.0: one height for all). A row used again for another
-result then changes its height and is laid out once more: about 670 frames in a run instead of 620. A trial with one height for all rows brought it back to 627. The share of missed frames hardly depends on it, though (31.2% as it is, 31.3% in the trial, 30.5% in 0.7.0), so the heights,
-which the owner approved, stay. The 1.8 points of round 35 were not seen again; see "Measurements".
+**Why widgets sat off center (E2).** Found with the square helper widgets, before anything was changed:
+1. Every widget got a frame as wide as the area and only as high as its smallest height: a square of 110 x 110 dp was told and given 416 x 94 dp. It was squeezed to 86 dp, and a widget that places its content by the size it is told starts from a wide, low strip.
+2. The list of sizes that widgets on Android 12 and later read wasn't sent at all.
+3. In Low and at a set height the frame itself was centered, within 0.2 dp. In the block it is centered between the icons' edge and the end of the rows, 10 dp beside the screen's middle, as 020 B2 has it.
 
-**The missing favorites of round 35: how it came about.** Seen twice, both times on Home a few seconds after the state had been written from outside. For the testers:
-1. Common to both: the emulator at 1080 x 2400, the launcher as the home app with notification access allowed (`cmd notification allow_listener`), the sample apps installed, the image's own apps mostly disabled with `pm disable-user`. The six favorites, in this order: Photos, Weather, Notes, Mail, Camera, Wallet
-   (`dev.cleanroom.sample.s42`, `s27`, `s18`, `s17`, `s04`, `s45`). They were written by the `tools/state.py` of commit `64fa7cc` (`git show 64fa7cc:tools/state.py`), which stops the launcher, deletes the rows of the favorites table in `launcher.db` and inserts them one by one, each a write of its own.
-2. **0.7.0 (`5c308c0`, release build), 1 of 6 shown (Photos):** `adb uninstall`, `adb install -g`, home role and notification access given, then `adb install -r -d -g` of the same APK, `state.py fav=<the six> top_content=clock media_on_home=true light_dark=default=dark`, Home, 2.5 s, a tap at 540,60, 0.6 s, picture. It was the first
-   start with stored favorites after the install.
-3. **0.8.0 (round 35's last release build), 5 of 6 shown (no Wallet):** no fresh install. The media helper was playing "Riverside Morning". The state was written for dark and light Default before, each time complete, then `state.py fav=<the six> top_content=clock media_on_home=true theme=paper light_dark=paper=light`, Home, 2.5 s, the tap, 0.6 s. The Paper pictures
-   taken then lack Wallet. The next three starts written the same way had all six.
-4. What is stored was not read while rows were missing, so it isn't known whether the database or only the screen lacked them. Repeating both ways, also with starts and other writers in between, gave six of six in all 68 tries.
+Now the square's center is 0.0 dp from the screen's middle in Low and at set heights, with the strip on either side, the dot button at each position, three size steps, right-to-left and after a restart; the size told is the size drawn within 1 dp. In the block the 10 dp stay, as the task says.
+
+**Update from 0.8.0** (`8fbd8d0`, its own stored data, new build installed over it): all 65 stored settings, the favorites and the dot button's actions are the same, and so is Home. Swiping down opens the shade once updated; choosing search again holds, also after a restart. A widget keeps its id and its set height.
+
+**Workers:** three, all on model "sonnet": the small things (F), the helpers (H), the weather (D).
 
 ## Open or unverified items
 | Item | Source | State |
 |---|---|---|
+| Quick settings and taps at the top edge on Android versions other than 14 | 024 B2, B3, T11 | **not tried**: only an Android 14 image exists here. Tried on 14 with gesture and with 3-button navigation: the quick settings open, and taps at the top edge arrive (3 of 3 each time). On every other version an error, or no panel within 500 ms, opens the quick settings through the accessibility service where it is on, else the notification shade |
+| Which widget the owner sees off center, and in which place | 024 E2 | the causes found with the helper are below; the owner's own widget wasn't tried |
+| An app's generated widget preview | 024 E1 | needs Android 15; not run |
+| TalkBack on the favorites page, the clock's style, the widget picker, the weather card and dismissing messages | 024 T24 | names, states and actions set, the card and others read with the probe; not listened to |
+| Work-profile apps on the favorites page and as the weather app | 024 A, D1 | covered by unit tests; not run on the device |
+| A weather app that was uninstalled (disabling was run) | 024 D1 | unit test only |
+| Double tap on the media controls, and with a screen reader on | 024 B3 | ruled out in the code, not run |
+| A message in search swiped away; messages of the wallpaper screen and the notification panel | 024 F2 | the same code, not run; the system's own toast (weather, some gestures) can't be swiped |
+| 006 T5 (the weather's refresh schedule), 013 T1 to T6 in full | 024 D, F | not rerun; the schedule wasn't changed |
+| The session with everything on | 011 T17 | not run in this round (last in round 35) |
+| Memory after the widget picker | 024 T17 | within 2 MB of a section that was opened and closed once; the very first opening leaves about 6 to 8 MB more, app icons and loaded code that stay for the next time |
 | How the strip feels under a finger: lag, the tilt's changes while scrubbing | 023 T5 | the emulator draws in software; for the owner's phone |
 | The three new sliders and their previews with a screen reader | 023 E | names and values are set, not listened to |
 | Following the keyboard on Android 10 and earlier | 021 C2 | our own path was run through a debug switch; what those versions really report is not verified |
@@ -116,27 +136,4 @@ which the owner approved, stay. The 1.8 points of round 35 were not seen again; 
 | Real icon packs other than the test packs | 013 T3 | none can be installed here; a 16,000-icon test pack was used |
 
 
-## Measurements (28 December, release builds, against 5c308c0 (0.7.0), interleaved, one emulator, no build running)
-| | 0.7.0 | this build |
-|---|---|---|
-| Cold start, ms, median (range), 42 starts each, order swapped halfway | 291.5 (270-315) | 298.5 (274-339) |
-| The same once more, three builds in rotating order, 30 starts each: median, mean | 296.0, 300.7 | 299.5, 300.0 |
-| Memory, PSS 15 s after Home, Default, MB, median of 6 | 79.0 | 78.7 |
-| Memory, previews and media, MB, median of 6 | 84.2 | 84.5 |
-| Release APK, unsigned, bytes | 2,026,991 | 2,061,267 (+34 KB; 6 KB of it this round) |
-
-Cold start: 3.5 to 7 ms (1 to 2%) more than 0.7.0 by the medians, less than one start differs from the next. It doesn't come from this round: a build from the middle of round 35 (`73f0cb7`) had 305.5 in the second run (24 starts). See DECISIONS.
-
-**Scrubbing (020 T24, T25)**, blocks of 20 s, median:
-| | 90% of frames within, ms | Missed, % | Memory after, MB |
-|---|---|---|---|
-| Default, finger at the strip: 0.7.0 / this build / tilt at 36 degrees (5 blocks) | 48 / 48 / 48 | 24.1 / 20.2 / 20.1 | 91.2 / 83.0 / 83.0 |
-| Glass, finger at the strip: 0.7.0 / this build (5 blocks) | 53 / 53 | 30.6 / 29.0 | 90.7 / 77.7 |
-| Default, finger well inside the screen: 0.7.0 / this build (4 blocks) | 48 / 48 | 25.8 / 19.9 | |
-| Glass, finger well inside the screen: 0.7.0 / this build (4 blocks) | 65 / 59 | 44.1 / 36.9 | |
-
-T24 and T25 are met in Default and in Glass. An earlier run of five blocks in Glass had 27.4 and 27.6% missed; so Glass is no worse than 0.7.0, and how much better differs from run to run.
-
-**Typing in search from the top (021 T20):** missed frames 30.5% in 0.7.0 and 31.2% now (3 blocks), 30.3 and 30.9% in an earlier run (2 blocks): 0.6 to 0.7 points more, limit 1: **met**. The median frame takes 22 ms instead of 18.
-
-**The session with everything on** (86 minutes) was not repeated in this round; round 35's result is in `docs/history/STATUS-r35.md`.
+@MEAS@

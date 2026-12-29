@@ -11,7 +11,7 @@ $A shell "cmd notification allow_listener $P/$P.notif.LauncherNotificationListen
 for p in READ_CALENDAR READ_CONTACTS ACCESS_COARSE_LOCATION READ_SMS CALL_PHONE ACTIVITY_RECOGNITION; do
   $A shell "pm grant $P android.permission.$p" 2>/dev/null; home 2
   $A shell "pm revoke $P android.permission.$p"; home 3; shot "revoked-$p"
-  $A shell "input swipe 540 700 540 1300 120; sleep 1; input text ann; sleep 2"; shot "revoked-$p-search"; $A shell "input keyevent BACK; input keyevent BACK; input keyevent BACK"
+  $A shell "input swipe 540 1300 540 700 120; sleep 1; input text ann; sleep 2"; shot "revoked-$p-search"; $A shell "input keyevent BACK; input keyevent BACK; input keyevent BACK"
   look "$p taken away while running"
 done
 $A shell "appops set $P GET_USAGE_STATS ignore; cmd notification disallow_listener $P/$P.notif.LauncherNotificationListener"; home 3; shot revoked-usage-and-notifications; look "usage and notification access taken away"

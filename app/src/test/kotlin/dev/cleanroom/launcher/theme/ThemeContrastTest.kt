@@ -115,6 +115,7 @@ class ThemeContrastTest {
             // Marks and controls: 3:1 on the surfaces they sit on.
             for ((n, s) in listOf("background" to c.background, "surface" to c.surface, "sheetSolid" to c.sheetSolid))
                 if (Contrast.ratio(c.switchThumbOn!!, s) < 3.0) bad += "${spec.id}/${a.id}: switch on $n"
+                if (Contrast.ratio(c.switchThumbOn!!, c.background) < 3.0) bad += "${spec.id}/${a.id}: tick in a check box" // 024 A1
         }
         if (bad.isNotEmpty()) fail(bad.joinToString("\n"))
     }

@@ -203,13 +203,13 @@ def typed(w):
 SOURCES = {"contacts": (RES["search_section_contacts"], ("ann", "ma")), "device settings": (RES["search_section_settings"], ("display", "wifi")),
     "messages": (RES["search_section_messages"], ("berlin", "ma")), "web": ("Search the web for", ("wifi", "zzz")), "app store": ("Search the app store", ("zzz", "qqxx"))}
 def search():
-    home(); swipe(540, 700, 540, 1300, 120)
+    choose("swipe_down_v2", "search"); home(); swipe(540, 700, 540, 1300, 120)
     for w in R.sample(["alarm", "wifi", "ma", "no%stes", "zzz", "display", "1", "ann", "berlin"], 3): typed(w)
     key(4); key(4)
 def sources():
     """Every search source on, and a word that finds something in each."""
     for k in ("search_contacts_v2", "search_settings", "search_messages", "web_search_row", "store_row"): choose(k, "true")
-    home(); swipe(540, 700, 540, 1300, 120)
+    choose("swipe_down_v2", "search"); home(); swipe(540, 700, 540, 1300, 120)
     for name, (heading, words) in SOURCES.items():
         if any(heading.lower() in x.lower() for w in words for x in typed(w)): covered.add("source " + name)
     key(4); key(4)
