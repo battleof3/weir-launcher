@@ -98,7 +98,7 @@ class StoredNamesTest {
         assertTrue(s.notifHintDone && s.homePromptShown && s.contactsPermissionAsked)
         assertEquals("ff102030,ff405060", s.wallpaperColors)
         s.update { it } // everything is written back under the same names, with the same values, and what came later with its default
-        val later = mapOf("favorites_in_block" to false, "strip_larger" to true, "letter_tilt_most" to 24, "letter_travel" to 40, "letter_spread" to 110, "results_from_bottom" to false) // 0.8.0
+        val later = mapOf("favorites_in_block" to false, "strip_larger" to true, "letter_tilt_most" to 24, "letter_travel" to 40, "letter_spread" to 110, "results_from_bottom" to false, "recent_apps_at_end" to true) // 0.8.0 and 0.9.0
         assertEquals(before + later, p.all)
         s.update { it.copy(favoritesInBlock = true, stripLarger = false, letterTilt = 20, letterTravel = 55, letterSpread = 90, resultsFromBottom = true) }
         val again = SettingsStore(c, CoroutineScope(u), u).current()

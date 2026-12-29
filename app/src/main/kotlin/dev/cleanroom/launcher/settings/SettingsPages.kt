@@ -198,6 +198,8 @@ object SettingsPages {
             }
             toggle("applist_swipes", ctx.str(R.string.setting_applist_swipes), ctx.str(R.string.setting_applist_swipes_note), s.appListSwipes
                 ) { on -> ctx.store.update { it.copy(appListSwipes = on) }; true }
+            toggle("recent_apps", ctx.str(R.string.setting_recent_apps), ctx.str(R.string.setting_recent_apps_note), s.recentApps,
+                keywords = listOf("new", "installed", "end", "more")) { on -> ctx.store.update { it.copy(recentApps = on) }; true }
             toggle("springy_ends", ctx.str(R.string.setting_springy), withStill(ctx, ctx.str(R.string.setting_springy_note)), s.springyEnds,
                 keywords = listOf("bounce", "overscroll", "stretch", "spring", "scroll", "parallax")) { on ->
                 ctx.store.update { it.copy(springyEnds = on) }; true

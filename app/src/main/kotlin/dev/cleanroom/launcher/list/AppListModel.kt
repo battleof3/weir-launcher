@@ -63,6 +63,8 @@ object AppListBuilder {
         mostUsed: Boolean,
         usage: Map<EntryKey, Int>,
         now: Long,
+        /** Task 024 F3: whether the newly installed apps follow the settings entry. */
+        recent: Boolean = true,
         /** Task 012 E: entries that are not listed (nor in the strip, the new apps, or the action picker, which reads this model). */
         hidden: (AppEntry) -> Boolean = { false },
     ): ListModel {
@@ -80,7 +82,7 @@ object AppListBuilder {
         }
         val extra = rows.size
         rows.add(SettingsRow)
-        entries.filter { it.firstInstallTime > now - NEW_APP_DAYS * DAY_MS }
+        if (recent) entries.filter { it.firstInstallTime > now - NEW_APP_DAYS * DAY_MS }
             .sortedWith(compareByDescending<AppEntry> { it.firstInstallTime }.then(AlphabeticalOrder))
             .take(NEW_APP_LIMIT)
             .forEach { rows.add(NewAppRow(it)) }

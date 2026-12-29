@@ -126,6 +126,8 @@
     <string name="setting_density_most">Most (5 contacts, 8 settings, 6 messages)</string>
     <string name="setting_applist_swipes">Use the favorites\' swipes in the app list</string>
     <string name="setting_applist_swipes_note">Swipe right opens a row\'s notifications, left dismisses them.</string>
+    <string name="setting_recent_apps">Recently installed apps</string>
+    <string name="setting_recent_apps_note">Lists them after the launcher settings at the end of the app list.</string>
     <string name="setting_applist_preview">App-list preview style</string>
     <string name="setting_applist_preview_full">Full text preview</string>
     <string name="setting_applist_preview_indicator">Indicator only</string>

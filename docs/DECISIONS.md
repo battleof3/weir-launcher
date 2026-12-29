@@ -153,7 +153,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 | Clock, weather and agenda | Weather (weather) | weather_show, weather_where, weather_place, weather_unit | the weather settings |
 | Clock, weather and agenda | Weather | weather_credit, weather_link_om, weather_link_met, weather_link_license | source credits and license link |
 | Clock, weather and agenda | Agenda (agenda) | agenda_range, agenda_calendars | the agenda settings |
-| App list and letter strip | App list (list) | order, applist_preview, applist_swipes | order inside a letter, preview style, the favorites' swipes |
+| App list and letter strip | App list (list) | order, applist_preview, applist_swipes, recent_apps | order inside a letter, preview style, the favorites' swipes, recently installed apps at the end |
 | App list and letter strip | Letter strip (strip) | strip, strip_side, strip_size, letter_travel, letter_spread, letter_tilt, strip_both, strip_scrub | strip on Home, side, size, travel, spread, tilt, both edges, only the selected section while scrubbing |
 | Dot button | Button (button) | dot_show, dot_position | show; right, left or following the strip (012 G) |
 | Dot button | Icon (icon) | dot_icon | the button's icon (new row; also still in the button's own menu) |
