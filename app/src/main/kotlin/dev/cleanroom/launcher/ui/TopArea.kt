@@ -727,7 +727,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         hv.setOnLongClickListener { onLongPress(); true }
         widgetView = hv
         pushedW = -1; pushedH = -1
-        addView(hv, LayoutParams(-1, -1))
+        addView(hv, LayoutParams(-1, -1, android.view.Gravity.CENTER_HORIZONTAL))
         pushWidgetSize() // an area that already has its size gets no onSizeChanged: the provider would never learn it (QA r9 T14)
     }
 
@@ -735,17 +735,19 @@ class TopArea(context: Context) : FrameLayout(context) {
     private var pushedH = -1
 
     /**
-     * Tells the widget's provider how big it is drawn (options min/max width/height). Done when the view is created and
-     * whenever the area's size changes; a provider that sizes its content from these options (the clock's digital widget
-     * logs "widgetSizePx=0x0" without them) stays empty otherwise.
+     * Tells the widget's provider how big its view is drawn (the platform takes its padding off): in the options' smallest and largest size, and from Android 12
+     * in the list of sizes. Done when the view is created and whenever its size changes; a provider that sizes its content from these options stays empty otherwise.
      */
     private fun pushWidgetSize() {
         val hv = widgetView ?: return
-        val w = width; val h = height
+        val w = hv.width; val h = hv.height
         if (w <= 0 || h <= 0 || (w == pushedW && h == pushedH)) return
         pushedW = w; pushedH = h
-        val wd = pxToDp(w, resources.displayMetrics.density); val hd = pxToDp(h, resources.displayMetrics.density)
-        try { hv.updateAppWidgetSize(null, wd, hd, wd, hd) } catch (e: Exception) { /* sizes are only a hint */ }
+        val density = resources.displayMetrics.density
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 31) hv.updateAppWidgetSize(android.os.Bundle(), listOf(android.util.SizeF(w / density, h / density)))
+            else { val wd = pxToDp(w, density); val hd = pxToDp(h, density); @Suppress("DEPRECATION") hv.updateAppWidgetSize(null, wd, hd, wd, hd) }
+        } catch (e: Exception) { /* sizes are only a hint */ }
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
@@ -765,17 +767,20 @@ class TopArea(context: Context) : FrameLayout(context) {
             naturalClockHeight = it.measuredHeight
             it.measuredHeight
         } ?: 0
-        TopContent.WIDGET -> TopWidgets.info(context, widgetId)?.takeIf { widgetView != null }?.let { it.minHeight.coerceAtLeast(it.minResizeHeight) } ?: 0
+        TopContent.WIDGET -> TopWidgets.info(context, widgetId)?.takeIf { widgetView != null }?.let { WidgetFrame.height(WidgetFrame.wish(context, it), widthPx) } ?: 0
     }
 
-    /** The clock keeps its natural height whatever height the area has (it is scaled, see [fit]); the widget fills the area. */
+    /** The clock keeps its natural height whatever height the area has (it is scaled, see [fit]); the widget fills the area's height, centered at its own width ([WidgetFrame]). */
     override fun onMeasure(wSpec: Int, hSpec: Int) {
         val w = MeasureSpec.getSize(wSpec); val h = MeasureSpec.getSize(hSpec)
         setMeasuredDimension(w, h)
         for (i in 0 until childCount) {
             val c = getChildAt(i)
             if (c === clock) c.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
-            else c.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY))
+            else {
+                val own = if (c === widgetView) widgetView?.appWidgetInfo?.let { WidgetFrame.width(WidgetFrame.wish(context, it), w) } else null
+                c.measure(MeasureSpec.makeMeasureSpec(own ?: w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY))
+            }
         }
     }
 
@@ -846,7 +851,7 @@ class TopArea(context: Context) : FrameLayout(context) {
                 TopContent.NOTHING -> 0
                 TopContent.CLOCK, TopContent.CLOCK_AGENDA -> TopArea(c).also { it.setContent(s); it.clockData?.readOnce(); it.setWeather(weather); it.setAgenda(agenda) }
                     .autoHeight(if (widthPx > 0) widthPx else c.resources.displayMetrics.widthPixels)
-                TopContent.WIDGET -> TopWidgets.info(c, s.topWidgetId)?.let { it.minHeight.coerceAtLeast(it.minResizeHeight) } ?: 0
+                TopContent.WIDGET -> TopWidgets.info(c, s.topWidgetId)?.let { WidgetFrame.height(WidgetFrame.wish(c, it), if (widthPx > 0) widthPx else c.resources.displayMetrics.widthPixels) } ?: 0
             }
             return if (px <= 0) null else Math.ceil((px / density).toDouble()).toInt()
         }
