@@ -36,6 +36,7 @@ object WeatherSettings {
         b.choice("weather_unit", ctx.str(R.string.weather_unit), if (s.tempUnit == TempUnit.AUTO) ctx.str(R.string.weather_unit_note) else null,
             listOf(ctx.str(R.string.weather_unit_auto), ctx.str(R.string.weather_unit_c), ctx.str(R.string.weather_unit_f)), s.tempUnit.ordinal,
             keywords = listOf("celsius", "fahrenheit")) { i -> ctx.store.update { it.copy(tempUnit = TempUnit.entries[i]) } }
+        WeatherTapSettings.build(b, ctx)
         b.info("weather_credit", ctx.str(R.string.weather_credit_title), ctx.str(R.string.weather_credit_note))
         val none = { ctx.message(R.string.weather_link_none) }
         b.action("weather_link_om", ctx.str(R.string.weather_link_om), null, ctx.str(R.string.weather_link_note), link = true) { WeatherLinks.open(ctx.activity, WeatherLinks.OPEN_METEO, none) }

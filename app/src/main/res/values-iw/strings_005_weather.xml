@@ -27,7 +27,6 @@
     <string name="weather_card_near">בקרבתך</string>
     <string name="weather_card_updated">עודכן %1$s</string>
     <string name="weather_card_settings">הגדרות מזג האוויר</string>
-    <string name="weather_card_close">סגירה</string>
     <string name="wx_clear">בהיר</string>
     <string name="wx_partly">מעונן חלקית</string>
     <string name="wx_cloudy">מעונן</string>

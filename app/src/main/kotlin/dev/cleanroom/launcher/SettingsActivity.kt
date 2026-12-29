@@ -210,11 +210,12 @@ class SettingsActivity : ComponentActivity() {
     private fun takeIntent(intent: Intent) {
         category = SettingsCategory.byKey(intent.getStringExtra(Intents.EXTRA_CATEGORY))
         pendingTarget = intent.getStringExtra(Intents.EXTRA_TARGET)
+            pendingExpand = intent.getBooleanExtra(Intents.EXTRA_EXPAND, false)
         if (intent.getBooleanExtra(Intents.EXTRA_NOTIF_FLOW, false)) {
             category = SettingsCategory.NOTIFICATIONS
             if (NotificationAccess.isGranted(this)) store.update { it.copy(notificationsOn = true) } else openId = "notif" // the explanation, below its switch
         }
-        intent.removeExtra(Intents.EXTRA_CATEGORY); intent.removeExtra(Intents.EXTRA_TARGET); intent.removeExtra(Intents.EXTRA_NOTIF_FLOW)
+        intent.removeExtra(Intents.EXTRA_CATEGORY); intent.removeExtra(Intents.EXTRA_TARGET); intent.removeExtra(Intents.EXTRA_EXPAND); intent.removeExtra(Intents.EXTRA_NOTIF_FLOW)
     }
 
     override fun onPause() {

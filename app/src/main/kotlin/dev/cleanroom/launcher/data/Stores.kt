@@ -164,6 +164,24 @@ enum class DayTimes(val id: String) { SUN("sun"), FIXED("fixed");
 enum class TempUnit(val id: String) { AUTO("auto"), CELSIUS("c"), FAHRENHEIT("f");
     companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s } ?: AUTO } }
 
+/** Task 024 D1: what a tap on the weather does. */
+enum class WeatherTapMode(val id: String) { AUTO("auto"), APP("app"), CARD("card");
+    companion object { fun fromId(s: String?) = entries.firstOrNull { it.id == s } ?: AUTO } }
+
+/** Task 024 D1: the app the user picked for a tap on the weather, with its name for while it can't be found. */
+data class WeatherApp(val serial: Long, val component: String, val label: String) {
+    fun encode() = "$serial;$component;$label"
+    companion object {
+        fun decode(s: String?): WeatherApp? {
+            val p = s?.split(';', limit = 3) ?: return null
+            if (p.size < 3) return null
+            val serial = p[0].toLongOrNull() ?: return null
+            val component = p[1].takeIf { it.length <= 1000 && it.indexOf('/') in 1 until it.length - 1 } ?: return null
+            return WeatherApp(serial, component, p[2].clipped(Clip.LABEL))
+        }
+    }
+}
+
 /** Task 005 B2: a place the user chose by name, stored as fixed coordinates (no device location is read for it). */
 data class WeatherPlace(val name: String, val lat: Double, val lon: Double) {
     fun encode() = "$lat;$lon;$name"
@@ -261,6 +279,8 @@ data class Settings(
     val weatherPlace: WeatherPlace? = null,
     /** B1 */
     val tempUnit: TempUnit = TempUnit.AUTO,
+    val weatherTap: WeatherTapMode = WeatherTapMode.AUTO,
+    val weatherApp: WeatherApp? = null,
     /** C3 */
     val agendaRangeDays: Int = AgendaRange.DEFAULT,
     /** C3 */
@@ -419,6 +439,8 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         weatherWhere = WeatherWhere.fromId(str(K_WEATHER_WHERE, null)),
         weatherPlace = WeatherPlace.decode(str(K_WEATHER_PLACE, null)),
         tempUnit = TempUnit.fromId(str(K_TEMP_UNIT, null)),
+        weatherTap = WeatherTapMode.fromId(str(K_WEATHER_TAP, null)),
+        weatherApp = WeatherApp.decode(str(K_WEATHER_APP, null)),
         agendaRangeDays = AgendaRange.valid(int(K_AGENDA_RANGE, AgendaRange.DEFAULT)),
         calendars = CalendarChoices.decode(str(K_CALENDARS, null)),
         mediaOnHome = bool(K_MEDIA, true),
@@ -496,6 +518,8 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
             .putString(K_WEATHER_WHERE, n.weatherWhere.id)
             .putString(K_WEATHER_PLACE, n.weatherPlace?.encode() ?: "")
             .putString(K_TEMP_UNIT, n.tempUnit.id)
+            .putString(K_WEATHER_TAP, n.weatherTap.id)
+            .putString(K_WEATHER_APP, n.weatherApp?.encode() ?: "")
             .putInt(K_AGENDA_RANGE, n.agendaRangeDays)
             .putString(K_CALENDARS, n.calendars.encode())
             .putBoolean(K_MEDIA, n.mediaOnHome)
@@ -601,6 +625,8 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         const val K_WEATHER_WHERE = "weather_where"
         const val K_WEATHER_PLACE = "weather_place"
         const val K_TEMP_UNIT = "temp_unit"
+        const val K_WEATHER_TAP = "weather_tap"
+        const val K_WEATHER_APP = "weather_tap_app"
         const val K_AGENDA_RANGE = "agenda_range_days"
         const val K_CALENDARS = "calendars_shown"
         const val K_MEDIA = "media_on_home"

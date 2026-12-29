@@ -27,10 +27,10 @@ import dev.cleanroom.launcher.ui.dpi
  * (transform, alpha, canvas overlay inside its box), so the badge's measured size never changes, they consume no touches, and
  * the badge's own alpha (the faded look of an old value) is untouched.
  */
-class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = false) : LinearLayout(context) {
+class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = false, private val card: Boolean = false) : LinearLayout(context) {
     private val icon = SymbolView(context)
-    private val temp: TextView = dev.cleanroom.launcher.ui.HomeTextView(context).apply {
-        textSize = if (large) LARGE_TEMP_SP else (if (small) SMALL_TEMP_SP else 22f) * dev.cleanroom.launcher.ui.UiScale.factor
+    private val temp: TextView = (if (card) TextView(context) else dev.cleanroom.launcher.ui.HomeTextView(context)).apply {
+        textSize = if (card) CARD_TEMP_SP else if (large) LARGE_TEMP_SP else (if (small) SMALL_TEMP_SP else 22f) * dev.cleanroom.launcher.ui.UiScale.factor
         includeFontPadding = false; maxLines = 1
         textDirection = View.TEXT_DIRECTION_LOCALE
     }
@@ -45,11 +45,13 @@ class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = fa
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         clipChildren = false; clipToPadding = false
-        val s = if (large) dpi(LARGE_ICON_DP) else sdpi(if (small) SMALL_ICON_DP else 28f)
-        addView(icon, LayoutParams(s, s).apply { marginEnd = if (large) dpi(8f) else sdpi(if (small) 4f else 6f) })
+        val s = if (card) sdpi(CARD_ICON_DP) else if (large) dpi(LARGE_ICON_DP) else sdpi(if (small) SMALL_ICON_DP else 28f)
+        addView(icon, LayoutParams(s, s).apply { marginEnd = if (card) dpi(16f) else if (large) dpi(8f) else sdpi(if (small) 4f else 6f) })
         addView(temp, LayoutParams(-2, -2))
         visibility = GONE
-        isClickable = true; isFocusable = true
+        // In the weather card it is only shown: nothing to press, one stop for a screen reader.
+        isClickable = !card; isFocusable = !card
+        if (card) androidx.core.view.ViewCompat.setScreenReaderFocusable(this, true)
         applyTheme(th)
     }
 
@@ -78,8 +80,12 @@ class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = fa
     fun applyTheme(t: Theme) {
         th = t
         icon.colorFilter = if (shown == null) null else HomeKit.symbolFilter(t, shown?.faded == true)
-        temp.setTextColor(t.colors.homeText)
-        temp.setShadowLayer(sdp(6f), 0f, sdp(1f), t.colors.homeShadowClock)
+        // The card is a surface: the theme's text colors, no shadow; an old value takes the secondary color instead of fading (11 §B7).
+        if (card) temp.setTextColor(if (shown?.faded == true) t.colors.textSecondary else t.colors.textPrimary)
+        else {
+            temp.setTextColor(t.colors.homeText)
+            temp.setShadowLayer(sdp(6f), 0f, sdp(1f), t.colors.homeShadowClock)
+        }
         temp.typeface = ThemeKit.typeface(context, if (shown?.faded == true) t.type.light else t.type.medium)
     }
 
@@ -89,7 +95,8 @@ class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = fa
         visibility = VISIBLE
         temp.text = d.text
         icon.setImageResource(WeatherSymbols.drawable(d.condition, d.isDay))
-        alpha = if (d.faded) FADED_ALPHA else 1f
+        if (card) { icon.imageAlpha = if (d.faded) (255 * FADED_ALPHA).toInt() else 255; temp.setTextColor(if (d.faded) th.colors.textSecondary else th.colors.textPrimary) }
+        else alpha = if (d.faded) FADED_ALPHA else 1f
         // QA r14 part 4: an old value must not look like a fresh one at a glance: gray symbol and a light, thin number.
         icon.colorFilter = HomeKit.symbolFilter(th, d.faded)
         temp.typeface = ThemeKit.typeface(context, if (d.faded) th.type.light else th.type.medium)
@@ -215,5 +222,8 @@ class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = fa
         /** Answer 009 §1: the weather level with the larger time (not scaled by the size step, like the time). */
         const val LARGE_ICON_DP = 40f
         const val LARGE_TEMP_SP = 30f
+        /** Task 024 D2: the card's symbol and temperature. */
+        const val CARD_ICON_DP = 72f
+        const val CARD_TEMP_SP = 56f
     }
 }
