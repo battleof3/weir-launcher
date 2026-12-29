@@ -91,10 +91,8 @@ class FavoritesActivity : ComponentActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val keys = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
-            v.setPadding(b.left, b.top, b.right, if (keys > b.bottom) keys else 0)
-            restBelow = (if (keys > b.bottom) 0 else b.bottom) + dp(16f); roomBelow()
-            (bar.layoutParams as FrameLayout.LayoutParams).bottomMargin = dp(16f) + if (keys > b.bottom) 0 else b.bottom
-            bar.requestLayout()
+            v.setPadding(b.left, b.top, b.right, maxOf(keys, b.bottom)) // no row lies under the navigation bar
+            roomBelow()
             WindowInsetsCompat.CONSUMED
         }
         applyTheme(t)
@@ -198,10 +196,9 @@ class FavoritesActivity : ComponentActivity() {
 
     private fun say(s: String) { bar.show(s, MESSAGE_MS) }
 
-    private var restBelow = 0
     /** 024 F2: while the message shows, the last row can be scrolled clear of it. */
     private fun roomBelow() {
-        val want = if (bar.visibility == View.VISIBLE && bar.height > 0) maxOf(restBelow, list.height - (bar.top - page.top - list.top) + dp(8f)) else restBelow
+        val want = if (bar.visibility == View.VISIBLE && bar.height > 0) maxOf(dp(16f), list.height - (bar.top - page.top - list.top) + dp(8f)) else dp(16f)
         if (want != list.paddingBottom) list.setPadding(0, 0, 0, want)
     }
 
