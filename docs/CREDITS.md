@@ -236,3 +236,7 @@ The ten companions (bee, pencil, bubble, needle and thread, paw print, sun, cat,
 movements, the cat's timing and the code are original line art and original work of this project (GPL-3.0), made from the task's
 description only. Nothing is copied, traced or converted from any existing picture, sprite sheet or program. They are drawn as
 shapes in code (`companion/Art.kt`, `companion/CatArt.kt`); no image files are bundled.
+
+## Tasks 020 to 022
+Original work for this project (GPL-3.0): the jump symbols, the letters' tilt, and the test helpers (the test keyboard with its plain drawn keys and
+the sample app "Weather and Calendar").

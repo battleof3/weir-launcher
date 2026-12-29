@@ -39,7 +39,8 @@ class MediaPlanTest {
     @Test fun nothingReachesBeyondTheRow() = all { p, _, screen, at ->
         assertTrue(at, p.start >= 0)
         assertTrue(at, p.start + p.width <= px(screen - 40f))
-        assertTrue(at, p.boxW + p.textGap + p.rowW <= p.width)
+        if (p.above) { assertTrue(at, p.boxH <= p.textH); assertTrue(at, p.boxW + p.textGap < p.width && p.rowW <= p.width) }
+        else assertTrue(at, p.boxW + p.textGap + p.rowW <= p.width)
     }
 
     @Test fun theDefaultHasTheWholeBoxAndTheIconsEdge() {
@@ -79,6 +80,19 @@ class MediaPlanTest {
                 // Beside the buttons, or wholly above them.
                 assertTrue(at, pw + p.textGap + p.rowW <= p.width || ph <= p.textH)
             }
+        }
+    }
+
+    /** Task 020 T10, dot button on the right: the rows as 020 lays them, and the pictures of 0.7.0, strip on both edges / on one. */
+    @Test fun aSquarePictureIsAtMostTwoDpSmallerThanInTheReleaseBefore() {
+        val table = mapOf(320 to listOf(43f to 40f, 55f to 50f, 72f to 52f), 340 to listOf(43f to 54f, 55f to 51f, 72f to 52f),
+            360 to listOf(49f to 56f, 48f to 70f, 71f to 66f), 432 to listOf(56f to 56f, 72f to 72f, 94f to 94f))
+        for ((screen, steps) in table) for ((i, was) in steps.withIndex()) for (both in listOf(true, false)) {
+            val step = listOf(0, UiScale.DEFAULT_STEP, UiScale.STEPS.lastIndex)[i]
+            val f = UiScale.STEPS[step]; val k = f / UiScale.forStep(UiScale.DEFAULT_STEP)
+            val p = MediaPlan.of(px(screen - 48f), px(48f), if (both) px(44f) else 0, px(28f), f, screen, density, px(16.4f * k * 1.15f), px(15.2f * k * 1.15f))
+            val w = p.picture(1000, 1000).first / density
+            assertTrue("$screen dp, step $step, both $both: $w", w >= (if (both) was.first else was.second) - 2f)
         }
     }
 

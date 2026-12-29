@@ -55,6 +55,9 @@ class MediaPlan(
         /** Where the width is short, a square picture stays this much larger than the one of 0.6.2. */
         private const val LARGER = 4f
 
+        /** A picture this much larger is worth standing above the buttons. */
+        private const val WORTH = 2f
+
         /** Beside a picture above the buttons the title keeps this many times its own line's height: about six letters. */
         private const val LETTERS = 3.5f
 
@@ -93,14 +96,16 @@ class MediaPlan(
             // Where the picture would be smaller than the one of 0.6.2 even so (320 dp with the strip on both edges leaves 8 dp), it no longer
             // shares the width with the buttons: it stands beside the texts, as high as they are, and the buttons have the width below.
             // With very large letters the texts keep some width of their own, as long as the picture stays as large as in 0.6.2.
+            // The same where that makes a square picture more than 2 dp larger (task 020 T10).
             val before = px(oldPicture(factor, screenDp))
-            if (box < before) {
+            val beside = min(box, px(BOX_H * k))
+            if (beside < px(BOX_H * k)) {
                 val spare = end - max(earliest, 0) - textGap - (titleLine * LETTERS).roundToInt()
                 val high = min(min(textH, px(BOX_H * k)), max(before, spare))
                 val from = min(max(inset, earliest), end - max(targets, textGap + high + max(high, (titleLine * LETTERS).roundToInt()))).coerceAtLeast(earliest)
                 val width = end - from
                 val w = min((high * BOX_W / BOX_H).roundToInt(), max(high, width - textGap - (titleLine * LETTERS).roundToInt()))
-                if (min(w, high) > box) return MediaPlan(from, width, textH + play, w, high, textGap, ((width - targets) / 2).coerceIn(0, px(MAX_GAP)), play, side,
+                if (min(w, high) > if (box < before) box else beside + px(WORTH)) return MediaPlan(from, width, textH + play, w, high, textGap, ((width - targets) / 2).coerceIn(0, px(MAX_GAP)), play, side,
                     PLAY * k * density, SIDE * k * density, textH, above = true)
             }
             return MediaPlan(start, end - start, textH + play, max(box, 1), px(BOX_H * k), textGap, gap, play, side, PLAY * k * density, SIDE * k * density, textH)

@@ -704,11 +704,11 @@ Numbers are dp at the default size step (1.15) and scale with the step, except t
 - **Measures (A2, A3, A4):** picture box 96 x 72; 12 to the text; symbols 30 and 23 (task 022); targets 56 and 48; gaps up to 16; height 116 and 8 to the first favorite, 124 in all. The part
   of the height the targets take doesn't scale. Title 14 sp, artist 13 sp. A second title line shows where it fits the height as measured, so letters of a script with higher lines may leave one.
 - **Short width (A2):** the gaps shrink, then the box, then the controls start before the icons. "Not narrower than before this task" is a square picture 4 larger than the one of 0.6.2 at that step.
-  On a screen 360 wide at the default step a square cover is 48 (46 before), not 50: the second edge's strip touch area begins 2 before the icons, and the controls don't reach into it.
 - **When the width runs out (QA r31 p1):** if the picture would be smaller than the one of 0.6.2 even after A2's three steps, the picture gives up its place beside the buttons, not its size: it stands beside the
   title and artist only, as high as their room (55 at the default step), and the buttons have the whole width below, with gaps again where there is room. A3's order, targets and height stay. What gives way is the texts' width: they
-  keep at least 3.5 title lines' height (about six letters), and with a very large system font the picture goes back to 0.6.2's size for them. A wide picture is up to 4:3 of that height. This happens at 320 dp
-  with the strip on both edges or the button on the left, at 340 in the same cases, and at 360 at the largest step. A square cover is then 43 / 55 / 72 at the smallest, default and largest step on 320 dp (8 at the default step before). At 360 dp and the default step nothing changed (48).
+  keep at least 3.5 title lines' height (about six letters), and with a very large system font the picture goes back to 0.6.2's size for them. A wide picture is up to 4:3 of that height. The same where it makes
+  a square picture more than 2 dp larger (020 T10): 020 leaves the controls a little more width, with which a small picture just fitted beside the buttons again (56 instead of 72 at 340 dp, largest step). A square cover, button on the right, at the smallest,
+  default and largest step: 43 / 55 / 72 at 320 dp, 55 / 55 / 72 at 340, 56 / 72 / 72 at 360, 56 / 72 / 94 at 432, with the strip on one edge or both.
 - **Right-to-left with the strip on the right** has narrower controls than left-to-right (O3 of QA r31 p2): the icons start 40 inside the rows there, and the other edge's touch area takes 44 at the far side. Step 3 would give the room back, but only a picture under 0.6.2's size plus 4 may ask for it. Kept.
 - **Skeuomorphic's panel and the controls (T1):** next to the controls the panel's shadow starts lower, so that it fades out below their area instead of being cut along a line. Pulled past its end, the panel is cut off at that line. With the controls on, the panel's
   padding above is smaller (2 instead of 8), so its border lies lower than without them: with the setting off it is where the area would be, and a comparison of the two pictures shows that.
@@ -743,6 +743,7 @@ Numbers are dp at the default size step (1.15) unless marked as fixed.
 - **Setting:** "Favorites position": "Low on the screen", "In one block with the clock", "Below a top area of a set height". "Top area height" stays a search word.
 - Places are taken from what is drawn, not from the views' edges: the first line's top, the last line's bottom, and each text's first letter at the start edge. A weather symbol counts with its whole picture, which leaves up to 2 more
   below Analog and Big with the weather on.
+- **A widget:** its frame starts at the icons' line and ends 24 above the first icon. What the widget draws stands 8 inside it: the platform's own padding around widgets.
 - **After a start** the agenda's lines keep the room they had last time, as in the low placement, so nothing moves when they come. The first start after a change of theme or layout can move once.
 
 ### The strip (`StripGeometry`)
@@ -756,6 +757,8 @@ Numbers are dp at the default size step (1.15) unless marked as fixed.
   all shadows. The platform blurred every shadow anew for each size and angle, which cost 10 points more missed frames than 0.7.0. An enlarged letter's shadow is now as much wider as the letter is. The pictures are made at the first touch, four a frame, and not by the unseen copy that warms the letters after a start: that one kept 2.6 MB.
 - **Glass's bent panel** (T25): from Android 10 on its fill is a strip of triangles instead of three outlines, because an outline costs the whole box around the bulge, which is mostly empty. Its sides lie under the edge line. The bend goes through every third measured point.
 - **Panels:** 32 wide around the line, the leather's groove 28.
+- **Letter size and pitch with a full strip** (T17; dp, all 29 entries selectable in order): 13.0 and 15.0 on 360 x 640 with 3 buttons; 13.9 and 15.9 on 360 x 800; 17.7 and 19.7 at the largest step; 16.0 and 18.0 with Glance and an agenda, low
+  and in the block, and with the button on either edge or off. Compact: 11.0 and 15.6.
 
 ### Letter tilt
 - 0 to 24 degrees in steps of 2, 12 by default, marked on the slider, with "Back to 12°" below it. Angles are drawn in whole degrees up to 12, and in steps of 2 above, so no more pictures of letters are needed at the top end than

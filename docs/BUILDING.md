@@ -209,6 +209,8 @@ start. They need the samples, the test packs `light`, `big` and `huge`, and the 
 | `tools/state.py` | puts the launcher into a state (settings, favorites, icons chosen, dot button) by writing its files; `everything` is the task's "everything on" |
 | `tools/start_bench.py` | cold starts in every state of part A1 |
 | `tools/speed_bench.py` | part A2: reaction times and missed frames, two builds interleaved |
+| `tools/type_bench.py` | 021 T20: from a typed letter to its app rows, and missed frames while typing; the build before, results from the top and from the bottom, interleaved |
+| `tools/scrub_bench.py` | 020 T24, T25: 20 s of scrubbing per block, in Default, in Glass and with the letters' tilt: frame times, missed frames, memory after |
 | `tools/mem_bench.py` | part A3: memory 15 s after Home, two builds interleaved |
 | `tools/session.py` | part B1 and T5 (answer 019): the scripted session over every surface and everything on B1's list, repeatable by its seed; at least 4 whole rounds, then 5 more with a memory reading after each (about 2.5 hours). `-m 35` runs for minutes instead, `-c` goes on in the same process where the script stopped, `-x 3` adds rounds after the end; `-n 4` makes just that many rounds with a reading after each, `-t true` plays music all the time and changes the track every four seconds (task 019). Before: `tools/session_data.sh`, and Glass's wallpaper as below |
 | `tools/session_data.sh` | a test contact and a text message for the session's search sources |

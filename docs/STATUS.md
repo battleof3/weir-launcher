@@ -50,10 +50,10 @@ the agenda's timer is taken back when Home goes out of sight. What is kept, and 
 | T4, T4a, taps | **met**, 24 of 24 |
 | T5, T6, T7, T12 | **met**, seen in pictures |
 | T8, places in the block | **met**: content from 20.0 to 20.2%, start edge 48.0 to 48.8 dp, gap 24.0 dp; 26.4 below Analog and Big with the weather (DECISIONS) |
-| T9, T10 | @@T9 |
+| T9, T10 | **met**: 1 to 9 favorites start at the same place, 10 to 12 higher, from 13 on they scroll; all 20 reached, faded under the content. Media with 5 and 12 favorites moves them by the controls' height, the clock by 0 px, and back to the pixel. Square covers at 320, 340, 360 and 432 dp, three steps, strip on one edge and both: none smaller than the table. **Four of them were (up to 16 dp at 340 dp, largest step); fixed.** `020-square-cover-narrow-screens` |
 | T11, T18, contrast | **met** on white, black and busy, but one: in the block over the busy wallpaper, Clear glass has 3.04 where the low placement has 3.19 |
-| T13 to T17, T19, T20, T22, the strip | **met** in stills: both edges, right-to-left, the picker, the smallest and largest step; pitch and letter size in DECISIONS. The recording of T15 was looked at on the emulator, which draws in software |
-| T21 | @@T21 |
+| T13 to T17, T19, T20, T22, the strip | **met** in stills: both edges, right-to-left, the picker, the smallest and largest step; all 29 entries selected in order on the small screens, at the largest step and with Glance and an agenda; pitch and letter size in DECISIONS. The recording of T15 was looked at on the emulator, which draws in software |
+| T21 | **met**: button on the strip's edge, on the other and off: taps at the button's edge open its action, taps on the strip's last letter and lowest edge open the list there. `020-strip-small-screens-largest-step-button` |
 | T23 | **met**: an update keeps a set height, the strip's side and the theme |
 | T24, T25 | see "Measurements" |
 | T27, T28, tilt | **met**: 24 degrees at the smallest and largest step and on 360 x 640 dp without overlaps; off with animations off |
@@ -73,7 +73,7 @@ the agenda's timer is taken back when Home goes out of sight. What is kept, and 
 | T9, T9a, T10 | **met**; T10's permission row found a jump of 224 px (the messages section went and came back), fixed |
 | T11, T12, T13, T14, T15 | **met**; T15 with 43 rows up and 50 presses down |
 | T16 | **met** with the probe: 48 steps forward and back through "al" |
-| T17, T18 | **met**; work profile only by the shared ranking, not with a profile |
+| T17, T18 | **met**, also with a work profile |
 | T19 | the other searches don't use this list; settings search looked at |
 | T20 | see "Measurements" |
 
