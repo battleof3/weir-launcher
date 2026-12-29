@@ -65,9 +65,9 @@ class StripPreview(context: Context, s: Settings, private val t: Theme) : FrameL
 
     private companion object {
         const val SCALE = 0.6f
-        /** Q: with room above it for the whole flank. */
-        const val SELECTED = 16
-        /** How much is shown below the selected letter's center: at the default it and the next one. */
-        const val BELOW = 100f
+        /** L: with room above it for the whole flank and below it for the full distances, at any spread. */
+        const val SELECTED = 11
+        /** How much is shown below the selected letter's center: room for the next one, at any spread. */
+        const val BELOW = 124f
     }
 }
