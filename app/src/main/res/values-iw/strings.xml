@@ -5,7 +5,6 @@
      The app name stays "Weir" (not translated). -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="favorites_unavailable_hint">המועדפים שלך אינם זמינים כרגע.\nהם יחזרו ברגע שהאפליקציות שלהם יחזרו.</string>
-    <string name="favorites_hint">אין עדיין מועדפים.\nפותחים את רשימת האפליקציות בעזרת פס האותיות, לוחצים לחיצה ארוכה על אפליקציה ובוחרים ״הוספה למועדפים״.</string>
     <string name="strip_description">פס אותיות</string>
 
     <string name="settings_entry">הגדרות מסך הבית</string>

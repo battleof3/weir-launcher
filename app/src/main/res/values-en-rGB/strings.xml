@@ -2,7 +2,12 @@
 <!-- British spellings for the few strings that differ from the US English base (task 004 C1). -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="favorites_unavailable_hint">Your favourites are unavailable right now.\nThey come back as soon as their apps do.</string>
-    <string name="favorites_hint">No favourites yet.\nOpen the app list with the letter strip, then long-press an app and choose “Add to favourites”.</string>
+    <string name="favorites_hint_tap">No favourites yet.\nTap here to choose the apps you want on Home.</string>
+    <string name="favorites_title">Favourites</string>
+    <string name="favorites_part_yours">Your favourites</string>
+    <string name="favorites_is">favourite</string>
+    <string name="favorites_is_not">not a favourite</string>
+    <string name="favorites_place">favourite, %1$d of %2$d</string>
     <string name="sheet_add_favorite">Add to favourites</string>
     <string name="sheet_remove_favorite">Remove from favourites</string>
     <string name="sheet_reorder">Reorder favourites</string>

@@ -127,6 +127,9 @@ object SettingsPages {
     private fun home() = Page(SettingsCategory.HOME, { ctx ->
         val s = ctx.settings
         section("top", ctx.str(R.string.sec_top)) {
+            val n = (ctx.activity.application as dev.cleanroom.launcher.LauncherApp).favorites.count
+            action("favorites", ctx.str(R.string.favorites_title), if (n == 0) ctx.str(R.string.favorites_setting_none) else n.toString(), ctx.str(R.string.favorites_setting_note),
+                keywords = listOf("apps", "choose", "reorder", "add", "remove")) { dev.cleanroom.launcher.favorites.FavoritesActivity.open(ctx.activity) }
             choice("top_content", ctx.str(R.string.setting_top), null,
                 listOf(TopContent.NOTHING, TopContent.CLOCK, TopContent.CLOCK_AGENDA, TopContent.WIDGET).map { ctx.str(topLabel(it)) },
                 s.topContent.ordinal) { i -> ctx.chooseTopContent(TopContent.entries[i]) }

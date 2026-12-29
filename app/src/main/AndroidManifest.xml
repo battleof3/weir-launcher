@@ -246,6 +246,15 @@
             android:label="@string/icons_title"
             android:screenOrientation="portrait" />
 
+        <!-- Task 024 A: choosing favorites (Home > Favorites, and the hint on an empty Home). -->
+        <activity
+            android:name=".favorites.FavoritesActivity"
+            android:exported="false"
+            android:taskAffinity="${applicationId}.settings"
+            android:label="@string/favorites_title"
+            android:windowSoftInputMode="stateHidden"
+            android:screenOrientation="portrait" />
+
         <!-- Task 012 A: the matching wallpapers of the chosen theme (Appearance › Matching wallpaper). -->
         <activity
             android:name=".wallpaper.WallpaperActivity"

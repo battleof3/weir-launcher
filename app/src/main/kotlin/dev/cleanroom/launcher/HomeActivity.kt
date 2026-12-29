@@ -712,10 +712,10 @@ class HomeActivity : ComponentActivity(), SearchHost {
         favs.stretch.top = { false }
         favs.stretch.bottom = { settings.swipeDown != SwipeDown.SHADE }
         hint = TextView(this).apply {
-            setText(R.string.favorites_hint)
+            setText(R.string.favorites_hint_tap)
             textSize = 16f
             visibility = View.GONE
-            setOnClickListener { openListAt(1) } // design choice: tapping the hint opens the app list
+            setOnClickListener { dev.cleanroom.launcher.favorites.FavoritesActivity.open(this@HomeActivity, fromHome = true) } // 024 A2
         }
         topArea = TopArea(this).apply {
             visibility = View.GONE
@@ -1301,7 +1301,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         favAdapter.submit(visibleFavs)
         if (entriesLoaded) app.icons.keepOnDisk(visibleFavs)
         // Shown when no favorite is on Home: none saved, or all saved ones are temporarily unavailable (DECISIONS r2 #5).
-        hint.setText(if (storedFavs.isEmpty()) R.string.favorites_hint else R.string.favorites_unavailable_hint)
+        hint.setText(if (storedFavs.isEmpty()) R.string.favorites_hint_tap else R.string.favorites_unavailable_hint)
         // The hint names the letter strip, so on a fresh install it appears with the strip (answer 007 §3).
         val showHint = favsLoaded && visibleFavs.isEmpty() && (storedFavs.isEmpty() || entriesLoaded) && (entriesLoaded || cachedStrip != null)
         if (showHint && hint.visibility != View.VISIBLE && freshFade) fadeInWhenReady(hint)
@@ -2038,7 +2038,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val before = visibleFavs.size
         app.favorites.add(e)
         // One gentle hint each time the count crosses the suggested limit (spec 03 §7).
-        if (before <= SUGGESTED_FAVORITES && before + 1 > SUGGESTED_FAVORITES) {
+        if (dev.cleanroom.launcher.data.FavoritesLogic.crosses(before, before + 1)) {
             if (homeCovered()) favHintPending = true else toast(R.string.too_many_favorites)
         }
     }
@@ -2676,7 +2676,6 @@ class HomeActivity : ComponentActivity(), SearchHost {
         /** The pull down at the list's top: a release within this time counts as a flick (DECISIONS, app list). */
         const val PULL_FLICK_MS = 300L
         const val STATE_SEARCH = "search_query"
-        const val SUGGESTED_FAVORITES = 9
         const val REVEAL_GRACE_MS = 600L
         /** The longest wait for favorites' icons that are being drawn anew. */
         const val ICON_GRACE_MS = 2500L

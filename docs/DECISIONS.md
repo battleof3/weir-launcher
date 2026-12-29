@@ -677,6 +677,17 @@ Changed:
 - **No idle acts** while the strip, and with it the companion, is hidden on Home.
 - **The Pencil's scribble** is a smooth curve through the tip's places, in pieces of about 4 dp whose waver and weight depend on the distance drawn, not on the frame rate (T11). It is drawn in 15 groups with flat ends; one call for each piece cost 8 ms a frame.
 
+## Task 024 A: the favorites page
+- **`favorites/`:** `FavoritesPick` holds what the page shows and remembers (unit-tested), `FavoritesActivity` draws it, a screen of its own in the settings' task. From the empty Home it opens a task of its own, so that Back returns there.
+- **A row** is at least 56 high: section letter, icon 40, name, handle, check mark; the check marks stand in one column. Colors are the settings screens', the icons Home's, with their plates.
+- **What keeps its place** is the tapped row: the list is laid out around it. Rows don't animate then; while a row is dragged the others move aside as on the reorder screen.
+- **A slip** (an app unchecked and checked again) goes back behind the favorite it followed. Unchecked rows leave the favorites part when a drag ends, not when it begins, so that nothing moves under the finger.
+- **While a row is dragged** apps that come or go show after the drop.
+- **Unavailable favorites** stay behind the one they followed after every reorder, on the reorder screen too (`FavoritesLogic.reorder`); they went to the end before.
+- **Suggestions** are made once per visit; ties go by the alphabet.
+- **Keyboard:** the arrow toward the row's end leads to the handle, up and down on it move the row. The screen reader has the same as actions of the row.
+- **The hint on the empty Home** has a new text; its Hebrew text was about the app list and is gone, so Hebrew shows the English one.
+
 ## QA round 36 (round 37)
 - **Memory after a scrub:** what differed from one start to the next was not memory in use but pictures no longer used, native memory the runtime frees only when it collects: after a forced collection 0.8.0
   holds the same 57 MB after an install and after a restart, and without one up to 5 MB more. So the collection of 011 B1 is asked for 4 s after the strip was used, too.

@@ -41,4 +41,18 @@ object FavoritesLogic {
         }
         return out
     }
+
+    /** The favorites that can be shown now in their [visible] order; the others stay behind the favorite they followed, or first if they followed none. */
+    fun reorder(favs: List<Fav>, visible: List<dev.cleanroom.launcher.model.EntryKey>): List<Fav> {
+        val shown = visible.toSet()
+        val first = favs.takeWhile { it.key !in shown }
+        val groups = HashMap<dev.cleanroom.launcher.model.EntryKey, ArrayList<Fav>>()
+        var at: ArrayList<Fav>? = null
+        for (f in favs.drop(first.size)) { if (f.key in shown) at = ArrayList<Fav>().also { groups[f.key] = it }; at?.add(f) }
+        return first + visible.distinct().flatMap { groups[it].orEmpty() }
+    }
+
+    /** One hint each time the number of favorites goes past the suggested most (03 §7). */
+    fun crosses(before: Int, after: Int) = before <= SUGGESTED && after > SUGGESTED
+    const val SUGGESTED = 9
 }

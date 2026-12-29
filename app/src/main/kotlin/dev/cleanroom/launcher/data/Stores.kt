@@ -42,10 +42,11 @@ class FavoritesStore(private val db: Db, private val scope: CoroutineScope, priv
     fun removePackage(pkg: String, serial: Long) =
         change { l -> l.filter { !(it.packageName == pkg && it.key.serial == serial) } }
 
-    /** Reorders the favorites that are currently visible; unavailable ones keep their relative slots at the end. */
-    fun reorder(visibleOrder: List<EntryKey>) = change { l ->
-        val byKey = l.associateBy { it.key }
-        visibleOrder.mapNotNull { byKey[it] } + l.filter { it.key !in visibleOrder }
+    /** Reorders the favorites that are currently visible; unavailable ones stay behind the one they followed (024 A3). */
+    fun reorder(visibleOrder: List<EntryKey>) = change { FavoritesLogic.reorder(it, visibleOrder) }
+    /** Puts [e] right behind [after] (null: first), where it was before it was removed by mistake (024 A1). */
+    fun putBack(e: AppEntry, after: EntryKey?) = change { l ->
+        if (l.any { it.key == e.key }) l else ArrayList(l).apply { add(if (after == null) 0 else indexOfFirst { it.key == after } + 1, Fav(e.key, e.packageName)) }
     }
 
     fun reconcile(

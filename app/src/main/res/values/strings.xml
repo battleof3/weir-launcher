@@ -3,7 +3,17 @@
     <string name="app_name">Weir</string>
 
     <string name="favorites_unavailable_hint">Your favorites are unavailable right now.\nThey come back as soon as their apps do.</string>
-    <string name="favorites_hint">No favorites yet.\nOpen the app list with the letter strip, then long-press an app and choose “Add to favorites”.</string>
+    <string name="favorites_hint_tap">No favorites yet.\nTap here to choose the apps you want on Home.</string>
+    <string name="favorites_title">Favorites</string>
+    <string name="favorites_setting_note">Choose the apps on Home and their order</string>
+    <string name="favorites_setting_none">None chosen</string>
+    <string name="favorites_part_yours">Your favorites</string>
+    <string name="favorites_part_suggested">Suggestions</string>
+    <string name="favorites_part_all">All apps</string>
+    <string name="favorites_none">None yet. Tap an app below to add it.</string>
+    <string name="favorites_is">favorite</string>
+    <string name="favorites_is_not">not a favorite</string>
+    <string name="favorites_place">favorite, %1$d of %2$d</string>
     <string name="strip_description">Letter strip</string>
 
     <string name="settings_entry">Launcher settings</string>
