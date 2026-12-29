@@ -86,6 +86,7 @@ class SettingsActivity : ComponentActivity() {
 
     /** The row whose section is open (task 012 C); at most one. */
     private var openId: String? = null
+    private var openScope: PanelScope? = null
     private val closing = HashSet<String>()
 
     /** Set while the user is in the system's notification-access screen after turning the feature on (06 §1). */
@@ -239,7 +240,7 @@ class SettingsActivity : ComponentActivity() {
     /** Back: an open section closes first; a category returns to the first screen; there a search is cleared; then settings is left. */
     private fun goBack() {
         when {
-            openId != null -> expand(null)
+            openId != null -> if (openScope?.back?.invoke() != true) expand(null)
             category != null -> leaveCategory()
             query.isNotEmpty() -> searchField?.setText("")
             else -> finishAndRemoveTask() // the platform would keep the entry in the recent apps (task 012 D)
@@ -444,14 +445,23 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
+    /** While [box] opens below [row] inside a section. */
+    private fun keepInView(row: View, box: View) {
+        val follow = { scroll.keepVisible(row, box) }
+        scroll.follow = follow
+        scroll.postDelayed({ if (scroll.follow === follow) scroll.follow = null }, dev.cleanroom.launcher.ui.Motion.ROW + 100L)
+    }
+
     private fun close(slot: Slot, id: String) {
+        if (openId == null) openScope = null // it holds the section's views
         views.turnArrow(slot.row, false)
         slot.box.close(true) { if (closing.remove(id) && !isDestroyed) scroll.post { if (category != null) render() } }
     }
 
     private fun fill(slot: Slot) {
         val i = slot.item
-        val p = PanelScope(this, ThemeManager.current, views, { if (openId == i.id) expand(null) }) { openId == i.id }
+        val p = PanelScope(this, ThemeManager.current, views, { if (openId == i.id) expand(null) }, { openId == i.id }, ::keepInView)
+        openScope = p
         slot.bodySig = bodySig(i)
         slot.box.setBody(when (i) {
             is SettingItem.Choice -> {
@@ -515,18 +525,8 @@ class SettingsActivity : ComponentActivity() {
     private class PendingWidget(val id: Int, val info: AppWidgetProviderInfo)
     private var pendingWidget: PendingWidget? = null
 
-    /** Lists the installed widgets; the chosen one is bound (permission screen if the platform asks) and configured if it needs to be. */
-    private fun widgetList(p: PanelScope): View {
-        val infos = try { AppWidgetManager.getInstance(this).installedProviders } catch (e: Exception) { emptyList() }
-        val pm = packageManager
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        if (infos.isEmpty()) box.addView(views.panelBox().apply { addView(views.panelText(getString(R.string.widget_none_available))) })
-        for (i in infos.sortedBy { dev.cleanroom.launcher.text.Clip.of(it.loadLabel(pm), dev.cleanroom.launcher.text.Clip.LABEL).lowercase() }) {
-            val app = try { pm.getApplicationLabel(pm.getApplicationInfo(i.provider.packageName, 0)).toString() } catch (e: Exception) { i.provider.packageName }
-            box.addView(views.plainRow(dev.cleanroom.launcher.text.Clip.of(i.loadLabel(pm), dev.cleanroom.launcher.text.Clip.LABEL).trim(), app) { p.close(); startWidgetBind(i) }, LinearLayout.LayoutParams(-1, -2))
-        }
-        return box
-    }
+    /** The chosen widget is bound (permission screen if the platform asks) and configured if it needs to be. */
+    private fun widgetList(p: PanelScope): View = dev.cleanroom.launcher.settings.WidgetPicker(ctx, p) { p.close(); startWidgetBind(it) }.view()
 
     private fun startWidgetBind(info: AppWidgetProviderInfo) {
         val host = TopWidgets.host(this)

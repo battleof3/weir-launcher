@@ -146,7 +146,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 | Appearance | Size (size) | size | size step |
 | Home | Top area (top) | favorites | the page for choosing favorites, with their number (024 A) |
 | Home | Top area | top_content | top area content |
-| Home | Top area | top_widget | widget (only with content "widget") |
+| Home | Top area | top_widget | widget, by app with previews (only with content "widget") (024 E1) |
 | Home | Top area | top_height | top area height (slider with the snap, in the page) |
 | Home | Gestures (gestures) | home_search | the Home button on Home opens search |
 | Home | Gestures | swipe_down | swipe down on Home |
@@ -729,6 +729,16 @@ Changed:
 - **Alignment:** left and right are the screen's sides, also from right to left; "own" is what the layout did before and is mirrored as before. Glance has none, its tiles fill the width.
 - **Centered Standard** has date and weather on one line below the time (short date, symbol 24, number 19 sp, 48 high for the finger), since a weather badge at the side would leave the time off center.
 - **The panel's preview** is drawn by the clock itself in the current theme.
+
+## Task 024 E: widgets
+- **Frame (`WidgetFrame`):** a cell is a square, a fifth of the screen's width, at most 90 dp; the same size in the block, whose area is narrower. Cells come from the widget's own target or from its minimum size by the platform's guide (70 n - 30 dp).
+  Default sizes include the platform's padding, so the minimum fits inside it. A minimum height for resizing counts no more: it can be larger than the widget's own height.
+- **Sizes told:** the view's, and only after it was laid out. From Android 12 through the list of sizes, which sets the older options too.
+- **Beside a narrower widget** Home is empty space: it takes long presses, swipes and double taps.
+- **Picker (`WidgetPicker`, `WidgetPreview`):** a section of its own in the settings; Back asks the section first (`PanelScope.back`). App names are those of the app list. Previews are built on two background threads that end by themselves, when
+  their app is open. Their room is the widget's default frame, at most 200 dp high; a widget that offers nothing but its app's icon gets room for the icon.
+- **A preview layout that reaches far out of its frame** doesn't count as working (the platform's own clock has two that rely on the app's code); the picture is next.
+- **Preview pictures** are decoded at no more than twice the size shown.
 
 ## Task 024 F: small things
 

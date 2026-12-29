@@ -320,6 +320,39 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
         setOnClickListener { onClick() }
     }
 
+    /** An app whose own list opens below it: icon, name and a note, in the accent where [marked] (what is in use is there). */
+    fun appRow(name: CharSequence, note: CharSequence, marked: Boolean, icon: View, open: () -> Boolean, onClick: () -> Unit): View = LinearLayout(a).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        setPaddingRelative(dp(24f), dp(6f), dp(24f), dp(6f)); minimumHeight = dp(56f)
+        pressable()
+        addView(icon, lp(-2, -2).apply { marginEnd = dp(16f) })
+        addView(LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(text(t.type.rowSp, t.colors.textPrimary).apply { text = name }, lp(-1, -2))
+            addView(text(t.type.captionSp, if (marked) t.colors.accent else t.colors.textSecondary).apply { text = note }, lp(-1, -2))
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        addView(arrow(false))
+        if (marked) tag = CURRENT
+        setOnClickListener { onClick() }
+        expandable(this, open, onClick)
+    }
+
+    /** A widget to choose: its preview, name, size and the app's words about it; one stop for a screen reader, read as [spoken]. */
+    fun widgetRow(preview: View, name: CharSequence, size: CharSequence, marked: Boolean, about: CharSequence?, spoken: CharSequence, onClick: () -> Unit): View = LinearLayout(a).apply {
+        orientation = LinearLayout.VERTICAL
+        setPaddingRelative(dp(24f), dp(12f), dp(24f), dp(12f))
+        pressable()
+        addView(preview, lp(-1, -2).apply { bottomMargin = dp(8f) })
+        addView(text(t.type.rowSp, t.colors.textPrimary).apply { text = name }, lp(-1, -2))
+        addView(text(t.type.captionSp, if (marked) t.colors.accent else t.colors.textSecondary).apply { text = size }, lp(-1, -2))
+        if (!about.isNullOrEmpty()) addView(text(t.type.captionSp, t.colors.textSecondary).apply { text = about; maxLines = 4; ellipsize = android.text.TextUtils.TruncateAt.END }, lp(-1, -2))
+        contentDescription = spoken
+        setOnClickListener { onClick() }
+        ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) { super.onInitializeAccessibilityNodeInfo(host, info); info.className = "android.widget.Button" }
+        })
+    }
+
     /** Every value of [item], the current one marked. */
     fun optionList(item: SettingItem.Choice, pick: (Int) -> Unit): View = LinearLayout(a).apply {
         orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(8f))

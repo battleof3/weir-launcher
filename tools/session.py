@@ -232,13 +232,13 @@ def picker():
     home(); tap(*DOT, 0.8); swipe(540, 1700, 540, 700, 150); sh("input swipe 1040 700 1040 1500 500"); rows = [(t, b) for t, p, b in nodes() if p == P and t and 500 < b[1] < 2100]
     if rows: tap(*mid(R.choice(rows)[1]))
     key(4); key(4); settings("Dot button"); swipe(540, 1700, 540, 700)
-WIDGET = ("Digital clock", "Digital")
+WIDGET = ("Digital", "Digital clock")
 def widget():
     """The widget as top area content: a stored one, or the Clock app's digital one from the list."""
     if value("top_content") == "widget": return True
-    sh(f"cmd appwidget grantbind --package {P} --user 0"); settings(H); press("Top area"); press("Widget"); time.sleep(1)
+    sh(f"cmd appwidget grantbind --package {P} --user 0"); settings(H); press("Top area"); press("Widget"); time.sleep(1); press("Clock", 4, 1.5)  # apps first, their widgets below
     if value("top_content") != "widget":
-        for w in ("Clock",) + WIDGET:
+        for w in WIDGET:
             if any(t == w for t, _, _ in nodes()): press(w, 3, 1.5)
             if "AllowBind" in front(): press("Create", 1, 1.5)  # the system's own question
             if "WidgetConfig" in front(): press("Solid", 1, 1.5)  # the clock's own one

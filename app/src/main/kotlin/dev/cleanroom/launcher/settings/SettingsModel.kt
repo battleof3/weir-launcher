@@ -1,5 +1,6 @@
 package dev.cleanroom.launcher.settings
 
+import android.view.View
 import dev.cleanroom.launcher.R
 import java.text.Normalizer
 import java.util.Locale
@@ -102,7 +103,12 @@ class PanelScope(val activity: android.app.Activity, val theme: dev.cleanroom.la
     /** Collapses the section. */
     val close: () -> Unit,
     /** False once the section is closing: it is still on the screen then. */
-    val isOpen: () -> Boolean = { true })
+    val isOpen: () -> Boolean = { true },
+    /** Keeps a row and the part that opens below it on the screen while that part grows. */
+    val follow: (View, View) -> Unit = { _, _ -> }) {
+    /** Asked first when Back is pressed: whether the section closed something of its own. */
+    var back: () -> Boolean = { false }
+}
 
 /** [searchOnly]: settings that live on a screen of their own (the Icons screen); the settings search finds them here and opens that screen. */
 class SettingsSection(val id: String, val title: CharSequence, val items: List<SettingItem>, val searchOnly: List<SettingItem.Action> = emptyList())

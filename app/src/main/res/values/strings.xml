@@ -337,6 +337,14 @@
     <string name="setting_top_clock">Clock and date</string>
     <string name="setting_top_widget">Widget</string>
     <string name="setting_top_widget_pick">Choose widget…</string>
+    <plurals name="widget_count">
+        <item quantity="one">%d widget</item>
+        <item quantity="other">%d widgets</item>
+    </plurals>
+    <string name="widget_count_used">%1$s · In use</string>
+    <string name="widget_used">In use</string>
+    <string name="widget_cells">%1$d × %2$d</string>
+    <string name="widget_cells_spoken">%1$d by %2$d cells</string>
     <string name="setting_top_widget_change">Change widget (%1$s)</string>
     <string name="setting_top_height">Top area height</string>
     <string name="setting_fav_place">Favorites position</string>

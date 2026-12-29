@@ -30,6 +30,9 @@ object WidgetFrame {
 
     private fun defaultWidth(w: Wish, area: Int): Int = min(area, max(Math.round(w.cells.across * cell(w.screen, w.density)), w.minW + w.padW))
 
+    /** The width in its preview: its default one, also of a widget that can be made wider. */
+    fun preferredWidth(w: Wish, area: Int): Int = defaultWidth(w, area)
+
     fun width(w: Wish, area: Int): Int = if (w.wider) area else defaultWidth(w, area)
 
     /** The height on automatic. As many cells down as across: never lower than wide by default, so that a square isn't squeezed. */
