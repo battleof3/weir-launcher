@@ -603,6 +603,7 @@ class ScrubberView(context: Context) : View(context) {
         if (ta > 0f) dev.cleanroom.launcher.Perf.once("bulgeDrawn")
         val passes = if (!dense && !overLight) 1 else if (larger) 3 else 2
         val inUse = ta > 0f && !picture
+        pictures.nextFrame()
         // In use the shadows come first and the enlarged letters after them, so that no letter lies under its neighbor's shadow.
         for (sharp in 0..(if (inUse) 1 else 0)) for (i in 0 until n) {
             val restLetter = letterSize(i, 1f, left)
@@ -633,7 +634,7 @@ class ScrubberView(context: Context) : View(context) {
             val lean = if (leaning && ta > 0f && i != selected) StripGeometry.drawnLean(slots, p, p0, cap, shape, left, tilt.toFloat(), ta) else 0f
             if (lean != 0f) { c.save(); c.rotate(lean, x, cy) }
             if (sharp == 1) pictures.sharp(c, glyph(items[i]), x, cy)
-            else if (inUse) pictures.draw(c, glyph(items[i]), x, cy, passes, restLetter, isSel)
+            else if (inUse && !warm && pictures.draw(c, glyph(items[i]), x, cy, passes, restLetter, isSel)) Unit // the copy that warms the letters makes no pictures: it is thrown away
             else repeat(passes) { c.drawText(glyph(items[i]), x, cy + paint.textSize * 0.35f, paint) }
             if (lean != 0f) c.restore()
             if (sharp == 0 && isHigh && dotted && items[i] !== StripItem.Favorites) { // the star stands out by its shape
@@ -757,19 +758,23 @@ private class LetterPictures(private val paint: Paint, private val room: () -> I
     private val letter = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val place = android.graphics.RectF()
 
+    private var made = 0
+    fun nextFrame() { made = 0 }
     fun clear() { kept.clear(); chosen.clear() }
 
-    /** Draws [s] centered on [x], [cy] in [paint]'s size, as its picture; one that is larger than at [rest] needs [sharp] after it. */
-    fun draw(c: Canvas, s: String, x: Float, cy: Float, passes: Int, rest: Float, selected: Boolean) {
+    /** Draws [s] centered on [x], [cy] in [paint]'s size, as its picture; one that is larger than at [rest] needs [sharp] after it.
+     * False: it has no picture yet and this frame has made enough of them, so that the first touch isn't late. */
+    fun draw(c: Canvas, s: String, x: Float, cy: Float, passes: Int, rest: Float, selected: Boolean): Boolean {
         val solid = paint.color or (0xFF shl 24) // theme-ok: a mask that makes the color opaque
         val from = if (selected) chosen else kept
         val now = from[s]?.takeIf { it.size == rest && it.color == solid && it.face === paint.typeface && it.passes == passes }
-            ?: make(s, solid, passes, rest).also { if (selected) chosen.clear(); from[s] = it }
+            ?: if (made >= A_FRAME) return false else make(s, solid, passes, rest).also { made++; if (selected) chosen.clear(); from[s] = it }
         val grown = paint.textSize / rest
         val w = now.picture.width / 2f * grown; val h = now.picture.height / 2f * grown
         place.set(x - w, cy - h, x + w, cy + h)
         plain.alpha = paint.alpha
         c.drawBitmap(now.picture, null, place, plain)
+        return true
     }
 
     /** The enlarged letter itself, over its picture. */
@@ -788,4 +793,6 @@ private class LetterPictures(private val paint: Paint, private val room: () -> I
         paint.textSize = size; paint.alpha = a
         return Look(rest, solid, paint.typeface, passes, b)
     }
+
+    private companion object { const val A_FRAME = 4 }
 }
