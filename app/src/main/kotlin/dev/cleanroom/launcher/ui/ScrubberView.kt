@@ -354,11 +354,17 @@ class ScrubberView(context: Context) : View(context) {
         t.highlightIndex = -1
     }
 
+    /**
+     * Whether a touch half a slot above the first entry's place still starts the strip, as one below the last does. Not on Home: such a
+     * touch selects the favorites there, which are shown already, and a swipe down from there opens the quick settings (024 B2).
+     */
+    var startsAbove: () -> Boolean = { true }
+
     fun hits(x: Float, y: Float): Boolean {
         if (warmTwin) return false
         val left = edgeAt(x) ?: return false
         val clear = if (left == reserveLeft) maxOf(extraBottom, buttonBottom) else 0
-        return y >= bandTop(left) - slot(left) / 2 && y <= minOf(bandBottom(left) + slot(left) / 2, height - insetBottom - clear.toFloat())
+        return y >= bandTop(left) - (if (startsAbove()) slot(left) / 2 else 0f) && y <= minOf(bandBottom(left) + slot(left) / 2, height - insetBottom - clear.toFloat())
     }
 
     /** Touch area of one edge in this view's coordinates, for hosts that need to ignore gestures there. */

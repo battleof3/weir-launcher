@@ -921,6 +921,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         root.addView(snack, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         root.enabled = { mode == Mode.HOME && !listShown && !reorderShown && ready && !dot.overlayOpen && !notifPanel.isOpen && !agendaSheet.isOpen && !choosingIcon }
         // A sideways drag that began on the strip's second edge goes to the rows underneath (QA r13/r14, see ScrubberView.forward).
+        scrubber.startsAbove = { listShown }
         scrubber.forward = { e ->
             val target: View = if (listShown) listLayer else homeLayer
             val c = MotionEvent.obtain(e); c.offsetLocation((scrubber.left - target.left).toFloat(), (scrubber.top - target.top).toFloat())
