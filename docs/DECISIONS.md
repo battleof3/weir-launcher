@@ -996,6 +996,8 @@ Changed:
 - **A view that keeps a touch for itself** (a row swiped sideways) ends the watching for that touch, by the platform's own request not to be interrupted.
 - **A widget that scrolls** at the place of the finger keeps up and down swipes from the first touch, at its ends too (`TopArea.widgetScrolls`). Before
   this round the swipe that opens search won there. Beside the list, or on a widget that doesn't scroll, the swipe opens search.
+- **A second swipe right after a small one** counts while the favorites still settle from the first: a list that is stopped by a finger asks for the touch
+  before it says that it is being scrolled (`RootLayout.listMoves`).
 - **A finger on Home while it springs back** holds it where it is until the finger lifts or pulls on, as the lists' ends do. Otherwise the row would leave from under a tap.
 - **The opening:** Home out in 100 ms and back on its spring meanwhile, search in within 100 ms of fading and 180 ms of moving over 24 dp. All of it goes by one clock and by the real time, so a slow first frame doesn't make it longer.
 - **Search is prepared during the pull** (031 B): its sources are looked up and its first layout is made while it is invisible, one step a frame. It has no focus and asks for nothing; what isn't used is dropped when Home springs back, and the lookups are good for 5 seconds.

@@ -37,8 +37,10 @@ class RootLayout(context: Context) : FrameLayout(context) {
 
     /** A view keeps this touch's movement for itself: a widget that scrolls, a row swiped sideways. The favorites' own scrolling is the swipe's business. */
     var listDrags: () -> Boolean = { false }
+    /** The same, and while it still settles from the touch before: a finger that stops it is the list's too, and the list says so only after it has asked for the touch. */
+    var listMoves: () -> Boolean = { false }
     override fun requestDisallowInterceptTouchEvent(disallow: Boolean) {
-        if (disallow && !listDrags()) swipe?.forget()
+        if (disallow && !listMoves()) swipe?.forget()
         super.requestDisallowInterceptTouchEvent(disallow)
     }
 

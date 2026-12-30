@@ -153,6 +153,10 @@ internal class SwipeCheck(private val app: LauncherApp, private val part: String
             one("down and up only, slow", false) { touch().down().up(40f, 400) }
             one("a finger that stops first", false) { touch().down().go(0f, minOf(80f, far - 8), 900f).up(300) }
         }
+        for (k in 1..10) steps += { done -> // the second swipe comes while the list still settles from the first
+            touch().down().go(0f, 12f, 1500f, 4).up(); touch().down().go(0f, 40f, 1500f, 4).up()
+            check("two flicks, one right after the other", open); home(done)
+        }
         steps += { done -> // the main thread stands still for 200 ms in the middle of a flick
             val t = touch().down(); Thread.sleep(200); t.move(20f, 20).move(50f, 20).up(80f, 20)
             check("a flick while the thread was busy", open); home(done)

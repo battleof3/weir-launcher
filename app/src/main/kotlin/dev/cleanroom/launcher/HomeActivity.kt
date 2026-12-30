@@ -947,6 +947,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         root.allowed = { dir, x -> dir > 0 && (settings.swipeDown == SwipeDown.SHADE || quick(x)) && !favs.canScrollVertically(-1) }
         root.onSwipe = { _, x -> if (quick(x)) openQuickSettings() else expandShade() }
         root.listDrags = { favs.scrollState == RecyclerView.SCROLL_STATE_DRAGGING }
+        root.listMoves = { favs.scrollState != RecyclerView.SCROLL_STATE_IDLE }
         root.swipe = dev.cleanroom.launcher.ui.HomeSwipe(root, object : dev.cleanroom.launcher.ui.HomeSwipe.Host {
             override fun mayBegin(ev: MotionEvent) = root.mayBegin(ev) && !topArea.widgetScrolls(ev.rawX, ev.rawY)
             override fun plain() = root.enabled()
