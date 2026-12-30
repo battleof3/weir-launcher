@@ -118,6 +118,7 @@ empty counterparts of `app/src/release`. They are accepted from the shell only (
 * `:a11yprobe` is a debug accessibility-service probe (`am broadcast -a dev.cleanroom.a11yprobe.CMD --es cmd dump`, tag
   `A11YP`; each node line includes `heading=`). `--es cmd order` prints where a screen reader stops, in its order;
   `--es cmd walk --es to next --ei n 20` (or `prev`) moves the focus through that order and scrolls a list on at its end.
+  `--es cmd forward --es text Hue` (or `back`) moves a slider by one step.
 
 ### The letters under the finger (task 026)
 
@@ -135,6 +136,7 @@ adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es theme test  
 # The look (tasks 014, 015): theme, light or dark, plate, note color, clock, weather place, wallpaper colors, checks. All commands are
 # listed in app/src/debug/kotlin/.../theme/LookDebugReceiver.kt; the script prints the answers.
 tools/look.sh --es theme paper --es mode dark --es note mixed --es mixed random --ez shuffle true
+tools/look.sh --es accent '#3A6EA5'       # a custom accent color (task 028); a text that is no color is stored as a damaged one
 tools/look.sh --es clock 2026-06-21T12:00@America/New_York --es place 40.7128,-74.0060 --es weather on --ez sun true
 tools/look.sh --es colors ff0000,00aa00 --ez listening true
 tools/look.sh --ez pairs_all true       # the same for every theme, variant, accent and plate over the wallpaper shown (WAIT=6)

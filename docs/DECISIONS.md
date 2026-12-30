@@ -1165,6 +1165,17 @@ The setting is `results_from_bottom` (Search, Results, "Result order"); the defa
 - **Keyboard:** views that only swallow touches are no stops. One place in Home keeps the focus out of everything behind an open panel.
 - **Typed text** in every search field reads in its own order, at the start edge.
 
+## Task 028: a custom accent color
+- **Stored:** `accent` = `custom` while it is chosen, and the color beside it in `accent_custom` as `#RRGGBB` in capitals. It stays when another accent is chosen. A value that can't be read gives the theme's own accent; no other setting changes, and accents stored before are untouched. "Stored exactly as typed" is read as the same color, written in that one form.
+- **Model:** HSL. The wheel is drawn at middle lightness with gray in the middle. A gray keeps the last hue, black and white also the last saturation, while the page is open.
+- **Readability (014 E):** the chosen color is stored; each theme draws it adjusted where needed. A picked color can be any color, so it alone gets two more checks (`theme/PickedAccent.kt`): marks are fitted against Home, the list, rows, the strip and the plate over every wallpaper (3:1), and the fill of a chosen tile is thinned until its text reads (4.5:1). Fixed and wallpaper accents are drawn as before, so an update changes no pixel of them; some of them miss these two limits (marks of light accents on Frosted glass in dark over a middle gray wallpaper, down to 2.56:1; tile text for white in Skeuomorphic, Hive and Cat café in dark, down to about 3.9:1).
+- **Picker:** wheel 244 dp; the circle stands 12 dp apart from the last Mono circle, on a row of its own where it doesn't fit. Room for the second color chip and for the lines under the chips and the field is kept from the start. A drag that starts within the wheel's radius plus 14 dp belongs to the wheel; on the slider a horizontal drag does.
+- **While dragging:** the page recolors from a theme built off the main thread (the newest color wins, nothing is kept in the color memo); the setting is stored when the finger lifts, from the field or from a key. The row's summary follows at the lift.
+- **Keys:** arrows and + or - step 5 degrees or 5%. Right raises hue and saturation also in right-to-left (the wheel is not mirrored); the slider is mirrored, and so are its arrows.
+- **Hex field:** a complete value applies at once. The line about what is expected shows as soon as the entry can't become right, or on leaving the field (Done, Enter or focus lost) with a wrong or unfinished one; the field then shows the present color, and the line stays until the next change.
+- **Spoken:** the three controls are sliders with a name and value (hue with one of 11 color words). The "made lighter" or "made darker" line is announced 700 ms after the color comes to rest.
+- **Search:** the row is found by "custom", "color picker", "color wheel" and "hex"; the picker opens with it only if the custom color is chosen.
+
 ## Security and privacy (task 011 C; details in SECURITY.md)
 
 - Debug-only aids live in `app/src/debug`; `app/src/release` has counterparts of constants and empty calls. Debug receivers,

@@ -85,10 +85,11 @@ class CustomPicker(
     /** The text of the field is being set here, not typed. */
     private var writing = false
     private var dragging = false
-    private var said: CharSequence? = null
+    /** The adjusted color and its line that were last spoken (or on show when the picker opened). */
+    private var said: String? = null
     private val announce = Runnable {
         val shown = adjustedLine()?.text
-        said = shown
+        said = shown?.let { spoken(it) }
         @Suppress("DEPRECATION") if (shown != null) announceForAccessibility(shown)
     }
     private val color get() = state.hsl.color
@@ -180,8 +181,11 @@ class CustomPicker(
         // Said once the value rests, not at every step of a drag.
         removeCallbacks(announce)
         val says = if (!differs) null else c.getString(if (up) R.string.picker_lighter else R.string.picker_darker)
-        if (says != said) { if (says != null && isAttachedToWindow) postDelayed(announce, REST_MS) else said = says }
+        val now = says?.let { spoken(it) }
+        if (now != said) { if (now != null && isAttachedToWindow) postDelayed(announce, REST_MS) else said = now }
     }
+
+    private fun spoken(line: CharSequence) = "$color $line"
 
     private fun adjustedLine() = if (lighter.visibility == VISIBLE) lighter else if (darker.visibility == VISIBLE) darker else null
 
