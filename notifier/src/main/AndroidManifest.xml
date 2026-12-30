@@ -53,6 +53,11 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_square_cells" />
         </receiver>
+        <!-- Task 031 T12: a widget that scrolls by itself. -->
+        <receiver android:name=".ListWidget" android:label="Scrolling list" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_list_cells" />
+        </receiver>
         <activity android:name=".WidgetConfigActivity" android:exported="true" android:label="Configure test widget">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
         </activity>

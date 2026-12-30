@@ -531,6 +531,7 @@ Debug only, never part of the launcher.
 
 - Square widgets (in the notifier): `Square resizable`, `Square fixed`, `Square 2x2 cells`. Frame #FF00FF, square #00C853
   (smaller side less 8 dp), cross #000000; the text is the size the widget was told, also logged as `SquareWidget`.
+- `Scrolling list` (in the notifier, Android 12 and later): thirty lines that scroll by themselves, for swipes on Home that start on a widget (031 T12).
 - `Six Widgets` (`dev.cleanroom.widgets`): generated preview, preview layout, preview picture, none, a preview that fails, and a
   4000x4000 picture with a long description. The generated preview (Android 15 and later) is published when the app is opened;
   the platform limits how often.

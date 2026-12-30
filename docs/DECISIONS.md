@@ -930,6 +930,9 @@ Changed:
 - **Centered Standard** has date and weather on one line below the time (short date, symbol 24, number 19 sp, 48 high for the finger), since a weather badge at the side would leave the time off center.
 - **The panel's preview** is drawn by the clock itself in the current theme.
 
+- **A line of the clock is fitted once more as it is drawn** (`FitTextView`, round 41): with its spans, in px, and below its least size if it must. With a
+  large system font a smaller sp can be nearly as large (Android 14), and a line a little too wide broke: at 140% on a 320 dp screen 15:27 read 15:2.
+
 ## Task 024 E: widgets
 - **Frame (`WidgetFrame`):** a cell is a square, a fifth of the screen's width, at most 90 dp; the same size in the block, whose area is narrower. Cells come from the widget's own target or from its minimum size by the platform's guide (70 n - 30 dp).
   Default sizes include the platform's padding, so the minimum fits inside it. A minimum height for resizing counts no more: it can be larger than the widget's own height.
@@ -990,7 +993,9 @@ Changed:
 - **The pull begins** at 16 dp from where the finger went down (twice the touch slop, the rule from before), and counts from that point also when it lies between two events.
 - **What moves** is one container with everything on Home but the veil, the strip and the button. The veil reaches as far down as the content that is pulled down.
 - **All touches pass through `HomeSwipe` first.** At the start of the pull the views under the finger get a cancel. Favorites that were being scrolled are kept waiting instead, and go on from the same place when the finger comes back.
-- **A view that keeps a touch for itself** (a widget that scrolls, a row swiped sideways) ends the watching for that touch, by the platform's own request not to be interrupted.
+- **A view that keeps a touch for itself** (a row swiped sideways) ends the watching for that touch, by the platform's own request not to be interrupted.
+- **A widget that scrolls** at the place of the finger keeps up and down swipes from the first touch, at its ends too (`TopArea.widgetScrolls`). Before
+  this round the swipe that opens search won there. Beside the list, or on a widget that doesn't scroll, the swipe opens search.
 - **A finger on Home while it springs back** holds it where it is until the finger lifts or pulls on, as the lists' ends do. Otherwise the row would leave from under a tap.
 - **The opening:** Home out in 100 ms and back on its spring meanwhile, search in within 100 ms of fading and 180 ms of moving over 24 dp. All of it goes by one clock and by the real time, so a slow first frame doesn't make it longer.
 - **Search is prepared during the pull** (031 B): its sources are looked up and its first layout is made while it is invisible, one step a frame. It has no focus and asks for nothing; what isn't used is dropped when Home springs back, and the lookups are good for 5 seconds.

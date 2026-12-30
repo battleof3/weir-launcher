@@ -97,8 +97,9 @@ internal class ArrowCheck(private val app: LauncherApp, private val only: String
         val views = ArrayList<View>()
         fun walk(v: View) { if (v.visibility != View.VISIBLE || v.width == 0 || v.height == 0 || v === badge) return; views += v; if (v is ViewGroup) for (n in 0 until v.childCount) walk(v.getChildAt(n)) }
         walk(root)
-        val outside = views.filter { it is AppRowView || it is ScrubberView && !it.warmTwin }.map { v ->
-            if (v is ScrubberView) v.touchRect(app.settings.current().stripLeft).let { r -> TouchRoom.of(v, root, Box(r.left, r.top, r.right, r.bottom))!! } else TouchRoom.of(v, root)!! }
+        val outside = views.filter { it is AppRowView || it is ScrubberView && !it.warmTwin }.flatMap { v ->
+            val now = app.settings.current()
+            if (v is ScrubberView) listOf(true, false).filter { it == now.stripLeft || now.stripBothEdges }.map { left -> v.touchRect(left).let { r -> TouchRoom.of(v, root, Box(r.left, r.top, r.right, r.bottom))!! } } else listOf(TouchRoom.of(v, root)!!) }
         // Where the system bars are, or would be, a touch is the system's.
         val bars = androidx.core.view.ViewCompat.getRootWindowInsets(root)!!.getInsetsIgnoringVisibility(androidx.core.view.WindowInsetsCompat.Type.systemBars() or androidx.core.view.WindowInsetsCompat.Type.displayCutout())
         val scene = area.arrowScene(root, outside, Box(bars.left, bars.top, root.width - bars.right, root.height - bars.bottom))

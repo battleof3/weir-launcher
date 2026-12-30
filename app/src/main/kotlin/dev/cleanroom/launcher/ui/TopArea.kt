@@ -128,11 +128,14 @@ class FitTextView(context: Context) : HomeTextView(context) {
             }
         }
         limited = false
-        if (scale != 1f) {
-            sp *= scale
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
-            val w = if (scale > 1f && bound) android.text.Layout.getDesiredWidth(text, paint) else 0f // as drawn, with a small day period
-            if (w > avail) { limited = true; setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * avail / w * 0.99f) }
+        if (scale != 1f) { sp *= scale; setTextSize(TypedValue.COMPLEX_UNIT_SP, sp) }
+        // As drawn, with its spans (a small day period, a heavier weekday): a line that is a little too wide would break and lose its end. In px, because
+        // with a large system font a smaller sp can be nearly as large (Android 14),
+        // and below [minSp] if it must: a smaller line is better than one without its end.
+        if (bound) {
+            val was = textSize
+            val px = DateTextView.shrunk(was, avail.toFloat()) { setTextSize(TypedValue.COMPLEX_UNIT_PX, it); Math.ceil(android.text.Layout.getDesiredWidth(text, paint).toDouble()).toFloat() }
+            if (px < was) { limited = scale > 1f; setTextSize(TypedValue.COMPLEX_UNIT_PX, px) }
         }
         super.onMeasure(wSpec, hSpec)
     }
@@ -389,6 +392,17 @@ class TopArea(context: Context) : FrameLayout(context) {
 
     /** Whether a widget is showing (content "widget" and the widget can be shown). */
     val widgetShown get() = widgetView != null
+    /** Task 031 F: what scrolls up or down in the widget at this point of the screen keeps such a swipe for itself. */
+    fun widgetScrolls(x: Float, y: Float): Boolean {
+        val at = IntArray(2)
+        fun under(v: View): Boolean {
+            if (v.visibility != View.VISIBLE) return false
+            v.getLocationOnScreen(at)
+            if (x < at[0] || y < at[1] || x >= at[0] + v.width || y >= at[1] + v.height) return false
+            return v.canScrollVertically(1) || v.canScrollVertically(-1) || v is android.view.ViewGroup && (0 until v.childCount).any { under(v.getChildAt(it)) }
+        }
+        return widgetView?.let { under(it) } == true
+    }
 
     /** Whether [setContent] with [s] would change what the area shows. */
     fun changes(s: Settings) = s.topContent != content ||

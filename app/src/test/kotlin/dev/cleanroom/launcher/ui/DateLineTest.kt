@@ -25,4 +25,7 @@ class DateLineTest {
     }
 
     @Test fun neverSmallerThanTheLeast() = assertEquals(19f * DateTextView.LEAST, DateTextView.shrunk(19f, 1f, ::wide), 0.01f)
+
+    /** Android 14's curve for a large system font: 9 sp are 45 px here, 8 sp nearly as many. In px the line gets as small as it has to (clock "15:27" at 140%). */
+    @Test fun inPixelsALittleTooWideStillFits() { val px = DateTextView.shrunk(45f, 499f) { it * 508f / 45f }; assertTrue(px * 508f / 45f <= 499f); assertTrue(px > 43f) }
 }
