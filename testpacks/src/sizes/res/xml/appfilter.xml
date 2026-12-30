@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Task 027: a pack whose icons try the dot button's sizes. Disc has an empty picture. -->
+<resources>
+    <item component="ComponentInfo{dev.cleanroom.sample.shapes/dev.cleanroom.sample.Disc}" drawable="pk_empty" />
+    <item component="ComponentInfo{dev.cleanroom.sample.shapes/dev.cleanroom.sample.Tall}" drawable="pk_square" />
+    <item component="ComponentInfo{dev.cleanroom.sample.shapes/dev.cleanroom.sample.Mid}" drawable="pk_bar" />
+    <item component="ComponentInfo{dev.cleanroom.sample.shapes/dev.cleanroom.sample.Ring}" drawable="pk_tall" />
+</resources>

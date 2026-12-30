@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original artwork, task 027: a solid shape that fills 67 percent. The shape is magenta; what doesn't count is cyan. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="96dp" android:height="96dp" android:viewportWidth="240" android:viewportHeight="240">
+    <path android:pathData="M20,20h200v37.5L57.5,220H20z" android:fillColor="#FFE6007E" />
+</vector>

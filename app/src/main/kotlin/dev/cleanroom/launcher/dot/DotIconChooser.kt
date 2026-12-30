@@ -44,7 +44,7 @@ object DotSymbols {
  * Home's window like the options menu. Choosing closes it and reports the choice; Back or a tap outside closes without one.
  */
 @SuppressLint("ViewConstructor")
-class DotIconChooser(context: Context) : FrameLayout(context) {
+class DotIconChooser(context: Context, private val pictures: DotPictures) : FrameLayout(context) {
     /** Called with the symbol id, or null for "follow the tap action". The host closes the chooser. */
     var onChoose: (String?) -> Unit = {}
     var onBack: () -> Unit = {}
@@ -132,8 +132,7 @@ class DotIconChooser(context: Context) : FrameLayout(context) {
                 width = (resources.displayMetrics.widthPixels - dpi(32f)) / COLUMNS; height = size + dpi(8f)
             }
             addView(ImageView(context).apply {
-                setImageResource(s.drawable); setColorFilter(th.colors.textPrimary)
-                setPadding(dpi(14f), dpi(14f), dpi(14f), dpi(14f))
+                setImageBitmap(pictures.own(s.drawable, IconSize.CHOOSER, size).bitmap); setColorFilter(th.colors.textPrimary)
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
                     setColor(if (selected) th.colors.tileSelected else th.colors.tile)

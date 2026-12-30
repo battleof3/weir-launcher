@@ -288,7 +288,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         gesture = g; current = cur; apps = ordered; showTip = tip
         val gen = ++openGen; closing = false
         applyStripSettings()
-        expanded.clear(); shortcutRows.clear()
+        expanded.clear(); shortcutRows.clear(); drawing.clear()
         // Nothing of an earlier visit may survive: rows are rebound from scratch (QA r5 S1: stale "Current" marks).
         // After a language change that flips the direction, rows made before it must not be reused with their old resolved
         // paddings (QA r11 visual 1): the adapter is set again so every row is made new.
@@ -514,12 +514,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
             shortcutRows[id] = rows
             rebuild()
             for (r in rows) if (r is Item.Shortcut) {
-                val bmp = withContext(Dispatchers.IO) {
-                    shortcuts.icon(r.info)?.let { d ->
-                        val px = dpi(40f)
-                        Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888).also { b -> d.setBounds(0, 0, px, px); d.draw(android.graphics.Canvas(b)) }
-                    }
-                }
+                val bmp = withContext(Dispatchers.IO) { try { pictures.shortcut(r.info)?.let { pictures.make(it, iconSize, place) } } catch (e: Exception) { null } }
                 r.icon = bmp
                 val i = items.indexOf(r)
                 if (i >= 0) list.adapter?.notifyItemChanged(i)
@@ -538,6 +533,28 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
             if (!chevron.isAccessibilityFocused) chevron.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null) // regain it if anything dropped it
             @Suppress("DEPRECATION") chevron.announceForAccessibility(msg)
         }
+    }
+
+    // ---- the icons without plates (task 027 A3)
+
+    private val pictures get() = app.dotResolver.pictures
+    /** The size setting scales them as it does the rows. */
+    private val iconSize get() = IconSize.PICKER.times(UiScale.factor / UiScale.STEPS[UiScale.DEFAULT_STEP])
+    private val place get() = sdpi(CompactRows.ICON_LARGE)
+    private val drawing = HashSet<String>()
+
+    /** The row's icon, or null while it is being drawn; the row is bound again then. */
+    private fun rowIcon(row: Item.App): DotIcon? {
+        val size = iconSize; val px = place
+        pictures.rowReady(row.entry, size, px)?.let { return it }
+        if (drawing.add(row.key)) app.scope.launch {
+            withContext(Dispatchers.IO) { try { pictures.row(row.entry, size, px) } catch (e: Exception) { null } } ?: return@launch // stays in [drawing]: not tried again in this visit
+            drawing.remove(row.key)
+            val i = items.indexOfFirst { it.key == row.key }
+            if (i >= 0 && isOpen) list.adapter?.notifyItemChanged(i)
+            if (drawing.isEmpty()) withContext(Dispatchers.IO) { pictures.save() }
+        }
+        return null
     }
 
     private inner class Adapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
@@ -593,13 +610,15 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
                 ) { onChoose(DotAction.Builtin(it.id)) }
                 is Item.App -> {
                     val e = it.entry
-                    val face = app.icons.cached(e)
-                    if (face == null) app.icons.load(e) { val i = items.indexOf(it); if (i >= 0) list.adapter?.notifyItemChanged(i) }
+                    val bare = app.icons.plate.kind == dev.cleanroom.launcher.theme.PlateKind.NONE // 027 A3: with plates in use the rows are as Home's
+                    val face = if (bare) null else app.icons.cached(e)
+                    if (!bare && face == null) app.icons.load(e) { val i = items.indexOf(it); if (i >= 0) list.adapter?.notifyItemChanged(i) }
+                    val picture = if (bare) rowIcon(it) else null
                     val c = current
                     (h.itemView as Row).bind(
-                        null, 0, e.label, c is DotAction.App && c.component == e.key.component && c.serial == e.key.serial,
+                        picture?.bitmap, 0, e.label, c is DotAction.App && c.component == e.key.component && c.serial == e.key.serial,
                         0, hasShortcuts(e), e.key.id in expanded, { toggle(e) }, DotResolver.workLabel(context, e.label, e.isWork),
-                        face = face, faceId = e.key.id, place = place(position),
+                        face = face, faceId = e.key.id, place = place(position), tinted = picture?.mono == true,
                     ) { onChoose(DotAction.App(e.key.component, e.key.serial)) }
                 }
                 is Item.Shortcut -> {
@@ -665,7 +684,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
         fun bind(
             bmp: Bitmap?, symbol: Int, label: String, isCurrent: Boolean, indent: Int, expandable: Boolean,
             isExpanded: Boolean = false, onExpand: (() -> Unit)? = null, spokenLabel: String = label, sub: String? = null,
-            face: dev.cleanroom.launcher.data.IconFace? = null, faceId: String = "", place: Int = 0, onClick: () -> Unit,
+            face: dev.cleanroom.launcher.data.IconFace? = null, faceId: String = "", place: Int = 0, tinted: Boolean = false, onClick: () -> Unit,
         ) {
             healed = false
             val th = ThemeManager.current
@@ -681,8 +700,8 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
             subText.text = sub; subText.visibility = if (sub == null) View.GONE else View.VISIBLE
             setPaddingRelative(dpi(12f) + indent, dpi(4f), dpi(8f), dpi(4f))
             if (face != null) { icon.showFace(face, sdpi(CompactRows.ICON_LARGE), faceId, place, sdpi(CompactRows.PICKER_ROW) - dpi(4f).toFloat()); icon.setPadding(0, 0, 0, 0) }
-            else if (bmp != null) { icon.setImageBitmap(bmp); icon.clearColorFilter(); icon.setPadding(0, 0, 0, 0) }
-            else if (symbol != 0) { icon.setImageResource(symbol); icon.setColorFilter(th.colors.textPrimary); icon.setPadding(dpi(6f), dpi(6f), dpi(6f), dpi(6f)) }
+            else if (bmp != null) { icon.setImageBitmap(bmp); if (tinted) icon.setColorFilter(th.colors.textPrimary) else icon.clearColorFilter(); icon.setPadding(0, 0, 0, 0) }
+            else if (symbol != 0) { icon.setImageBitmap(pictures.own(symbol, iconSize, this@DotPicker.place).bitmap); icon.setColorFilter(th.colors.textPrimary); icon.setPadding(0, 0, 0, 0) }
             else { icon.setImageDrawable(null) }
             name.text = label
             mark.visibility = if (isCurrent) View.VISIBLE else View.GONE

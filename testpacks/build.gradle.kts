@@ -111,6 +111,7 @@ android {
         create("adaptive") { dimension = "pack"; applicationId = "$testId.you"; resValue("string", "pack_label", "Test Adaptive Palette") }
         create("colors") { dimension = "pack"; applicationId = "$testId.colors"; resValue("string", "pack_label", "Test Many Colors") }
         create("big") { dimension = "pack"; applicationId = "$testId.big"; resValue("string", "pack_label", "Test Big Appfilter") }
+        create("sizes") { dimension = "pack"; applicationId = "$testId.sizes"; resValue("string", "pack_label", "Test Sizes") }
         create("huge") { dimension = "pack"; applicationId = "$testId.huge"; resValue("string", "pack_label", "Test Huge Catalog") }
     }
     // Task 013 C. Camera's drawable is in every pack that maps it except lightNew, the update that drops it. The shapes and

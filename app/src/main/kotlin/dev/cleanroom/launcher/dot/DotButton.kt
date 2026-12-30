@@ -32,8 +32,8 @@ import dev.cleanroom.launcher.ui.dp
 import dev.cleanroom.launcher.ui.dpi
 import kotlin.math.hypot
 
-/** What the button face shows: a bitmap, drawn in the button's icon color when [mono]. */
-class DotIcon(val bitmap: Bitmap, val mono: Boolean)
+/** What the button face shows: a picture [dp] wide with the drawn shape in its middle ([DotPictures]), drawn in the button's icon color when [mono]. */
+class DotIcon(val bitmap: Bitmap, val mono: Boolean, val dp: Float)
 
 /** The button's connections to Home. */
 interface DotHost {
@@ -162,6 +162,16 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
         recogShowingPreview = icon != null
         face.setIcon(icon ?: host.normalIcon(), true)
     }
+
+    /** Test aids (task 027 C), called by debug builds only: a preview that stays on the pressed button (null: the icon at rest), and no icon at all. */
+    fun hold(g: Gesture?): Boolean {
+        face.pressed(g != null)
+        val icon = if (g == null) host.normalIcon() else host.iconFor(g)
+        recogShowingPreview = g != null
+        if (icon != null) face.setIcon(icon, false)
+        return icon != null
+    }
+    fun blank() = face.setIcon(DotIcon(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), false, 1f), false)
 
     fun setLabel(text: String) { contentDescription = text }
 
@@ -303,6 +313,22 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
             invalidateOutline(); invalidate()
         }
 
+        private val clip = android.graphics.Path()
+        /** The button's outline in this theme. */
+        private fun edge(): android.graphics.Path = clip.apply {
+            rewind()
+            val r = width / 2f
+            when (val b = ThemeManager.current.look.materials?.button) {
+                is dev.cleanroom.launcher.theme.DiamondLook -> {
+                    val h = context.dp(b.sideDp) / 2f; val k = context.dp(b.pane.radiusDp)
+                    addRoundRect(r - h, r - h, r + h, r + h, k, k, android.graphics.Path.Direction.CW)
+                    transform(android.graphics.Matrix().apply { setRotate(45f, r, r) })
+                }
+                is dev.cleanroom.launcher.theme.HexagonLook -> addPath(dev.cleanroom.launcher.theme.PlatePainter.path(dev.cleanroom.launcher.theme.PlateShape.HEXAGON, r, r, context.dp(b.widthDp)))
+                else -> if (rounded) addRoundRect(0f, 0f, 2 * r, 2 * r, 2 * r * corner, 2 * r * corner, android.graphics.Path.Direction.CW) else addCircle(r, r, r, android.graphics.Path.Direction.CW) // theme-ok: radius from the theme's dot shape
+            }
+        }
+
         fun pressed(down: Boolean) { animate().scaleX(if (down) 0.94f else 1f).scaleY(if (down) 0.94f else 1f).setDuration(90).start() }
 
         fun setIcon(i: DotIcon, animate: Boolean) {
@@ -345,12 +371,14 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
         }
 
         private fun draw(c: Canvas, i: DotIcon, a: Float) {
-            val s = context.dp(if (i.mono) 28f else 36f)
+            val s = i.dp / DotPictures.BUTTON_DP * width.toFloat().let { if (kotlin.math.abs(it - context.dp(DotPictures.BUTTON_DP)) < 1f) context.dp(DotPictures.BUTTON_DP) else it } // at the normal size pixel for pixel
             val l = (width - s) / 2f
             rect.set(l, l, l + s, l + s)
             bmp.alpha = (255 * a).toInt()
             bmp.colorFilter = if (i.mono) tint else null
-            c.drawBitmap(i.bitmap, null, rect, bmp)
+            if (i.dp <= DotPictures.MIDDLE_DP + 1f) { c.drawBitmap(i.bitmap, null, rect, bmp); return }
+            // Something faint reaches further out than every button's inner square: it ends at the button's edge (027 A2).
+            c.save(); c.clipPath(edge()); c.drawBitmap(i.bitmap, null, rect, bmp); c.restore()
         }
     }
 

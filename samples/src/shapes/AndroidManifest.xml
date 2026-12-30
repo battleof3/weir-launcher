@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Task 027: one app with an icon of each shape that the dot button has to measure. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <application android:label="@string/app_label" android:icon="@drawable/shape_disc" android:hasCode="false" tools:replace="android:icon">
+        <activity android:name="android.app.Activity" android:exported="true" tools:node="replace" />
+        <activity-alias android:name=".Margins" android:targetActivity="android.app.Activity" android:label="Marlow" android:icon="@drawable/shape_margins" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Disc" android:targetActivity="android.app.Activity" android:label="Tidebox" android:icon="@drawable/shape_disc" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+        <activity-alias android:name=".Square" android:targetActivity="android.app.Activity" android:label="Quillon" android:icon="@drawable/shape_square" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Mid" android:targetActivity="android.app.Activity" android:label="Fernwick" android:icon="@drawable/shape_mid" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Two" android:targetActivity="android.app.Activity" android:label="Oakrow" android:icon="@drawable/shape_two" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Part" android:targetActivity="android.app.Activity" android:label="Saltby" android:icon="@drawable/shape_part" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Stray" android:targetActivity="android.app.Activity" android:label="Pennant" android:icon="@drawable/shape_stray" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Shadow" android:targetActivity="android.app.Activity" android:label="Harrow" android:icon="@drawable/shape_shadow" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Halo" android:targetActivity="android.app.Activity" android:label="Lumen" android:icon="@drawable/shape_halo" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Line" android:targetActivity="android.app.Activity" android:label="Inkwell" android:icon="@drawable/shape_line" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Ring" android:targetActivity="android.app.Activity" android:label="Orbit" android:icon="@drawable/shape_ring" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Bar" android:targetActivity="android.app.Activity" android:label="Causeway" android:icon="@drawable/shape_bar" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Tall" android:targetActivity="android.app.Activity" android:label="Minaret" android:icon="@drawable/shape_tall" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Open" android:targetActivity="android.app.Activity" android:label="Trellis" android:icon="@drawable/shape_open" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Star" android:targetActivity="android.app.Activity" android:label="Compass Rose" android:icon="@drawable/shape_star" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Empty" android:targetActivity="android.app.Activity" android:label="Vellum" android:icon="@drawable/shape_empty" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Layered" android:targetActivity="android.app.Activity" android:label="Foldout" android:icon="@drawable/shape_layered" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Hollowed" android:targetActivity="android.app.Activity" android:label="Hollow Hill" android:icon="@drawable/shape_hollowed" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+    </application>
+</manifest>

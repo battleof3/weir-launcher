@@ -638,6 +638,21 @@ class AppRepository(
         return shown
     }
 
+    /** Task 027: the app's own icon without the work badge, as sharp as the app has it; of a paused profile the one remembered. Off the main thread. */
+    fun plainIcon(e: AppEntry, sizePx: Int): Bitmap? {
+        val kept = if (e.isWork) java.io.File(java.io.File(cacheDir, "work-icons"), e.key.id.replace('/', '_') + "~plain.png") else null
+        val d = infoOf(e.key)?.getIcon(android.util.DisplayMetrics.DENSITY_XXXHIGH)
+        if (d == null) return kept?.takeIf { it.exists() }?.let { IconFiles.read(it) }
+        if (kept != null && !kept.exists()) loadIcon(e, sizePx, styled = false) // keeps it for when the profile is paused
+        val b = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        d.setBounds(0, 0, sizePx, sizePx); d.draw(Canvas(b))
+        return b
+    }
+    /** The platform's record of an app, asked for if the list hasn't been read. */
+    fun infoOf(key: EntryKey): LauncherActivityInfo? = infos[key] ?: if (_entries.value == null) askInfo(key) else null
+    /** What an icon of [key] depends on besides its style: it changes with the app's resources. Null: not known now. */
+    fun stampOf(key: EntryKey): String? = stampByKey[key]
+
     /** The platform's record of one activity while the list has not been read (a start with the favorites of the last run, but not all their icons). */
     private fun askInfo(key: EntryKey): LauncherActivityInfo? = try {
         val cn = ComponentName.unflattenFromString(key.component); val user = userFor(key.serial)

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original artwork, task 027: a plain ring. The shape is magenta; what doesn't count is cyan. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="96dp" android:height="96dp" android:viewportWidth="240" android:viewportHeight="240">
+    <path android:pathData="M30,120a90,90 0 1,0 180,0a90,90 0 1,0 -180,0z" android:strokeColor="#FFE6007E" android:strokeWidth="20" />
+</vector>

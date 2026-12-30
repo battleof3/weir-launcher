@@ -102,15 +102,19 @@ The same goes for the samples, the notifier and the test packs.
 ## Test helpers
 
 The launcher's debug commands (`DEBUG_WEATHER`, `DEBUG_ICONS`, `DEBUG_STRIP`, `DEBUG_TOUCH`, `DEBUG_LOOK`,
-`DEBUG_PARALLAX`, `DEBUG_COMPANION`) exist in debug builds only; their code is in `app/src/debug`, and release builds have the
+`DEBUG_PARALLAX`, `DEBUG_COMPANION`, `DEBUG_DOT`) exist in debug builds only; their code is in `app/src/debug`, and release builds have the
 empty counterparts of `app/src/release`. They are accepted from the shell only (the sender must hold
 `android.permission.DUMP`, which `adb shell` and the system have and apps don't), so `adb shell am broadcast` works as before.
 
 * `:samples` builds tiny labeled apps (`gradle :samples:assembleDebug`) so the app list and strip look realistic.
   The flavors `multi`, `multiWithoutOne` and `multiOnlyThree` are one app with three entries, without the first, and with the third only
   (`gradle :samples:assembleMultiDebug :samples:assembleMultiWithoutOneDebug :samples:assembleMultiOnlyThreeDebug`); `tools/entries_test.py` uses them.
+  The flavor `shapes` (`gradle :samples:assembleShapesDebug`) is one app with 18 entries whose icons try the dot button's sizes (margins, stray
+  pixels, shadows, a ring, a bar, an empty picture and so on). `python3 tools/dot_icons.py SERIAL [--kinds]` sets them on the button with `DEBUG_DOT`
+  (its commands are in `DotDebugReceiver.kt`), holds each preview and measures what is drawn.
 * `:notifier` is the debug test helper (notification scenarios, test widgets and, since task 005, a local test calendar;
   see its `CmdReceiver.kt` for the commands).
+* `:testpacks` has the flavor `sizes` for the same task: its icons give the samples of `shapes` other shapes, and Disc an empty one.
 * `:calendars` holds small calendar apps for task 030, one flavor for each way an app can declare its screens (`apart`, `forward`, `once`,
   `ontop`, `ontopone`, `nostart`, `refuses`; package `dev.cleanroom.daybook.<flavor>`). Each screen says in the log (tag Daybook) when it is made
   and shown. `adb shell setprop debug.daybook.late 800` lets the start screen of `forward` appear that many ms late. Install one at a time: with two,

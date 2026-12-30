@@ -199,23 +199,28 @@ class PackIconSource(private val context: Context, private val components: () ->
     }
 
     /** A drawn icon and the key of the style it was drawn in (the style may change while it is being drawn); null: not to be saved. */
-    class Styled(val bitmap: Bitmap, val key: String?)
+    class Styled(val bitmap: Bitmap, val key: String?,
+                 /** Task 027: which source it came from ([CHOSEN], [PACK] or [TREATED]), and whether the launcher gave it its color. */
+                 val from: Int = 0, val colored: Boolean = false)
+    /** Task 027: what [compose] and its like did to the icon being drawn on this thread. */
+    private val colored = ThreadLocal<Boolean>()
 
     /**
      * The styled icon of [e], badged for the work profile (not for a note: the badge is drawn upright on top of it), or null when
      * the system's own icon is to be used (System icons chosen, or an uncovered app with B3 value 1, or value 2 without a
      * monochrome layer). [info] is null while a paused profile does not answer: a pack icon can still be drawn then. [bare]: for
-     * the dot button (015 A2).
+     * the dot button (015 A2). [skip]: sources whose picture turned out to be empty; the next one is asked (027 A2).
      */
-    fun render(e: AppEntry, info: LauncherActivityInfo?, user: UserHandle?, size: Int, bare: Boolean = false, given: IconStyle? = null): Styled? {
+    fun render(e: AppEntry, info: LauncherActivityInfo?, user: UserHandle?, size: Int, bare: Boolean = false, given: IconStyle? = null, skip: Int = 0): Styled? {
+        colored.set(false)
         var st = given ?: style
         fun of(x: IconStyle) = if (bare) x.bare else x
         var s = of(st)
         fun done(b: Bitmap) = if (e.isWork && user != null && s.plate.kind != PlateKind.NOTE) badge(b, user, size) else b
-        s.pickFor(e.key)?.let { p ->
+        if (skip and CHOSEN == 0) s.pickFor(e.key)?.let { p ->
             val src = s.picked.sources[p.pkg] ?: return null // the app's own icon
             // A drawable that is gone (a pack update) is drawn below as if nothing had been chosen; the choice stays.
-            drawPick(src, p, s.forCategory(e.category), size)?.let { return Styled(done(it), entryKey(e.key, s)) }
+            drawPick(src, p, s.forCategory(e.category), size)?.let { return Styled(done(it), entryKey(e.key, s), CHOSEN, colored.get() == true) }
         }
         var rows = if (s.pack == null) null else rowsFor(s, e.key.component)
         while (given == null && rows == null && st !== style) { st = style; s = of(st); rows = if (s.pack == null) null else rowsFor(s, e.key.component) } // changed meanwhile
@@ -224,14 +229,16 @@ class PackIconSource(private val context: Context, private val components: () ->
         val r = rows ?: emptyList()
         // C5: an icon that fails to load is treated as not covered.
         val src = s.source ?: PickSource(pkg, s.version, s.profile?.singleColor == true, s.profile?.tone ?: Tone.MULTI)
-        var bmp = if (r.isEmpty()) null else drawFrom(src, r, s.forCategory(e.category), size)
-        if (bmp == null) bmp = when (s.uncovered) {
+        var from = PACK
+        var bmp = if (r.isEmpty() || skip and PACK != 0) null else drawFrom(src, r, s.forCategory(e.category), size)
+        if (bmp == null) { from = TREATED; colored.set(false) }
+        if (bmp == null) bmp = if (skip and TREATED != 0) null else when (s.uncovered) {
             Uncovered.OWN -> null
             Uncovered.MONO -> info?.let { mono(it, s.forCategory(e.category), size) }
             Uncovered.GRAY -> info?.let { gray(it, s, size) }
             Uncovered.CATEGORY -> category(e, info, s.forCategory(e.category), size)
         }
-        return Styled(done(bmp ?: return null), if (known) entryKey(e.key, s) else null)
+        return Styled(done(bmp ?: return null), if (known) entryKey(e.key, s) else null, from, colored.get() == true)
     }
 
     private fun newBitmap(size: Int) = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -345,6 +352,7 @@ class PackIconSource(private val context: Context, private val components: () ->
     private fun compose(art: Bitmap, color: Int?, s: IconStyle, size: Int): Bitmap {
         val k = s.plate.kind
         // Without a filled plate the lines may lie over the wallpaper: tinted ones keep the theme's shadow (11 §B7).
+        if (color != null) colored.set(true)
         val lines = if (color == null) art else tinted(art, color, if (k == PlateKind.NONE || k == PlateKind.OUTLINE) s.shadow else 0, size)
         if (k == PlateKind.NONE || k == PlateKind.NOTE) return lines
         // 016 C1: fringes and shadows reach beyond the plate's square: such a bitmap is wider by [pad] on every side, and one row
@@ -377,6 +385,7 @@ class PackIconSource(private val context: Context, private val components: () ->
         val layer = layer(d, size, 2f / 3f)
         val out = newBitmap(size)
         val c = Canvas(out)
+        colored.set(true)
         shape(c, AdaptiveIconDrawable(null, null).iconMask, s, size)
         c.drawBitmap(layer, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = PorterDuffColorFilter(s.plate.line, PorterDuff.Mode.SRC_IN) })
         layer.recycle()
@@ -423,6 +432,7 @@ class PackIconSource(private val context: Context, private val components: () ->
         if (s.plate.kind != PlateKind.NONE) return compose(layer, s.plate.line, s, size)
         val out = newBitmap(size)
         val c = Canvas(out)
+        colored.set(true)
         if (s.profile?.adaptive == true) shape(c, icon.iconMask, s, size)
         c.drawBitmap(layer, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = PorterDuffColorFilter(s.plate.line, PorterDuff.Mode.SRC_IN) })
         layer.recycle()
@@ -450,5 +460,10 @@ class PackIconSource(private val context: Context, private val components: () ->
         return out
     }
 
-    private companion object { const val KEEP_MS = 4000L }
+    companion object {
+        private const val KEEP_MS = 4000L
+        const val CHOSEN = 1
+        const val PACK = 2
+        const val TREATED = 4
+    }
 }

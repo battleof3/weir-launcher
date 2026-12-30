@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original artwork, task 027: a block with a faint shadow. The shape is magenta; what doesn't count is cyan. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="96dp" android:height="96dp" android:viewportWidth="240" android:viewportHeight="240">
+    <path android:pathData="M66,72h120v90h-120z" android:fillColor="#FF00B8D4" android:fillAlpha="0.25" />
+    <path android:pathData="M60,60h120v90h-120z" android:fillColor="#FFE6007E" />
+</vector>

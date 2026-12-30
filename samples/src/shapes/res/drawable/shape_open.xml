@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original artwork, task 027: an open cross. The shape is magenta; what doesn't count is cyan. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="96dp" android:height="96dp" android:viewportWidth="240" android:viewportHeight="240">
+    <path android:pathData="M30,30L210,210M210,30L30,210" android:strokeColor="#FFE6007E" android:strokeWidth="24" />
+</vector>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original artwork, task 027: a star. The shape is magenta; what doesn't count is cyan. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="96dp" android:height="96dp" android:viewportWidth="240" android:viewportHeight="240">
+    <path android:pathData="M120,20L146,90L220,94L162,140L182,212L120,170L58,212L78,140L20,94L94,90z" android:fillColor="#FFE6007E" />
+</vector>

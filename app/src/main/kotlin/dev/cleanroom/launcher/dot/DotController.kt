@@ -3,8 +3,6 @@ package dev.cleanroom.launcher.dot
 import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
@@ -73,24 +71,18 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
     private var shown = false
     /** The chosen button symbol id, or null to follow the tap action (003 A05.4). */
     private var iconChoice: String? = null
-    private val symbolIcons = HashMap<String, DotIcon>()
 
     val effects = DotEffectsView(ctx)
     val button = DotButton(ctx, this)
     val menu = DotMenuPanel(ctx) { a, cb -> app.dotResolver.load(a, entryMap(), cb) }
     val picker = DotPicker(ctx, app, app.dotShortcuts)
-    val chooser = DotIconChooser(ctx)
+    val chooser = DotIconChooser(ctx, app.dotResolver.pictures)
     val snack = DotSnack(ctx)
     val torch = DotTorch(ctx)
 
     private var pickerFromMenu = false
     private var pickerOpenedAt = 0L
-    private val unsetIcon: DotIcon by lazy {
-        val px = ctx.dpi(48f)
-        val b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
-        ctx.getDrawable(R.drawable.ic_dot_unset)!!.also { it.setBounds(0, 0, px, px); it.draw(Canvas(b)) }
-        DotIcon(b, true)
-    }
+    private val unsetIcon: DotIcon get() = app.dotResolver.pictures.ownForButton(R.drawable.ic_dot_unset)
     private var returnToMenu: Runnable? = null
     /** The view (Home or app list) the menu was opened in; the return after the picker or chooser goes back there (A05.3). */
     private var origin = DotView.HOME
@@ -151,9 +143,14 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
     /** Density, font scale or screen layout changed: re-size the button and re-apply the margins. */
     private var lastLocales = ctx.resources.configuration.locales.toLanguageTags()
 
+    private var lastDpi = ctx.resources.configuration.densityDpi
+
     fun onConfigurationChanged() {
         val loc = ctx.resources.configuration.locales.toLanguageTags()
         if (loc != lastLocales) { lastLocales = loc; app.dotResolver.localeChanged(); ensureResolved(); refreshButton(animate = false) }
+        // The icons keep their size in dp and are drawn again, sharp, for the new density.
+        val dpi = ctx.resources.configuration.densityDpi
+        if (dpi != lastDpi) { lastDpi = dpi; app.dotResolver.invalidate("*"); ensureResolved(); refreshButton(animate = false) }
         button.onDensityChanged()
         val lp = button.layoutParams as FrameLayout.LayoutParams
         lp.width = button.touchSize; lp.height = button.touchSize
@@ -244,14 +241,17 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
 
     private fun ensureResolved() {
         val em by lazy { entryMap() }
-        for (a in assignments.values) {
-            val act = a.action
-            app.dotResolver.load(act, em) { attempted.add(act.id); refreshButton(animate = true); if (wantShown) setShown(true) }
-        }
+        fun look(act: DotAction, then: () -> Unit = {}) = app.dotResolver.load(act, em) { attempted.add(act.id); refreshButton(animate = true); if (wantShown) setShown(true); then() }
+        // The icon at rest first: with none saved yet the button waits for it, the previews' icons can follow (027 B).
+        val rest = assignments[Gesture.TAP]?.action
+        val others = assignments.filterKeys { it != Gesture.TAP }.values.map { it.action }
+        if (rest == null) others.forEach { look(it) }
+        else if (iconChoice == null && !tapFaceReady()) look(rest) { others.forEach { look(it) } }
+        else { look(rest); others.forEach { look(it) } }
     }
 
     private fun refreshButton(animate: Boolean) {
-        button.refreshNormal(animate)
+        button.refreshNormal(animate && shown) // before it shows there is nothing to fade from
         val tap = assignments[Gesture.TAP]?.action
         val r = tap?.let { app.dotResolver.cached(it) }
         button.setLabel(r?.spoken ?: ctx.getString(R.string.dot_label_unset))
@@ -263,12 +263,7 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
     override fun normalIcon(): DotIcon = iconChoice?.let { symbolIcon(it) }
         ?: assignments[Gesture.TAP]?.action?.let { app.dotResolver.cached(it)?.normalIcon } ?: unsetIcon
 
-    private fun symbolIcon(id: String): DotIcon? = symbolIcons[id] ?: DotSymbols.find(id)?.let { sym ->
-        val px = ctx.dpi(48f)
-        val b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
-        ctx.getDrawable(sym.drawable)!!.also { it.setBounds(0, 0, px, px); it.draw(Canvas(b)) }
-        DotIcon(b, true).also { symbolIcons[id] = it }
-    }
+    private fun symbolIcon(id: String): DotIcon? = DotSymbols.find(id)?.let { app.dotResolver.pictures.ownForButton(it.drawable) }
     override fun spokenName(g: Gesture): String? = assignments[g]?.action?.let { app.dotResolver.cached(it)?.spoken }
 
     override fun halo(button: DotButton, strength: HaloStrength) {

@@ -189,8 +189,8 @@ class DotMenuPanel(
             val d = resolve(action) { r ->
                 value.textDirection = dev.cleanroom.launcher.text.LabelDirection.textDirection(layoutDirection == View.LAYOUT_DIRECTION_RTL)
                 value.text = r.name
-                icon.setImageBitmap(r.list); icon.visibility = View.VISIBLE
-                if (r.listMono) icon.setColorFilter(th.colors.textPrimary) else icon.clearColorFilter()
+                icon.setImageBitmap(r.menu.bitmap); icon.visibility = View.VISIBLE
+                if (r.menu.mono) icon.setColorFilter(th.colors.textPrimary) else icon.clearColorFilter()
                 row.contentDescription = rowDescription(name, r.spoken, notSet)
             }
             d

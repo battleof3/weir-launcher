@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original artwork, task 027: a disc on a large faint one. The shape is magenta; what doesn't count is cyan. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="96dp" android:height="96dp" android:viewportWidth="240" android:viewportHeight="240">
+    <path android:pathData="M2,120a118,118 0 1,0 236,0a118,118 0 1,0 -236,0z" android:fillColor="#FF00B8D4" android:fillAlpha="0.2" />
+    <path android:pathData="M80,120a40,40 0 1,0 80,0a40,40 0 1,0 -80,0z" android:fillColor="#FFE6007E" />
+</vector>

@@ -5,13 +5,8 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.drawable.AdaptiveIconDrawable
-import android.graphics.drawable.Drawable
 import android.net.Uri
-import android.os.Build
 import android.provider.MediaStore
-import androidx.annotation.DrawableRes
 import dev.cleanroom.launcher.LauncherApp
 import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.model.AppEntry
@@ -22,26 +17,23 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * How an action looks: [name] for the menu and picker, [spoken] for the screen reader, [button] for the button face
- * (a white-on-transparent symbol when [mono], drawn in the button's own icon color) and [list] for rows.
+ * How an action looks: [name] for the menu and picker, [spoken] for the screen reader, [buttonIcon] for the button's gesture previews and
+ * [menu] for the options menu. [styled] (task 010 C1): the app's icon in the chosen pack's style, for the button's normal face.
  */
-class DotResolved(val name: String, val spoken: String, val button: Bitmap, val mono: Boolean, val list: Bitmap, val listMono: Boolean,
-                  /** Task 010 C1: the app's icon in the chosen pack's style, for the button's normal face (previews keep [button]). */
-                  val styled: Bitmap? = null) {
-    val buttonIcon: DotIcon by lazy { DotIcon(button, mono) }
-    val normalIcon: DotIcon by lazy { styled?.let { DotIcon(it, false) } ?: buttonIcon }
+class DotResolved(val name: String, val spoken: String, val buttonIcon: DotIcon, val menu: DotIcon, val styled: DotIcon? = null) {
+    val normalIcon: DotIcon get() = styled ?: buttonIcon
 }
 
 /** Resolves actions to names and icons off the main thread (spec 05 §8: monochrome layer, else role symbol, else color icon). */
 class DotResolver(private val context: Context, private val app: LauncherApp, private val shortcuts: DotShortcuts) {
     private val cache = ConcurrentHashMap<String, DotResolved>()
-    private val density = context.resources.displayMetrics.density
-    /** Edge of the bitmaps in pixels (large enough for the 36 dp button icon and the 44 dp menu icon). */
-    private val size = (density * 48).toInt()
+    val pictures = DotPictures(context, app, shortcuts)
 
     /** Ids resolved in this process; a face read from disk is used at once but re-resolved once (the app may have changed). */
     private val fresh = ConcurrentHashMap.newKeySet<String>()
-    private val faceDir = java.io.File(context.cacheDir, "dot-faces")
+    private val faceDir = java.io.File(context.cacheDir, "dot-pictures") // "dot-faces" until 0.9: whole boxes, not to be shown any more (027 B)
+
+    private val oldFaces = java.io.File(context.cacheDir, "dot-faces")
 
     /** The resolved look: from memory or, right after a process start, from the copy saved on disk (no waiting for app lists). */
     fun cached(a: DotAction): DotResolved? = cache[a.id] ?: readFace(a.id)?.also { cache.putIfAbsent(a.id, it) }
@@ -57,34 +49,36 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
 
     // Task 010 E3: the saved face belongs to one icon style too (the pack's look of the tap app).
     private fun faceFile(id: String) = java.io.File(faceDir, java.security.MessageDigest.getInstance("SHA-1")
-        .digest((id + "|" + context.resources.configuration.locales.toLanguageTags() + (app.icons.styleKey ?: app.icons.persistedKey ?: "")).toByteArray()).joinToString("") { "%02x".format(it) })
+        .digest((id + "|" + context.resources.configuration.locales.toLanguageTags() + "|" + context.resources.displayMetrics.densityDpi + "|" + (app.icons.styleKey ?: app.icons.persistedKey ?: "")).toByteArray()).joinToString("") { "%02x".format(it) })
 
     private fun png(b: Bitmap): ByteArray = java.io.ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+
+    private fun write(o: java.io.DataOutputStream, i: DotIcon) { o.writeBoolean(i.mono); o.writeFloat(i.dp); val b = png(i.bitmap); o.writeInt(b.size); o.write(b) }
 
     private fun writeFace(id: String, r: DotResolved) {
         try {
             faceDir.mkdirs()
-            java.io.DataOutputStream(faceFile(id).outputStream().buffered()).use { o ->
-                o.writeUTF(r.name); o.writeUTF(r.spoken); o.writeBoolean(r.mono); o.writeBoolean(r.listMono)
-                val b = png(r.button); o.writeInt(b.size); o.write(b)
-                val l = if (r.list === r.button) ByteArray(0) else png(r.list); o.writeInt(l.size); o.write(l)
-                val st = r.styled?.let { if (it === r.list) ByteArray(0) else png(it) }
-                o.writeInt(if (st == null) -1 else st.size); if (st != null) o.write(st)
+            val f = faceFile(id); val tmp = java.io.File(f.path + ".new")
+            java.io.DataOutputStream(tmp.outputStream().buffered()).use { o ->
+                o.writeUTF(r.name); o.writeUTF(r.spoken)
+                write(o, r.buttonIcon); write(o, r.menu)
+                o.writeBoolean(r.styled != null); r.styled?.let { write(o, it) }
             }
+            tmp.renameTo(f)
         } catch (e: Exception) { /* best effort */ }
     }
 
     private fun readFace(id: String): DotResolved? = try {
         val f = faceFile(id)
         if (!f.exists()) null else java.io.DataInputStream(f.inputStream().buffered()).use { i ->
-            val name = i.readUTF(); val spoken = i.readUTF(); val mono = i.readBoolean(); val listMono = i.readBoolean()
-            fun bytes(n: Int): Bitmap? { val d = FaceBytes.read(i, n, f.length()); return android.graphics.BitmapFactory.decodeByteArray(d, 0, n) }
-            fun bmp(): Bitmap? { val n = i.readInt(); return if (n == 0) null else bytes(n) }
-            val b = bmp()
-            val l = bmp()
-            val sn = i.readInt() // a face saved before task 010 ends here: read fails, the face is resolved again
-            val st = if (sn < 0) null else if (sn == 0) (l ?: b) else bytes(sn)
-            if (b == null) null else DotResolved(name, spoken, b, mono, l ?: b, listMono, st)
+            val name = i.readUTF(); val spoken = i.readUTF()
+            fun icon(): DotIcon {
+                val mono = i.readBoolean(); val dp = i.readFloat(); val n = i.readInt()
+                val b = android.graphics.BitmapFactory.decodeByteArray(FaceBytes.read(i, n, f.length()), 0, n)
+                if (!(dp > 0f && dp <= DotPictures.BUTTON_DP)) throw java.io.IOException("damaged face")
+                return DotIcon(b!!, mono, dp)
+            }
+            DotResolved(name, spoken, icon(), icon(), if (i.readBoolean()) icon() else null)
         }
     } catch (e: Exception) { null }
 
@@ -94,21 +88,17 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
         app.scope.launch {
             val real = withContext(Dispatchers.IO) { try { resolve(a, entries) } catch (e: Exception) { null } }
             // A placeholder is shown but not cached, so the next refresh (entries loaded after a cold start) tries again.
-            if (real != null) { cache[a.id] = real; fresh.add(a.id); withContext(Dispatchers.IO) { writeFace(a.id, real) } }
+            if (real != null) { cache[a.id] = real; fresh.add(a.id); withContext(Dispatchers.IO) { writeFace(a.id, real); pictures.save(); if (oldFaces.exists()) oldFaces.deleteRecursively() } }
             done(real ?: cache[a.id] ?: fallback(a))
         }
     }
 
-    private fun vector(@DrawableRes res: Int, px: Int = size): Bitmap {
-        val d = context.getDrawable(res)!!.mutate()
-        val b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
-        d.setBounds(0, 0, px, px); d.draw(Canvas(b))
-        return b
-    }
+    private fun symbol(res: Int, name: String, spoken: String = name): DotResolved = look(name, spoken, pictures.symbol(res))
 
-    private fun symbol(res: Int, name: String, spoken: String = name): DotResolved {
-        val b = vector(res)
-        return DotResolved(name, spoken, b, true, b, true)
+    /** [rows]: for the menu; [styled]: for the button at rest. */
+    private fun look(name: String, spoken: String, button: DotPictures.Found, rows: DotPictures.Found = button, styled: DotPictures.Found? = null): DotResolved {
+        val none by lazy { pictures.neutral() }
+        return DotResolved(name, spoken, pictures.forButton(button) ?: pictures.forButton(none)!!, pictures.forMenu(rows) ?: pictures.forMenu(none)!!, styled?.let { pictures.forButton(it) })
     }
 
     private fun fallback(a: DotAction): DotResolved = when (a) {
@@ -143,13 +133,13 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
             val name = si?.shortLabel?.let { dev.cleanroom.launcher.text.Clip.of(it, dev.cleanroom.launcher.text.Clip.LABEL) } ?: a.shortcutId
             val host = entries.values.firstOrNull { it.packageName == a.packageName && it.key.serial == a.serial }
                 ?: app.repo.resolveHostDirect(a.packageName, a.serial)
-            val own = si?.let { shortcuts.icon(it) }?.let { toBitmap(it, size) }
-            val hostRes = host?.let { forEntry(it, name, name) }
+            val own = si?.let { pictures.shortcut(it) }
+            val hostLook = host?.let { looks(it) }
             val spoken = if (host != null) workLabel(name, host.isWork) else name
             when {
-                hostRes != null && hostRes.mono -> DotResolved(name, spoken, hostRes.button, true, own ?: hostRes.list, false)
-                own != null -> DotResolved(name, spoken, own, false, own, false)
-                hostRes != null -> DotResolved(name, spoken, hostRes.button, hostRes.mono, hostRes.list, hostRes.listMono)
+                hostLook != null && hostLook.preview.mono -> look(name, spoken, hostLook.preview, own ?: hostLook.rows)
+                own != null -> look(name, spoken, own)
+                hostLook != null -> look(name, spoken, hostLook.preview, hostLook.rows)
                 else -> null
             }
         }
@@ -157,44 +147,17 @@ class DotResolver(private val context: Context, private val app: LauncherApp, pr
 
     private fun workLabel(label: String, isWork: Boolean) = workLabel(context, label, isWork)
 
-    private fun forEntry(e: AppEntry, name: String, spoken: String): DotResolved {
+    private class Looks(val preview: DotPictures.Found, val rows: DotPictures.Found, val styled: DotPictures.Found?)
+
+    private fun forEntry(e: AppEntry, name: String, spoken: String): DotResolved = looks(e).let { look(name, spoken, it.preview, it.rows, it.styled) }
+
+    private fun looks(e: AppEntry): Looks {
         // Task 010 C1: rows and the button's normal face use the pack's style; the gesture previews keep 05 §8's rule with the
-        // app's own icon (C1: previews are not replaced).
-        val styledPack = app.iconPacks.activePack != null
-        val list = app.repo.loadIcon(e, size, bare = true) // task 015 A2: the button is a surface of its own, without a plate
-        val color = (if (styledPack) app.repo.loadIcon(e, size, styled = false) else list) ?: vector(R.drawable.ic_dot_unset)
-        val styled = if (styledPack && list != null && !list.sameAs(color)) list else null
-        val info = app.repo.infoFor(e.key)
-        var mono: Bitmap? = null
-        if (Build.VERSION.SDK_INT >= 33 && info != null) {
-            val d = info.getIcon(0)
-            if (d is AdaptiveIconDrawable) d.monochrome?.let { m -> mono = monoBitmap(m) }
-        }
-        if (mono == null) role(e.packageName)?.let { mono = vector(it) }
-        val m = mono
-        val rows = styled ?: color
-        return if (m != null) DotResolved(name, spoken, m, true, rows, false, styled) else DotResolved(name, spoken, color, false, rows, false, styled)
-    }
-
-    /** The adaptive icon's visible window is the middle 72/108 of the layer: draw the layer 1.5 times the box, centered. */
-    private fun monoBitmap(m: Drawable): Bitmap {
-        val d = m.constantState?.newDrawable()?.mutate() ?: m.mutate()
-        val b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val big = (size * 1.5f).toInt()
-        val off = (size - big) / 2
-        d.setBounds(off, off, off + big, off + big)
-        d.draw(Canvas(b))
-        // Keep only the alpha so that the button can tint it with its own icon color.
-        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val p = android.graphics.Paint().apply { colorFilter = android.graphics.PorterDuffColorFilter(0xFFFFFFFF.toInt(), android.graphics.PorterDuff.Mode.SRC_IN) } // theme-ok: alpha mask only, the button tints it with the theme symbol color
-        Canvas(out).drawBitmap(b, 0f, 0f, p)
-        return out
-    }
-
-    private fun toBitmap(d: Drawable, px: Int): Bitmap {
-        val b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
-        d.setBounds(0, 0, px, px); d.draw(Canvas(b))
-        return b
+        // app's own icon (C1: previews are not replaced). A picture that is empty gives way to the next one (027 A2).
+        val styled = pictures.styled(e) // task 015 A2: the button is a surface of its own, without a plate
+        val color = (if (app.iconPacks.activePack != null) null else styled) ?: pictures.plain(e) ?: pictures.neutral()
+        val mono = pictures.layer(e) ?: role(e.packageName)?.let { pictures.symbol(it) }
+        return Looks(mono ?: color, styled ?: color, if (app.iconPacks.activePack != null) styled else null)
     }
 
     /** A generic symbol for the app's role, from the standard intents it handles and its category (spec 05 §8). */

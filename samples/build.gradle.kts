@@ -65,6 +65,10 @@ android {
     productFlavors {
         for (n in listOf("multi", "multiWithoutOne", "multiOnlyThree")) create(n) { dimension = "app"; applicationIdSuffix = ".multi"; resValue("string", "app_label", "Multi"); resValue("color", "icon_bg", "#8D6E63") }
     }
+    // Task 027: "Shapes", one app with an entry and an icon for each shape the dot button measures (src/shapes).
+    productFlavors {
+        create("shapes") { dimension = "app"; applicationIdSuffix = ".shapes"; resValue("string", "app_label", "Shapes"); resValue("color", "icon_bg", "#5E35B1") }
+    }
     // Task 013 C: declared categories (android:appCategory), for the generic icon by category. The test packs leave these
     // apps out (Contacts, Radio, Video, Sudoku, Notes Plus, Maps Lite, Photos, Translate, News); the other samples declare none.
     sourceSets {

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Task 027: an adaptive icon with a single-color layer. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/icon_bg" />
+    <foreground android:drawable="@drawable/shape_glyph" />
+    <monochrome android:drawable="@drawable/shape_glyph" />
+</adaptive-icon>

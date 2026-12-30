@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original artwork, task 027: a block with a stray spot in the corner. The shape is magenta; what doesn't count is cyan. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="96dp" android:height="96dp" android:viewportWidth="240" android:viewportHeight="240">
+    <path android:pathData="M70,80h100v80h-100z" android:fillColor="#FFE6007E" />
+    <path android:pathData="M4,4h2v2h-2z" android:fillColor="#FF00B8D4" />
+</vector>
