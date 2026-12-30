@@ -238,7 +238,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
      * only drawn above the first row's top edge, so the clock or widget never overlaps a row (answer 007 U6). [on] false lifts the clip.
      */
     private fun clipTopAboveRows(on: Boolean = true) {
-        val limit = favs.top + favs.translationY + (favs.getChildAt(0)?.top ?: favs.paddingTop)
+        val limit = favs.top + favs.translationY + max(favs.getChildAt(0)?.top ?: 0, favs.paddingTop)
         for (v in listOfNotNull(topArea, ghostView)) {
             v.clipBounds = if (on) (limit - (v.top + v.translationY)).toInt().coerceAtLeast(0).let { Rect(-v.left, -v.top, 2 * v.width, it) } else null
         }
@@ -691,7 +691,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             layoutManager = LinearLayoutManager(context)
             adapter = favAdapter
             // rows stay clear of the status bar and the navigation area (vertical clip only, see RowRecyclerView)
-            softEnds = true
+            cutTouches = true
             itemAnimator = PreviewItemAnimator(slide = true)
             favItemAnimator = itemAnimator
             itemAnimator = null // the first fill must not fade its rows in a second time; restored once Home is revealed
@@ -1577,10 +1577,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // Task 006 B2: the media element, while shown, counts as content above the favorites (their upper limit moves down by it).
         mediaUpper = max(upper + belowClock, cardBottom)
         val padTarget = mediaUpper + (if (mediaReserve > 0) mediaReserve + mediaGap else 0)
-        val bottomLine = if (low || block) lowest(padTarget) else usableBottom
-        // QA r18: with the media card shown and a set height, the last row's scroll end also stays above the dot button's band.
-        val mediaBand = if (!low && !block && mediaReserve > 0 && settings.dotShown) (dot.bandReserve).coerceAtMost((usableBottom - padTarget - rowH).coerceAtLeast(0)) else 0
-        val padBottomTarget = if (low || block) h - bottomLine else bars.bottom + mediaBand
+        val bottomLine = lowest(padTarget) // 026 B: the same lower edge in every placement
+        val padBottomTarget = h - bottomLine
         lowMode = low
         val favTopTarget = if (low) dev.cleanroom.launcher.ui.LowPlacement.firstRowTop(padTarget, bottomLine, favContentHeight()) else padTarget // where the first row is expected to start
         val hintDown = if (block) 0 else dpi(16f)

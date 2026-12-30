@@ -33,8 +33,9 @@ class FavoritesBoard(private val look: LeatherLook, private val density: Float, 
     val panel = RectF()
     var scrolling = false
         private set
-    /** [BoardLimits.clear] as of the last [measure]. */
-    val clear get() = room.clear
+    /** The stitch lines, where the rows are cut while they scroll. */
+    val cutTop get() = panel.top + WarmPainters.Stitch.INSET * density
+    val cutBottom get() = panel.bottom - WarmPainters.Stitch.INSET * density
     private var seen = 0L
     private val pad = look.paddingDp * density
 
@@ -87,8 +88,8 @@ class FavoritesBoard(private val look: LeatherLook, private val density: Float, 
         return max(b, rows + MIN_PAD * density)
     }
 
-    /** The panel and the grooves, under the rows of [list]. */
-    fun draw(c: Canvas, list: RowRecyclerView) {
+    /** The panel and the grooves, under the rows of [list], which springy ends have moved by [pulled]. */
+    fun draw(c: Canvas, list: RowRecyclerView, pulled: Float) {
         measure(list)
         if (panel.isEmpty) return
         // 017 A: the leather, its stitching and grooves move together; the rows' places don't.
@@ -97,21 +98,14 @@ class FavoritesBoard(private val look: LeatherLook, private val density: Float, 
         painter.draw(c, panel, room.clear)
         val count = list.adapter?.itemCount ?: 0
         val from = panel.left + pad + GROOVE_SHORT * density; val to = panel.right - pad - GROOVE_SHORT * density
-        val cut = WarmPainters.Stitch.INSET * density
         for (i in 0 until list.childCount) {
             val v = list.getChildAt(i)
             val at = list.getChildAdapterPosition(v)
             if (at < 0 || at >= count - 1) continue
-            val y = v.y + v.height
-            if (y > panel.top + cut && y < panel.bottom - cut) painter.groove(c, from, to, y)
+            val y = v.y + v.height + pulled
+            if (y > cutTop && y < cutBottom) painter.groove(c, from, to, y)
         }
         c.restoreToCount(moved)
-    }
-
-    /** Cuts the rows at the stitch line while they scroll. */
-    fun clip(c: Canvas, list: RowRecyclerView) {
-        val cut = WarmPainters.Stitch.INSET * density
-        c.clipRect(0f, panel.top + cut, list.width.toFloat(), panel.bottom - cut)
     }
 
     private companion object {
