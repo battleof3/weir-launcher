@@ -140,7 +140,10 @@ internal fun accentGridView(p: PanelScope, note: CharSequence?, own: Int, ownNam
         addView(Swatch(a, own, t.colors.background, ownChosen).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO })
         addView(p.views.panelText(ownName, secondary = false).apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, t.type.rowSp); setPaddingRelative(a.dpi(12f), 0, a.dpi(16f), 0); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO })
     }
-    if (wallpaper.isEmpty()) box.addView(first, LinearLayout.LayoutParams(-2, -2)) else box.addView(LinearLayout(a).apply {
+    if (wallpaper.isEmpty()) box.addView(first, LinearLayout.LayoutParams(-2, -2)) else if (p.views.smallRoom()) {
+        box.addView(first, LinearLayout.LayoutParams(-2, -2))
+        box.addView(LinearLayout(a).apply { for (s in wallpaper) addView(swatch(s.color, s.name, s.chosen, s.index, fromWallpaper = true)) }, LinearLayout.LayoutParams(-1, -2))
+    } else box.addView(LinearLayout(a).apply {
         orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
         addView(first, LinearLayout.LayoutParams(0, -2, 1f)) // a long name wraps rather than push the swatches out
         for (s in wallpaper) addView(swatch(s.color, s.name, s.chosen, s.index, fromWallpaper = true))

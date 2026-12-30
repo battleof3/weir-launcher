@@ -47,6 +47,9 @@ class SettingsViews(private val a: Activity, private val t: Theme,
         isClickable = true
     }
 
+    /** A dimmed row: nothing happens on it, but a screen reader stops there once and reads it with its reason, as disabled. */
+    private fun View.resting() { isEnabled = false; isClickable = false; ViewCompat.setScreenReaderFocusable(this, true); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES }
+
     /** Back arrow and a title (a heading for screen readers). [onBack] leaves the screen or returns to the first one. */
     fun titleBar(title: CharSequence, onBack: () -> Unit): View {
         val bar = LinearLayout(a).apply {
@@ -126,9 +129,11 @@ class SettingsViews(private val a: Activity, private val t: Theme,
     fun modeSwitch(advanced: Boolean, onPick: (Boolean) -> Unit): View = LinearLayout(a).apply {
         orientation = LinearLayout.VERTICAL
         setPaddingRelative(dp(CARD_DP), 0, dp(CARD_DP), 0)
-        val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
+        val names = listOf(R.string.mode_simple, R.string.mode_advanced).map { a.getString(it) }
+        val beside = onOneLine(names.map { n -> names.maxBy { it.length }.takeIf { it.length > n.length } ?: n }, null) // both as wide as the longer one; else one above the other
+        val row = LinearLayout(a).apply { orientation = if (beside) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL; isBaselineAligned = false }
         for (adv in listOf(false, true)) row.addView(pill(a.getString(if (adv) R.string.mode_advanced else R.string.mode_simple), a.getString(R.string.mode_group), null) { if (adv != advanced) onPick(adv) }
-            .also { markPill(it, adv == advanced); it.tag = "keep:mode_$adv" }, LinearLayout.LayoutParams(0, -1, 1f).apply { if (adv) marginStart = dp(8f) })
+            .also { markPill(it, adv == advanced); it.tag = "keep:mode_$adv" }, if (beside) LinearLayout.LayoutParams(0, -1, 1f).apply { if (adv) marginStart = dp(8f) } else lp(-1, -2).apply { if (adv) topMargin = dp(8f) })
         addView(row, lp(-1, -2))
         addView(text(t.type.captionSp, t.colors.textSecondary).apply { text = a.getString(if (advanced) R.string.mode_advanced_note else R.string.mode_simple_note); setPaddingRelative(dp(8f), dp(4f), dp(8f), 0) }, lp(-1, -2))
     }
@@ -155,7 +160,7 @@ class SettingsViews(private val a: Activity, private val t: Theme,
         }, lp(dp(40f), dp(40f)).apply { marginEnd = dp(16f) })
         val texts = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
         texts.addView(text(t.type.rowSp, t.colors.textPrimary).apply { setText(cat.titleRes) }, lp(-1, -2))
-        texts.addView(text(t.type.secondarySp, t.colors.textSecondary).apply { text = summary; maxLines = 2 }, lp(-1, -2))
+        texts.addView(text(t.type.secondarySp, t.colors.textSecondary).apply { text = summary }, lp(-1, -2))
         r.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         return r
     }
@@ -212,7 +217,7 @@ class SettingsViews(private val a: Activity, private val t: Theme,
             setPaddingRelative(dp(pad), dp(14f), dp(pad), dp(14f))
             minimumHeight = dp(64f)
             pressable()
-            if (on) setOnClickListener { onClick() } else { isEnabled = false; isClickable = false }
+            if (on) setOnClickListener { onClick() } else resting()
         }
         val texts = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
         if (marked) texts.addView(advancedMark())
@@ -347,7 +352,12 @@ class SettingsViews(private val a: Activity, private val t: Theme,
         texts.addView(text(t.type.rowSp, if (on) t.colors.textPrimary else t.colors.textDisabled).apply { text = name; if (face != null) typeface = face }, lp(-1, -2))
         if (!note.isNullOrEmpty()) texts.addView(text(t.type.captionSp, t.colors.textSecondary).apply { text = note }, lp(-1, -2))
         r.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
-        if (art != null) r.addView(art, lp(-2, -2).apply { marginStart = dp(12f) })
+        if (art != null) {
+            art.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+            // With a large font on a narrow screen a wide picture goes below the text, which would be broken inside its words beside it.
+            if (art.measuredWidth > dp(64f) && smallRoom()) texts.addView(art, lp(-2, -2).apply { topMargin = dp(8f); bottomMargin = dp(8f) })
+            else r.addView(art, lp(-2, -2).apply { marginStart = dp(12f) })
+        }
         ViewCompat.setAccessibilityDelegate(r, object : AccessibilityDelegateCompat() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
                 super.onInitializeAccessibilityNodeInfo(host, info)
@@ -413,6 +423,9 @@ class SettingsViews(private val a: Activity, private val t: Theme,
                 addView(optionRow(name, item.optionNotes.getOrNull(i), item.optionArt?.invoke(i), i == item.current, on = i !in item.optionOff, face = item.faces?.getOrNull(i)) { pick(i) }, lp(-1, -2))
         }
     }
+
+    /** The screen is too narrow for the size of the letters to put things beside each other. */
+    fun smallRoom(): Boolean = a.resources.configuration.let { it.screenWidthDp / it.fontScale } < 240
 
     /** Whether [options] fit beside each other as [pills] in a card of this screen's width. */
     private fun onOneLine(options: List<CharSequence>, faces: List<android.graphics.Typeface>?): Boolean {
@@ -493,7 +506,7 @@ class SettingsViews(private val a: Activity, private val t: Theme,
         if (on) r.setOnClickListener {
             flip()
             r.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_CLICKED)
-        } else { r.isEnabled = false; r.isClickable = false }
+        } else r.resting()
         return r
     }
 

@@ -33,6 +33,8 @@ import java.io.File
  *   --es op open [--es page home] [--es target media] [--ez expand true]      the settings as a link opens them
  *   --es op list [--ez all true]              the rows now shown (all: every row in its full form) of all pages into files/settings-rows.tsv;
  *                                             the settings screen has to be open
+ *   --es op size --ei step 0..4               the size of text and icons
+ *   --es op layout                            whether a text of the open page is cut off, leaves its card or lies over another
  *   --es op search                            every query of files/settings-queries.txt, what it finds into files/settings-hits.tsv
  *   --es op fill                              every setting at another value than its default
  *   --es op one                               one setting of Advanced on each page at another value (after reset)
@@ -51,6 +53,8 @@ class SettingsDebugReceiver : BroadcastReceiver() {
             "open" -> c.startActivity(dev.cleanroom.launcher.Intents.settings(c, SettingsCategory.byKey(i.getStringExtra("page")), i.getStringExtra("target"))
                 .putExtra(dev.cleanroom.launcher.Intents.EXTRA_EXPAND, i.getBooleanExtra("expand", false)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             "list" -> open { a -> list(c, a.describe(i.getBooleanExtra("all", false)), app.settings.advanced.value) }
+            "size" -> app.settings.update { it.copy(sizeStep = i.getIntExtra("step", 2)) }
+            "layout" -> open { a -> layout(a) }
             "search" -> open { a -> search(c, a.describe(true)) }
             "fill" -> { fill(app); say("filled") }
             "fill090" -> {
@@ -99,6 +103,32 @@ class SettingsDebugReceiver : BroadcastReceiver() {
         for (p in pages) Shown.more(p)?.let { out.append("#more\t${c.getString(p.category.titleRes)}\t$it\n") }
         File(c.filesDir, "settings-rows.tsv").writeText(out.toString())
         say("listed ${pages.sumOf { p -> p.sections.sumOf { it.items.size } }} rows, ${if (advanced) "advanced" else "simple"}")
+    }
+
+    private fun layout(a: android.app.Activity) {
+        val root = a.window.decorView
+        val texts = ArrayList<Pair<android.widget.TextView, android.graphics.Rect>>()
+        val bad = ArrayList<String>()
+        fun walk(v: android.view.View) {
+            if (v.visibility != android.view.View.VISIBLE || v.width == 0) return
+            if (v is android.view.ViewGroup) { for (n in 0 until v.childCount) walk(v.getChildAt(n)); return }
+            if (v !is android.widget.TextView || v.text.isNullOrEmpty()) return
+            val l = v.layout ?: return
+            val at = IntArray(2).also(v::getLocationInWindow)
+            val name = one(v.text).take(40)
+            if ((0 until l.lineCount).any { l.getEllipsisCount(it) > 0 }) bad += "shortened: $name"
+            if (l.height > v.height - v.compoundPaddingTop - v.compoundPaddingBottom + 1) bad += "cut below: $name"
+            if (l.lineCount > 1 && (0 until l.lineCount - 1).any { e -> val c = v.text[l.getLineEnd(e) - 1]; val d = v.text[l.getLineEnd(e)]; c.isLetterOrDigit() && d.isLetterOrDigit() }) bad += "broken inside a word: $name"
+            if (at[0] < 0 || at[0] + v.width > root.width) bad += "beyond the screen: $name"
+            var scale = 1f; var up: android.view.View? = v; while (up != null) { scale *= up.scaleX; up = up.parent as? android.view.View }
+            texts += v to android.graphics.Rect(at[0], at[1], at[0] + (v.width * scale).toInt(), at[1] + (v.height * scale).toInt())
+        }
+        walk(root)
+        for (i in texts.indices) for (j in i + 1 until texts.size) {
+            val r = android.graphics.Rect(texts[i].second)
+            if (r.intersect(texts[j].second) && r.width() > 1 && r.height() > 1) bad += "over another: ${one(texts[i].first.text).take(30)} / ${one(texts[j].first.text).take(30)}"
+        }
+        say("layout ${texts.size} texts, ${bad.size} wrong ${bad.distinct().joinToString("; ")}")
     }
 
     private fun search(c: Context, pages: List<SettingsPage>) {

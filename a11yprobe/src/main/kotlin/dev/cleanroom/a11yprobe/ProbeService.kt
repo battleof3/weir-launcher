@@ -92,7 +92,7 @@ class ProbeService : AccessibilityService() {
     private fun say(n: AccessibilityNodeInfo): String {
         fun inner(k: AccessibilityNodeInfo): String = k.contentDescription?.toString() ?: k.text?.toString() ?: (0 until k.childCount).mapNotNull { k.getChild(it) }.map(::inner).filter { it.isNotEmpty() }.joinToString(" / ")
         val r = android.graphics.Rect(); n.getBoundsInScreen(r)
-        return "'${inner(n)}'${if (n.isHeading) " heading" else ""} ${r.top}..${r.bottom}"
+        return "'${inner(n)}'${if (n.isHeading) " heading" else ""}${if (n.isEnabled) "" else " disabled"}${if (n.isCheckable) (if (n.isChecked) " checked" else " unchecked") else ""}${n.stateDescription?.let { " ($it)" } ?: ""} ${r.top}..${r.bottom}"
     }
 
     private fun scrollable(n: AccessibilityNodeInfo): AccessibilityNodeInfo? = generateSequence(n.parent) { it.parent }.firstOrNull { it.isScrollable }
