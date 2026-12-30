@@ -164,7 +164,7 @@ class IconPackManager(private val app: LauncherApp, private val scope: Coroutine
         val src = HashMap<String, PickSource>()
         for (pkg in p.values.mapTo(HashSet()) { it.pkg }) if (pkg.isNotEmpty()) sourceOf(pkg)?.let { src[pkg] = it }
         pickSet = PickSet(p, src)
-        _pickCount.value = p.size
+        _pickCount.value = chosenStore.now.count
     }
 
     /** Null when [pkg] is not installed or disabled. Reads the pack when that has not been done for this version. Worker or IO thread. */
@@ -193,18 +193,18 @@ class IconPackManager(private val app: LauncherApp, private val scope: Coroutine
     /** Reads packs for the chooser, in line with everything else that does. */
     suspend fun <T> work(f: () -> T): T = withContext(worker) { f() }
 
-    private fun changePicks(change: (Map<String, IconPick>) -> Map<String, IconPick>) {
+    private fun changePicks(change: (ChosenIcons) -> ChosenIcons) {
         scope.launch(worker) {
-            if (!chosenStore.set(change(chosenStore.picks))) return@launch
+            if (!chosenStore.set(change(chosenStore.now))) return@launch
             usePicks()
             withContext(kotlinx.coroutines.Dispatchers.Main) { recompute() }
         }
     }
 
     /** Chooses [pick] for one entry; null clears its choice. Every surface shows it as soon as it is drawn (E3). */
-    fun choosePick(key: dev.cleanroom.launcher.model.EntryKey, pick: IconPick?) = changePicks { if (pick == null) it - key.id else it + (key.id to pick) }
+    fun choosePick(key: dev.cleanroom.launcher.model.EntryKey, pick: IconPick?) = changePicks { it.with(key.id, pick) }
 
-    fun resetPicks() = changePicks { emptyMap() }
+    fun resetPicks() = changePicks { ChosenIcons() }
 
     /** The choice in effect for an entry: its pack and drawable are there. Not on the main thread. */
     fun pickInEffect(key: dev.cleanroom.launcher.model.EntryKey): IconPick? {
@@ -213,10 +213,9 @@ class IconPackManager(private val app: LauncherApp, private val scope: Coroutine
     }
 
     /** After each read of the installed apps (IO thread): choices of apps that are gone go too. */
-    fun reconcilePicks(entries: List<dev.cleanroom.launcher.model.AppEntry>, ok: Set<Long>) {
-        scope.launch(worker) {
-            val next = ChosenIconStore.reconcile(chosenStore.picks, entries, ok, { app.repo.userFor(it) == null }, app.repo::packageGone)
-            if (next != chosenStore.picks) changePicks { ChosenIconStore.reconcile(it, entries, ok, { s -> app.repo.userFor(s) == null }, app.repo::packageGone) }
+    fun reconcilePicks(entries: List<dev.cleanroom.launcher.model.AppEntry>, ok: Set<Long>, now: Long) = changePicks { was ->
+        ChosenIconStore.reconcile(was, entries, ok, now, { app.repo.userFor(it) == null }, app.repo::packageGone) { k ->
+            app.favorites.state.value?.firstOrNull { it.key == k }?.way?.let { dev.cleanroom.launcher.model.EntryKey(it.chose, k.serial) }
         }
     }
 

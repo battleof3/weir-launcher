@@ -109,15 +109,10 @@ class AppRepository(
     fun start() {
         launcherApps.registerCallback(object : LauncherApps.Callback() {
             override fun onPackageRemoved(packageName: String, user: UserHandle) {
-                // An update may also report a removal; only forget the favorite if the app is really gone.
+                // An update may also report a removal, and so does an app that is hidden: the reload asks for the app itself (packageGone).
                 val serial = userManager.getSerialNumberForUser(user)
                 addedAt.remove("$serial|$packageName")
-                scope.launch(io) {
-                    if (user != Process.myUserHandle() && notInstalled(packageName, user)) { installTimes.removed(serial, packageName); installTimes.save() }
-                    delay(2500)
-                    val gone = try { launcherApps.getActivityList(packageName, user).isEmpty() } catch (e: Exception) { false }
-                    if (gone) favorites.removePackage(packageName, serial)
-                }
+                if (user != Process.myUserHandle()) scope.launch(io) { if (notInstalled(packageName, user)) { installTimes.removed(serial, packageName); installTimes.save() } }
                 touched(packageName)
             }
             override fun onPackageAdded(packageName: String, user: UserHandle) {
@@ -298,6 +293,7 @@ class AppRepository(
         val okNow = System.currentTimeMillis()
         // Favorites were read from disk long before this (first thing at start); wait for them if not.
         for (i in 0 until 100) { if (favorites.state.value != null) break; Thread.sleep(10) }
+        goneLooks.here(all)
         favorites.reconcile(all, okSerials, okNow) { pkg, serial -> packageGone(pkg, serial) }
         dev.cleanroom.launcher.Perf.span("reconcile", tr)
         val pkgs = synchronized(touchedPkgs) { touchedPkgs.toList().also { touchedPkgs.clear() } }
@@ -458,11 +454,17 @@ class AppRepository(
         }
     } catch (e: Exception) { emptyList() }
 
-    /** True only when the package is definitely not installed in that (unlocked, running) profile. */
+    private val goneLooks = GoneLooks(GONE_AGAIN_MS)
+    /**
+     * True only when the package is definitely not installed in that (unlocked, running) profile. What was remembered of it is deleted for
+     * good then, so one look isn't enough: a moment during an update could look the same (answer 021). A second look follows by itself.
+     */
     fun packageGone(pkg: String, serial: Long): Boolean {
         val user = userManager.getUserForSerialNumber(serial) ?: return false
         if (!userManager.isUserUnlocked(user) || userManager.isQuietModeEnabled(user)) return false
-        return notInstalled(pkg, user)
+        val sure = goneLooks.look(pkg, serial, notInstalled(pkg, user), android.os.SystemClock.elapsedRealtime())
+        if (sure == null) scope.launch { delay(GONE_AGAIN_MS + 50); reload() }
+        return sure == true
     }
 
     /** The system says [pkg] is not installed for [user]. Packages it keeps out of reach (disabled, unmounted storage) are still installed. */
@@ -665,5 +667,6 @@ class AppRepository(
         /** How long the end of a removal is waited for; after that each reload looks once. */
         const val LEFT_WAIT_MS = 180_000L
         const val TIDY_MS = 4_000L
+        const val GONE_AGAIN_MS = 1_000L
     }
 }

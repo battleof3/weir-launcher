@@ -17,28 +17,67 @@ class ChosenIconsTest {
     private val here = { _: Long -> false }
 
     @Test fun storedAndReadBack() {
-        val m = mapOf(a.key.id to pick, work.key.id to IconPick.OWN, "0/x/.C" to IconPick("pack.b", "cal_", calendar = true))
+        val m = ChosenIcons(mapOf(a.key.id to pick, work.key.id to IconPick.OWN, "0/x/.C" to IconPick("pack.b", "cal_", calendar = true)),
+            mapOf(a.key.id to IconLoan("0/a/.Old", 77), "0/x/.C" to IconLoan("0/x/.D", 78, open = false)))
         assertEquals(m, ChosenIconStore.decode(ChosenIconStore.encode(m).lines()))
-        assertTrue(ChosenIconStore.decode(listOf("garbage", "a\tb\tc\td", "0/x/.C\tp\tbad name\td")).isEmpty())
+        assertTrue(ChosenIconStore.decode(listOf("garbage", "a\tb\tc\td", "0/x/.C\tp\tbad name\td", "loan\t0/x/.C\t0/x/.D\tlate\t1")) == ChosenIcons())
     }
 
     @Test fun kept_whileOutOfReach_goneWithTheApp() {
-        val m = mapOf(a.key.id to pick)
-        assertEquals(m, ChosenIconStore.reconcile(m, listOf(a), setOf(0), here, never))
-        assertEquals("disabled app", m, ChosenIconStore.reconcile(m, emptyList(), setOf(0), here, never))
-        assertTrue("uninstalled app", ChosenIconStore.reconcile(m, emptyList(), setOf(0), here) { _, _ -> true }.isEmpty())
-        assertEquals("profile not readable now", m, ChosenIconStore.reconcile(m, emptyList(), emptySet(), here) { _, _ -> true })
+        val m = ChosenIcons(mapOf(a.key.id to pick))
+        assertEquals(m, ChosenIconStore.reconcile(m, listOf(a), setOf(0), 5, here, never))
+        assertEquals("disabled app", m, ChosenIconStore.reconcile(m, emptyList(), setOf(0), 5, here, never))
+        assertTrue("uninstalled app", ChosenIconStore.reconcile(m, emptyList(), setOf(0), 5, here, { _, _ -> true }).picks.isEmpty())
+        assertEquals("profile not readable now", m, ChosenIconStore.reconcile(m, emptyList(), emptySet(), 5, here, { _, _ -> true }))
     }
 
     @Test fun workProfileHasItsOwn_andGoesWithIt() {
-        val m = mapOf(a.key.id to pick, work.key.id to IconPick("pack.a", "ic_clock"))
-        assertEquals(m, ChosenIconStore.reconcile(m, listOf(a, work), setOf(0, 10), here, never))
-        assertEquals(setOf(a.key.id), ChosenIconStore.reconcile(m, listOf(a), setOf(0), { it == 10L }, never).keys)
+        val m = ChosenIcons(mapOf(a.key.id to pick, work.key.id to IconPick("pack.a", "ic_clock")))
+        assertEquals(m, ChosenIconStore.reconcile(m, listOf(a, work), setOf(0, 10), 5, here, never))
+        assertEquals(setOf(a.key.id), ChosenIconStore.reconcile(m, listOf(a), setOf(0), 5, { it == 10L }, never).picks.keys)
     }
 
-    @Test fun followsTheOnlyActivityAfterARename() {
-        val old = EntryKey(a.key.component.replace(".Main", ".Old"), 0)
-        assertEquals(mapOf(a.key.id to pick), ChosenIconStore.reconcile(mapOf(old.id to pick), listOf(a), setOf(0), here, never))
+    private val one = entry("One", comp = "multi/.One"); private val two = entry("Two", comp = "multi/.Two"); private val three = entry("Three", comp = "multi/.Three")
+    private val clock = IconPick("pack.a", "ic_clock")
+    private fun rec(m: ChosenIcons, now: Long, vararg listed: dev.cleanroom.launcher.model.AppEntry, from: EntryKey? = null) =
+        ChosenIconStore.reconcile(m, listed.toList(), setOf(0), now, here, never) { from }
+
+    /** Answer 021: the only entry left shows the icon, and has none again when the other returns. */
+    @Test fun lentToTheOnlyEntryLeft() {
+        val m = ChosenIcons(mapOf(one.key.id to pick))
+        assertEquals("two are left: neither has it", m, rec(m, 5, two, three))
+        val lent = rec(m, 5, two)
+        assertEquals(mapOf(one.key.id to pick, two.key.id to pick), lent.picks); assertEquals(1, lent.count)
+        assertEquals("no change", lent, rec(lent, 6, two))
+        assertEquals("another entry returns first", lent, rec(lent, 7, two, three))
+        assertEquals("on to the next one", setOf(one.key.id, three.key.id), rec(lent, 7, three).picks.keys)
+        assertEquals("the whole app away", lent, rec(lent, 7))
+        assertEquals(m, rec(lent, 8, one, two, three))
+    }
+
+    @Test fun neitherChoiceIsLost() {
+        val both = ChosenIcons(mapOf(one.key.id to pick, two.key.id to clock))
+        assertEquals(both, rec(both, 5, two))
+        val lent = rec(ChosenIcons(mapOf(one.key.id to pick)), 5, two)
+        val changed = lent.with(two.key.id, clock)
+        assertEquals(2, changed.count)
+        assertEquals("chosen meanwhile", mapOf(one.key.id to pick, two.key.id to clock), rec(rec(changed, 6, two), 7, one, two).picks)
+        val cleared = rec(lent.with(two.key.id, null), 6, two)
+        assertEquals("cleared meanwhile: not lent again", setOf(one.key.id), cleared.picks.keys)
+        assertEquals(ChosenIcons(mapOf(one.key.id to pick)), rec(cleared, 7, one, two))
+    }
+
+    @Test fun afterFourteenDaysItStaysOnBoth() {
+        val late = 6 + 14 * dev.cleanroom.launcher.list.DAY_MS
+        val lent = rec(ChosenIcons(mapOf(one.key.id to pick)), 5, two)
+        for (m in listOf(lent, rec(lent, late, two))) assertEquals(ChosenIcons(mapOf(one.key.id to pick, two.key.id to pick)), rec(m, late, one, two))
+    }
+
+    @Test fun theFavoritesOwnIconGoesWithIt() {
+        val m = ChosenIcons(mapOf(two.key.id to clock, one.key.id to pick))
+        assertEquals(pick, rec(m, 5, three, from = one.key).picks[three.key.id])
+        assertEquals(clock, rec(m, 5, three).picks[three.key.id])
+        assertEquals(m, rec(rec(m, 5, three), 6, one, two, three))
     }
 
     private val plate = IconStyle.SYSTEM.plate

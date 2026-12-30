@@ -79,6 +79,7 @@ def main():
         miss = [n for n in names if n not in comps]
         if miss: sys.exit(f"not installed: {miss}")
         q = "BEGIN IMMEDIATE;DELETE FROM favourites;" + "".join(f"INSERT INTO favourites VALUES({i},'{comps[n]}',0,'{n}',NULL);" for i, n in enumerate(names)) + "COMMIT;"
+        sh.append(f'sqlite3 -cmd ".timeout 3000" {D}/databases/launcher.db "DELETE FROM favorite_ways" 2>/dev/null') # builds before answer 021 have no such table
         # The system may start the launcher again by itself meanwhile (notification access): it must see all of the favorites or none, and is stopped once more.
         sh.append(f'sqlite3 -cmd ".timeout 3000" {D}/databases/launcher.db "{q}"')
     def file(name, text):

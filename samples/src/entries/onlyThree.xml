@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <!-- Answer 021: an app with three launcher entries; the variants are updates of it that lack some of them. -->
+    <application android:label="@string/app_label" android:icon="@drawable/ic" android:hasCode="false">
+        <activity android:name="android.app.Activity" android:exported="true" tools:node="replace" />
+        <activity-alias android:name=".Three" android:label="Multi Three" android:targetActivity="android.app.Activity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+    </application>
+</manifest>

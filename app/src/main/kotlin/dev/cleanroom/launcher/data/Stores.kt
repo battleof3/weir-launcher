@@ -38,9 +38,7 @@ class FavoritesStore(private val db: Db, private val scope: CoroutineScope, priv
     val count get() = _state.value?.count { it.missingSince == null } ?: 0
 
     fun add(e: AppEntry) = change { l -> if (l.any { it.key == e.key }) l else l + Fav(e.key, e.packageName) }
-    fun remove(key: EntryKey) = change { l -> l.filter { it.key != key } }
-    fun removePackage(pkg: String, serial: Long) =
-        change { l -> l.filter { !(it.packageName == pkg && it.key.serial == serial) } }
+    fun remove(key: EntryKey) = change { FavoritesLogic.remove(it, key) }
 
     /** Reorders the favorites that are currently visible; unavailable ones stay behind the one they followed (024 A3). */
     fun reorder(visibleOrder: List<EntryKey>) = change { FavoritesLogic.reorder(it, visibleOrder) }
@@ -54,8 +52,10 @@ class FavoritesStore(private val db: Db, private val scope: CoroutineScope, priv
         definitelyGone: (String, Long) -> Boolean = { _, _ -> false },
     ) {
         val cur = _state.value ?: return
-        val next = FavoritesLogic.reconcile(cur, entries, okSerials, now, definitelyGone)
-        if (next != cur) change { next }
+        // Asked once each: the user may change the favorites meanwhile, and the rules are then applied again to what is there.
+        val gone = HashMap<Pair<String, Long>, Boolean>()
+        fun apply(l: List<Fav>) = FavoritesLogic.reconcile(l, entries, okSerials, now) { p, s -> gone.getOrPut(p to s) { definitelyGone(p, s) } }
+        if (apply(cur) != cur) change(::apply)
     }
 }
 

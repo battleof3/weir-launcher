@@ -124,10 +124,11 @@ class FavoritesLogicTest {
         assertEquals(listOf(new.key), r.map { it.key })
     }
 
-    @Test fun removedWhenSeveralActivitiesRemain() {
+    /** Answer 021: it was dropped before. */
+    @Test fun rememberedWhenSeveralActivitiesRemain() {
         val old = entry("App", comp = "p/.Old")
         val n1 = entry("App1", comp = "p/.N1"); val n2 = entry("App2", comp = "p/.N2")
-        assertTrue(rec(listOf(fav(old)), listOf(n1, n2), 0).isEmpty())
+        assertEquals(listOf(fav(old, 0)), rec(listOf(fav(old)), listOf(n1, n2), 0))
     }
 
     @Test fun workAndPersonalAreSeparateFavorites() {

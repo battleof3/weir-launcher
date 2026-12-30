@@ -7,9 +7,11 @@ import android.database.sqlite.SQLiteOpenHelper
 import dev.cleanroom.launcher.data.TableSpec
 import dev.cleanroom.launcher.data.eachRow
 import dev.cleanroom.launcher.data.safely
-import dev.cleanroom.launcher.data.MISSING_KEEP_DAYS
-import dev.cleanroom.launcher.list.DAY_MS
+import dev.cleanroom.launcher.data.Listed
+import dev.cleanroom.launcher.data.WayBack
+import dev.cleanroom.launcher.data.stillKept
 import dev.cleanroom.launcher.model.AppEntry
+import dev.cleanroom.launcher.model.EntryKey
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,14 +58,15 @@ sealed class DotAction {
     }
 }
 
-/** A stored assignment. [missingSince] is set while the app is temporarily unavailable (spec 05 §10). */
-data class DotAssignment(val action: DotAction, val missingSince: Long? = null)
+/** A stored assignment. [missingSince] is set while its entry isn't listed (spec 05 §10). [way]: it moved here from the entry the user chose. */
+data class DotAssignment(val action: DotAction, val missingSince: Long? = null, val way: WayBack? = null)
 
 typealias DotMap = Map<Gesture, DotAssignment>
 
 object DotLogic {
     /**
-     * Applies spec 05 §10 after the app list changed. Only profiles in [okSerials] are touched.
+     * Applies spec 05 §10 after the app list changed. Only profiles in [okSerials] are touched. An app's entry that isn't listed is
+     * treated as a favorite's is ([dev.cleanroom.launcher.data.FavoritesLogic], answer 021), whatever else uses the entry it moves to.
      * [packageGone]: the package is definitely not installed there. [shortcutGone]: the shortcut was seen to be removed
      * (null/false when unknown).
      */
@@ -74,7 +77,7 @@ object DotLogic {
         packageGone: (String, Long) -> Boolean = { _, _ -> false },
         shortcutGone: (String, String, Long) -> Boolean = { _, _, _ -> false },
     ): DotMap {
-        val present = entries.mapTo(HashSet()) { it.key }
+        val listed = Listed(entries)
         val out = LinkedHashMap<Gesture, DotAssignment>()
         for ((g, a) in map) {
             when (val act = a.action) {
@@ -82,20 +85,18 @@ object DotLogic {
                 is DotAction.App -> {
                     if (existing != null && act.serial !in existing) continue // the profile is gone: cleared at once (05 §10)
                     if (act.serial !in okSerials) { out[g] = a; continue }
-                    val key = dev.cleanroom.launcher.model.EntryKey(act.component, act.serial)
-                    if (key in present) { out[g] = if (a.missingSince != null) a.copy(missingSince = null) else a; continue }
-                    val sameApp = entries.filter { it.packageName == act.packageName && it.key.serial == act.serial }
-                    if (sameApp.isNotEmpty()) {
-                        // Installed, but this activity is gone: follow it only if the app has exactly one launcher activity (03 §8).
-                        sameApp.singleOrNull()?.let { out[g] = DotAssignment(DotAction.App(it.key.component, act.serial)) }
-                        continue
-                    }
-                    keepOrDrop(out, g, a, now, packageGone(act.packageName, act.serial))
+                    val way = a.way?.takeIf { stillKept(it.since, now) }
+                    val since = a.missingSince ?: now
+                    if (way != null && EntryKey(way.chose, act.serial) in listed) { out[g] = DotAssignment(DotAction.App(way.chose, act.serial)); continue }
+                    if (EntryKey(act.component, act.serial) in listed) { out[g] = a.copy(missingSince = null, way = way); continue }
+                    val other = listed.only(act.packageName, act.serial)
+                    if (other != null && stillKept(since, now)) out[g] = DotAssignment(DotAction.App(other.component, act.serial), null, way ?: WayBack(act.component, since))
+                    else keepOrDrop(out, g, a.copy(way = way), now, !listed.anyOf(act.packageName, act.serial) && packageGone(act.packageName, act.serial))
                 }
                 is DotAction.Shortcut -> {
                     if (existing != null && act.serial !in existing) continue
                     if (act.serial !in okSerials) { out[g] = a; continue }
-                    if (entries.any { it.packageName == act.packageName && it.key.serial == act.serial }) {
+                    if (listed.anyOf(act.packageName, act.serial)) {
                         if (shortcutGone(act.packageName, act.shortcutId, act.serial)) continue
                         out[g] = if (a.missingSince != null) a.copy(missingSince = null) else a
                     } else keepOrDrop(out, g, a, now, packageGone(act.packageName, act.serial))
@@ -108,15 +109,15 @@ object DotLogic {
     private fun keepOrDrop(out: MutableMap<Gesture, DotAssignment>, g: Gesture, a: DotAssignment, now: Long, gone: Boolean) {
         if (gone) return // uninstalled: cleared at once
         val since = a.missingSince ?: now
-        if (now - since <= MISSING_KEEP_DAYS * DAY_MS) out[g] = a.copy(missingSince = since)
+        if (stillKept(since, now)) out[g] = a.copy(missingSince = since)
     }
 }
 
 /** Disk access for the assignments, in its own small database so that the favorites database is untouched. IO thread only. */
-class DotDb(private val context: Context) : SQLiteOpenHelper(context, FILE, null, 2) {
+class DotDb(private val context: Context) : SQLiteOpenHelper(context, FILE, null, 3) {
     override fun onCreate(db: SQLiteDatabase) = TABLES.forEach { db.execSQL(it.create) }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) { if (oldVersion < 2) db.execSQL(META.create) }
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) { if (oldVersion < 2) db.execSQL(META.create); if (oldVersion < 3) db.execSQL(WAYS.create) }
 
     /** Going back from a later build: what it left is kept as far as this build can use it (see [safely]). */
     override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
@@ -141,7 +142,9 @@ class DotDb(private val context: Context) : SQLiteOpenHelper(context, FILE, null
 
     fun read(): DotMap = safe(emptyMap()) {
         readableDatabase.rawQuery(
-            "SELECT gesture, kind, component, pkg, shortcut_id, serial, builtin, missing_since FROM assignments", null,
+            // A way back counts only for the entry it was stored with.
+            "SELECT a.gesture, kind, a.component, pkg, shortcut_id, serial, builtin, missing_since, chosen, since FROM assignments a " +
+                "LEFT JOIN assignment_ways w ON w.gesture = a.gesture AND w.component = a.component", null,
         ).use { c ->
             val m = LinkedHashMap<Gesture, DotAssignment>()
             c.eachRow { r ->
@@ -152,16 +155,25 @@ class DotDb(private val context: Context) : SQLiteOpenHelper(context, FILE, null
                     "builtin" -> DotAction.Builtin(r.getString(6))
                     else -> null
                 }
-                if (g != null && action != null) m[g] = DotAssignment(action, if (r.isNull(7)) null else r.getLong(7))
+                if (g != null && action != null) m[g] = DotAssignment(action, if (r.isNull(7)) null else r.getLong(7), if (r.isNull(8)) null else WayBack(r.getString(8), r.getLong(9)))
             }
             m
         }
     }
 
-    fun write(g: Gesture, a: DotAssignment?) = safe(Unit) { put(writableDatabase, g, a) }
+    fun write(g: Gesture, a: DotAssignment?) = safe(Unit) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try { put(db, g, a); db.setTransactionSuccessful() } finally { db.endTransaction() }
+    }
 
     private fun put(db: SQLiteDatabase, g: Gesture, a: DotAssignment?) {
+        db.delete("assignment_ways", "gesture = ?", arrayOf(g.id))
         if (a == null) { db.delete("assignments", "gesture = ?", arrayOf(g.id)); return }
+        val way = a.way; val app = a.action as? DotAction.App
+        if (way != null && app != null) db.insert("assignment_ways", null, ContentValues().apply {
+            put("gesture", g.id); put("component", app.component); put("chosen", way.chose); put("since", way.since)
+        })
         val v = ContentValues().apply {
             put("gesture", g.id)
             when (val x = a.action) {
@@ -178,7 +190,7 @@ class DotDb(private val context: Context) : SQLiteOpenHelper(context, FILE, null
         val db = writableDatabase
         db.beginTransaction()
         try {
-            db.delete("assignments", null, null)
+            db.delete("assignments", null, null); db.delete("assignment_ways", null, null)
             m.forEach { (g, a) -> put(db, g, a) }
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
@@ -187,11 +199,14 @@ class DotDb(private val context: Context) : SQLiteOpenHelper(context, FILE, null
     internal companion object {
         const val FILE = "dot.db"
         private val META = TableSpec("meta", "CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY NOT NULL, v TEXT)", listOf("k", "v"), listOf("k"))
+        /** Answer 021: the ways back, in a table of their own, so that builds from before read and write the assignments as they always did. */
+        private val WAYS = TableSpec("assignment_ways", "CREATE TABLE IF NOT EXISTS assignment_ways (gesture TEXT PRIMARY KEY NOT NULL, component TEXT NOT NULL, chosen TEXT NOT NULL, since INTEGER NOT NULL)",
+            listOf("gesture", "component", "chosen", "since"), listOf("gesture"))
         val TABLES = listOf(
             TableSpec("assignments", "CREATE TABLE assignments (gesture TEXT PRIMARY KEY NOT NULL, kind TEXT NOT NULL, component TEXT, pkg TEXT, " +
                 "shortcut_id TEXT, serial INTEGER, builtin TEXT, missing_since INTEGER)",
                 listOf("gesture", "kind", "component", "pkg", "shortcut_id", "serial", "builtin", "missing_since"), listOf("gesture")),
-            META,
+            META, WAYS,
         )
     }
 }
@@ -245,10 +260,12 @@ class DotAssignmentsStore(private val db: DotDb, private val scope: CoroutineSco
         lastArgs = Args(entries, okSerials, existing, now, packageGone, shortcutGone)
         val cur = _state.value ?: return
         if (cur.isEmpty()) return
-        val next = DotLogic.reconcile(cur, entries, okSerials, now, existing, packageGone, shortcutGone)
-        if (next != cur) {
-            _state.update { next }
-            db.replaceAll(next)
-        }
+        // Asked once each: the user may assign something meanwhile, and the rules are then applied again to what is there.
+        val gone = HashMap<Pair<String, Long>, Boolean>(); val cut = HashMap<Triple<String, String, Long>, Boolean>()
+        fun apply(m: DotMap) = DotLogic.reconcile(m, entries, okSerials, now, existing, { p, s -> gone.getOrPut(p to s) { packageGone(p, s) } },
+            { p, id, s -> cut.getOrPut(Triple(p, id, s)) { shortcutGone(p, id, s) } })
+        if (apply(cur) == cur) return
+        _state.update { apply(it ?: return) }
+        _state.value?.let(db::replaceAll)
     }
 }

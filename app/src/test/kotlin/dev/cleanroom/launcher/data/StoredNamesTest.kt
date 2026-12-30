@@ -61,7 +61,25 @@ class StoredNamesTest {
         db.close()
         // Written to the same table, which is still the only one: an older build finds them too.
         assertEquals(favorites.reversed().map { it.key.component }, raw("launcher.db", "SELECT component FROM favourites ORDER BY pos"))
-        assertEquals(before, tables("launcher.db"))
+        assertEquals("the tables of before are as they were", before, tables("launcher.db").filter { "favorite_ways" !in it })
+    }
+
+    /** Answer 021: the way back is stored beside them, and read again. */
+    @Test fun waysBack() {
+        val f = listOf(Fav(mail, "org.example.mail", null, WayBack("org.example.mail/.Old", 1_790_000_000_000)),
+            Fav(maps, "org.example.maps", 1_790_000_000_001, null, "org.example.maps/.Other"), favorites[2])
+        Db(c).apply { replaceFavorites(f); close() }
+        assertEquals(f, Db(c).use { it.readFavorites() })
+        Db(c).apply { replaceFavorites(favorites); close() }
+        assertEquals(favorites, Db(c).use { it.readFavorites() })
+        val way = DotAssignment(DotAction.App("org.example.mail/.Main", 0), null, WayBack("org.example.mail/.Old", 1_790_000_000_000))
+        DotDb(c).apply { write(Gesture.TAP, way); close() }
+        assertEquals(way, DotDb(c).use { it.read() }[Gesture.TAP])
+        DotDb(c).apply { val m = read(); replaceAll(m); assertEquals(m, read()); write(Gesture.TAP, DotAssignment(way.action)); close() }
+        assertEquals("assigned anew", DotAssignment(way.action), DotDb(c).use { it.read() }[Gesture.TAP])
+        // A build from before wrote another app there: the way that was stored with the old one doesn't count.
+        DotDb(c).apply { write(Gesture.TAP, way); writableDatabase.execSQL("UPDATE assignments SET component = 'org.example.maps/.Main' WHERE gesture = 'tap'"); close() }
+        assertEquals(null, DotDb(c).use { it.read() }.getValue(Gesture.TAP).way)
     }
 
     @Test fun dotButtonAssignments() {
@@ -76,7 +94,7 @@ class StoredNamesTest {
         assertEquals("star", db.readIcon())
         db.replaceAll(want)
         db.close()
-        assertEquals(before, tables("dot.db"))
+        assertEquals(before, tables("dot.db").filter { "assignment_ways" !in it })
     }
 
     @Test fun settings() {

@@ -47,10 +47,11 @@ class DotLogicTest {
         assertEquals(app(moved), r[Gesture.SWIPE_UP]!!.action)
     }
 
-    @Test fun ambiguousUpdateClears() {
+    /** Answer 021: it was cleared before. */
+    @Test fun severalEntriesLeftKeepsIt() {
         val x = entry("X1", comp = "${a.packageName}/.One"); val y = entry("X2", comp = "${a.packageName}/.Two")
         val m = mapOf(Gesture.TAP to DotAssignment(app(a)))
-        assertEquals(0, DotLogic.reconcile(m, listOf(x, y), ok, 1L).size)
+        assertEquals(mapOf(Gesture.TAP to DotAssignment(app(a), 1L)), DotLogic.reconcile(m, listOf(x, y), ok, 1L))
     }
 
     @Test fun workAndPersonalAreSeparateAssignments() {

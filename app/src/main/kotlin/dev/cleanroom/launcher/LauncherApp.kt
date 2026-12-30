@@ -118,7 +118,7 @@ class LauncherApp : Application() {
         dotResolver = DotResolver(this, this, dotShortcuts)
         repo.onPackageTouched = { pkg, iconChanged -> if (iconChanged) icons.evict(pkg); dotResolver.invalidate(pkg); onDotPackageTouched?.invoke(pkg) }
         repo.onReconciled = { entries, ok, now, existing ->
-            iconPacks.reconcilePicks(entries, ok) // task 013 A3
+            iconPacks.reconcilePicks(entries, ok, now) // task 013 A3
             dot.reconcile(entries, ok, now, repo::packageGone, dotShortcuts::isGone, existing)
         }
         favorites.load()
