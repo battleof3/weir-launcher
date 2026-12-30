@@ -220,14 +220,14 @@ object SettingsPages {
                 if (s.stripShownOnHome) 0 else 1) { i -> ctx.store.update { it.copy(stripShownOnHome = i == 0) } }
             choice("strip_side", ctx.str(R.string.setting_side), null, listOf(ctx.str(R.string.setting_side_right), ctx.str(R.string.setting_side_left)),
                 if (s.stripLeft) 1 else 0, keywords = listOf("strip")) { i -> ctx.store.update { it.copy(stripLeft = i == 1) } }
-            choice("strip_size", ctx.str(R.string.setting_strip_size), null, listOf(ctx.str(R.string.setting_strip_larger), ctx.str(R.string.setting_strip_compact)),
-                if (s.stripLarger) 0 else 1, keywords = listOf("letters", "big", "small"),
-                optionNotes = listOf(ctx.str(R.string.setting_strip_larger_note), ctx.str(R.string.setting_strip_compact_note))) { i -> ctx.store.update { it.copy(stripLarger = i == 0) } }
+            choice("strip_size", ctx.str(R.string.setting_strip_size), null, listOf(ctx.str(R.string.setting_strip_compact), ctx.str(R.string.setting_strip_larger)),
+                if (s.stripLarger) 1 else 0, keywords = listOf("letters", "big", "small"),
+                optionNotes = listOf(ctx.str(R.string.setting_strip_compact_note), ctx.str(R.string.setting_strip_larger_note))) { i -> ctx.store.update { it.copy(stripLarger = i == 1) } }
             val still = !dev.cleanroom.launcher.ui.Motion.enabled(ctx.activity)
             panel("letter_travel", ctx.str(R.string.setting_letter_travel), Panels.label(ctx, Panels.Bulge.TRAVEL), ctx.str(R.string.setting_letter_travel_note),
                 keywords = listOf("strip", "bulge", "reach", "distance", "width")) { Panels.bulge(ctx, it, Panels.Bulge.TRAVEL) }
-            panel("letter_spread", ctx.str(R.string.setting_letter_spread), Panels.label(ctx, Panels.Bulge.SPREAD), ctx.str(R.string.setting_letter_spread_note),
-                keywords = listOf("strip", "bulge", "apart", "space", "gap", "distance")) { Panels.bulge(ctx, it, Panels.Bulge.SPREAD) }
+            panel("letter_distance", ctx.str(R.string.setting_letter_distance), Panels.label(ctx, Panels.Bulge.DISTANCE), ctx.str(R.string.setting_letter_distance_note),
+                keywords = listOf("strip", "bulge", "letter", "spread", "space", "gap", "thumb")) { Panels.bulge(ctx, it, Panels.Bulge.DISTANCE) }
             panel("letter_tilt", ctx.str(R.string.setting_letter_tilt), Panels.label(ctx, Panels.Bulge.TILT),
                 ctx.str(if (still) R.string.setting_letter_tilt_off else R.string.setting_letter_tilt_note), enabled = !still,
                 keywords = listOf("strip", "lean", "angle", "slant")) { Panels.bulge(ctx, it, Panels.Bulge.TILT) }

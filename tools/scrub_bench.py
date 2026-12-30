@@ -16,7 +16,7 @@ old, new = args
 P = "dev.cleanroom.launcher"; HERE = os.path.dirname(os.path.abspath(__file__))
 HOME = "cmd activity start-activity -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null"
 def sh(c): return subprocess.run(["adb", "-s", serial, "shell", c], capture_output=True, text=True, timeout=120).stdout
-WAYS = {"old Default": (old, []), "new Default": (new, []), "new Default 36°": (new, ["letter_tilt_most=36"]), "old Glass": (old, ["theme=clear_glass"]), "new Glass": (new, ["theme=clear_glass"])}
+WAYS = {"old Default": (old, []), "new Default": (new, []), "new Default 36°": (new, ["letter_lean=36"]), "old Glass": (old, ["theme=clear_glass"]), "new Glass": (new, ["theme=clear_glass"])}
 WAYS = {w: v for w, v in WAYS.items() if word in w}
 got = {w: {"p90": [], "janky": [], "pss": []} for w in WAYS}; names = list(WAYS); last = None
 for b in range(blocks):

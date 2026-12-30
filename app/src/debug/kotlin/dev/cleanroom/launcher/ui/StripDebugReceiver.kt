@@ -15,6 +15,7 @@ import android.view.ViewConfiguration
  *   adb shell am broadcast -n dev.cleanroom.launcher/.ui.StripDebugReceiver --es op down --es side right --ef d 120 --es letter M
  *   ... --es op move --ef d 40 [--es letter P | --ef y 600]      # what is left out stays
  *   ... --es op up      (or cancel, or state: only logs)
+ *   ... --es op shares --es draws fixed     # the letters' own shares of the tilt are the previews'; random: drawn again (026 T9b)
  *
  * side: right or left; d: dp from the letters' center line toward the screen's center (negative: toward the edge);
  * letter: a strip item (a letter, #, or first/last); y: dp from the top of the screen. Numbers go to `logcat -s WeirStrip`.
@@ -22,6 +23,11 @@ import android.view.ViewConfiguration
 class StripDebugReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val op = intent.getStringExtra("op") ?: return
+        if (op == "shares") {
+            ScrubberView.fixedShares = intent.getStringExtra("draws") == "fixed"
+            Log.i(TAG, "shares ${if (ScrubberView.fixedShares) "fixed" else "random"}")
+            return
+        }
         // The picker's strip lies over Home's; take it when it is on screen.
         val shown = ScrubberView.live.filter { !it.warmTwin && it.isShown && it.width > 0 }
         if (held?.view?.isAttachedToWindow == false) held = null

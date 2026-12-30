@@ -272,7 +272,7 @@ class DotPicker(context: Context, private val app: LauncherApp, private val shor
     fun applyStripSettings() {
         app.settings.state.value?.let { stripLeft = it.stripLeft; stripBoth = it.stripBothEdges }
         scrubber.leftSide = stripLeft; scrubber.bothEdges = stripBoth
-        app.settings.state.value?.let { scrubber.larger = it.stripLarger; scrubber.tilt = it.letterTilt; scrubber.travel = it.letterTravel; scrubber.apart = it.letterSpread }
+        app.settings.state.value?.let { scrubber.larger = it.stripLarger; scrubber.tilt = it.letterTilt; scrubber.travel = it.letterTravel; scrubber.distance = it.letterDistance }
         padList()
     }
 

@@ -17,11 +17,10 @@ object StripGeometry {
     /** The reach of the magnification and of the room between letters (02 §3, answer 015), in slots, with both strip sizes. */
     const val NEAR = 3.5f
 
-    /** What a strip size makes of the bulge, in dp (tasks 013 B1 and 020 C): the letters' center line from the edge, and P0. */
-    class Shape(val line: Float, val p0: Float)
-    /** P0 is 2.4 letters of 11. */
-    val COMPACT = Shape(18f, 26.4f)
-    val LARGER = Shape(28f, 72f)
+    /** What a strip size makes of the bulge, in dp (tasks 013 B1 and 020 C): the letters' center line from the edge. */
+    class Shape(val line: Float)
+    val COMPACT = Shape(18f)
+    val LARGER = Shape(28f)
 
     /** The band of the larger strip: its upper end, the entries' pitch and the letters' size, in one unit of length. */
     class Band { var top = 0f; var pitch = 0f; var letter = 0f }

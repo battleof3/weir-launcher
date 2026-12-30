@@ -94,13 +94,13 @@ object Panels {
         }
     }
 
-    /** Tasks 020 C7 and 023 E: the three sliders of the strip's bulge. [spoken] is a plural-free text with the number in it. */
+    /** Tasks 020 C7, 023 E and 026 C3: the three sliders of the strip's bulge. [spoken] is a plural-free text with the number in it. */
     enum class Bulge(val title: Int, val from: Int, val to: Int, val step: Int, val default: Int, private val shown: Int, private val spoken: Int, val back: Int,
         val get: (dev.cleanroom.launcher.data.Settings) -> Int, val with: (dev.cleanroom.launcher.data.Settings, Int) -> dev.cleanroom.launcher.data.Settings) {
-        TRAVEL(R.string.setting_letter_travel, StripTuning.TRAVEL_FROM, StripTuning.TRAVEL_TO, StripTuning.TRAVEL_STEP, StripTuning.TRAVEL_DEFAULT,
+        TRAVEL(R.string.setting_letter_travel, StripTuning.TRAVEL_FROM, StripTuning.TRAVEL_TO, 1, StripTuning.TRAVEL_DEFAULT,
             R.string.setting_percent, R.string.setting_letter_travel_spoken, R.string.setting_percent_default, { it.letterTravel }, { s, v -> s.copy(letterTravel = v) }),
-        SPREAD(R.string.setting_letter_spread, StripTuning.SPREAD_FROM, StripTuning.SPREAD_TO, StripTuning.SPREAD_STEP, StripTuning.SPREAD_DEFAULT,
-            R.string.setting_percent, R.string.setting_percent_spoken, R.string.setting_percent_default, { it.letterSpread }, { s, v -> s.copy(letterSpread = v) }),
+        DISTANCE(R.string.setting_letter_distance, StripTuning.DISTANCE_FROM, StripTuning.DISTANCE_TO, 1, StripTuning.DISTANCE_DEFAULT,
+            R.string.setting_dp, R.string.setting_dp, R.string.setting_dp_default, { it.letterDistance }, { s, v -> s.copy(letterDistance = v) }),
         TILT(R.string.setting_letter_tilt, 0, StripTuning.TILT_TO, StripTuning.TILT_STEP, StripTuning.TILT_DEFAULT,
             R.string.setting_letter_tilt_value, R.string.setting_letter_tilt_spoken, R.string.setting_letter_tilt_default, { it.letterTilt }, { s, v -> s.copy(letterTilt = v) });
 
@@ -115,7 +115,7 @@ object Panels {
         val a = p.activity
         var value = b.get(ctx.settings)
         val label = p.views.panelText("", secondary = false)
-        val preview = StripPreview(a, ctx.settings, p.theme)
+        val preview = StripPreview(a, ctx.settings, p.theme, onLine = b == Bulge.DISTANCE)
         val bar = slider(p, (b.to - b.from) / b.step, (value - b.from) / b.step, (b.default - b.from) / b.step)
         fun show() {
             label.text = b.label(ctx, value); preview.show(b.with(ctx.settings, value))

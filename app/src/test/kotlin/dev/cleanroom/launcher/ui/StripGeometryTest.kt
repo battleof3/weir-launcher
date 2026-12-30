@@ -92,10 +92,10 @@ class StripGeometryTest {
     /** C4: beside the letter whatever the finger does, above it (below near the top) only while the finger would cover it. */
     @Test fun indicatorKeepsItsPlaceAndMovesOutOfTheFingersWay() {
         for (w in listOf(320f, 360f, 432f)) for (s in listOf(g.LARGER, g.COMPACT)) {
-            val cap = maxOf(s.p0, w * StripTuning.TRAVEL_DEFAULT / 100f - s.line)
+            val cap = maxOf(26f, w * StripTuning.TRAVEL_DEFAULT / 100f - s.line)
             var was = 0f; var lifted = 0; var d = 0f
             while (s.line + d <= w) {
-                val peakU = s.line + minOf(cap, s.p0 + StripTuning.LEAD * d); val u = g.indicatorU(peakU, 17f, 6f, 28f)
+                val peakU = s.line + minOf(cap, 26f + StripTuning.LEAD * d); val u = g.indicatorU(peakU, 17f, 6f, 28f)
                 assertTrue(u + 28f <= w - 4f)
                 was = g.indicatorLift(was, u, s.line + d, 600f, 28f, 24f, 24f)
                 assertTrue("w=$w d=$d", kotlin.math.hypot(u - s.line - d, was) >= 52f - 0.01f)

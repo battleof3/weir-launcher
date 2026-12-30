@@ -2,6 +2,7 @@ package dev.cleanroom.launcher.settings
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Paint
 import android.view.View
 import android.widget.FrameLayout
 import dev.cleanroom.launcher.data.Settings
@@ -9,18 +10,19 @@ import dev.cleanroom.launcher.list.StripItem
 import dev.cleanroom.launcher.theme.Contrast
 import dev.cleanroom.launcher.theme.HomeKit
 import dev.cleanroom.launcher.theme.Theme
+import dev.cleanroom.launcher.theme.markAccent
 import dev.cleanroom.launcher.theme.ThemeKit
 import dev.cleanroom.launcher.ui.ScrubberView
-import dev.cleanroom.launcher.ui.StripTuning
 import dev.cleanroom.launcher.ui.dp
 import kotlin.math.ceil
 import kotlin.math.min
 
 /**
- * Tasks 020 C7 and 023 E: a piece of the letter strip with its bulge at the cap, from the selected letter up to where the bulge ends. It is the strip
+ * Tasks 020 C7 and 026 C3: a piece of the letter strip with its bulge at the limit, or with the finger [onLine], the resting line, and a mark where
+ * the finger is; from a little below the selected letter up to where the bulge ends. It is the strip
  * itself, laid out as on this screen and drawn smaller, so that shape, colors and angles are the real ones.
  */
-class StripPreview(context: Context, s: Settings, private val t: Theme) : FrameLayout(context) {
+class StripPreview(context: Context, s: Settings, private val t: Theme, private val onLine: Boolean = false) : FrameLayout(context) {
     private val strip = ScrubberView(context).apply {
         warmTwin = true; restVisible = true
         leftSide = s.stripLeft; larger = s.stripLarger
@@ -28,7 +30,8 @@ class StripPreview(context: Context, s: Settings, private val t: Theme) : FrameL
         applyTheme(t)
     }
     /** The bulge's three settings as in [s]; the preview keeps its height. */
-    fun show(s: Settings) { strip.travel = s.letterTravel; strip.apart = s.letterSpread; strip.tilt = s.letterTilt; if (strip.height > 0) strip.showAtCap(SELECTED) }
+    fun show(s: Settings) { strip.travel = s.letterTravel; strip.distance = s.letterDistance; strip.tilt = s.letterTilt; if (strip.height > 0) strip.showStill(SELECTED, onLine); invalidate() }
+    private val finger = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Contrast.withAlpha(t.markAccent, 0x60) }
     private val screenW = resources.displayMetrics.widthPixels
     private val screenH = resources.displayMetrics.heightPixels
 
@@ -44,12 +47,12 @@ class StripPreview(context: Context, s: Settings, private val t: Theme) : FrameL
     override fun onMeasure(w: Int, h: Int) {
         strip.measure(MeasureSpec.makeMeasureSpec(screenW, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(screenH, MeasureSpec.EXACTLY))
         strip.layout(0, 0, screenW, screenH)
-        setMeasuredDimension(MeasureSpec.getSize(w), ceil((strip.flank(SELECTED, StripTuning.SPREAD_TO) + dp(BELOW)) * SCALE).toInt())
+        setMeasuredDimension(MeasureSpec.getSize(w), ceil((strip.flank(SELECTED) + dp(BELOW)) * SCALE).toInt())
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         strip.layout(0, 0, screenW, screenH)
-        strip.showAtCap(SELECTED)
+        strip.showStill(SELECTED, onLine)
     }
 
     override fun dispatchDraw(c: Canvas) {
@@ -59,15 +62,21 @@ class StripPreview(context: Context, s: Settings, private val t: Theme) : FrameL
         c.clipRect(0, 0, width, height)
         c.translate(if (strip.leftSide) 0f else width - k * screenW, height - k * (strip.centerY(SELECTED, strip.leftSide) + dp(BELOW)))
         c.scale(k, k)
+        if (onLine) {
+            val x = if (strip.leftSide) strip.lineU else screenW - strip.lineU; val y = strip.centerY(SELECTED, strip.leftSide)
+            c.drawCircle(x, y, dp(FINGER), finger)
+        }
         super.dispatchDraw(c)
         c.restore()
     }
 
     private companion object {
-        const val SCALE = 0.6f
-        /** L: with room above it for the whole flank and below it for the full distances, at any spread. */
+        const val SCALE = 0.8f
+        /** L: with room above it for the whole flank. */
         const val SELECTED = 11
-        /** How much is shown below the selected letter's center: room for the next one, at any spread. */
-        const val BELOW = 124f
+        /** How much is shown below the selected letter's center: the next few. */
+        const val BELOW = 68f
+        /** The mark's radius: about a fingertip. */
+        const val FINGER = 16f
     }
 }

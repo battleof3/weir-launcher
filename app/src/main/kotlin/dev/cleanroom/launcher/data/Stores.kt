@@ -340,8 +340,8 @@ data class Settings(
     val resultsFromBottom: Boolean = false,
     /** Task 024 F3: the newly installed apps follow the settings entry at the end of the app list. */
     val recentApps: Boolean = true,
-    /** C1: the larger letter strip; false = the compact one. */
-    val stripLarger: Boolean = true,
+    /** 020 C1, 026 C4: the larger letter strip; false = the compact one. */
+    val stripLarger: Boolean = false,
     /** Task 024 C: how the clock is drawn: weights (0: the theme's own), size in percent, alignment. */
     val clockLook: dev.cleanroom.launcher.theme.ClockLook = dev.cleanroom.launcher.theme.ClockLook(),
     /** Task 024 B2: a swipe down on the strip's side of Home opens the quick settings. */
@@ -352,9 +352,9 @@ data class Settings(
     val tapEdge: Boolean = false,
     /** C7: the largest angle of the strip's letters, in degrees. */
     val letterTilt: Int = dev.cleanroom.launcher.ui.StripTuning.TILT_DEFAULT,
-    /** Task 023 A and C: how far the strip's letters come out, in percent of the width, and how far they move apart, in percent. */
+    /** Task 026 C3: how far the strip's letters come out, in percent of the width, and how far beyond the finger they start, in dp. */
     val letterTravel: Int = dev.cleanroom.launcher.ui.StripTuning.TRAVEL_DEFAULT,
-    val letterSpread: Int = dev.cleanroom.launcher.ui.StripTuning.SPREAD_DEFAULT,
+    val letterDistance: Int = dev.cleanroom.launcher.ui.StripTuning.DISTANCE_DEFAULT,
 ) {
     companion object {
         const val TOP_HEIGHT_AUTO = -1
@@ -463,12 +463,12 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         parallaxThemes = (str(K_PARALLAX, "") ?: "").split(',').filter { it.isNotEmpty() }.toSet(),
         springyEnds = bool(K_SPRINGY, true), parallaxTilt = bool(K_TILT, false), tiltFull = bool(K_TILT_FULL, false),
         companion = (str(K_COMPANION, "") ?: "").takeIf { it.isEmpty() || dev.cleanroom.launcher.companion.CompanionKind.known(it) } ?: "", companionAnimate = bool(K_COMPANION_ANIMATE, true), companionFollow = bool(K_COMPANION_FOLLOW, true),
-        favoritesInBlock = bool(K_BLOCK, false), resultsFromBottom = bool(K_FROM_BOTTOM, false), recentApps = bool(K_RECENT_APPS, true), stripLarger = bool(K_STRIP_LARGER, true),
+        favoritesInBlock = bool(K_BLOCK, false), resultsFromBottom = bool(K_FROM_BOTTOM, false), recentApps = bool(K_RECENT_APPS, true), stripLarger = bool(K_STRIP_LARGER, false),
         clockLook = clockLook(),
         quickSettingsSide = bool(K_QUICK_SIDE, true), tapEmpty = bool(K_TAP_EMPTY, false), tapStrip = bool(K_TAP_STRIP, false), tapEdge = bool(K_TAP_EDGE, false),
         letterTilt = int(K_LETTER_TILT, dev.cleanroom.launcher.ui.StripTuning.TILT_DEFAULT).coerceIn(0, dev.cleanroom.launcher.ui.StripTuning.TILT_TO),
         letterTravel = int(K_LETTER_TRAVEL, dev.cleanroom.launcher.ui.StripTuning.TRAVEL_DEFAULT).coerceIn(dev.cleanroom.launcher.ui.StripTuning.TRAVEL_FROM, dev.cleanroom.launcher.ui.StripTuning.TRAVEL_TO),
-        letterSpread = int(K_LETTER_SPREAD, dev.cleanroom.launcher.ui.StripTuning.SPREAD_DEFAULT).coerceIn(dev.cleanroom.launcher.ui.StripTuning.SPREAD_FROM, dev.cleanroom.launcher.ui.StripTuning.SPREAD_TO),
+        letterDistance = int(K_LETTER_DISTANCE, dev.cleanroom.launcher.ui.StripTuning.DISTANCE_DEFAULT).coerceIn(dev.cleanroom.launcher.ui.StripTuning.DISTANCE_FROM, dev.cleanroom.launcher.ui.StripTuning.DISTANCE_TO),
         )
     }
 
@@ -537,8 +537,8 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
             .putInt(K_CLOCK_WEIGHT, n.clockLook.timeWeight).putInt(K_DATE_WEIGHT, n.clockLook.textWeight).putInt(K_CLOCK_SIZE, n.clockLook.size).putString(K_CLOCK_ALIGN, n.clockLook.align.id)
             .putBoolean(K_QUICK_SIDE, n.quickSettingsSide)
             .putBoolean(K_TAP_EMPTY, n.tapEmpty).putBoolean(K_TAP_STRIP, n.tapStrip).putBoolean(K_TAP_EDGE, n.tapEdge)
-            .putInt(K_LETTER_TILT, n.letterTilt).putInt(K_LETTER_TRAVEL, n.letterTravel).putInt(K_LETTER_SPREAD, n.letterSpread)
-            .remove("letter_tilt")
+            .putInt(K_LETTER_TILT, n.letterTilt).putInt(K_LETTER_TRAVEL, n.letterTravel).putInt(K_LETTER_DISTANCE, n.letterDistance)
+            .also { e -> DROPPED.forEach { e.remove(it) } }
             .putString(K_THEME, n.themeId)
             .putString(K_ACCENT, n.accentId)
             .putString(K_CLOCK_LAYOUT, n.clockLayout.id)
@@ -667,7 +667,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         const val K_COMPANION_ANIMATE = "strip_companion_animate"
         const val K_COMPANION_FOLLOW = "strip_companion_follow"
         const val K_BLOCK = "favorites_in_block"
-        const val K_STRIP_LARGER = "strip_larger"
+        const val K_STRIP_LARGER = "strip_letters_larger"
         const val K_CLOCK_WEIGHT = "clock_weight"
         const val K_DATE_WEIGHT = "clock_date_weight"
         const val K_CLOCK_SIZE = "clock_size"
@@ -676,9 +676,13 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         const val K_TAP_EMPTY = "double_tap_empty"
         const val K_TAP_STRIP = "double_tap_strip"
         const val K_TAP_EDGE = "double_tap_edge"
-        /** Not "letter_tilt": builds before task 023, none of them released, wrote their default of 12 there. */
-        const val K_LETTER_TILT = "letter_tilt_most"
-        const val K_LETTER_TRAVEL = "letter_travel"
-        const val K_LETTER_SPREAD = "letter_spread"
+        const val K_LETTER_TILT = "letter_lean"
+        const val K_LETTER_TRAVEL = "letter_limit"
+        const val K_LETTER_DISTANCE = "letter_distance"
+        /**
+         * Task 026 C4: what earlier builds stored for the strip belongs to another curve, and the letters' size may have been written without
+         * a choice. These names aren't read any more, so everyone starts from the new defaults once; they go with the next change of a setting.
+         */
+        val DROPPED = listOf("strip_larger", "letter_tilt", "letter_tilt_most", "letter_travel", "letter_spread")
     }
 }

@@ -98,14 +98,28 @@ class StoredNamesTest {
         assertTrue(s.notifHintDone && s.homePromptShown && s.contactsPermissionAsked)
         assertEquals("ff102030,ff405060", s.wallpaperColors)
         s.update { it } // everything is written back under the same names, with the same values, and what came later with its default
-        val later = mapOf("favorites_in_block" to false, "strip_larger" to true, "letter_tilt_most" to 24, "letter_travel" to 40, "letter_spread" to 110, "results_from_bottom" to false, // 0.8.0
+        val later = mapOf("favorites_in_block" to false, "results_from_bottom" to false, // 0.8.0
             "recent_apps_at_end" to true, "swipe_down_v2" to "shade", "quick_settings_side" to true, "double_tap_empty" to false, "double_tap_strip" to false, "double_tap_edge" to false,
             "clock_weight" to 0, "clock_date_weight" to 0, "clock_size" to 100, "clock_align" to "own",
+            "strip_letters_larger" to false, "letter_lean" to 24, "letter_limit" to 29, "letter_distance" to 26,
             "weather_tap" to "auto", "weather_tap_app" to "") // 0.9.0
         assertEquals(before + later, p.all)
-        s.update { it.copy(favoritesInBlock = true, stripLarger = false, letterTilt = 20, letterTravel = 55, letterSpread = 90, resultsFromBottom = true) }
+        s.update { it.copy(favoritesInBlock = true, stripLarger = true, letterTilt = 20, letterTravel = 55, letterDistance = 90, resultsFromBottom = true) }
         val again = SettingsStore(c, CoroutineScope(u), u).current()
-        assertTrue(again.favoritesInBlock && !again.stripLarger && again.letterTilt == 20 && again.letterTravel == 55 && again.letterSpread == 90 && again.resultsFromBottom && again.topHeightDp == 210)
+        assertTrue(again.favoritesInBlock && again.stripLarger && again.letterTilt == 20 && again.letterTravel == 55 && again.letterDistance == 90 && again.resultsFromBottom && again.topHeightDp == 210)
+    }
+
+    /** Task 026 C4: what 0.8.0 stored for the letters is dropped once, their size too; later choices are kept over the next update. */
+    @Test fun theLettersStartAnewOnce() {
+        val p = c.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val old = mapOf("letter_tilt_most" to 10, "letter_travel" to 60, "letter_spread" to 150)
+        p.edit().putBoolean("strip_larger", true).putBoolean("strip_left", true).also { e -> old.forEach { (k, v) -> e.putInt(k, v) } }.commit()
+        val s = SettingsStore(c, CoroutineScope(u), u).current()
+        assertTrue(!s.stripLarger && s.letterTilt == 24 && s.letterTravel == 29 && s.letterDistance == 26 && s.stripLeft)
+        SettingsStore(c, CoroutineScope(u), u).update { it.copy(stripLarger = true, letterTravel = 40) }
+        assertTrue(old.keys.none { it in p.all } && "strip_larger" !in p.all)
+        val again = SettingsStore(c, CoroutineScope(u), u).current()
+        assertTrue(again.stripLarger && again.letterTravel == 40 && again.letterDistance == 26)
     }
 
     /** The icon settings, and with them the only entries the app list leaves out by a setting: the Arcticons packs' own ("show_arcticons"). */
