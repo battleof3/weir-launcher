@@ -113,6 +113,15 @@ empty counterparts of `app/src/release`. They are accepted from the shell only (
   `A11YP`; each node line includes `heading=`). `--es cmd order` prints where a screen reader stops, in its order;
   `--es cmd walk --es to next --ei n 20` (or `prev`) moves the focus through that order and scrolls a list on at its end.
 
+### The letters under the finger (task 026)
+
+Every number of the curve and the tilt is in `ui/StripTuning.kt`. A letter's own share of the tilt is drawn anew at each pass; for pictures that can be compared, fix the draws (debug builds):
+
+```
+adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_STRIP -n dev.cleanroom.launcher/.ui.StripDebugReceiver --es op shares --es draws fixed   # or random
+adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_STRIP -n dev.cleanroom.launcher/.ui.StripDebugReceiver --es op state    # tag WeirStrip: place, size and angle of every letter
+```
+
 ### Themes and wallpapers (task 007)
 
 ```
@@ -210,7 +219,7 @@ start. They need the samples, the test packs `light`, `big` and `huge`, and the 
 | `tools/start_bench.py` | cold starts in every state of part A1 |
 | `tools/speed_bench.py` | part A2: reaction times and missed frames, two builds interleaved |
 | `tools/type_bench.py` | 021 T20: from a typed letter to its app rows, and missed frames while typing; the build before, results from the top and from the bottom, interleaved |
-| `tools/scrub_bench.py` | 020 T24, T25: 20 s of scrubbing per block, in Default, in Glass and with the letters' tilt: frame times, missed frames, memory after |
+| `tools/scrub_bench.py` | 020 T24, T25: 20 s of scrubbing per block, in Default, in Glass and with the letters' tilt, with the Compact strip in both builds: frame times, missed frames, memory after |
 | `tools/mem_bench.py` | part A3: memory 15 s after Home, two builds interleaved |
 | `tools/session.py` | part B1 and T5 (answer 019): the scripted session over every surface and everything on B1's list, repeatable by its seed; at least 4 whole rounds, then 5 more with a memory reading after each (about 2.5 hours). `-m 35` runs for minutes instead, `-c` goes on in the same process where the script stopped, `-x 3` adds rounds after the end; `-n 4` makes just that many rounds with a reading after each, `-t true` plays music all the time and changes the track every four seconds (task 019). Before: `tools/session_data.sh`, and Glass's wallpaper as below |
 | `tools/session_data.sh` | a test contact and a text message for the session's search sources |
@@ -351,6 +360,8 @@ adb shell am start-foreground-service -n dev.cleanroom.notifier/.MediaService --
 adb shell am start-foreground-service -n dev.cleanroom.notifier/.MediaService --es cmd actions|offer --es actions LIST [--es s B]
 adb shell am start-foreground-service -n dev.cleanroom.notifier/.MediaService --es cmd take --es actions LIST --ei ms 500 \
     [--es during playing|buffering|skipping|connecting] [--ez endstate false]
+adb shell am start-foreground-service -n dev.cleanroom.notifier/.MediaService --es cmd deaf --ez on true|false   # 026 T14: logs a pause and goes on playing
+adb shell am start-foreground-service -n dev.cleanroom.notifier/.MediaService --es cmd state --es during buffering|playing|paused|skipping|connecting   # from now on
 adb logcat -s NotifierMedia
 ```
 

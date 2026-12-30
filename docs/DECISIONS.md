@@ -47,7 +47,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Package replaced while scrubbing:** the new model is held (`heldModel`) and applied after release.
 
 ## Letter strip and scrubbing
-- **Glyphs:** favorites marker star, more marker "...". Hysteresis 15 % of a slot; haptic tick (`CLOCK_TICK`) at most every 30 ms. The bulge in use: "Task 023". Magnification keeps its own fall-off (3.5 slots, 100 ms in, 225 ms out); its size is under "The selected letter" in task 013 C.
+- **Glyphs:** favorites marker star, more marker "...". Hysteresis 15 % of a slot; haptic tick (`CLOCK_TICK`) at most every 30 ms. The bulge in use: "Task 026". Magnification keeps its own fall-off (3.5 slots, 100 ms in, 225 ms out); its size is under "The selected letter" in task 013 C.
 - **Geometry:** see "Task 020". The compact strip's band is 75 % of the original one (its top moves down a quarter). Either size ends above the navigation area, the dot button's band (only on the edge the button shares) and 24 dp. Gesture exclusion: one rect per edge, 200 dp at most each (API 29+).
 - **Both edges (task 004 B1):** setting "Letter strip from both edges" (on). A touch on the button's edge never starts inside the button's area. The rest strip fades out/in during the 225 ms relax while used from the other edge.
 - **Release:** ACTION_UP's own y decides the selected item. Opening from Home jumps; with the spotlight setting off, a target within one screen scrolls smoothly (90-140 ms), further jumps. Home/list change is a 150 ms fade.
@@ -152,13 +152,13 @@ answer numbers name what an entry implements; later answers and tasks win over e
 | Home | Gestures | swipe_down | swipe down on Home |
 | Home | Gestures | quick_side, quick_access | quick settings from the strip's side; the access it needs (only on a phone where the other way is known to fail) (024 B2) |
 | Home | Gestures | lock_taps | double tap to lock: empty space, letter strip, top edge (024 B3) |
-| Home | Media (media) | media | media controls on Home (task 006 B; explains and offers the access flow without notification access) |
+| Home | Media (media) | media, media_pause | media controls on Home (task 006 B; explains and offers the access flow without notification access); pause when swiped away (026 D2) |
 | Clock, weather and agenda | Clock (clock) | clock_layout, clock_look, clock_alarm, clock_battery, clock_steps, clock_screen_time | layout, weights, size and alignment (024 C), extras, Glance's tiles |
 | Clock, weather and agenda | Weather (weather) | weather_show, weather_where, weather_place, weather_unit, weather_tap | the weather settings; what a tap on the weather does (024 D1) |
 | Clock, weather and agenda | Weather | weather_credit, weather_link_om, weather_link_met, weather_link_license | source credits and license link |
 | Clock, weather and agenda | Agenda (agenda) | agenda_range, agenda_calendars | the agenda settings |
 | App list and letter strip | App list (list) | order, applist_preview, applist_swipes, recent_apps | order inside a letter, preview style, the favorites' swipes, recently installed apps at the end |
-| App list and letter strip | Letter strip (strip) | strip, strip_side, strip_size, letter_travel, letter_spread, letter_tilt, strip_both, strip_scrub | strip on Home, side, size, travel, spread, tilt, both edges, only the selected section while scrubbing |
+| App list and letter strip | Letter strip (strip) | strip, strip_side, strip_size, letter_travel, letter_distance, letter_tilt, strip_both, strip_scrub | strip on Home, side, size, travel, distance from the finger, tilt, both edges, only the selected section while scrubbing |
 | Dot button | Button (button) | dot_show, dot_position | show; right, left or following the strip (012 G) |
 | Dot button | Icon (icon) | dot_icon | the button's icon (new row; also still in the button's own menu) |
 | Dot button | Gestures (gestures) | dot_gestures | gestures (disabled with the reason while the button is hidden) |
@@ -255,6 +255,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Memory after scrubbing:** the runtime is asked once, 4 s after the strip was used, to give back pictures no longer used.
 - **Typing with results from the bottom** is left as it is: no cost of its own was found, and the difference is within what runs of the same build differ by.
 - **Size of 0.8.0:** the release APK grows by 34 KB (1.7%) over 0.7.0 for tasks 020 to 023; no new pictures or libraries.
+- **Size of 0.9.0:** 74 KB (3.6%) over 0.8.0 for tasks 024 and 026, of which 026 is 4 KB; no new pictures or libraries.
 - **Cold start of 0.8.0:** its median is 3.5 to 7 ms (1 to 2%) above 0.7.0's on the emulator, with equal means in one of the runs. Task 023 adds nothing to it: a build from the middle of round 35 is as slow. Which part of tasks 020 to 022 it comes from was not looked for: it is less than one start differs from the next (270 to 339 ms). Accepted for that reason.
 - **Round 32 size:** the release APK grows by 7,412 bytes (0.4 %) for the fixes of QA rounds 28 and 29; no new pictures or libraries.
 - **Debug builds store their code uncompressed:** it was unpacked at every start, which made debug cold start grow with the code (393 to 417 ms; 382 against 403 ms after the change). The debug APK is therefore about 11 MB. Release is not changed.
@@ -416,7 +417,7 @@ Changed:
 
 ### B. Media controls on Home
 - **Source:** `MediaSessionManager` sessions through the launcher's notification-listener component (spec 06 §1 item 1; the notifications toggle need not be on). Registered only between Home's onStart and onStop, 450 ms after onStart (never on the start-up path), and only with the setting on and access granted; with either missing nothing runs.
-- **Which session:** the playing one (also buffering, connecting, skipping) with the latest "went to playing" time, per session token in memory; a session first seen while playing ranks by the platform's order. Otherwise the most recently paused one within the grace.
+- **Which session** (one that was swiped away is passed over, "Task 026"): the playing one (also buffering, connecting, skipping) with the latest "went to playing" time, per session token in memory; a session first seen while playing ranks by the platform's order. Otherwise the most recently paused one within the grace.
 - **Times:** after a pause the element stays 10 minutes with play shown (debug knob `--el media_grace_ms N`); a stopped, errored or gone session removes it at once.
 - **Place:** directly above the first favorite row, never above the favorites' upper limit (below the top area, the heads-up room or the hint card). While shown it counts as content: on automatic height the favorites' bottom edge stays and they may scroll; with a set height they move down by its height (answer 007 §1 as amended by 006 B2). The picture starts where the favorites' icons or plates start and the buttons end before the strip's touch area. In right-to-left the places mirror with the rows. Not shown in the app list or search.
 - **Look and measures:** see "Task 019".
@@ -551,7 +552,7 @@ Changed:
 - Ten line icons drawn for this project (48 grid, stroke 2), in the theme's icon color with the line packs' shadow; on the device's icon shape with the 22 % wash when the pack is adaptive, as for the monochrome value. The category comes with the app's other data and is kept for paused work apps.
 
 ### C. The strip's reach
-- **Values:** see "Task 023"; P grows by 1.15 times the finger's distance d up to the cap.
+- **Values:** see "Task 026"; P grows by 1.15 times the finger's distance d up to the limit.
 - **Indicator:** apart from the letters, beside the selected one toward the screen's center on either edge; out of the finger's way as in "Task 020".
 - **Animations off:** no lean, no growing or relaxing; the bulge still follows the finger's distance.
 - **Frosted glass:** the plate becomes a curved ribbon under the letters, without its outline.
@@ -760,12 +761,12 @@ Changed:
 ## QA round 36 (round 37)
 - **Memory after a scrub:** what differed from one start to the next was not memory in use but pictures no longer used, native memory the runtime frees only when it collects: after a forced collection 0.8.0
   holds the same 57 MB after an install and after a restart, and without one up to 5 MB more. So the collection of 011 B1 is asked for 4 s after the strip was used, too.
-- **The strip's larger letters over the bare wallpaper** have their shadow four times instead of three: they stand lower than the labels, where the veil is thinner. They are then at most 2% below the lower of two labels.
+- **The strip's letters over the bare wallpaper** (both sizes since task 026) have their shadow four times instead of three: they stand lower than the labels, where the veil is thinner. They are then at most 2% below the lower of two labels.
 - **A weather symbol that begins a line in the block** is moved by its own empty margin, read from the drawing (`WeatherSymbols.margins`), so that what is drawn begins at the shared edge.
 - **The hint about notifications** gets smaller rather than break inside a word (`WholeWords`).
 - **Kept from the reports:** the media picture's size at 320 dp (69 against 68 dp: rounding of the size step); the room below Analog and Big with the weather (the symbol counts with its whole picture, see "The block"); Skeuomorphic's panel 6 dp
   lower with media (it belongs to the controls' own room, T6 of 019); a downward swipe that starts on the media controls doesn't scroll the favorites (the controls are not part of the list, and a swipe there is one on Home); short labels cut at
-  320 dp with font 2.0 and the largest step (three choices for larger text at once); the small preview of the strip's sliders (true to scale); M and P lean less (their own share, 023 D); the web row cut on a screen of 640 dp under a
+  320 dp with font 2.0 and the largest step (three choices for larger text at once); the small preview of the strip's sliders (true to scale); the web row cut on a screen of 640 dp under a
   keyboard of 420; a suggestions bar that a keyboard doesn't declare.
 
 ## QA round 30 parts 2 and 4, round 32 (round 35)
@@ -825,9 +826,8 @@ Numbers are dp at the default size step (1.15) and scale with the step, except t
 Numbers are dp at the default size step (1.15) unless marked as fixed.
 
 ### Rows (`HomeRows`)
-- **Favorites:** pitch 60, icon 40, 24 to the label. Icons start 48 (fixed) from the screen's edge, 40 (fixed) after the strip's or the button's column. **The pitch on a short screen** is what nine rows have between the room for
-  a heads-up card and the lowest place of the last row, 50 at the least; the icon is at most the pitch less 16. It counts the dot button also where it is off, so that switching it doesn't move the rows.
-- **App list** 48, **search** 52, 60 and 80, **options sheet** 52 and 60; search, sheet and favorites never under 48 (fixed). The icon-pack rows and the reorder screen keep their sizes.
+- **Favorites** have the app list's rows ("Task 026"). Icons stand on the center line of a square of 40 that starts 48 (fixed) from the screen's edge, 40 (fixed) after the strip's or the button's column.
+- **App list** 48, **search** 52, 60 and 80, **options sheet** 52 and 60; search and sheet never under 48 (fixed). The icon-pack rows keep their sizes.
 - **Previews:** 24 more for the title and one line, 20 for each further line, and more where the lines need it at a large system font. The label, title and text stand in the row's middle as one group.
 - **The section letters** fade with the strip over them, in `Motion.FAST`, and return on release.
 - **The other edge's touch area** is 44 (fixed) with both strip sizes. Its gesture exclusion is no taller than the compact strip's.
@@ -841,35 +841,48 @@ Numbers are dp at the default size step (1.15) unless marked as fixed.
 - **After a start** the agenda's lines keep the room they had last time, as in the low placement, so nothing moves when they come. The first start after a change of theme or layout can move once.
 
 ### The strip (`StripGeometry`)
-- **Larger:** line 28 from the edge, P0 72, both fixed. **Compact:** 18 and 26.4. The offset falls as a cosine bell. The magnification keeps 3.5 slots. The bulge itself: "Task 023".
+- **Larger:** line 28 from the edge. **Compact** (default): 18. Both fixed. The magnification keeps 3.5 slots. The bulge itself: "Task 026".
 - **The band's upper end** stops 8 below what the top area draws in the strip's own column, line by line: beside a centered clock or Glance's tiles the strip may reach higher.
 - **The indicator** leaves for a place above the finger, or below it near the top, in 120 ms.
 - **The favorites marker** gets no dot in themes where the current letter does: its shape and color stand out.
 - **Letter sizes** are drawn in steps of 2 px while they grow, so the platform's store of letter pictures stays small.
 - **Letters in use are drawn from pictures** (T25): each letter with its shadow is drawn once at its size at rest, and that picture is moved, turned and enlarged; an enlarged letter is drawn sharp over it, after
-  all shadows. The platform blurred every shadow anew for each size and angle, which cost 10 points more missed frames than 0.7.0. The sharp letter comes from a mask made once at the largest size ("Task 023"). An enlarged letter's shadow is now as much wider as the letter is. The pictures are made at the first touch, four a frame. The unseen copy that warms the letters after a start draws only the letters themselves: it neither makes the pictures (2.6 MB) nor blurs shadows nobody would see (1.9 MB); the first touch is as fast without.
+  all shadows. The platform blurred every shadow anew for each size and angle, which cost 10 points more missed frames than 0.7.0. The sharp letter comes from a mask made once at the largest size (whole degrees and any size need no new picture). An enlarged letter's shadow is now as much wider as the letter is. The pictures are made at the first touch, four a frame. The unseen copy that warms the letters after a start draws only the letters themselves: it neither makes the pictures (2.6 MB) nor blurs shadows nobody would see (1.9 MB); the first touch is as fast without.
 - **Glass's bent panel** (T25): from Android 10 on its fill is a strip of triangles instead of three outlines, because an outline costs the whole box around the bulge, which is mostly empty. Its sides lie under the edge line. The bend goes through every measured point (about 2.7 dp) where it is narrow, every third where it is wide, and every fifteenth where the sides are straight.
 - **Panels:** 32 wide around the line, the leather's groove 28.
 - **Letter size and pitch with a full strip** (T17; dp, all 29 entries selectable in order): 13.0 and 15.0 on 360 x 640 with 3 buttons; 13.9 and 15.9 on 360 x 800; 17.7 and 19.7 at the largest step; 16.0 and 18.0 with Glance and an agenda, low
   and in the block, and with the button on either edge or off. Compact: 11.0 and 15.6.
 
-## Task 023: letters that spread and tilt
-**All numbers that may be adjusted are in one file, `ui/StripTuning.kt`**, by the task's parts A to D. `StripBulge` works out place, size, angle and opacity of every letter once per frame, for the letters, the panel, the companion and the previews alike.
-- **The task's formula as it stands,** for each side of the finger apart. K on a side is made smaller where the second letter from the selected one would otherwise fade or touch the button. That is worked out for the place 2.65 slots from the finger (2 letters and the
-  0.65 slots the finger can be off the selected letter), not for the letter itself, so nothing jumps when the selection changes.
-- **The dot button:** beside it the letters needn't stay above it. Over the first 36 dp of room between the button's area and those letters the limit moves from the button's upper edge to the navigation bar.
-- **Fading:** over 28 dp before the status bar, the cutout or the navigation bar; less where the first or last letter stands nearer to it without spreading. At P0 nothing fades.
-- **Past the first or last letter** the bulge stays at that letter, so it stays the large one. Before, the bulge went off the strip's end with the finger.
-- **The aim point** is the task's: at the finger's height and as far out as the finger, at least 80 dp beyond the selected letter.
-- **Own amounts:** a fixed table for A to Z, by the letter and not by its place, so it stays the same when entries come and go. Neighbors in a full strip differ by 23% of the setting's value or more; all together add up to 0. Letters of other scripts use the same table by their
-  code. On the left edge the whole picture is mirrored, the own amounts too.
-- **Between two letters:** the angle is 0 up to half a slot from the finger. The selected letter can be up to 0.65 slots away (the hysteresis), and is then turned by a few degrees at most. The task's formula says so, and upright at once would be a jump.
-- **No overlap:** two neighbors whose turned boxes would come nearer than 0.5 dp both turn less, as far as needed.
-- **The slider's end stays at 36°:** no letters touch in any of the tests' sizes and settings, and they can be read.
-- **Whole degrees at every setting.** An enlarged letter is drawn from a mask made once per letter at its largest size, so no angle or size makes a new picture. Drawn as text, the letters' own angles cost about 4 points more missed frames in Glass than 0.7.0.
-- **The panel** ends 3 dp before a bar with its own rounding where letters fade; the letters there are inside it.
-- **Settings:** `letter_travel`, `letter_spread`, `letter_tilt_most`. The last is a new name because builds between 020 and 023, none of them released, stored 12 under `letter_tilt`; everybody gets 24.
-- **The previews** hold the finger just where the bulge reaches its cap. They keep their height while a slider moves: room for the flank at the largest spread. With animations off nothing leans there either.
+## Task 026: Home like the list, the letters' curve, media controls that swipe away
+### A. Rows
+- **The app list's rows are the measure:** row 48, icon about 31, label at 112 at the default step; the five steps give 37.6, 41.6, 48, 54.4 and 62.8 dp. At the two smaller steps rows on Home are under the usual 48 dp for touch, as in the list; the task asks for
+  it. The reorder screen, the favorites page and search keep 48 at the least.
+- **The media controls keep their size** (T6). Their picture starts as near the icons' new edge as its size allows; only the texts' room may be a few dp narrower.
+- **More rows are on screen,** so a scroll of Home draws more: with 20 favorites 95% of the frames within 57 to 61 ms instead of 48 on the emulator. Accepted, because it comes from the sizes asked for: with as many rows on screen (the largest step
+  against ea13a43's default) both builds have 48, and ea13a43 at its smallest step has 57.
+
+### B. The ends of the list
+- **One lower edge for every placement:** 90% of the screen or the upper edge of the dot button's band, whichever is higher. At a set height the list reached the bottom bar before.
+- **Touches beyond the cut** go to Home, not to a row that can't be seen there.
+- **Skeuomorphic's leather panel** stays in place while a springy end moves the rows and their grooves in it.
+
+### C. The letters (`ui/StripTuning.kt` holds every number that may be adjusted, `StripBulge` works them out once per frame for letters, panel, companion and previews)
+- **A letter's own share** is drawn when the bulge reaches it and at touch-down, and kept until the bulge has left it. A letter skipped between two frames has had a pass. The previews and `op shares --es draws fixed` use a table in which neighbors differ by 0.24 or more.
+- **No overlap:** two neighbors whose turned boxes would come nearer than 0.5 dp both turn less. Smoother rules were tried; each broke T9's least tilt of 7 degrees. So the angle can change by up to 7 degrees over a twentieth of a slot at the defaults on 432 dp, and up to 14 with a wide
+  letter (W, X) on small screens, at larger steps or at 36 degrees. In recordings of a slow scrub no jump was seen.
+- **Whole degrees at every setting;** past the first or last letter the bulge stays at that letter; the left edge is a mirror image, the own shares too.
+- **Stored names:** `letter_lean`, `letter_limit`, `letter_distance`, `strip_letters_larger` are new, so what 0.8.0 stored (`letter_tilt_most`, `letter_travel`, `letter_spread`, `strip_larger`) is never read and goes at the next change of a setting. That makes "once" hold without a
+  mark of its own. Going back to 0.8.0 gives its defaults.
+
+### D. Media controls that swipe away (`SwipedAway` the rules, `SwipedPlayers` the players)
+- **At the moment of the swipe** a player that buffers, connects or skips counts as playing, so that what it does next doesn't bring the controls back at once.
+- **What the player does is told when the finger lets go,** not after the controls have left: leaving Home at once can't lose it.
+- **Under 1 second** means the time spent paused; buffering after the pause isn't counted. A player that paused because it was told to is not given that second: any play after it is a new start.
+- **A pause found on return to Home** counts as a long one, since nobody saw when it began. A session that is missing from the system's list counts as stopped.
+- **A new session of an app whose controls were swiped away** shows once it plays; found paused, it stays away. A paused session of another app that appears later shows as before.
+- **The dismiss sign** is the rows' own (`SwipeSign`). The press mark ends at once when the swipe begins. While they move, the controls are drawn past their slot, below the strip and the dot button.
+- **A fling is judged by the speed on the screen.** Before, the speed was read relative to the row, which moves with the finger, and came out near 0 or backward: a short fling on a notification row dismissed in 1 of 20 tries, now in 28 of 30. The rows and the
+  notification panel gain from it too.
 
 ## Task 021: search results from the bottom
 The setting is `results_from_bottom` (Search, Results, "Result order"); the default is from the top. From the top nothing changed but the field's place.
@@ -911,7 +924,7 @@ The setting is `results_from_bottom` (Search, Results, "Result order"); the defa
   - the first normal frame builds all GPU programs of Home at once, up to 1.5 s in Glass drawn in software. The first frame drawn as a picture puts that off by a frame, it doesn't save it. A start right after an install, as measured there, always pays it;
   - `RenderWarmUp` opens a second drawing surface at the process's start and closes it after the first frame, on the same render thread;
   - 0.7 s after Home the list and the strip's large letters are drawn once, unseen: five frames in 0.3 s;
-  - soft ends, the companion, parallax and the tilt sensor's registration (a call into the system on the main thread, in one trace of QA r30 p3) follow within half a second;
+  - springy ends, the companion, parallax and the tilt sensor's registration (a call into the system on the main thread, in one trace of QA r30 p3) follow within half a second;
   - 0.7.0's titles and artists are drawn with several blurred shadows in every frame, but nothing was playing there.
   Moving the unseen drawing later, or leaving it out while frames are late, would be the first thing to try.
 
@@ -922,7 +935,6 @@ The setting is `results_from_bottom` (Search, Results, "Result order"); the defa
 - **Home's first frame has the top area's height of last time:** the height is stored with what it was measured for, and stored weather is read before the settings ask for it. Agenda lines come a moment later, in space already held.
 - **The top area fades in only after the frame that laid it out,** so the fade is seen and not skipped.
 - **Rows and media card move with one animation** when a favorite is added or removed: with rows only added below, the list slides; else the rows do.
-- **Favorites that don't fit** fade out over 48 dp at the end instead of being cut. Only the two bands are drawn apart, and the fade is plain steps of two whole pixels, eased at both ends (32 wider ones showed as stripes, and edges between two pixels as lines, QA r30): a picture of the whole list, or a gradient taken out of the bands, ended the emulator's graphics within a minute with everything on. Skeuomorphic still ends at its leather panel's stitching.
 - **A paused player's ten minutes** count from the pause, also over a restart: from the player's last position update where it gives one.
 - **The dot button's menu and the icon chooser** are solid in every theme but the see-through ones, for legible texts.
 - **Animations of rows ask `Motion.enabled`** and end at the resting size, so no row can stay enlarged with system animations off (004 T29).
