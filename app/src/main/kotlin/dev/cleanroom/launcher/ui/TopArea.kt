@@ -459,10 +459,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         timeCol.addView(t, LinearLayout.LayoutParams(-1, -2))
         headRow.addView(timeCol, LinearLayout.LayoutParams(0, -2, 1f))
         val centered = look.align == ClockAlign.CENTER
-        val wb = WeatherBadge(context, large = !centered, onDateLine = centered).apply {
-            setOnClickListener { onWeatherTap(it) }
-            dev.cleanroom.launcher.weather.WeatherUi.holdOpensCard(this) { onWeatherHold(it) }
-        }
+        val wb = WeatherBadge(context, large = !centered, onDateLine = centered).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
         if (!centered) headRow.addView(wb, LinearLayout.LayoutParams(-2, -2).apply { marginStart = sdpi(WEATHER_GAP_DP) })
         col.addView(headRow, LinearLayout.LayoutParams(-1, -2))
         val dateRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -519,7 +516,22 @@ class TopArea(context: Context) : FrameLayout(context) {
     }
 
     /** The agenda's column takes touches over its whole height, but a tap does something only from the agenda down. */
-    fun tapsFrom(v: View): Float = agendaList?.let { if (v === it.parent) if (it.visibility == View.VISIBLE) it.top.toFloat() else Float.MAX_VALUE else null } ?: 0f
+    fun tapsFrom(v: View): Float = agendaList?.let { if (v === it.parent) if (it.visibility == View.VISIBLE) (it.top - agendaGap(it)).toFloat() else Float.MAX_VALUE else null } ?: 0f
+
+    /** Task 025 M1: the weather as it is drawn now, what a screen reader says for it, and what else can be touched around it; null: not shown. */
+    val weatherView: View? get() = (if (body != null) body?.weatherView else weatherBadge)?.takeIf { weather != null && it.isShown && it.width > 0 && it.height > 0 }
+    val weatherSpoken: CharSequence? get() = weather?.description
+    fun weatherNeighbors(): List<View> {
+        val b = body
+        val clock = if (b != null) b.neighbors else listOf(timeView, dateView) + extras?.neighbors.orEmpty()
+        val rows = agendaList?.let { al -> List(al.childCount) { al.getChildAt(it) } }.orEmpty()
+        return (clock + rows).filterNotNull().filter { it.isShown && it.width > 0 && it.height > 0 }
+    }
+
+    fun inAgenda(v: View) = v.parent === agendaList
+
+    /** The gap above the agenda's first line. It opens the agenda too, but for the part that the weather's target takes. */
+    private fun agendaGap(al: View) = (al.layoutParams as LinearLayout.LayoutParams).topMargin
 
     private fun addAgenda(col: LinearLayout) {
         if (content == TopContent.CLOCK_AGENDA) {
@@ -527,17 +539,16 @@ class TopArea(context: Context) : FrameLayout(context) {
                 onEvent = { e, v -> onAgendaEventTap(e, v) }
                 setOnClickListener { onAgendaAreaTap(it) }
                 setOnLongClickListener { onLongPress(); true }
-                setPaddingRelative(0, sdpi(12f), 0, 0)
                 contentDescription = context.getString(dev.cleanroom.launcher.R.string.agenda_title) // opens all of it; each event is a stop of its own
             }
-            col.addView(al, LinearLayout.LayoutParams(-1, -2))
+            col.addView(al, LinearLayout.LayoutParams(-1, -2).apply { topMargin = sdpi(12f) })
             agendaList = al
             maskAgenda()
             // QA r14 part 3: the agenda's tap area spans the top area's whole width at its height (also the column's side
             // padding, which is wide at large size steps), not only the list's own width.
             var downY = -1f
             col.setOnTouchListener { _, ev -> if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) downY = ev.y; false }
-            col.setOnClickListener { if (al.visibility == View.VISIBLE && downY >= al.top) onAgendaAreaTap(al) }
+            col.setOnClickListener { if (al.visibility == View.VISIBLE && downY >= al.top - agendaGap(al)) onAgendaAreaTap(al) }
             col.setOnLongClickListener { onLongPress(); true }
             TouchShield.on(col) // the list's tap area made wider: no second stop for a screen reader (QA r28 p4a)
         }
@@ -660,7 +671,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         if (al != null && al.visibility == View.VISIBLE && al.childCount > 0) {
             // The clock part alone: padding + head row; the agenda gets what is left, in whole rows.
             val clockPart = body?.clockHeight() ?: (col.paddingTop + (head?.measuredHeight ?: 0) + (dateLine?.let { it.measuredHeight + (it.layoutParams as LinearLayout.LayoutParams).topMargin.coerceAtMost(0) } ?: 0) + col.paddingBottom)
-            var room = h - clockPart - al.paddingTop
+            var room = h - clockPart - agendaGap(al)
             var changedRows = false
             for (i in 0 until al.childCount) {
                 val r = al.getChildAt(i)

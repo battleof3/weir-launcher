@@ -106,13 +106,12 @@ abstract class ClockBody(protected val c: Context, protected val act: ClockActio
         (v as dev.cleanroom.launcher.ui.HomeTextView).clockShade(c.dp(shadowDp), c.dp(1f), t.colors.homeShadowClock, shades)
     }
 
-    /** A view that stands for the weather: a tap goes to [badge], a long press opens the card (task 024 D1). */
-    protected fun weatherPress(v: View, badge: () -> View) {
-        v.setOnClickListener { act.weatherTap(badge()) }
-        dev.cleanroom.launcher.weather.WeatherUi.holdOpensCard(v) { act.weatherHold(badge()) }
-    }
+    /** The weather as it is drawn. Home lays its touch target over it (task 025 M1). */
+    open val weatherView: View? get() = weatherBadge
+    /** What else can be touched or read here: the weather's target never reaches into it. */
+    abstract val neighbors: List<View?>
 
-    protected fun badge() = WeatherBadge(c, small = true).also { b -> weatherPress(b) { b }; weatherBadge = b }
+    protected fun badge() = WeatherBadge(c, small = true).also { b -> b.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS; weatherBadge = b }
 
     /** Next alarm and battery chips, shown or gone from [d]; returns whether visibility or text changed. */
     protected fun bindChips(alarm: Chip?, battery: Chip?, d: ClockData, loc: Locale, is24: Boolean): Boolean {
@@ -202,6 +201,7 @@ class BigClock(c: Context, act: ClockActions, wants: ClockWants, look: ClockLook
         (bar.layoutParams as LinearLayout.LayoutParams).let { it.gravity = if (look.align == ClockAlign.CENTER) Gravity.CENTER_HORIZONTAL else Gravity.START; bar.layoutParams = it }
         flip?.let { if (look.align != ClockAlign.OWN) it.layoutDirection = dir; it.align = look.align }
     }
+    override val neighbors get() = listOf(flip ?: time, date, alarm, battery)
     /** The time fills the width at 100% already. */
     override val limited get() = look.size > 100
 
@@ -275,6 +275,7 @@ class OneLineClock(c: Context, act: ClockActions, wants: ClockWants, look: Clock
     }
     override fun arrange(dir: Int) { if (look.align != ClockAlign.OWN) row.layoutDirection = dir; row.align = look.align }
     override val limited get() = row.limited
+    override val neighbors get() = listOf(time, date, alarm, battery)
 
     private var lastTime = ""; private var lastDate = ""
     override fun refresh(now: Date, loc: Locale, is24: Boolean): Boolean {
@@ -333,6 +334,8 @@ class AnalogClock(c: Context, act: ClockActions, wants: ClockWants, look: ClockL
         col.addView(head, LinearLayout.LayoutParams(-1, -2))
     }
     override fun arrange(dir: Int) { if (look.align != ClockAlign.CENTER) line(small, dir) else small.layoutDirection = dir }
+
+    override val neighbors get() = listOf(face, dateCol, alarm, battery)
 
     private var lastKey = ""
     override fun refresh(now: Date, loc: Locale, is24: Boolean): Boolean {
@@ -395,13 +398,15 @@ class GlanceClock(c: Context, act: ClockActions, wants: ClockWants, look: ClockL
     init {
         col.setPaddingRelative(side(28f), s(52f), side(28f), s(20f))
         // One stop per tile for screen readers and touch: the tile speaks and takes the tap, not the view in it.
-        val b = badge().apply { stack(); isClickable = false; isLongClickable = false; isFocusable = false }
-        wxTile = Tile(c, 0, b).apply { visibility = View.GONE; weatherPress(this) { b } }
+        val b = badge().apply { stack() }
+        wxTile = Tile(c, 0, b).apply { visibility = View.GONE; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
         clickable(date) { act.openCalendar(it) }
         clickable(time) { act.openClock(it) }
         clickable(alarmTile) { act.openClock(it) }
         for (t in listOf(batteryTile, stepsTile, screenTile)) t.setOnLongClickListener { act.longPress(); true }
-        weatherPress(hiLo) { b }
+        // The day's high and low are the weather too, a stop of their own.
+        hiLo.setOnClickListener { act.weatherTap(b) }
+        dev.cleanroom.launcher.weather.WeatherUi.holdOpensCard(hiLo) { act.weatherHold(b) }
         val main = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM }
         main.addView(date, LinearLayout.LayoutParams(0, -2, 1f))
         main.addView(time, LinearLayout.LayoutParams(-2, -2).apply { marginStart = s(12f) })
@@ -415,6 +420,9 @@ class GlanceClock(c: Context, act: ClockActions, wants: ClockWants, look: ClockL
         col.addView(below, LinearLayout.LayoutParams(-1, -2))
         hiLo.visibility = View.GONE
     }
+
+    override val weatherView: View get() = wxTile
+    override val neighbors get() = listOf(date, time, alarmTile, batteryTile, stepsTile, screenTile)
 
     private var lastTime = ""; private var lastDate = ""
     override fun refresh(now: Date, loc: Locale, is24: Boolean): Boolean {
@@ -486,6 +494,7 @@ class StandardExtras(c: Context, act: ClockActions, wants: ClockWants, look: Clo
     private val alarm = alarmChip(); private val battery = batteryChip()
     private val line = smallLine(alarm, battery).apply { visibility = View.GONE }
     override val head: View = line
+    override val neighbors get() = listOf(alarm, battery)
     override fun refresh(now: Date, loc: Locale, is24: Boolean) = false
     override fun applyTheme(t: Theme) { th = t; alarm.applyTheme(t); battery.applyTheme(t) }
     override fun setData(d: ClockData, loc: Locale, is24: Boolean) = bindChips(alarm, battery, d, loc, is24) or hideEmpty(head, alarm, battery)

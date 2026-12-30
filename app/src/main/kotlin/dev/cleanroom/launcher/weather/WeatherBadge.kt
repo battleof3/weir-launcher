@@ -50,11 +50,13 @@ class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = fa
         addView(temp, LayoutParams(-2, -2))
         if (large || onDateLine) { minimumHeight = dpi(48f); minimumWidth = dpi(48f) }
         visibility = GONE
-        // In the weather card it is only shown: nothing to press, one stop for a screen reader.
-        isClickable = !card; isFocusable = !card
+        // Only shown: on Home its target lies over it (task 025 M1); in the weather card there is nothing to press, one stop for a screen reader.
         if (card) androidx.core.view.ViewCompat.setScreenReaderFocusable(this, true)
         applyTheme(th)
     }
+
+    /** The symbol and the number, without the room around them (px, in this view). */
+    val drawn: dev.cleanroom.launcher.ui.Box get() = listOf(icon, temp).let { l -> dev.cleanroom.launcher.ui.Box(l.minOf { it.left }, l.minOf { it.top }, l.maxOf { it.right }, l.maxOf { it.bottom }) }
 
     private val fullTempPx = temp.textSize
     /** Draws the number at no more than [px] (an item beside it on the clock's small line had to shrink that far). */

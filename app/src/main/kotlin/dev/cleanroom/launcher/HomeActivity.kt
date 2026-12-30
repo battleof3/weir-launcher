@@ -755,6 +755,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             addView(homeScrim, FrameLayout.LayoutParams(-1, -1))
             addView(favs, FrameLayout.LayoutParams(-1, -1))
             addView(topArea, FrameLayout.LayoutParams(-1, 0, Gravity.TOP)) // above the list view, which spans the whole layer (padding only)
+            addView(weatherTarget, FrameLayout.LayoutParams(0, 0, Gravity.TOP or Gravity.LEFT))
             addView(hint, FrameLayout.LayoutParams(-1, -2))
             mediaSlot = FrameLayout(context).apply { visibility = View.GONE; clipChildren = false }
             addView(mediaSlot, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
@@ -763,7 +764,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         root.addView(homeLayer, FrameLayout.LayoutParams(-1, -1))
         media = dev.cleanroom.launcher.media.HomeMedia(this, mediaSlot, ::setMediaReserve, { settings.mediaPauseSwiped }) { awayFromHome = true }
         // The veil follows the favorites' real extent (rows added, previews growing, hint): checked before every draw, redrawn only when it moved.
-        watch(android.view.ViewTreeObserver.OnPreDrawListener { updateScrim(); placeMediaSlot(); updateStatusBar(); updateFront(); if (timeListening) listOpener.place(); true })
+        watch(android.view.ViewTreeObserver.OnPreDrawListener { updateScrim(); placeMediaSlot(); placeWeatherTarget(); updateStatusBar(); updateFront(); if (timeListening) listOpener.place(); true })
         watch(android.view.ViewTreeObserver.OnGlobalLayoutListener { syncStack() })
         topScrim = View(this).apply {
             background = topFade(ThemeManager.current)
@@ -1728,6 +1729,50 @@ class HomeActivity : ComponentActivity(), SearchHost {
         mediaReserve = heightPx
         if (heightPx > 0) mediaSlotH = heightPx
         layoutFavs(animate = animate && homeLayer.isShown && revealedOnce)
+    }
+
+    /** Task 025 M1: what takes the touches for the weather: a view of its own over it, at least 48 dp each way where its neighbors leave the room. */
+    private val weatherTarget by lazy {
+        View(this).apply {
+            visibility = View.INVISIBLE
+            setOnClickListener { topArea.weatherView?.let { topArea.onWeatherTap(it) } }
+            dev.cleanroom.launcher.weather.WeatherUi.holdOpensCard(this) { topArea.weatherView?.let { topArea.onWeatherHold(it) } }
+        }
+    }
+
+    /** Lays [weatherTarget] over the weather as it is about to be drawn; runs before every draw, and does nothing while no weather shows. */
+    private fun placeWeatherTarget() {
+        val drawn = if (homeLayer.isShown && topArea.alpha > 0f) topArea.weatherView?.let { w ->
+            if (w is dev.cleanroom.launcher.weather.WeatherBadge) dev.cleanroom.launcher.ui.TouchRoom.of(w, homeLayer, w.drawn) else dev.cleanroom.launcher.ui.TouchRoom.of(w, homeLayer)
+        } else null
+        val v = weatherTarget
+        if (drawn == null) { if (v.visibility != View.INVISIBLE) v.visibility = View.INVISIBLE; return }
+        val near = ArrayList<dev.cleanroom.launcher.ui.Box>()
+        val listTop = favs.top + (favs.translationY).toInt() + favs.paddingTop // rows that scrolled away are cut there
+        for (i in 0 until favs.childCount) favs.getChildAt(i).let { r ->
+            val top = favs.top + Math.floor((favs.translationY + r.top + r.translationY).toDouble()).toInt()
+            if (r.height > 0 && top + r.height > listTop) near += dev.cleanroom.launcher.ui.Box(favs.left + r.left, max(top, listTop), favs.left + r.right, top + r.height)
+        }
+        for (n in listOf(mediaSlot, notifHint, hint)) if (n.visibility == View.VISIBLE && n.height > 0) dev.cleanroom.launcher.ui.TouchRoom.of(n, homeLayer)?.let { near += it }
+        if (scrubber.visibility == View.VISIBLE) for (left in listOf(true, false)) if (left == settings.stripLeft || settings.stripBothEdges) scrubber.touchRect(left).let {
+            near += dev.cleanroom.launcher.ui.Box(it.left + scrubber.left, it.top + scrubber.top, it.right + scrubber.left, it.bottom + scrubber.top)
+        }
+        val room = dev.cleanroom.launcher.ui.Box(bars.left, bars.top, homeLayer.width - bars.right, homeLayer.height - bars.bottom)
+        val least = Math.ceil(48.0 * resources.displayMetrics.density).toInt()
+        val clock = topArea.weatherNeighbors()
+        var at = dev.cleanroom.launcher.ui.TouchRoom.grow(drawn, room, near + clock.mapNotNull { dev.cleanroom.launcher.ui.TouchRoom.of(it, homeLayer) }, least)
+        // Too little room: the empty edges of the clock's own texts may go to the weather.
+        if (at.w < least || at.h < least) at = dev.cleanroom.launcher.ui.TouchRoom.grow(drawn, room, near + clock.mapNotNull { n ->
+            if (n is dev.cleanroom.launcher.ui.HomeTextView && n.isClickable && !topArea.inAgenda(n)) dev.cleanroom.launcher.ui.TouchRoom.of(n, homeLayer, dev.cleanroom.launcher.ui.TouchRoom.letters(n)) else dev.cleanroom.launcher.ui.TouchRoom.of(n, homeLayer)
+        }, least)
+        if (v.left != at.l || v.top != at.t || v.right != at.r || v.bottom != at.b) {
+            // Placed by hand, right before the draw; a later layout pass finds the same place in its parameters.
+            (v.layoutParams as FrameLayout.LayoutParams).let { it.leftMargin = at.l; it.topMargin = at.t; it.width = at.w; it.height = at.h }
+            v.measure(View.MeasureSpec.makeMeasureSpec(at.w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(at.h, View.MeasureSpec.EXACTLY))
+            v.layout(at.l, at.t, at.r, at.b)
+        }
+        if (v.contentDescription != topArea.weatherSpoken) v.contentDescription = topArea.weatherSpoken
+        if (v.visibility != View.VISIBLE) v.visibility = View.VISIBLE
     }
 
     /** Keeps the media slot right above the first favorite row (never above [mediaUpper]); runs before every draw, cheap. */
