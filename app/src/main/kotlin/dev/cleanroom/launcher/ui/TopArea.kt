@@ -92,6 +92,9 @@ open class HomeTextView(context: Context) : TextView(context) {
     }
 }
 
+/** Steps in which a line shrinks to its width; it ends as soon as it fits. */
+private const val FIT_STEPS = 12
+
 /** One-line text at [maxSp] that shrinks (down to [minSp]) until it fits the width it is given; its height follows the final size. */
 class FitTextView(context: Context) : HomeTextView(context) {
     var maxSp = 56f
@@ -118,7 +121,7 @@ class FitTextView(context: Context) : HomeTextView(context) {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
         val bound = avail > 0 && MeasureSpec.getMode(wSpec) != MeasureSpec.UNSPECIFIED
         if (bound) {
-            repeat(3) {
+            repeat(FIT_STEPS) { // a large system font grows less for large letters (Android 14), so each step falls a little short
                 val w = textWidth()
                 if (w > avail && sp > minSp) { sp = maxOf(minSp, sp * avail / w * 0.99f); setTextSize(TypedValue.COMPLEX_UNIT_SP, sp) }
             }
@@ -135,26 +138,56 @@ class FitTextView(context: Context) : HomeTextView(context) {
 }
 
 /**
- * Task 024 C3: the date with the weather behind it, the line of a centered Standard clock. Where both don't fit, the date takes its [short] form.
- * The weather is at least [TOUCH_DP] each way, apart from the date.
+ * Standard's date on one line, never cut off (task 024 C3): where the [full] form doesn't fit, the short one, and where that doesn't either (a large
+ * system font on a narrow screen) in smaller letters.
  */
-class DateWeatherLine(context: Context, private val date: TextView, private val badge: WeatherBadge) : android.view.ViewGroup(context) {
+class DateTextView(context: Context) : HomeTextView(context) {
+    /** The size asked for. */
+    var sp = 19f
+        set(v) { field = v; setTextSize(TypedValue.COMPLEX_UNIT_SP, v) }
     private var full: CharSequence = ""
     private var short: CharSequence = ""
+
+    fun texts(full: CharSequence, short: CharSequence) { this.full = full; this.short = short; text = full; requestLayout() }
+
+    override fun onMeasure(wSpec: Int, hSpec: Int) {
+        val room = MeasureSpec.getSize(wSpec) - paddingLeft - paddingRight
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+        if (MeasureSpec.getMode(wSpec) != MeasureSpec.UNSPECIFIED && room > 0) {
+            fun wide(t: CharSequence) = Math.ceil(android.text.Layout.getDesiredWidth(t, paint).toDouble()).toFloat()
+            val want = if (wide(full) <= room) full else short
+            if (text.toString() != want.toString()) text = want
+            val size = shrunk(sp, room.toFloat()) { setTextSize(TypedValue.COMPLEX_UNIT_SP, it); wide(want) }
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
+        }
+        super.onMeasure(wSpec, hSpec)
+    }
+
+    companion object {
+        /** The size at which a line fits in [room]: [sp], or as much smaller as it takes, to [LEAST] of it. */
+        fun shrunk(sp: Float, room: Float, wide: (Float) -> Float): Float {
+            var size = sp
+            repeat(FIT_STEPS) { val w = wide(size); if (w > room && size > sp * LEAST) size = maxOf(sp * LEAST, size * room / w * 0.99f) }
+            return size
+        }
+        const val LEAST = 0.4f
+    }
+}
+
+/**
+ * Task 024 C3: the date with the weather behind it, the line of a centered Standard clock. The weather is at least [TOUCH_DP] each way, apart from the
+ * date, which has the rest of the line ([DateTextView]).
+ */
+class DateWeatherLine(context: Context, private val date: DateTextView, private val badge: WeatherBadge) : android.view.ViewGroup(context) {
     private val gap get() = sdpi(12f)
 
     init { clipChildren = false; addView(date); addView(badge) }
-
-    fun texts(full: CharSequence, short: CharSequence) { this.full = full; this.short = short; date.text = full; requestLayout() }
 
     override fun onMeasure(wSpec: Int, hSpec: Int) {
         val w = MeasureSpec.getSize(wSpec); val any = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
         val shown = badge.visibility != GONE
         if (shown) badge.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.AT_MOST), any)
         val room = (w - if (shown) badge.measuredWidth + gap else 0).coerceAtLeast(0)
-        val fits = Math.ceil(android.text.Layout.getDesiredWidth(full, date.paint).toDouble()) <= room
-        val want = if (fits) full else short
-        if (date.text.toString() != want.toString()) date.text = want
         date.measure(MeasureSpec.makeMeasureSpec(room, MeasureSpec.AT_MOST), any)
         setMeasuredDimension(w, maxOf(date.measuredHeight, if (shown) badge.measuredHeight else 0))
     }
@@ -261,7 +294,14 @@ class TopArea(context: Context) : FrameLayout(context) {
         val centered = if (look.align == ClockAlign.OWN) weather == null && !block else look.align == ClockAlign.CENTER // 020 B2: in one block with the favorites nothing is centered by itself
         extras?.let { it.arrange(dir); it.center(centered) }
         dateBar?.let { b -> (b.layoutParams as LinearLayout.LayoutParams).let { p -> p.gravity = if (centered) Gravity.CENTER_HORIZONTAL else Gravity.START; b.layoutParams = p } }
-        if (look.align != ClockAlign.OWN) weatherBadge?.layoutDirection = dir
+        if (look.align != ClockAlign.OWN) weatherBadge?.let { w ->
+            w.layoutDirection = dir
+            // Its margin goes by its own direction: the gap belongs on the side of the time.
+            if (look.align != ClockAlign.CENTER) (w.layoutParams as LinearLayout.LayoutParams).let { p ->
+                val same = (dir == LAYOUT_DIRECTION_RTL) == (look.align == ClockAlign.RIGHT); val gap = sdpi(WEATHER_GAP_DP)
+                p.marginStart = if (same) gap else 0; p.marginEnd = if (same) 0 else gap; w.layoutParams = p
+            }
+        }
         dateRow?.layoutDirection = dir
         dateLine?.let { l -> (l.layoutParams as LinearLayout.LayoutParams).let { p -> // the weather's room to touch reaches up into the time's empty lower part
             val up = sdpi(DATE_GAP_DP) - if (dateRow != null && weather != null) dpi(10f) else 0
@@ -326,7 +366,7 @@ class TopArea(context: Context) : FrameLayout(context) {
     private var weather: WeatherDisplay? = null
     private var agenda: List<AgendaEvent> = emptyList()
     private var timeView: TextView? = null
-    private var dateView: TextView? = null
+    private var dateView: DateTextView? = null
     private var widgetView: AppWidgetHostView? = null
     private var listening = false
     private val host = object : AppWidgetHost(context.applicationContext, TopWidgets.HOST_ID) {
@@ -409,8 +449,8 @@ class TopArea(context: Context) : FrameLayout(context) {
             setOnClickListener { open(Intent(AlarmClock.ACTION_SHOW_ALARMS), this) }
             setOnLongClickListener { onLongPress(); true }
         }
-        val d = HomeTextView(context).apply {
-            textSize = DATE_SP
+        val d = DateTextView(context).apply {
+            sp = DATE_SP
             maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
             textDirection = View.TEXT_DIRECTION_LOCALE
             setOnClickListener { open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), this) }
@@ -519,7 +559,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         dateView?.apply {
             setTextColor(t.colors.homeText); typeface = ThemeKit.typeface(context, t.type.medium)
             (this as HomeTextView).clockShade(dp(6f), dp(1f), t.colors.homeShadowClock, t.clockFonts.textShades)
-            textSize = t.type.dateSp
+            sp = t.type.dateSp
             letterSpacing = t.look.dateTracking
         }
         dateBar?.apply { visibility = if (t.look.dateBar) View.VISIBLE else View.GONE; setBackgroundColor(t.colors.homeText) }
@@ -561,7 +601,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         if (t.text.toString() != tx.toString()) { t.text = tx; changed = true }
         if (lastDate != dx.toString()) {
             lastDate = dx.toString(); changed = true
-            dateRow?.texts(dx, dev.cleanroom.launcher.ui.clock.ClockFormat.date(now, loc, "EEEdMMM", styled.look.dateUpper, dev.cleanroom.launcher.ui.clock.weekdayFace(context, styled))) ?: run { d.text = dx }
+            d.texts(dx, dev.cleanroom.launcher.ui.clock.ClockFormat.date(now, loc, "EEEdMMM", styled.look.dateUpper, dev.cleanroom.launcher.ui.clock.weekdayFace(context, styled)))
         }
         if (changed) { clock?.requestLayout(); post { onContentChanged() } }
         if (wants.alarm) onData() // the alarm's 12/24-hour form

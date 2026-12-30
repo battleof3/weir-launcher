@@ -17,11 +17,9 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
-import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -307,12 +305,14 @@ class FavoritesActivity : ComponentActivity() {
             addView(handle, LayoutParams(dp(48f), dp(48f)))
             addView(check, LayoutParams(-2, dp(48f)))
             setOnClickListener { r?.let { toggle(this, it) } }
-            ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
-                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
-                    super.onInitializeAccessibilityNodeInfo(host, info)
-                    info.className = "android.widget.CheckBox"; info.isCheckable = true; info.isChecked = r?.on == true
-                }
-            })
+        }
+
+        /** A check box for a screen reader. Said by the row itself: the list puts a delegate of its own in place of one set here and may drop it (QA r37). */
+        override fun getAccessibilityClassName(): CharSequence = CheckBox::class.java.name
+        override fun onInitializeAccessibilityNodeInfo(info: android.view.accessibility.AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(info)
+            info.isCheckable = true
+            @Suppress("DEPRECATION") run { info.isChecked = r?.on == true }
         }
 
         @SuppressLint("ClickableViewAccessibility")

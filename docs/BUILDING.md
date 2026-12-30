@@ -465,6 +465,15 @@ adb shell sm set-virtual-disk false; adb shell sm forget <uuid>; adb shell sm se
 
 Debug only, never part of the launcher.
 
+- The way to the quick settings can be made to fail, in debug builds of the launcher (024 B2). It holds until the launcher's process ends; each
+  command also forgets the failures remembered so far, so the first two swipes try the way again:
+
+  ```
+  tools/touch.sh --es op quick --es fails error     # the call fails with an error
+  tools/touch.sh --es op quick --es fails silent    # the call returns, and no panel opens within 500 ms
+  tools/touch.sh --es op quick --es fails no        # as the system does it
+  ```
+
 - Square widgets (in the notifier): `Square resizable`, `Square fixed`, `Square 2x2 cells`. Frame #FF00FF, square #00C853
   (smaller side less 8 dp), cross #000000; the text is the size the widget was told, also logged as `SquareWidget`.
 - `Six Widgets` (`dev.cleanroom.widgets`): generated preview, preview layout, preview picture, none, a preview that fails, and a
