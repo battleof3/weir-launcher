@@ -15,8 +15,11 @@ class QuickRoute(private val build: String, private val read: () -> String?, pri
         /** Home keeps the window focus this long: nothing opened. */
         const val WAIT_MS = 500L
 
-        /** Whether a swipe down from [x] is in the outer quarter of the screen on the strip's side. */
-        fun inZone(x: Float, width: Int, left: Boolean) = if (left) x < width / 4f else x >= width * 3 / 4f
+        /** Task 025 M3: how far in from the screen's edge on the strip's side a swipe down opens the quick settings. */
+        const val ZONE_DP = 24f
+
+        /** Whether a swipe down from [x] starts in that zone, [zone] px wide. */
+        fun inZone(x: Float, width: Int, left: Boolean, zone: Float) = if (left) x < zone else x >= width - zone
 
         fun of(c: android.content.Context): QuickRoute {
             val p = c.getSharedPreferences("routes", android.content.Context.MODE_PRIVATE)

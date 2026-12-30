@@ -57,9 +57,10 @@ class HomeGesturesTest {
         assertNull(tap(Area.EMPTY, wait = 5000)); assertNull(tap(Area.EMPTY, since = t + 50))
     }
 
-    @Test fun zoneIsTheOuterQuarter() {
-        assertTrue(QuickRoute.inZone(810f, 1080, false)); assertFalse(QuickRoute.inZone(809f, 1080, false))
-        assertTrue(QuickRoute.inZone(269f, 1080, true)); assertFalse(QuickRoute.inZone(270f, 1080, true))
+    @Test fun zoneIsTheOuter24Dp() {
+        assertEquals(24f, QuickRoute.ZONE_DP)
+        assertTrue(QuickRoute.inZone(1020f, 1080, false, 60f)); assertFalse(QuickRoute.inZone(1019f, 1080, false, 60f))
+        assertTrue(QuickRoute.inZone(59f, 1080, true, 60f)); assertFalse(QuickRoute.inZone(60f, 1080, true, 60f))
     }
 
     @Test fun twoFailuresInARowAreRememberedUntilTheSystemChanges() {

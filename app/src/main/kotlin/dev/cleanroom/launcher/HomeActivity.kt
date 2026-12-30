@@ -933,7 +933,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             else settings.swipeDown == SwipeDown.SHADE && !favs.canScrollVertically(1)
         }
         root.onSwipe = { dir, x ->
-            if (dir > 0 && settings.quickSettingsSide && dev.cleanroom.launcher.ui.QuickRoute.inZone(x, root.width, settings.stripLeft)) openQuickSettings()
+            if (dir > 0 && settings.quickSettingsSide && dev.cleanroom.launcher.ui.QuickRoute.inZone(x, root.width, settings.stripLeft, dp(dev.cleanroom.launcher.ui.QuickRoute.ZONE_DP))) openQuickSettings()
             else if (dir > 0 && settings.swipeDown == SwipeDown.SHADE) expandShade() else openSearch()
         }
     }
