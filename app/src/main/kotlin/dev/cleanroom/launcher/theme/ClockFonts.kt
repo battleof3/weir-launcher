@@ -41,6 +41,14 @@ private val FontSpec.drawn: Int get() = when { asset != null || weight != 400 ->
 
 private fun shades(now: FontSpec, own: FontSpec) = if (now.drawn >= own.drawn) 1 else if (now.drawn < 300) 3 else 2
 
+/**
+ * The dark variants in which the thinnest letters stayed under 014 E1's contrast over a busy wallpaper even so (QA r38 part D): their
+ * shadow is drawn more often, [THIN_TIME] and [THIN_TEXT] times.
+ */
+private val THIN_NEEDS_MORE = setOf(Themes.WALLPAPER_TINT_ID, Themes.AERO_ID, Themes.SKEUOMORPHIC_ID, Themes.HIVE_ID)
+private const val THIN_TIME = 4
+private const val THIN_TEXT = 6
+
 /** The weights the font can draw; null: every one of [ClockLook.WEIGHTS] (the platform's own font). */
 private fun FontSpec.weights(): IntRange? = when {
     asset == null -> null
@@ -89,8 +97,10 @@ fun Theme.forClock(look: ClockLook): Theme {
     val changed = look.textWeight != 0 || ty.clockText != null
     // The day is a date, not the clock's digits (016 B5): it follows the texts' weight in its own font.
     val day = (if (ty.digits != null) ty.medium else ty.clockText ?: ty.clock).let { if (look.textWeight == 0) it else it.at(look.textWeight) }
+    fun shades(now: FontSpec, own: FontSpec, thinnest: Int) =
+        shades(now, own).let { if (it > 1 && dark && id in THIN_NEEDS_MORE && now.weight == now.nearest(ClockLook.WEIGHTS.first())) thinnest else it }
     val fonts = ClockFonts(time(ty.clock), time(ty.digits ?: ty.medium), day, ty.digits?.let { time(ty.medium) }, this.look.materials?.flip?.font?.let { time(it) },
-        timeShades = shades(time(ty.clock), ty.clock), textShades = shades(text, ty.medium))
+        timeShades = shades(time(ty.clock), ty.clock, THIN_TIME), textShades = shades(text, ty.medium, THIN_TEXT))
     return copy(type = ty.copy(medium = text, body = if (changed) text else ty.body, bold = if (look.textWeight == 0) ty.bold else ty.bold.bolder(look.textWeight),
         light = if (changed && text.weight <= 300) text else ty.light, onClock = fonts))
 }

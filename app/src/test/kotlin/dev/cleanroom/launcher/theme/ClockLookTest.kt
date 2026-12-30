@@ -37,6 +37,23 @@ class ClockLookTest {
         }
     }
 
+    /** 024 T14: only the thinnest letters of four dark variants get more shadow; every other theme, weight and unchanged text keeps its own. */
+    @Test fun moreShadowOnlyUnderTheThinnestLettersOfFourDarkThemes() {
+        val four = setOf(Themes.WALLPAPER_TINT_ID, Themes.AERO_ID, Themes.SKEUOMORPHIC_ID, Themes.HIVE_ID)
+        val seen = mutableSetOf<String>()
+        for (t in all) for (w in listOf(0) + ClockLook.WEIGHTS) {
+            val f = t.forClock(ClockLook(timeWeight = w, textWeight = w)).clockFonts
+            if (f.timeShades > 3 || f.textShades > 3) {
+                assertTrue("${t.id} dark ${t.dark} $w", t.dark && t.id in four)
+                assertTrue("${t.id} $w", w != 0 && t.type.medium.nearest(w) == t.type.medium.nearest(ClockLook.WEIGHTS.first()))
+                assertEquals("${t.id} $w", 4 to 6, f.timeShades to f.textShades)
+                seen += t.id
+            } else assertTrue("${t.id} $w", f.timeShades in 1..3 && f.textShades in 1..3)
+            if (w == 0 && t.id != Themes.DEFAULT_ID) assertEquals(t.id, 1 to 1, f.timeShades to f.textShades)
+        }
+        assertEquals(four, seen)
+    }
+
     @Test fun whatLooksTheSameIsOfferedOnce() {
         fun font(id: String) = all.first { it.id == id }.type
         assertEquals(ClockLook.WEIGHTS, font(Themes.DEFAULT_ID).clock.offered())
