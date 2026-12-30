@@ -9,7 +9,6 @@
     <string name="weather_where_device_no_access">Location access is missing. Tap Device location to allow it.</string>
     <string name="weather_place">Place</string>
     <string name="weather_place_none">Not chosen</string>
-    <string name="weather_place_off">Turn on Show weather to choose a place</string>
     <string name="weather_place_ask">Type a city or town</string>
     <string name="weather_place_title">Choose a place</string>
     <string name="weather_place_hint">Type a place name</string>

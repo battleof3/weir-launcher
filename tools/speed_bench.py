@@ -105,7 +105,7 @@ for setup in setups:
                 dot = next(((b[0] + b[2]) // 2, (b[1] + b[3]) // 2) for t, b in size if b[1] > 2000 and b[0] > 800 and t)
                 note = next((((b[0] + b[2]) // 2, (b[1] + b[3]) // 2) for t, b in size if "Preview" in t), None)
                 spot = {"row": ((rows[0][1][0] + rows[0][1][2]) // 2, (rows[0][1][1] + rows[0][1][3]) // 2), "dot": dot, "note": note}
-                open_settings(); spot["cat"] = at("Home"); sh(f"input tap {spot['cat'][0]} {spot['cat'][1]}; sleep 1"); spot["sec"] = at("Top area")
+                open_settings(); spot["cat"] = at("Home"); sh(f"input tap {spot['cat'][0]} {spot['cat'][1]}; sleep 1"); spot["sec"] = at("Top of Home" if any(t == "Top of Home" for t, _ in nodes()) else "Top area")
                 for name, f in times(setup, spot).items():
                     if not re.search(pick, name): continue
                     for _ in range(reps):

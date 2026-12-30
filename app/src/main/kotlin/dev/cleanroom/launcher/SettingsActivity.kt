@@ -339,6 +339,8 @@ class SettingsActivity : ComponentActivity() {
             shownCategory = null; slots.clear(); cards.clear()
             content.addView(views.titleBar(getString(R.string.settings_title)) { goUp() })
             searchField = views.searchField(query) { q -> query = q; fillFirstList() }
+            // The index is there before the first letter, so that this one is as quick as the others.
+            searchField?.setOnFocusChangeListener { _, on -> if (on) scroll.postDelayed({ if (category == null && !isDestroyed && index == null) index = buildIndex() }, 50) }
             content.addView(searchField, views.searchFieldParams())
             listBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             content.addView(listBox, LinearLayout.LayoutParams(-1, -2))

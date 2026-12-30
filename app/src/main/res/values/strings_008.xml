@@ -39,8 +39,6 @@
     <!-- B: clock layouts -->
     <string name="sec_clock">Clock</string>
     <string name="setting_clock_layout">Clock layout</string>
-    <string name="setting_clock_layout_note">Used when the top area shows the clock</string>
-    <string name="setting_clock_layout_note_off">Used when the top area shows the clock (Home › Top area)</string>
     <string name="clock_layout_standard">Standard</string>
     <string name="clock_layout_big">Big</string>
     <string name="clock_layout_one_line">One line</string>

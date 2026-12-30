@@ -4,15 +4,12 @@
     <string name="setting_companion">Companion</string>
     <string name="setting_companion_note">A small drawn character that rides beside the letter you scrub to. Each theme has its own.</string>
     <string name="setting_companion_still_note">System animations are off, so it is a still figure that can\'t be dragged.</string>
-    <string name="setting_companion_off">Off</string>
-    <string name="setting_companion_own">The theme\'s own</string>
     <string name="setting_companion_own_note">Now: %1$s</string>
     <string name="setting_companion_animate">Companion moves</string>
     <string name="setting_companion_animate_note">It moves, reacts to taps and does little things now and then.</string>
     <string name="setting_companion_follow">Companion can be dragged anywhere</string>
     <string name="setting_companion_follow_note">Drag it off the strip, starting up or down, and put it anywhere. Off: it never leaves the strip.</string>
     <string name="setting_companion_hidden_note">With the strip hidden on Home, it shows there only while scrubbing.</string>
-    <string name="setting_companion_need">Choose a strip companion first.</string>
     <string name="setting_companion_anim_off">System animations are off.</string>
     <string name="companion_bee">Bee</string>
     <string name="companion_pencil">Pencil</string>

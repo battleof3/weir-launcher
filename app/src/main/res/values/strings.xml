@@ -80,11 +80,6 @@
     <string name="lock_tap_edge">Top edge</string>
     <string name="lock_tap_edge_note">Where the status bar would be on Home</string>
     <string name="lock_tap_edge_never">Taps there don\u2019t reach the launcher on this phone</string>
-    <string name="setting_clock_look">Clock style</string>
-    <string name="setting_clock_look_note">Weight, size and alignment</string>
-    <string name="clock_look_default">As the theme and the layout have it</string>
-    <string name="clock_look_time">Clock: %1$s</string>
-    <string name="clock_look_date">Date: %1$s</string>
     <string name="clock_weight">Clock weight</string>
     <string name="clock_weight_analog">The Analog layout has no digits for the time, so this changes nothing there.</string>
     <string name="clock_date_weight">Weight of the date and other text</string>
@@ -96,7 +91,6 @@
     <string name="weight_bold">Bold</string>
     <string name="weight_extra_bold">Extra bold</string>
     <string name="clock_size">Clock size</string>
-    <string name="clock_size_value">Clock size: %1$d%%</string>
     <string name="clock_size_limit">The time already fills its width.</string>
     <string name="clock_align">Clock alignment</string>
     <string name="clock_align_own">The layout\u2019s own</string>
@@ -141,7 +135,6 @@
     <string name="setting_dot_show_note">A round button at the bottom that runs your gestures.</string>
     <string name="setting_dot_gestures">What each gesture does</string>
     <string name="setting_dot_gestures_note">Choose what each gesture does</string>
-    <string name="setting_dot_gestures_off">Turned off: switch the button on to set up its gestures</string>
 
     <string name="setting_notif">Show notifications</string>
     <string name="setting_notif_note">Previews on app rows. Text stays on this device.</string>
@@ -338,7 +331,6 @@
     <string name="setting_top_nothing">Nothing</string>
     <string name="setting_top_clock">Clock and date</string>
     <string name="setting_top_widget">Widget</string>
-    <string name="setting_top_widget_pick">Choose widget…</string>
     <plurals name="widget_count">
         <item quantity="one">%d widget</item>
         <item quantity="other">%d widgets</item>

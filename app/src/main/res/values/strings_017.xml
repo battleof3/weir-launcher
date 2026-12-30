@@ -10,7 +10,6 @@
     <string name="setting_parallax_tilt_note">The same layers shift a little as you tilt the phone.</string>
     <string name="setting_parallax_no_sensor">This device has no sensor that can tell how it is tilted.</string>
     <string name="setting_tilt_strength">Strength</string>
-    <string name="setting_tilt_strength_off">Turn on “Parallax with tilt” first.</string>
     <string name="setting_tilt_subtle">Subtle</string>
     <string name="setting_tilt_full">Full</string>
     <string name="setting_still_no_animations">Nothing moves while system animations are off.</string>

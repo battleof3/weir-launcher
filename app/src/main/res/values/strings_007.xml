@@ -35,13 +35,7 @@
     <string name="sec_list">App list</string>
     <string name="sec_strip">Letter strip</string>
     <string name="sec_dot_button">Button</string>
-    <string name="sec_dot_icon">Icon</string>
-    <string name="sec_dot_gestures">Gestures</string>
     <string name="sec_notif_access">Notifications</string>
-    <string name="sec_notif_text">Previews and panel</string>
-    <string name="sec_notif_ongoing">Calls and progress</string>
-    <string name="sec_search_sources">Sources</string>
-    <string name="sec_search_web">Web and store</string>
     <string name="sec_search_results">Results</string>
     <string name="sec_about_app">The app</string>
     <string name="sec_about_credits">Credits</string>
@@ -60,7 +54,6 @@
     <string name="sum_home">Top: %1$s \u00b7 Swipe down: %2$s</string>
     <string name="sum_swipe_search">search</string>
     <string name="sum_swipe_shade">notifications</string>
-    <string name="sum_clock">Weather: %1$s \u00b7 Agenda: %2$s</string>
     <string name="sum_applist">%1$s \u00b7 %2$s</string>
     <string name="sum_strip_right">Strip on the right</string>
     <string name="sum_strip_left">Strip on the left</string>

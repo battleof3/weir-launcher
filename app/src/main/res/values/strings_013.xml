@@ -26,7 +26,6 @@
         <item quantity="one">%1$d app has an icon you chose</item>
         <item quantity="other">%1$d apps have an icon you chose</item>
     </plurals>
-    <string name="picks_none">None. An app\u2019s options offer \u201cChange icon\u201d.</string>
     <string name="picks_reset">Reset the icons you chose</string>
     <string name="picks_reset_title">Reset all chosen icons?</string>
     <plurals name="picks_reset_text">

@@ -5,7 +5,6 @@
     <string name="setting_media_needs_access">Needs notification access. Tap to allow it.</string>
     <string name="setting_media_pause">Pause when swiped away</string>
     <string name="setting_media_pause_note">Swiping the media controls sideways removes them. This also pauses the player.</string>
-    <string name="setting_media_pause_off">Turn on “Media controls on Home” first.</string>
     <string name="media_dismiss">Dismiss</string>
     <string name="media_dismiss_pause">Dismiss and pause</string>
     <string name="media_prev">Previous track</string>

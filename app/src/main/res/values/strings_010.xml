@@ -21,7 +21,6 @@
     <string name="setting_check_updates">Check for icon pack updates</string>
     <string name="setting_check_updates_note">Once a week, on Wi-Fi or another unmetered network, for Arcticons installed here</string>
 
-    <string name="sum_appearance_pack">%1$s · Icons: %2$s</string>
 
     <!-- The Icons screen -->
     <string name="icons_title">Icon pack</string>
