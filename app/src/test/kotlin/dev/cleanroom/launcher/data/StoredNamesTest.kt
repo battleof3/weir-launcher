@@ -121,7 +121,8 @@ class StoredNamesTest {
             "clock_weight" to 0, "clock_date_weight" to 0, "clock_size" to 100, "clock_align" to "own",
             "strip_letters_larger" to false, "letter_lean" to 24, "letter_limit" to 29, "letter_distance" to 26, "media_pause_swiped" to true,
             "weather_tap" to "auto", "weather_tap_app" to "", // 0.9.0
-            "settings_mode" to "advanced", "strip_companion_kept" to "own", "strip_companion_name" to "") // 0.10.0
+            "settings_mode" to "advanced", "strip_companion_kept" to "own", "strip_companion_name" to "",
+            "accent_custom" to "") // 0.10.0
         assertEquals(before + later, p.all)
         s.update { it.copy(favoritesInBlock = true, stripLarger = true, letterTilt = 20, letterTravel = 55, letterDistance = 90, resultsFromBottom = true) }
         val again = SettingsStore(c, CoroutineScope(u), u).current()

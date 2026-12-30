@@ -10,6 +10,9 @@ import dev.cleanroom.launcher.data.Settings
 import dev.cleanroom.launcher.theme.AccentOffer
 import dev.cleanroom.launcher.theme.AccentRule
 import dev.cleanroom.launcher.theme.Accents
+import dev.cleanroom.launcher.theme.CustomAccent
+import dev.cleanroom.launcher.theme.ThemeKit
+import android.widget.LinearLayout
 import dev.cleanroom.launcher.theme.ThemePreview
 import dev.cleanroom.launcher.theme.ThemeSpec
 import dev.cleanroom.launcher.theme.Themes
@@ -101,8 +104,12 @@ object ThemeSettings {
         return themes(ctx).variant(now.spec, now.dark, c?.id ?: "").colors.accent
     }
 
-    /** Task 014 D1: the values of the accent setting in the order of its indexes: the theme's own, the fixed colors, the places of the wallpaper's. */
-    val accentIds: List<String> = listOf("") + Accents.ALL.map { it.id } + (0..2).map { WallpaperAccent.id(it) }
+    /** Task 014 D1: the values of the accent setting in the order of its indexes: the theme's own, the fixed colors, the places of the wallpaper's, the custom color (028). */
+    val accentIds: List<String> = listOf("") + Accents.ALL.map { it.id } + (0..2).map { WallpaperAccent.id(it) } + CustomAccent.ID
+
+    /** Task 028 C: the row's summary with a custom color. */
+    fun accentSummary(ctx: SettingsContext): CharSequence? =
+        CustomAccent.chosen(ctx.settings.accentId, ctx.settings.accentCustom)?.let { ctx.str(R.string.accent_custom_summary, hexText(it)) }
 
     /** The candidates of the current wallpaper as they would be drawn now. */
     private fun fromWallpaper(ctx: SettingsContext): List<AccentSwatch> {
@@ -132,6 +139,27 @@ object ThemeSettings {
         }
     }
 
+    /** The place of the chosen circle among [accentIds] (0: the theme's own); -1: the custom color's. */
+    private fun chosenPlace(ctx: SettingsContext, wallpaper: List<AccentSwatch>): Int {
+        val cur = ctx.settings.accentId
+        if (CustomAccent.chosen(cur, ctx.settings.accentCustom) != null) return -1
+        Accents.byId(cur)?.let { return accentIds.indexOf(it.id) }
+        return wallpaper.firstOrNull { it.chosen }?.index ?: 0
+    }
+
+    /** Task 028 A: the color the picker starts from. */
+    private fun startColor(ctx: SettingsContext): Int {
+        CustomAccent.parse(ctx.settings.accentCustom)?.let { return it }
+        Accents.byId(ctx.settings.accentId)?.let { return it.color }
+        return fromWallpaper(ctx).firstOrNull { it.chosen }?.color ?: shown(ctx, null)
+    }
+
+    /** Task 028 B: [color] as the current theme shows it, the chosen color itself where the theme uses no accent. */
+    private fun onTheme(ctx: SettingsContext, color: Int): Int {
+        val now = themes(ctx).shown()
+        return if (now.spec.accentRule != AccentRule.FOLLOWS) color else themes(ctx).picking(now.spec, now.dark, color, themes(ctx).colors.value).colors.accent
+    }
+
     /** Task 012 B: the section below the Accent color row. [choose] takes the index of the setting's value list (0: the theme's own). */
     fun accentGrid(ctx: SettingsContext, p: PanelScope, choose: (Int) -> Unit): View {
         val cur = ctx.settings.accentId
@@ -145,12 +173,92 @@ object ThemeSettings {
         val wallpaper = fromWallpaper(ctx)
         val stored = WallpaperAccent.place(cur) >= 0
         val none = if (stored && wallpaper.isEmpty()) ctx.str(R.string.accent_wallpaper_none) else null
+        val own = chosenPlace(ctx, wallpaper) == 0
+        val v = accentGridView(p, note, shown(ctx, null), ctx.str(R.string.accent_own), own, wallpaper, none, groups, choose)
+        custom(ctx, p, v)
         // Task 014 D3 case 4: the wallpaper is followed while this section is on the screen.
-        return accentGridView(p, note, shown(ctx, null), ctx.str(R.string.accent_own), Accents.byId(cur) == null && (!stored || wallpaper.isEmpty()), wallpaper, none, groups, choose).apply {
+        return v.box.apply {
             addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
                 override fun onViewAttachedToWindow(v: View) { themes(ctx).accentOpen = true }
                 override fun onViewDetachedFromWindow(v: View) { themes(ctx).accentOpen = false }
             })
+        }
+    }
+
+    /** Task 028: the custom color's circle at the end of the last group, and the picker below the circles. */
+    private fun custom(ctx: SettingsContext, p: PanelScope, v: AccentViews) {
+        val a = p.activity; val t = p.theme; val state = ctx.picker
+        val circle = CustomCircle(a, t.colors.background).apply {
+            id = R.id.accent_custom
+            tag = "keep:accent_custom"
+            isClickable = true; isFocusable = true; defaultFocusHighlightEnabled = false
+            background = ThemeKit.rippleOval(t.colors.ripple)
+        }
+        v.last.addView(circle); v.last.apart = circle
+        var picker: CustomPicker? = null
+        var dragged: Int? = null
+        fun isOpen() = picker?.visibility == View.VISIBLE
+
+        /** The circles as the settings (or a drag under way) have them now. */
+        fun sync() {
+            val s = ctx.settings
+            val kept = CustomAccent.parse(s.accentCustom)
+            val chosen = dragged != null || CustomAccent.chosen(s.accentId, s.accentCustom) != null
+            val color = dragged ?: kept
+            v.mark(if (chosen) -1 else chosenPlace(ctx, fromWallpaper(ctx)))
+            circle.chosen = chosen
+            circle.middle = color?.let { onTheme(ctx, it) }
+            val name = if (color == null) ctx.str(R.string.accent_custom_circle) else ctx.str(R.string.accent_custom_circle_hex, hexText(color))
+            circle.contentDescription = if (chosen) ctx.str(R.string.accent_selected, name) else name
+            if (chosen) circle.tag = SettingsViews.CURRENT else if (circle.tag == SettingsViews.CURRENT) circle.tag = "keep:accent_custom"
+        }
+
+        fun store(color: Int) {
+            dragged = null
+            ctx.previewAccent(null) { }
+            ctx.store.update { it.copy(accentId = CustomAccent.ID, accentCustom = CustomAccent.format(color)) }
+        }
+
+        fun build(): CustomPicker = CustomPicker(a, t, p.views, state, change = { color, dragging ->
+            dragged = if (dragging) color else null
+            if (dragging) {
+                sync()
+                ctx.previewAccent(color) { adjusted -> circle.middle = adjusted; picker?.onTheme(adjusted) }
+            } else picker?.onTheme(onTheme(ctx, color))
+        }, commit = { color -> store(color); sync() }).also {
+            picker = it
+            v.box.addView(it, LinearLayout.LayoutParams(-1, -2))
+            it.onTheme(onTheme(ctx, state.hsl.color))
+        }
+
+        fun open(on: Boolean) {
+            state.open = on
+            if (on) {
+                state.hsl.follow(startColor(ctx))
+                val w = picker ?: build()
+                w.visibility = View.VISIBLE
+                w.follow(state.hsl.color); w.onTheme(onTheme(ctx, state.hsl.color))
+            } else picker?.visibility = View.GONE
+        }
+
+        p.views.expandable(circle, ::isOpen) { circle.performClick() }
+        circle.setOnClickListener {
+            if (isOpen()) { open(false); return@setOnClickListener }
+            val s = ctx.settings
+            // After the first time the last custom color is chosen again by the tap.
+            val kept = CustomAccent.parse(s.accentCustom)
+            if (kept != null && CustomAccent.chosen(s.accentId, s.accentCustom) == null) store(kept)
+            open(true)
+            picker?.reveal()
+        }
+        sync()
+        if (state.open ?: (CustomAccent.chosen(ctx.settings.accentId, ctx.settings.accentCustom) != null)) open(true)
+        p.changed = {
+            sync()
+            val w = picker
+            if (w != null && isOpen()) {
+                w.follow(startColor(ctx)); w.onTheme(onTheme(ctx, state.hsl.color))
+            }
         }
     }
 }

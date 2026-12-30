@@ -93,6 +93,8 @@ sealed class SettingItem {
         val optionOff: Set<Int> = emptySet(),
         /** Task 025 A4: above the options (the clock's preview), and the font each option is written in. */
         val above: ((PanelScope) -> android.view.View)? = null, val faces: List<android.graphics.Typeface>? = null,
+        /** Task 028: the open [body] follows a change of the value itself ([PanelScope.changed]) and is not built again for it. */
+        val inPlace: Boolean = false,
         /** Called with the chosen index; the screen re-renders afterward. */
         val onChoose: (Int) -> Unit,
     ) : SettingItem() { val value: CharSequence? get() = summary ?: options.getOrNull(current) }
@@ -180,8 +182,8 @@ class SectionBuilder {
                keywords: List<String> = emptyList(), optionNotes: List<CharSequence> = emptyList(), optionArt: ((Int) -> android.view.View)? = null,
                body: ((PanelScope, (Int) -> Unit) -> android.view.View)? = null, summary: CharSequence? = null, stays: (Int) -> Boolean = { false },
                below: ((PanelScope) -> android.view.View?)? = null, belowKey: Any? = null, optionOff: Set<Int> = emptySet(),
-               above: ((PanelScope) -> android.view.View)? = null, faces: List<android.graphics.Typeface>? = null, onChoose: (Int) -> Unit) =
-        add(SettingItem.Choice(id, title, note, options, current, enabled, keywords, optionNotes, optionArt, body, summary, stays, below, belowKey, optionOff, above, faces, onChoose))
+               above: ((PanelScope) -> android.view.View)? = null, faces: List<android.graphics.Typeface>? = null, inPlace: Boolean = false, onChoose: (Int) -> Unit) =
+        add(SettingItem.Choice(id, title, note, options, current, enabled, keywords, optionNotes, optionArt, body, summary, stays, below, belowKey, optionOff, above, faces, inPlace, onChoose))
     fun panel(id: String, title: CharSequence, value: CharSequence?, note: CharSequence?, enabled: Boolean = true,
               keywords: List<String> = emptyList(), ready: () -> Boolean = { true }, body: (PanelScope) -> android.view.View) =
         add(SettingItem.Panel(id, title, value, note, enabled, keywords, ready, body))
@@ -218,6 +220,13 @@ interface SettingsContext {
     fun full(id: String): Boolean
     /** Answer 020 §1: the accent swatches offered during this visit of the settings. */
     val accentOffer: dev.cleanroom.launcher.theme.AccentOffer.Memory
+    /** Task 028: the custom color's picker, kept as long as the page is open. */
+    val picker: PickerState
+    /**
+     * Task 028: while a finger drags in the picker, the page takes the accent of [color] without anything being stored, and
+     * [shown] gets the color as the theme shows it, a moment later. null: the drag is over.
+     */
+    fun previewAccent(color: Int?, shown: (Int) -> Unit)
     fun requestPermission(permission: String, onResult: (Boolean) -> Unit)
     /** Opens [category] (at [target], an item or section id, when given), e.g. a link row from one category to another. */
     fun open(category: SettingsCategory, target: String? = null)

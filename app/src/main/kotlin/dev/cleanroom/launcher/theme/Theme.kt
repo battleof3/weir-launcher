@@ -266,9 +266,14 @@ class ThemeSpec(
     /** The key its "Light or dark" value is stored under; Daylight and Night share one. */
     val modeKey: String get() = if (only != null) PAIR_KEY else id
 
-    /** The theme's variant [dark] with [accent] (a chosen color, or null for the theme's own). */
-    fun resolve(dark: Boolean, wallpaper: WallpaperTones?, accent: Int?): Theme =
-        if (accent != null && accentRule == AccentRule.FOLLOWS && resolveAccent != null) resolveAccent.invoke(only ?: dark, accent) else resolve(dark, wallpaper)
+    /**
+     * The theme's variant [dark] with [accent] (a chosen color, or null for the theme's own). [picked]: it is the custom color
+     * (task 028), which is checked once more ([PickedAccent]).
+     */
+    fun resolve(dark: Boolean, wallpaper: WallpaperTones?, accent: Int?, picked: Boolean = false): Theme =
+        if (accent != null && accentRule == AccentRule.FOLLOWS && resolveAccent != null)
+            resolveAccent.invoke(only ?: dark, accent).let { if (picked) PickedAccent.readable(it) else it }
+        else resolve(dark, wallpaper)
 
     companion object { const val PAIR_KEY = "daylight_night" }
 }

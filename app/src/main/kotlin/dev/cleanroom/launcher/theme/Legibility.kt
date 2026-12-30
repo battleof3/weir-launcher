@@ -162,9 +162,18 @@ object ColorMemo {
     @Volatile var calculated = 0
         private set
 
+    private val unkept = ThreadLocal<Boolean>()
+    /** Task 028: what [f] works out on this thread is not kept: the colors a dragging finger passes would push out the ones in use. */
+    fun <T> passing(f: () -> T): T {
+        val before = unkept.get()
+        unkept.set(true)
+        try { return f() } finally { unkept.set(before) }
+    }
+
     fun get(key: String, calc: () -> Int): Int {
         synchronized(map) { map[key]?.let { return it } }
         val v = calc()
+        if (unkept.get() == true) return v
         synchronized(map) { map[key] = v; dirty = true; calculated++ }
         return v
     }

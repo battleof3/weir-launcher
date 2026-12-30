@@ -39,6 +39,8 @@ class Stretch(
 ) {
     var s = 0f
         private set
+    /** Task 028: a control inside the list has claimed the finger (the color wheel): nothing of its moves goes into the stretch. */
+    var claimed = false
     /** Which ends stretch; a pull that already has a use of its own is turned off here (B1). */
     var top: () -> Boolean = { true }
     var bottom: () -> Boolean = { true }
@@ -70,6 +72,7 @@ class Stretch(
     fun dispatch(ev: MotionEvent): Boolean {
         val action = ev.actionMasked
         if (action == MotionEvent.ACTION_DOWN) {
+            claimed = false
             touching = true
             if (!Springy.on || !Motion.enabled(host.context)) { drop(); held = false; return pass(ev) }
         }
@@ -101,6 +104,7 @@ class Stretch(
                 return forward(ev)
             }
             MotionEvent.ACTION_MOVE -> {
+                if (claimed) return forward(ev)
                 val i = ev.findPointerIndex(pointer)
                 if (i < 0) return forward(ev)
                 val y = raw + ev.getY(i)
@@ -312,6 +316,11 @@ open class SpringyScrollView(context: Context) : ScrollView(context) {
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) follow()
         return stretch.dispatch(ev)
+    }
+
+    override fun requestDisallowInterceptTouchEvent(disallow: Boolean) {
+        if (disallow) stretch.claimed = true
+        super.requestDisallowInterceptTouchEvent(disallow)
     }
 
     // A fling's speed at the end, from the last two places it went through.

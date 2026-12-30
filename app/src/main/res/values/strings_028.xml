@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Task 028: a custom accent color. US English only (owner's decision 2026-11-17). -->
+<resources>
+    <string name="accent_custom">Custom</string>
+    <string name="accent_custom_summary">Custom, %1$s</string>
+    <string name="accent_custom_circle">Custom color</string>
+    <string name="accent_custom_circle_hex">Custom color, %1$s</string>
+    <string name="picker_hue">Hue</string>
+    <string name="picker_saturation">Saturation</string>
+    <string name="picker_lightness">Lightness</string>
+    <string name="picker_hue_value">%1$d degrees, %2$s</string>
+    <string name="picker_percent_value">%1$d percent</string>
+    <string name="picker_named_value">%1$s, %2$s</string>
+    <string-array name="picker_hue_words">
+        <item>red</item>
+        <item>orange</item>
+        <item>yellow</item>
+        <item>yellow-green</item>
+        <item>green</item>
+        <item>teal</item>
+        <item>cyan</item>
+        <item>blue</item>
+        <item>purple</item>
+        <item>magenta</item>
+        <item>pink</item>
+    </string-array>
+    <string name="picker_hex">Hex value</string>
+    <string name="picker_hex_error">Type six digits, 0 to 9 and A to F, for example #3A6EA5.</string>
+    <string name="picker_chosen">Chosen</string>
+    <string name="picker_on_theme">On this theme</string>
+    <string name="picker_chosen_color">Chosen color, %1$s</string>
+    <string name="picker_on_theme_color">Color on this theme, %1$s</string>
+    <string name="picker_lighter">Made lighter on this theme so that it can be read.</string>
+    <string name="picker_darker">Made darker on this theme so that it can be read.</string>
+</resources>
