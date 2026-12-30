@@ -514,6 +514,8 @@ class AgendaSheet(context: Context) : FrameLayout(context) {
 interface AgendaHost {
     /** Starts an activity like a launch from Home (animation, "left the launcher" bookkeeping); false if nothing can handle it. */
     fun startFromHome(i: android.content.Intent, from: View?): Boolean
+    /** Task 030 item 2: like [startFromHome], for a day or an event: the calendar app's start screen goes beneath it where that closes nothing. */
+    fun openInCalendar(i: android.content.Intent, from: View?): Boolean
     /** Short non-blocking message. */
     fun message(res: Int)
     /** Asks for the calendar permission (the result comes back to the repository through permissionChanged). */

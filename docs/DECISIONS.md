@@ -174,14 +174,14 @@ answer numbers name what an entry implements; later answers and tasks win over e
 | 24 | note_mixed | note_color | Icons | Background | Sticky note color › Mixed notes | **Patterned**, Random (with a Shuffle button) | – | Advanced | Home |
 | 25 | picks_reset | picks_reset | Icons | Icons you chose | Reset the icons you chose | a button that asks first, with the number | Reset chosen icons | Advanced | – |
 | 26 | clock_layout | clock_layout | Clock and weather | Clock | Clock layout | **Standard**, Big, One line, Analog, Glance | Clock layout | both | Home |
+| 31 | clock_alarm | clock_show | Clock and weather | Clock | Clock contents › Next alarm | On, **Off** | Show next alarm | both | Home |
+| 32 | clock_battery | clock_show | Clock and weather | Clock | Clock contents › Battery | On, **Off** | Show battery | both | Home |
+| 33 | clock_steps | clock_show | Clock and weather | Clock | Clock contents › Steps | On, **Off**. Glance layout only, asks for access | Show steps | both | Home |
+| 34 | clock_screen_time | clock_show | Clock and weather | Clock | Clock contents › Screen time | On, **Off**. Glance layout only, asks for access | Show screen time | both | Home |
 | 27 | clock_size | clock_size | Clock and weather | Clock | Clock size | 60% to 140% in steps of 10%, **100%** | Clock size | both | Home |
 | 28 | clock_align | clock_align | Clock and weather | Clock | Clock alignment | **The layout's own**, Left, Center, Right | Alignment | both | Home |
 | 29 | clock_weight | clock_weight | Clock and weather | Clock | Clock weight | **The theme's own**, Thin, Light, Regular, Medium, Bold, Extra bold | Clock weight | Advanced | Home |
 | 30 | clock_date_weight | clock_date_weight | Clock and weather | Clock | Weight of the date and other text | the same as Clock weight; **the theme's own** | Date weight | Advanced | Home |
-| 31 | clock_alarm | clock_show | Clock and weather | Clock | Also show › Next alarm | On, **Off** | Show next alarm | both | Home |
-| 32 | clock_battery | clock_show | Clock and weather | Clock | Also show › Battery | On, **Off** | Show battery | both | Home |
-| 33 | clock_steps | clock_show | Clock and weather | Clock | Also show › Steps | On, **Off**. Glance layout only, asks for access | Show steps | both | Home |
-| 34 | clock_screen_time | clock_show | Clock and weather | Clock | Also show › Screen time | On, **Off**. Glance layout only, asks for access | Show screen time | both | Home |
 | 35 | weather_show | weather_show | Clock and weather | Weather | Weather | On, **Off** | Show weather | both | Home |
 | 36 | weather_where | weather_where | Clock and weather | Weather | Weather for › this phone's location or a place | **A place you name**, Device location | Weather location | both | – |
 | 37 | weather_place | weather_where | Clock and weather | Weather | Weather for › Place | A search for a town, **none chosen** | Place | both | – |
@@ -478,6 +478,10 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Permission:** asked when the agenda action is assigned (after the assignment, the picker waits for the answer) or when "clock, date and agenda" is chosen. Refused: the sheet explains and offers "Allow". After a permanent refusal it offers "Open app settings". The top area then shows clock and date only.
 - **Top area:** up to 3 next events, one line each (bold time or "All day", then the title), as wide as their text; a tap on a row opens that event, a tap elsewhere in the list opens the sheet. Labels are refreshed with the clock's minute tick (so "Tomorrow" moves on at midnight).
 - **Opening events:** VIEW on the event's content URI with begin/end extras; "Open calendar" = MAIN + APP_CALENDAR; neither available → a short snack message.
+- **The calendar's start screen beneath a day or an event (030 item 2):** `CalendarStack` goes by what the app declares, never by what is open. The start screen is opened with the request of a tap in the app list, and the day or the event goes on top. Alone, as before, when the start screen can exist only once, clears others (`clearTaskOnLaunch`, a document mode), is refused, is missing, or when the system would ask which app to use; also when both are one entry that isn't opened twice while on top, and when the day's screen would land in another task (two calendars in the recent apps).
+  - Two entries, and a day or an event that covers the screen: both in one request. The start screen isn't even created before Back leads to it, so it can't flash.
+  - One entry for everything, or a see-through one that may only forward: one after the other. The day or the event is sent when Home is covered (`onStop`), when the start screen has gone away again (`onResume`), or after 3 s. The start screen is seen for a moment: the system has no other way to keep a forwarding entry in order.
+  - The start screen beneath counts as no use of the app: only starts from the list, favorites, search and the dot button do.
 - **Work-profile calendars:** left out. The enterprise calendar URI needs the work profile's admin to allow cross-profile calendar access (extra setup), and the emulator's work profile has no profile owner to test with.
 - **Nothing leaves the device:** the agenda code has no network path.
 

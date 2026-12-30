@@ -28,21 +28,23 @@ object ClockSettings {
             choice("clock_layout", ctx.str(R.string.setting_clock_layout), null, ClockLayout.entries.map { ctx.str(label(it)) }, s.clockLayout.ordinal,
                 keywords = listOf("time", "face")) { i -> ctx.store.update { it.copy(clockLayout = ClockLayout.entries[i]) } }
         }
+        contents(b, ctx, off)
         ClockLookPanel.build(b, ctx, off)
-        also(b, ctx, off)
     }
 
-    /** Task 025 A4: the four extras as check marks in one row. */
-    private fun also(b: SectionBuilder, ctx: SettingsContext, off: String?) {
-        val s = ctx.settings
+    /** Tasks 025 A4 and 030: the four extras as check marks in one row, whose summary names what Home shows of them. */
+    private fun contents(b: SectionBuilder, ctx: SettingsContext, off: String?) {
         val all = checks(ctx)
-        val on = all.filter { it.on }
+        val on = named(all)
         val missing = off == null && all.any { it.attention }
         b.rows(off, attention = missing, parts = all.map { RowPart(it.id, it.title, ctx.str(if (it.on) R.string.setting_on else R.string.setting_off), listOfNotNull(it.note) + it.words, needs = off ?: it.why) }) {
             panel("clock_show", ctx.str(R.string.clock_show), if (on.isEmpty()) ctx.str(R.string.clock_show_none) else on.joinToString(", ") { it.title },
-                if (missing) ctx.str(R.string.setting_access_missing) else null) { p -> CheckPanel(p) { checks(ctx).filter { ctx.full("clock_show") || it.why == null || it.attention } } }
+                if (missing) ctx.str(R.string.setting_access_missing) else null, keywords = listOf("also", "show", "extras")) { p -> CheckPanel(p) { checks(ctx).filter { ctx.full("clock_show") || it.why == null || it.attention } } }
         }
     }
+
+    /** The ones that are on and that the layout can show. */
+    internal fun named(all: List<Check>) = all.filter { it.on && it.why == null }
 
     private fun checks(ctx: SettingsContext): List<Check> {
         val s = ctx.store.current()

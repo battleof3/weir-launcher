@@ -2251,6 +2251,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        calendarNext = null // Home was asked for meanwhile
         if (app.takeDotMenuAsk()) { openDotMenu(); return }
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
             if (dot.menuPending) { settle(); return } // the system's own HOME intent as settings end, not a press
@@ -2304,6 +2305,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     override fun onStop() {
         super.onStop()
+        openCalendarNext("covered")
         lockedFrom?.let { lockedFrom = null; showAgain(it) } // task 024 B3: unlocking shows what was there before the first tap
         lookFade.unregister()
         startedNow = false; startedLifecycle = false
@@ -2565,6 +2567,19 @@ class HomeActivity : ComponentActivity(), SearchHost {
             awayFromHome = true
             true
         } catch (e: Exception) { false }
+        override fun openInCalendar(i: Intent, from: View?): Boolean {
+            val (start, plan) = dev.cleanroom.launcher.agenda.CalendarStack.of(this@HomeActivity, i) ?: return startFromHome(i, from)
+            DebugAids.log("WeirCal") { "start screen beneath, $plan" }
+            if (plan == dev.cleanroom.launcher.agenda.CalendarStack.Plan.TOGETHER) return try {
+                startActivities(arrayOf(start, i), from?.let { ActivityOptions.makeScaleUpAnimation(it, 0, 0, it.width.coerceAtLeast(1), it.height.coerceAtLeast(1)).toBundle() })
+                awayFromHome = true
+                true
+            } catch (e: Exception) { startFromHome(i, from) }
+            if (!startFromHome(start, from)) return startFromHome(i, from)
+            calendarNext = i
+            root.removeCallbacks(calendarLate); root.postDelayed(calendarLate, CALENDAR_WAIT_MS)
+            return true
+        }
         override fun message(res: Int) = toast(res)
         override fun requestCalendarPermission(onResult: (Boolean) -> Unit) =
             requestPermission(android.Manifest.permission.READ_CALENDAR) { ok -> app.agenda.permissionChanged(); onResult(ok) }
@@ -2574,6 +2589,17 @@ class HomeActivity : ComponentActivity(), SearchHost {
         override fun topInset(): Int = bars.top
         override fun messageOverApps(res: Int) = android.widget.Toast.makeText(applicationContext, res, android.widget.Toast.LENGTH_LONG).show()
         override fun onSheetClosed() = applyModalA11y()
+    }
+
+    /** Task 030 item 2: a day or an event that waits for the calendar's start screen to cover Home, so that it comes to stand on top of it. */
+    private var calendarNext: Intent? = null
+    private val calendarLate = Runnable { openCalendarNext("late") }
+    private fun openCalendarNext(why: String) {
+        val i = calendarNext ?: return
+        calendarNext = null
+        root.removeCallbacks(calendarLate)
+        DebugAids.log("WeirCal") { "now the day or the event: $why" }
+        try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
     }
 
     /** What the dot button needs from Home (spec 05). */
@@ -2745,6 +2771,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     override fun onResume() {
         super.onResume()
         resumedNow = true
+        openCalendarNext("the start screen went away by itself")
         updateFront()
         topArea.refreshClock() // 12/24-hour or locale may have changed while away
         settle()
@@ -2860,6 +2887,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         const val COMPANION_DELAY_MS = 180L
         /** The notification hint is a single row from this width on, at the usual font size. */
         const val HINT_ONE_ROW_DP = 240f
+        /** Task 030 item 2: the longest wait for a calendar's start screen that doesn't cover Home. */
+        const val CALENDAR_WAIT_MS = 3000L
         /** Answer 007 §3: the brief fade-in of the strip (and the hint) when the app list becomes known after a fresh install. */
         const val STRIP_FADE_MS = 220L
         /** Answer 007 §1: the low placement's bottom edge as a fraction of the full screen height. */

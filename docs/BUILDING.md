@@ -111,6 +111,10 @@ empty counterparts of `app/src/release`. They are accepted from the shell only (
   (`gradle :samples:assembleMultiDebug :samples:assembleMultiWithoutOneDebug :samples:assembleMultiOnlyThreeDebug`); `tools/entries_test.py` uses them.
 * `:notifier` is the debug test helper (notification scenarios, test widgets and, since task 005, a local test calendar;
   see its `CmdReceiver.kt` for the commands).
+* `:calendars` holds small calendar apps for task 030, one flavor for each way an app can declare its screens (`apart`, `forward`, `once`,
+  `ontop`, `ontopone`, `nostart`, `refuses`; package `dev.cleanroom.daybook.<flavor>`). Each screen says in the log (tag Daybook) when it is made
+  and shown. `adb shell setprop debug.daybook.late 800` lets the start screen of `forward` appear that many ms late. Install one at a time: with two,
+  the system asks which to use.
 * `:a11yprobe` is a debug accessibility-service probe (`am broadcast -a dev.cleanroom.a11yprobe.CMD --es cmd dump`, tag
   `A11YP`; each node line includes `heading=`). `--es cmd order` prints where a screen reader stops, in its order;
   `--es cmd walk --es to next --ei n 20` (or `prev`) moves the focus through that order and scrolls a list on at its end.

@@ -2,7 +2,6 @@
 <!-- Task 005 B: weather (Hebrew). The source names stay as the services write them. -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="weather_show">הצגת מזג האוויר</string>
-    <string name="weather_show_note">הטמפרטורה וסמל ליד השעון. זו התכונה היחידה שמשתמשת באינטרנט, ורק כשהיא מופעלת.</string>
     <string name="weather_where">מיקום מזג האוויר</string>
     <string name="weather_where_place">מקום שבוחרים בשם</string>
     <string name="weather_where_device">מיקום המכשיר</string>

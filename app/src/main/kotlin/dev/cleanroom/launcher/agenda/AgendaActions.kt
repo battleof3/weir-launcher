@@ -22,12 +22,12 @@ object AgendaActions {
 
     /** A day heading: the calendar at that day, else the calendar app's start screen with a message, else the message alone. */
     fun openDay(host: AgendaHost, day: Long, from: View?) {
-        if (host.startFromHome(dayIntent(day), from)) return
+        if (host.openInCalendar(dayIntent(day), from)) return
         if (host.startFromHome(calendarIntent(), from)) host.messageOverApps(R.string.agenda_day_failed) else host.message(R.string.agenda_day_failed)
     }
 
     fun openEvent(host: AgendaHost, e: AgendaEvent, from: View?) {
-        if (!host.startFromHome(eventIntent(e), from)) host.message(R.string.agenda_no_app)
+        if (!host.openInCalendar(eventIntent(e), from)) host.message(R.string.agenda_no_app)
     }
 
     fun openCalendar(host: AgendaHost, from: View?) {
