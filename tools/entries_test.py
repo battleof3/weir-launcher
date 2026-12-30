@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Answer 021 on a rooted emulator: favorites, chosen icons and dot button actions while entries of their app aren't listed.
 
-    tools/entries_test.py [-s serial] [part ...]     parts: running stopped days switch uninstall restarts=10 reboots=3
+    tools/entries_test.py [-s serial] [part ...]     parts: running stopped days loan switch uninstall restarts=10 reboots=3
 
 Needs the launcher as the home app and the "multi" samples (docs/BUILDING.md, "Test helpers"). It writes the launcher's stored favorites, dot
 button and chosen icons, then compares them with what is stored after each step. Prints one line per check; the exit code counts the failures.
@@ -83,6 +83,24 @@ def days():
     check("days: 15 days later One is back, the favorite stays on Three", (["s01", "Three", "s02", "Two?", "s03"], ["swipe_up=Three", "tap=Three"], None, None))
     entry(TWO, True); check("days: Two, remembered for a moment only, is back", (["s01", "Three", "s02", "Two", "s03"], None, None, None))
 
+def loan():
+    """025 M2: the icon that One lends to Three goes back with One, however long it was away; the device's own date moves on meanwhile."""
+    own = FIRST[2]; now = int(adb("shell", "date +%s"))
+    try:
+        for how in ("running", "restarted"):
+            for n in (1, 13, 15, 75):
+                [entry(c, False) for c in (ONE, TWO)]; check(f"loan, {n} days, {how}: Three has it, not counted", (None, None, own, ["Three"]))
+                su(f"date @{now + n * 86400}")
+                if how == "restarted": stop(); home(); check(f"loan, {n} days, {how}: still so after the start", (None, None, own, ["Three"]))
+                entry(ONE, True); check(f"loan, {n} days, {how}: One is back, Three gave it back", (None, None, own, []))
+                su(f"date @{now}"); entry(TWO, True); check(f"loan, {n} days, {how}: Two too", (None, None, own, []))
+        # A choice of Three's own stays, whatever One does.
+        stop(); su(f"printf '0/{THREE}\\tdev.cleanroom.testpack.light\\tic_phone\\td\\n' >> {D}/files/chosen-icons.tsv"); home()
+        both = sorted(own + ["Three:ic_phone"]); check("loan: Three has an icon of its own", (None, None, both, []))
+        [entry(c, False) for c in (ONE, TWO)]; check("loan: nothing is lent to it", (None, None, both, []))
+        su(f"date @{now + 15 * 86400}"); entry(ONE, True); entry(TWO, True); check("loan: all keep theirs", (None, None, both, []))
+    finally: su(f"date @{now}")
+
 def switch():
     entry(TWO, False); check("switch: One and Three", (["s01", "One", "s02", "Two?", "s03"], None, None, None))
     for i in range(5):
@@ -108,9 +126,9 @@ def boot(n, reboot):
 
 args = sys.argv[1:]
 if args[:1] == ["-s"]: S, args = args[1], args[2:]
-for a in args or ["running", "stopped", "days", "switch", "uninstall"]:
+for a in args or ["running", "stopped", "days", "loan", "switch", "uninstall"]:
     n = int(a.split("=")[1]) if "=" in a else 0
     setup()
-    {"running": lambda: entries(True), "stopped": lambda: entries(False), "days": days, "switch": switch, "uninstall": uninstall,
+    {"running": lambda: entries(True), "stopped": lambda: entries(False), "days": days, "loan": loan, "switch": switch, "uninstall": uninstall,
      "restarts": lambda: boot(n, False), "reboots": lambda: boot(n, True)}[a.split("=")[0]]()
 print(f"{fails} failed"); sys.exit(min(fails, 99))
