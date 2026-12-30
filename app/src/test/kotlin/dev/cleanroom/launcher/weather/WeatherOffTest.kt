@@ -38,10 +38,11 @@ class WeatherOffTest {
         override val store get() = store0
         override fun str(res: Int, vararg args: Any) = when (res) {
             dev.cleanroom.launcher.R.string.weather_place_ask -> "ask"
-            dev.cleanroom.launcher.R.string.weather_place_off -> "off"
+            dev.cleanroom.launcher.R.string.needs_on -> "needs"
             else -> "text"
         }
         override fun render() { }
+        override fun full(id: String) = true
         override val accentOffer = dev.cleanroom.launcher.theme.AccentOffer.Memory()
         override fun requestPermission(permission: String, onResult: (Boolean) -> Unit) = onResult(false)
         override fun open(category: SettingsCategory, target: String?) { }
@@ -54,40 +55,39 @@ class WeatherOffTest {
     }
 
     private fun items() = SectionBuilder().apply { WeatherSettings.build(this, ctx) }.items.associateBy { it.id }
-    private val place get() = items()["weather_place"] as SettingItem.Panel
+    private val where get() = items()["weather_where"] as SettingItem.Choice
     private val show get() = items()["weather_show"] as SettingItem.Toggle
 
     @After fun closed() { NetGate.turningOn = false; NetGate.weatherOn = false }
 
     @Test fun thePlaceSearchCannotBeOpenedWhileWeatherIsOff() {
-        assertFalse(place.expands); assertFalse(place.ready())
+        assertFalse(where.expands)
         store0.update { it.copy(weatherPlace = WeatherPlace("Springfield", 39.8, -89.6)) } // the place is kept when weather goes off
-        assertFalse(place.expands); assertFalse(place.ready())
+        assertFalse(where.expands)
         store0.update { it.copy(weatherOn = true) }
-        assertTrue(place.expands); assertTrue(place.ready())
+        assertTrue(where.expands)
     }
 
     @Test fun theSwitchAsksForAPlaceFirst() {
         assertFalse("off until there is a place", show.onChange(true))
-        assertEquals("weather_place", open)
-        assertTrue(place.expands)
+        assertEquals("weather_where", open)
+        assertTrue(where.expands)
         assertFalse(store0.current().weatherOn)
     }
 
     /** Answer 020 §2: while the switch's question is open the row says what to do, not why it is off. */
     @Test fun theRowSaysWhatToDoWhileItAsks() {
         show.onChange(true)
-        assertEquals(null, place.value)
-        assertEquals("ask", place.note)
+        assertEquals("ask", where.line)
         open = null // left without choosing
-        assertEquals("off", place.note)
-        assertFalse(place.expands); assertFalse(store0.current().weatherOn); assertEquals(null, store0.current().weatherPlace)
+        assertEquals("needs", where.line)
+        assertFalse(where.expands); assertFalse(store0.current().weatherOn); assertEquals(null, store0.current().weatherPlace)
     }
 
     @Test fun turningOffClosesTheSearch() {
-        store0.update { it.copy(weatherOn = true) }; open = "weather_place"
+        store0.update { it.copy(weatherOn = true) }; open = "weather_where"
         assertTrue(show.onChange(false))
-        assertEquals(null, open); assertFalse(place.expands)
+        assertEquals(null, open); assertFalse(where.expands)
     }
 
     @Test fun theGate() {

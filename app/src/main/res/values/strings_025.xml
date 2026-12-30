@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Task 025: the settings' new order, Simple and Advanced. -->
+<resources>
+    <string name="group_style">Style</string>
+    <string name="group_around">Getting around</string>
+    <string name="group_system">System</string>
+    <string name="mode_group">Settings shown</string>
+    <string name="mode_simple">Simple</string>
+    <string name="mode_advanced">Advanced</string>
+    <string name="mode_simple_note">The settings most people use. What you changed in Advanced keeps working.</string>
+    <string name="mode_advanced_note">Every setting, also those that have no effect right now.</string>
+    <string name="more_advanced">More in Advanced</string>
+    <plurals name="more_advanced_changed">
+        <item quantity="one">%d changed</item>
+        <item quantity="other">%d changed</item>
+    </plurals>
+    <string name="needs_on">Turn on “%1$s” first.</string>
+    <string name="needs_value">Only while “%1$s” is chosen.</string>
+    <string name="custom_value">Custom: %1$s</string>
+    <string name="custom_replace">Now it is “%1$s”. This is replaced by:</string>
+
+    <string name="setting_companion_same">Always use the same one</string>
+    <string name="setting_companion_same_note">The one you choose stays with every theme.</string>
+    <string name="setting_companion_same_now">Always: %1$s</string>
+    <string name="wallpaper_off">This theme has no wallpapers of its own.</string>
+
+    <string name="sec_background">Background</string>
+    <string name="icons_no_pack">Choose an icon pack first.</string>
+    <string name="icons_many_colors">Only for packs that draw every icon in one color.</string>
+    <string name="setting_note_color_off">Only while the background is Sticky note.</string>
+
+    <string name="clock_off">The clock isn\'t on Home</string>
+    <string name="clock_off_go">Choose it under Top of Home</string>
+    <string name="clock_show">Also show</string>
+    <string name="clock_show_none">Nothing else</string>
+    <string name="weather_no_clock">On Home it shows only with the clock.</string>
+    <string name="agenda_off">Only while an agenda is on Home or on a gesture of the dot button.</string>
+    <string name="sum_clock_weather">Clock: %1$s \u00b7 Weather: %2$s</string>
+
+    <string name="lock_tap_two">Taps at the top edge don\'t reach the launcher here, so it stands for the other two places.</string>
+    <string name="lock_tap_custom">Now it is on for: %1$s. This is replaced by:</string>
+    <string name="lock_tap_custom_two">Now it is on for: %1$s. Taps at the top edge don\'t reach the launcher here. This is replaced by:</string>
+    <string name="lock_tap_all">On in all three places</string>
+    <string name="lock_tap_both">On in both places</string>
+
+    <string name="sec_letters">Letters under your finger</string>
+
+    <string name="search_what">What to search</string>
+    <string name="density_note">Up to %1$d contacts, %2$d settings, %3$d messages</string>
+
+    <string name="setting_notif_hide_later">Once they are on, their text can be hidden.</string>
+    <string name="sec_notif_list">In the app list</string>
+    <string name="sec_notif_details">Details</string>
+</resources>

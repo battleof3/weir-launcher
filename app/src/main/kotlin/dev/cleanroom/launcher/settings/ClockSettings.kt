@@ -21,43 +21,58 @@ object ClockSettings {
 
     fun build(b: SectionBuilder, ctx: SettingsContext) {
         val s = ctx.settings
-        b.choice("clock_layout", ctx.str(R.string.setting_clock_layout),
-            ctx.str(if (s.topContent.hasClock) R.string.setting_clock_layout_note else R.string.setting_clock_layout_note_off),
-            ClockLayout.entries.map { ctx.str(label(it)) }, s.clockLayout.ordinal, keywords = listOf("time", "face")) { i -> ctx.store.update { it.copy(clockLayout = ClockLayout.entries[i]) } }
-        ClockLookPanel.build(b, ctx)
-        b.toggle("clock_alarm", ctx.str(R.string.setting_show_alarm), ctx.str(R.string.setting_show_alarm_note), s.showAlarm) { on ->
-            ctx.store.update { it.copy(showAlarm = on) }; true
+        val off = if (s.topContent.hasClock) null else ctx.str(R.string.clock_off)
+        // B3: one line for all of them, in both modes; the rows themselves only show in Advanced then.
+        if (off != null) b.action("clock_off", off, ctx.str(R.string.clock_off_go), null) { ctx.open(SettingsCategory.HOME, "top_content") }
+        b.rows(off) {
+            choice("clock_layout", ctx.str(R.string.setting_clock_layout), null, ClockLayout.entries.map { ctx.str(label(it)) }, s.clockLayout.ordinal,
+                keywords = listOf("time", "face")) { i -> ctx.store.update { it.copy(clockLayout = ClockLayout.entries[i]) } }
         }
-        b.toggle("clock_battery", ctx.str(R.string.setting_show_battery), ctx.str(R.string.setting_show_battery_note), s.showBattery,
-            keywords = listOf("charge", "power")) { on -> ctx.store.update { it.copy(showBattery = on) }; true }
-        val glance = s.clockLayout == ClockLayout.GLANCE
-        val steps = StepSource.state(ctx.activity)
-        b.toggle("clock_steps", ctx.str(R.string.setting_show_steps), ctx.str(when (steps) {
-            StepSource.State.LEFT_OUT -> R.string.setting_left_out
-            StepSource.State.NO_SENSOR -> R.string.setting_steps_no_sensor
-            StepSource.State.NO_ACCESS -> if (s.showSteps) R.string.setting_access_missing else R.string.setting_show_steps_note
-            StepSource.State.OK -> if (glance) R.string.setting_show_steps_note else R.string.setting_glance_only
-        }), s.showSteps && steps == StepSource.State.OK, enabled = steps == StepSource.State.OK || steps == StepSource.State.NO_ACCESS,
-            keywords = listOf("walk", "health"), panel = { stepsPanel(ctx, it) }) { on -> turnSteps(ctx, on) }
-        val screen = ScreenTime.state(ctx.activity)
-        b.toggle("clock_screen_time", ctx.str(R.string.setting_show_screen_time), ctx.str(when (screen) {
-            ScreenTime.State.LEFT_OUT -> R.string.setting_left_out
-            ScreenTime.State.TOO_OLD -> R.string.setting_screen_time_old
-            ScreenTime.State.NO_ACCESS -> if (s.showScreenTime) R.string.setting_access_missing else R.string.setting_show_screen_time_note
-            ScreenTime.State.OK -> if (glance) R.string.setting_show_screen_time_note else R.string.setting_glance_only
-        }), s.showScreenTime && screen == ScreenTime.State.OK, enabled = screen == ScreenTime.State.OK || screen == ScreenTime.State.NO_ACCESS,
-            keywords = listOf("usage"), panel = { screenTimePanel(ctx, it) }) { on -> turnScreenTime(ctx, on) }
+        ClockLookPanel.build(b, ctx, off)
+        also(b, ctx, off)
     }
 
-    private fun turnSteps(ctx: SettingsContext, on: Boolean): Boolean {
-        if (!on) { ctx.store.update { it.copy(showSteps = false) }; return true }
-        if (StepSource.hasAccess(ctx.activity)) { ctx.store.update { it.copy(showSteps = true) }; return true }
-        ctx.expand("clock_steps")
-        return false
+    /** Task 025 A4: the four extras as check marks in one row. */
+    private fun also(b: SectionBuilder, ctx: SettingsContext, off: String?) {
+        val s = ctx.settings
+        val all = checks(ctx)
+        val on = all.filter { it.on }
+        val missing = off == null && all.any { it.attention }
+        b.rows(off, attention = missing, parts = all.map { RowPart(it.id, it.title, ctx.str(if (it.on) R.string.setting_on else R.string.setting_off), listOfNotNull(it.note) + it.words, needs = off ?: it.why) }) {
+            panel("clock_show", ctx.str(R.string.clock_show), if (on.isEmpty()) ctx.str(R.string.clock_show_none) else on.joinToString(", ") { it.title },
+                if (missing) ctx.str(R.string.setting_access_missing) else null) { p -> CheckPanel(p) { checks(ctx).filter { ctx.full("clock_show") || it.why == null || it.attention } } }
+        }
+    }
+
+    private fun checks(ctx: SettingsContext): List<Check> {
+        val s = ctx.store.current()
+        val glance = if (s.clockLayout == ClockLayout.GLANCE) null else ctx.str(R.string.setting_glance_only)
+        val steps = StepSource.state(ctx.activity)
+        val screen = ScreenTime.state(ctx.activity)
+        return listOf(
+            Check("clock_alarm", ctx.str(R.string.setting_show_alarm), ctx.str(R.string.setting_show_alarm_note), s.showAlarm) { on -> ctx.store.update { it.copy(showAlarm = on) }; true },
+            Check("clock_battery", ctx.str(R.string.setting_show_battery), ctx.str(R.string.setting_show_battery_note), s.showBattery, words = listOf("charge", "power")) { on ->
+                ctx.store.update { it.copy(showBattery = on) }; true
+            },
+            Check("clock_steps", ctx.str(R.string.setting_show_steps), ctx.str(R.string.setting_show_steps_note), s.showSteps && (steps == StepSource.State.OK),
+                words = listOf("walk", "health"), attention = s.showSteps && steps == StepSource.State.NO_ACCESS && glance == null,
+                why = when (steps) {
+                    StepSource.State.LEFT_OUT -> ctx.str(R.string.setting_left_out)
+                    StepSource.State.NO_SENSOR -> ctx.str(R.string.setting_steps_no_sensor)
+                    else -> glance
+                }, ask = { p, done -> stepsPanel(ctx, p, done) }) { on -> if (on && !StepSource.hasAccess(ctx.activity)) false else { ctx.store.update { it.copy(showSteps = on) }; true } },
+            Check("clock_screen_time", ctx.str(R.string.setting_show_screen_time), ctx.str(R.string.setting_show_screen_time_note), s.showScreenTime && screen == ScreenTime.State.OK,
+                words = listOf("usage"), attention = s.showScreenTime && screen == ScreenTime.State.NO_ACCESS && glance == null,
+                why = when (screen) {
+                    ScreenTime.State.LEFT_OUT -> ctx.str(R.string.setting_left_out)
+                    ScreenTime.State.TOO_OLD -> ctx.str(R.string.setting_screen_time_old)
+                    else -> glance
+                }, ask = { p, done -> screenTimePanel(ctx, p, done) }) { on -> if (on && !ScreenTime.hasAccess(ctx.activity)) false else { ctx.store.update { it.copy(showScreenTime = on) }; true } },
+        )
     }
 
     /** B3: explain, then the activity permission. The wish is stored first, so a refusal shows as "access is missing" with a way back. */
-    private fun stepsPanel(ctx: SettingsContext, p: PanelScope) = explain(ctx, p, R.string.steps_explain_title, R.string.steps_explain, R.string.explain_continue) {
+    private fun stepsPanel(ctx: SettingsContext, p: PanelScope, done: () -> Unit) = explain(ctx, p, done, R.string.steps_explain_title, R.string.steps_explain, R.string.explain_continue) {
         ctx.store.update { it.copy(showSteps = true) }
         val before = ctx.activity.shouldShowRequestPermissionRationale(StepSource.PERMISSION)
         ctx.requestPermission(StepSource.PERMISSION) { ok ->
@@ -68,21 +83,14 @@ object ClockSettings {
         }
     }
 
-    private fun turnScreenTime(ctx: SettingsContext, on: Boolean): Boolean {
-        if (!on) { ctx.store.update { it.copy(showScreenTime = false) }; return true }
-        if (ScreenTime.hasAccess(ctx.activity)) { ctx.store.update { it.copy(showScreenTime = true) }; return true }
-        ctx.expand("clock_screen_time")
-        return false
-    }
-
     /** B3: explain what usage access is, then the system's own screen for it. */
-    private fun screenTimePanel(ctx: SettingsContext, p: PanelScope) = explain(ctx, p, R.string.screen_time_explain_title, R.string.screen_time_explain, R.string.explain_open_settings) {
+    private fun screenTimePanel(ctx: SettingsContext, p: PanelScope, done: () -> Unit) = explain(ctx, p, done, R.string.screen_time_explain_title, R.string.screen_time_explain, R.string.explain_open_settings) {
         ctx.store.update { it.copy(showScreenTime = true) }
         val a = ctx.activity
         for (i in listOf(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.fromParts("package", a.packageName, null)), Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)))
             try { a.startActivity(i); break } catch (_: Exception) { }
     }
 
-    private fun explain(ctx: SettingsContext, p: PanelScope, title: Int, text: Int, go: Int, onGo: () -> Unit) = p.views.question(ctx.str(title), ctx.str(text),
-        p.views.panelButton(ctx.str(go)) { p.close(); onGo() }, p.views.panelButton(ctx.str(android.R.string.cancel)) { p.close() })
+    private fun explain(ctx: SettingsContext, p: PanelScope, done: () -> Unit, title: Int, text: Int, go: Int, onGo: () -> Unit) = p.views.question(ctx.str(title), ctx.str(text),
+        p.views.panelButton(ctx.str(go)) { done(); onGo() }, p.views.panelButton(ctx.str(android.R.string.cancel)) { done() })
 }

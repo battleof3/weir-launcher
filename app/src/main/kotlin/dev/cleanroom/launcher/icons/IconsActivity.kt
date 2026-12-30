@@ -74,7 +74,7 @@ class IconsActivity : ComponentActivity() {
     private var pending: Variant? = null
     private var pendingConfirmed = false
 
-    /** Task 012 C: the section open in the page (one at a time): "ask:", "allow:" or "more:" with a package, or [RESET]. */
+    /** Task 012 C: the section open in the page (one at a time): "ask:", "allow:" or "more:" with a package. */
     private var openKey: String? = null
     private var openBox: ExpandBox? = null
     private var openRow: View? = null
@@ -103,7 +103,6 @@ class IconsActivity : ComponentActivity() {
             awaitingPermission = variant(S_AWAITING); permissionOff = variant(S_OFF); offered = st.getString(S_KNOWN)?.split(',')?.toSet()
             openKey = st.getString(S_OPEN); restoreY = st.getInt(S_SCROLL, -1)
         }
-        if (savedInstanceState == null) target(intent)
         onBackPressedDispatcher.addCallback(this, closeOnBack)
         applyTheme(ThemeManager.current)
         packs.refreshPacks()
@@ -159,10 +158,6 @@ class IconsActivity : ComponentActivity() {
         outState.putString(S_KNOWN, offered?.joinToString(","))
         outState.putString(S_OPEN, openKey); outState.putInt(S_SCROLL, if (restoreY >= 0) restoreY else scroll.scrollY)
     }
-
-    /** A settings-search result: opens at its setting. */
-    private fun target(i: Intent?) { when (i?.getStringExtra(EXTRA_AT)) { AT_LIST -> showList = true; AT_PICKS -> showPicks = true } }
-    private var showList = false
 
     // ------------------------------------------------------------------ sections in the page (task 012 C)
 
@@ -222,7 +217,7 @@ class IconsActivity : ComponentActivity() {
 
     private fun applyTheme(theme: Theme) {
         t = theme
-        views = SettingsViews(this, theme)
+        views = SettingsViews(this, theme, pad = 16f)
         ThemeKit.applyWindow(this, theme)
         if (this::bar.isInitialized) root.removeView(bar)
         buildBar()
@@ -254,8 +249,6 @@ class IconsActivity : ComponentActivity() {
         progressBar = null; progressText = null; stateCard = null
         content.addView(views.titleBar(getString(R.string.icons_title)) { finish() })
         renderChoices()
-        renderList()
-        renderPicks()
         renderGet()
         if (openKey != null && openBox == null) { openKey = null; opening = false } // what it belonged to is gone
         closeOnBack.isEnabled = openKey != null
@@ -270,35 +263,6 @@ class IconsActivity : ComponentActivity() {
         }
     }
 
-    /** Task 012 E: the switch for the Arcticons packs' own entries. */
-    private fun renderList() {
-        fun item() = SettingItem.Toggle("show_arcticons", getString(R.string.setting_show_arcticons), getString(R.string.setting_show_arcticons_note),
-            packs.settings.current.showArcticons) { on -> packs.setShowArcticons(on); true }
-        val row = views.itemRow(item(), { item() }, { false }, {})
-        content.addView(row)
-        if (showList) { showList = false; row.post { row.requestRectangleOnScreen(android.graphics.Rect(0, 0, row.width, row.height)); views.highlight(row) } }
-    }
-
-    /** Task 013 A4: how many apps have a chosen icon, and the way back for all of them. */
-    private fun renderPicks() {
-        val n = packs.pickCount.value
-        if (n == 0) {
-            val none = SettingItem.Info("picks", getString(R.string.picks_title), getString(R.string.picks_none))
-            content.addView(views.itemRow(none, { none }, { false }, {})); showPicks = false
-            return
-        }
-        val item = SettingItem.Panel("picks", getString(R.string.picks_reset), resources.getQuantityString(R.plurals.picks_count, n, n), null) { View(this) }
-        val row = views.itemRow(item, { item }, { openKey == RESET }) { toggleSection(RESET) }
-        content.addView(row)
-        section(content, RESET, row) {
-            views.question(getString(R.string.picks_reset_title), resources.getQuantityString(R.plurals.picks_reset_text, n, n),
-                views.panelButton(getString(R.string.picks_reset_ok)) { closeSection { packs.resetPicks() } },
-                views.panelButton(getString(android.R.string.cancel)) { closeSection() })
-        }
-        if (showPicks) { showPicks = false; row.post { row.requestRectangleOnScreen(android.graphics.Rect(0, 0, row.width, row.height)); views.highlight(row) } }
-    }
-    private var showPicks = false
-
     /** The options sheet's two actions for an app whose own entry may be hidden (task 012 E). */
     private fun appButtons(pkg: String): Array<View> = arrayOf(
         views.panelButton(getString(R.string.icons_app_info)) { appInfo(pkg) },
@@ -311,7 +275,6 @@ class IconsActivity : ComponentActivity() {
     }
 
     private fun renderChoices() {
-        content.addView(views.sectionHeader(getString(R.string.icons_sec_choose)))
         val chosen = packs.chosen
         packs.preparing.value?.let { p ->
             content.addView(statusRow(getString(R.string.icons_preparing, IconPacks.label(this, p)), getString(R.string.icons_preparing_note), progress = true))
@@ -320,13 +283,15 @@ class IconsActivity : ComponentActivity() {
         if (packs.unavailable.value && chosen.isNotEmpty()) content.addView(note(getString(R.string.icons_unavailable_note, packs.label(chosen))))
         val installed = packs.packs.value
         val current = if (packs.unavailable.value) "" else chosen
-        content.addView(choiceRow(getString(R.string.setting_icons_system), null, current.isEmpty()) { if (chosen.isNotEmpty()) packs.choose(null) }) // also lets go of a pack that is gone
+        val card = views.card() // task 025 A3
+        content.addView(card, views.cardParams().apply { topMargin = dp(8f) })
+        card.addView(choiceRow(getString(R.string.setting_icons_system), null, current.isEmpty()) { if (chosen.isNotEmpty()) packs.choose(null) }) // also lets go of a pack that is gone
         for (p in installed) {
             val v = Families.variant(p.pkg)
             val upd = v?.let { installer?.updateFor(it) }
             val sub = if (upd != null) getString(R.string.icons_update_available, listingVersion()) else null
             val pick = choiceRow(p.label, sub, current == p.pkg) { if (packs.preparing.value == null && current != p.pkg) packs.choose(p.pkg) }
-            if (v == null) { content.addView(pick); continue }
+            if (v == null) { card.addView(pick); continue }
             val key = MORE + p.pkg
             val more = android.widget.ImageButton(this).apply {
                 setImageResource(R.drawable.ic_expand_more); imageTintList = android.content.res.ColorStateList.valueOf(t.colors.textSecondary)
@@ -339,8 +304,9 @@ class IconsActivity : ComponentActivity() {
             val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             line.addView(pick, LinearLayout.LayoutParams(0, -2, 1f))
             line.addView(more, LinearLayout.LayoutParams(dp(48f), dp(48f)).apply { marginEnd = dp(8f) })
-            content.addView(line)
-            section(content, key, line) { views.panelBox().apply { addView(views.panelButtons(*appButtons(p.pkg))) } }
+            val both = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(line) }
+            card.addView(both)
+            section(both, key, line) { views.panelBox().apply { addView(views.panelButtons(*appButtons(p.pkg))) } }
         }
         if (installed.isEmpty()) content.addView(note(getString(R.string.icons_none_installed)))
         // 015 C1: what is done when the pack's own lines would not read, in one line.
@@ -606,9 +572,9 @@ class IconsActivity : ComponentActivity() {
 
     private fun card() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = HomeKit.surface(this@IconsActivity, t, t.colors.surface, ThemeKit.dp(this@IconsActivity, t.shapes.cardDp), false) // with the theme's edge (none in Default)
+        background = HomeKit.settingsCard(this@IconsActivity, t, ThemeKit.dp(this@IconsActivity, t.shapes.cardDp)) // as on the settings pages (task 025 A3)
         setPaddingRelative(dp(16f), dp(12f), dp(16f), dp(8f))
-        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(16f), dp(6f), dp(16f), dp(6f)) }
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(12f), dp(6f), dp(12f), dp(6f)) }
     }
 
     private fun note(s: CharSequence) = text(t.type.secondarySp, t.colors.textSecondary, s).apply { setPaddingRelative(dp(24f), dp(8f), dp(24f), dp(8f)) }
@@ -635,7 +601,7 @@ class IconsActivity : ComponentActivity() {
     private fun choiceRow(title: CharSequence, sub: CharSequence?, checked: Boolean, onClick: () -> Unit): View {
         val r = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPaddingRelative(dp(16f), dp(8f), dp(24f), dp(8f)); minimumHeight = dp(56f)
+            setPaddingRelative(dp(8f), dp(8f), dp(16f), dp(8f)); minimumHeight = dp(56f)
             background = ThemeKit.ripple(t.colors.ripple); isClickable = true
             setOnClickListener { onClick() }
         }
@@ -709,13 +675,7 @@ class IconsActivity : ComponentActivity() {
         private const val ASK = "ask:"
         private const val ALLOW = "allow:"
         private const val MORE = "more:"
-        private const val EXTRA_AT = "at"
-        /** The switch for the Arcticons packs in the app list (settings search). */
-        const val AT_LIST = "show_arcticons"
-        /** The count of chosen icons with their reset. */
-        const val AT_PICKS = "picks"
-        private const val RESET = "reset"
-        fun open(c: Context, at: String? = null) = c.startActivity(Intent(c, IconsActivity::class.java).putExtra(EXTRA_AT, at))
+        fun open(c: Context) = c.startActivity(Intent(c, IconsActivity::class.java))
     }
 }
 

@@ -71,6 +71,9 @@ class AgendaRepository(private val context: Context, private val scope: Coroutin
         return hasAgendaAction
     }
 
+    /** Whether an agenda can be seen anywhere: on Home, or by a gesture of the dot button (task 025 B3). */
+    fun isUsed(s: Settings): Boolean = s.topContent == TopContent.CLOCK_AGENDA || hasAgendaAction == true
+
     /** Range or calendars-shown changed (or first settings delivery). */
     fun onSettings(s: Settings) {
         val old = settings

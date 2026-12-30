@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="setting_media">Media controls on Home</string>
+    <string name="setting_media">Media controls</string>
     <string name="setting_media_note">What is playing, with controls, above your favorites.</string>
     <string name="setting_media_needs_access">Needs notification access. Tap to allow it.</string>
     <string name="setting_media_pause">Pause when swiped away</string>

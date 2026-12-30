@@ -1,0 +1,87 @@
+theme	Theme	Theme	Default	Daylight	Night	Pure black	Wallpaper tint	Paper	Frosted glass	Glass	Aero	Skeuomorphic	Hive	Cat café	The launcher's own dark look	Light and calm, for bright wallpapers	Warm and dark, for the evening	All black, for screens that turn black pixels off	Its colors come from your wallpaper	Ink on paper: the strongest text, for sunlight	Bright and translucent, for colorful wallpapers	Clear, thin panes with a prism's edge	Glossy and bright, like a clear sky	Leather, metal and a flip clock	Muted plum and honey, with hexagons	A warm café table with rounded type	Colors, fonts and shapes of Home and every screen	colors	dark	light	look
+accent	Accent color	Accent color	The theme's own	From the wallpaper	Colors the strip's highlight, the dot button's mark, unread marks and switches	The Default theme keeps its own accent; the setting applies to Daylight, Night, Pure black, Frosted glass, Glass, Aero, Skeuomorphic, Hive and Cat café	No effect while Paper is chosen: its accent is always the ink	No effect while Wallpaper tint is chosen: its accent comes from the wallpaper	From the wallpaper	The theme's own	Blue	Teal	Green	Amber	Orange	Red	Pink	Purple	Terracotta	Rust	Ochre	Wheat	Olive	Moss	Clay	Umber	White	Silver	Gray	Graphite	Black	colors	highlight	swatch	earth	mono	wallpaper
+size	Size	Size	Icons, text and rows on Home, in lists and in panels.	Smaller	Small (like the first versions)	Default	Large	Largest	text	icons	large	small
+parallax_scroll	Parallax while scrolling	Parallax while scrolling	Layers behind the text shift as you move through the apps. Kept for each theme.	A matching wallpaper set before this update stays still until you set it again.	Nothing can move with this theme and wallpaper. A matching wallpaper set from here, a theme with panels or icon plates can.	Nothing moves while system animations are off.	depth	layers	motion	move
+parallax_tilt	Parallax with tilt	Parallax with tilt	The same layers shift a little as you tilt the phone.	This device has no sensor that can tell how it is tilted.	Nothing can move with this theme and wallpaper. A matching wallpaper set from here, a theme with panels or icon plates can.	Nothing moves while system animations are off.	depth	layers	motion	gyroscope	sensor
+tilt_strength	Tilt strength	Tilt strength	Subtle	Full	Turn on “Parallax with tilt” first.	This device has no sensor that can tell how it is tilted.	Nothing can move with this theme and wallpaper. A matching wallpaper set from here, a theme with panels or icon plates can.	parallax	depth	motion
+favorites	Favorites	Favorites	None chosen	Choose the apps on Home and their order	apps	choose	reorder	add	remove
+top_content	Top area	Top area	Nothing	Clock and date	Clock, date and agenda	Widget
+top_widget	Choose widget…	Choose widget…	Change widget ()	The chosen widget is not available; the top area stays empty until you choose another
+top_height	Favorites position	Favorites position	Long press the top area on Home to come here.	Low on the screen	In one block with the clock	Below a top area of a set height	Top area height	Automatic	The top area is as high as its content needs	Clock and favorites stand together, with free space below	Below a top area of a set height	 dp	size	clock	widget
+home_search	Home button on Home opens search	Home button on Home opens search	Pressing Home while plain Home is showing opens search
+swipe_down	Swipe down on Home	Swipe down on Home	Search then opens with a swipe up on Home.	Pull down the notification shade	Open search
+quick_side	Quick settings from the strip’s side	Quick settings from the strip’s side	This phone opens the quick settings only with accessibility access. Until then the notifications open.	A swipe down that starts near the letter strip’s edge opens the quick settings.	panel	tiles	swipe
+quick_access	Allow opening the quick settings	Allow opening the quick settings
+media	Media controls on Home	Media controls on Home	What is playing, with controls, above your favorites.	Needs notification access. Tap to allow it.	music	player	playing
+media_pause	Pause when swiped away	Pause when swiped away	Swiping the media controls sideways removes them. This also pauses the player.	Turn on “Media controls on Home” first.	music	player	dismiss	swipe
+order	Order inside a letter	Order inside a letter	Strictly alphabetical	Most-used first
+applist_preview	App-list preview style	App-list preview style	Full text preview	Indicator only
+applist_swipes	Use the favorites' swipes in the app list	Use the favorites' swipes in the app list	Swipe right opens a row's notifications, left dismisses them.
+recent_apps	Recently installed apps	Recently installed apps	Lists them after the launcher settings at the end of the app list.	new	installed	end	more
+springy_ends	Springy list ends	Springy list ends	A list pulled past its top or bottom follows your finger and springs back.	Nothing moves while system animations are off.	bounce	overscroll	stretch	spring	scroll	parallax
+strip	Letter strip on Home	Letter strip on Home	Shown	Hidden (still works by touch)
+strip_side	Letter strip side	Letter strip side	Right	Left	strip
+strip_size	Letter strip size	Letter strip size	Compact	Larger	Small letters that take less room	Letters as easy to read as a label	letters	big	small
+letter_travel	Letter travel	Letter travel	How far out the letters can go before they stop	strip	bulge	reach	distance	width
+letter_distance	Distance from your finger	Distance from your finger	How far beyond the finger the letters start	strip	bulge	letter	spread	space	gap	thumb
+letter_tilt	Letter tilt	Letter tilt	The letters stay upright while the system's animations are off.	How far the letters lean toward the finger, a little differently each time	Upright	strip	lean	angle	slant
+strip_both	Letter strip from both edges	Letter strip from both edges	Start the strip from either side edge.	strip
+strip_scrub	Show only the selected section while scrubbing	Show only the selected section while scrubbing	While scrubbing, the list shows only the current section.	strip
+dot_show	Show the dot button	Show the dot button	A round button at the bottom that runs your gestures.
+dot_position	Dot button position	Dot button position	The button sits on the side set for the letter strip.	Right corner	Left corner	Follows the letter strip	corner	side	strip
+dot_icon	Button icon	Button icon	Also changeable from the button's own menu.	Follow the tap action
+dot_gestures	Dot button gestures	Dot button gestures	Choose what each gesture does	Turned off: switch the button on to set up its gestures
+notif	Show notifications in the launcher	Show notifications in the launcher	Previews on app rows. Text stays on this device.
+notif_broken	Notifications are not reaching the launcher. Tap to open notification access.	Notifications are not reaching the launcher. Tap to open notification access.
+notif_hide	Hide notification text	Hide notification text	Rows only show that an app has notifications.
+notif_group	Group preview text	Group preview text	The group's summary	The newest message	The oldest message
+notif_last	Show last messages of conversations in the panel	Show last messages of conversations in the panel	Conversations list their last three messages.
+notif_call	Show call and progress notifications	Show call and progress notifications	These are normally left to the system shade.
+contacts	Search contacts	Search contacts	Needs contacts access; turning it off keeps the permission.
+device_settings	Search device settings	Search device settings	Jump straight to a system setting
+messages	Search text messages	Search text messages	Needs SMS access; turning it off keeps the permission.
+web	Web search row	Web search row	A row that searches the web in your browser.
+web_target	Web searches go to	Web searches go to	Turn on the web search row to choose where searches go.	Default browser	Google app	Default browser
+store	Show the app-store search row	Show the app-store search row	When no app matches, search the app store.
+result_order	Result order	Result order	From the top	From the bottom	The best match is the top row	The best match is right above the search field, the others above it	sort	upward	thumb	reach
+density	Number of results	Number of results	Few (2 contacts, 3 settings, 2 messages)	Medium (3 contacts, 5 settings, 4 messages)	Many (5 contacts, 8 settings, 6 messages)	density
+about_version	Version	Version	Weir	name
+about_license	License	License	GNU General Public License, version 3	GPL
+about_license_link	Read the license text	Read the license text	Opens in your browser
+about_source	Source code	Source code	Opens in your browser
+about_credits	Third-party components	Third-party components	Kotlin standard library, kotlinx.coroutines, AndroidX core, activity, lifecycle and RecyclerView: Apache-2.0. Material Color Utilities (part) by Google, from the Android Open Source Project: Apache-2.0. Device settings search index generated from the Android Open Source Project Settings app: Apache-2.0. Inter font by The Inter Project Authors, Quicksand font by The Quicksand Project Authors, Nunito font by The Nunito Project Authors: SIL Open Font License 1.1. Weather data: Open-Meteo.com and MET Norway (CC BY 4.0, NLOD 2.0); place names from GeoNames (CC BY 4.0). Full list: docs/CREDITS.md in the source.	licenses	libraries
+clock_layout	Clock layout	Clock layout	Used when the top area shows the clock	Used when the top area shows the clock (Home › Top area)	Standard	Big	One line	Analog	Glance	time	face
+clock_alarm	Show next alarm	Show next alarm	Day and time of the next alarm, when one is set
+clock_battery	Show battery	Show battery	Charge in percent, and whether it is charging	charge	power
+clock_steps	Show steps	Show steps	Not available in this build	Not available: this device has no step counter	Access is missing. Turn on to allow it.	Today's step count, in the Glance layout	Today's step count, in the Glance layout	Shown only in the Glance clock layout	walk	health
+clock_screen_time	Show screen time	Show screen time	Not available in this build	Not available: needs Android 9 or later	Access is missing. Turn on to allow it.	Today's screen time, in the Glance layout	Today's screen time, in the Glance layout	Shown only in the Glance clock layout	usage
+clock_look	Clock style	Clock style	Weight, size and alignment	font	bold	thin	large	small	center	left	right	date
+companion	Strip companion	Strip companion	System animations are off, so it is a still figure that can't be dragged.	A small drawn character that rides beside the letter you scrub to.	Now: 	The theme's own	Bee	Pencil	Bubble	Needle and thread	Paw print	Sun	Cat	Moon	Kite	Spark	Off	companion	character	pet	mascot	strip
+companion_animate	Animate	Animate	It moves, reacts to taps and does little things now and then.	Choose a strip companion first.	System animations are off.	companion	character	pet	mascot	strip
+companion_follow	Follow my finger	Follow my finger	Drag it off the strip, starting up or down, and put it anywhere. Off: it never leaves the strip.	With the strip hidden on Home, it shows there only while scrubbing.	Choose a strip companion first.	System animations are off.	companion	character	pet	mascot	strip
+lock_taps	Double tap to lock	Double tap to lock	Double tap to lock	Two quick taps lock the screen.	Locking needs Android 9 or later.	Rests while a screen reader is on: a double tap means “activate” there.	The accessibility access is missing.	Off until the accessibility access is there	Empty space	Anywhere on Home where a tap does nothing	Letter strip	Twice on the same letter, on Home and in the app list	Top edge	Where the status bar would be on Home	Taps there don’t reach the launcher on this phone	screen	gesture	sleep
+icon_plate	Icon plate	Icon plate	Plates are drawn behind line icons, sticky notes behind every icon.	The theme's own	The theme's own	The theme's own ()	None	Disc	Outline	Frosted	Lens ring	Gloss orb	Beveled tile	Hexagon cell	Eared tile	Sticky note	background	shape behind	sticky note
+plate_shape	Icon plate shape	Icon plate shape	Unavailable: no plate is in use.	The theme's own	Circle	Squircle	Square	Hexagon	plate	background
+note_color	Note color	Note color	Paper	Yellow	Mixed	Mixed, random	Mixed, patterned	sticky note	plate	patterned	random	shuffle
+light_dark	Light or dark	Light or dark	Light	Dark	Follow the system	Day and night	Dark while the system's dark mode is on	Light by day, dark at night	 (light now)	 (dark now)	night mode	theme	sunrise	sunset	times	fixed hours	tile	flip
+wallpaper	Matching wallpaper	Matching wallpaper	 to choose from	Your device does not allow changing the wallpaper	background	picture	lock screen
+weather_show	Show weather	Show weather	The only feature that uses the internet, only while on.	forecast	temperature
+weather_where	Weather location	Weather location	A place you name	Device location	Approximate position, read only while Home is open	Location access is missing. Tap Device location to allow it.	location
+weather_place	Place	Place	Not chosen	Type a city or town	Turn on Show weather to choose a place	city	town
+weather_unit	Temperature unit	Temperature unit	Automatic follows the system's temperature preference	Automatic	Celsius (°C)	Fahrenheit (°F)	celsius	fahrenheit
+weather_credit	Weather data	Weather data	Forecasts by Open-Meteo.com, with MET Norway as a fallback. Place names from Open-Meteo.com's geocoding. Data under CC BY 4.0; temperatures are rounded to whole degrees and converted to your unit, nothing else is changed.
+weather_link_om	Open-Meteo.com	Open-Meteo.com	Opens in your browser
+weather_link_met	MET Norway (met.no)	MET Norway (met.no)	Opens in your browser
+weather_link_license	License: CC BY 4.0	License: CC BY 4.0	Opens in your browser
+weather_tap	Tapping the weather	Tapping the weather	Automatic	An app you pick	The weather card	Pick it from the list below.	With the place, the last update and Refresh.	Opens . A long press opens the weather card.	No weather app was found, so the weather card opens.	There are several weather apps and none is the default, so the weather card opens.	Automatic: no weather app found	Automatic: several apps, no default	No app picked yet	 (can't be opened now)	app	open	card
+agenda_range	Agenda range	Agenda range	How far ahead the agenda looks, counting today	Today	 days
+agenda_calendars	Calendars shown	Calendars shown	Which calendars the agenda lists	Needs access to your calendar: tap to allow	calendar
+icons	Icons	Icons	Use an installed icon pack for app icons	System icons	 · Update available	 is not available · using system icons	icon pack	Arcticons	pack
+show_arcticons	Show Arcticons in the app list	Show Arcticons in the app list	On	hidden	icon pack
+picks_reset	Reset chosen icons	Reset chosen icons	 apps have an icon you chose	chosen icon	custom icon	change icon
+icon_color	Icon color	Icon color	Match the theme draws every pack icon in the theme's icon color	As the pack draws it	Match the theme	tint	tinted
+icons_uncovered	Apps without a pack icon	Apps without a pack icon	Apps without a monochrome icon keep their own icon	Needs Android 13: apps keep their own icon	The app's own icon	The app's monochrome icon	A gray version of the app's icon	An icon for the app’s category	missing	uncovered	monochrome	category
+icons_updates	Check for icon pack updates	Check for icon pack updates	Once a week, on Wi-Fi or another unmetered network, for Arcticons installed here	Arcticons
+about_network	Network use	Network use	Weather, only while it is on: api.open-meteo.com, geocoding-api.open-meteo.com, api.met.no. Icon packs, only when you open Appearance › Icons, start a download or update, and once a week while an Arcticons variant it can update is installed: api.github.com, github.com, release-assets.githubusercontent.com (and other githubusercontent.com file hosts).	Weather only, while it is on: api.open-meteo.com, geocoding-api.open-meteo.com, api.met.no. Nothing else is contacted.	privacy	internet	GitHub
+about_arcticons	Arcticons	Arcticons	The launcher can download Arcticons (app GPL-3.0, icons CC BY-SA 4.0) from its GitHub releases. It contains none of its artwork.	Get Arcticons opens Arcticons (app GPL-3.0, icons CC BY-SA 4.0) on F-Droid. The launcher contains none of its artwork.	icons	credits
+about_arcticons_link	github.com/Arcticons-Team/Arcticons	github.com/Arcticons-Team/Arcticons	Opens in your browser

@@ -47,5 +47,14 @@
                 <action android:name="dev.cleanroom.launcher.DEBUG_COMPANION" />
             </intent-filter>
         </receiver>
+        <!-- Task 025 K: the settings' mode, the rows that show, all settings at other values (tools/settings_check.py). -->
+        <receiver
+            android:name=".settings.SettingsDebugReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="dev.cleanroom.launcher.DEBUG_SETTINGS" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

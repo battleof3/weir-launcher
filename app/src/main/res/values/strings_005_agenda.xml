@@ -24,7 +24,7 @@
     <string name="agenda_no_permission">Weir needs access to your calendar to show your agenda.</string>
     <string name="agenda_allow">Allow</string>
     <string name="agenda_open_app_info">Open app settings</string>
-    <string name="setting_agenda_range">Agenda range</string>
+    <string name="setting_agenda_range">How far ahead</string>
     <plurals name="agenda_days">
         <item quantity="one">%d day</item>
         <item quantity="other">%d days</item>

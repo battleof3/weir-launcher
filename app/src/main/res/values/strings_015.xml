@@ -8,11 +8,11 @@
     <string name="wallpaper_preview_dark">%1$s wallpaper, dark</string>
 
     <!-- Task 015 B and D2: the plate settings. -->
-    <string name="setting_plate">Icon plate</string>
-    <string name="setting_plate_note">Plates are drawn behind line icons, sticky notes behind every icon.</string>
-    <string name="setting_plate_shape">Icon plate shape</string>
-    <string name="setting_plate_shape_off">Unavailable: no plate is in use.</string>
-    <string name="setting_note_color">Note color</string>
+    <string name="setting_plate">Background behind icons</string>
+    <string name="setting_plate_note">Backgrounds are drawn behind line icons, sticky notes behind every icon.</string>
+    <string name="setting_plate_shape">Shape of the background</string>
+    <string name="setting_plate_shape_off">No background is in use.</string>
+    <string name="setting_note_color">Sticky note color</string>
     <string name="plate_own">The theme\'s own</string>
     <string name="plate_own_named">The theme\'s own (%1$s)</string>
     <string name="plate_none">None</string>

@@ -51,6 +51,20 @@ class ThemeContrastTest {
         if (bad.isNotEmpty()) fail("Contrast below 4.5:1:\n" + bad.distinct().joinToString("\n"))
     }
 
+    /** Task 025 A3 and T3: a settings card's text and its icons' grounds read, and the card stands out from the page, by its surface or by its edge. */
+    @Test fun settingsCardsReadAndStandOut() {
+        for (spec in Themes.ALL) for (dark in listOf(false, true)) for (wp in wallpapers) {
+            val t = spec.resolve(dark, wp); val c = t.colors; val card = HomeKit.cardColor(t)
+            for ((n, text) in listOf("primary" to c.textPrimary, "secondary" to c.textSecondary, "accent" to c.accent, "link" to c.link)) {
+                val r = Contrast.ratio(text, card)
+                assertTrue("${t.id} dark=$dark: $n on a card = $r", r >= Contrast.BODY)
+            }
+            val edge = HomeKit.cardEdge(t)
+            if (edge == null) assertTrue(Contrast.ratio(card, c.background) >= HomeKit.CARD_APART)
+            else if (t.look.materials?.trim == null) assertTrue("${t.id} dark=$dark: edge", Contrast.ratio(Contrast.over(edge, card), c.background) >= HomeKit.EDGE_APART)
+        }
+    }
+
     /** Task 024 F1: the pencil on the options sheet's icon is the text color on a disc with a ring of the sheet's color. */
     @Test fun thePencilBadgeStandsOutOfItsRingInEveryTheme() {
         for (spec in Themes.ALL) for (dark in listOf(false, true)) for (wp in wallpapers) {

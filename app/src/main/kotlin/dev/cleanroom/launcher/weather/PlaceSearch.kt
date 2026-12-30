@@ -37,8 +37,8 @@ object PlaceSearch {
     const val DEBOUNCE_MS = 400L
     const val MIN_CHARS = 2
 
-    /** The search as the content of an expanded settings section (task 012 C); [onChosen] gets the picked place. [turningOn]: the weather switch asked for it. */
-    fun panel(p: PanelScope, turningOn: Boolean, onChosen: (WeatherPlace) -> Unit): View {
+    /** The search as the content of an expanded settings section (task 012 C); [onChosen] gets the picked place. [turningOn]: the weather switch asked for it; [typing]: the keyboard comes at once, as there is no place yet. */
+    fun panel(p: PanelScope, turningOn: Boolean, typing: Boolean, onChosen: (WeatherPlace) -> Unit): View {
         val activity = p.activity
         val h = Handler(Looper.getMainLooper())
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -109,7 +109,7 @@ object PlaceSearch {
             override fun onViewAttachedToWindow(v: View) {
                 NetGate.turningOn = turningOn
                 lifecycle?.addObserver(leaving)
-                body.post { if (field.isAttachedToWindow && field.requestFocus()) activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.showSoftInput(field, 0) }
+                if (typing) body.post { if (field.isAttachedToWindow && field.requestFocus()) activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.showSoftInput(field, 0) }
             }
             override fun onViewDetachedFromWindow(v: View) {
                 NetGate.turningOn = false

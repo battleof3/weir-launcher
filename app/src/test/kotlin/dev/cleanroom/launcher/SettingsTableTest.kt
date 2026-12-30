@@ -1,0 +1,47 @@
+package dev.cleanroom.launcher
+
+import dev.cleanroom.launcher.settings.OldWords
+import dev.cleanroom.launcher.settings.SettingsSearchMatcher
+import dev.cleanroom.launcher.settings.SettingsTable
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/** Task 025 A2, T1, T2 and C1: the list of settings in the code is the table in docs/DECISIONS.md, and nothing of 0.9.0 got lost. */
+class SettingsTableTest {
+    private val repo = File(".").absoluteFile.let { d -> generateSequence(d) { it.parentFile }.first { File(it, "docs/DECISIONS.md").isFile } }
+    private val pageNames = mapOf("Appearance" to "APPEARANCE", "Icons" to "ICONS", "Clock and weather" to "CLOCK", "Home" to "HOME", "App list and letters" to "APP_LIST",
+        "Dot button" to "DOT", "Search" to "SEARCH", "Notifications" to "NOTIFICATIONS")
+    private val table: List<List<String>> = File(repo, "docs/DECISIONS.md").readLines()
+        .dropWhile { !it.startsWith("| # | Id | Row |") }.drop(2).takeWhile { it.startsWith("|") }.map { l -> l.trim('|').split('|').map { it.trim() } }
+    /** Rows of 0.9.0 with their name and every text that could find them. */
+    private val before = javaClass.getResourceAsStream("/settings-0.9.0.tsv")!!.bufferedReader().readLines().map { it.split('\t') }
+
+    @Test fun theCodeHasTheTable() {
+        assertEquals(84, table.size)
+        assertEquals(table.map { listOf(it[0], it[1], it[2], pageNames[it[3]], it[4], it[8] == "Advanced", it[9]) },
+            SettingsTable.ALL.map { listOf(it.no, it.id, it.row, it.page.name, it.card, it.advanced, it.behind) })
+    }
+
+    @Test fun rowsInEachMode() {
+        val rows = SettingsTable.ALL.map { it.row }.distinct()
+        assertEquals(66, rows.size)
+        assertEquals(30, rows.count { !SettingsTable.advanced(it) })
+    }
+
+    @Test fun everySettingIsOnOnePage() {
+        assertEquals(SettingsTable.ALL.size, SettingsTable.ALL.map { it.id }.toSet().size)
+        for ((row, all) in SettingsTable.ALL.groupBy { it.row }) assertEquals("$row is on one card", 1, all.map { it.page to it.card }.toSet().size)
+    }
+
+    @Test fun everySettingOf090HasAPlaceAndItsWords() {
+        for (r in before.filter { !it[0].startsWith("about_") && !it[0].startsWith("weather_credit") && !it[0].startsWith("weather_link") && it[0] != "notif_broken" }) {
+            val place = SettingsTable.place(r[0])
+            assertNotNull("${r[0]} has a row", place)
+            val found = (listOf(r[0], place!!.row) + SettingsTable.ALL.filter { it.row == place.row }.map { it.id }).flatMap { OldWords.of(it) }.toSet()
+            for (t in r.drop(1)) for (w in SettingsSearchMatcher.words(t)) assertTrue("\"$w\" of ${r[0]}", w in found)
+        }
+    }
+}

@@ -6,25 +6,46 @@ import java.text.Normalizer
 import java.util.Locale
 
 /**
- * Task 007 A: the settings screen's structure. Settings are grouped into [SettingsCategory] screens; a category screen is a
- * list of [SettingsSection]s with a header each; a section holds [SettingItem]s. A category's content is built from the
- * current settings by its [CategoryPage] every time it is shown or a value changes, so the same description serves the
- * screen, the first screen's summaries and the settings search (A3).
+ * Tasks 007 A and 025: the settings' structure. A page ([SettingsCategory]) is a list of cards ([SettingsSection]) of rows ([SettingItem]). Its
+ * content is built from the current settings by its [CategoryPage] every time it is shown or a value changes, always with all rows; [Shown] says
+ * which of them the current mode shows. The same description serves the screens, the summaries, the search and the debug list.
  *
- * Rule for settings added later (DECISIONS): a new setting goes into the category whose table row in task 007 A1 names its
- * feature, in the section about the same surface; when none fits, into Home (things on Home) or Appearance (look).
+ * A new setting gets a line in [SettingsTable] and in the table in docs/DECISIONS.md.
  */
-enum class SettingsCategory(val key: String, val titleRes: Int, val iconRes: Int) {
-    APPEARANCE("appearance", R.string.cat_appearance, R.drawable.ic_cat_appearance),
-    HOME("home", R.string.cat_home, R.drawable.ic_cat_home),
-    CLOCK_WEATHER_AGENDA("clock", R.string.cat_clock, R.drawable.ic_cat_clock),
-    APP_LIST("applist", R.string.cat_applist, R.drawable.ic_cat_applist),
-    DOT("dot", R.string.cat_dot, R.drawable.ic_cat_dot),
-    NOTIFICATIONS("notifications", R.string.cat_notifications, R.drawable.ic_cat_notifications),
-    SEARCH("search", R.string.cat_search, R.drawable.ic_cat_search),
-    ABOUT("about", R.string.cat_about, R.drawable.ic_cat_about);
+enum class SettingsCategory(val key: String, val titleRes: Int, val iconRes: Int, val group: Group) {
+    APPEARANCE("appearance", R.string.cat_appearance, R.drawable.ic_cat_appearance, Group.STYLE),
+    ICONS("icons", R.string.sec_icons, R.drawable.ic_cat_icons, Group.STYLE),
+    CLOCK("clock", R.string.cat_clock, R.drawable.ic_cat_clock, Group.STYLE),
+    HOME("home", R.string.cat_home, R.drawable.ic_cat_home, Group.AROUND),
+    APP_LIST("applist", R.string.cat_applist, R.drawable.ic_cat_applist, Group.AROUND),
+    DOT("dot", R.string.cat_dot, R.drawable.ic_cat_dot, Group.AROUND),
+    SEARCH("search", R.string.cat_search, R.drawable.ic_cat_search, Group.AROUND),
+    NOTIFICATIONS("notifications", R.string.cat_notifications, R.drawable.ic_cat_notifications, Group.SYSTEM),
+    ABOUT("about", R.string.cat_about, R.drawable.ic_cat_about, Group.SYSTEM);
+
+    /** The first screen's cards (task 025 A1). */
+    enum class Group(val titleRes: Int) { STYLE(R.string.group_style), AROUND(R.string.group_around), SYSTEM(R.string.group_system) }
 
     companion object { fun byKey(k: String?) = entries.firstOrNull { it.key == k } }
+}
+
+/** A setting inside a merged row (task 025 A4), or one that a value brings up inside its section: found by the search under its own name. */
+class RowPart(val id: String, val title: CharSequence, val value: CharSequence?, val words: List<CharSequence> = emptyList(),
+    val advanced: Boolean = false, val needs: CharSequence? = null)
+
+/** What the two modes and the search have to know about a row (task 025 B, C). */
+class RowMeta {
+    /** Only Advanced shows it. */
+    var advanced = false
+    /** B3: why it can't do anything right now: Simple leaves it out, Advanced dims it with this reason. */
+    var needs: CharSequence? = null
+    /** B3: something is wrong with it (its access is gone): it shows in both modes, and is never dimmed. */
+    var attention = false
+    /** B2: how many settings that only Advanced shows differ from their default here. */
+    var changed = 0
+    var parts: List<RowPart> = emptyList()
+    /** What a search result says of it beside its value (Accent color: that this theme doesn't use it). */
+    var remark: CharSequence? = null
 }
 
 /** One row. [id] is stable (search results and entry points open a category "at" it); texts are already in the UI language. */
@@ -36,6 +57,11 @@ sealed class SettingItem {
     abstract val enabled: Boolean
     /** Extra words the settings search matches (values not shown, synonyms). */
     abstract val keywords: List<String>
+    val meta = RowMeta()
+    /** Whether the row can be used: a row that has no effect now is dimmed, one that needs attention isn't. */
+    val usable: Boolean get() = enabled && (meta.needs == null || meta.attention)
+    /** The line below the name: the reason where the row has no effect. */
+    val line: CharSequence? get() = if (meta.needs != null && !meta.attention) meta.needs else note
 
     /** On/off: a switch on the row. [onChange] returns whether the new state is taken (false: the switch flips back). */
     class Toggle(
@@ -43,6 +69,8 @@ sealed class SettingItem {
         val checked: Boolean, override val enabled: Boolean = true, override val keywords: List<String> = emptyList(),
         /** Task 012 C: an explanation or question shown below the row (opened with [SettingsContext.expand]), never a dialog. */
         val panel: ((PanelScope) -> android.view.View)? = null,
+        /** Task 025 A4: more settings inside the row, while the switch is on; the row's text then opens and closes them, the switch stays a switch. */
+        val inside: ((PanelScope) -> android.view.View)? = null, val insideKey: Any? = null,
         val onChange: (Boolean) -> Boolean,
     ) : SettingItem()
 
@@ -63,6 +91,8 @@ sealed class SettingItem {
         val below: ((PanelScope) -> android.view.View?)? = null, val belowKey: Any? = null,
         /** Options that can't be chosen now; the reason belongs into [optionNotes]. */
         val optionOff: Set<Int> = emptySet(),
+        /** Task 025 A4: above the options (the clock's preview), and the font each option is written in. */
+        val above: ((PanelScope) -> android.view.View)? = null, val faces: List<android.graphics.Typeface>? = null,
         /** Called with the chosen index; the screen re-renders afterward. */
         val onChoose: (Int) -> Unit,
     ) : SettingItem() { val value: CharSequence? get() = summary ?: options.getOrNull(current) }
@@ -96,7 +126,7 @@ sealed class SettingItem {
 }
 
 /** Whether a tap on the row expands a section below it. */
-val SettingItem.expands: Boolean get() = enabled && (this is SettingItem.Choice || this is SettingItem.Panel)
+val SettingItem.expands: Boolean get() = usable && (this is SettingItem.Choice || this is SettingItem.Panel || this is SettingItem.Toggle && inside != null && checked)
 
 /** What the content of an expanded section gets (task 012 C). */
 class PanelScope(val activity: android.app.Activity, val theme: dev.cleanroom.launcher.theme.Theme, val views: SettingsViews,
@@ -108,10 +138,12 @@ class PanelScope(val activity: android.app.Activity, val theme: dev.cleanroom.la
     val follow: (View, View) -> Unit = { _, _ -> }) {
     /** Asked first when Back is pressed: whether the section closed something of its own. */
     var back: () -> Boolean = { false }
+    /** Called after every change of a setting while the section is open, for contents that follow by themselves. */
+    var changed: () -> Unit = {}
 }
 
-/** [searchOnly]: settings that live on a screen of their own (the Icons screen); the settings search finds them here and opens that screen. */
-class SettingsSection(val id: String, val title: CharSequence, val items: List<SettingItem>, val searchOnly: List<SettingItem.Action> = emptyList())
+/** A card of a page (task 025 A3). */
+class SettingsSection(val id: String, val title: CharSequence, val items: List<SettingItem>)
 
 class SettingsPage(val category: SettingsCategory, val sections: List<SettingsSection>)
 
@@ -120,30 +152,39 @@ class PageBuilder(private val category: SettingsCategory) {
     private val sections = ArrayList<SettingsSection>()
     fun section(id: String, title: CharSequence, block: SectionBuilder.() -> Unit) {
         val b = SectionBuilder().apply(block)
-        if (b.items.isNotEmpty()) sections += SettingsSection(id, title, b.items, b.searchOnly)
+        if (b.items.isNotEmpty()) sections += SettingsSection(id, title, b.items)
     }
     fun build() = SettingsPage(category, sections)
 }
 
 class SectionBuilder {
     val items = ArrayList<SettingItem>()
-    val searchOnly = ArrayList<SettingItem.Action>()
-    fun add(i: SettingItem) { items += i }
+    fun add(i: SettingItem) { i.meta.advanced = SettingsTable.advanced(i.id); items += i }
+    /**
+     * Rows with what the modes have to know of them: [needs]: why they have no effect now (B3); [changed]: how many of their settings that only
+     * Advanced shows differ from the default (B2); [attention]: their access is gone, say.
+     */
+    fun rows(needs: CharSequence? = null, changed: Int = 0, attention: Boolean = false, parts: List<RowPart> = emptyList(), block: SectionBuilder.() -> Unit) {
+        val from = items.size
+        block()
+        for (i in items.subList(from, items.size)) i.meta.let {
+            if (needs != null) it.needs = needs
+            it.changed += changed; it.attention = it.attention || attention; it.parts += parts
+        }
+    }
     fun toggle(id: String, title: CharSequence, note: CharSequence?, checked: Boolean, enabled: Boolean = true,
-               keywords: List<String> = emptyList(), panel: ((PanelScope) -> android.view.View)? = null, onChange: (Boolean) -> Boolean) =
-        add(SettingItem.Toggle(id, title, note, checked, enabled, keywords, panel, onChange))
+               keywords: List<String> = emptyList(), panel: ((PanelScope) -> android.view.View)? = null, inside: ((PanelScope) -> android.view.View)? = null,
+               insideKey: Any? = null, onChange: (Boolean) -> Boolean) =
+        add(SettingItem.Toggle(id, title, note, checked, enabled, keywords, panel, inside, insideKey, onChange))
     fun choice(id: String, title: CharSequence, note: CharSequence?, options: List<CharSequence>, current: Int, enabled: Boolean = true,
                keywords: List<String> = emptyList(), optionNotes: List<CharSequence> = emptyList(), optionArt: ((Int) -> android.view.View)? = null,
                body: ((PanelScope, (Int) -> Unit) -> android.view.View)? = null, summary: CharSequence? = null, stays: (Int) -> Boolean = { false },
-               below: ((PanelScope) -> android.view.View?)? = null, belowKey: Any? = null, optionOff: Set<Int> = emptySet(), onChoose: (Int) -> Unit) =
-        add(SettingItem.Choice(id, title, note, options, current, enabled, keywords, optionNotes, optionArt, body, summary, stays, below, belowKey, optionOff, onChoose))
+               below: ((PanelScope) -> android.view.View?)? = null, belowKey: Any? = null, optionOff: Set<Int> = emptySet(),
+               above: ((PanelScope) -> android.view.View)? = null, faces: List<android.graphics.Typeface>? = null, onChoose: (Int) -> Unit) =
+        add(SettingItem.Choice(id, title, note, options, current, enabled, keywords, optionNotes, optionArt, body, summary, stays, below, belowKey, optionOff, above, faces, onChoose))
     fun panel(id: String, title: CharSequence, value: CharSequence?, note: CharSequence?, enabled: Boolean = true,
               keywords: List<String> = emptyList(), ready: () -> Boolean = { true }, body: (PanelScope) -> android.view.View) =
         add(SettingItem.Panel(id, title, value, note, enabled, keywords, ready, body))
-    /** Found by the settings search only; [onClick] opens the screen that holds the setting. */
-    fun searchOnly(id: String, title: CharSequence, value: CharSequence?, keywords: List<String> = emptyList(), onClick: () -> Unit) {
-        searchOnly += SettingItem.Action(id, title, value, null, true, keywords, false, onClick)
-    }
     fun action(id: String, title: CharSequence, value: CharSequence?, note: CharSequence?, enabled: Boolean = true,
                keywords: List<String> = emptyList(), link: Boolean = false, onClick: () -> Unit) =
         add(SettingItem.Action(id, title, value, note, enabled, keywords, link, onClick))
@@ -170,6 +211,11 @@ interface SettingsContext {
     val store: dev.cleanroom.launcher.data.SettingsStore
     fun str(res: Int, vararg args: Any): String = activity.getString(res, *args)
     fun render()
+    /**
+     * Task 025 B4: whether row [id] shows its full form: in Advanced, and in Simple while a search result or a link shows it (C3). The search
+     * describes every row in its full form.
+     */
+    fun full(id: String): Boolean
     /** Answer 020 §1: the accent swatches offered during this visit of the settings. */
     val accentOffer: dev.cleanroom.launcher.theme.AccentOffer.Memory
     fun requestPermission(permission: String, onResult: (Boolean) -> Unit)
@@ -183,54 +229,85 @@ interface SettingsContext {
     fun expanded(id: String): Boolean
     /** Flows that live in the activity. */
     fun chooseTopContent(c: dev.cleanroom.launcher.data.TopContent)
+    /** The widgets to pick from show in the section of "Top of Home" (none was chosen yet, or another one is wanted). */
+    val pickingWidget: Boolean get() = false
+    fun pickWidget() {}
     /** The installed widgets as the content of an expanded section. */
     fun widgetList(p: PanelScope): android.view.View
     /** Opens the system's notification-access screen; [turnOn]: the notifications switch turns on when access was given (06 §1.3). */
     fun openNotificationAccess(turnOn: Boolean)
 }
 
-/** A search hit: the item and where it lives. */
-class SettingsHit(val category: SettingsCategory, val sectionId: String, val sectionTitle: CharSequence, val item: SettingItem,
-    /** The row is on a screen of its own: a tap runs the item instead of opening the category at it. */
-    val searchOnly: Boolean = false)
+/** Task 025 B: which rows of a page show. */
+object Shown {
+    /** [extra]: rows that Simple would leave out but that show until the page is left, because a search result or a link led to them (C3). */
+    fun shows(i: SettingItem, advanced: Boolean, extra: Set<String> = emptySet()): Boolean =
+        advanced || i.id in extra || i.meta.attention || !i.meta.advanced && i.meta.needs == null
+
+    /** The page as it shows: without the rows left out and without empty cards. */
+    fun page(p: SettingsPage, advanced: Boolean, extra: Set<String> = emptySet()) = SettingsPage(p.category,
+        p.sections.mapNotNull { s -> s.items.filter { shows(it, advanced, extra) }.takeIf { it.isNotEmpty() }?.let { SettingsSection(s.id, s.title, it) } })
+
+    /** The mark "Advanced" on a row that Simple shows although it belongs to Advanced. */
+    fun marked(i: SettingItem, advanced: Boolean) = !advanced && i.meta.advanced
+
+    /** B2: whether the page has rows that only Advanced shows, and how many of their settings were changed; null: it has none. */
+    fun more(p: SettingsPage): Int? = p.sections.flatMap { it.items }.filter { it.meta.advanced }.takeIf { it.isNotEmpty() }?.sumOf { it.meta.changed }
+}
+
+/** A search hit: the row, the page and card it is on, and the setting inside it that was meant, if one was. */
+class SettingsHit(val category: SettingsCategory, val sectionTitle: CharSequence, val item: SettingItem, val part: RowPart? = null) {
+    val title: CharSequence get() = part?.title ?: item.title
+    val advanced: Boolean get() = part?.advanced == true || item.meta.advanced
+    val needs: CharSequence? get() = if (item.meta.attention) null else part?.needs ?: item.meta.needs ?: item.meta.remark
+}
 
 /**
- * A3: matches the words of a setting's name, its values (all options of a choice), its note and its keywords, in the
- * current language. Each word of the query must start a word of that text (accents and case folded), so "strip" finds
- * "Letter strip on Home" and "dens" finds it by the keyword "density".
+ * Task 025 C: finds settings by the words of their name, their values, their note, their card and page, and by the names and words they had in
+ * earlier builds ([OldWords]). Each word of the query must start a word of that text (accents and case folded). Built once from pages in their full
+ * form, for as long as no setting changes: a letter typed only looks things up.
  */
+class SettingsIndex(pages: List<SettingsPage>, pageTitle: (SettingsCategory) -> CharSequence) {
+    private class Entry(val hit: SettingsHit, val name: List<String>, val values: List<String>, val all: List<String>)
+
+    private val entries: List<Entry> = pages.flatMap { p ->
+        val page = SettingsSearchMatcher.words(pageTitle(p.category))
+        p.sections.flatMap { s ->
+            val place = page + SettingsSearchMatcher.words(s.title)
+            s.items.flatMap { i ->
+                fun entry(part: RowPart?): Entry {
+                    val name = SettingsSearchMatcher.words(part?.title ?: i.title)
+                    val values = (if (part != null) part.words + listOfNotNull(part.value) else SettingsSearchMatcher.values(i)).flatMap(SettingsSearchMatcher::words)
+                    val rest = if (part != null) emptyList() else (listOfNotNull(i.note, i.meta.needs) + i.keywords).flatMap(SettingsSearchMatcher::words)
+                    return Entry(SettingsHit(p.category, s.title, i, part), name, values, name + values + rest + place + OldWords.of(part?.id ?: i.id))
+                }
+                listOf(entry(null)) + i.meta.parts.map(::entry)
+            }
+        }
+    }
+
+    /** C2: matches in the name first, then in the values, then all others; within each, the order of the pages. */
+    fun search(query: String): List<SettingsHit> {
+        val q = SettingsSearchMatcher.words(query)
+        if (q.isEmpty()) return emptyList()
+        fun List<String>.has() = q.all { w -> any { it.startsWith(w) } }
+        return entries.mapNotNull { e -> (if (e.name.has()) 0 else if (e.values.has()) 1 else if (e.all.has()) 2 else return@mapNotNull null) to e.hit }
+            .sortedBy { it.first }.map { it.second }
+    }
+}
+
 object SettingsSearchMatcher {
-    fun fold(s: CharSequence): String =
-        Normalizer.normalize(s.toString().lowercase(Locale.ROOT), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
+    private val MARKS = Regex("\\p{Mn}+")
+    private val BETWEEN = Regex("[^\\p{L}\\p{N}]+")
+    fun fold(s: CharSequence): String = Normalizer.normalize(s.toString().lowercase(Locale.ROOT), Normalizer.Form.NFD).replace(MARKS, "")
+    fun words(s: CharSequence): List<String> = fold(s).split(BETWEEN).filter { it.isNotEmpty() }
 
-    private fun words(s: String) = s.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
-
-    fun texts(i: SettingItem): List<CharSequence> = buildList {
-        add(i.title); i.note?.let { add(it) }; addAll(i.keywords)
-        when (i) {
-            is SettingItem.Choice -> addAll(i.options)
-            is SettingItem.Action -> i.value?.let { add(it) }
-            is SettingItem.Panel -> i.value?.let { add(it) }
-            is SettingItem.Info -> i.text?.let { add(it) }
-            is SettingItem.Toggle -> Unit
-        }
-    }
-
-    fun matches(query: String, i: SettingItem, extra: List<CharSequence> = emptyList()): Boolean {
-        val q = words(fold(query))
-        if (q.isEmpty()) return false
-        val w = (texts(i) + extra).flatMap { words(fold(it)) }
-        return q.all { qw -> w.any { it.startsWith(qw) } }
-    }
-
-    /** Hits over [pages] in category order. Only the row's own words are matched (task 007 A3), not its section's or category's name. */
-    @Suppress("UNUSED_PARAMETER")
-    fun search(query: String, pages: List<SettingsPage>, categoryTitle: (SettingsCategory) -> CharSequence = { it.key }): List<SettingsHit> {
-        val out = ArrayList<SettingsHit>()
-        for (p in pages) for (s in p.sections) for (i in s.items + s.searchOnly) {
-            if (matches(query, i)) out += SettingsHit(p.category, s.id, s.title, i, i in s.searchOnly)
-        }
-        // Rows whose own name matches come first.
-        return out.sortedBy { if (matches(query, SettingItem.Info("", it.item.title, null))) 0 else 1 }
+    /** Every value a row offers, and the one it shows. */
+    fun values(i: SettingItem): List<CharSequence> = when (i) {
+        is SettingItem.Choice -> i.options + i.optionNotes + listOfNotNull(i.summary)
+        is SettingItem.Action -> listOfNotNull(i.value)
+        is SettingItem.Panel -> listOfNotNull(i.value)
+        is SettingItem.Info -> listOfNotNull(i.text)
+        is SettingItem.Toggle -> emptyList()
     }
 }

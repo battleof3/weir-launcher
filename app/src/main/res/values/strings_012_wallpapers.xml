@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Task 012 A: matching wallpapers. -->
-    <string name="wallpaper_title">Matching wallpaper</string>
+    <string name="wallpaper_title">Wallpaper</string>
     <plurals name="wallpaper_count">
         <item quantity="one">%d to choose from</item>
         <item quantity="other">%d to choose from</item>

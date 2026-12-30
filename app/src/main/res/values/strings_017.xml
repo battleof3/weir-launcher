@@ -2,14 +2,14 @@
 <!-- Task 017: parallax and springy list ends. US English only; Hebrew falls back to it. -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="sec_movement">Movement</string>
-    <string name="setting_parallax_scroll">Parallax while scrolling</string>
+    <string name="setting_parallax_scroll">Depth while scrolling</string>
     <string name="setting_parallax_scroll_note">Layers behind the text shift as you move through the apps. Kept for each theme.</string>
-    <string name="setting_parallax_old_wallpaper">A matching wallpaper set before this update stays still until you set it again.</string>
-    <string name="setting_parallax_nothing">Nothing can move with this theme and wallpaper. A matching wallpaper set from here, a theme with panels or icon plates can.</string>
-    <string name="setting_parallax_tilt">Parallax with tilt</string>
+    <string name="setting_parallax_old_wallpaper">A wallpaper that an early version of this launcher set stays still until you set it again.</string>
+    <string name="setting_parallax_nothing">Nothing can move with this theme and wallpaper. A wallpaper set from here, a theme with panels, or a background behind the icons can.</string>
+    <string name="setting_parallax_tilt">Depth when you tilt the phone</string>
     <string name="setting_parallax_tilt_note">The same layers shift a little as you tilt the phone.</string>
     <string name="setting_parallax_no_sensor">This device has no sensor that can tell how it is tilted.</string>
-    <string name="setting_tilt_strength">Tilt strength</string>
+    <string name="setting_tilt_strength">Strength</string>
     <string name="setting_tilt_strength_off">Turn on “Parallax with tilt” first.</string>
     <string name="setting_tilt_subtle">Subtle</string>
     <string name="setting_tilt_full">Full</string>

@@ -142,39 +142,203 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Web row with a browser that lacks the web-search action** (e.g. Chrome as default): the row uses the unrestricted web-search path (system chooser); viewing a search URL instead is ruled out by 003 C07.2.
 
 ## Settings (task 007 A)
-- **Structure:** a first screen with a search field and eight categories (Appearance, Home, Clock weather and agenda, App list and letter strip, Dot button, Notifications, Search, About), each with an icon (own vector masks, tinted from the theme) and a one-line summary of its main values, computed from the current settings and refreshed on every change. A category is its own screen with sections (headers are accessibility headings). Code: `settings/SettingsPages.kt` (pages, summaries), `settings/SettingsViews.kt` (views from the theme), `SettingsActivity.kt` (navigation, sections, flows), `settings/SettingsModel.kt` (items, search matcher). `SettingsCategoriesTest` checks the table below against the sources (every setting of e5f9212 in exactly one page).
-- **Setting-to-category table:**
+- **Structure (task 025 A):** a first screen with the search field, the Simple / Advanced switch and nine pages in three groups, each page of cards with rows. `settings/SettingsTable.kt` is the list of settings with row, page, card and mode; `settings/SettingsPages.kt` and the files it calls build the rows; `settings/SettingsModel.kt` (`Shown`) leaves out what a mode doesn't show; `SettingsActivity.kt` shows it.
+- **Every setting (task 025, "Every setting").** `SettingsTableTest` compares this table with the code, `tools/settings_check.py` with the built pages. Row: the row that holds the setting ("9b" is the second line of number 9). Values and defaults are those of 0.9.0. Behind counts from 025b on.
 
-| Category | Section (id) | Row (id) | Setting |
-|---|---|---|---|
-| Appearance | Theme (theme) | theme, wallpaper, accent | theme (007 B3), matching wallpaper (012 A; not with Default), accent color |
-| Appearance | Size (size) | size | size step |
-| Home | Top area (top) | favorites | the page for choosing favorites, with their number (024 A) |
-| Home | Top area | top_content | top area content |
-| Home | Top area | top_widget | widget, by app with previews (only with content "widget") (024 E1) |
-| Home | Top area | top_height | top area height (slider with the snap, in the page) |
-| Home | Gestures (gestures) | home_search | the Home button on Home opens search |
-| Home | Gestures | swipe_down | swipe down on Home |
-| Home | Gestures | quick_side, quick_access | quick settings from the strip's side; the access it needs (only on a phone where the other way is known to fail) (024 B2) |
-| Home | Gestures | lock_taps | double tap to lock: empty space, letter strip, top edge (024 B3) |
-| Home | Media (media) | media, media_pause | media controls on Home (task 006 B; explains and offers the access flow without notification access); pause when swiped away (026 D2) |
-| Clock, weather and agenda | Clock (clock) | clock_layout, clock_look, clock_alarm, clock_battery, clock_steps, clock_screen_time | layout, weights, size and alignment (024 C), extras, Glance's tiles |
-| Clock, weather and agenda | Weather (weather) | weather_show, weather_where, weather_place, weather_unit, weather_tap | the weather settings; what a tap on the weather does (024 D1) |
-| Clock, weather and agenda | Weather | weather_credit, weather_link_om, weather_link_met, weather_link_license | source credits and license link |
-| Clock, weather and agenda | Agenda (agenda) | agenda_range, agenda_calendars | the agenda settings |
-| App list and letter strip | App list (list) | order, applist_preview, applist_swipes, recent_apps | order inside a letter, preview style, the favorites' swipes, recently installed apps at the end |
-| App list and letter strip | Letter strip (strip) | strip, strip_side, strip_size, letter_travel, letter_distance, letter_tilt, strip_both, strip_scrub | strip on Home, side, size, travel, distance from the finger, tilt, both edges, only the selected section while scrubbing |
-| Dot button | Button (button) | dot_show, dot_position | show; right, left or following the strip (012 G) |
-| Dot button | Icon (icon) | dot_icon | the button's icon (new row; also still in the button's own menu) |
-| Dot button | Gestures (gestures) | dot_gestures | gestures (disabled with the reason while the button is hidden) |
-| Notifications | Notifications (access) | notif, notif_broken | the toggle and the "not reaching the launcher" row (spec 06 §1 item 7, shown only then) |
-| Notifications | Previews and panel (text) | notif_hide, notif_group, notif_last | hide text, group preview text, last messages of conversations |
-| Notifications | Calls and progress (ongoing) | notif_call | call and progress notifications |
-| Search | Sources (sources) | contacts, device_settings, messages (only builds with SMS search) | search sources |
-| Search | Web and store (web) | web, web_target, store | web row, where it goes, app-store row |
-| Search | Results (results) | density, result_order | number of results, result order |
-| About | The app (app) | about_version, about_license, about_license_link, about_source | name and version, GPL-3.0 with a link to the license text, source address (only when `projectUrl` is not the placeholder) |
-| About | Credits (credits) | about_credits | third-party components (short text in strings; the full list stays in docs/CREDITS.md) |
+| # | Id | Row | Page | Card | Name | Values, default in bold | Was (0.9.0) | Shows in | Behind |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | theme | theme | Appearance | Theme | Theme | the twelve themes; **Default** | Theme | both | own page |
+| 2 | light_dark | light_dark | Appearance | Theme | Light or dark | Light, Dark, Follow the system (Android 10 and later), Day and night. Kept per theme. **Dark**, but Light in Daylight, Paper and Cat café | Light or dark | both | Home |
+| 3 | day_times | light_dark | Appearance | Theme | Light or dark › Times | Sunrise and sunset, Fixed hours. **The sun if weather has a place, otherwise fixed hours** | – | both | – |
+| 4 | light_from | light_dark | Appearance | Theme | Light or dark › Light from | a time in steps of 5 minutes; **7:00 AM** | – | both | – |
+| 5 | dark_from | light_dark | Appearance | Theme | Light or dark › Dark from | a time in steps of 5 minutes; **7:00 PM** | – | both | – |
+| 6 | wallpaper | wallpaper | Appearance | Theme | Wallpaper | the theme's wallpapers, your photos, more on this phone; **nothing is set until the user chooses** | Matching wallpaper | both | own page |
+| 7 | accent | accent | Appearance | Theme | Accent color | **the theme's own**, or a color as today (012 B, 014 D). Always usable; a note where the theme uses none (B3) | Accent color | both | Home |
+| 8 | size | size | Appearance | Size | Size of text and icons | Smaller, Small, **Default**, Large, Largest | Size | both | Home |
+| 9 | companion | companion | Appearance | Companion | Companion | on, **off** | Strip companion | both | Home |
+| 9b | companion_same | companion | Appearance | Companion | Companion › Always use the same one | on, **off**; on: Bee, Pencil, Bubble, Needle and thread, Paw print, Sun, Cat, Moon, Kite, Spark | Strip companion | Advanced | Home |
+| 10 | companion_animate | companion_animate | Appearance | Companion | Companion moves | **On**, Off | Animate | Advanced | Home |
+| 11 | companion_follow | companion_follow | Appearance | Companion | Companion can be dragged anywhere | **On**, Off | Follow my finger | Advanced | – |
+| 12 | parallax_scroll | parallax_scroll | Appearance | Movement | Depth while scrolling | On, **Off**. Kept per theme | Parallax while scrolling | Advanced | List |
+| 13 | parallax_tilt | parallax_tilt | Appearance | Movement | Depth when you tilt the phone | On, **Off** | Parallax with tilt | Advanced | Home |
+| 14 | tilt_strength | parallax_tilt | Appearance | Movement | Depth when you tilt the phone › Strength | **Subtle**, Full | Tilt strength | Advanced | Home |
+| 15 | springy_ends | springy_ends | Appearance | Movement | Springy list ends | **On**, Off | Springy list ends | Advanced | List |
+| 16 | icons | icons | Icons | Icon pack | Icon pack | **System icons**, or an installed pack; packs are downloaded, updated and removed there | Icons | both | Home |
+| 17 | icons_uncovered | icons_uncovered | Icons | Icon pack | Icons for apps the pack misses | The app's own icon, The app's monochrome icon (Android 13 and later), A gray version, **An icon for the app's category** | Apps without a pack icon | both | List |
+| 18 | icon_color | icon_color | Icons | Icon pack | Icon color | **As the pack draws it**, Match the theme | Icon color | Advanced | Home |
+| 19 | icons_updates | icons_updates | Icons | Icon pack | Check for icon pack updates | **On**, Off | Check for icon pack updates | Advanced | – |
+| 20 | show_arcticons | show_arcticons | Icons | Icon pack | Show icon packs in the app list | On, **Off** | Show Arcticons in the app list | Advanced | List |
+| 21 | icon_plate | icon_plate | Icons | Background | Background behind icons | **The theme's own**, None, Disc, Outline, Frosted, Sticky note, Lens ring, Gloss orb, Beveled tile, Hexagon cell, Eared tile | Icon plate | Advanced | Home |
+| 22 | plate_shape | plate_shape | Icons | Background | Shape of the background | **The theme's own**, Circle, Squircle, Square, Hexagon | Icon plate shape | Advanced | Home |
+| 23 | note_color | note_color | Icons | Background | Sticky note color | **Paper**, Yellow, Mixed | Note color | Advanced | Home |
+| 24 | note_mixed | note_color | Icons | Background | Sticky note color › Mixed notes | **Patterned**, Random (with a Shuffle button) | – | Advanced | Home |
+| 25 | picks_reset | picks_reset | Icons | Icons you chose | Reset the icons you chose | a button that asks first, with the number | Reset chosen icons | Advanced | – |
+| 26 | clock_layout | clock_layout | Clock and weather | Clock | Clock layout | **Standard**, Big, One line, Analog, Glance | Clock layout | both | Home |
+| 27 | clock_size | clock_size | Clock and weather | Clock | Clock size | 60% to 140% in steps of 10%, **100%** | Clock size | both | Home |
+| 28 | clock_align | clock_align | Clock and weather | Clock | Clock alignment | **The layout's own**, Left, Center, Right | Alignment | both | Home |
+| 29 | clock_weight | clock_weight | Clock and weather | Clock | Clock weight | **The theme's own**, Thin, Light, Regular, Medium, Bold, Extra bold | Clock weight | Advanced | Home |
+| 30 | clock_date_weight | clock_date_weight | Clock and weather | Clock | Weight of the date and other text | the same as Clock weight; **the theme's own** | Date weight | Advanced | Home |
+| 31 | clock_alarm | clock_show | Clock and weather | Clock | Also show › Next alarm | On, **Off** | Show next alarm | both | Home |
+| 32 | clock_battery | clock_show | Clock and weather | Clock | Also show › Battery | On, **Off** | Show battery | both | Home |
+| 33 | clock_steps | clock_show | Clock and weather | Clock | Also show › Steps | On, **Off**. Glance layout only, asks for access | Show steps | both | Home |
+| 34 | clock_screen_time | clock_show | Clock and weather | Clock | Also show › Screen time | On, **Off**. Glance layout only, asks for access | Show screen time | both | Home |
+| 35 | weather_show | weather_show | Clock and weather | Weather | Weather | On, **Off** | Show weather | both | Home |
+| 36 | weather_where | weather_where | Clock and weather | Weather | Weather for › this phone's location or a place | **A place you name**, Device location | Weather location | both | – |
+| 37 | weather_place | weather_where | Clock and weather | Weather | Weather for › Place | A search for a town, **none chosen** | Place | both | – |
+| 38 | weather_tap | weather_tap | Clock and weather | Weather | Tapping the weather opens | **Automatic** (the phone's weather app), An app you pick, The weather card | Tapping the weather | Advanced | – |
+| 39 | weather_unit | weather_unit | Clock and weather | Weather | Temperature unit | **Automatic**, Celsius, Fahrenheit | Temperature unit | Advanced | Home |
+| 40 | agenda_calendars | agenda_calendars | Clock and weather | Agenda | Calendars shown | A check mark per calendar, **those visible in the system** | Calendars shown | both | Home |
+| 41 | agenda_range | agenda_range | Clock and weather | Agenda | How far ahead | Today, 3, **7**, 14 or 30 days | Agenda range | Advanced | Home |
+| 42 | favorites | favorites | Home | Favorites | Favorites | opens the page of 024 A; **none chosen** | Favorites | both | own page |
+| 43 | top_height | top_height | Home | Favorites | Favorites position | **Low on the screen**, In one block with the clock, Below a top area of a set height | Favorites position | both | Home |
+| 44 | top_height_value | top_height | Home | Favorites | Favorites position › Height | a slider from 0 to 80% of the screen; **not set**, starts at the height the content needs | – | both | Home |
+| 45 | top_content | top_content | Home | Top of Home | Top of Home | **Nothing**, Clock and date, Clock with agenda, Widget | Top area | both | Home |
+| 46 | top_widget | top_content | Home | Top of Home | Top of Home › Widget | the picker of 024 E1; **none** | Choose widget | both | – |
+| 47 | swipe_down | swipe_down | Home | Gestures | Swipe down | open search, **notification shade** | Swipe down on Home | both | – |
+| 48 | quick_side | quick_side | Home | Gestures | Swipe down at the screen's edge on the letter strip's side opens quick settings | **On**, Off | Quick settings from the strip's side | Advanced | – |
+| 49 | lock_empty | lock_taps | Home | Gestures | Double tap to lock › Empty space | On, **Off** | Double tap to lock | both | – |
+| 50 | lock_strip | lock_taps | Home | Gestures | Double tap to lock › Letter strip | On, **Off** | Double tap to lock | both | – |
+| 51 | lock_edge | lock_taps | Home | Gestures | Double tap to lock › Top edge | On, **Off** | Double tap to lock | both | – |
+| 52 | home_search | home_search | Home | Gestures | Home button opens search | **On**, Off | Home button on Home opens search | Advanced | – |
+| 53 | media | media | Home | Media | Media controls | **On**, Off. Needs notification access | Media controls on Home | both | Home |
+| 53a | media_pause | media_pause | Home | Media | Pause when swiped away | **On**, Off (026 D2) | Pause when swiped away | Advanced | – |
+| 54 | recent_apps | recent_apps | App list and letters | App list | Recently installed apps at the end | **On**, Off | Recently installed apps | both | List |
+| 55 | order | order | App list and letters | App list | Order under each letter | **Strictly alphabetical**, Most-used first | Order inside a letter | Advanced | List |
+| 56 | strip_side | strip_side | App list and letters | Letter strip | Letter strip side | **Right**, Left | Letter strip side | both | List |
+| 57 | strip | strip | App list and letters | Letter strip | Letter strip on Home | **Shown**, Hidden (still works by touch) | Letter strip on Home | Advanced | Home |
+| 58 | strip_size | strip_size | App list and letters | Letter strip | Letter size | Larger, **Compact** | Letter strip size | Advanced | Strip |
+| 59 | strip_both | strip_both | App list and letters | Letter strip | Use the strip from both edges | **On**, Off | Letter strip from both edges | Advanced | – |
+| 60 | strip_scrub | strip_scrub | App list and letters | Letter strip | Show one letter at a time while scrubbing | **On**, Off | Show only the selected section while scrubbing | Advanced | Strip |
+| 61 | letter_travel | letter_travel | App list and letters | Letters under your finger | How far letters come out | 22% to 75% of the screen's width in steps of 1, **29%** | Letter travel | Advanced | Strip |
+| 62 | letter_distance | letter_distance | App list and letters | Letters under your finger | Distance from your finger | 10 to 90 dp in steps of 1, **26 dp** | Distance from your finger | Advanced | Strip |
+| 63 | letter_tilt | letter_tilt | App list and letters | Letters under your finger | Letter tilt | 0° (upright) to 36° in steps of 2, **24°** | Letter tilt | Advanced | Strip |
+| 64 | dot_show | dot_show | Dot button | Button | Show the dot button | **On**, Off | Show the dot button | both | Home |
+| 65 | dot_position | dot_position | Dot button | Button | Position | **Right corner**, Left corner, Follows the letter strip | Dot button position | both | Home |
+| 66 | dot_gestures | dot_gestures | Dot button | Button | What each gesture does | 7 gestures: tap, double tap, long press, 4 swipes. **None set** | Dot button gestures | both | the button's menu |
+| 67 | dot_icon | dot_icon | Dot button | Button | Button icon | **Follow the tap action**, or one of 10 symbols | Button icon | Advanced | Home |
+| 68 | contacts | search_what | Search | What to search | What to search › Contacts | **On**, Off. Needs access | Search contacts | both | Search |
+| 69 | device_settings | search_what | Search | What to search | What to search › Phone settings | **On**, Off | Search device settings | both | Search |
+| 70 | messages | search_what | Search | What to search | What to search › Text messages | On, **Off**. Needs access | Search text messages | both | Search |
+| 71 | web | search_what | Search | What to search | What to search › The web | **On**, Off | Web search row | both | Search |
+| 72 | store | search_what | Search | What to search | What to search › The app store, when no app matches | **On**, Off | Show the app-store search row | both | Search |
+| 73 | web_target | web_target | Search | What to search | Search the web with | **Default browser**, Google app | Web searches go to | Advanced | – |
+| 74 | result_order | result_order | Search | Results | Best match | **At the top**, Next to the search field | Result order | both | Search |
+| 75 | density | density | Search | Results | Number of results | Fewest, **Standard**, Most | Number of results, Result density | Advanced | Search |
+| 76 | notif | notif | Notifications | Notifications | Show notifications | On, **Off**. Needs access | Show notifications in the launcher | both | Notice, Home |
+| 77 | notif_hide | notif_hide | Notifications | Notifications | Hide their text | On, **Off** | Hide notification text | both | Notice, Home |
+| 78 | applist_preview | applist_preview | Notifications | In the app list | Notifications in the app list | **Text**, Only a mark | App-list preview style | Advanced | Notice, list |
+| 79 | applist_swipes | applist_swipes | Notifications | In the app list | Swipe apps in the list to open or dismiss notifications | On, **Off** | Use the favorites' swipes in the app list | Advanced | – |
+| 80 | notif_group | notif_group | Notifications | Details | Text shown for a group | **The group's summary**, The newest message, The oldest message | Group preview text | Advanced | Notice, Home |
+| 81 | notif_last | notif_last | Notifications | Details | Last three messages of a conversation | On, **Off** | Show last messages of conversations in the panel | Advanced | – |
+| 82 | notif_call | notif_call | Notifications | Details | Calls and progress | On, **Off** | Show call and progress notifications | Advanced | Notice, Home |
+
+- **Rows that aren't settings (task 025 A5)** show in both modes: notif_broken (first in Notifications while notifications don't arrive), quick_access (below quick_side while the access is missing), and all of About: about_version, about_license, about_license_link, about_source, about_network, the credits and the weather data's links.
+- **Search words of 0.9.0 (task 025 C1).** The names, values, notes and search words that found a setting in 0.9.0 go on finding it (`settings/OldWords.kt`; each word once, folded):
+
+<details><summary>The words by setting</summary>
+
+| Id | Words |
+|---|---|
+| theme | theme default daylight night pure black wallpaper tint paper frosted glass aero skeuomorphic hive cat cafe the launcher s own dark look light and calm for bright wallpapers warm evening all screens that turn pixels off its colors come from your ink on strongest text sunlight translucent colorful clear thin panes with a prism edge glossy like sky leather metal flip clock muted plum honey hexagons table rounded type fonts shapes of home every screen |
+| accent | accent color the theme s own from wallpaper colors strip highlight dot button mark unread marks and switches default keeps its setting applies to daylight night pure black frosted glass aero skeuomorphic hive cat cafe no effect while paper is chosen always ink tint comes blue teal green amber orange red pink purple terracotta rust ochre wheat olive moss clay umber white silver gray graphite swatch earth mono |
+| size | size icons text and rows on home in lists panels smaller small like the first versions default large largest |
+| parallax_scroll | parallax while scrolling layers behind the text shift as you move through apps kept for each theme a matching wallpaper set before this update stays still until it again nothing can with and from here panels or icon plates moves system animations are off depth motion |
+| parallax_tilt | parallax with tilt the same layers shift a little as you phone this device has no sensor that can tell how it is tilted nothing move theme and wallpaper matching set from here panels or icon plates moves while system animations are off depth motion gyroscope |
+| tilt_strength | tilt strength subtle full turn on parallax with first this device has no sensor that can tell how it is tilted nothing move theme and wallpaper a matching set from here panels or icon plates depth motion |
+| favorites | favorites none chosen choose the apps on home and their order reorder add remove |
+| top_content | top area nothing clock and date agenda widget |
+| top_widget | choose widget change the chosen is not available top area stays empty until you another |
+| top_height | favorites position long press the top area on home to come here low screen in one block with clock below a of set height automatic is as high its content needs and stand together free space dp size widget |
+| home_search | home button on opens search pressing while plain is showing |
+| swipe_down | swipe down on home search then opens with a up pull the notification shade open |
+| quick_side | quick settings from the strip s side this phone opens only with accessibility access until then notifications open a swipe down that starts near letter edge panel tiles |
+| quick_access | allow opening the quick settings |
+| media | media controls on home what is playing with above your favorites needs notification access tap to allow it music player |
+| media_pause | pause when swiped away swiping the media controls sideways removes them this also pauses player turn on home first music dismiss swipe |
+| order | order inside a letter strictly alphabetical most used first |
+| applist_preview | app list preview style full text indicator only |
+| applist_swipes | use the favorites swipes in app list swipe right opens a row s notifications left dismisses them |
+| recent_apps | recently installed apps lists them after the launcher settings at end of app list new more |
+| springy_ends | springy list ends a pulled past its top or bottom follows your finger and springs back nothing moves while system animations are off bounce overscroll stretch spring scroll parallax |
+| strip | letter strip on home shown hidden still works by touch |
+| strip_side | letter strip side right left |
+| strip_size | letter strip size compact larger small letters that take less room as easy to read a label big |
+| letter_travel | letter travel how far out the letters can go before they stop strip bulge reach distance width |
+| letter_distance | distance from your finger how far beyond the letters start strip bulge letter spread space gap thumb |
+| letter_tilt | letter tilt the letters stay upright while system s animations are off how far lean toward finger a little differently each time strip angle slant |
+| strip_both | letter strip from both edges start the either side edge |
+| strip_scrub | show only the selected section while scrubbing list shows current strip |
+| dot_show | show the dot button a round at bottom that runs your gestures |
+| dot_position | dot button position the sits on side set for letter strip right corner left follows |
+| dot_icon | button icon also changeable from the s own menu follow tap action |
+| dot_gestures | dot button gestures choose what each gesture does turned off switch the on to set up its |
+| notif | show notifications in the launcher previews on app rows text stays this device |
+| notif_broken | notifications are not reaching the launcher tap to open notification access |
+| notif_hide | hide notification text rows only show that an app has notifications |
+| notif_group | group preview text the s summary newest message oldest |
+| notif_last | show last messages of conversations in the panel list their three |
+| notif_call | show call and progress notifications these are normally left to the system shade |
+| contacts | search contacts needs access turning it off keeps the permission |
+| device_settings | search device settings jump straight to a system setting |
+| messages | search text messages needs sms access turning it off keeps the permission |
+| web | web search row a that searches the in your browser |
+| web_target | web searches go to turn on the search row choose where default browser google app |
+| store | show the app store search row when no matches |
+| result_order | result order from the top bottom best match is row right above search field others it sort upward thumb reach |
+| density | number of results few 2 contacts 3 settings messages medium 5 4 many 8 6 density |
+| about_version | version weir name |
+| about_license | license gnu general public version 3 gpl |
+| about_license_link | read the license text opens in your browser |
+| about_source | source code opens in your browser |
+| clock_layout | clock layout used when the top area shows home standard big one line analog glance time face |
+| clock_alarm | show next alarm day and time of the when one is set |
+| clock_battery | show battery charge in percent and whether it is charging power |
+| clock_steps | show steps not available in this build device has no step counter access is missing turn on to allow it today s count the glance layout shown only clock walk health |
+| clock_screen_time | show screen time not available in this build needs android 9 or later access is missing turn on to allow it today s the glance layout shown only clock usage |
+| companion | strip companion system animations are off so it is a still figure that can t be dragged small drawn character rides beside the letter you scrub to now theme s own bee pencil bubble needle and thread paw print sun cat moon kite spark pet mascot |
+| companion_animate | animate it moves reacts to taps and does little things now then choose a strip companion first system animations are off character pet mascot |
+| companion_follow | follow my finger drag it off the strip starting up or down and put anywhere never leaves with hidden on home shows there only while scrubbing choose a companion first system animations are character pet mascot |
+| lock_taps | double tap to lock two quick taps the screen locking needs android 9 or later rests while a reader is on means activate there accessibility access missing off until empty space anywhere home where does nothing letter strip twice same and in app list top edge status bar would be don t reach launcher this phone gesture sleep |
+| icon_plate | icon plate plates are drawn behind line icons sticky notes every the theme s own none disc outline frosted lens ring gloss orb beveled tile hexagon cell eared note background shape |
+| plate_shape | icon plate shape unavailable no is in use the theme s own circle squircle square hexagon background |
+| note_color | note color paper yellow mixed random patterned sticky plate shuffle |
+| light_dark | light or dark follow the system day and night while s mode is on by at now theme sunrise sunset times fixed hours tile flip |
+| wallpaper | matching wallpaper to choose from your device does not allow changing the background picture lock screen |
+| weather_show | show weather the only feature that uses internet while on forecast temperature |
+| weather_where | weather location a place you name device approximate position read only while home is open access missing tap to allow it |
+| weather_place | place not chosen type a city or town turn on show weather to choose |
+| weather_unit | temperature unit automatic follows the system s preference celsius c fahrenheit f |
+| weather_credit | weather data forecasts by open meteo com with met norway as a fallback place names from s geocoding under cc 4 0 temperatures are rounded to whole degrees and converted your unit nothing else is changed |
+| weather_link_om | open meteo com opens in your browser |
+| weather_link_met | met norway no opens in your browser |
+| weather_link_license | license cc by 4 0 opens in your browser |
+| weather_tap | tapping the weather automatic an app you pick card it from list below with place last update and refresh opens a long press no was found so there are several apps none is default picked yet can t be opened now open |
+| agenda_range | agenda range how far ahead the looks counting today days |
+| agenda_calendars | calendars shown which the agenda lists needs access to your calendar tap allow |
+| icons | icons use an installed icon pack for app system update available is not using arcticons |
+| show_arcticons | show arcticons in the app list on hidden icon pack |
+| picks_reset | reset chosen icons apps have an icon you chose custom change |
+| icon_color | icon color match the theme draws every pack in s as it tint tinted |
+| icons_uncovered | apps without a pack icon monochrome keep their own needs android 13 the app s gray version of an for category missing uncovered |
+| icons_updates | check for icon pack updates once a week on wi fi or another unmetered network arcticons installed here |
+| about_network | network use weather only while it is on api open meteo com geocoding met no icon packs when you appearance icons start a download or update and once week an arcticons variant can installed github release assets githubusercontent other file hosts nothing else contacted privacy internet |
+| about_arcticons | arcticons the launcher can download app gpl 3 0 icons cc by sa 4 from its github releases it contains none of artwork get opens on f droid credits |
+| about_arcticons_link | github com arcticons team opens in your browser |
+| clock_size | clock style weight size and alignment font bold thin large small center left right date drawn how is the |
+| clock_align | clock style weight size and alignment font bold thin large small center left right date how the is drawn |
+| clock_weight | clock style weight size and alignment font bold thin large small center left right date how the is drawn |
+| clock_date_weight | clock style weight size and alignment font bold thin large small center left right date how the is drawn |
+| companion_same | strip companion system animations are off so it is a still figure that can t be dragged small drawn character rides beside the letter you scrub to now theme s own bee pencil bubble needle and thread paw print sun cat moon kite spark pet mascot |
+| note_mixed | note color paper yellow mixed random patterned sticky plate shuffle |
+| top_height_value | favorites position long press the top area on home to come here low screen in one block with clock below a of set height automatic is as high its content needs and stand together free space dp size widget |
+| lock_empty | double tap to lock two quick taps the screen locking needs android 9 or later rests while a reader is on means activate there accessibility access missing off until empty space anywhere home where does nothing letter strip twice same and in app list top edge status bar would be don t reach launcher this phone gesture sleep |
+| lock_strip | double tap to lock two quick taps the screen locking needs android 9 or later rests while a reader is on means activate there accessibility access missing off until empty space anywhere home where does nothing letter strip twice same and in app list top edge status bar would be don t reach launcher this phone gesture sleep |
+| lock_edge | double tap to lock two quick taps the screen locking needs android 9 or later rests while a reader is on means activate there accessibility access missing off until empty space anywhere home where does nothing letter strip twice same and in app list top edge status bar would be don t reach launcher this phone gesture sleep |
+| day_times | light or dark follow the system day and night while s mode is on by at now theme sunrise sunset times fixed hours tile flip |
+| light_from | light or dark follow the system day and night while s mode is on by at now theme sunrise sunset times fixed hours tile flip |
+| dark_from | light or dark follow the system day and night while s mode is on by at now theme sunrise sunset times fixed hours tile flip |
+
+</details>
 
 - **Rows:** on/off is a switch row (the row is the switch for screen readers: name, "switch", state); a setting with several values, a free value (height, place) or a small group (calendars) expands below its row ("Task 012", C). Notes stay one line where possible (round 18 cut the long ones); the weather credit note stays as the source's required wording. Disabled rows say why (dot gestures while the button is hidden); media without notification access keeps the 006 B3 explanation and grant flow.
 - **Summaries:** Appearance "Theme: X · Size: Y"; Home top-area content and swipe down; Clock weather and agenda on/off and range; App list strip side (also while hidden: "Strip hidden (right side)") and order; Dot button on/off; Notifications on/off and hidden text; Search the sources that are on; About the version.

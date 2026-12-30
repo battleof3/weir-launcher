@@ -21,13 +21,13 @@
 
     <string name="setting_uncovered_category">An icon for the app\u2019s category</string>
 
-    <string name="picks_title">Chosen icons</string>
+    <string name="picks_title">Icons you chose</string>
     <plurals name="picks_count">
         <item quantity="one">%1$d app has an icon you chose</item>
         <item quantity="other">%1$d apps have an icon you chose</item>
     </plurals>
     <string name="picks_none">None. An app\u2019s options offer \u201cChange icon\u201d.</string>
-    <string name="picks_reset">Reset chosen icons</string>
+    <string name="picks_reset">Reset the icons you chose</string>
     <string name="picks_reset_title">Reset all chosen icons?</string>
     <plurals name="picks_reset_text">
         <item quantity="one">%1$d app goes back to the launcher\u2019s icon setting. This can\u2019t be undone.</item>

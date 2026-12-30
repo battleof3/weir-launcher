@@ -44,12 +44,11 @@ object ThemeSettings {
     /** Task 012 A1: "Matching wallpaper", for themes that have some (not Default). Opens its own screen. */
     fun wallpaperRow(b: SectionBuilder, ctx: SettingsContext) {
         val count = Wallpapers.of(spec(ctx.settings).id).size
-        if (count == 0) return
-        val summary = if (WallpaperSetter.supported(ctx.activity)) ctx.activity.resources.getQuantityString(R.plurals.wallpaper_count, count, count)
+        val summary = if (count == 0) null else if (WallpaperSetter.supported(ctx.activity)) ctx.activity.resources.getQuantityString(R.plurals.wallpaper_count, count, count)
             else ctx.str(R.string.wallpaper_count_blocked)
-        b.action("wallpaper", ctx.str(R.string.wallpaper_title), summary, null, keywords = listOf("background", "picture", "lock screen")) {
+        b.rows(if (count == 0) ctx.str(R.string.wallpaper_off) else null) { action("wallpaper", ctx.str(R.string.wallpaper_title), summary, null, keywords = listOf("background", "picture", "lock screen")) {
             ctx.activity.startActivity(Intent(ctx.activity, WallpaperActivity::class.java))
-        }
+        } }
     }
 
     fun preview(ctx: SettingsContext, spec: ThemeSpec): View = ctx.settings.let { s ->
@@ -80,6 +79,9 @@ object ThemeSettings {
         "black" -> R.string.accent_black
         else -> R.string.accent_purple
     }
+
+    /** Whether the theme chosen now uses the user's accent color. */
+    fun accentWorks(s: Settings) = spec(s).accentRule == AccentRule.FOLLOWS
 
     /** The Accent color row's note: what it colors, or that it has no effect with the theme chosen now. */
     fun accentNote(s: Settings): Int {

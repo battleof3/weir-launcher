@@ -75,10 +75,12 @@ class SettingsScroll(c: Context) : dev.cleanroom.launcher.ui.SpringyScrollView(c
     var follow: (() -> Unit)? = null
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) { super.onLayout(changed, l, t, r, b); follow?.invoke() }
 
+    /** Where [v]'s top is in what scrolls. */
+    fun topOf(v: View): Int { var y = 0; var x: View? = v; while (x != null && x !== this) { y += x.top; x = x.parent as? View }; return y }
+
     /** Scrolls so that [row] with the section below it, [box], is on screen; a section taller than the screen starts at its row. */
     fun keepVisible(row: View, box: View) {
-        fun top(v: View): Int { var y = 0; var x: View? = v; while (x != null && x !== this) { y += x.top; x = x.parent as? View }; return y }
-        val rowTop = top(row); val bottom = top(box) + box.height
+        val rowTop = topOf(row); val bottom = topOf(box) + box.height
         val room = height - paddingTop - paddingBottom
         var y = scrollY
         if (bottom > y + room) y = bottom - room

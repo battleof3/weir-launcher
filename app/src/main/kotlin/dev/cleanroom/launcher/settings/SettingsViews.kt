@@ -27,8 +27,12 @@ import dev.cleanroom.launcher.theme.ThemeKit
  * Task 007 A2/B2: builds the views of the settings screens from a [Theme]. Every color, font and radius comes from the theme;
  * the screen builds a new [SettingsViews] when the theme changes and renders again.
  */
-class SettingsViews(private val a: Activity, private val t: Theme) {
+class SettingsViews(private val a: Activity, private val t: Theme,
+    /** From a row's text to the edge of what holds it: the screen, or a card ([card]), which has [CARD_DP] around it. */
+    private val pad: Float = 24f) {
     private fun dp(v: Float) = (v * a.resources.displayMetrics.density).toInt()
+    /** The room beside a row's text, for contents that are laid out elsewhere. */
+    val padPx get() = dp(pad)
     private val lp = { w: Int, h: Int -> LinearLayout.LayoutParams(w, h) }
 
     private fun text(sp: Float, color: Int) = TextView(a).apply {
@@ -96,8 +100,37 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
     /** A section header: accent, small caps, a heading for screen readers. */
     fun sectionHeader(title: CharSequence): TextView = text(t.type.captionSp, t.colors.accent).apply {
         text = title; isAllCaps = true
-        setPaddingRelative(dp(24f), dp(24f), dp(24f), dp(4f))
+        setPaddingRelative(dp(24f), dp(24f), dp(24f), dp(6f))
         ViewCompat.setAccessibilityHeading(this, true)
+    }
+
+    /**
+     * Task 025 A3: a card: its rows on one surface, a thin line between them. It is filled, rounded and edged like the theme's own sheets; where a
+     * theme's surface has the page's color, an edge of the theme's line color makes the card.
+     */
+    fun card(): LinearLayout = LinearLayout(a).apply {
+        orientation = LinearLayout.VERTICAL
+        val radius = ThemeKit.dp(a, t.shapes.cardDp)
+        background = dev.cleanroom.launcher.theme.HomeKit.settingsCard(a, t, radius)
+        outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, radius); o.alpha = 0f } // theme-ok: the theme's own radius
+        }
+        clipToOutline = true
+        showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
+        dividerDrawable = android.graphics.drawable.InsetDrawable(object : android.graphics.drawable.ColorDrawable(t.colors.divider) { override fun getIntrinsicHeight() = maxOf(1, dp(0.75f)) }, dp(pad), 0, dp(pad), 0)
+    }
+
+    fun cardParams() = lp(-1, -2).apply { setMargins(dp(CARD_DP), 0, dp(CARD_DP), 0) }
+
+    /** Task 025 A1: Simple and Advanced side by side, the current one marked, with a line below that says what it does. */
+    fun modeSwitch(advanced: Boolean, onPick: (Boolean) -> Unit): View = LinearLayout(a).apply {
+        orientation = LinearLayout.VERTICAL
+        setPaddingRelative(dp(CARD_DP), 0, dp(CARD_DP), 0)
+        val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
+        for (adv in listOf(false, true)) row.addView(pill(a.getString(if (adv) R.string.mode_advanced else R.string.mode_simple), a.getString(R.string.mode_group), null) { if (adv != advanced) onPick(adv) }
+            .also { markPill(it, adv == advanced); it.tag = "keep:mode_$adv" }, LinearLayout.LayoutParams(0, -1, 1f).apply { if (adv) marginStart = dp(8f) })
+        addView(row, lp(-1, -2))
+        addView(text(t.type.captionSp, t.colors.textSecondary).apply { text = a.getString(if (advanced) R.string.mode_advanced_note else R.string.mode_simple_note); setPaddingRelative(dp(8f), dp(4f), dp(8f), 0) }, lp(-1, -2))
     }
 
     fun message(msg: CharSequence): TextView = text(t.type.rowSp, t.colors.textPrimary).apply {
@@ -109,15 +142,17 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
     fun categoryRow(cat: SettingsCategory, summary: CharSequence, onClick: () -> Unit): View {
         val r = LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPaddingRelative(dp(24f), dp(12f), dp(24f), dp(12f))
+            setPaddingRelative(dp(pad), dp(12f), dp(pad), dp(12f))
             minimumHeight = dp(64f)
             pressable()
             setOnClickListener { onClick() }
         }
         r.addView(ImageView(a).apply {
-            setImageResource(cat.iconRes); ThemeKit.tintIcon(this, t.colors.accent)
+            setImageResource(cat.iconRes); ThemeKit.tintIcon(this, t.colors.onAccent)
+            background = android.graphics.drawable.ShapeDrawable(android.graphics.drawable.shapes.OvalShape()).apply { paint.color = t.colors.accent }
+            setPadding(dp(9f), dp(9f), dp(9f), dp(9f))
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, lp(dp(24f), dp(24f)).apply { marginEnd = dp(20f) })
+        }, lp(dp(40f), dp(40f)).apply { marginEnd = dp(16f) })
         val texts = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
         texts.addView(text(t.type.rowSp, t.colors.textPrimary).apply { setText(cat.titleRes) }, lp(-1, -2))
         texts.addView(text(t.type.secondarySp, t.colors.textSecondary).apply { text = summary; maxLines = 2 }, lp(-1, -2))
@@ -125,23 +160,31 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
         return r
     }
 
-    /** A search result: the setting (name and current value) with the category and section it lives in. */
-    fun hitRow(hit: SettingsHit, onClick: () -> Unit): View {
+    /** A search result: the setting with its value, its page and card, the mark "Advanced" where Simple hides it, and why it has no effect now. */
+    fun hitRow(hit: SettingsHit, advanced: Boolean, onClick: () -> Unit): View {
         val r = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
-            setPaddingRelative(dp(24f), dp(12f), dp(24f), dp(12f))
+            setPaddingRelative(dp(pad), dp(12f), dp(pad), dp(12f))
             minimumHeight = dp(64f)
             pressable()
             setOnClickListener { onClick() }
         }
-        r.addView(text(t.type.rowSp, t.colors.textPrimary).apply { text = hit.item.title }, lp(-1, -2))
-        value(hit.item)?.let { v -> r.addView(text(t.type.secondarySp, t.colors.accent).apply { text = v }, lp(-1, -2)) }
+        if (hit.advanced && !advanced) r.addView(advancedMark())
+        r.addView(text(t.type.rowSp, t.colors.textPrimary).apply { text = hit.title }, lp(-1, -2))
+        (if (hit.part != null) hit.part.value else value(hit.item))?.let { v -> r.addView(text(t.type.secondarySp, t.colors.accent).apply { text = v }, lp(-1, -2)) }
+        hit.needs?.let { n -> r.addView(text(t.type.captionSp, t.colors.textSecondary).apply { text = n }, lp(-1, -2)) }
         r.addView(text(t.type.captionSp, t.colors.textSecondary).apply {
-            text = a.getString(R.string.settings_search_hit_in, a.getString(hit.category.titleRes), hit.sectionTitle)
+            val page = a.getString(hit.category.titleRes)
+            text = if (page.contentEquals(hit.sectionTitle)) page else a.getString(R.string.settings_search_hit_in, page, hit.sectionTitle)
         }, lp(-1, -2))
         return r
     }
 
+    /** The mark of a row that Simple shows although it belongs to Advanced (task 025 C). */
+    private fun advancedMark() = text(t.type.captionSp, t.colors.accent).apply { text = a.getString(R.string.mode_advanced); typeface = ThemeKit.typeface(a, t.type.medium); layoutParams = lp(-1, -2) }
+
+    /** What a row shows as its value. */
+    fun valueOf(i: SettingItem): CharSequence? = value(i)
     private fun value(i: SettingItem): CharSequence? = when (i) {
         is SettingItem.Choice -> i.value
         is SettingItem.Action -> i.value
@@ -154,31 +197,32 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
      * One setting's row (A2): name, current value or summary, a short note; a switch for on/off, an arrow for a row that expands.
      * [open]: whether its section is open now. The clicks go to [item] (the row may outlive one description of its setting).
      */
-    fun itemRow(shown: SettingItem, item: () -> SettingItem, open: () -> Boolean, onExpand: () -> Unit): View = when (shown) {
-        is SettingItem.Toggle -> toggleRow(shown) { item() as SettingItem.Toggle }
-        is SettingItem.Choice -> textRow(shown, shown.value, false, open, onExpand)
-        is SettingItem.Panel -> textRow(shown, shown.value, false, open, onExpand)
-        is SettingItem.Action -> textRow(shown, shown.value, shown.link, null) { (item() as SettingItem.Action).onClick() }
+    fun itemRow(shown: SettingItem, item: () -> SettingItem, open: () -> Boolean, marked: Boolean = false, onExpand: () -> Unit): View = when (shown) {
+        is SettingItem.Toggle -> toggleRow(shown, { item() as SettingItem.Toggle }, open, marked, onExpand)
+        is SettingItem.Choice -> textRow(shown, shown.value, false, open, marked, onExpand)
+        is SettingItem.Panel -> textRow(shown, shown.value, false, open, marked, onExpand)
+        is SettingItem.Action -> textRow(shown, shown.value, shown.link, null, marked) { (item() as SettingItem.Action).onClick() }
         is SettingItem.Info -> infoRow(shown)
     }
 
-    private fun textRow(item: SettingItem, value: CharSequence?, link: Boolean, open: (() -> Boolean)?, onClick: () -> Unit): View {
-        val on = item.enabled
+    private fun textRow(item: SettingItem, value: CharSequence?, link: Boolean, open: (() -> Boolean)?, marked: Boolean, onClick: () -> Unit): View {
+        val on = item.usable
         val r = LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPaddingRelative(dp(24f), dp(14f), dp(24f), dp(14f))
+            setPaddingRelative(dp(pad), dp(14f), dp(pad), dp(14f))
             minimumHeight = dp(64f)
             pressable()
             if (on) setOnClickListener { onClick() } else { isEnabled = false; isClickable = false }
         }
         val texts = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+        if (marked) texts.addView(advancedMark())
         texts.addView(text(t.type.rowSp, if (on) t.colors.textPrimary else t.colors.textDisabled).apply { text = item.title }, lp(-1, -2))
         if (value != null) texts.addView(text(t.type.secondarySp, if (!on) t.colors.textDisabled else if (link) t.colors.link else t.colors.accent).apply {
             text = value
             if (link) paintFlags = paintFlags or Paint.UNDERLINE_TEXT_FLAG
         }, lp(-1, -2))
-        item.note?.let { n -> texts.addView(text(t.type.captionSp, if (on) t.colors.textSecondary else t.colors.textDisabled).apply { text = n }, lp(-1, -2)) }
-        if (link && value == null) (texts.getChildAt(0) as TextView).apply { setTextColor(if (on) t.colors.link else t.colors.textDisabled) }
+        item.line?.let { n -> texts.addView(text(t.type.captionSp, if (on || item.meta.needs != null) t.colors.textSecondary else t.colors.textDisabled).apply { text = n }, lp(-1, -2)) }
+        if (link && value == null) (texts.getChildAt(if (marked) 1 else 0) as TextView).apply { setTextColor(if (on) t.colors.link else t.colors.textDisabled) }
         r.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
         if (open != null && on) { r.addView(arrow(open())); expandable(r, open, onClick) }
         return r
@@ -220,7 +264,7 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
     /** A section's content: a column set in from the row above it, with room below. */
     fun panelBox(): LinearLayout = LinearLayout(a).apply {
         orientation = LinearLayout.VERTICAL
-        setPaddingRelative(dp(24f), 0, dp(24f), dp(12f))
+        setPaddingRelative(dp(pad), 0, dp(pad), dp(12f))
     }
 
     fun panelText(s: CharSequence, secondary: Boolean = true): TextView =
@@ -245,30 +289,35 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
      */
     fun pills(group: CharSequence, options: List<CharSequence>, current: Int, faces: List<android.graphics.Typeface>? = null, onPick: (Int) -> Unit): View {
         val row = WrapRow(a, dp(8f))
-        fun mark(at: Int) {
-            for (i in 0 until row.childCount) (row.getChildAt(i) as TextView).let { v ->
-                v.isSelected = i == at
-                v.setTextColor(if (i == at) t.colors.onAccent else t.colors.textPrimary)
-                val shape = ThemeKit.rounded(if (i == at) t.colors.accent else t.colors.field, dp(20f).toFloat())
-                v.background = android.graphics.drawable.InsetDrawable(shape, 0, dp(4f), 0, dp(4f))
-            }
-        }
-        for ((i, o) in options.withIndex()) row.addView(text(t.type.secondarySp, t.colors.textPrimary).apply {
-            text = o; faces?.get(i)?.let { typeface = it }
-            gravity = Gravity.CENTER; minWidth = dp(48f); minHeight = dp(48f); setPaddingRelative(dp(14f), 0, dp(14f), 0)
-            isClickable = true; isFocusable = true; defaultFocusHighlightEnabled = false
-            foreground = ThemeKit.ripple(t.colors.ripple, dp(20f).toFloat())
-            contentDescription = "$group, $o"
-            ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
-                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
-                    super.onInitializeAccessibilityNodeInfo(host, info)
-                    info.className = "android.widget.RadioButton"; info.isCheckable = true; info.isChecked = host.isSelected
-                }
-            })
-            setOnClickListener { mark(i); onPick(i) }
-        }, ViewGroup.LayoutParams(-2, -2))
+        fun mark(at: Int) { for (i in 0 until row.childCount) markPill(row.getChildAt(i) as TextView, i == at) }
+        for ((i, o) in options.withIndex()) row.addView(pill(o, group, faces?.get(i)) { mark(i); onPick(i) }, ViewGroup.LayoutParams(-2, -2))
         mark(current)
         return row
+    }
+
+    private fun markPill(v: TextView, on: Boolean) {
+        v.isSelected = on
+        v.setTextColor(if (on) t.colors.onAccent else t.colors.textPrimary)
+        val shape = ThemeKit.rounded(if (on) t.colors.accent else t.colors.field, dp(20f).toFloat())
+        if (!on) shape.setStroke(maxOf(1, dp(1f)), t.colors.divider) // a field of the card's own color still shows as a button
+        v.background = android.graphics.drawable.InsetDrawable(shape, 0, dp(4f), 0, dp(4f))
+        if (v.tag == null || v.tag == CURRENT) v.tag = if (on) CURRENT else null
+    }
+
+    private fun pill(name: CharSequence, group: CharSequence, face: android.graphics.Typeface?, onClick: () -> Unit): TextView = text(t.type.secondarySp, t.colors.textPrimary).apply {
+        text = name; if (face != null) typeface = face
+        gravity = Gravity.CENTER; textAlignment = View.TEXT_ALIGNMENT_CENTER
+        minWidth = dp(48f); minHeight = dp(48f); setPaddingRelative(dp(PILL_DP), dp(8f), dp(PILL_DP), dp(8f))
+        isClickable = true; isFocusable = true; defaultFocusHighlightEnabled = false
+        foreground = android.graphics.drawable.InsetDrawable(ThemeKit.ripple(t.colors.ripple, dp(20f).toFloat()), 0, dp(4f), 0, dp(4f))
+        contentDescription = "$group, $name"
+        ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = "android.widget.RadioButton"; info.isCheckable = true; info.isChecked = host.isSelected
+            }
+        })
+        setOnClickListener { onClick() }
     }
 
     /** A question or explanation: title, text, then the buttons. */
@@ -279,14 +328,15 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
     }
 
     /** One value of a setting: the mark, its name, a note and a picture. [multi]: a check box (several may be on), else a radio button. */
-    fun optionRow(name: CharSequence, note: CharSequence?, art: View?, checked: Boolean, multi: Boolean = false, on: Boolean = true, onClick: (android.widget.CompoundButton) -> Unit): View {
+    fun optionRow(name: CharSequence, note: CharSequence?, art: View?, checked: Boolean, multi: Boolean = false, on: Boolean = true, face: android.graphics.Typeface? = null, onClick: (android.widget.CompoundButton) -> Unit): View {
         val r = LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPaddingRelative(dp(24f), dp(4f), dp(24f), dp(4f)); minimumHeight = dp(48f)
+            setPaddingRelative(dp(pad), dp(4f), dp(pad), dp(4f)); minimumHeight = dp(48f)
             pressable()
         }
         val mark = (if (multi) android.widget.CheckBox(a) else android.widget.RadioButton(a)).apply {
             isChecked = checked; isClickable = false; isFocusable = false
+            if (!on) alpha = 0.4f
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             ThemeKit.tintCompound(this, t)
             if (t.colors.switchThumbOn == null) buttonTintList = android.content.res.ColorStateList( // the platform's mark, readable on this screen
@@ -294,7 +344,7 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
         }
         r.addView(mark, lp(-2, -2).apply { marginEnd = dp(10f) })
         val texts = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
-        texts.addView(text(t.type.rowSp, if (on) t.colors.textPrimary else t.colors.textDisabled).apply { text = name }, lp(-1, -2))
+        texts.addView(text(t.type.rowSp, if (on) t.colors.textPrimary else t.colors.textDisabled).apply { text = name; if (face != null) typeface = face }, lp(-1, -2))
         if (!note.isNullOrEmpty()) texts.addView(text(t.type.captionSp, t.colors.textSecondary).apply { text = note }, lp(-1, -2))
         r.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
         if (art != null) r.addView(art, lp(-2, -2).apply { marginStart = dp(12f) })
@@ -313,7 +363,7 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
     /** A row of a list to pick from, without a mark (the widgets, the places found). */
     fun plainRow(name: CharSequence, note: CharSequence?, onClick: () -> Unit): View = LinearLayout(a).apply {
         orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
-        setPaddingRelative(dp(24f), dp(6f), dp(24f), dp(6f)); minimumHeight = dp(48f)
+        setPaddingRelative(dp(pad), dp(6f), dp(pad), dp(6f)); minimumHeight = dp(48f)
         pressable()
         addView(text(t.type.rowSp, t.colors.textPrimary).apply { text = name }, lp(-1, -2))
         if (!note.isNullOrEmpty()) addView(text(t.type.captionSp, t.colors.textSecondary).apply { text = note }, lp(-1, -2))
@@ -323,7 +373,7 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
     /** An app whose own list opens below it: icon, name and a note, in the accent where [marked] (what is in use is there). */
     fun appRow(name: CharSequence, note: CharSequence, marked: Boolean, icon: View, open: () -> Boolean, onClick: () -> Unit): View = LinearLayout(a).apply {
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-        setPaddingRelative(dp(24f), dp(6f), dp(24f), dp(6f)); minimumHeight = dp(56f)
+        setPaddingRelative(dp(pad), dp(6f), dp(pad), dp(6f)); minimumHeight = dp(56f)
         pressable()
         addView(icon, lp(-2, -2).apply { marginEnd = dp(16f) })
         addView(LinearLayout(a).apply {
@@ -340,7 +390,7 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
     /** A widget to choose: its preview, name, size and the app's words about it; one stop for a screen reader, read as [spoken]. */
     fun widgetRow(preview: View, name: CharSequence, size: CharSequence, marked: Boolean, about: CharSequence?, spoken: CharSequence, onClick: () -> Unit): View = LinearLayout(a).apply {
         orientation = LinearLayout.VERTICAL
-        setPaddingRelative(dp(24f), dp(12f), dp(24f), dp(12f))
+        setPaddingRelative(dp(pad), dp(12f), dp(pad), dp(12f))
         pressable()
         addView(preview, lp(-1, -2).apply { bottomMargin = dp(8f) })
         addView(text(t.type.rowSp, t.colors.textPrimary).apply { text = name }, lp(-1, -2))
@@ -353,17 +403,33 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
         })
     }
 
-    /** Every value of [item], the current one marked. */
-    fun optionList(item: SettingItem.Choice, pick: (Int) -> Unit): View = LinearLayout(a).apply {
-        orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(8f))
-        for ((i, name) in item.options.withIndex())
-            addView(optionRow(name, item.optionNotes.getOrNull(i), item.optionArt?.invoke(i), i == item.current, on = i !in item.optionOff) { pick(i) }, lp(-1, -2))
+    /** Every value of [item], the current one marked: buttons beside each other where two to four short ones fit on one line, else a list (task 025 A3). */
+    fun optionList(item: SettingItem.Choice, pick: (Int) -> Unit): View {
+        val plain = item.options.size in 2..4 && item.optionNotes.all { it.isEmpty() } && item.optionArt == null && item.optionOff.isEmpty()
+        if (plain && onOneLine(item.options, item.faces)) return panelBox().apply { addView(pills(item.title, item.options, item.current, item.faces, pick), lp(-1, -2)) }
+        return LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(8f))
+            for ((i, name) in item.options.withIndex())
+                addView(optionRow(name, item.optionNotes.getOrNull(i), item.optionArt?.invoke(i), i == item.current, on = i !in item.optionOff, face = item.faces?.getOrNull(i)) { pick(i) }, lp(-1, -2))
+        }
+    }
+
+    /** Whether [options] fit beside each other as [pills] in a card of this screen's width. */
+    private fun onOneLine(options: List<CharSequence>, faces: List<android.graphics.Typeface>?): Boolean {
+        val probe = text(t.type.secondarySp, t.colors.textPrimary)
+        val bars = ViewCompat.getRootWindowInsets(a.window.decorView)?.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() or androidx.core.view.WindowInsetsCompat.Type.displayCutout())
+        val room = a.resources.displayMetrics.widthPixels - (bars?.let { it.left + it.right } ?: 0) - 2 * dp(pad + CARD_DP)
+        val need = options.withIndex().sumOf { (i, o) ->
+            if (faces != null) probe.typeface = faces[i]
+            maxOf(dp(48f), kotlin.math.ceil(probe.paint.measureText(o, 0, o.length)).toInt() + 2 * dp(PILL_DP) + 1)
+        } + (options.size - 1) * dp(8f)
+        return need <= room
     }
 
     private fun infoRow(item: SettingItem.Info): View {
         val r = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
-            setPaddingRelative(dp(24f), dp(14f), dp(24f), dp(14f))
+            setPaddingRelative(dp(pad), dp(14f), dp(pad), dp(14f))
             minimumHeight = dp(64f)
             isFocusable = true
         }
@@ -372,18 +438,25 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
         return r
     }
 
-    private fun toggleRow(item: SettingItem.Toggle, latest: () -> SettingItem.Toggle): View {
-        val on = item.enabled
+    /**
+     * A row with a switch: all of it is the switch. A row with settings [SettingItem.Toggle.inside] is that while it is off; on, its text opens and
+     * closes them, and the switch at the end is a stop of its own.
+     */
+    private fun toggleRow(item: SettingItem.Toggle, latest: () -> SettingItem.Toggle, open: () -> Boolean, marked: Boolean, onExpand: () -> Unit): View {
+        val on = item.usable
         val r = LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPaddingRelative(dp(24f), dp(14f), dp(24f), dp(14f))
+            setPaddingRelative(dp(pad), dp(14f), dp(pad), dp(14f))
             minimumHeight = dp(64f)
             pressable()
         }
         val texts = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+        if (marked) texts.addView(advancedMark())
         texts.addView(text(t.type.rowSp, if (on) t.colors.textPrimary else t.colors.textDisabled).apply { text = item.title }, lp(-1, -2))
-        item.note?.let { n -> texts.addView(text(t.type.captionSp, if (on) t.colors.textSecondary else t.colors.textDisabled).apply { text = n }, lp(-1, -2)) }
+        item.line?.let { n -> texts.addView(text(t.type.captionSp, if (on || item.meta.needs != null) t.colors.textSecondary else t.colors.textDisabled).apply { text = n }, lp(-1, -2)) }
         r.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val split = item.inside != null && item.checked && on
+        if (split) r.addView(arrow(open()))
         val sw = Switch(a).apply {
             isChecked = item.checked
             isClickable = false // the whole row is the target
@@ -391,6 +464,20 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
             isEnabled = on
             tag = SWITCH
             ThemeKit.tintSwitch(this, t)
+        }
+        fun flip() {
+            val now = !sw.isChecked
+            sw.isChecked = now
+            if (!latest().onChange(now)) sw.isChecked = !now
+        }
+        if (split) {
+            r.addView(sw, lp(-2, dp(48f)).apply { marginStart = dp(8f) })
+            sw.isClickable = true; sw.isFocusable = true; sw.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            sw.contentDescription = item.title
+            sw.setOnClickListener { sw.isChecked = !sw.isChecked; flip() } // the platform turned it already: once more, through the setting
+            r.setOnClickListener { onExpand() }
+            expandable(r, open, onExpand)
+            return r
         }
         r.addView(sw)
         // The row is the switch for screen readers: announces its name, "switch" and the state.
@@ -404,9 +491,7 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
             }
         })
         if (on) r.setOnClickListener {
-            val now = !sw.isChecked
-            sw.isChecked = now
-            if (!latest().onChange(now)) sw.isChecked = !now
+            flip()
             r.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_CLICKED)
         } else { r.isEnabled = false; r.isClickable = false }
         return r
@@ -448,6 +533,9 @@ class SettingsViews(private val a: Activity, private val t: Theme) {
         private const val SWITCH = "row-switch"
         /** The current value's row in an expanded section: keyboard and screen-reader focus go there first. */
         const val CURRENT = "current-value"
+        /** The room beside a card, and beside the words on a button. */
+        const val CARD_DP = 12f
+        private const val PILL_DP = 14f
         const val HIGHLIGHT_MS = 1500L
         const val FADE_MS = 900L
     }

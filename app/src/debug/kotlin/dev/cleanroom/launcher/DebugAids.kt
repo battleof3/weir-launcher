@@ -23,6 +23,11 @@ object DebugAids {
     /** DEBUG_LOOK `place`/`weather`: no request leaves. */
     @Volatile var netOff = false
 
+    /** The settings screen that is open, for DEBUG_SETTINGS. */
+    @Volatile private var settingsRef: java.lang.ref.WeakReference<SettingsActivity>? = null
+    val settings: SettingsActivity? get() = settingsRef?.get()?.takeIf { !it.isDestroyed }
+    fun settingsOpened(a: SettingsActivity) { settingsRef = java.lang.ref.WeakReference(a) }
+
     /** A debug-only log line. The message must follow the rules of every log: no label, name, typed text or full address. */
     inline fun log(tag: String, message: () -> String) { Log.i(tag, message()) }
 

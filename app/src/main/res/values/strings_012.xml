@@ -23,7 +23,7 @@
     <string name="accent_selected">%1$s, selected</string>
     <string name="accent_other_themes">This choice applies to the other themes.</string>
 
-    <string name="setting_dot_position">Dot button position</string>
+    <string name="setting_dot_position">Position</string>
     <string name="setting_dot_position_right">Right corner</string>
     <string name="setting_dot_position_left">Left corner</string>
     <string name="setting_dot_position_strip">Follows the letter strip</string>
@@ -33,7 +33,7 @@
     <!-- The launcher's settings in the recent apps. -->
     <string name="settings_task_label">Weir settings</string>
 
-    <string name="setting_show_arcticons">Show Arcticons in the app list</string>
+    <string name="setting_show_arcticons">Show icon packs in the app list</string>
     <string name="setting_show_arcticons_note">When off, the Arcticons icon packs are left out of the app list. Search finds them either way.</string>
     <string name="search_hidden_entry">Hidden from the app list</string>
     <string name="icons_more">More for %1$s</string>

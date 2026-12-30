@@ -1,0 +1,135 @@
+package dev.cleanroom.launcher.settings
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.util.Log
+import dev.cleanroom.launcher.DebugAids
+import dev.cleanroom.launcher.LauncherApp
+import dev.cleanroom.launcher.data.AppListPreview
+import dev.cleanroom.launcher.data.CalendarChoices
+import dev.cleanroom.launcher.data.ClockLayout
+import dev.cleanroom.launcher.data.DayTimes
+import dev.cleanroom.launcher.data.Density
+import dev.cleanroom.launcher.data.DotPosition
+import dev.cleanroom.launcher.data.GroupPreview
+import dev.cleanroom.launcher.data.Settings
+import dev.cleanroom.launcher.data.SwipeDown
+import dev.cleanroom.launcher.data.TempUnit
+import dev.cleanroom.launcher.data.TopContent
+import dev.cleanroom.launcher.data.WeatherPlace
+import dev.cleanroom.launcher.data.WebTarget
+import dev.cleanroom.launcher.icons.IconSettings
+import dev.cleanroom.launcher.icons.Uncovered
+import dev.cleanroom.launcher.theme.ClockAlign
+import dev.cleanroom.launcher.theme.ClockLook
+import dev.cleanroom.launcher.theme.LightDark
+import java.io.File
+
+/**
+ * Task 025 K, debug builds only (tools/settings_check.py). Answers go to logcat under "WeirSettings"; lists into files/.
+ *
+ *   --es mode simple|advanced                 as the switch does
+ *   --es op open [--es page home] [--es target media] [--ez expand true]      the settings as a link opens them
+ *   --es op list [--ez all true]              the rows now shown (all: every row in its full form) of all pages into files/settings-rows.tsv;
+ *                                             the settings screen has to be open
+ *   --es op search                            every query of files/settings-queries.txt, what it finds into files/settings-hits.tsv
+ *   --es op fill                              every setting at another value than its default
+ *   --es op one                               one setting of Advanced on each page at another value (after reset)
+ *   --es op effect --es pack <package>        values with which every row has an effect; accesses are given by the script
+ *   --es op nothing                           task 025 T11: no clock, agenda, pack, companion, weather, notifications, dot button
+ *   --es op fill090                           the same as 0.9.0 stored it: without what came later; end the process right after it
+ *   --es op reset                             every setting at its default; the mode stays
+ */
+class SettingsDebugReceiver : BroadcastReceiver() {
+    private fun say(s: String) { Log.i("WeirSettings", s) }
+
+    override fun onReceive(c: Context, i: Intent) {
+        val app = c.applicationContext as LauncherApp
+        i.getStringExtra("mode")?.let { app.settings.setAdvanced(it == "advanced"); say("mode $it") }
+        when (i.getStringExtra("op")) {
+            "open" -> c.startActivity(dev.cleanroom.launcher.Intents.settings(c, SettingsCategory.byKey(i.getStringExtra("page")), i.getStringExtra("target"))
+                .putExtra(dev.cleanroom.launcher.Intents.EXTRA_EXPAND, i.getBooleanExtra("expand", false)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            "list" -> open { a -> list(c, a.describe(i.getBooleanExtra("all", false)), app.settings.advanced.value) }
+            "search" -> open { a -> search(c, a.describe(true)) }
+            "fill" -> { fill(app); say("filled") }
+            "fill090" -> {
+                fill(app)
+                c.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().remove("settings_mode").remove("strip_companion_kept").remove("strip_companion_name").commit()
+                say("filled as 0.9.0")
+            }
+            "one" -> {
+                app.settings.update { it.copy(springyEnds = false, clockLook = it.clockLook.copy(timeWeight = 500), homeOpensSearch = false, mostUsedFirst = true, density = Density.MOST, showCallProgress = true) }
+                app.iconPacks.settings.update { it.copy(checkUpdates = false) }
+                app.dot.setIcon(dev.cleanroom.launcher.dot.DotSymbols.ALL[2].id)
+                say("one each")
+            }
+            "effect" -> {
+                app.settings.update { s -> s.copy(themeId = "hive", companion = "own", iconPlate = "note", noteColor = "mixed", topContent = TopContent.CLOCK_AGENDA, clockLayout = ClockLayout.STANDARD, weatherOn = true,
+                    weatherPlace = WeatherPlace("Springfield", 39.8, -89.6), notificationsOn = true, dotShown = true, mediaOnHome = true, webSearchRow = true) }
+                app.iconPacks.choose(i.getStringExtra("pack"))
+                say("in effect")
+            }
+            "nothing" -> {
+                app.settings.update { s -> s.copy(themeId = "", companion = "", topContent = TopContent.NOTHING, clockLayout = ClockLayout.STANDARD, weatherOn = false, notificationsOn = false, dotShown = false, iconPlate = "") }
+                app.iconPacks.choose(null)
+                say("nothing in effect")
+            }
+            "reset" -> { app.iconPacks.choose(null); app.settings.update { Settings() }; app.iconPacks.settings.update { IconSettings() }; app.dot.setIcon(null); say("reset") }
+        }
+    }
+
+    private fun open(f: (dev.cleanroom.launcher.SettingsActivity) -> Unit) { DebugAids.settings?.let(f) ?: say("no settings screen") }
+
+    private fun one(s: CharSequence?) = s?.toString().orEmpty().replace(Regex("\\s+"), " ")
+    private fun value(i: SettingItem) = one(when (i) {
+        is SettingItem.Toggle -> if (i.checked) "On" else "Off"
+        is SettingItem.Choice -> i.value
+        is SettingItem.Panel -> i.value
+        is SettingItem.Action -> i.value
+        is SettingItem.Info -> i.text
+    })
+
+    private fun list(c: Context, pages: List<SettingsPage>, advanced: Boolean) {
+        val out = StringBuilder("page\tcard\tid\tname\tvalue\tmode\tdimmed\tline\tbehind\tinside\n")
+        for (p in pages) for (s in p.sections) for (i in s.items) {
+            out.append(listOf(c.getString(p.category.titleRes), s.title, i.id, i.title, value(i), if (i.meta.advanced) "Advanced" else "both", if (i.usable) "" else "dimmed", i.line,
+                SettingsTable.behind(i.id), i.meta.parts.joinToString("; ") { "${it.id}=${it.title}" }).joinToString("\t") { one(it) }).append('\n')
+        }
+        for (p in pages) Shown.more(p)?.let { out.append("#more\t${c.getString(p.category.titleRes)}\t$it\n") }
+        File(c.filesDir, "settings-rows.tsv").writeText(out.toString())
+        say("listed ${pages.sumOf { p -> p.sections.sumOf { it.items.size } }} rows, ${if (advanced) "advanced" else "simple"}")
+    }
+
+    private fun search(c: Context, pages: List<SettingsPage>) {
+        val index = SettingsIndex(pages) { c.getString(it.titleRes) }
+        val out = StringBuilder()
+        var most = 0L
+        for (q in File(c.filesDir, "settings-queries.txt").readLines()) {
+            val t = System.nanoTime()
+            val hits = index.search(q)
+            most = maxOf(most, System.nanoTime() - t)
+            out.append(q).append('\t').append(hits.joinToString(" ") { it.part?.id ?: it.item.id }).append('\n')
+        }
+        File(c.filesDir, "settings-hits.tsv").writeText(out.toString())
+        say("searched, longest ${most / 1000} us")
+    }
+
+    private fun fill(app: LauncherApp) {
+        app.settings.update { s ->
+            s.copy(mostUsedFirst = true, stripShownOnHome = false, swipeDown = SwipeDown.SEARCH, stripLeft = true, dotShown = false, dotPosition = DotPosition.LEFT,
+                notificationsOn = true, hideNotificationText = true, appListSwipes = true, appListPreview = AppListPreview.INDICATOR, groupPreview = GroupPreview.NEWEST,
+                showCallProgress = true, searchContacts = false, searchSettings = false, searchMessages = true, webSearchRow = false, webTarget = WebTarget.GOOGLE, appStoreRow = false,
+                density = Density.MOST, showLastMessages = true, stripBothEdges = false, topContent = TopContent.CLOCK_AGENDA, topHeightDp = 210, homeOpensSearch = false, sizeStep = 3,
+                scrubOnlySection = false, weatherOn = true, weatherPlace = WeatherPlace("Springfield", 39.8, -89.6), tempUnit = TempUnit.FAHRENHEIT,
+                weatherTap = dev.cleanroom.launcher.data.WeatherTapMode.CARD, agendaRangeDays = 14, calendars = CalendarChoices(mapOf(3L to false, 5L to true)), mediaOnHome = false,
+                mediaPauseSwiped = false, themeId = "paper", accentId = "ochre", clockLayout = ClockLayout.GLANCE, showAlarm = true, showBattery = true, showSteps = true, showScreenTime = true,
+                lightDark = mapOf("paper" to LightDark.DARK), dayTimes = DayTimes.FIXED, lightFrom = 400, darkFrom = 1200, iconPlate = "note", plateShape = "circle", noteColor = "mixed",
+                notesRandom = true, noteSeed = 5, parallaxThemes = setOf("paper"), springyEnds = false, parallaxTilt = true, tiltFull = true, companion = "cat", companionKept = "cat", companionName = "cat",
+                companionAnimate = false, companionFollow = false, favoritesInBlock = false, resultsFromBottom = true, recentApps = false, stripLarger = true,
+                clockLook = ClockLook(500, 300, 120, ClockAlign.CENTER), quickSettingsSide = false, tapEmpty = true, tapStrip = false, tapEdge = true, letterTilt = 10, letterTravel = 55, letterDistance = 60)
+        }
+        app.iconPacks.settings.update { it.copy(matchTheme = true, uncovered = Uncovered.entries.first { u -> u.id != IconSettings().uncovered.id && u != Uncovered.entries[0] }, checkUpdates = false, showArcticons = true) }
+        app.dot.setIcon(dev.cleanroom.launcher.dot.DotSymbols.ALL[2].id)
+    }
+}

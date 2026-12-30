@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 
 /** Task 024 D1: the row "Tapping the weather", with the list of apps to pick from while "An app" is chosen. */
 object WeatherTapSettings {
-    fun build(b: SectionBuilder, ctx: SettingsContext) {
+    fun build(b: SectionBuilder, ctx: SettingsContext, off: String?) {
         val s = ctx.settings
         val a = ctx.activity
         val auto = WeatherApps.automatic(a)
@@ -45,13 +45,15 @@ object WeatherTapSettings {
             } ?: ctx.str(R.string.weather_tap_value_unpicked)
             WeatherTapMode.CARD -> ctx.str(R.string.weather_tap_card)
         }
-        b.choice("weather_tap", ctx.str(R.string.weather_tap), null,
+        // The app picked is gone: the row says so in both modes (task 025 B3).
+        val gone = off == null && s.weatherTap == WeatherTapMode.APP && s.weatherApp?.let { !WeatherApps.available(a, it.serial, it.component) } == true
+        b.rows(off, changed = if (s.weatherTap == WeatherTapMode.AUTO) 0 else 1, attention = gone) { choice("weather_tap", ctx.str(R.string.weather_tap), null,
             listOf(ctx.str(R.string.weather_tap_auto), ctx.str(R.string.weather_tap_app), ctx.str(R.string.weather_tap_card)), s.weatherTap.ordinal,
             keywords = listOf("app", "open", "card"), optionNotes = listOf(autoNote, ctx.str(R.string.weather_tap_app_note), ctx.str(R.string.weather_tap_card_note)),
             summary = summary, stays = { it == WeatherTapMode.APP.ordinal },
             below = { p -> if (ctx.store.current().weatherTap == WeatherTapMode.APP) picker(ctx, p) else null }, belowKey = s.weatherTap == WeatherTapMode.APP) { i ->
             ctx.store.update { it.copy(weatherTap = WeatherTapMode.entries[i]) }
-        }
+        } }
     }
 
     private class Item(val serial: Long, val component: String, val label: String, val note: String?, val entry: AppEntry, val answers: Boolean)
@@ -66,7 +68,7 @@ object WeatherTapSettings {
         val views = ArrayList<Pair<Item, View>>()
         val marks = ArrayList<Pair<Item, android.widget.CompoundButton>>()
         val headers = ArrayList<Pair<Boolean, View>>()
-        val none = p.views.panelText(ctx.str(R.string.weather_tap_no_match)).apply { setPaddingRelative(dpi(24f), dpi(8f), dpi(24f), dpi(8f)); visibility = View.GONE }
+        val none = p.views.panelText(ctx.str(R.string.weather_tap_no_match)).apply { setPaddingRelative(p.views.padPx, dpi(8f), p.views.padPx, dpi(8f)); visibility = View.GONE }
         var query = ""
 
         fun filter() {

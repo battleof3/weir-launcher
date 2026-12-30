@@ -27,10 +27,10 @@ object AgendaSettings {
     fun build(b: SectionBuilder, ctx: SettingsContext) {
         val s = ctx.settings
         val ch = AgendaRange.CHOICES
-        b.choice("agenda_range", ctx.str(R.string.setting_agenda_range), ctx.str(R.string.setting_agenda_range_note),
-            ch.map { rangeLabel(ctx, it) }, ch.indexOf(s.agendaRangeDays)) { i -> ctx.store.update { it.copy(agendaRangeDays = ch[i]) } }
+        val off = if (repo(ctx).isUsed(s)) null else ctx.str(R.string.agenda_off)
         val ok = granted(ctx)
-        b.panel("agenda_calendars", ctx.str(R.string.setting_calendars), null,
+        b.rows(off, attention = off == null && !ok) {
+        panel("agenda_calendars", ctx.str(R.string.setting_calendars), null,
             ctx.str(if (ok) R.string.setting_calendars_note else R.string.setting_calendars_needs_access), keywords = listOf("calendar"), ready = {
             if (granted(ctx)) true
             else if (repo(ctx).blockedForever(ctx.activity)) {
@@ -44,6 +44,11 @@ object AgendaSettings {
                 false
             }
         }) { calendars(ctx, it) }
+        }
+        b.rows(off, changed = if (s.agendaRangeDays == AgendaRange.DEFAULT) 0 else 1) {
+            choice("agenda_range", ctx.str(R.string.setting_agenda_range), ctx.str(R.string.setting_agenda_range_note),
+                ch.map { rangeLabel(ctx, it) }, ch.indexOf(s.agendaRangeDays)) { i -> ctx.store.update { it.copy(agendaRangeDays = ch[i]) } }
+        }
     }
 
     /** The agenda was chosen for the top area: ask for the calendar permission if not granted (C1). */

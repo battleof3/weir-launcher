@@ -57,13 +57,22 @@ object LightDarkSettings {
                 else -> ""
             }
         }
-        b.choice("light_dark", ctx.str(R.string.light_dark_title), null, offered.map { ctx.str(label(it)) }, offered.indexOf(mode).coerceAtLeast(0),
+        val only = if (mode == LightDark.DAY_NIGHT) null else ctx.str(R.string.needs_value, ctx.str(R.string.light_dark_day_night))
+        val times = DayNight.times(s)
+        val hours = only ?: if (times == DayTimes.FIXED) null else ctx.str(R.string.needs_value, ctx.str(R.string.day_times_fixed))
+        val kinds = listOf(ctx.str(R.string.day_times_sun), ctx.str(R.string.day_times_fixed))
+        b.rows(parts = listOf(
+            RowPart("day_times", ctx.str(R.string.day_times_title), kinds[if (times == DayTimes.SUN) 0 else 1], kinds, needs = only),
+            RowPart("light_from", ctx.str(R.string.day_times_light_from), format(ctx, s.lightFrom), needs = hours),
+            RowPart("dark_from", ctx.str(R.string.day_times_dark_from), format(ctx, s.darkFrom), needs = hours))) {
+        choice("light_dark", ctx.str(R.string.light_dark_title), null, offered.map { ctx.str(label(it)) }, offered.indexOf(mode).coerceAtLeast(0),
             keywords = listOf("night mode", "theme", "sunrise", "sunset", "times", "fixed hours", "tile", "flip"),
             optionNotes = notes, summary = summary, stays = { offered[it] == LightDark.DAY_NIGHT },
             below = { p -> below(ctx, p, mode) },
             // Not the hours: their controls follow them in place, so that the keyboard stays on the button pressed.
             belowKey = listOf(mode, DayNight.place(s), DayNight.times(s), DateFormat.is24HourFormat(ctx.activity))) { i ->
             ctx.store.update { Variants.setMode(it, offered[i], BuildConfig.DEBUG) }
+        }
         }
     }
 
@@ -92,7 +101,7 @@ object LightDarkSettings {
         }
         if (place == null) box.addView(p.views.panelBox().apply {
             addView(p.views.panelButtons(p.views.panelButton(ctx.str(R.string.day_times_open_weather)) {
-                ctx.open(SettingsCategory.CLOCK_WEATHER_AGENDA, "weather_show")
+                ctx.open(SettingsCategory.CLOCK, "weather_show")
             }))
         })
         if (times == DayTimes.FIXED) hours(ctx, p, box) else box.addView(p.views.panelBox().apply { addView(p.views.panelText(today(ctx, place!!))) })

@@ -723,7 +723,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         topArea = TopArea(this).apply {
             visibility = View.GONE
             launch = { i, from -> startTopIntent(i, from) }
-            onLongPress = { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); startActivity(Intents.settings(this@HomeActivity, dev.cleanroom.launcher.settings.SettingsCategory.HOME, "top")) }
+            onLongPress = { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); startActivity(Intents.settings(this@HomeActivity, dev.cleanroom.launcher.settings.SettingsCategory.HOME, "top_content")) }
             onContentChanged = { layoutFavs(animate = homeLayer.isShown && revealedOnce) }
             onWeatherTap = { v -> notifPanel.close(); dev.cleanroom.launcher.weather.WeatherUi.onTap(this@HomeActivity, v, { awayFromHome = true }) { toast(it) } }
             onWeatherHold = { v ->

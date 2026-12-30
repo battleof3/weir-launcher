@@ -16,4 +16,5 @@ object DebugAids {
     fun request(purpose: Any, url: String) {}
     fun cleartext(protocol: String) = false
     fun loadDelay(context: Context) {}
+    fun settingsOpened(a: SettingsActivity) {}
 }

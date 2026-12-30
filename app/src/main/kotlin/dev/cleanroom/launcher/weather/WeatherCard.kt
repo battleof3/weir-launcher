@@ -84,7 +84,7 @@ object WeatherCard {
         val refresh = action(activity.getString(R.string.weather_card_refresh), null) { failed.visibility = View.GONE; weather.requestManual() }
         fun settings(target: String, expand: Boolean) {
             dialog.dismiss()
-            activity.startActivity(Intents.settings(activity, SettingsCategory.CLOCK_WEATHER_AGENDA, target).putExtra(Intents.EXTRA_EXPAND, expand))
+            activity.startActivity(Intents.settings(activity, SettingsCategory.CLOCK, target).putExtra(Intents.EXTRA_EXPAND, expand))
         }
         val target = WeatherApps.cardTarget(activity)
         if (target != null) action(activity.getString(R.string.weather_card_app), WeatherApps.name(activity, target)) {

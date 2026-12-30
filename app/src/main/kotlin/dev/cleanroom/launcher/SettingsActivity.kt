@@ -8,7 +8,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,9 +27,13 @@ import dev.cleanroom.launcher.settings.SettingsCategory
 import dev.cleanroom.launcher.settings.SettingsContext
 import dev.cleanroom.launcher.settings.SettingsPages
 import dev.cleanroom.launcher.settings.SettingsScroll
-import dev.cleanroom.launcher.settings.SettingsSearchMatcher
+import dev.cleanroom.launcher.settings.SettingsHit
+import dev.cleanroom.launcher.settings.SettingsIndex
+import dev.cleanroom.launcher.settings.SettingsPage
+import dev.cleanroom.launcher.settings.SettingsTable
 import dev.cleanroom.launcher.settings.SettingsViews
 import dev.cleanroom.launcher.settings.SettingItem
+import dev.cleanroom.launcher.settings.Shown
 import dev.cleanroom.launcher.settings.expands
 import dev.cleanroom.launcher.theme.Theme
 import dev.cleanroom.launcher.theme.ThemeKit
@@ -70,7 +73,19 @@ class SettingsActivity : ComponentActivity() {
     private var searchField: android.widget.EditText? = null
     private var pendingTarget: String? = null
     private var pendingExpand = false
-    private val sectionViews = HashMap<String, TextView>()
+    /** What the search looks in, until a setting changes (task 025 C). */
+    private var index: SettingsIndex? = null
+
+    /** Task 025 B1: what is shown. */
+    private val advanced get() = store.advanced.value
+    /** C3: rows that Simple leaves out but that a result or a link shows on the open page, until it is left. */
+    private val extra = LinkedHashSet<String>()
+
+    /** A card on the open page: its heading and the surface with its rows. */
+    private class Card(val heading: View, val box: LinearLayout)
+    private val cards = HashMap<String, Card>()
+    /** The row last touched; when rows come or go it stays where it is on the screen (B3). */
+    private var touched: String? = null
 
     /** One setting on the open category's screen: its row and the section below it. */
     private inner class Slot(var item: SettingItem) {
@@ -109,6 +124,7 @@ class SettingsActivity : ComponentActivity() {
         override val settings get() = store.current()
         override val store get() = this@SettingsActivity.store
         override fun render() = this@SettingsActivity.render()
+        override fun full(id: String) = advanced || id in extra
         override val accentOffer = dev.cleanroom.launcher.theme.AccentOffer.Memory()
         override fun requestPermission(permission: String, onResult: (Boolean) -> Unit) {
             permissionCallback = onResult
@@ -119,6 +135,8 @@ class SettingsActivity : ComponentActivity() {
         override fun expand(id: String?) = this@SettingsActivity.expand(if (id != null && id == openId && slots[id]?.item is SettingItem.Toggle) null else id)
         override fun expanded(id: String) = id == openId || id in closing
         override fun chooseTopContent(c: TopContent) = this@SettingsActivity.chooseTopContent(c)
+        override val pickingWidget get() = this@SettingsActivity.pickingWidget
+        override fun pickWidget() { this@SettingsActivity.pickingWidget = true; this@SettingsActivity.render() }
         override fun widgetList(p: PanelScope) = this@SettingsActivity.widgetList(p)
         override fun openNotificationAccess(turnOn: Boolean) {
             awaitingAccess = turnOn // the media row needs access only; it does not turn the notifications switch on
@@ -129,10 +147,11 @@ class SettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = (application as LauncherApp).settings
+        DebugAids.settingsOpened(this)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val t = ThemeManager.current
         renderedTheme = t
-        views = SettingsViews(this, t)
+        views = newViews(t)
         ThemeKit.applyWindow(this, t)
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll = SettingsScroll(this).apply {
@@ -159,6 +178,7 @@ class SettingsActivity : ComponentActivity() {
             query = savedInstanceState.getString(STATE_QUERY).orEmpty()
             openId = savedInstanceState.getString(STATE_OPEN)
             firstScrollY = savedInstanceState.getInt(STATE_FIRST_Y)
+            savedInstanceState.getStringArrayList(STATE_EXTRA)?.let { extra.addAll(it) }
             awaitingAccess = savedInstanceState.getBoolean(STATE_AWAITING)
             ctx.accentOffer.restore(savedInstanceState.getStringArrayList(STATE_ACCENTS))
             val y = savedInstanceState.getInt(STATE_Y)
@@ -171,6 +191,7 @@ class SettingsActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { (application as LauncherApp).themes.theme.drop(1).collect { render() } }
                 launch { store.state.filterNotNull().drop(1).collect { render() } }
+                launch { store.advanced.drop(1).collect { render() } }
                 launch { (application as LauncherApp).themes.colors.drop(1).collect { render() } } // task 014 D3: an open accent section shows the new swatches
                 // Task 010 B1/B4/D5: icon messages show when settings are opened; the loss of the pack also at once while they are open.
                 launch { showIconNotices(opening = true); (application as LauncherApp).iconPacks.notices.collect { if (it.isNotEmpty()) showIconNotices(opening = false) } }
@@ -194,6 +215,7 @@ class SettingsActivity : ComponentActivity() {
         outState.putInt(STATE_Y, scroll.scrollY)
         outState.putInt(STATE_FIRST_Y, firstScrollY)
         outState.putBoolean(STATE_AWAITING, awaitingAccess)
+        outState.putStringArrayList(STATE_EXTRA, ArrayList(extra))
         outState.putStringArrayList(STATE_ACCENTS, ctx.accentOffer.save())
     }
 
@@ -201,7 +223,7 @@ class SettingsActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        openId = null; closing.clear(); shownCategory = null; pendingTarget = null; query = ""; listBox = null; firstScrollY = 0
+        openId = null; closing.clear(); extra.clear(); shownCategory = null; pendingTarget = null; query = ""; listBox = null; firstScrollY = 0
         ctx.accentOffer.clear()
         takeIntent(intent)
         render()
@@ -210,8 +232,12 @@ class SettingsActivity : ComponentActivity() {
 
     private fun takeIntent(intent: Intent) {
         category = SettingsCategory.byKey(intent.getStringExtra(Intents.EXTRA_CATEGORY))
-        pendingTarget = intent.getStringExtra(Intents.EXTRA_TARGET)
-            pendingExpand = intent.getBooleanExtra(Intents.EXTRA_EXPAND, false)
+        val target = intent.getStringExtra(Intents.EXTRA_TARGET)
+        // The page a setting is on now, also for a link that an earlier build wrote (task 025 A6).
+        val place = target?.let(SettingsTable::place)
+        if (place != null) { category = place.page; showRow(place.row) }
+        pendingTarget = place?.row ?: target
+        pendingExpand = intent.getBooleanExtra(Intents.EXTRA_EXPAND, false)
         if (intent.getBooleanExtra(Intents.EXTRA_NOTIF_FLOW, false)) {
             category = SettingsCategory.NOTIFICATIONS
             if (NotificationAccess.isGranted(this)) store.update { it.copy(notificationsOn = true) } else openId = "notif" // the explanation, below its switch
@@ -248,7 +274,7 @@ class SettingsActivity : ComponentActivity() {
     }
 
     private fun leaveCategory() {
-        category = null; pendingTarget = null; openId = null; closing.clear()
+        category = null; pendingTarget = null; openId = null; touched = null; closing.clear(); extra.clear()
         render(); scroll.post { scroll.scrollTo(0, firstScrollY) }
     }
 
@@ -257,10 +283,25 @@ class SettingsActivity : ComponentActivity() {
 
     private fun openCategory(c: SettingsCategory, target: String?, expand: Boolean = false) {
         if (category == null) firstScrollY = scroll.scrollY
-        category = c
-        openId = null; closing.clear(); shownCategory = null
-        pendingTarget = target; pendingExpand = expand
+        val place = target?.let(SettingsTable::place)
+        category = place?.page ?: c
+        openId = null; touched = null; closing.clear(); extra.clear(); shownCategory = null
+        pendingTarget = place?.row ?: target; pendingExpand = expand
+        pendingTarget?.let(::showRow)
         scroll.scrollTo(0, 0)
+        render()
+    }
+
+    /** C3: row [id] shows until the page is left, in its full form, if Simple would leave it out. */
+    private fun showRow(id: String) { if (!advanced) extra += id }
+
+    /** Task 025 B1/B2: the other mode, on the page that is open, at the same place. */
+    private fun setMode(on: Boolean) {
+        if (on == advanced) return
+        touched = null
+        extra.clear()
+        if (openId != null) expand(null)
+        store.setAdvanced(on)
         render()
     }
 
@@ -272,14 +313,16 @@ class SettingsActivity : ComponentActivity() {
         if (t !== renderedTheme) {
             keep = focusedKeepTag(root)
             renderedTheme = t
-            views = SettingsViews(this, t)
+            views = newViews(t)
             ThemeKit.applyWindow(this, t)
             root.removeView(messageBar)
             messageBar = views.messageBar().also { root.addView(it, views.messageParams()) }
             listBox = null; shownCategory = null // built again in the new look
         }
         val c = category
+        index = null
         if (c == null) renderFirst() else syncCategory(c)
+        openScope?.takeIf { openId != null }?.changed?.invoke()
         keep?.let { tag -> focus { root.findViewWithTag(tag) } }
     }
 
@@ -293,7 +336,7 @@ class SettingsActivity : ComponentActivity() {
         if (listBox == null || content.getChildAt(0) == null || searchField == null || searchField?.parent !== content) {
             val hadFocus = searchField?.hasFocus() == true
             content.removeAllViews()
-            shownCategory = null; slots.clear(); sectionViews.clear()
+            shownCategory = null; slots.clear(); cards.clear()
             content.addView(views.titleBar(getString(R.string.settings_title)) { goUp() })
             searchField = views.searchField(query) { q -> query = q; fillFirstList() }
             content.addView(searchField, views.searchFieldParams())
@@ -304,36 +347,61 @@ class SettingsActivity : ComponentActivity() {
         fillFirstList()
     }
 
-    /** The categories with their summaries, or the search results while the field has text. */
+    private fun newViews(t: Theme) = SettingsViews(this, t, pad = 16f)
+
+    /** The mode and the pages in their groups, or the search results while the field has text. */
     private fun fillFirstList() {
         val box = listBox ?: return
+        val keep = focusedKeepTag(box)
         box.removeAllViews()
-        val pages = SettingsPages.all
         if (query.isBlank()) {
-            for (p in pages) box.addView(views.categoryRow(p.category, p.summary(ctx)) { openCategory(p.category, null) })
+            box.addView(views.modeSwitch(advanced, ::setMode))
+            for (g in SettingsCategory.Group.entries) {
+                box.addView(views.sectionHeader(getString(g.titleRes)))
+                val card = views.card()
+                for (p in SettingsPages.all) if (p.category.group == g) card.addView(views.categoryRow(p.category, p.summary(ctx)) { openCategory(p.category, null) })
+                box.addView(card, views.cardParams())
+            }
+            box.addView(View(this), LinearLayout.LayoutParams(-1, dpi(24f)))
+            keep?.let { tag -> focus { box.findViewWithTag(tag) } }
             return
         }
-        val hits = SettingsSearchMatcher.search(query, pages.map { it.build(ctx) }) { getString(it.titleRes) }
-        if (hits.isEmpty()) box.addView(views.message(getString(R.string.settings_search_none)))
-        for (h in hits) box.addView(views.hitRow(h) {
-            val i = h.item
-            if (h.searchOnly && i is SettingItem.Action) i.onClick() else openCategory(h.category, i.id, expand = true)
-        })
+        val hits = (index ?: buildIndex().also { index = it }).search(query)
+        if (hits.isEmpty()) { box.addView(views.message(getString(R.string.settings_search_none))); return }
+        val card = views.card()
+        for (h in hits) card.addView(views.hitRow(h, advanced) { openHit(h) })
+        box.addView(card, views.cardParams())
+        box.addView(View(this), LinearLayout.LayoutParams(-1, dpi(24f)))
+    }
+
+    private fun openHit(h: SettingsHit) = openCategory(h.category, h.item.id, expand = true)
+
+    /** Every page with all rows in their full form, whatever the mode (C1). */
+    private fun allPages(): List<SettingsPage> {
+        val all = object : SettingsContext by ctx { override fun full(id: String) = true }
+        return SettingsPages.all.map { it.build(all) }
+    }
+
+    private fun buildIndex() = SettingsIndex(allPages()) { getString(it.titleRes) }
+
+    /** For the debug helper (task 025 K): the pages as a mode shows them, or with all rows. */
+    internal fun describe(all: Boolean): List<SettingsPage> = if (all) allPages() else SettingsPages.all.map { p ->
+        Shown.page(p.build(ctx), advanced, if (p.category == category) extra else emptySet())
     }
 
     /** Everything a row shows (its clicks read the latest item, see [Slot.item]). A switch's position is set in place. */
     private fun sig(i: SettingItem): String = buildString {
-        append(i.javaClass.simpleName).append('|').append(i.title).append('|').append(i.note).append('|').append(i.enabled).append('|')
+        append(i.javaClass.simpleName).append('|').append(i.title).append('|').append(i.line).append('|').append(i.usable).append('|').append(Shown.marked(i, advanced)).append('|')
         when (i) {
             is SettingItem.Choice -> append(i.value)
             is SettingItem.Panel -> append(i.value)
             is SettingItem.Action -> append(i.value).append(i.link)
             is SettingItem.Info -> append(i.text)
-            is SettingItem.Toggle -> Unit
+            is SettingItem.Toggle -> append(i.inside != null && i.checked)
         }
     }
 
-    private fun bodySig(i: SettingItem) = if (i is SettingItem.Choice) i.options.joinToString("|") + "#" + i.optionNotes.joinToString("|") + "#" + i.current + "#" + i.belowKey else ""
+    private fun bodySig(i: SettingItem) = if (i is SettingItem.Choice) i.options.joinToString("|") + "#" + i.optionNotes.joinToString("|") + "#" + i.current + "#" + i.belowKey else if (i is SettingItem.Toggle) i.insideKey.toString() + (i.inside != null && i.checked) else ""
 
     /**
      * Shows [c] as it is now: rows that did not change stay the same views, so an open section, the focus and the scroll position
@@ -347,23 +415,47 @@ class SettingsActivity : ComponentActivity() {
             for ((id, s) in slots) if (s.box.body != null) moving[id] = s.box.progress
             scroll.follow = null
             listBox = null; searchField = null; shownCategory = c
-            content.removeAllViews(); slots.clear(); sectionViews.clear()
+            content.removeAllViews(); slots.clear(); cards.clear()
             content.addView(views.titleBar(getString(c.titleRes)) { goUp() })
         }
+        val built = SettingsPages.of(c).build(ctx)
+        val more = if (advanced) null else Shown.more(built)
+        val page = Shown.page(built, advanced, extra)
+        val before = slots.keys.toList()
+        val anchor = if (fresh) null else anchor()
         val want = ArrayList<View>()
         val ids = HashSet<String>()
-        for (s in SettingsPages.of(c).build(ctx).sections) {
-            want += sectionViews.getOrPut(s.id) { views.sectionHeader(s.title) }
-            for (i in s.items) {
-                ids += i.id
-                val slot = slots.getOrPut(i.id) { Slot(i) }
-                update(slot, i)
-                want += slot.view
-            }
+        // A page of one card needs no heading: the title says it.
+        val headings = built.sections.size > 1
+        fun fillCard(card: Card, rows: List<View>) {
+            for (n in card.box.childCount - 1 downTo 0) if (card.box.getChildAt(n) !in rows) card.box.removeViewAt(n)
+            for ((n, v) in rows.withIndex()) if (card.box.getChildAt(n) !== v) { (v.parent as? ViewGroup)?.removeView(v); card.box.addView(v, n, LinearLayout.LayoutParams(-1, -2)) }
+        }
+        for (s in page.sections) {
+            val card = cards.getOrPut(s.id) { Card(views.sectionHeader(s.title), views.card()) }
+            if (headings) want += card.heading
+            want += card.box
+            fillCard(card, s.items.map { i -> ids += i.id; val slot = slots.getOrPut(i.id) { Slot(i) }; update(slot, i); slot.view })
+        }
+        if (more != null) { // B2: the page's last line
+            val i = SettingItem.Action(MORE, getString(R.string.more_advanced), if (more == 0) null else resources.getQuantityString(R.plurals.more_advanced_changed, more, more), null) { setMode(true) }
+            ids += MORE
+            val slot = slots.getOrPut(MORE) { Slot(i) }
+            update(slot, i)
+            val card = cards.getOrPut(MORE) { Card(View(this), views.card()) }
+            fillCard(card, listOf(slot.view))
+            want += card.box
         }
         slots.keys.retainAll(ids)
         for (n in content.childCount - 1 downTo 1) if (content.getChildAt(n) !in want) content.removeViewAt(n)
-        for ((n, v) in want.withIndex()) if (content.getChildAt(n + 1) !== v) content.addView(v, n + 1, ViewGroup.LayoutParams(-1, -2))
+        for ((n, v) in want.withIndex()) if (content.getChildAt(n + 1) !== v) {
+            (v.parent as? ViewGroup)?.removeView(v)
+            val isCard = cards.values.any { it.box === v }
+            content.addView(v, n + 1, if (isCard) views.cardParams().apply { if (!headings || v === cards[MORE]?.box) topMargin = dpi(16f); if (n == want.size - 1) bottomMargin = dpi(24f) } else ViewGroup.LayoutParams(-1, -2))
+        }
+        // A card that is the last one now, or isn't any more.
+        for ((n, v) in want.withIndex()) (v.layoutParams as? LinearLayout.LayoutParams)?.let { val m = if (n == want.size - 1) dpi(24f) else 0; if (it.bottomMargin != m) { it.bottomMargin = m; v.requestLayout() } }
+        if (anchor != null && before != slots.keys.toList()) holdStill(anchor)
         if (fresh) {
             val open = openId
             for (id in closing.toList()) {
@@ -382,24 +474,43 @@ class SettingsActivity : ComponentActivity() {
             val expand = pendingExpand; pendingExpand = false
             scroll.post {
                 val slot = slots[target]
-                val v = slot?.view ?: sectionViews[target] ?: return@post
-                scroll.scrollTo(0, (v.top - (if (slot != null) scroll.height / 3 else dpi(8f))).coerceAtLeast(0))
+                val v = slot?.view ?: cards[target]?.let { if (it.heading.parent != null) it.heading else it.box } ?: return@post
+                scroll.scrollTo(0, (scroll.topOf(v) - (if (slot != null) scroll.height / 3 else dpi(8f))).coerceAtLeast(0))
                 if (slot == null) return@post
                 val i = slot.item
+                touched = target
                 if (expand && i.expands && ((i as? SettingItem.Panel)?.ready?.invoke() != false)) expand(target, animate = false)
                 views.highlight(slot.row)
             }
         }
     }
 
+    /** The row to keep in place while others come and go: the one last touched, else the first one on the screen; with where it is now. */
+    private fun anchor(): Pair<Slot, Int>? {
+        val slot = touched?.let { slots[it] }?.takeIf { it.view.isLaidOut }
+            ?: slots.values.filter { it.view.isLaidOut && it.view.isAttachedToWindow }.firstOrNull { scroll.topOf(it.view) >= scroll.scrollY } ?: return null
+        return slot to scroll.topOf(slot.view) - scroll.scrollY
+    }
+
+    /** B3: right before the next draw the row is put back to where it was on the screen. */
+    private fun holdStill(at: Pair<Slot, Int>) {
+        scroll.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                scroll.viewTreeObserver.removeOnPreDrawListener(this)
+                if (at.first.view.isAttachedToWindow && scroll.follow == null) scroll.topOf(at.first.view).minus(at.second).let { if (it != scroll.scrollY) scroll.scrollTo(0, it) }
+                return true
+            }
+        })
+    }
+
     private fun update(slot: Slot, i: SettingItem) {
         slot.item = i
         val now = sig(i)
         if (slot.sig != now) {
-            val focused = slot.sig.isNotEmpty() && slot.row.isFocused
+            val focused = slot.sig.isNotEmpty() && slot.row.hasFocus()
             if (slot.sig.isNotEmpty()) slot.view.removeView(slot.row)
             slot.sig = now
-            slot.row = views.itemRow(i, { slot.item }, { openId == slot.item.id }) { tapped(slot) }
+            slot.row = views.itemRow(i, { touched = slot.item.id; slot.item }, { openId == slot.item.id }, Shown.marked(i, advanced)) { tapped(slot) }
             slot.view.addView(slot.row, 0, LinearLayout.LayoutParams(-1, -2))
             if (focused) slot.row.requestFocus()
         }
@@ -419,6 +530,7 @@ class SettingsActivity : ComponentActivity() {
 
     private fun tapped(slot: Slot) {
         val i = slot.item
+        touched = i.id
         if (i.id == openId) { expand(null); return }
         if (i is SettingItem.Panel && !i.ready()) return
         expand(i.id)
@@ -430,6 +542,7 @@ class SettingsActivity : ComponentActivity() {
         if (id == old) return
         val hadFocus = old?.let { slots[it]?.box?.hasFocus() } == true
         openId = id
+        if (id != "top_content") pickingWidget = false
         if (old != null) slots[old]?.let { closing.add(old); close(it, old) }
         if (old != null && hadFocus) getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.hideSoftInputFromWindow(root.windowToken, 0)
         category?.let { syncCategory(it) } // rows that exist only while they are used
@@ -475,10 +588,11 @@ class SettingsActivity : ComponentActivity() {
                 }
                 val body = i.body?.invoke(p, pick) ?: views.optionList(i, pick)
                 val more = i.below?.invoke(p)
-                if (more == null) body else LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(body, LinearLayout.LayoutParams(-1, -2)); addView(more, LinearLayout.LayoutParams(-1, -2)) }
+                val above = i.above?.invoke(p)
+                if (more == null && above == null) body else LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; if (above != null) addView(above, LinearLayout.LayoutParams(-1, -2)); addView(body, LinearLayout.LayoutParams(-1, -2)); if (more != null) addView(more, LinearLayout.LayoutParams(-1, -2)) }
             }
             is SettingItem.Panel -> i.body(p)
-            is SettingItem.Toggle -> i.panel?.invoke(p) ?: View(this)
+            is SettingItem.Toggle -> (if (i.checked && i.inside != null) i.inside.invoke(p) else i.panel?.invoke(p)) ?: View(this)
             else -> View(this)
         })
     }
@@ -514,7 +628,8 @@ class SettingsActivity : ComponentActivity() {
     /** Hook for the widget picker (home worker): content "widget" starts the bind flow; the other two just store the choice. */
     private fun chooseTopContent(c: TopContent) {
         // "Widget": an already chosen widget that can still be shown is kept; otherwise the user picks one now.
-        if (c == TopContent.WIDGET && TopWidgets.info(this, store.current().topWidgetId) == null) { expand("top_widget"); return }
+        if (c == TopContent.WIDGET && TopWidgets.info(this, store.current().topWidgetId) == null) { pickingWidget = true; return }
+        pickingWidget = false
         store.update { it.copy(topContent = c) }
         // Task 005 C1: the calendar permission is asked when the agenda is chosen for the top area.
         if (c == TopContent.CLOCK_AGENDA) dev.cleanroom.launcher.agenda.AgendaSettings.onAgendaChosen(ctx)
@@ -522,6 +637,8 @@ class SettingsActivity : ComponentActivity() {
 
     // ------------------------------------------------------------------ widget choice (task 004 B4)
 
+    /** Widgets are offered in the section of "Top of Home"; ends with the section. */
+    private var pickingWidget = false
     private class PendingWidget(val id: Int, val info: AppWidgetProviderInfo)
     private var pendingWidget: PendingWidget? = null
 
@@ -576,7 +693,9 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
-    private companion object {
+    internal companion object {
+        /** The line "More in Advanced" (B2). */
+        const val MORE = "more_advanced"
         const val REQ_WIDGET_BIND = 7100
         const val REQ_WIDGET_CONFIG = 7101
         const val STATE_CATEGORY = "category"
@@ -584,6 +703,7 @@ class SettingsActivity : ComponentActivity() {
         const val STATE_OPEN = "open_section"
         const val STATE_Y = "scroll"
         const val STATE_FIRST_Y = "first_scroll"
+        const val STATE_EXTRA = "extra_rows"
         const val STATE_AWAITING = "awaiting_access"
         const val STATE_ACCENTS = "accent_offer"
     }

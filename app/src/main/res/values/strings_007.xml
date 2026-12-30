@@ -17,8 +17,8 @@
     <!-- Task 007 A1: settings categories. -->
     <string name="cat_appearance">Appearance</string>
     <string name="cat_home">Home</string>
-    <string name="cat_clock">Clock, weather and agenda</string>
-    <string name="cat_applist">App list and letter strip</string>
+    <string name="cat_clock">Clock and weather</string>
+    <string name="cat_applist">App list and letters</string>
     <string name="cat_dot">Dot button</string>
     <string name="cat_notifications">Notifications</string>
     <string name="cat_search">Search</string>
@@ -48,7 +48,7 @@
 
     <string name="setting_theme">Theme</string>
     <string name="setting_theme_note">Colors, fonts and shapes of Home and every screen</string>
-    <string name="setting_web_target_off">Turn on the web search row to choose where searches go.</string>
+    <string name="setting_web_target_off">Turn on \u201cThe web\u201d first.</string>
     <string name="setting_dot_icon_note">Also changeable from the button\'s own menu.</string>
     <string name="settings_search_hint">Search settings</string>
     <string name="settings_search_none">No settings match</string>
@@ -57,7 +57,7 @@
     <string name="settings_message_dismiss">Dismiss</string>
 
     <string name="sum_appearance">Theme: %1$s \u00b7 Size: %2$s</string>
-    <string name="sum_home">Top area: %1$s \u00b7 Swipe down: %2$s</string>
+    <string name="sum_home">Top: %1$s \u00b7 Swipe down: %2$s</string>
     <string name="sum_swipe_search">search</string>
     <string name="sum_swipe_shade">notifications</string>
     <string name="sum_clock">Weather: %1$s \u00b7 Agenda: %2$s</string>
@@ -74,10 +74,10 @@
     <string name="sum_notif_hidden">On \u00b7 text hidden</string>
     <string name="sum_search_none">No sources on</string>
     <string name="src_contacts">Contacts</string>
-    <string name="src_settings">Device settings</string>
-    <string name="src_messages">Messages</string>
-    <string name="src_web">Web</string>
-    <string name="src_store">App store</string>
+    <string name="src_settings">Phone settings</string>
+    <string name="src_messages">Text messages</string>
+    <string name="src_web">The web</string>
+    <string name="src_store">The app store</string>
     <string name="sum_about">Version %1$s</string>
 
     <string name="about_version">Version</string>

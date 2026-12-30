@@ -3,7 +3,7 @@
 <resources>
     <!-- Appearance rows -->
     <string name="sec_icons">Icons</string>
-    <string name="setting_icons">Icons</string>
+    <string name="setting_icons">Icon pack</string>
     <string name="setting_icons_system">System icons</string>
     <string name="setting_icons_note">Use an installed icon pack for app icons</string>
     <string name="setting_icons_update">%1$s · Update available</string>
@@ -12,7 +12,7 @@
     <string name="setting_icon_color_pack">As the pack draws it</string>
     <string name="setting_icon_color_theme">Match the theme</string>
     <string name="setting_icon_color_note">Match the theme draws every pack icon in the theme\'s icon color</string>
-    <string name="setting_uncovered">Apps without a pack icon</string>
+    <string name="setting_uncovered">Icons for apps the pack misses</string>
     <string name="setting_uncovered_own">The app\'s own icon</string>
     <string name="setting_uncovered_mono">The app\'s monochrome icon</string>
     <string name="setting_uncovered_gray">A gray version of the app\'s icon</string>
@@ -24,7 +24,7 @@
     <string name="sum_appearance_pack">%1$s · Icons: %2$s</string>
 
     <!-- The Icons screen -->
-    <string name="icons_title">Icons</string>
+    <string name="icons_title">Icon pack</string>
     <string name="icons_sec_choose">Icon pack</string>
     <string name="icons_lines_sibling">This pack’s lines would be hard to see on this look, so the icons come from %1$s.</string>
     <string name="icons_lines_tinted">This pack’s lines would be hard to see on this look, so they are drawn in the theme’s icon color.</string>
@@ -99,11 +99,11 @@
 
     <!-- Messages shown once in settings -->
     <string name="icons_notice_lost">%1$s is no longer available, so the launcher shows the system icons.</string>
-    <string name="icons_notice_update">An update for %1$s is available in Appearance › Icons.</string>
+    <string name="icons_notice_update">An update for %1$s is available in Icons › Icon pack.</string>
 
     <!-- About -->
     <string name="about_network">Network use</string>
-    <string name="about_network_installer">Weather, only while it is on: api.open-meteo.com, geocoding-api.open-meteo.com, api.met.no.\nIcon packs, only when you open Appearance › Icons, start a download or update, and once a week while an Arcticons variant it can update is installed: api.github.com, github.com, release-assets.githubusercontent.com (and other githubusercontent.com file hosts).</string>
+    <string name="about_network_installer">Weather, only while it is on: api.open-meteo.com, geocoding-api.open-meteo.com, api.met.no.\nIcon packs, only when you open Icons › Icon pack, start a download or update, and once a week while an Arcticons variant it can update is installed: api.github.com, github.com, release-assets.githubusercontent.com (and other githubusercontent.com file hosts).</string>
     <string name="about_network_plain">Weather only, while it is on: api.open-meteo.com, geocoding-api.open-meteo.com, api.met.no. Nothing else is contacted.</string>
     <string name="about_arcticons">Arcticons</string>
     <string name="about_arcticons_installer">The launcher can download Arcticons (app GPL-3.0, icons CC BY-SA 4.0) from its GitHub releases. It contains none of its artwork.</string>

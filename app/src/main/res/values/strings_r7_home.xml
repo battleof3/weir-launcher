@@ -3,6 +3,6 @@
     <string name="widget_pick_title">Choose a widget</string>
     <string name="widget_none_available">No widgets are installed on this device</string>
     <string name="widget_failed">The widget could not be added</string>
-    <string name="setting_top_widget_unavailable">The chosen widget is not available; the top area stays empty until you choose another</string>
+    <string name="setting_top_widget_unavailable">The chosen widget is not available. The top of Home stays empty until you choose another.</string>
     <string name="setting_top_widget_note">Long press the top area on Home to open these settings</string>
 </resources>

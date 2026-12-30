@@ -108,6 +108,24 @@ object HomeKit {
         return if (trim && m != null) PanelPainters.surface(c, m, d, radiusPx, topOnly) else d
     }
 
+    /**
+     * Task 025 A3: a card on a settings page: the theme's [surface], opaque. A theme whose surface can't be told from the page, and that has no edge of
+     * its own, gets an edge in its line color.
+     */
+    fun settingsCard(c: Context, t: Theme, radiusPx: Float): Drawable {
+        val d = surface(c, t, cardColor(t), radiusPx)
+        val edge = cardEdge(t)
+        if (edgePx(c, t) == 0 && t.look.materials?.trim == null && edge != null && d is android.graphics.drawable.GradientDrawable) d.setStroke(maxOf(1, Math.round(ThemeKit.dp(c, 1f))), edge)
+        return d
+    }
+    /** The edge a card needs because its surface looks like the page; the theme's line color, or its secondary text's where that is too faint too. */
+    fun cardEdge(t: Theme): Int? = if (Contrast.ratio(cardColor(t), t.colors.background) >= CARD_APART) null else
+        t.colors.divider.takeIf { Contrast.ratio(Contrast.over(it, cardColor(t)), t.colors.background) >= EDGE_APART } ?: Contrast.withAlpha(t.colors.textSecondary, 0x66)
+    /** What a settings card's text stands on. */
+    fun cardColor(t: Theme): Int = Contrast.over(t.colors.surface, t.colors.background)
+    const val CARD_APART = 1.12
+    const val EDGE_APART = 1.5
+
     /** What is drawn behind each favorite row of [t]: Frosted glass's plate, Glass's pane, Aero's gloss; null = nothing. */
     fun rowPanel(c: Context, t: Theme): PanelPainter? = t.look.plate?.let { PlatePainter(c, it) } ?: t.look.materials?.row?.let { PanelPainters.panel(c, it) }
     fun rowGapDp(t: Theme): Float = t.look.plate?.gapDp ?: t.look.materials?.gapDp ?: 0f

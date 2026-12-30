@@ -333,6 +333,9 @@ data class Settings(
     // Task 018
     /** A: "" = off, [COMPANION_OWN] = the theme's own, else a companion's id. */
     val companion: String = "",
+    /** Task 025 D: what [companion] goes back to when it is turned on again, and the one last chosen by name ("": none yet). */
+    val companionKept: String = COMPANION_OWN,
+    val companionName: String = "",
     val companionAnimate: Boolean = true,
     val companionFollow: Boolean = true,
     // Task 020
@@ -370,11 +373,30 @@ object NotifHint {
     fun doneAfter(done: Boolean, notificationsOn: Boolean) = done || notificationsOn
 }
 
-class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispatcher) {
+class SettingsStore(private val context: Context, scope: CoroutineScope, io: CoroutineDispatcher) {
     private val prefs: SharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private val _state = MutableStateFlow<Settings?>(null)
     /** null until loaded. */
     val state: StateFlow<Settings?> = _state
+
+    /**
+     * Task 025 B1: whether settings show everything. Not a part of [Settings]: Home doesn't look at it. Decided at the first start of a build that
+     * has the switch, before anything else is stored ([decideMode]).
+     */
+    private val _advanced by lazy { decideMode(); MutableStateFlow(SettingsMode.advanced(str(K_MODE, null))) }
+    val advanced: StateFlow<Boolean> get() = _advanced
+    fun setAdvanced(on: Boolean) { _advanced.value = on; edit().putString(K_MODE, if (on) SettingsMode.ADVANCED else SettingsMode.SIMPLE).apply() }
+
+    private var modeDecided = false
+    /** Every write comes after the mode's decision: a new install is told by its empty file. */
+    private fun edit(): SharedPreferences.Editor { decideMode(); return prefs.edit() }
+    private fun decideMode() = synchronized(this) {
+        if (modeDecided) return@synchronized
+        modeDecided = true
+        SettingsMode.decide(prefs.contains(K_MODE), updated = {
+            try { context.packageManager.getPackageInfo(context.packageName, 0).let { it.lastUpdateTime != it.firstInstallTime } } catch (e: Exception) { true }
+        }, used = prefs.all.isNotEmpty())?.let { prefs.edit().putString(K_MODE, it).apply() }
+    }
 
     init {
         scope.launch(io) {
@@ -404,6 +426,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
     private var memoLoaded = false
     /** Task 014 D3: the worked-out colors the first frame needs come with the settings, before anyone sees them. A start with Default has none. */
     private fun read(): Settings {
+        decideMode()
         synchronized(this) { if (!memoLoaded) { memoLoaded = true; str(K_COLOR_MEMO, null)?.let { dev.cleanroom.launcher.theme.ColorMemo.load(it) } } }
         return readSettings()
     }
@@ -465,7 +488,10 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         notesRandom = bool(K_NOTES_RANDOM, false), noteSeed = int(K_NOTE_SEED, 0),
         parallaxThemes = (str(K_PARALLAX, "") ?: "").split(',').filter { it.isNotEmpty() }.toSet(),
         springyEnds = bool(K_SPRINGY, true), parallaxTilt = bool(K_TILT, false), tiltFull = bool(K_TILT_FULL, false),
-        companion = (str(K_COMPANION, "") ?: "").takeIf { it.isEmpty() || dev.cleanroom.launcher.companion.CompanionKind.known(it) } ?: "", companionAnimate = bool(K_COMPANION_ANIMATE, true), companionFollow = bool(K_COMPANION_FOLLOW, true),
+        companion = (str(K_COMPANION, "") ?: "").takeIf { it.isEmpty() || dev.cleanroom.launcher.companion.CompanionKind.known(it) } ?: "",
+        companionKept = str(K_COMPANION_KEPT, null)?.takeIf { it.isNotEmpty() && dev.cleanroom.launcher.companion.CompanionKind.known(it) } ?: Settings.COMPANION_OWN,
+        companionName = str(K_COMPANION_NAME, null)?.takeIf { it != Settings.COMPANION_OWN && dev.cleanroom.launcher.companion.CompanionKind.known(it) } ?: "",
+        companionAnimate = bool(K_COMPANION_ANIMATE, true), companionFollow = bool(K_COMPANION_FOLLOW, true),
         favoritesInBlock = bool(K_BLOCK, false), resultsFromBottom = bool(K_FROM_BOTTOM, false), recentApps = bool(K_RECENT_APPS, true), stripLarger = bool(K_STRIP_LARGER, false),
         clockLook = clockLook(),
         quickSettingsSide = bool(K_QUICK_SIDE, true), tapEmpty = bool(K_TAP_EMPTY, false), tapStrip = bool(K_TAP_STRIP, false), tapEdge = bool(K_TAP_EDGE, false),
@@ -494,7 +520,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
     fun update(f: (Settings) -> Settings) {
         val n = f(current())
         _state.value = n
-        prefs.edit()
+        edit()
             .putBoolean(K_MOST_USED, n.mostUsedFirst)
             .putBoolean(K_STRIP_SHOWN, n.stripShownOnHome)
             .putString(K_SWIPE, if (n.swipeDown == SwipeDown.SHADE) "shade" else "search")
@@ -563,36 +589,36 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
             .putBoolean(K_SPRINGY, n.springyEnds)
             .putBoolean(K_TILT, n.parallaxTilt)
             .putBoolean(K_TILT_FULL, n.tiltFull)
-            .putString(K_COMPANION, n.companion)
+            .putString(K_COMPANION, n.companion).putString(K_COMPANION_KEPT, n.companionKept).putString(K_COMPANION_NAME, n.companionName)
             .putBoolean(K_COMPANION_ANIMATE, n.companionAnimate)
             .putBoolean(K_COMPANION_FOLLOW, n.companionFollow)
             .apply()
     }
 
     /** Waits until everything written so far is on disk (the tile: the process may be killed right after its tap). */
-    fun flush() { prefs.edit().commit() }
+    fun flush() { edit().commit() }
 
     /** Task 014 D3: the wallpaper colors the platform reported last (hex, main one first), kept so that a start needs no answer from it. */
     var wallpaperColors: String?
         get() = str(K_WALLPAPER_COLORS, null)
-        set(v) { prefs.edit().putString(K_WALLPAPER_COLORS, v).apply() }
+        set(v) { edit().putString(K_WALLPAPER_COLORS, v).apply() }
 
     /** Worked-out colors ([dev.cleanroom.launcher.theme.ColorMemo]). */
-    fun saveColorMemo(s: String) = prefs.edit().putString(K_COLOR_MEMO, s).apply()
+    fun saveColorMemo(s: String) = edit().putString(K_COLOR_MEMO, s).apply()
 
     /** The one-time hint on Home offering to show notifications (spec 06 §1.4); never returns once set. */
     var notifHintDone: Boolean
         get() = bool(K_NOTIF_HINT, false)
-        set(v) { prefs.edit().putBoolean(K_NOTIF_HINT, v).apply() }
+        set(v) { edit().putBoolean(K_NOTIF_HINT, v).apply() }
 
     /** C07.4: the launcher asks for the contacts permission on its own only once (first time a search could show contacts). */
     var contactsPermissionAsked: Boolean
         get() = bool(K_CONTACTS_ASKED, false)
-        set(v) { prefs.edit().putBoolean(K_CONTACTS_ASKED, v).apply() }
+        set(v) { edit().putBoolean(K_CONTACTS_ASKED, v).apply() }
 
     var homePromptShown: Boolean
         get() = bool(K_PROMPT, false)
-        set(v) { prefs.edit().putBoolean(K_PROMPT, v).apply() }
+        set(v) { edit().putBoolean(K_PROMPT, v).apply() }
 
     private companion object {
         const val LIGHT_FROM = 7 * 60
@@ -604,6 +630,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         /** Builds up to 0.8.0 stored "swipe_down" for everyone, chosen or not: it isn't read any more (024 B1). */
         const val K_SWIPE = "swipe_down_v2"
         const val K_LEFT = "strip_left"
+        const val K_MODE = "settings_mode"
         const val K_PROMPT = "home_prompt_shown"
         const val K_DOT = "dot_shown"
         const val K_NOTIF = "notifications_on"
@@ -668,6 +695,8 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         const val K_TILT = "parallax_tilt"
         const val K_TILT_FULL = "parallax_tilt_full"
         const val K_COMPANION = "strip_companion"
+        const val K_COMPANION_KEPT = "strip_companion_kept"
+        const val K_COMPANION_NAME = "strip_companion_name"
         const val K_COMPANION_ANIMATE = "strip_companion_animate"
         const val K_COMPANION_FOLLOW = "strip_companion_follow"
         const val K_BLOCK = "favorites_in_block"
