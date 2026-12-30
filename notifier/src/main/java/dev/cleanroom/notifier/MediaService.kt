@@ -44,6 +44,8 @@ import java.io.File
  *              meanwhile (else it keeps its state). Afterward the actions come back, and so does the state it had, unless
  *              `endstate` is false or something else changed the state in between. A `take` during a `take` adds to it and
  *              restarts the time. `actions`, `offer`, `prevnext` and the `actions`/`prevnext` extras end a pending `take`.
+ *     deaf     `--ez on true|false`: the session logs a pause it is told to make, but goes on playing (026 T14)
+ *     state    `--es during playing|buffering|skipping|connecting|paused`: the session is in that state from now on
  *     status   log every session's state
  *   LIST is a comma-separated combination of prev, next, rew, ffwd, seek (ACTION_SEEK_TO) and custom (one custom action),
  *   or `none`; so `--es actions seek` offers only seeking. Play, pause, play/pause and stop are always offered. A new session
@@ -74,6 +76,7 @@ class MediaService : Service() {
         var pending: Take? = null
         var number = 1
         var cycle = false
+        var deaf = false
         var step = 0 // place in the cycles; only moves while `cycle` is on
     }
 
@@ -101,6 +104,8 @@ class MediaService : Service() {
             "prevnext" -> sessions[id]?.let { endTake(it); setPrevNext(it, e.getBoolean("on", true)); publish(it) }
             "actions" -> sessions[id]?.let { en -> parse(e)?.let { endTake(en); en.actions = it; publishState(en) } }
             "offer" -> sessions[id]?.let { en -> parse(e)?.let { endTake(en); en.actions = en.actions + it; publishState(en) } }
+            "deaf" -> entry(id).deaf = e.getBoolean("on", true)
+            "state" -> sessions[id]?.let { en -> (STATES + ("paused" to PlaybackState.STATE_PAUSED))[e.getString("during")]?.let { endTake(en); en.state = it; publishState(en) } }
             "take" -> sessions[id]?.let { take(it, e) }
             "status" -> sessions.values.forEach { Log.i(TAG, "status session=${it.id} state=${it.state} title=${it.track.title} artist=${it.track.artist} art=${it.track.art} prevnext=${prevNext(it)} actions=${listed(it.actions)} cycle=${it.cycle}") }
         }
@@ -121,7 +126,7 @@ class MediaService : Service() {
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE))
         en.session.setCallback(object : MediaSession.Callback() {
             override fun onPlay() { log("play", en); setState(en, PlaybackState.STATE_PLAYING) }
-            override fun onPause() { log("pause", en); setState(en, PlaybackState.STATE_PAUSED) }
+            override fun onPause() { log("pause", en); if (!en.deaf) setState(en, PlaybackState.STATE_PAUSED) }
             override fun onStop() { log("stop", en); stopEntry(en); if (sessions.isEmpty()) finish() }
             override fun onSkipToNext() { log("next", en); skip(en, 1) }
             override fun onSkipToPrevious() { log("previous", en); skip(en, -1) }

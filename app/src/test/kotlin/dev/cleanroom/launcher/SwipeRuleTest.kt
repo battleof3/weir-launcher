@@ -29,4 +29,11 @@ class SwipeRuleTest {
         assertEquals(false, SwipeRule.isSwipe(300f, 300f, 20f))  // diagonal: not clearly horizontal
         assertEquals(false, SwipeRule.isSwipe(0f, 500f, 20f))    // a vertical scroll
     }
+
+    @Test fun speedAtTheEnd() {
+        assertEquals(1200f, SwipeRule.speed(0f, 1200f)) // the last events came late
+        assertEquals(1200f, SwipeRule.speed(300f, 1200f))
+        assertEquals(2000f, SwipeRule.speed(2000f, 900f))
+        assertEquals(-800f, SwipeRule.speed(-800f, 400f)) // on its way back: no fling
+    }
 }

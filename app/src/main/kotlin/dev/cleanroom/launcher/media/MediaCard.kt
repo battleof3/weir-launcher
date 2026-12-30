@@ -11,9 +11,11 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.text.TextUtils
 import android.util.TypedValue
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.ImageView
 import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.theme.Theme
@@ -21,8 +23,10 @@ import dev.cleanroom.launcher.theme.ThemeKit
 import dev.cleanroom.launcher.text.WordBreaks
 import dev.cleanroom.launcher.theme.ThemeManager
 import dev.cleanroom.launcher.ui.HomeTextView
+import dev.cleanroom.launcher.ui.HorizontalSwipe
 import dev.cleanroom.launcher.ui.Motion
 import dev.cleanroom.launcher.ui.Shade
+import dev.cleanroom.launcher.ui.SwipeSign
 import dev.cleanroom.launcher.ui.UiScale
 import dev.cleanroom.launcher.ui.dp
 import dev.cleanroom.launcher.ui.dpi
@@ -48,6 +52,17 @@ class MediaControls(val back: Offer, val forward: Offer, val playing: Boolean, v
  */
 class MediaCard(context: Context) : ViewGroup(context) {
     var onOpen: (() -> Unit)? = null
+    /** Task 026 D1: a swipe has decided to dismiss (or the screen reader's action); [onGone]: the controls have left. */
+    var onDismiss: (() -> Unit)? = null
+    var onGone: (() -> Unit)? = null
+    /** Whether dismissing also pauses, for the action's name. */
+    var pausesToo: () -> Boolean = { false }
+
+    /** From the commit until [settle]: the controls are leaving or gone, and take no touch. */
+    private var leavingNow = false
+    private val sign = SwipeSign(this)
+    private val swipe = HorizontalSwipe(this, enabled = { !leavingNow && isShown }, dismissable = { true }, onDismiss = { onGone?.invoke() },
+        onStart = { letGo() }, onProgress = { dx, committed -> sign.move(dx, committed); free(dx != 0f) }, onCommit = { leavingNow = true; onDismiss?.invoke() })
 
     enum class Control { PREV, JUMP_BACK, PLAY, PAUSE, JUMP_FORWARD, NEXT }
 
@@ -127,6 +142,43 @@ class MediaCard(context: Context) : ViewGroup(context) {
         foreground = android.graphics.drawable.InsetDrawable(ThemeKit.feedback(c.ripple, solid) { box, w, h -> box.set(0f, 0f, w, h); round }, -out, 0, -out, 0)
         art.invalidateOutline()
         requestLayout()
+    }
+
+    // ------------------------------------------------------------------ swiping away (026 D1)
+
+    /** The gesture is a swipe from here on: a button or the area under the finger is no longer pressed and gets no tap. */
+    private fun letGo() {
+        val now = android.os.SystemClock.uptimeMillis()
+        val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
+        super.dispatchTouchEvent(cancel)
+        cancel.recycle()
+        jumpDrawablesToCurrentState() // the mark of the press doesn't fade out along the way
+    }
+
+    /** While they move, the controls are drawn beyond their slot too, on below the strip and the dot button. */
+    private fun free(moving: Boolean) {
+        val layer = parent?.parent as? ViewGroup ?: return
+        if (layer.clipChildren == moving) layer.clipChildren = !moving
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean =
+        leavingNow || swipe.handle(ev) || super.dispatchTouchEvent(ev)
+
+    /** Back in place, for the next track or player. */
+    fun settle() { leavingNow = false; swipe.reset() }
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        info.isDismissable = true
+        info.addAction(AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_DISMISS,
+            context.getString(if (pausesToo()) R.string.media_dismiss_pause else R.string.media_dismiss)))
+    }
+
+    override fun performAccessibilityAction(action: Int, arguments: android.os.Bundle?): Boolean {
+        if (action != AccessibilityNodeInfo.ACTION_DISMISS) return super.performAccessibilityAction(action, arguments)
+        if (leavingNow) return false
+        leavingNow = true; onDismiss?.invoke(); onGone?.invoke()
+        return true
     }
 
     // ------------------------------------------------------------------ layout
@@ -249,6 +301,7 @@ class MediaCard(context: Context) : ViewGroup(context) {
     override fun dispatchDraw(canvas: Canvas) {
         leaving?.let { leavingPaint.alpha = ((1f - newAlpha) * 255).toInt(); canvas.drawBitmap(it, -margin.toFloat(), -margin.toFloat(), leavingPaint) }
         super.dispatchDraw(canvas)
+        sign.draw(canvas, height.toFloat(), ThemeManager.current.colors, opens = false)
     }
 
     private fun applyTrack(i: MediaInfo) {

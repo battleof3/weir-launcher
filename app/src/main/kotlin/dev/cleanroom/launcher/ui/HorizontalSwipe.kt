@@ -33,6 +33,8 @@ class HorizontalSwipe(
      * would act (past the commit point), so the host can draw the indicator in the space the moving row uncovers.
      */
     private val onProgress: (dx: Float, committed: Boolean) -> Unit = { _, _ -> },
+    /** The swipe has decided to dismiss; [onDismiss] follows when the view has left. */
+    private val onCommit: () -> Unit = {},
 ) {
     private val cfg = ViewConfiguration.get(view.context)
     private var tracker: VelocityTracker? = null
@@ -94,17 +96,25 @@ class HorizontalSwipe(
         }
     }
 
+    /** The speed on the screen: the event's own place is relative to the view, which moves with the finger, and would give a speed near zero or backward. */
+    private fun track(ev: MotionEvent) {
+        val e = MotionEvent.obtain(ev)
+        e.setLocation(ev.rawX, ev.rawY)
+        tracker?.addMovement(e)
+        e.recycle()
+    }
+
     /** Feed every touch event first; returns true while the swipe owns the gesture. */
     fun handle(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                tracker?.recycle(); tracker = VelocityTracker.obtain().also { it.addMovement(ev) }
+                tracker?.recycle(); tracker = VelocityTracker.obtain(); track(ev)
                 downX = ev.rawX; downY = ev.rawY
                 armed = enabled()
                 dragging = false
             }
             MotionEvent.ACTION_MOVE -> {
-                tracker?.addMovement(ev)
+                track(ev)
                 if (!armed) return false
                 val dx = ev.rawX - downX
                 val dy = ev.rawY - downY
@@ -127,7 +137,7 @@ class HorizontalSwipe(
                 // main thread (first touch after a start) can deliver DOWN, an early MOVE and then an UP far away (round 12).
                 val fdx = ev.rawX - downX
                 val fdy = ev.rawY - downY
-                if (up && armed) tracker?.addMovement(ev)
+                if (up && armed) track(ev)
                 if (up && armed && !was && SwipeRule.isSwipe(fdx, fdy, cfg.scaledTouchSlop.toFloat())) {
                     was = true // no qualifying MOVE arrived, but the gesture clearly is a sideways swipe
                     view.parent?.requestDisallowInterceptTouchEvent(true)
@@ -141,7 +151,7 @@ class HorizontalSwipe(
                     var vx = tracker?.xVelocity ?: 0f
                     val dt = (ev.eventTime - ev.downTime).coerceAtLeast(1L)
                     val avg = fdx * 1000f / dt
-                    if (vx * avg > 0f && abs(avg) > abs(vx)) vx = avg // a stalled thread can leave the tracker with a stale, slow estimate
+                    vx = SwipeRule.speed(vx, avg)
                     val dx = if (up) fdx else view.translationX
                     val canAct = dismissable() || (split() && dx > 0)
                     val committed = up && canAct && SwipeRule.commits(dx, vx, view.width.toFloat(), cfg.scaledMinimumFlingVelocity * 4f)
@@ -149,6 +159,7 @@ class HorizontalSwipe(
                     if (committed && split() && dx > 0) {
                         springBack(); onOpen()
                     } else if (committed && dismissable()) {
+                        onCommit()
                         val sign = if (dx > 0) 1f else -1f
                         // Far enough that the row's last element (the time, at its end edge) is off the screen too, not left at the edge while it fades (round 12).
                         animateOffset(sign * view.width * 1.25f, Motion.EXIT, Motion.decel, 0f) { reclip(); onDismiss() }
@@ -187,6 +198,12 @@ class HorizontalSwipe(
 object SwipeRule {
     /** Clearly horizontal movement: beyond 1.5 slops and at least twice as far sideways as vertically. */
     fun isSwipe(dx: Float, dy: Float, slop: Float) = abs(dx) > slop * 1.5f && abs(dx) > abs(dy) * 2f
+
+    /**
+     * The speed at the end: [tracked], or [average] over the whole gesture where that is faster in the same direction. A stalled
+     * thread leaves the tracker with a stale, slow estimate, or with 0 when the last events are more than 40 ms apart.
+     */
+    fun speed(tracked: Float, average: Float) = if (tracked * average >= 0f && abs(average) > abs(tracked)) average else tracked
 
     /** Commit: more than a third of the width, or a sideways fling in the direction of the movement. */
     fun commits(dx: Float, vx: Float, width: Float, minFling: Float) =

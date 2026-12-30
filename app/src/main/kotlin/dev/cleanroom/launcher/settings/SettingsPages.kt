@@ -174,10 +174,13 @@ object SettingsPages {
             val access = NotificationAccess.isGranted(ctx.activity)
             toggle("media", ctx.str(R.string.setting_media), ctx.str(if (access) R.string.setting_media_note else R.string.setting_media_needs_access),
                 s.mediaOnHome && access, keywords = listOf("music", "player", "playing"), panel = { Panels.notificationAccess(ctx, it, forMedia = true) }) { on ->
-                if (!on) { ctx.store.update { it.copy(mediaOnHome = false) }; true }
+                if (!on) { ctx.store.update { it.copy(mediaOnHome = false) }; dev.cleanroom.launcher.media.SwipedPlayers.clear(); true }
                 else if (NotificationAccess.isGranted(ctx.activity)) { ctx.store.update { it.copy(mediaOnHome = true) }; ctx.render(); true }
                 else { ctx.store.update { it.copy(mediaOnHome = true) }; ctx.expand("media"); false } // on once access is granted
             }
+            val shown = s.mediaOnHome && access
+            toggle("media_pause", ctx.str(R.string.setting_media_pause), ctx.str(if (shown) R.string.setting_media_pause_note else R.string.setting_media_pause_off),
+                s.mediaPauseSwiped, enabled = shown, keywords = listOf("music", "player", "dismiss", "swipe")) { on -> ctx.store.update { it.copy(mediaPauseSwiped = on) }; true }
         }
     }) { ctx ->
         val s = ctx.settings

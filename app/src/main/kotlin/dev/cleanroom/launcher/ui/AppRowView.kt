@@ -88,6 +88,7 @@ class AppRowView(
     var onSwipeDismiss: ((List<String>) -> Unit)? = null
     /** Favorite-style rows (B06.1) have no expand control: swipe right opens the panel instead. */
     private val expandShown get() = rp != null && rp?.split != true && rp?.masked != true
+    private val sign = SwipeSign(this)
     private val swipe: HorizontalSwipe = HorizontalSwipe(
         this,
         enabled = { rp != null && rp?.masked != true },
@@ -97,10 +98,8 @@ class AppRowView(
         split = { rp?.split == true },
         onOpen = { onExpand?.invoke() },
         onProgress = { dx, committed ->
-            swipeDx = dx; setCommitted(committed)
+            sign.move(dx, committed)
             keepOffStrip(dx)
-            if (abs(dx) > sdp(8f)) swipeSide = if (dx > 0) 1f else -1f else if (dx == 0f) swipeSide = 0f
-            invalidate()
         },
     )
     /**
@@ -124,34 +123,12 @@ class AppRowView(
         postDelayed({ if (dismissedKeys === keys) { dismissedKeys = null; invalidate() } }, 1500)
     }
 
-    /** Task 004 D1: the row's sideways offset, and 0..1 emphasis of the indicator once past the commit point. */
-    private var swipeDx = 0f
-    /** Side (screen direction) the row was last moved to; the spring back overshoots through zero and must not draw the other side's symbol (QA r10 visual 3). */
-    private var swipeSide = 0f
-    private var committed = false
-    private var emphasis = 0f
-    private var emphasisAnim: ValueAnimator? = null
-    private val indFill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val indStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
-    private val indRing = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    private val indPath = android.graphics.Path()
     /** Arrival of new preview text after a change (0 -> 1): fades in and rises a little. */
     private var arrive = 1f
     private var arriveAnim: ValueAnimator? = null
     /** QA r20 p1 V3: the text being replaced, faded out while the new text fades in (no frame without either). */
     private var leaving: Triple<String?, CharSequence?, StaticLayout?>? = null
 
-    private fun setCommitted(c: Boolean) {
-        if (c == committed) return
-        committed = c
-        emphasisAnim?.cancel()
-        if (!Motion.enabled(context)) { emphasis = if (c) 1f else 0f; invalidate(); return }
-        emphasisAnim = ValueAnimator.ofFloat(emphasis, if (c) 1f else 0f).apply {
-            duration = Motion.FAST; interpolator = if (c) Motion.spring else Motion.decel
-            addUpdateListener { emphasis = it.animatedValue as Float; invalidate() }
-            start()
-        }
-    }
     private val iconSize = sdpi(CompactRows.ICON)
     private val labelSp = CompactRows.LABEL
     /** Task 020 A1, A2: the square the places are measured from; the icons stand on its center line. */
@@ -621,61 +598,12 @@ class AppRowView(
     /** The preview can vanish and return while a finger is down (a late listener sync after a start); the gesture stays a swipe's. */
     private var previewAtDown = false
 
-    /**
-     * Task 004 D1: in the space beside the moving row, the symbol for what releasing would do: a cross for dismissing,
-     * a panel for opening the notification panel (screen right, whatever the layout direction). Past the commit point
-     * it gets a filled disc in the accent color and grows; it grows with the revealed width first. Drawn from the row's
-     * own offset, so it follows the row back when it springs.
-     */
+    /** Task 004 D1: what releasing the moved row would do; see [SwipeSign]. */
     private fun drawSwipeIndicator(c: Canvas, h: Float) {
-        val tx = swipeDx
-        val a = abs(tx)
         val p = rp
-        if (a < 1f || p == null || p.masked) return
-        if (swipeSide != 0f && (tx > 0) != (swipeSide > 0f)) return
-        val opens = tx > 0 && p.split
-        if (!opens && !p.info.dismissable) return
-        val reveal = (a / sdp(56f)).coerceIn(0f, 1f)
-        val rect = if (tx > 0) RectF(-tx, 0f, 0f, h) else RectF(width.toFloat(), 0f, width + a, h)
-        val half = minOf(a / 2f, sdp(44f))
-        val cx = if (tx > 0) -tx + half else width + a - half
-        val cy = h / 2f
-        // The emphasis animation overshoots (spring interpolator, up to about 1.04): colors and alphas use the clamped value,
-        // only the size keeps the overshoot (round 12: an unclamped blend wrapped the alpha byte and the disc and symbol vanished).
-        val em = emphasis.coerceIn(0f, 1f)
-        val r = sdp(15f) * (0.5f + 0.5f * reveal) * (1f + 0.3f * emphasis.coerceAtLeast(0f))
-        c.save()
-        c.clipRect(rect)
-        val accent = th.colors.homeAccent
-        // Reads on light and dark wallpapers (QA r8): a dark translucent disc with a thin light ring and a white symbol
-        // before the commit point; the filled accent disc with a dark symbol after it (unchanged).
-        indFill.color = blend(th.colors.indicatorFill, accent, em)
-        indFill.alpha = (indFill.alpha * reveal).toInt()
-        c.drawCircle(cx, cy, r, indFill)
-        indRing.color = th.colors.indicatorRing
-        indRing.alpha = (indRing.alpha * reveal * (1f - em)).toInt()
-        indRing.strokeWidth = dp(1.4f)
-        c.drawCircle(cx, cy, r, indRing)
-        indStroke.color = blend(th.colors.indicatorStroke, th.colors.onAccent, em)
-        indStroke.alpha = (indStroke.alpha * reveal).toInt()
-        indStroke.strokeWidth = dp(2.2f) * (1f + 0.25f * em)
-        val u = r * 0.42f
-        indPath.reset()
-        if (opens) { // a small panel: a rounded card with two text lines
-            indPath.addRoundRect(cx - u * 1.3f, cy - u * 1.1f, cx + u * 1.3f, cy + u * 1.1f, u * 0.4f, u * 0.4f, android.graphics.Path.Direction.CW)
-            indPath.moveTo(cx - u * 0.7f, cy - u * 0.3f); indPath.lineTo(cx + u * 0.7f, cy - u * 0.3f)
-            indPath.moveTo(cx - u * 0.7f, cy + u * 0.4f); indPath.lineTo(cx + u * 0.2f, cy + u * 0.4f)
-        } else { // a cross
-            indPath.moveTo(cx - u, cy - u); indPath.lineTo(cx + u, cy + u)
-            indPath.moveTo(cx + u, cy - u); indPath.lineTo(cx - u, cy + u)
-        }
-        c.drawPath(indPath, indStroke)
-        c.restore()
-    }
-
-    private fun blend(from: Int, to: Int, t: Float): Int {
-        fun ch(sh: Int) = ((from shr sh and 255) + ((to shr sh and 255) - (from shr sh and 255)) * t.coerceIn(0f, 1f)).toInt().coerceIn(0, 255)
-        return (ch(24) shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
+        if (p == null || p.masked) return
+        val opens = sign.dx > 0 && p.split
+        if (opens || p.info.dismissable) sign.draw(c, h, th.colors, opens)
     }
 
     private fun drawPreview(c: Canvas, p: RowPreview, tx: Float, h: Float) {

@@ -31,11 +31,14 @@ import dev.cleanroom.launcher.ui.Motion
  *
  * Which session: the playing one that started playing most recently (kept per session token, in memory); with none
  * playing, the paused one that paused most recently, for [GRACE_MS]. A stopped, errored or vanished session disappears at once.
+ * One whose controls were swiped away is passed over until it starts anew ([SwipedPlayers]).
  */
 class HomeMedia(
     private val context: Context,
     private val slot: FrameLayout,
     private val setReserve: (heightPx: Int, animate: Boolean) -> Unit,
+    /** Task 026 D2: whether swiping the controls away also pauses. */
+    private val pauses: () -> Boolean,
     private val onOpened: () -> Unit,
 ) {
     private class Entry(val controller: MediaController, var playingSince: Long = 0, var pausedAt: Long = 0, var lastState: Int = PlaybackState.STATE_NONE) {
@@ -79,6 +82,7 @@ class HomeMedia(
         }
     }
     private val register = Runnable { registerNow() }
+    private val back: () -> Unit = { evaluate() }
 
     /**
      * QA r20 p1 O3: access revoked and granted again while the launcher runs (and Home stays in front) never registered the
@@ -99,6 +103,7 @@ class HomeMedia(
     /** Home started/stopped (between onStart and onStop). */
     fun onStart(on: Boolean) {
         started = true; enabled = on
+        SwipedPlayers.onReturn = back
         // Not on the start-up path: after the first frames (a later start, e.g. after unlocking, is quick).
         handler.removeCallbacks(register); handler.postDelayed(register, if (everStarted) 30L else 450L)
         everStarted = true
@@ -107,6 +112,7 @@ class HomeMedia(
 
     fun onStop() {
         started = false
+        if (SwipedPlayers.onReturn === back) SwipedPlayers.onReturn = null // a rebuilt Home may have started already
         observeAccess(false)
         handler.removeCallbacks(register); handler.removeCallbacks(reevaluate)
         unregister()
@@ -116,6 +122,7 @@ class HomeMedia(
     /** The setting changed (or access may have). Takes effect at once. */
     fun onSetting(on: Boolean) {
         enabled = on
+        if (!on) SwipedPlayers.clear()
         if (!started) return
         if (!on) { unregister(); evaluate(); return }
         handler.removeCallbacks(register); handler.postDelayed(register, 450) // never on the start-up path
@@ -165,16 +172,18 @@ class HomeMedia(
             if (entries.containsKey(t)) return@forEachIndexed
             val e = Entry(c)
             val cb = object : MediaController.Callback() {
-                override fun onPlaybackStateChanged(state: PlaybackState?) { track(e, state); evaluate() }
+                override fun onPlaybackStateChanged(state: PlaybackState?) { track(e, state); SwipedPlayers.update(c); evaluate() }
                 override fun onMetadataChanged(metadata: MediaMetadata?) { e.wanted++; evaluate() }
-                override fun onSessionDestroyed() { handler.post { entries.remove(t); evaluate() } }
+                override fun onSessionDestroyed() { handler.post { entries.remove(t); SwipedPlayers.gone(t); evaluate() } }
             }
             e.callback = cb
             c.registerCallback(cb, handler)
             entries[t] = e
             track(e, c.playbackState, now - idx)
+            SwipedPlayers.seen(c, e.lastState); SwipedPlayers.update(c, found = true)
         }
         pausedTimes.keys.retainAll(keep)
+        for (t in SwipedPlayers.keys) if (t !in keep) SwipedPlayers.gone(t, found = t !in entries)
         val gone = entries.keys.filter { it !in keep }
         for (t in gone) entries.remove(t)?.let { e -> e.callback?.let { e.controller.unregisterCallback(it) } }
         evaluate()
@@ -201,10 +210,11 @@ class HomeMedia(
 
     private fun pick(): Entry? {
         val now = SystemClock.elapsedRealtime()
-        val playing = entries.values.filter { isPlaying(it.lastState) }.maxByOrNull { it.playingSince }
+        val here = entries.values.filter { !SwipedPlayers.has(it.controller.sessionToken) }
+        val playing = here.filter { isPlaying(it.lastState) }.maxByOrNull { it.playingSince }
         if (playing != null) return playing
         val g = grace()
-        val paused = entries.values.filter { it.lastState == PlaybackState.STATE_PAUSED && now - it.pausedAt < g }.maxByOrNull { it.pausedAt }
+        val paused = here.filter { it.lastState == PlaybackState.STATE_PAUSED && now - it.pausedAt < g }.maxByOrNull { it.pausedAt }
         if (paused != null) { handler.removeCallbacks(reevaluate); handler.postDelayed(reevaluate, g - (now - paused.pausedAt) + 20) }
         return paused
     }
@@ -213,6 +223,7 @@ class HomeMedia(
 
     private fun evaluate() {
         handler.removeCallbacks(reevaluate)
+        if (leaving) return // [left] looks again
         val want = if (started && enabled && registered && !keyguardUp()) pick() else null
         if (want == null) { hide(); return }
         show(want)
@@ -254,7 +265,30 @@ class HomeMedia(
         slot.addView(c, FrameLayout.LayoutParams(1, 1, android.view.Gravity.TOP or android.view.Gravity.LEFT))
         plan(c)
         c.onOpen = { open() }
+        c.onDismiss = { swiped() }
+        c.onGone = { left() }
+        c.pausesToo = { pauses() && bound?.let { isPlaying(it.lastState) } == true }
     }
+
+    /** The controls have been swiped away and are on their way out. */
+    private var leaving = false
+    /** They have left; the card waits aside, unseen, for the next one or for the end. */
+    private var aside = false
+
+    private fun swiped() {
+        val e = bound ?: return
+        leaving = true
+        SwipedPlayers.swipe(context, e.controller, pauses(), entries.values.filter { it !== e }.map { it.controller })
+    }
+
+    private fun left() {
+        if (!leaving) return
+        leaving = false; aside = true
+        evaluate()
+    }
+
+    /** The card is back in its place. */
+    private fun settle() { leaving = false; aside = false; card?.settle() }
 
     /** One picture at a time, away from the main thread; a newer wish makes the older result void. */
     private val painter by lazy { java.util.concurrent.ThreadPoolExecutor(1, 1, 5, java.util.concurrent.TimeUnit.SECONDS, java.util.concurrent.LinkedBlockingQueue()) { Thread(it, "media-art") }.apply { allowCoreThreadTimeOut(true) } }
@@ -319,6 +353,10 @@ class HomeMedia(
             appLabel = label.clipped(dev.cleanroom.launcher.text.Clip.LABEL),
         )
         val anim = Motion.enabled(context)
+        if (aside) { // the next player's controls take the place, like the next notification of an app
+            settle(); c.resetTrackMemory()
+            if (anim) { c.alpha = 0f; c.animate().alpha(1f).setDuration(Motion.FAST).start() }
+        }
         if (bound !== e) { bound = e; c.controls(controlsOf(e), anim && shownVisible) }
         c.bind(info, anim && shownVisible)
         if (!shownVisible) {
@@ -343,8 +381,8 @@ class HomeMedia(
         if (!anim) card?.clearContent()
         setReserve(0, anim)
         slot.animate().cancel()
-        if (anim) slot.animate().alpha(0f).setDuration(Motion.EXIT).withEndAction { if (!shownVisible) { slot.visibility = View.GONE; card?.clearContent() } }.start()
-        else { slot.visibility = View.GONE; slot.alpha = 1f; card?.clearContent() }
+        if (anim && !aside) slot.animate().alpha(0f).setDuration(Motion.EXIT).withEndAction { if (!shownVisible) { slot.visibility = View.GONE; card?.clearContent(); settle() } }.start()
+        else { slot.visibility = View.GONE; slot.alpha = 1f; card?.clearContent(); settle() }
     }
 
     private fun send(to: MediaController, c: MediaCard.Control) {

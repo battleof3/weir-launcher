@@ -761,7 +761,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             visibility = View.INVISIBLE // until settings and favorites are loaded
         }
         root.addView(homeLayer, FrameLayout.LayoutParams(-1, -1))
-        media = dev.cleanroom.launcher.media.HomeMedia(this, mediaSlot, ::setMediaReserve) { awayFromHome = true }
+        media = dev.cleanroom.launcher.media.HomeMedia(this, mediaSlot, ::setMediaReserve, { settings.mediaPauseSwiped }) { awayFromHome = true }
         // The veil follows the favorites' real extent (rows added, previews growing, hint): checked before every draw, redrawn only when it moved.
         watch(android.view.ViewTreeObserver.OnPreDrawListener { updateScrim(); placeMediaSlot(); updateStatusBar(); updateFront(); if (timeListening) listOpener.place(); true })
         watch(android.view.ViewTreeObserver.OnGlobalLayoutListener { syncStack() })
@@ -1741,7 +1741,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // QA r25 p1 V2: while the rows make room for the card (or take it back) it is only drawn above them, never over one.
         val rows = if (favAdapter.itemCount == 0) Float.MAX_VALUE else max(rowsTop, favs.top + favs.translationY + favs.paddingTop)
         val over = mediaSlot.top + y + mediaSlotH - rows
-        val clip = if (over > 0.5f) Rect(-dpi(32f), -dpi(32f), mediaSlot.width + dpi(32f), (mediaSlotH - over).toInt().coerceAtLeast(-dpi(32f))) else null
+        val clip = if (over > 0.5f) Rect(-root.width, -dpi(32f), 2 * root.width, (mediaSlotH - over).toInt().coerceAtLeast(-dpi(32f))) else null
         if (mediaSlot.clipBounds != clip) mediaSlot.clipBounds = clip
     }
 

@@ -288,6 +288,8 @@ data class Settings(
     // Task 006
     /** B1: slim media controls on Home while something plays (needs notification access). Default on. */
     val mediaOnHome: Boolean = true,
+    /** Task 026 D2: swiping the media controls away also pauses. */
+    val mediaPauseSwiped: Boolean = true,
     // Task 007
     /** B3: the chosen theme ([dev.cleanroom.launcher.theme.Themes]); unknown or debug-only ids in a release build mean Default. */
     val themeId: String = dev.cleanroom.launcher.theme.Themes.DEFAULT_ID,
@@ -446,6 +448,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         agendaRangeDays = AgendaRange.valid(int(K_AGENDA_RANGE, AgendaRange.DEFAULT)),
         calendars = CalendarChoices.decode(str(K_CALENDARS, null)),
         mediaOnHome = bool(K_MEDIA, true),
+        mediaPauseSwiped = bool(K_MEDIA_PAUSE, true),
         themeId = str(K_THEME, null) ?: dev.cleanroom.launcher.theme.Themes.DEFAULT_ID,
         accentId = str(K_ACCENT, "") ?: "",
         clockLayout = ClockLayout.fromId(str(K_CLOCK_LAYOUT, null)),
@@ -531,7 +534,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
             .putString(K_WEATHER_APP, n.weatherApp?.encode() ?: "")
             .putInt(K_AGENDA_RANGE, n.agendaRangeDays)
             .putString(K_CALENDARS, n.calendars.encode())
-            .putBoolean(K_MEDIA, n.mediaOnHome)
+            .putBoolean(K_MEDIA, n.mediaOnHome).putBoolean(K_MEDIA_PAUSE, n.mediaPauseSwiped)
             .putBoolean(K_BLOCK, n.favoritesInBlock)
             .putBoolean(K_STRIP_LARGER, n.stripLarger)
             .putInt(K_CLOCK_WEIGHT, n.clockLook.timeWeight).putInt(K_DATE_WEIGHT, n.clockLook.textWeight).putInt(K_CLOCK_SIZE, n.clockLook.size).putString(K_CLOCK_ALIGN, n.clockLook.align.id)
@@ -640,6 +643,7 @@ class SettingsStore(context: Context, scope: CoroutineScope, io: CoroutineDispat
         const val K_AGENDA_RANGE = "agenda_range_days"
         const val K_CALENDARS = "calendars_shown"
         const val K_MEDIA = "media_on_home"
+        const val K_MEDIA_PAUSE = "media_pause_swiped"
         const val K_THEME = "theme"
         const val K_ACCENT = "accent"
         const val K_CLOCK_LAYOUT = "clock_layout"
