@@ -206,6 +206,29 @@ The User-Agent sent to the weather services names the app and the project's addr
 holds the placeholder `https://example.org/weir` the app never contacts the real MET Norway service (the fallback counts as
 failed); the primary source is unaffected. Debug builds pointed at the stand-in may still use the fallback.
 
+### The settings (task 025)
+
+Debug builds take `DEBUG_SETTINGS` and answer in logcat under `WeirSettings`:
+
+```
+R="adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_SETTINGS -n dev.cleanroom.launcher/.settings.SettingsDebugReceiver"
+$R --es mode simple                                    # or advanced
+$R --es op open --es page clock --es target weather --ez expand true   # a page, a row, its section open
+$R --es op list --ez all true                          # every row into files/settings-rows.tsv, while settings is open
+$R --es op layout                                      # texts cut off and views that overlap on the page shown
+$R --es op size --ei step 4                            # the size step
+$R --es op search                                      # files/settings-queries.txt: what each finds, into files/settings-hits.tsv
+$R --es op fill                                        # every setting to a value other than its default; fill090: every stored value of 0.9.0
+$R --es op one                                         # one setting per page changed
+$R --es op effect --es pack <package>                  # every row in effect; nothing: as few as possible
+$R --es op reset                                       # all back to the defaults
+```
+
+`tools/settings_check.py emulator-5554` compares the built pages with the table in DECISIONS, counts the rows of both modes, and checks
+"More in Advanced", the reasons of dimmed rows and the search. It needs one icon chosen by hand on the device (row 25 has no effect without).
+
+`tools/touch.sh --es op weather` measures the weather's touch target in every clock layout (025 M1; lines under `WeirTouch`).
+
 ### Start-up, speed, memory and long sessions (task 011)
 
 All of these work on release builds, on a rooted emulator with nothing else running, and wait for a quiet moment of the host before each
@@ -222,6 +245,7 @@ start. They need the samples, the test packs `light`, `big` and `huge`, and the 
 | `tools/start_bench.py` | cold starts in every state of part A1 |
 | `tools/speed_bench.py` | part A2: reaction times and missed frames, two builds interleaved |
 | `tools/type_bench.py` | 021 T20: from a typed letter to its app rows, and missed frames while typing; the build before, results from the top and from the bottom, interleaved |
+| `tools/settings_bench.py` | 025 J: times to open the settings and each page, to switch the mode, and from a letter typed in settings search, two builds interleaved |
 | `tools/scrub_bench.py` | 020 T24, T25: 20 s of scrubbing per block, in Default, in Glass and with the letters' tilt, with the Compact strip in both builds: frame times, missed frames, memory after |
 | `tools/mem_bench.py` | part A3: memory 15 s after Home, two builds interleaved |
 | `tools/session.py` | part B1 and T5 (answer 019): the scripted session over every surface and everything on B1's list, repeatable by its seed; at least 4 whole rounds, then 5 more with a memory reading after each (about 2.5 hours). `-m 35` runs for minutes instead, `-c` goes on in the same process where the script stopped, `-x 3` adds rounds after the end; `-n 4` makes just that many rounds with a reading after each, `-t true` plays music all the time and changes the track every four seconds (task 019). Before: `tools/session_data.sh`, and Glass's wallpaper as below |

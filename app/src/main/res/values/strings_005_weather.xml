@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="weather_show">Weather</string>
-    <string name="weather_show_note">The only feature that uses the internet, only while on.</string>
+    <string name="weather_show_note">Uses the internet, only while it is on.</string>
     <string name="weather_where">Weather for</string>
     <string name="weather_where_place">A place you name</string>
     <string name="weather_where_device">Device location</string>
