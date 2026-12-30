@@ -20,7 +20,7 @@ object UiScale {
 }
 
 /**
- * Task 012 H: the app list, the search results and the action picker have smaller icons and labels than Home's favorites. Values at
+ * Tasks 012 H and 026 A1: the icons and labels of Home, the app list, the search results and the action picker. Values at
  * size factor 1. The heights of the list's and search's rows are in [HomeRows] (task 020).
  */
 object CompactRows {

@@ -228,7 +228,7 @@ class AppListAdapter(
     fun rowMetrics(ctx: android.content.Context, gapPx: Int): Pair<IntArray, IntArray> {
         val h = IntArray(rows.size) { i ->
             val e = (rows[i] as? AppRow)?.entry ?: (rows[i] as? NewAppRow)?.entry
-            RowPreview.heightPx(ctx, HomeRows.px(ctx, HomeRows.LIST_PITCH), true, if (e != null) previewFor(e) else null)
+            RowPreview.heightPx(ctx, HomeRows.listPx(ctx), if (e != null) previewFor(e) else null)
         }
         val g = IntArray(rows.size) { if (isSectionStart(it)) gapPx else 0 }
         return h to g
@@ -310,7 +310,7 @@ class AppListAdapter(
     }
 
     override fun getItemCount() = rows.size
-    override fun onCreateViewHolder(p: ViewGroup, t: Int) = RowHolder(AppRowView(p.context, HomeRows.px(p.context, HomeRows.LIST_PITCH), markerColumn = true, previews = true, compact = true).apply {
+    override fun onCreateViewHolder(p: ViewGroup, t: Int) = RowHolder(AppRowView(p.context, HomeRows.listPx(p.context), markerColumn = true, previews = true).apply {
         moves = true
         layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     })
@@ -410,7 +410,7 @@ class FavoritesAdapter(
     }
 
     override fun getItemCount() = items.size
-    override fun onCreateViewHolder(p: ViewGroup, t: Int) = RowHolder(AppRowView(p.context, HomeRows.rowPx(p.context, HomeRows.pitch), markerColumn = true, previews = true).apply {
+    override fun onCreateViewHolder(p: ViewGroup, t: Int) = RowHolder(AppRowView(p.context, HomeRows.listPx(p.context), markerColumn = true, previews = true).apply {
         plate = true // task 008 A7: favorites sit on Glass's plates
         moves = true
         layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)

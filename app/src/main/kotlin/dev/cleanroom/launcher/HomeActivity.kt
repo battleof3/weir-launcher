@@ -432,7 +432,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private val permRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { permCallback?.invoke(it) }
 
     private var builtScale = 1f
-    private val rowH get() = dev.cleanroom.launcher.ui.HomeRows.let { it.rowPx(this, it.pitch) }
+    private val rowH get() = dev.cleanroom.launcher.ui.HomeRows.listPx(this)
     /** The free column beside the letters (03 §1, 020 C2). */
     private val stripReserve get() = dpi(if (settings.stripLarger) 48f else 40f)
     /** Task 012 G: the button's corner; the screen's own edges, or the side set for the strip. */
@@ -452,6 +452,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private val rtlNow get() = window.decorView.layoutDirection == View.LAYOUT_DIRECTION_RTL
     /** 020 A1: from the rows' start edge to the icons: less beside the free column of the strip or the dot button. */
     private val startInset get() = dev.cleanroom.launcher.ui.HomeRows.startInset(this, sideReserve(!rtlNow) > 0)
+    /** 026 A3: from the rows' start edge to where the icons start; what stands above the favorites starts there too. */
+    private val iconEdge get() = startInset + dev.cleanroom.launcher.ui.HomeRows.iconShift(this)
     private val secondEdgeReserve get() = dpi(24f)
     /** The strip's band ends above the dot button whenever a strip touch area shares an edge with it. */
     private val stripSharesDotEdge get() = settings.dotShown && (dotLeft == settings.stripLeft || settings.stripBothEdges)
@@ -470,7 +472,6 @@ class HomeActivity : ComponentActivity(), SearchHost {
         app = application as LauncherApp
         UiScale.factor = UiScale.forStep(app.settings.sizeStepNow()) // before any row view exists (task 004 B6)
         builtScale = UiScale.factor
-        dev.cleanroom.launcher.ui.HomeRows.measure(this)
         app.repo.modelBuilder = { list -> val n = System.currentTimeMillis(); val recent = app.settings.recentAppsNow(); Built(list, false, emptyMap(), n, AppListBuilder.build(list, false, emptyMap(), n, recent, ::hides), recent) }
         lastDensity = resources.configuration.densityDpi; lastFontScale = resources.configuration.fontScale
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -1411,9 +1412,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
         iconChooser?.applyInsets(l, bars.top, r, bars.bottom, imeBottom)
         notifPanel.applyInsets(l, bars.top, r, bars.bottom)
         notifPanel.applyIme(imeBottom)
-        (notifHint.layoutParams as FrameLayout.LayoutParams).apply { leftMargin = sideL + if (rtlNow) dpi(12f) else startInset - dpi(12f); rightMargin = sideR + if (rtlNow) startInset - dpi(12f) else dpi(12f) }
+        (notifHint.layoutParams as FrameLayout.LayoutParams).apply { leftMargin = sideL + if (rtlNow) dpi(12f) else iconEdge - dpi(12f); rightMargin = sideR + if (rtlNow) iconEdge - dpi(12f) else dpi(12f) }
         // Beside its buttons the text broke inside a word on a screen 320 dp wide (QA r31 p1): there they go below it.
-        val hintBelow = root.width > 0 && root.width - sideL - sideR - startInset < dpi(HINT_ONE_ROW_DP * resources.configuration.fontScale)
+        val hintBelow = root.width > 0 && root.width - sideL - sideR - iconEdge < dpi(HINT_ONE_ROW_DP * resources.configuration.fontScale)
         notifHint.orientation = if (hintBelow) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
         notifHint.gravity = if (hintBelow) Gravity.END else Gravity.CENTER_VERTICAL
         (notifHintText.layoutParams as LinearLayout.LayoutParams).apply { width = if (hintBelow) -1 else 0; weight = if (hintBelow) 0f else 1f; topMargin = if (hintBelow) dpi(8f) else 0; marginEnd = if (hintBelow) dpi(12f) else 0 }
@@ -1532,8 +1533,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val block = settings.favoritesInBlock
         // 020 B2: in the block the content goes from the icons' edge to the rows' end. Elsewhere both sides are equal, for a widget too
         // (QA r28 p4a, a calendar off center).
-        val topL = if (block) sideL + (if (rtlNow) 0 else startInset) else max(bars.left, bars.right)
-        val topR = if (block) sideR + (if (rtlNow) startInset else 0) else topL
+        val topL = if (block) sideL + (if (rtlNow) 0 else iconEdge) else max(bars.left, bars.right)
+        val topR = if (block) sideR + (if (rtlNow) iconEdge else 0) else topL
         val topW = root.width - topL - topR
         (application as LauncherApp).topAreaWidthPx = root.width - 2 * max(bars.left, bars.right)
         topArea.block = block
@@ -1556,7 +1557,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (block) {
             val shown = topTarget > 0
             if (shown) topArea.ink(blockInk) else blockInk.fill(0)
-            val iconTop = (rowH - dev.cleanroom.launcher.ui.HomeRows.let { it.px(this, it.ICON) }) / 2
+            val iconTop = (rowH - sdpi(dev.cleanroom.launcher.ui.CompactRows.ICON)) / 2
             val after = dev.cleanroom.launcher.ui.BlockPlacement.let { b -> b.rowsAfter(dev.cleanroom.launcher.ui.HomeRows.px(this, b.GAP), iconTop, dpi(b.PANEL_GAP), rowPanelTop()) }
             val least = if (shown) usableTop + topArea.padTop + blockInk[0] else dev.cleanroom.launcher.ui.HeadsUp.bottomPx(this, bars.top)
             // Lines of the agenda that come later keep their room ([heldTop]); what leaves no row below it gives up lines ([TopArea.fit]).
@@ -1608,7 +1609,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             if (::media.isInitialized) {
                 val rtl = window.decorView.layoutDirection == View.LAYOUT_DIRECTION_RTL
                 // QA r32 O2: where no strip or button keeps the end free, the last button stays as far from the screen's edge as a row's end.
-                media.setRoom(root.width - sideL - sideR, favIconLine(), clear(!rtl), max(clear(rtl), dpi(ROW_END_DP) - (if (rtl) sideL - bars.left else sideR - bars.right)), rtl)
+                media.setRoom(root.width - sideL - sideR, favIconLine(), startInset - Math.round((iconEdge - favIconLine()) * dev.cleanroom.launcher.ui.HomeRows.SQUARE_TO_ICON), clear(!rtl), max(clear(rtl), dpi(ROW_END_DP) - (if (rtl) sideL - bars.left else sideR - bars.right)), rtl)
             }
             val slotH = (if (mediaReserve > 0 || mediaSlot.visibility != View.GONE) mediaSlotH else 0).coerceAtLeast(1)
             if (mlp.leftMargin != ml || mlp.rightMargin != mr || mlp.height != slotH) {
@@ -1685,7 +1686,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             }
         }
         val hintRtl = window.decorView.layoutDirection == View.LAYOUT_DIRECTION_RTL
-        val hintL = sideL + if (hintRtl) dpi(16f) else startInset; val hintR = sideR + if (hintRtl) startInset else dpi(16f)
+        val hintL = sideL + if (hintRtl) dpi(16f) else iconEdge; val hintR = sideR + if (hintRtl) iconEdge else dpi(16f)
         hintCard?.let { hint.background = android.graphics.drawable.InsetDrawable(it, hintL - dpi(12f), 0, hintR - dpi(12f), 0) } // before the padding: a background brings its own
         val hintV = if (hintCard != null) dpi(12f) else 0
         hint.setPadding(hintL, hintV, hintR, hintV)
@@ -1716,7 +1717,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     /** From the rows' start edge to where the favorites' icons, or the plates under them, start. */
     private fun favIconLine(): Int {
         for (i in 0 until favs.childCount) (favs.getChildAt(i) as? dev.cleanroom.launcher.ui.AppRowView)?.let { return it.iconStart }
-        return startInset
+        return iconEdge
     }
 
     /**
@@ -1929,7 +1930,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val row = model.rowForStrip(stripIndex)
         val lm = listRv.layoutManager as LinearLayoutManager
         val offset = placementOffset(row, stripIndex >= model.stripItems.size - 1, stripIndex)
-        val far = abs(row - lm.findFirstVisibleItemPosition()) * dev.cleanroom.launcher.ui.HomeRows.let { it.px(this, it.LIST_PITCH) } > listRv.height
+        val far = abs(row - lm.findFirstVisibleItemPosition()) * rowH > listRv.height
         if (jump || far || listRv.height == 0) {
             listRv.stopScroll()
             lm.scrollToPositionWithOffset(row, offset)

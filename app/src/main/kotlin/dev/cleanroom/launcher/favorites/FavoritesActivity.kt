@@ -43,6 +43,10 @@ import dev.cleanroom.launcher.theme.ThemeManager
 import dev.cleanroom.launcher.ui.Motion
 import dev.cleanroom.launcher.ui.PreviewItemAnimator
 import dev.cleanroom.launcher.ui.SpringyRecyclerView
+import dev.cleanroom.launcher.ui.UiScale
+import dev.cleanroom.launcher.ui.CompactRows
+import dev.cleanroom.launcher.ui.HomeRows
+import dev.cleanroom.launcher.ui.sdpi
 import dev.cleanroom.launcher.ui.showFace
 import dev.cleanroom.launcher.ui.syncLayoutDirection
 import kotlinx.coroutines.Dispatchers
@@ -74,6 +78,7 @@ class FavoritesActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        UiScale.factor = UiScale.forStep(app.settings.sizeStepNow()) // the page may be the first screen of the process
         WindowCompat.setDecorFitsSystemWindows(window, false)
         query = savedInstanceState?.getString(S_QUERY).orEmpty()
         page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -281,7 +286,7 @@ class FavoritesActivity : ComponentActivity() {
         private var r: FavoritesPick.Row.App? = null
         private val letter = text(t.type.secondarySp, t.colors.accent).apply { gravity = Gravity.CENTER; textAlignment = View.TEXT_ALIGNMENT_CENTER; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
         private val icon = ImageView(c)
-        private val name = text(t.type.rowSp, t.colors.textPrimary).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+        private val name = text(CompactRows.LABEL * UiScale.factor, t.colors.textPrimary).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
         private val check = CheckBox(c).apply {
             isClickable = false; isFocusable = false; background = null; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             ThemeKit.tintCompound(this, t)
@@ -292,15 +297,18 @@ class FavoritesActivity : ComponentActivity() {
             background = ThemeKit.rippleOval(t.colors.ripple); isFocusable = true; defaultFocusHighlightEnabled = false
             contentDescription = getString(R.string.reorder_handle); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO // the row has "move up" and "move down"
         }
+        /** Icon, plate and name as in the app list (026 A4). */
+        private val iconPx get() = sdpi(CompactRows.ICON)
+        private val plateMost get() = HomeRows.listPx(context) - dp(4f).toFloat()
         private var up = 0; private var down = 0
 
         init {
-            gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(56f); setPaddingRelative(dp(8f), 0, dp(12f), 0)
+            gravity = Gravity.CENTER_VERTICAL; minimumHeight = HomeRows.rowPx(c, HomeRows.LIST_PITCH); setPaddingRelative(dp(8f), 0, dp(12f), 0)
             clipChildren = false
             background = ThemeKit.ripple(t.colors.ripple); defaultFocusHighlightEnabled = false
             isClickable = true; isFocusable = true
             addView(letter, LayoutParams(dp(28f), -2))
-            addView(icon, LayoutParams(dp(ICON), dp(ICON)).apply { topMargin = dp(8f); bottomMargin = dp(8f); marginStart = dp(4f); marginEnd = dp(16f) })
+            addView(icon, LayoutParams(iconPx, iconPx).apply { topMargin = dp(4f); bottomMargin = dp(4f); marginStart = dp(4f); marginEnd = dp(16f) })
             addView(name, LayoutParams(0, -2, 1f))
             addView(handle, LayoutParams(dp(48f), dp(48f)))
             addView(check, LayoutParams(-2, dp(48f)))
@@ -341,10 +349,9 @@ class FavoritesActivity : ComponentActivity() {
             icon.alpha = f; name.alpha = f
             if (check.isChecked != x.on) check.isChecked = x.on
             handle.visibility = if (x.handle) View.VISIBLE else View.GONE
-            val size = dp(ICON)
-            app.icons.cached(e)?.let { icon.showFace(it, size, e.key.id) } ?: run {
+            app.icons.cached(e)?.let { icon.showFace(it, iconPx, e.key.id, max = plateMost) } ?: run {
                 icon.setImageDrawable(null)
-                app.icons.load(e) { if (r?.entry?.key == e.key) app.icons.cached(e)?.let { icon.showFace(it, size, e.key.id) } }
+                app.icons.load(e) { if (r?.entry?.key == e.key) app.icons.cached(e)?.let { icon.showFace(it, iconPx, e.key.id, max = plateMost) } }
             }
             val state = when { x.place > 0 -> getString(R.string.favorites_place, x.place, x.count); x.on -> getString(R.string.favorites_is); else -> getString(R.string.favorites_is_not) }
             contentDescription = listOfNotNull(e.label, if (e.isWork) getString(R.string.work_suffix) else null, state).joinToString(", ")
@@ -362,7 +369,6 @@ class FavoritesActivity : ComponentActivity() {
     }
 
     companion object {
-        private const val ICON = 40f
         private const val DIMMED = 0.45f
         private const val MESSAGE_MS = 3500L
         private const val S_QUERY = "query"

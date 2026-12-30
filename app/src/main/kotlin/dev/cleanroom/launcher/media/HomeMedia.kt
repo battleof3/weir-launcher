@@ -218,11 +218,11 @@ class HomeMedia(
         show(want)
     }
 
-    /** Where Home leaves room for the controls, px in the slot: its width, the icons' line, the earliest start, what stays free at the end. */
-    private data class Room(val width: Int, val inset: Int, val earliest: Int, val endClear: Int, val rtl: Boolean)
+    /** Where Home leaves room for the controls, px in the slot: its width, the icons' start, [MediaPlan.near]'s other start, the earliest one, what stays free at the end. */
+    private data class Room(val width: Int, val inset: Int, val wide: Int, val earliest: Int, val endClear: Int, val rtl: Boolean)
     private var room: Room? = null
-    fun setRoom(width: Int, inset: Int, earliest: Int, endClear: Int, rtl: Boolean) {
-        val r = Room(width, inset, earliest, endClear, rtl)
+    fun setRoom(width: Int, inset: Int, wide: Int, earliest: Int, endClear: Int, rtl: Boolean) {
+        val r = Room(width, inset, wide, earliest, endClear, rtl)
         if (r == room) return
         room = r
         card?.let { plan(it) }
@@ -234,7 +234,7 @@ class HomeMedia(
         val m = context.resources
         val (title, artist) = c.lines()
         val was = c.plan
-        val p = MediaPlan.of(r.width, r.inset, r.earliest, r.endClear, dev.cleanroom.launcher.ui.UiScale.factor, m.configuration.screenWidthDp, m.displayMetrics.density, title, artist)
+        val p = MediaPlan.near(r.width, r.inset, r.wide, r.earliest, r.endClear, dev.cleanroom.launcher.ui.UiScale.factor, m.configuration.screenWidthDp, m.displayMetrics.density, title, artist)
         c.plan = p
         val lp = c.layoutParams as FrameLayout.LayoutParams
         val end = r.width - p.start - p.width

@@ -96,6 +96,22 @@ class MediaPlanTest {
         }
     }
 
+    /** Task 026 A3: from the smaller icons' edge, every part keeps its size and the buttons their place. */
+    @Test fun withSmallerIconsThePartsKeepTheirSizes() {
+        var moved = 0
+        for (screen in listOf(320, 360, 432)) for (step in UiScale.STEPS.indices) for (left in listOf(0, 48)) for (font in listOf(1f, 1.3f, 2f)) {
+            val f = UiScale.STEPS[step]; val k = f / UiScale.forStep(UiScale.DEFAULT_STEP)
+            val row = px(screen - 40f - left); val wide = px(48f - left / 6f); val inset = wide + px(4.5f * k)
+            val t = px(16.4f * k * 1.15f * font); val a = px(15.2f * k * 1.15f * font)
+            val was = MediaPlan.of(row, wide, 0, 0, f, screen, density, t, a); val p = MediaPlan.near(row, inset, wide, 0, 0, f, screen, density, t, a)
+            val at = "$screen dp, step $step, left $left, font $font"
+            assertEquals(at, listOf(was.boxW, was.boxH, was.textH, was.gap, was.height, was.above, was.start + was.width), listOf(p.boxW, p.boxH, p.textH, p.gap, p.height, p.above, p.start + p.width))
+            assertTrue("$at: ${p.start} for ${was.start}..$inset", p.start in was.start..inset)
+            if (p.start > was.start) moved++
+        }
+        assertTrue(moved > 0)
+    }
+
     @Test fun picturesKeepTheirShapeUpToTwoToOne() = all { p, _, _, at ->
         for ((w, h) in listOf(1000 to 1000, 1600 to 900, 900 to 1600, 1000 to 500, 1200 to 400, 400 to 1200)) {
             val (pw, ph) = p.picture(w, h)

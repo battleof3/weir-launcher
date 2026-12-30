@@ -43,8 +43,6 @@ class AppRowView(
     private val markerColumn: Boolean = false,
     /** Whether this row can show notification previews (favorites and the app list only, 06 §6.1). */
     private val previews: Boolean = false,
-    /** Task 012 H: smaller icon and label (app list and search results). */
-    private val compact: Boolean = false,
     /** The row's height with a second line (search); 0: as without. */
     private val twoLineH: Int = 0,
 ) : View(context) {
@@ -154,10 +152,10 @@ class AppRowView(
             start()
         }
     }
-    private val iconSize = if (compact) sdpi(CompactRows.ICON) else if (markerColumn) HomeRows.px(context, HomeRows.icon) else sdpi(30f)
-    private val labelSp = if (compact) CompactRows.LABEL else HomeRows.FAVORITE_LABEL
-    /** Task 020 A1, A2: the square Home's distances are measured from; the app list's smaller icons stand on its center line. */
-    private val box = if (markerColumn) HomeRows.px(context, HomeRows.ICON) else iconSize
+    private val iconSize = sdpi(CompactRows.ICON)
+    private val labelSp = CompactRows.LABEL
+    /** Task 020 A1, A2: the square the places are measured from; the icons stand on its center line. */
+    private val box = if (markerColumn) HomeRows.px(context, HomeRows.SQUARE) else iconSize
     /** From the row's start edge to [box]: set by the adapter for the side the strip and the dot button are on. */
     var startInset = if (markerColumn) HomeRows.startInset(context, false) else dpi(28f)
         set(v) { if (field != v) { field = v; relayoutText(); invalidate() } }
@@ -169,7 +167,7 @@ class AppRowView(
     /** Where the icon starts to be seen, or the plate under it, which is a little wider. */
     val iconStart: Int get() = iconInset - (entry?.let { icons?.cached(it) }?.let { ((iconSide(it) - iconSize) / 2f).coerceAtLeast(0f) } ?: 0f).toInt()
     /** Between the square and the label: in search as much as the app list has between its icons and labels. */
-    private val gap = if (markerColumn) HomeRows.px(context, HomeRows.GAP) else if (compact) HomeRows.listGap(context) else dpi(12f)
+    private val gap = if (markerColumn) HomeRows.px(context, HomeRows.GAP) else HomeRows.listGap(context)
     private val handleW = dpi(56f)
 
     private val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = context.ssp(labelSp) }
@@ -383,7 +381,7 @@ class AppRowView(
     }
 
     private fun heightFor(p: RowPreview?): Int = when {
-        p != null -> RowPreview.heightPx(context, rowH, compact, p)
+        p != null -> RowPreview.heightPx(context, rowH, p)
         subtitle != null && twoLineH > 0 -> maxOf(twoLineH, twoLines() + sdpi(8f))
         twoLineH > 0 -> maxOf(rowH, lineHeight(labelPaint) + sdpi(8f)) // search: a large system font needs more
         else -> rowH

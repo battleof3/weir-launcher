@@ -22,7 +22,7 @@ data class RowPreview(
 
     companion object {
         /** Height of a row [plainPx] high: a preview's text makes it taller (06 §6.3, 020 A1), the indicator alone doesn't. */
-        fun heightPx(ctx: Context, plainPx: Int, compact: Boolean, rp: RowPreview?): Int =
-            if (rp == null || rp.indicator) plainPx else HomeRows.previewPx(ctx, plainPx, compact)
+        fun heightPx(ctx: Context, plainPx: Int, rp: RowPreview?): Int =
+            if (rp == null || rp.indicator) plainPx else HomeRows.previewPx(ctx, plainPx)
     }
 }

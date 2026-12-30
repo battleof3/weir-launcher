@@ -32,6 +32,8 @@ class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayo
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean = if (passThrough) false else super.dispatchTouchEvent(ev)
 
     private val items = ArrayList<AppEntry>()
+    /** 026 A4: the app list's height, but never less than its handle needs. */
+    private val rowPx get() = HomeRows.rowPx(context, HomeRows.LIST_PITCH)
     private var highlight: EntryKey? = null
     internal val list = SpringyRecyclerView(context).apply { defaultFocusHighlightEnabled = false }
     private val title = TextView(context)
@@ -42,7 +44,7 @@ class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayo
     private val adapter = object : RecyclerView.Adapter<RowHolder>() {
         override fun getItemCount() = items.size
         override fun onCreateViewHolder(p: ViewGroup, t: Int): RowHolder {
-            val v = AppRowView(p.context, p.context.sdpi(56f)).apply {
+            val v = AppRowView(p.context, rowPx).apply {
                 layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 isClickable = false // tapping a row does nothing
                 isLongClickable = false
@@ -154,7 +156,6 @@ class ReorderPanel(context: Context, private val icons: IconLoader) : LinearLayo
         // it is brought in with three and a half rows above it, so the ones before it are visibly there and the list is plainly scrollable.
         val idx = highlightKey?.let { k -> items.indexOfFirst { it.key == k } } ?: -1
         val lm = list.layoutManager as LinearLayoutManager
-        val rowPx = sdpi(56f).toFloat()
         val visibleRows = (resources.displayMetrics.heightPixels * 0.8f / rowPx).toInt()
         if (idx >= visibleRows - 1) lm.scrollToPositionWithOffset(idx, (rowPx * 3.5f).toInt()) else lm.scrollToPositionWithOffset(0, 0)
     }

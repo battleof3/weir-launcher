@@ -69,6 +69,17 @@ class MediaPlan(
         }
 
         /**
+         * Task 026 A3: the controls keep the sizes they have when they start at [wide], where the favorites' larger icons did. They start at
+         * [inset], the icons' edge, or as far before it as the picture, the buttons and their distances need for that.
+         */
+        fun near(rowW: Int, inset: Int, wide: Int, earliest: Int, endClear: Int, factor: Float, screenDp: Int, density: Float, titleLine: Int, artistLine: Int): MediaPlan {
+            fun at(x: Int) = of(rowW, x, earliest, endClear, factor, screenDp, density, titleLine, artistLine)
+            val whole = at(min(inset, wide))
+            for (x in inset downTo whole.start + 1) at(x).let { if (it.start == x && it.above == whole.above && it.boxW == whole.boxW && it.boxH == whole.boxH && it.gap == whole.gap) return it }
+            return whole
+        }
+
+        /**
          * [rowW]: the rows' width; [inset]: from their start edge to the icons; [earliest]: the first px the controls may start at;
          * [endClear]: kept free at the rows' end. [factor]: the size setting (the numbers are for its default). [titleLine],
          * [artistLine]: the height of a line of text.

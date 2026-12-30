@@ -17,7 +17,7 @@ import dev.cleanroom.launcher.theme.ThemeManager
 class ListSkeleton(context: Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
-    private val rowH = HomeRows.px(context, HomeRows.LIST_PITCH).toFloat()
+    private val rowH = HomeRows.listPx(context).toFloat()
     private val icon = sdp(CompactRows.ICON)
     /** As the rows' (020 A2). */
     var startInset = HomeRows.startInset(context, false)
@@ -46,7 +46,7 @@ class ListSkeleton(context: Context) : View(context) {
 
     override fun onDraw(c: Canvas) {
         val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
-        val start = startInset + (HomeRows.px(context, HomeRows.ICON) - icon) / 2f
+        val start = startInset + HomeRows.iconShift(context).toFloat()
         val gap = HomeRows.listGap(context).toFloat()
         val top = paddingTop; val bottom = height - paddingBottom
         val availW = width - paddingLeft - paddingRight - start - icon - gap - dpi(40f)

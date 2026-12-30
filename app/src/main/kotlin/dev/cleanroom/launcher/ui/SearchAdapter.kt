@@ -116,7 +116,7 @@ class SearchAdapter(
         val lp = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         val ctx = p.context
         return when (t) {
-            T_APP, T_SIMPLE -> RowHolder(AppRowView(ctx, HomeRows.rowPx(ctx, HomeRows.SEARCH_PITCH), compact = true, twoLineH = HomeRows.rowPx(ctx, HomeRows.SEARCH_PITCH_TWO_LINES)).apply { layoutParams = lp })
+            T_APP, T_SIMPLE -> RowHolder(AppRowView(ctx, HomeRows.rowPx(ctx, HomeRows.SEARCH_PITCH), twoLineH = HomeRows.rowPx(ctx, HomeRows.SEARCH_PITCH_TWO_LINES)).apply { layoutParams = lp })
             T_CONTACT -> object : RecyclerView.ViewHolder(ContactRow(ctx).apply { layoutParams = lp }) {}
             T_SMS -> object : RecyclerView.ViewHolder(SmsRow(ctx).apply { layoutParams = lp }) {}
             T_HEADER -> object : RecyclerView.ViewHolder(TextView(ctx).apply {
