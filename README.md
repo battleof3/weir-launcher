@@ -40,7 +40,8 @@ Status: early, usable daily, still changing.
 - Twelve themes with light and dark variants, matching wallpapers and accent colors
 - Icon packs, with Arcticons available from inside the launcher, and an icon choice for each app
 - Optional companions on the letter strip, such as a cat or a bee, and optional parallax
-- Media controls on Home while something plays, with the cover, title and artist
+- Media controls on Home while something plays, with the cover, title and artist; swipe them away like a notification
+- Swipe down for notifications or quick settings; double tap to lock, if you turn it on
 - Work profile support, right-to-left layouts, screen-reader actions
 - Size setting; follows the system's 12/24-hour format. The app is in English, with a partial Hebrew translation
 
@@ -62,7 +63,9 @@ computer. More options, such as builds without the icon pack installer or messag
 - Set Weir as the Home app under Settings > Apps > Default apps > Home app. Weir has no icon of its own in other launchers.
 - Turn on the clock, weather or a widget under Settings > Home > Top area.
 - Touch the screen edge and slide to a letter to open the app list there.
-- Swipe down on Home, or press Home again, to search.
+- Swipe down on Home to open the notifications, or on the letter strip's side to open the quick settings. Swipe down can
+  search instead; a setting chooses. Pressing Home again searches too.
+- Tap the weather for its card, with a refresh and a link to your weather app.
 - Long-press an app for its options: add to favorites, change its icon, app info, uninstall.
 - Swipe a favorite with a notification preview right to open its notifications, left to dismiss. A setting turns this
   on in the app list too.
@@ -102,7 +105,9 @@ review, and was logged. How the separation works, and its limits: [docs/CLEANROO
 - [x] Security review
 - [ ] Speed, memory and stability pass, with published targets
 - [x] Larger media controls
-- [ ] Roomier Home, a choice of favorites position and letter strip size, search results from the bottom
+- [x] Roomier Home, a choice of favorites position and letter strip size, search results from the bottom
+- [x] Gestures for notifications, quick settings and locking the screen
+- [ ] Simpler settings with a Simple and an Advanced mode
 - [ ] Tests on 50 common screen sizes and 5 foldables
 - [ ] Signed release builds
 - [x] Icon packs
