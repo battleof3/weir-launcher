@@ -101,27 +101,50 @@ review, and was logged. How the separation works, and its limits: [docs/CLEANROO
 
 ## Roadmap
 
-- [x] App list, letter strip, favorites, search
+Last updated December 30, 2026. Plans can change.
+
+**Done**
+
+- [x] App list, letter strip, favorites, and search in apps, contacts and device settings
 - [x] Gesture button with assignable actions
 - [x] Notification previews and panel
-- [x] Search sources: contacts, settings
-- [x] Top area: clock, date or one widget
-- [x] Motion, size setting, US English base, right-to-left
-- [x] Built-in agenda and weather
-- [x] Weather refresh and media controls
-- [x] Settings by category, and a theme engine
-- [x] Themes and color schemes
-- [x] Security review
-- [ ] Speed, memory and stability pass, with published targets
-- [x] Larger media controls
-- [x] Roomier Home, a choice of favorites position and letter strip size, search results from the bottom
+- [x] Clock, date, agenda, weather, or one widget at the top of Home
+- [x] Media controls on Home
 - [x] Gestures for notifications, quick settings and locking the screen
-- [ ] Simpler settings with a Simple and an Advanced mode
+- [x] Twelve themes with light and dark variants, color schemes and wallpapers
+- [x] Icon packs, and an icon choice for each app
+- [x] Companions on the letter strip, and parallax
+- [x] Size setting, right-to-left layouts, screen-reader actions
+- [x] First security review
+- [x] Signed releases for every version
+
+**In progress**
+
+- [ ] Simpler settings with a Simple and an Advanced mode, live preview and better search
+
+**Next**
+
+- [ ] Any accent color you like, a quick weather refresh, a search field at the top or bottom with its own motion
+- [ ] Lock animations, such as the classic CRT effect
+- [ ] Optional Shizuku support: lock without accessibility access, close floating videos, pause or force-stop apps, real switches for Wi-Fi and more
+- [ ] "Report a problem" in settings: you read the report and send it yourself
+- [ ] More icon styles, and a Home without icons
+- [ ] Edit Home directly, with widgets between favorites
+- [ ] Livelier companions
+- [ ] Weir's own theme with nature photos, and a full weather page
+- [ ] Speed, memory and stability pass, with published targets
 - [ ] Tests on 50 common screen sizes and 5 foldables
-- [x] Signed release builds
-- [x] Icon packs
-- [ ] More widgets
-- [x] Wallpaper options
+
+**Before the big release**
+
+- [ ] A couple of months of everyday use on real phones
+- [ ] A full security and quality audit
+
+**Later**
+
+- [ ] A place inside Weir to find and use open-source icon packs
+- [ ] Animated wallpapers, and a way to share wallpapers
+- [ ] Weir's own app switcher
 
 ## License
 
