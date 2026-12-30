@@ -52,6 +52,8 @@ object Http {
             c.setRequestProperty("User-Agent", Identity.USER_AGENT)
             c.setRequestProperty("Accept", "application/json")
             c.setRequestProperty("Accept-Encoding", "gzip")
+            // A kept connection that has closed meanwhile makes the platform send the request twice without saying so (029); forecasts are far apart anyway.
+            if (purpose == Purpose.FORECAST) c.setRequestProperty("Connection", "close")
             for ((k, v) in headers) c.setRequestProperty(k, v)
             val code = c.responseCode
             val stream = (if (code >= 400) c.errorStream else c.inputStream)

@@ -142,7 +142,7 @@ dbg('--es', 'mode', 'advanced')
 a, _, _ = rows()
 dim = {r['id'] for r in a if r['dimmed']}
 expect = set('wallpaper companion_animate companion_follow parallax_scroll parallax_tilt icons_uncovered icon_color plate_shape note_color clock_layout clock_size clock_align clock_weight clock_date_weight clock_show '
-             'weather_where weather_tap weather_unit agenda_calendars agenda_range dot_position dot_gestures dot_icon notif_hide applist_preview applist_swipes notif_group notif_last notif_call'.split())
+             'weather_where weather_tap weather_every weather_unit agenda_calendars agenda_range dot_position dot_gestures dot_icon notif_hide applist_preview applist_swipes notif_group notif_last notif_call'.split())
 check(f'T11 advanced: {len(dim)} dimmed', dim == expect, dim ^ expect)
 check('T11 each with its reason', all(r['line'] for r in a if r['dimmed']))
 dbg('--es', 'mode', 'simple')

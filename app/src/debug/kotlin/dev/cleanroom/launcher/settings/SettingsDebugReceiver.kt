@@ -151,7 +151,7 @@ class SettingsDebugReceiver : BroadcastReceiver() {
                 notificationsOn = true, hideNotificationText = true, appListSwipes = true, appListPreview = AppListPreview.INDICATOR, groupPreview = GroupPreview.NEWEST,
                 showCallProgress = true, searchContacts = false, searchSettings = false, searchMessages = true, webSearchRow = false, webTarget = WebTarget.GOOGLE, appStoreRow = false,
                 density = Density.MOST, showLastMessages = true, stripBothEdges = false, topContent = TopContent.CLOCK_AGENDA, topHeightDp = 210, homeOpensSearch = false, sizeStep = 3,
-                scrubOnlySection = false, weatherOn = true, weatherPlace = WeatherPlace("Springfield", 39.8, -89.6), tempUnit = TempUnit.FAHRENHEIT,
+                scrubOnlySection = false, weatherOn = true, weatherPlace = WeatherPlace("Springfield", 39.8, -89.6), tempUnit = TempUnit.FAHRENHEIT, weatherEvery = 60, accentCustom = "#2060C0",
                 weatherTap = dev.cleanroom.launcher.data.WeatherTapMode.CARD, agendaRangeDays = 14, calendars = CalendarChoices(mapOf(3L to false, 5L to true)), mediaOnHome = false,
                 mediaPauseSwiped = false, themeId = "paper", accentId = "ochre", clockLayout = ClockLayout.GLANCE, showAlarm = true, showBattery = true, showSteps = true, showScreenTime = true,
                 lightDark = mapOf("paper" to LightDark.DARK), dayTimes = DayTimes.FIXED, lightFrom = 400, darkFrom = 1200, iconPlate = "note", plateShape = "circle", noteColor = "mixed",
