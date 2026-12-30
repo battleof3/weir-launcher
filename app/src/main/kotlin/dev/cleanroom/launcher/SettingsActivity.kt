@@ -126,6 +126,8 @@ class SettingsActivity : ComponentActivity() {
         override fun render() = this@SettingsActivity.render()
         override fun full(id: String) = advanced || id in extra
         override val accentOffer = dev.cleanroom.launcher.theme.AccentOffer.Memory()
+        override val picker = dev.cleanroom.launcher.settings.PickerState()
+        override fun previewAccent(color: Int?, shown: (Int) -> Unit) = preview.ask(color, shown)
         override fun requestPermission(permission: String, onResult: (Boolean) -> Unit) {
             permissionCallback = onResult
             this@SettingsActivity.permission.launch(permission)
@@ -181,6 +183,7 @@ class SettingsActivity : ComponentActivity() {
             savedInstanceState.getStringArrayList(STATE_EXTRA)?.let { extra.addAll(it) }
             awaitingAccess = savedInstanceState.getBoolean(STATE_AWAITING)
             ctx.accentOffer.restore(savedInstanceState.getStringArrayList(STATE_ACCENTS))
+            ctx.picker.restore(savedInstanceState.getBundle(STATE_PICKER))
             val y = savedInstanceState.getInt(STATE_Y)
             scroll.post { scroll.scrollTo(0, y) }
         } else takeIntent(intent)
@@ -217,6 +220,7 @@ class SettingsActivity : ComponentActivity() {
         outState.putBoolean(STATE_AWAITING, awaitingAccess)
         outState.putStringArrayList(STATE_EXTRA, ArrayList(extra))
         outState.putStringArrayList(STATE_ACCENTS, ctx.accentOffer.save())
+        outState.putBundle(STATE_PICKER, ctx.picker.save())
     }
 
     /** Settings were opened again while their task exists: it came to the front, now to the requested place (task 012 D). */
@@ -225,6 +229,7 @@ class SettingsActivity : ComponentActivity() {
         setIntent(intent)
         openId = null; closing.clear(); extra.clear(); shownCategory = null; pendingTarget = null; query = ""; listBox = null; firstScrollY = 0
         ctx.accentOffer.clear()
+        ctx.picker.clear()
         takeIntent(intent)
         render()
         scroll.scrollTo(0, 0)
@@ -275,6 +280,7 @@ class SettingsActivity : ComponentActivity() {
 
     private fun leaveCategory() {
         category = null; pendingTarget = null; openId = null; touched = null; closing.clear(); extra.clear()
+        ctx.picker.clear()
         render(); scroll.post { scroll.scrollTo(0, firstScrollY) }
     }
 
@@ -286,6 +292,7 @@ class SettingsActivity : ComponentActivity() {
         val place = target?.let(SettingsTable::place)
         category = place?.page ?: c
         openId = null; touched = null; closing.clear(); extra.clear(); shownCategory = null
+        ctx.picker.clear()
         pendingTarget = place?.row ?: target; pendingExpand = expand
         pendingTarget?.let(::showRow)
         scroll.scrollTo(0, 0)
@@ -310,7 +317,9 @@ class SettingsActivity : ComponentActivity() {
     private fun render() {
         val t = ThemeManager.current
         var keep: Any? = null // task 014: a change of variant keeps the keyboard or screen reader on its control
-        if (t !== renderedTheme) {
+        val before = renderedTheme
+        if (t !== before && before != null && openId == "accent" && onlyAccent(before, t)) accentInPlace(t)
+        else if (t !== renderedTheme) {
             keep = focusedKeepTag(root)
             renderedTheme = t
             views = newViews(t)
@@ -325,6 +334,60 @@ class SettingsActivity : ComponentActivity() {
         openScope?.takeIf { openId != null }?.changed?.invoke()
         keep?.let { tag -> focus { root.findViewWithTag(tag) } }
     }
+
+    /** Task 028: whether two looks differ in their accent alone. */
+    private fun onlyAccent(a: Theme, b: Theme) = a.id == b.id && a.dark == b.dark &&
+        a.colors.background == b.colors.background && a.colors.textPrimary == b.colors.textPrimary && a.colors.surface == b.colors.surface
+
+    /**
+     * Task 028: a picked color changes the accent while its picker is in use, so the page is not built again: what is drawn in
+     * the accent takes the new one where it stands. Rows built later come from [views] of the new look.
+     */
+    private fun accentInPlace(t: Theme) {
+        renderedTheme = t
+        views = newViews(t)
+        views.follow(content)
+    }
+
+    /**
+     * Task 028: the look of the color under a dragging finger, worked out off the main thread, the latest one first, and put
+     * on the page only: nothing is stored, and Home has the color when it is.
+     */
+    private inner class AccentPreview {
+        private val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
+        private var wanted: Int? = null
+        private var shown: (Int) -> Unit = {}
+        private var busy = false
+
+        fun ask(color: Int?, then: (Int) -> Unit) {
+            wanted = color; shown = then
+            if (color != null && !busy) next(color)
+        }
+
+        private fun next(color: Int) {
+            val themes = (application as LauncherApp).themes
+            val now = themes.shown()
+            // The theme uses no accent: the color shows as it is.
+            if (now.spec.accentRule != dev.cleanroom.launcher.theme.AccentRule.FOLLOWS) { shown(color); return }
+            val wallpaper = themes.colors.value
+            busy = true
+            worker.execute {
+                val t = themes.picking(now.spec, now.dark, color, wallpaper)
+                runOnUiThread {
+                    busy = false
+                    if (wanted == null || isDestroyed) return@runOnUiThread
+                    if (openId == "accent") accentInPlace(t)
+                    shown(t.colors.accent)
+                    wanted?.takeIf { it != color }?.let(::next)
+                }
+            }
+        }
+
+        fun close() { worker.shutdown() }
+    }
+    private val preview = AccentPreview()
+
+    override fun onDestroy() { preview.close(); super.onDestroy() }
 
     private fun focusedKeepTag(v: View): Any? {
         if ((v.isFocused || v.isAccessibilityFocused) && (v.tag as? String)?.startsWith("keep:") == true) return v.tag
@@ -403,7 +466,7 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
-    private fun bodySig(i: SettingItem) = if (i is SettingItem.Choice) i.options.joinToString("|") + "#" + i.optionNotes.joinToString("|") + "#" + i.current + "#" + i.belowKey else if (i is SettingItem.Toggle) i.insideKey.toString() + (i.inside != null && i.checked) else ""
+    private fun bodySig(i: SettingItem) = if (i is SettingItem.Choice) i.options.joinToString("|") + "#" + i.optionNotes.joinToString("|") + "#" + (if (i.inPlace) "" else i.current) + "#" + i.belowKey else if (i is SettingItem.Toggle) i.insideKey.toString() + (i.inside != null && i.checked) else ""
 
     /**
      * Shows [c] as it is now: rows that did not change stay the same views, so an open section, the focus and the scroll position
@@ -544,6 +607,7 @@ class SettingsActivity : ComponentActivity() {
         if (id == old) return
         val hadFocus = old?.let { slots[it]?.box?.hasFocus() } == true
         openId = id
+        if (id == "accent") ctx.picker.open = null // task 028 C: the picker is open with the row only where the custom color is chosen
         if (id != "top_content") pickingWidget = false
         if (old != null) slots[old]?.let { closing.add(old); close(it, old) }
         if (old != null && hadFocus) getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.hideSoftInputFromWindow(root.windowToken, 0)
@@ -708,5 +772,6 @@ class SettingsActivity : ComponentActivity() {
         const val STATE_EXTRA = "extra_rows"
         const val STATE_AWAITING = "awaiting_access"
         const val STATE_ACCENTS = "accent_offer"
+        const val STATE_PICKER = "accent_picker"
     }
 }

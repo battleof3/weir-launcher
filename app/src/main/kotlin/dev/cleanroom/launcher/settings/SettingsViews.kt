@@ -41,6 +41,16 @@ class SettingsViews(private val a: Activity, private val t: Theme,
         textAlignment = View.TEXT_ALIGNMENT_VIEW_START
     }
 
+    /** Task 028: marks a text drawn in the accent, which follows a picked color in place ([follow]). */
+    private fun TextView.inAccent(): TextView = apply { setTag(R.id.accent_role, true) }
+
+    /** Task 028: [v] and everything in it takes this theme's accent: the marked texts and the switches. */
+    fun follow(v: View) {
+        if (v is Switch) ThemeKit.tintSwitch(v, t)
+        else if (v is TextView && v.getTag(R.id.accent_role) != null) v.setTextColor(t.colors.accent)
+        if (v is ViewGroup) for (n in 0 until v.childCount) follow(v.getChildAt(n))
+    }
+
     private fun View.pressable() {
         background = ThemeKit.ripple(t.colors.ripple)
         defaultFocusHighlightEnabled = false
@@ -101,7 +111,7 @@ class SettingsViews(private val a: Activity, private val t: Theme,
     }
 
     /** A section header: accent, small caps, a heading for screen readers. */
-    fun sectionHeader(title: CharSequence): TextView = text(t.type.captionSp, t.colors.accent).apply {
+    fun sectionHeader(title: CharSequence): TextView = text(t.type.captionSp, t.colors.accent).inAccent().apply {
         text = title; isAllCaps = true
         setPaddingRelative(dp(24f), dp(24f), dp(24f), dp(6f))
         ViewCompat.setAccessibilityHeading(this, true)
@@ -186,7 +196,7 @@ class SettingsViews(private val a: Activity, private val t: Theme,
     }
 
     /** The mark of a row that Simple shows although it belongs to Advanced (task 025 C). */
-    private fun advancedMark() = text(t.type.captionSp, t.colors.accent).apply { text = a.getString(R.string.mode_advanced); typeface = ThemeKit.typeface(a, t.type.medium); layoutParams = lp(-1, -2) }
+    private fun advancedMark() = text(t.type.captionSp, t.colors.accent).inAccent().apply { text = a.getString(R.string.mode_advanced); typeface = ThemeKit.typeface(a, t.type.medium); layoutParams = lp(-1, -2) }
 
     /** What a row shows as its value. */
     fun valueOf(i: SettingItem): CharSequence? = value(i)
@@ -224,6 +234,7 @@ class SettingsViews(private val a: Activity, private val t: Theme,
         texts.addView(text(t.type.rowSp, if (on) t.colors.textPrimary else t.colors.textDisabled).apply { text = item.title }, lp(-1, -2))
         if (value != null) texts.addView(text(t.type.secondarySp, if (!on) t.colors.textDisabled else if (link) t.colors.link else t.colors.accent).apply {
             text = value; tag = VALUE
+            if (on && !link) inAccent()
             if (link) paintFlags = paintFlags or Paint.UNDERLINE_TEXT_FLAG
         }, lp(-1, -2))
         item.line?.let { n -> texts.addView(text(t.type.captionSp, if (on || item.meta.needs != null) t.colors.textSecondary else t.colors.textDisabled).apply { text = n }, lp(-1, -2)) }

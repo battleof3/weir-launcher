@@ -298,6 +298,8 @@ data class Settings(
     // Task 008
     /** A8: the accent color ([dev.cleanroom.launcher.theme.Accents] id); "" = the theme's own. */
     val accentId: String = "",
+    /** Task 028: the last custom color as "#RRGGBB" ("" = none yet); in use while [accentId] is "custom". */
+    val accentCustom: String = "",
     /** B: the clock's layout in the top area. */
     val clockLayout: ClockLayout = ClockLayout.STANDARD,
     /** B2: next alarm and battery in the clock. */
@@ -477,6 +479,7 @@ class SettingsStore(private val context: Context, scope: CoroutineScope, io: Cor
         mediaPauseSwiped = bool(K_MEDIA_PAUSE, true),
         themeId = str(K_THEME, null) ?: dev.cleanroom.launcher.theme.Themes.DEFAULT_ID,
         accentId = str(K_ACCENT, "") ?: "",
+        accentCustom = str(K_ACCENT_CUSTOM, "") ?: "",
         clockLayout = ClockLayout.fromId(str(K_CLOCK_LAYOUT, null)),
         showAlarm = bool(K_SHOW_ALARM, false),
         showBattery = bool(K_SHOW_BATTERY, false),
@@ -574,6 +577,7 @@ class SettingsStore(private val context: Context, scope: CoroutineScope, io: Cor
             .also { e -> DROPPED.forEach { e.remove(it) } }
             .putString(K_THEME, n.themeId)
             .putString(K_ACCENT, n.accentId)
+            .putString(K_ACCENT_CUSTOM, n.accentCustom)
             .putString(K_CLOCK_LAYOUT, n.clockLayout.id)
             .putBoolean(K_SHOW_ALARM, n.showAlarm)
             .putBoolean(K_SHOW_BATTERY, n.showBattery)
@@ -678,6 +682,7 @@ class SettingsStore(private val context: Context, scope: CoroutineScope, io: Cor
         const val K_MEDIA_PAUSE = "media_pause_swiped"
         const val K_THEME = "theme"
         const val K_ACCENT = "accent"
+        const val K_ACCENT_CUSTOM = "accent_custom"
         const val K_CLOCK_LAYOUT = "clock_layout"
         const val K_SHOW_ALARM = "clock_show_alarm"
         const val K_SHOW_BATTERY = "clock_show_battery"

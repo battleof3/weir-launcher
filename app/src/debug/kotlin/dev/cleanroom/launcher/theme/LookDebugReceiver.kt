@@ -29,7 +29,8 @@ import java.util.Locale
  * Tasks 014 G and 015 F, debug builds only (this source set). Everything is one broadcast, any number of extras at once, in the
  * order below; answers go to logcat under "WeirLook" (tools/look.sh sends it and prints them):
  *
- *   --es theme <id>  --es mode light|dark|system|day_night  --ez flip true  --es accent <id>|own
+ *   --es theme <id>  --es mode light|dark|system|day_night  --ez flip true  --es accent <id>|own|#RRGGBB
+ *                                                       (#RRGGBB: the custom color of task 028; anything else starting with # is stored as a damaged one)
  *   --es plate own|none|disc|outline|frosted|lens_ring|gloss_orb|beveled_tile|hexagon_cell|eared_tile|note  --es shape own|circle|squircle|square|hexagon
  *   --es note paper|yellow|mixed  --es mixed patterned|random  --ez shuffle true
  *   --es clock 2026-06-21T12:00@Europe/Berlin|real      the date, time and zone day and night go by (the time runs on)
@@ -52,7 +53,9 @@ class LookDebugReceiver : BroadcastReceiver() {
         i.getStringExtra("theme")?.let { id -> st.update { Variants.choose(it, id, true) } }
         i.getStringExtra("mode")?.let { m -> LightDark.fromId(m)?.let { v -> st.update { Variants.setMode(it, v, true) } } }
         if (i.getBooleanExtra("flip", false)) say("flip: was ${themes.flip().id}")
-        i.getStringExtra("accent")?.let { v -> st.update { it.copy(accentId = own(v)) } }
+        i.getStringExtra("accent")?.let { v ->
+            st.update { if (v.startsWith("#")) it.copy(accentId = CustomAccent.ID, accentCustom = CustomAccent.parse(v)?.let(CustomAccent::format) ?: v) else it.copy(accentId = own(v)) }
+        }
         i.getStringExtra("plate")?.let { v -> st.update { it.copy(iconPlate = own(v)) } }
         i.getStringExtra("shape")?.let { v -> st.update { it.copy(plateShape = own(v)) } }
         i.getStringExtra("note")?.let { v -> st.update { it.copy(noteColor = if (v == "paper") "" else v) } }
@@ -113,7 +116,7 @@ class LookDebugReceiver : BroadcastReceiver() {
                 if (p.moved) "moved from ${hex(p.from)}" else "as given", if (!p.ok) "FAIL" else if (p.note.isNotEmpty()) "note: ${p.note}" else "pass")
         }
         val bad = lines.count { it.endsWith("FAIL") }
-        val head = "${sh.spec.id}/${if (sh.dark) "dark" else "light"} accent ${s.accentId.ifEmpty { "own" }}"
+        val head = "${sh.spec.id}/${if (sh.dark) "dark" else "light"} accent ${CustomAccent.chosen(s.accentId, s.accentCustom)?.let(CustomAccent::format) ?: s.accentId.ifEmpty { "own" }}"
         val last = "$head: ${lines.size} pairs, $bad failures"
         File(app.filesDir, "pairs.txt").writeText((listOf(head) + lines + last).joinToString("\n", postfix = "\n"))
         lines.filter { it.endsWith("FAIL") }.forEach(say)

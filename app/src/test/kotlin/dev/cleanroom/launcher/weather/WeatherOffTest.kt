@@ -44,6 +44,8 @@ class WeatherOffTest {
         override fun render() { }
         override fun full(id: String) = true
         override val accentOffer = dev.cleanroom.launcher.theme.AccentOffer.Memory()
+        override val picker = dev.cleanroom.launcher.settings.PickerState()
+        override fun previewAccent(color: Int?, shown: (Int) -> Unit) { }
         override fun requestPermission(permission: String, onResult: (Boolean) -> Unit) = onResult(false)
         override fun open(category: SettingsCategory, target: String?) { }
         override fun message(res: Int) { }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Task 028: views that draw in the accent, so that the settings page can follow a picked color in place. -->
+    <item name="accent_role" type="id" />
+    <item name="picker_hue" type="id" />
+    <item name="picker_saturation" type="id" />
+    <item name="picker_lightness" type="id" />
+    <item name="picker_hex" type="id" />
+    <item name="accent_custom" type="id" />
+</resources>

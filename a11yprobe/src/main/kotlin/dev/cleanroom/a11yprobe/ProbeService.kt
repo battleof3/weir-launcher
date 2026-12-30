@@ -17,6 +17,7 @@ import android.view.accessibility.AccessibilityNodeInfo
  *   perform TEXT --es label LABEL: performs the custom action (screen-reader action menu entry) with that label
  *   order: what a screen reader would stop at, in its order (traversal-after requests are followed)
  *   walk --es to next|prev --ei n COUNT: moves the focus that many steps through that order, scrolling a list on at its end
+ *   forward TEXT / back TEXT: one step up or down on a slider (the scroll actions)
  *   click TEXT / expand TEXT / collapse TEXT: performs the action on that node (as a screen reader's double tap would)
  */
 class ProbeService : AccessibilityService() {
@@ -27,6 +28,8 @@ class ProbeService : AccessibilityService() {
                 "dump" -> dump()
                 "focus" -> act(text) { it.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS) }
                 "click" -> act(text) { it.performAction(AccessibilityNodeInfo.ACTION_CLICK) }
+                "forward" -> act(text) { it.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) }
+                "back" -> act(text) { it.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) }
                 "expand" -> act(text) { it.performAction(AccessibilityNodeInfo.ACTION_EXPAND) }
                 "collapse" -> act(text) { it.performAction(AccessibilityNodeInfo.ACTION_COLLAPSE) }
                 "perform" -> act(text) { n -> // perform the custom action whose label contains --es label LABEL

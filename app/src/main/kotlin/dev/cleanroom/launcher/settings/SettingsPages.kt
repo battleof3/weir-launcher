@@ -21,6 +21,7 @@ import dev.cleanroom.launcher.dot.DotSymbols
 import dev.cleanroom.launcher.notif.NotificationAccess
 import dev.cleanroom.launcher.search.GoogleApp
 import dev.cleanroom.launcher.theme.Accents
+import dev.cleanroom.launcher.theme.CustomAccent
 import dev.cleanroom.launcher.theme.Themes
 import dev.cleanroom.launcher.ui.TopWidgets
 import dev.cleanroom.launcher.weather.WeatherSettings
@@ -74,8 +75,10 @@ object SettingsPages {
             val pick = { i: Int -> ctx.store.update { it.copy(accentId = ThemeSettings.accentIds[i]) } }
             // B3's exception: it shows with every theme and is never dimmed; the note says where it has no effect.
             choice("accent", ctx.str(R.string.setting_accent), ctx.str(ThemeSettings.accentNote(s)),
-                listOf(ctx.str(R.string.accent_own)) + colors.map { ctx.str(ThemeSettings.accentName(it.id)) } + List(3) { ctx.str(R.string.accent_wallpaper) }, ThemeSettings.accentIds.indexOf(s.accentId).coerceAtLeast(0),
-                keywords = listOf("colors", "highlight", "swatch", "earth", "mono", "wallpaper"), body = { p, choose -> ThemeSettings.accentGrid(ctx, p, choose) }, belowKey = ThemeSettings.accentKey(ctx), onChoose = pick)
+                listOf(ctx.str(R.string.accent_own)) + colors.map { ctx.str(ThemeSettings.accentName(it.id)) } + List(3) { ctx.str(R.string.accent_wallpaper) } + ctx.str(R.string.accent_custom),
+                // Task 028 B: a custom color that can't be read shows as the theme's own.
+                ThemeSettings.accentIds.indexOf(if (s.accentId == CustomAccent.ID && ThemeSettings.accentSummary(ctx) == null) "" else s.accentId).coerceAtLeast(0),
+                keywords = listOf("colors", "highlight", "swatch", "earth", "mono", "wallpaper", "custom", "color picker", "color wheel", "hex"), summary = ThemeSettings.accentSummary(ctx), inPlace = true, body = { p, choose -> ThemeSettings.accentGrid(ctx, p, choose) }, belowKey = ThemeSettings.accentKey(ctx), onChoose = pick)
             if (!ThemeSettings.accentWorks(s)) items.last().meta.remark = ctx.str(ThemeSettings.accentNote(s))
         }
         section("size", ctx.str(R.string.sec_size)) {
