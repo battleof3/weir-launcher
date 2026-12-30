@@ -1,7 +1,6 @@
 package dev.cleanroom.launcher.icons
 
 import dev.cleanroom.launcher.data.Listed
-import dev.cleanroom.launcher.data.stillKept
 import dev.cleanroom.launcher.model.AppEntry
 import dev.cleanroom.launcher.model.EntryKey
 import dev.cleanroom.launcher.theme.Contrast
@@ -44,8 +43,8 @@ data class PickSet(val picks: Map<String, IconPick> = emptyMap(), val sources: M
 
 /**
  * Answer 021: an entry without an icon of its own shows the one chosen for [from], an entry of the same app that isn't listed since about
- * [since], because it is the only one left. [open]: it goes back when that entry returns; false: it is this entry's own by now, by the
- * user's hand or after 14 days, and is not lent again until then.
+ * [since], because it is the only one left. [open]: it goes back when that entry returns, however long that takes (task 025 M2); false: it is this
+ * entry's own by now, by the user's hand (or because 0.9.0 forgot the loan after 14 days), and is not lent again until then.
  */
 data class IconLoan(val from: String, val since: Long, val open: Boolean = true)
 
@@ -113,8 +112,7 @@ class ChosenIconStore(private val file: File) {
             for ((id, l) in was.loans) {
                 val from = key(l.from) ?: continue
                 if (from.serial !in okSerials) continue
-                val kept = l.open && stillKept(l.since, now)
-                if (from in listed) { loans.remove(id); if (kept) picks.remove(id) } else if (l.open && !kept) loans[id] = l.copy(open = false)
+                if (from in listed) { loans.remove(id); if (l.open) picks.remove(id) }
             }
             val waiting = LinkedHashMap<EntryKey, ArrayList<EntryKey>>() // the only entry left -> those whose icon it could show
             for (id in picks.keys.toList()) {

@@ -67,10 +67,20 @@ class ChosenIconsTest {
         assertEquals(ChosenIcons(mapOf(one.key.id to pick)), rec(cleared, 7, one, two))
     }
 
-    @Test fun afterFourteenDaysItStaysOnBoth() {
-        val late = 6 + 14 * dev.cleanroom.launcher.list.DAY_MS
-        val lent = rec(ChosenIcons(mapOf(one.key.id to pick)), 5, two)
-        for (m in listOf(lent, rec(lent, late, two))) assertEquals(ChosenIcons(mapOf(one.key.id to pick, two.key.id to pick)), rec(m, late, one, two))
+    /** Task 025 M2: the loan ends with the return, however long that takes; one that 0.9.0 forgot after 14 days can't be told from a choice. */
+    @Test fun theLoanEndsAfterAnyTime() {
+        val m = ChosenIcons(mapOf(one.key.id to pick))
+        val lent = rec(m, 5, two)
+        for (days in listOf(1, 13, 15, 75)) {
+            val late = 5 + days * dev.cleanroom.launcher.list.DAY_MS
+            assertEquals(m, rec(lent, late, one, two))
+            val again = rec(ChosenIconStore.decode(ChosenIconStore.encode(lent).lines()), late, two) // the launcher was restarted meanwhile
+            assertEquals(lent, again); assertEquals(1, again.count)
+            assertEquals(m, rec(again, late + 1, one, two))
+            assertEquals("chosen during the loan", setOf(one.key.id, two.key.id), rec(again.with(two.key.id, clock), late + 1, one, two).picks.keys)
+        }
+        val forgotten = lent.copy(loans = lent.loans.mapValues { it.value.copy(open = false) })
+        assertEquals(ChosenIcons(mapOf(one.key.id to pick, two.key.id to pick)), rec(forgotten, 99, one, two))
     }
 
     @Test fun theFavoritesOwnIconGoesWithIt() {
