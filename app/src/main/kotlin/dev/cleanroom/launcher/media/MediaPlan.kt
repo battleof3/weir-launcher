@@ -69,14 +69,15 @@ class MediaPlan(
         }
 
         /**
-         * Task 026 A3: the controls keep the sizes they have when they start at [wide], where the favorites' larger icons did. They start at
-         * [inset], the icons' edge, or as far before it as the picture, the buttons and their distances need for that.
+         * Task 026 A3: the controls keep the sizes they have when they start at [wide], where the favorites' larger icons did. The texts have
+         * the width the picture and the buttons leave, so a later start would cut a long title earlier: the controls start at
+         * [inset], the icons' edge, only where that is no more than 1 dp later.
          */
         fun near(rowW: Int, inset: Int, wide: Int, earliest: Int, endClear: Int, factor: Float, screenDp: Int, density: Float, titleLine: Int, artistLine: Int): MediaPlan {
             fun at(x: Int) = of(rowW, x, earliest, endClear, factor, screenDp, density, titleLine, artistLine)
             val whole = at(min(inset, wide))
-            for (x in inset downTo whole.start + 1) at(x).let { if (it.start == x && it.above == whole.above && it.boxW == whole.boxW && it.boxH == whole.boxH && it.gap == whole.gap) return it }
-            return whole
+            val late = at(inset)
+            return if (late.start - whole.start in 0..density.toInt() && late.above == whole.above && late.boxW == whole.boxW && late.boxH == whole.boxH && late.gap == whole.gap) late else whole
         }
 
         /**

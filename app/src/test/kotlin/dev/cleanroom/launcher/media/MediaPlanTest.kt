@@ -96,20 +96,18 @@ class MediaPlanTest {
         }
     }
 
-    /** Task 026 A3: from the smaller icons' edge, every part keeps its size and the buttons their place. */
+    /** Task 026 A3 and T6: beside the smaller icons every part keeps its size, the texts' width too, and the buttons their place. */
     @Test fun withSmallerIconsThePartsKeepTheirSizes() {
-        var moved = 0
-        for (screen in listOf(320, 360, 432)) for (step in UiScale.STEPS.indices) for (left in listOf(0, 48)) for (font in listOf(1f, 1.3f, 2f)) {
+        for (screen in listOf(320, 360, 432)) for (step in UiScale.STEPS.indices) for (left in listOf(0, 48)) for (font in listOf(1f, 1.3f, 2f)) for (later in listOf(0.5f, 4.5f)) {
             val f = UiScale.STEPS[step]; val k = f / UiScale.forStep(UiScale.DEFAULT_STEP)
-            val row = px(screen - 40f - left); val wide = px(48f - left / 6f); val inset = wide + px(4.5f * k)
+            val row = px(screen - 40f - left); val wide = px(48f - left / 6f); val inset = wide + px(later * k)
             val t = px(16.4f * k * 1.15f * font); val a = px(15.2f * k * 1.15f * font)
             val was = MediaPlan.of(row, wide, 0, 0, f, screen, density, t, a); val p = MediaPlan.near(row, inset, wide, 0, 0, f, screen, density, t, a)
-            val at = "$screen dp, step $step, left $left, font $font"
+            val at = "$screen dp, step $step, left $left, font $font, $later"
             assertEquals(at, listOf(was.boxW, was.boxH, was.textH, was.gap, was.height, was.above, was.start + was.width), listOf(p.boxW, p.boxH, p.textH, p.gap, p.height, p.above, p.start + p.width))
-            assertTrue("$at: ${p.start} for ${was.start}..$inset", p.start in was.start..inset)
-            if (p.start > was.start) moved++
+            fun texts(m: MediaPlan) = m.width - m.picture(1000, 1000).first - m.textGap
+            assertTrue("$at: ${texts(p)} for ${texts(was)}", texts(was) - texts(p) in 0..px(1f))
         }
-        assertTrue(moved > 0)
     }
 
     @Test fun picturesKeepTheirShapeUpToTwoToOne() = all { p, _, _, at ->
