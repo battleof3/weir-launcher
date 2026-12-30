@@ -24,9 +24,8 @@ import dev.cleanroom.launcher.theme.ThemeKit
 import dev.cleanroom.launcher.theme.ThemeManager
 
 /**
- * Search state (spec 04): result list above, text field at the bottom just over the keyboard so the whole
- * panel sits in thumb reach. The list reads top to bottom (apps, contacts, settings, messages, web), or the same rows
- * upward from the field (task 021, [fromBottom]). The keyboard never covers any of it.
+ * Search (spec 04). The field is at the top of the screen and the list runs down from it (task 031 A), or it stands just over the keyboard and the same
+ * rows run upward from it (task 021, [fromBottom]). The keyboard never covers any of it.
  */
 class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLayout(context) {
 
@@ -42,8 +41,10 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
     /** Task 021: the results run upward from the field. */
     var fromBottom: Boolean
         get() = results.fromBottom
-        set(v) { results.fromBottom = v }
+        set(v) { if (v != results.fromBottom) { results.fromBottom = v; spaces(); follow(edge); requestLayout() } }
     private lateinit var more: android.widget.ImageView
+    /** The field and its buttons. */
+    private lateinit var bar: LinearLayout
 
     init {
         orientation = VERTICAL
@@ -62,7 +63,7 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
         addView(results)
 
         // Horizontal bar follows the layout direction: [field with clear control at its end] [menu button].
-        val bar = LinearLayout(context).apply {
+        bar = LinearLayout(context).apply {
             orientation = HORIZONTAL
             setPadding(dpi(16f), dpi(4f), dpi(16f), dpi(8f))
             layoutParams = LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -148,9 +149,25 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
 
     private fun spaces() {
         low = height in 1 until dpi(LOW_SCREEN)
-        results.setPadding(sides, under, sidesEnd, dpi(if (low) 2f else 8f))
-        (getChildAt(1) as View).let { it.setPadding(sides + dpi(16f), dpi(if (low) 2f else 4f), sidesEnd + dpi(16f), it.paddingBottom) }
+        val small = dpi(if (low) 2f else 4f); val large = dpi(if (low) 2f else 8f)
+        if (fromBottom) {
+            results.setPadding(sides, under, sidesEnd, large)
+            bar.setPadding(sides + dpi(16f), small, sidesEnd + dpi(16f), bar.paddingBottom)
+        } else {
+            bar.setPadding(sides + dpi(16f), under + dpi(if (low) 4f else 8f), sidesEnd + dpi(16f), small)
+            results.setPadding(sides, large, sidesEnd, large)
+        }
     }
+
+    /** The field stays the second child wherever it stands, so that it keeps the focus and its text when the setting changes; a keyboard and a screen reader go by the places. */
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        if (fromBottom) { super.onLayout(changed, l, t, r, b); return }
+        bar.layout(0, 0, bar.measuredWidth, bar.measuredHeight)
+        results.layout(0, bar.height, results.measuredWidth, bar.height + results.measuredHeight)
+    }
+
+    /** Task 031 D: field and results [px] from their place, while search comes in; the background stays. */
+    fun enter(px: Float) { bar.translationY = px; results.translationY = px }
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         super.onSizeChanged(w, h, ow, oh)
@@ -158,27 +175,29 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
     }
 
     /**
-     * C2: the field stands on [edge], and the list has the room above it. This runs in every frame of the keyboard's movement; the list is
-     * then laid out at its new height, which moves the rows it has and binds only those that come into view.
+     * C2: the field stands on [edge], and the list has the room above it; with the field at the top the list's room ends at [edge] (031 A2). This runs
+     * in every frame of the keyboard's movement; the list is then laid out at its new height, which moves the rows it has and binds only those that come into view.
      */
     fun follow(edge: Int) {
         this.edge = edge
-        val bar = getChildAt(1) as View
-        val pad = dpi(if (low) 4f else 8f) + maxOf(edge, lowest)
-        if (bar.paddingBottom != pad) bar.setPadding(bar.paddingLeft, bar.paddingTop, bar.paddingRight, pad)
+        val end = maxOf(edge, lowest)
+        val pad = dpi(if (low) 4f else 8f) + end
+        if (fromBottom && bar.paddingBottom != pad) bar.setPadding(bar.paddingLeft, bar.paddingTop, bar.paddingRight, pad)
+        val room = if (fromBottom) 0 else end
+        if (paddingBottom != room) setPadding(0, 0, 0, room)
     }
 
-    /** D3: from the bottom the arrows follow the screen, and Tab goes the way of Up after the field's own buttons. */
+    /** 021 D3, 031 A3: the arrows follow the screen from the field to the best match and on, and Tab goes the same way after the field's own buttons. */
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
-        if (fromBottom && e.action == KeyEvent.ACTION_DOWN && step(e)) return true
+        if (e.action == KeyEvent.ACTION_DOWN && step(e)) return true
         return super.dispatchKeyEvent(e)
     }
 
     private fun step(e: KeyEvent): Boolean {
         val tab = e.keyCode == KeyEvent.KEYCODE_TAB
         val on = when {
-            e.keyCode == KeyEvent.KEYCODE_DPAD_UP || tab && !e.isShiftPressed -> true
-            e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN || tab -> false
+            e.keyCode == (if (fromBottom) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN) || tab && !e.isShiftPressed -> true
+            e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN || e.keyCode == KeyEvent.KEYCODE_DPAD_UP || tab -> false
             e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT || e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT ->
                 return results.focusedRow() >= 0 && results.sideways((e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) != (layoutDirection == LAYOUT_DIRECTION_RTL))
             else -> return false
@@ -215,7 +234,7 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
     }
 
     fun open(initial: String, window: android.view.Window) {
-        field.setText(initial)
+        if (field.text.toString() != initial) field.setText(initial)
         field.setSelection(field.text.length)
         field.requestFocus()
         // Ask for the keyboard in the same frame as focus so it slides up without extra delay.

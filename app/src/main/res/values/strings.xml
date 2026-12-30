@@ -161,11 +161,13 @@
     <string name="setting_web_target_google">Google app</string>
     <string name="setting_store_row">The app store, when no app matches</string>
     <string name="setting_store_row_note">One more row then, with your words.</string>
-    <string name="setting_result_order">Best match</string>
+    <string name="setting_result_order">Search field</string>
     <string name="setting_result_order_top">At the top</string>
-    <string name="setting_result_order_top_note">The others follow below it</string>
-    <string name="setting_result_order_bottom">Next to the search field</string>
-    <string name="setting_result_order_bottom_note">The others follow above it</string>
+    <string name="setting_result_order_top_note">The best match is right below it</string>
+    <string name="setting_result_order_bottom">At the bottom</string>
+    <string name="setting_result_order_bottom_note">The best match is right above it</string>
+    <string name="sum_search_field_top">At the top, best match below it</string>
+    <string name="sum_search_field_bottom">At the bottom, best match above it</string>
     <string name="setting_density">Number of results</string>
     <string name="setting_density_fewest">Fewest</string>
     <string name="setting_density_standard">Standard</string>

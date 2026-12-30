@@ -9,21 +9,38 @@ import android.widget.FrameLayout
 import kotlin.math.abs
 
 /**
- * Root of the home screen. Recognizes a vertical swipe anywhere on Home (except in the letter-strip touch area):
+ * Root of the home screen. Recognizes a vertical swipe anywhere on Home (except in the letter-strip touch area) that opens the notification shade or the
+ * quick settings (the one that opens search: [HomeSwipe]):
  * a drag of more than 1/8 of the screen height or a fling faster than the platform minimum (spec 04 §1).
  */
 class RootLayout(context: Context) : FrameLayout(context) {
     /** Whether swipes count right now (plain Home only). */
     var enabled: () -> Boolean = { false }
     var inStrip: (Float, Float) -> Boolean = { _, _ -> false }
-    /** dir: +1 downward, -1 upward. Returns whether the content underneath allows the swipe to count. */
-    var allowed: (Int) -> Boolean = { false }
+    /** dir: +1 downward, -1 upward, and where the swipe began. Whether it counts here; the one that opens search is [swipe]'s. */
+    var allowed: (Int, Float) -> Boolean = { _, _ -> false }
     /** The direction, and where the swipe began (task 024 B2). */
     var onSwipe: (dir: Int, fromX: Float) -> Unit = { _, _ -> }
     /** Task 018 C: asked when a finger goes down; true = the whole touch is the companion's, and goes to [claimed]. */
     var claim: ((MotionEvent) -> Boolean)? = null
     var claimed: ((MotionEvent) -> Unit)? = null
     private var owned = false
+    /** Task 031: the swipe that opens search; all touches go through it. */
+    var swipe: HomeSwipe? = null
+    /** Whether a touch that begins like this can become a swipe on Home. */
+    fun mayBegin(e: MotionEvent) = enabled() && !inStrip(e.x, e.y) && !onMessage(e)
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        val s = swipe ?: return super.dispatchTouchEvent(ev)
+        return s.dispatch(ev) { e -> super.dispatchTouchEvent(e).also { if (e.actionMasked == MotionEvent.ACTION_DOWN && owned) s.forget() } }
+    }
+
+    /** A view keeps this touch's movement for itself: a widget that scrolls, a row swiped sideways. The favorites' own scrolling is the swipe's business. */
+    var listDrags: () -> Boolean = { false }
+    override fun requestDisallowInterceptTouchEvent(disallow: Boolean) {
+        if (disallow && !listDrags()) swipe?.forget()
+        super.requestDisallowInterceptTouchEvent(disallow)
+    }
 
     // ---- task 011 A1: the first frame
 
@@ -87,7 +104,7 @@ class RootLayout(context: Context) : FrameLayout(context) {
     }
 
     /** Ends the current gesture for swipe purposes (a long press already acted on it, spec 03 §6). */
-    fun cancelGesture() { tracking = false }
+    fun cancelGesture() { tracking = false; swipe?.forget() }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -103,7 +120,7 @@ class RootLayout(context: Context) : FrameLayout(context) {
                 tracker?.recycle()
                 tracker = VelocityTracker.obtain().also { it.addMovement(e) }
                 downX = e.x; downY = e.y
-                tracking = enabled() && !inStrip(e.x, e.y) && !onMessage(e)
+                tracking = mayBegin(e)
             }
             MotionEvent.ACTION_MOVE -> {
                 tracker?.addMovement(e)
@@ -116,7 +133,7 @@ class RootLayout(context: Context) : FrameLayout(context) {
                 val vy = (tracker?.yVelocity ?: 0f) * dir
                 val far = abs(dy) > height / 8f
                 val fling = vy > cfg.scaledMinimumFlingVelocity
-                if ((far || fling) && allowed(dir)) {
+                if ((far || fling) && allowed(dir, downX)) {
                     tracking = false
                     onSwipe(dir, downX)
                     return true // children get a cancel; the gesture is ours
@@ -127,7 +144,7 @@ class RootLayout(context: Context) : FrameLayout(context) {
                 if (tracking && e.actionMasked == MotionEvent.ACTION_UP) {
                     val dy = e.y - downY; val dx = e.x - downX
                     val dir = if (dy > 0) 1 else -1
-                    if (abs(dy) > height / 8f && abs(dy) >= abs(dx) * 1.2f && allowed(dir)) {
+                    if (abs(dy) > height / 8f && abs(dy) >= abs(dx) * 1.2f && allowed(dir, downX)) {
                         tracking = false; tracker?.recycle(); tracker = null
                         onSwipe(dir, downX)
                         return true

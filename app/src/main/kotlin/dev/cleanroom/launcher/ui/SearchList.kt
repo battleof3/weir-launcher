@@ -14,7 +14,7 @@ import dev.cleanroom.launcher.search.section
 
 /**
  * The search results. From the bottom (task 021) the first item is the row right above the field and the others follow upward; "the
- * start" is then the list's lower end.
+ * start" is then the list's lower end. Rows are cut at the edges of the list's room, also while its ends stretch (031 A3).
  */
 class SearchList(context: Context) : SpringyRecyclerView(context) {
     private val order = Order(context)
@@ -48,6 +48,13 @@ class SearchList(context: Context) : SpringyRecyclerView(context) {
             }
         }
         override fun getItemDelegate() = item
+    }
+
+    override fun dispatchDraw(c: android.graphics.Canvas) {
+        val save = c.save()
+        c.clipRect(0, paddingTop, width, height - paddingBottom)
+        super.dispatchDraw(c)
+        c.restoreToCount(save)
     }
 
     // ---- a finger on the list

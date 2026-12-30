@@ -28,6 +28,10 @@ import kotlin.math.hypot
  *   --es op arrow [--es layouts big,glance] [--es case TEXT]        the refresh arrow in every clock layout, size, alignment, placement, with and without the agenda (029 T1),
  *                                                   each with -23° and 5°, with and without the next alarm and the agenda's lines: see ArrowCheck
  *
+ *   --es op swipes [--es part decide|curve|fingers|early|back|list]     the swipe that opens search (031 G), in the direction that is set: see SwipeCheck
+ *
+ *   --es op search                                  where the search field, its rows and the keyboard are, in dp
+ *
  * One event a frame, with the time of the frame. "WeirTouch" in logcat tells when a movement has ended.
  */
 class TouchDebugReceiver : BroadcastReceiver() {
@@ -56,8 +60,29 @@ class TouchDebugReceiver : BroadcastReceiver() {
             }
             "weather" -> WeatherTargets(context.applicationContext as dev.cleanroom.launcher.LauncherApp).run()
             "arrow" -> ArrowCheck(context.applicationContext as dev.cleanroom.launcher.LauncherApp, intent.getStringExtra("layouts"), intent.getStringExtra("case")).run()
+            "search" -> searchPlaces(d)
+            // 031 A1 and T21: the field's place changed while search is open, and a message during search.
+            "place" -> (context.applicationContext as dev.cleanroom.launcher.LauncherApp).settings.update { it.copy(resultsFromBottom = intent.getStringExtra("at") == "bottom") }
+            "message" -> ScrubberView.live.lastOrNull { !it.warmTwin && it.isAttachedToWindow }?.let { find(it.rootView, HomeSnack::class.java) }?.show(intent.getStringExtra("text") ?: "A message")
+            "swipes" -> SwipeCheck(context.applicationContext as dev.cleanroom.launcher.LauncherApp, intent.getStringExtra("part")).run()
             "state" -> Log.i(TAG, finger?.let { "down ${it.at(d)}" } ?: "no finger")
         }
+    }
+
+    private fun <T : View> find(v: View, c: Class<T>): T? = if (c.isInstance(v)) c.cast(v) else (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { find(g.getChildAt(it), c) } }
+
+    /** Task 031 A: what is where, for scripts. */
+    private fun searchPlaces(d: Float) {
+        val root = ScrubberView.live.lastOrNull { !it.warmTwin && it.isAttachedToWindow }?.rootView ?: run { Log.i(TAG, "Home is not there"); return }
+        val p = find(root, SearchPanel::class.java) ?: return
+        fun at(v: View): String { val a = IntArray(2); v.getLocationInWindow(a); return listOf(a[0], a[1], a[0] + v.width, a[1] + v.height).joinToString(",") { "%.1f".format(java.util.Locale.US, it / d) } }
+        val list = p.results; val n = list.adapter?.itemCount ?: 0; val lm = list.layoutManager!!
+        val insets = androidx.core.view.ViewCompat.getRootWindowInsets(root)
+        val ime = insets?.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())?.bottom ?: 0
+        val focus = root.findFocus()?.let { f -> if (f === p.field) "field" else list.focusedChild?.let { "row${list.getChildAdapterPosition(it)}" } ?: f.contentDescription ?: f.javaClass.simpleName }
+        val line = "search open=${p.visibility == View.VISIBLE} field=${at(p.field)} rows=$n first=${lm.findViewByPosition(0)?.let(::at)} last=${lm.findViewByPosition(n - 1)?.let(::at)} list=${at(list)} pad=${list.paddingTop / d},${list.paddingBottom / d}" +
+            " ime=${ime / d} height=${root.height / d} s=${list.stretch.s / d} length=${p.field.text.length} inOrder=${"abcdefghijklmnopqrstuvwxyz".startsWith(p.field.text.toString())} alpha=${p.alpha} shift=${p.results.translationY / d} cursor=${p.field.selectionStart} atStart=${list.atStart} message=${find(root, HomeSnack::class.java)?.takeIf { it.visibility == View.VISIBLE }?.let(::at)} home=${root.let { find(it, TopArea::class.java) }?.let { (it.parent as View).translationY / d }} focus=$focus"
+        Log.i(TAG, line)
     }
 
     private class Finger(val root: View, var x: Float, var y: Float) {

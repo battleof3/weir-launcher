@@ -178,6 +178,7 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
     // ---- touch
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (passive && e.actionMasked == MotionEvent.ACTION_DOWN) return false
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 parent?.requestDisallowInterceptTouchEvent(true)
@@ -223,6 +224,8 @@ class DotButton(context: Context, private val host: DotHost) : FrameLayout(conte
     }
 
     /** Called when the button is hidden or Home goes away: forget any touch in progress. */
+    /** It is fading out: a new touch goes to what is behind it. */
+    var passive = false
     fun resetTouch() { recognizer.reset(); face.pressed(false) }
 
     // ---- shake (spec 05 §7): three swings of decreasing size, about 380 ms, only moves the drawing

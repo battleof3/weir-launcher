@@ -426,7 +426,8 @@ object SettingsPages {
         section("results", ctx.str(R.string.sec_search_results)) {
             choice("result_order", ctx.str(R.string.setting_result_order), null,
                 listOf(ctx.str(R.string.setting_result_order_top), ctx.str(R.string.setting_result_order_bottom)),
-                if (s.resultsFromBottom) 1 else 0, keywords = listOf("sort", "upward", "thumb", "reach"),
+                if (s.resultsFromBottom) 1 else 0, keywords = listOf("sort", "upward", "thumb", "reach", "result order", "best match", "next to the search field"),
+                summary = ctx.str(if (s.resultsFromBottom) R.string.sum_search_field_bottom else R.string.sum_search_field_top),
                 optionNotes = listOf(ctx.str(R.string.setting_result_order_top_note), ctx.str(R.string.setting_result_order_bottom_note))) { i -> ctx.store.update { it.copy(resultsFromBottom = i == 1) } }
             rows(changed = if (s.density == Density.STANDARD) 0 else 1) {
                 choice("density", ctx.str(R.string.setting_density), null,

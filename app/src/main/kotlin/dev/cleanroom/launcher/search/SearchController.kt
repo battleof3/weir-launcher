@@ -116,13 +116,35 @@ class SearchController(
         active = true; fresh = true
         state.reset()
         settingsSearch.refreshDeveloperFlag() // §3.5: checked at every search open
-        refreshWeb()
-        storeOk = storeIntent("x").resolveActivity(ctx.packageManager) != null
-        storeCheckedAt = SystemClock.uptimeMillis()
+        ready = SystemClock.uptimeMillis() - preparedAt < PREPARED_MS
+        preparedAt = -PREPARED_MS
+        if (!ready) lookAround()
         PermissionRules.forgetAfterPermissionChange(ctx, prefs)
         messages.newSearch()
         activity.lifecycleScope.launch(Dispatchers.Default) { settingsSearch.preload() }
     }
+
+    /** Which apps answer a web search and an app-store search. */
+    private fun lookAround() {
+        refreshWeb()
+        storeOk = storeIntent("x").resolveActivity(ctx.packageManager) != null
+        storeCheckedAt = SystemClock.uptimeMillis()
+    }
+
+    /** Task 031 B: the finger is on the way to open search. The rows for an empty query are put in the list, which nobody sees yet; nothing else happens. */
+    fun prepare() {
+        if (active) return
+        lookAround()
+        preparedAt = SystemClock.uptimeMillis()
+        lastText = ""; lastApps = computeApps("")
+        panel.fromBottom = app.settings.current().resultsFromBottom
+        val rows = layout(false)
+        adapter.submit(if (panel.fromBottom) SearchLayout.fromField(rows) else rows)
+        panel.results.scrollToPosition(0)
+    }
+    private var preparedAt = -PREPARED_MS
+    /** The rows of an empty query are those of [prepare], a moment ago. */
+    private var ready = false
 
     fun onClose() {
         active = false
@@ -177,7 +199,8 @@ class SearchController(
         // QA r19 p1: a store installed while search is open (or after it opened) counts from the next keystroke on.
         val now = SystemClock.uptimeMillis()
         if (now - storeCheckedAt > STORE_RECHECK_MS) { storeCheckedAt = now; storeOk = storeIntent("x").resolveActivity(ctx.packageManager) != null }
-        lastApps = computeApps(text)
+        if (!(ready && text.isEmpty())) lastApps = computeApps(text)
+        ready = false
         val gen = state.begin(text, { contactStillMatches(text.trim(), it) }) { settingsSearch.stillMatches(text.trim(), it) }
         jobs.values.forEach { it.cancel() }; jobs.clear()
         if (hasPermission(Manifest.permission.READ_CONTACTS)) PermissionRules.clearAsked(prefs, Manifest.permission.READ_CONTACTS)
@@ -488,6 +511,8 @@ class SearchController(
     private fun toast(res: Int) = onMessage(ctx.getString(res))
 
     private companion object {
+        /** How long what [prepare] found counts. */
+        const val PREPARED_MS = 5000L
         const val DEBOUNCE_MS = 150L
         /** Typing pause before the first contacts request (DECISIONS, search). */
         const val ASK_PAUSE_MS = 600L

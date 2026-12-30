@@ -238,6 +238,10 @@ $R --es op reset                                       # all back to the default
 `tools/touch.sh --es op weather` measures the weather's touch target in every clock layout (025 M1; lines under `WeirTouch`).
 `tools/touch.sh --es op arrow [--es layouts big,glance] [--es case TEXT]` checks the refresh arrow in every clock layout, alignment, clock size and placement
 of the favorites (029 T1), at the size step and direction in use.
+`tools/touch.sh --es op swipes [--es part decide|curve|fingers|early|back|list]` checks the swipe that opens search (031 G) with touches that carry
+their own times, in the direction that is set. `list` needs favorites that scroll. `--es op search` writes what is where in search (031 A), in dp:
+field, first and last row, list, keyboard, focus and cursor; `--es op place --es at top|bottom` changes the field's place and `--es op message --es text ...`
+shows a message, both also while search is open.
 
 ### Start-up, speed, memory and long sessions (task 011)
 
@@ -255,6 +259,7 @@ start. They need the samples, the test packs `light`, `big` and `huge`, and the 
 | `tools/start_bench.py` | cold starts in every state of part A1 |
 | `tools/speed_bench.py` | part A2: reaction times and missed frames, two builds interleaved |
 | `tools/type_bench.py` | 021 T20: from a typed letter to its app rows, and missed frames while typing; the build before, results from the top and from the bottom, interleaved |
+| `tools/open_bench.py` | 031 E: from the swipe that opens search to its first frame, to a letter handled and to the keyboard, and missed frames of the pull, the spring and the opening; two builds interleaved. Its touches come from `tools/inject/Swipe.java`, which it builds and pushes itself |
 | `tools/settings_bench.py` | 025 J: times to open the settings and each page, to switch the mode, and from a letter typed in settings search, two builds interleaved |
 | `tools/scrub_bench.py` | 020 T24, T25: 20 s of scrubbing per block, in Default, in Glass and with the letters' tilt, with the Compact strip in both builds: frame times, missed frames, memory after |
 | `tools/mem_bench.py` | part A3: memory 15 s after Home, two builds interleaved |

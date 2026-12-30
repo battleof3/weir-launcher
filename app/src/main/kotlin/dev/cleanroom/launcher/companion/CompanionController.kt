@@ -66,7 +66,7 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
     private val handler = Handler(Looper.getMainLooper())
     private val view = CompanionView(ctx)
     private var trails: Trails? = null
-    private val loop = FrameLoop(::step)
+    private val loop = FrameLoop(step = ::step)
 
     private var kind = CompanionKind.SPARK
     private var animate = false

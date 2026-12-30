@@ -149,6 +149,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     private lateinit var root: RootLayout
     private lateinit var homeLayer: FrameLayout
+    /** Home's content, moved as one piece by the swipe that opens search (031 B); the veil in [homeLayer] stays. */
+    private lateinit var homeBody: FrameLayout
     private lateinit var topScrim: View
     private lateinit var homeScrim: dev.cleanroom.launcher.ui.HomeScrim
     private lateinit var favs: dev.cleanroom.launcher.ui.RowRecyclerView
@@ -249,11 +251,11 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (!Motion.enabled(this) || topArea.visibility != View.VISIBLE || topArea.width <= 0 || topArea.height <= 0 || topArea.childCount == 0) return false
         return try {
             val g = ImageView(this).apply { setImageBitmap(topArea.drawToBitmap()); isClickable = false; isFocusable = false; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO; alpha = topArea.alpha }
-            homeLayer.addView(g, homeLayer.indexOfChild(topArea) + 1,
+            homeBody.addView(g, homeBody.indexOfChild(topArea) + 1,
                 FrameLayout.LayoutParams(topArea.width, topArea.height, Gravity.TOP or Gravity.LEFT).apply { leftMargin = topArea.left; topMargin = topArea.top })
             ghostView = g
             g.animate().alpha(0f).translationY(-dpi(16f).toFloat()).setDuration(Motion.EXIT).setInterpolator(Motion.decel)
-                .withEndAction { homeLayer.removeView(g); if (ghostView === g) ghostView = null }.start()
+                .withEndAction { homeBody.removeView(g); if (ghostView === g) ghostView = null }.start()
             true
         } catch (e: Exception) { false }
     }
@@ -406,10 +408,10 @@ class HomeActivity : ComponentActivity(), SearchHost {
         override fun emptySpot(x: Float, y: Float): Boolean {
             if (!surface() || notifPanel.isOpen || agendaSheet.isOpen || dot.overlayOpen || choosingIcon || dot.hits(x, y) || scrubber.hits(x, y)) return false
             if (root.messageAt(x, y)) return false
-            val layer: ViewGroup = if (listShown) listLayer else homeLayer
+            val layer: ViewGroup = if (listShown) listLayer else homeBody
             for (i in 0 until layer.childCount) {
                 val v = layer.getChildAt(i)
-                if (takes(v, x - v.left - v.translationX, y - v.top - v.translationY)) return false
+                if (takes(v, x - v.left - v.translationX, y - layer.translationY - v.top - v.translationY)) return false
             }
             return true
         }
@@ -526,6 +528,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
             keyboard.insets(bars.bottom, imeBottom)
             applyInsets()
+            if (imeBottom > 0) root.post(strayKeyboard)
             WindowInsetsCompat.CONSUMED
         }
         root.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, orr, ob -> if (b - t != ob - ot || r - l != orr - ol) { layoutFavs(); root.post { companion?.refresh() } } }
@@ -737,7 +740,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             onAgendaAreaTap = { openAgenda() }
         }
         homeScrim = dev.cleanroom.launcher.ui.HomeScrim(this)
-        homeLayer = object : FrameLayout(this) {
+        homeBody = object : FrameLayout(this) {
             /** Tab goes from the top down: the media controls stand above the rows, but the list behind both starts farther out, so it came first (QA r31 p2 O5). */
             override fun addFocusables(views: ArrayList<View>, direction: Int, mode: Int) {
                 val from = views.size
@@ -754,7 +757,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
                 (direction == View.FOCUS_DOWN || direction == View.FOCUS_FORWARD) && mediaSlot.visibility == View.VISIBLE && mediaSlot.requestFocus(direction, previouslyFocusedRect) ||
                     super.onRequestFocusInDescendants(direction, previouslyFocusedRect)
         }.apply {
-            addView(homeScrim, FrameLayout.LayoutParams(-1, -1))
+            clipChildren = false
             addView(favs, FrameLayout.LayoutParams(-1, -1))
             addView(topArea, FrameLayout.LayoutParams(-1, 0, Gravity.TOP)) // above the list view, which spans the whole layer (padding only)
             addView(weatherTarget, FrameLayout.LayoutParams(0, 0, Gravity.TOP or Gravity.LEFT))
@@ -765,6 +768,10 @@ class HomeActivity : ComponentActivity(), SearchHost {
             addView(hint, FrameLayout.LayoutParams(-1, -2))
             mediaSlot = FrameLayout(context).apply { visibility = View.GONE; clipChildren = false }
             addView(mediaSlot, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+        }
+        homeLayer = FrameLayout(this).apply {
+            addView(homeScrim, FrameLayout.LayoutParams(-1, -1))
+            addView(homeBody, FrameLayout.LayoutParams(-1, -1))
             visibility = View.INVISIBLE // until settings and favorites are loaded
         }
         root.addView(homeLayer, FrameLayout.LayoutParams(-1, -1))
@@ -918,7 +925,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             }, LinearLayout.LayoutParams(dpi(48f), dpi(48f)))
         }
         styleNotifHint(ThemeManager.current)
-        homeLayer.addView(notifHint, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+        homeBody.addView(notifHint, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
         notifHint.addOnLayoutChangeListener { _, _, t, _, b, _, ot, _, ob -> if (b - t != ob - ot && notifHint.visibility == View.VISIBLE) layoutFavs() }
 
         snack = dev.cleanroom.launcher.ui.HomeSnack(this)
@@ -930,20 +937,54 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // A sideways drag that began on the strip's second edge goes to the rows underneath (QA r13/r14, see ScrubberView.forward).
         scrubber.startsAbove = { listShown }
         scrubber.forward = { e ->
-            val target: View = if (listShown) listLayer else homeLayer
-            val c = MotionEvent.obtain(e); c.offsetLocation((scrubber.left - target.left).toFloat(), (scrubber.top - target.top).toFloat())
+            val target: View = if (listShown) listLayer else homeBody
+            val c = MotionEvent.obtain(e); c.offsetLocation((scrubber.left - target.left).toFloat(), scrubber.top - target.top - target.translationY)
             target.dispatchTouchEvent(c); c.recycle()
         }
         root.inStrip = { x, y -> dot.hits(x, y) || (scrubber.visibility == View.VISIBLE && scrubber.hits(x - scrubber.left, y - scrubber.top)) }
-        root.allowed = { dir ->
-            if (dir > 0) !favs.canScrollVertically(-1)
-            else settings.swipeDown == SwipeDown.SHADE && !favs.canScrollVertically(1)
-        }
-        root.onSwipe = { dir, x ->
-            if (dir > 0 && settings.quickSettingsSide && dev.cleanroom.launcher.ui.QuickRoute.inZone(x, root.width, settings.stripLeft, dp(dev.cleanroom.launcher.ui.QuickRoute.ZONE_DP))) openQuickSettings()
-            else if (dir > 0 && settings.swipeDown == SwipeDown.SHADE) expandShade() else openSearch()
-        }
+        fun quick(x: Float) = settings.quickSettingsSide && dev.cleanroom.launcher.ui.QuickRoute.inZone(x, root.width, settings.stripLeft, dp(dev.cleanroom.launcher.ui.QuickRoute.ZONE_DP))
+        // 031: the direction that opens search is the swipe's, which decides as the finger lifts; the shade and the quick settings open during the drag.
+        root.allowed = { dir, x -> dir > 0 && (settings.swipeDown == SwipeDown.SHADE || quick(x)) && !favs.canScrollVertically(-1) }
+        root.onSwipe = { _, x -> if (quick(x)) openQuickSettings() else expandShade() }
+        root.listDrags = { favs.scrollState == RecyclerView.SCROLL_STATE_DRAGGING }
+        root.swipe = dev.cleanroom.launcher.ui.HomeSwipe(root, object : dev.cleanroom.launcher.ui.HomeSwipe.Host {
+            override fun mayBegin(ev: MotionEvent) = root.mayBegin(ev)
+            override fun plain() = root.enabled()
+            override fun direction(x: Float) = if (settings.swipeDown == SwipeDown.SHADE) -1 else if (quick(x)) 0 else 1
+            override fun canScroll(dir: Int) = favs.canScrollVertically(-dir)
+            override fun scrolled() = favs.stretch.scrolled
+            override fun dragged() = root.listDrags()
+            override val shift get() = motion.s
+            override fun hold() = motion.hold()
+            override fun pullBegins() { root.post(prepareSearch) }
+            override fun pull(px: Float) { if (Motion.enabled(this@HomeActivity)) motion.pull(px) }
+            override fun release(open: Boolean) { if (open) openSearch(swiped = true) else { motion.springBack(); dropPrepared() } }
+        })
     }
+
+    /** Task 031: Home under the finger, and search coming in. */
+    private val motion by lazy { dev.cleanroom.launcher.ui.HomeMotion(resources.displayMetrics.density, object : dev.cleanroom.launcher.ui.HomeMotion.Host {
+        override fun shift(px: Float) { homeBody.translationY = px }
+        override fun homeAlpha(a: Float) { homeLayer.alpha = a; scrubber.alpha = a; topScrim.alpha = a; dot.leave(a) }
+        override fun search(alpha: Float, px: Float) { searchPanel.alpha = alpha; searchPanel.enter(if (settings.resultsFromBottom) px else -px) }
+        override fun arrived() { hint.visibility = View.GONE; dot.left(); updateScrubberVisibility() }
+    }) }
+    /** 031 B: during the pull search is made ready out of sight, a little in each frame: what the lift would have to wait for. It asks nobody for anything. */
+    private val prepareSearch = Runnable {
+        if (mode != Mode.HOME || root.swipe?.pulling != true) return@Runnable
+        searchCtl.prepare()
+        root.post(layOutSearch)
+    }
+    private val layOutSearch = Runnable {
+        if (mode != Mode.HOME || root.swipe?.pulling != true || searchPanel.visibility != View.GONE) return@Runnable
+        searchPanel.applyInsets(bars.left, bars.right, bars.top, bars.bottom, keyboard.edge)
+        searchPanel.visibility = View.INVISIBLE
+    }
+    private fun dropPrepared() {
+        root.removeCallbacks(prepareSearch); root.removeCallbacks(layOutSearch)
+        if (mode != Mode.SEARCH && searchPanel.visibility == View.INVISIBLE) searchPanel.visibility = View.GONE
+    }
+    private val searchClosed get() = mode != Mode.SEARCH || motion.leaving
 
     // ------------------------------------------------------------------ data
 
@@ -988,18 +1029,19 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // loaded list); on a fresh install Home does not wait for them (see [freshFade]).
         val stripKnown = entriesLoaded || cachedStrip != null
         revealed = revealed || (ready && (favIconsReady() || (graceOver && favIconsSettled())))
-        val showStrip = ready && revealed && stripKnown && mode != Mode.SEARCH && !reorderShown
+        val showStrip = ready && revealed && stripKnown && searchClosed && !reorderShown
         val stripWas = scrubber.visibility == View.VISIBLE
         scrubber.visibility = if (showStrip) View.VISIBLE else View.GONE
+        scrubber.passive = mode == Mode.SEARCH
         if (showStrip && !stripWas && freshFade) { freshFade = false; fadeInWhenReady(scrubber) }
-        val homeVisible = ready && revealed && mode != Mode.SEARCH && (!reorderShown || reorderEntering)
+        val homeVisible = ready && revealed && searchClosed && (!reorderShown || reorderEntering)
         if (homeVisible && !revealedOnce) {
             revealedOnce = true
             freshFade = !stripKnown
             if (!listShown) fadeInHome()
         }
         homeLayer.visibility = if (homeVisible) View.VISIBLE else View.INVISIBLE
-        homeA11yVisible = homeVisible
+        homeA11yVisible = homeVisible && mode != Mode.SEARCH
         applyModalA11y()
         updateBarAppearance()
         refreshDot()
@@ -1120,13 +1162,14 @@ class HomeActivity : ComponentActivity(), SearchHost {
      */
     private fun settle() {
         if (!::searchPanel.isInitialized || revealing) return
+        motion.finish()
         listLayer.animate().cancel(); homeLayer.animate().cancel(); searchPanel.animate().cancel()
         listLayer.alpha = if (listShown) 1f else 0f
         listLayer.visibility = if (listShown) View.VISIBLE else View.INVISIBLE
         homeLayer.alpha = if (listShown) 0f else 1f
         scrubber.alpha = 1f
         val searching = mode == Mode.SEARCH
-        searchPanel.alpha = 1f
+        searchPanel.alpha = 1f; searchPanel.enter(0f)
         searchPanel.visibility = if (searching) View.VISIBLE else View.GONE
         updateScrubberVisibility()
     }
@@ -1138,7 +1181,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val light = !ThemeManager.current.dark
         if (light != barsLight) { barsLight = light; dev.cleanroom.launcher.theme.SurfaceKit.bars(window, ThemeManager.current) }
         // White icons need a soft darkening behind them unless the wallpaper is known to be dark at the top (DECISIONS r2 #1).
-        if (::topScrim.isInitialized) topScrim.visibility = if (mode == Mode.HOME && !listShown && !reorderShown) View.VISIBLE else View.GONE
+        if (::topScrim.isInitialized) topScrim.visibility = if ((mode == Mode.HOME || motion.leaving) && !listShown && !reorderShown) View.VISIBLE else View.GONE
     }
 
     /**
@@ -1201,7 +1244,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
         when {
             // 021 C1: from the bottom the best match is above the field; the message takes the other end of the list's room.
             mode == Mode.SEARCH && settings.resultsFromBottom -> snack.setInsets(0, l, r, top = bars.top + dpi(12f))
-            mode == Mode.SEARCH && keyboard.up || imeBottom > 0 -> snack.setInsets(max(imeBottom, keyboard.edge) + max(searchPanel.field.height, dpi(56f)) + dpi(24f), l, r)
+            // 031 A2: with the field at the top the message stands at the lower end of the list's room.
+            mode == Mode.SEARCH -> snack.setInsets(keyboard.edge + dpi(12f), l, r)
+            imeBottom > 0 -> snack.setInsets(imeBottom + max(searchPanel.field.height, dpi(56f)) + dpi(24f), l, r)
             else -> snack.setInsets(bars.bottom, l, r, band = dot.bandReserve, sideExtra = dot.sideColumn, buttonLeft = dot.onLeft)
         }
     }
@@ -1210,7 +1255,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun refreshDot() {
         if (!::dot.isInitialized) return
         // On Home and in the app list, not in search or the reorder screen (003 A05.3).
-        dot.setShown(settings.dotShown && ready && revealed && (mode == Mode.HOME || mode == Mode.LIST) && !reorderShown && !scrubbing)
+        dot.setShown(settings.dotShown && ready && revealed && (mode == Mode.HOME || mode == Mode.LIST) && !reorderShown && !scrubbing, withHome = motion.leaving)
     }
 
     private fun applySettings(s: Settings) {
@@ -1450,7 +1495,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             if (face != null && face.width > 0) {
                 val at = IntArray(2); val list = IntArray(2)
                 face.getLocationInWindow(at); favs.getLocationInWindow(list)
-                room.buttonX = at[0] - list[0] + face.width / 2f; room.buttonY = at[1] - list[1] + face.height / 2f
+                room.buttonX = at[0] - list[0] + face.width / 2f; room.buttonY = at[1] - list[1] + homeBody.translationY + face.height / 2f
                 room.buttonR = face.faceSize / 2f
             }
             room.bottom = favs.height - bars.bottom - dp(4f)
@@ -1469,8 +1514,15 @@ class HomeActivity : ComponentActivity(), SearchHost {
             else (favs.layoutManager as LinearLayoutManager).findViewByPosition(n - 1)?.let { favs.top + favs.translationY.toInt() + it.bottom + dpi(8f) } ?: limit // last row not on screen: the list fills it
         // Task 008: the six themes' veil goes on under the navigation bar, so its icons (dark in a light theme) stay visible there.
         homeScrim.navHeight = if (navButtons && ThemeManager.current.look.veilOnDark < 0 && ThemeManager.current.look.cover == null) bars.bottom else 0
-        homeScrim.topAreaBottom = if (topArea.visibility == View.VISIBLE) topArea.top + topArea.height else 0
-        homeScrim.contentBottom = if (ThemeManager.current.look.veilOnDark < 0) content.coerceAtMost(limit) else root.height
+        val down = max(0f, homeBody.translationY).toInt() // 031 B: under content that is pulled down the veil reaches as far
+        homeScrim.topAreaBottom = if (topArea.visibility == View.VISIBLE) topArea.top + topArea.height + down else 0
+        homeScrim.contentBottom = if (ThemeManager.current.look.veilOnDark < 0) (content + down).coerceAtMost(limit) else root.height
+    }
+
+    /** Search closed in the moment in which it opened: the keyboard it had asked for comes all the same, and nobody types any more (031 F). */
+    private val strayKeyboard = Runnable {
+        if (imeBottom > 0 && mode != Mode.SEARCH && hasWindowFocus() && root.findFocus() !is android.widget.EditText)
+            getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(root.windowToken, 0)
     }
 
     private var barLower = false
@@ -1856,12 +1908,12 @@ class HomeActivity : ComponentActivity(), SearchHost {
     /** Lays [weatherTarget] and [arrow] over the weather as it is about to be drawn; runs before every draw, and does nothing while no weather shows. */
     private fun placeWeatherTarget() {
         val v = weatherTarget
-        val scene = if (homeLayer.isShown && topArea.alpha > 0f && topArea.weatherView != null) topArea.arrowScene(homeLayer, aroundClock(),
-            dev.cleanroom.launcher.ui.Box(bars.left, bars.top, homeLayer.width - bars.right, homeLayer.height - bars.bottom)) else null
+        val scene = if (homeLayer.isShown && topArea.alpha > 0f && topArea.weatherView != null) topArea.arrowScene(homeBody, aroundClock(),
+            dev.cleanroom.launcher.ui.Box(bars.left, bars.top, homeBody.width - bars.right, homeBody.height - bars.bottom)) else null
         if (scene == null) { for (x in listOf(v, arrow)) if (x.visibility != View.INVISIBLE) x.visibility = View.INVISIBLE; return }
         val least = targetLeast
         val at = arrowSpot?.let { spot ->
-            val size = dev.cleanroom.launcher.weather.RefreshArrow.size(topArea.symbolPx(homeLayer), resources.displayMetrics.density)
+            val size = dev.cleanroom.launcher.weather.RefreshArrow.size(topArea.symbolPx(homeBody), resources.displayMetrics.density)
             dev.cleanroom.launcher.weather.ArrowPlace.fit(scene, spot, size, dpi(dev.cleanroom.launcher.weather.RefreshArrow.GAP_DP), least, anyway = true)
         }
         put(v, at?.weatherTarget ?: dev.cleanroom.launcher.weather.ArrowPlace.alone(scene, least).first)
@@ -1890,7 +1942,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             val top = favs.top + Math.floor((favs.translationY + r.top + r.translationY).toDouble()).toInt()
             if (r.height > 0 && top + r.height > listTop) near += dev.cleanroom.launcher.ui.Box(favs.left + r.left, max(top, listTop), favs.left + r.right, top + r.height)
         }
-        for (n in listOf(mediaSlot, notifHint, hint)) if (n.visibility == View.VISIBLE && n.height > 0) dev.cleanroom.launcher.ui.TouchRoom.of(n, homeLayer)?.let { near += it }
+        for (n in listOf(mediaSlot, notifHint, hint)) if (n.visibility == View.VISIBLE && n.height > 0) dev.cleanroom.launcher.ui.TouchRoom.of(n, homeBody)?.let { near += it }
         near += stripBoxes()
         return near
     }
@@ -2264,21 +2316,29 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     // ------------------------------------------------------------------ search
 
-    private fun openSearch(initial: String = "") {
+    /** [swiped]: the finger has just lifted from the swipe that opens search (031 D); every other way opens it with a fade, the field in its place. */
+    private fun openSearch(initial: String = "", swiped: Boolean = false) {
         searchPanel.results.stretch.drop()
         if (mode == Mode.SEARCH || !ready) return
+        val moves = swiped && Motion.enabled(this)
+        if (!moves) { root.swipe?.giveUp(); motion.drop() }
+        root.removeCallbacks(prepareSearch); root.removeCallbacks(layOutSearch)
         closeReorder()
         if (listShown) hideList(false)
         mode = Mode.SEARCH
         keyboard.watching = true
         searchPanel.applyInsets(bars.left, bars.right, bars.top, bars.bottom, keyboard.edge); placeSnack()
         searchUsage = app.usage.counts(System.currentTimeMillis()) // once per search session, not per keystroke
-        updateScrubberVisibility()
         searchPanel.animate().cancel()
+        if (moves) motion.open()
+        updateScrubberVisibility()
         searchPanel.visibility = View.VISIBLE
-        searchPanel.alpha = 0f
-        searchPanel.animate().alpha(1f).setDuration(150).start()
-        hint.visibility = View.GONE // the favorites hint must not shine through the result list
+        if (!moves) {
+            searchPanel.enter(0f)
+            searchPanel.alpha = 0f
+            searchPanel.animate().alpha(1f).setDuration(150).start()
+            hint.visibility = View.GONE // the favorites hint must not shine through the result list
+        }
         searchCtl.onOpen()
         searchPanel.open(initial, window)
         refreshSearch(initial)
@@ -2288,6 +2348,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun closeSearch(animate: Boolean) {
         if (mode != Mode.SEARCH) return
         mode = Mode.HOME
+        motion.turnBack()
         keyboard.watching = false
         placeSnack()
         homeUncovered()
@@ -2339,6 +2400,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             dot.onBack() -> Unit
             agendaSheet.onBack() -> Unit
             notifPanel.isOpen -> notifPanel.close()
+            root.swipe?.giveUp() == true -> Unit
             reorderShown -> closeReorder()
             mode == Mode.SEARCH -> closeSearch(true) // the keyboard, if showing, takes the first Back itself
             listShown -> hideList(true)
@@ -2374,6 +2436,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         calendarNext = null // Home was asked for meanwhile
         if (app.takeDotMenuAsk()) { openDotMenu(); return }
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
+            // 031 F: Home pressed during the pull takes it back, and opens nothing.
+            if (root.swipe?.let { it.giveUp() || it.spent && mode == Mode.HOME || android.os.SystemClock.uptimeMillis() - it.gaveUpAt < GAVE_UP_MS } == true) return
             if (dot.menuPending) { settle(); return } // the system's own HOME intent as settings end, not a press
             // Back from the launcher's own settings: the system resumes Home with a HOME intent. Not a Home press: whatever
             // was open before settings (search with its query) stays (QA r10 part 4 obs. 1).
@@ -2430,7 +2494,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         lookFade.unregister()
         startedNow = false; startedLifecycle = false
         topHeld = false
-        favs.stretch.drop(); listRv.stretch.drop()
+        favs.stretch.drop(); listRv.stretch.drop(); motion.drop()
         homeFront.started = false
         parallax.stop()
         topArea.stop()
@@ -2491,6 +2555,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus && ::root.isInitialized) root.swipe?.giveUp()
         if (!hasFocus && quickPending && resumedNow) { quickPending = false; quickRoute.worked() }
         if (::homeLayer.isInitialized) updateFront()
         if (::homeLayer.isInitialized) updateStatusBar() // a sheet or card in a window of its own came or went (QA r24 p2, 012 T16)
@@ -2620,15 +2685,16 @@ class HomeActivity : ComponentActivity(), SearchHost {
     }
 
     /** Whether (x, y) on Home is a place where a tap does nothing: no row (over the whole width), nothing to tap, no widget, media controls, companion or message. */
-    private fun free(x: Float, y: Float): Boolean {
-        if (companion?.covers(x, y) == true) return false
-        if (snack.visibility == View.VISIBLE && inside(snack, x, y)) return false
+    private fun free(x: Float, onScreen: Float): Boolean {
+        if (companion?.covers(x, onScreen) == true) return false
+        if (snack.visibility == View.VISIBLE && inside(snack, x, onScreen)) return false
+        val y = onScreen - homeBody.translationY
         for (i in 0 until favs.childCount) favs.getChildAt(i).let { v ->
             val top = favs.top + favs.translationY + v.top + v.translationY
             if (v !== mediaSlot && v.height > 0 && y >= top && y < top + v.height) return false
         }
-        for (i in 0 until homeLayer.childCount) {
-            val v = homeLayer.getChildAt(i)
+        for (i in 0 until homeBody.childCount) {
+            val v = homeBody.getChildAt(i)
             if (taps(v, x - v.left - v.translationX, y - v.top - v.translationY)) return false
         }
         return true
@@ -2863,7 +2929,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         if (!::notifHint.isInitialized) return
         if (settingsLoaded && settings.notificationsOn && !app.settings.notifHintDone) app.settings.notifHintDone = true // data from before: on once = done
         val show = settingsLoaded && ready && !settings.notificationsOn && !app.settings.notifHintDone && !firstRunSession &&
-            mode == Mode.HOME && !listShown && !reorderShown
+            (mode == Mode.HOME || motion.leaving) && !listShown && !reorderShown
         val was = notifHint.visibility == View.VISIBLE
         notifHint.visibility = if (show) View.VISIBLE else View.GONE
         if (was != show) layoutFavs(animate = homeLayer.isShown)
@@ -2884,6 +2950,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     override fun onPause() {
         super.onPause()
+        root.swipe?.giveUp()
         resumedNow = false
         updateFront()
     }
@@ -3000,6 +3067,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         /** The pull down at the list's top: a release within this time counts as a flick (DECISIONS, app list). */
         const val PULL_FLICK_MS = 300L
         const val STATE_SEARCH = "search_query"
+        /** A HOME intent this soon after a pull was taken back belongs to the press that did it. */
+        const val GAVE_UP_MS = 700L
         const val REVEAL_GRACE_MS = 600L
         /** The longest wait for favorites' icons that are being drawn anew. */
         const val ICON_GRACE_MS = 2500L

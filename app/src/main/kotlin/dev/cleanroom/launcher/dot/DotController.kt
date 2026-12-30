@@ -186,11 +186,19 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
     /** Before Home's first frame: the button is in it, without a fade (task 011 A1). */
     var atOnce = false
 
-    fun setShown(show: Boolean) {
+    /** Task 031 D: the button leaves with Home, by [leave] and [left], and not by a fade of its own. */
+    private var led = false
+    fun leave(a: Float) { if (led) button.alpha = a }
+    fun left() { if (led) { led = false; button.visibility = View.GONE } }
+
+    /** [withHome]: a hidden button leaves by [leave]. */
+    fun setShown(show: Boolean, withHome: Boolean = false) {
         wantShown = show
         if (show && !tapFaceReady()) return // appears with the right face (see onAssignments / refreshButton)
         if (show == shown && (show == (button.visibility == View.VISIBLE))) return
         shown = show
+        led = !show && withHome
+        button.passive = !show
         button.animate().cancel()
         if (show) {
             button.resetTouch()
@@ -200,7 +208,7 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
             if (atOnce) button.alpha = 1f else button.animate().alpha(1f).setDuration(FADE_MS).start()
         } else {
             button.resetTouch()
-            button.animate().alpha(0f).setDuration(FADE_MS).withEndAction { if (!shown) button.visibility = View.GONE }.start()
+            if (!led) button.animate().alpha(0f).setDuration(FADE_MS).withEndAction { if (!shown) button.visibility = View.GONE }.start()
         }
     }
 

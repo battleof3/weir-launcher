@@ -54,6 +54,12 @@ class TestKeyboard : InputMethodService() {
         running = this
     }
 
+    /** The time tools/open_bench.py reads. */
+    override fun onWindowShown() {
+        super.onWindowShown()
+        Log.i("TestKeyboard", "shown at ${android.os.SystemClock.uptimeMillis()}")
+    }
+
     override fun onDestroy() {
         running = null
         super.onDestroy()

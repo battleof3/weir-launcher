@@ -360,8 +360,11 @@ class ScrubberView(context: Context) : View(context) {
      */
     var startsAbove: () -> Boolean = { true }
 
+    /** It is on its way out: touches belong to what comes (task 031 F). */
+    var passive = false
+
     fun hits(x: Float, y: Float): Boolean {
-        if (warmTwin) return false
+        if (warmTwin || passive) return false
         val left = edgeAt(x) ?: return false
         val clear = if (left == reserveLeft) maxOf(extraBottom, buttonBottom) else 0
         return y >= bandTop(left) - (if (startsAbove()) slot(left) / 2 else 0f) && y <= minOf(bandBottom(left) + slot(left) / 2, height - insetBottom - clear.toFloat())

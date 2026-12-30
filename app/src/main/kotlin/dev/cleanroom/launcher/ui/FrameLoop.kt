@@ -10,7 +10,7 @@ import android.view.Choreographer
  * Changes made while a touch or a scroll is handled need no loop: they are applied at once and are in the same frame.
  * Main thread only.
  */
-class FrameLoop(private val step: (dtSeconds: Float) -> Boolean) {
+class FrameLoop(private val longest: Float = LONGEST, private val step: (dtSeconds: Float) -> Boolean) {
     private var last = 0L
     /** A next frame is asked for. */
     var running = false
@@ -21,8 +21,8 @@ class FrameLoop(private val step: (dtSeconds: Float) -> Boolean) {
 
     private val callback = Choreographer.FrameCallback { now ->
         if (!running) return@FrameCallback
-        // The first frame after a start counts as one frame's time; a stall is not made up for in one jump.
-        val dt = if (last == 0L) FIRST else ((now - last) / 1e9f).coerceIn(0f, LONGEST)
+        // The first frame after a start counts as one frame's time; a stall longer than [longest] is not made up for in one jump.
+        val dt = if (last == 0L) FIRST else ((now - last) / 1e9f).coerceIn(0f, longest)
         last = now
         running = false // [step] may call [wake] or [stop] itself
         frames++

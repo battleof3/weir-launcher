@@ -44,6 +44,7 @@ internal class ArrowCheck(private val app: LauncherApp, private val only: String
 
     private fun next(all: List<Case>, i: Int, done: () -> Unit) {
         val c = all.getOrNull(i) ?: return done()
+        app.saveTopHeight("") // what Home keeps while it is in view would come from the case before
         app.settings.update { c.s }
         still(4, 6) {
             val root = ScrubberView.live.lastOrNull { !it.warmTwin && it.isAttachedToWindow }?.rootView
@@ -55,6 +56,7 @@ internal class ArrowCheck(private val app: LauncherApp, private val only: String
             fun state(k: Int) {
                 val s = states.getOrNull(k)
                 if (s == null) { say(c, spots, could, bad); return next(all, i + 1, done) }
+                app.saveTopHeight("")
                 area.pretendNow(WeatherDisplay("\u2066${if (s.first < 0) "-23" else "5"}°\u2069", WeatherCondition.RAIN, true, false, "weather", "High 23° · Low -23°"), s.second,
                     if (s.third) List(3) { n -> AgendaEvent(-1L - n, System.currentTimeMillis() + 3_600_000L * (n + 1), System.currentTimeMillis() + 3_600_000L * (n + 2), false, "M".repeat(60), 0, 0) } else emptyList())
                 still(2, 2) { look(root, area, s, spots, could, bad); state(k + 1) }
@@ -97,7 +99,9 @@ internal class ArrowCheck(private val app: LauncherApp, private val only: String
         walk(root)
         val outside = views.filter { it is AppRowView || it is ScrubberView && !it.warmTwin }.map { v ->
             if (v is ScrubberView) v.touchRect(app.settings.current().stripLeft).let { r -> TouchRoom.of(v, root, Box(r.left, r.top, r.right, r.bottom))!! } else TouchRoom.of(v, root)!! }
-        val scene = area.arrowScene(root, outside, Box(0, 0, root.width, root.height))
+        // Where the system bars are, or would be, a touch is the system's.
+        val bars = androidx.core.view.ViewCompat.getRootWindowInsets(root)!!.getInsetsIgnoringVisibility(androidx.core.view.WindowInsetsCompat.Type.systemBars() or androidx.core.view.WindowInsetsCompat.Type.displayCutout())
+        val scene = area.arrowScene(root, outside, Box(bars.left, bars.top, root.width - bars.right, root.height - bars.bottom))
         if (part != null && scene != null) told("seen", scene)
         val size = RefreshArrow.size(area.symbolPx(root), d); val gap = Math.round(4 * d); val least = Math.ceil(48.0 * d).toInt()
         could += if (scene == null) emptySet() else ArrowPlace.Spot.entries.filter { ArrowPlace.fit(scene, it, size, gap, least) != null }.toSet()

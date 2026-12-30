@@ -82,7 +82,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Home messages** use the launcher's own pill (`HomeSnack`, 2.5 s; it can be swiped away, task 024 F2). On Home it is centered in the dot button's band below the last favorite row, keeping the button's column free on the button's side only and centered in the remaining width (QA r19 part 1: a two-line message grew upward over the last favorite); a message still taller than the band first gets smaller text (14 sp down to 12 sp), and only then grows upward. The tenth-favorite message is shorter ("Over 9 favorites may need scrolling"), so it fits on one line. With the keyboard up it sits above the search field. Search and the notification panel use the same pill (task 007: no system toasts on the launcher's own surfaces).
 - **Home prompt:** shown once, only if the launcher lacks the home role; `RoleManager` (API 29+) or `ACTION_HOME_SETTINGS`. Touches are swallowed for 400 ms after its dialog closes.
 - **Cold-start reveal:** favorites, strip and dot button are revealed together with one 150 ms fade once ready; With notifications on the reveal also waits for the first notification snapshot. After a 600 ms grace the icons alone are waited for, up to 2.5 s in all, while any favorite's icon is still being drawn (the first start after an update or a change of look): Home comes a little later, but no row shows a blank disc (QA r25 p3 F1). An icon that can't be drawn is not waited for. The rows' low place is worked out with the first placement; before round 28 the first frame of every start had them at the top. The favorites list has no item animator until the reveal has finished.
-- **Swipe down (task 004, spec 04):** notification shade (default, 024 B1) or search. A swipe triggers on a drag of more than 1/8 of the screen height or a fling above the platform minimum (after 2x touch slop), anywhere except the strip, and on the favorites only when the list is at its top. Shade uses reflection on the status-bar service (`EXPAND_STATUS_BAR`, toast on failure); in shade mode swipe up on Home opens search (when favorites cannot scroll further). Setting "Home opens search by typing" (`homeOpensSearch`, on); the hardware search key and hardware-keyboard typing also open search.
+- **Swipe down (task 004, spec 04):** notification shade (default, 024 B1) or search. The swipe that opens search is decided as the finger lifts ("Task 031"); the one for the shade or the quick settings triggers during a drag of more than 1/8 of the screen height or a fling above the platform minimum (after 2x touch slop), anywhere except the strip, and on the favorites only when the list is at its top. Shade uses reflection on the status-bar service (`EXPAND_STATUS_BAR`, toast on failure); in shade mode swipe up on Home opens search (when favorites cannot scroll further). Setting "Home opens search by typing" (`homeOpensSearch`, on); the hardware search key and hardware-keyboard typing also open search.
 - **Display size / look:** see "Size, look and motion".
 - **Home press closes every dialog (QA r10 part 4 FAIL):** dialogs Home shows (number picker, contact menu, panel chooser, dot explanations, weather card) are registered in `HomeDialogs`; a Home press dismisses them all, and a number lookup that finishes after the press shows nothing.
 - **Return from the launcher's settings (QA r10 part 4 obs. 1):** where the system resumes Home with a HOME intent when settings end, one arriving within 1.5 s of settings finishing itself is not taken as a Home press: search opened before settings stays open with its query. A real Home press from settings still gives plain Home.
@@ -126,7 +126,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Debug-only `:notifier` app** posts the scenarios for 06 §13, including `headsup` (id 801).
 
 ## Search and search sources (specs 04, 07, task 003)
-- **Layout (answer 004 item 1):** the field stays at the bottom above the keyboard or navigation bar; results read top to bottom (from the bottom as a choice, task 021): apps (best first), contacts, device settings, messages, web last. No app match: the "no apps match" message only if no section but web has rows, then the app-store row, then the other sections, then web. Long lists scroll and the keyboard hides on scroll (from the bottom it stays). Not implemented: swipe down on results to close; the optional extra store row with matching apps stays hidden. The search panel's menu button opens launcher settings scrolled to the Search group.
+- **Layout (answer 004 item 1):** the field is at the top of the screen with the results below it, or at the bottom above the keyboard with the results running up from it ("Task 031", "Task 021"); from the top: apps (best first), contacts, device settings, messages, web last. No app match: the "no apps match" message only if no section but web has rows, then the app-store row, then the other sections, then web. Long lists scroll and the keyboard hides on scroll (from the bottom it stays). Not implemented: swipe down on results to close; the optional extra store row with matching apps stays hidden. The search panel's menu button opens launcher settings scrolled to the Search group.
 - **Matching:** typo tier compares prefixes (from the start and each word start) of length query +- allowed edits, smallest distance ("spotfy" finds "Spotify"; answer 001); non-Latin queries match on the transliteration and on the lower-cased original (CJK: 1 edit from 4 characters); best tier wins ("map" in "Google Maps" is word start). Ranking inside a tier: 28-day usage, then fewer edits (typo tier), then alphabetical; capped at 50.
 - **Debounce:** slower sources 150 ms; settings search is immediate. SearchState keeps contact rows whose name still matches while typing and for same-text refreshes.
 - **Settings index (07 §3.2):** generated by `tools/settings-index/generate.py` from the AOSP Settings tag android-14.0.0_r75; 70 screens in `assets/settings_index/settings_index.json` (entries needing extras a launcher cannot supply were dropped); Apache-2.0 license ships with it. Sub-screens: link graph up to 3 levels; entries matching only via their summary are shown. `canOpen` hides what does not resolve; NFC-related entries need `android.hardware.nfc`. Screens open with NEW_TASK|CLEAR_TASK. `auto_rotate` highlights `device_state_auto_rotate` where the framework uses per-device-state rotation.
@@ -223,7 +223,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 | 71 | web | search_what | Search | What to search | What to search › The web | **On**, Off | Web search row | both | Search |
 | 72 | store | search_what | Search | What to search | What to search › The app store, when no app matches | **On**, Off | Show the app-store search row | both | Search |
 | 73 | web_target | web_target | Search | What to search | Search the web with | **Default browser**, Google app | Web searches go to | Advanced | – |
-| 74 | result_order | result_order | Search | Results | Best match | **At the top**, Next to the search field | Result order | both | Search |
+| 74 | result_order | result_order | Search | Results | Search field | **At the top**, At the bottom | Result order | both | Search |
 | 75 | density | density | Search | Results | Number of results | Fewest, **Standard**, Most | Number of results, Result density | Advanced | Search |
 | 76 | notif | notif | Notifications | Notifications | Show notifications | On, **Off**. Needs access | Show notifications in the launcher | both | Notice, Home |
 | 77 | notif_hide | notif_hide | Notifications | Notifications | Hide their text | On, **Off** | Hide notification text | both | Notice, Home |
@@ -975,6 +975,29 @@ Changed:
 - **The slider** stores when the finger lifts; the summary follows the finger before that. "Back to every 4 hours" is its reset.
 - **A clock set back** more than 5 minutes behind the last attempt makes one attempt, with Off none. The launcher hears of the change at once while Home shows, otherwise when Home is back.
 
+## Task 031: the search field's place, and the swipe that opens search
+### The field at the top (`SearchPanel`)
+- **Same views in both places:** only the layout differs, so a change of the setting keeps the text, the cursor and the focus. The order for keyboards and screen readers follows from the places on the screen.
+- **Measures:** field 8 dp below the status bar or the cutout; first row 12 dp below the field (4 and 8). In windows under 600 dp high: 4, 2 and 2. The list ends where `KeyboardEdge` says, 8 dp of room below its last row.
+- **Rows are cut at the edges of the list's room** in both places, also while an end stretches; before, they reached up to 8 dp past it.
+- **Down, Up and Tab** go by the same code as from the bottom, turned over. Left and right reach a contact's buttons.
+- **Messages** stand 12 dp above the keyboard or the navigation bar.
+- **A keyboard of 420 dp on a screen 569 dp high** leaves 55 dp for the list, less than one row of 60 dp; the rows are cut there. 021 asks for whole rows with 300 dp.
+### The swipe (`HomeSwipe` the touch, `HomePull` the numbers, `HomeMotion` what moves)
+- **Values of C:** 16 dp, 300 dp per second forward or back, a quarter of the farthest way back, an eighth of the screen height.
+- **The speed** is measured over the last 50 ms of the touch's own times. A lift within 20 ms at the last place counts as the end of the last movement, not as a pause.
+- **The pull begins** at 16 dp from where the finger went down (twice the touch slop, the rule from before), and counts from that point also when it lies between two events.
+- **What moves** is one container with everything on Home but the veil, the strip and the button. The veil reaches as far down as the content that is pulled down.
+- **All touches pass through `HomeSwipe` first.** At the start of the pull the views under the finger get a cancel. Favorites that were being scrolled are kept waiting instead, and go on from the same place when the finger comes back.
+- **A view that keeps a touch for itself** (a widget that scrolls, a row swiped sideways) ends the watching for that touch, by the platform's own request not to be interrupted.
+- **A finger on Home while it springs back** holds it where it is until the finger lifts or pulls on, as the lists' ends do. Otherwise the row would leave from under a tap.
+- **The opening:** Home out in 100 ms and back on its spring meanwhile, search in within 100 ms of fading and 180 ms of moving over 24 dp. All of it goes by one clock and by the real time, so a slow first frame doesn't make it longer.
+- **Search is prepared during the pull** (031 B): its sources are looked up and its first layout is made while it is invisible, one step a frame. It has no focus and asks for nothing; what isn't used is dropped when Home springs back, and the lookups are good for 5 seconds.
+- **A keyboard that arrives after search was closed** (closed in the moment in which it opened) is sent away again.
+- **The system's assist request** doesn't open search: the launcher has never offered itself for it. Typing, the dot button, the search key and Home pressed on Home do, as before.
+- **Home pressed during a pull** may reach the launcher after the pull has ended: a HOME intent within 700 ms of it opens nothing.
+- **The dot button fading out** takes no touches any more, also where it hides for the strip.
+
 ## QA round 36 (round 37)
 - **Memory after a scrub:** what differed from one start to the next was not memory in use but pictures no longer used, native memory the runtime frees only when it collects: after a forced collection 0.8.0
   holds the same 57 MB after an install and after a restart, and without one up to 5 MB more. So the collection of 011 B1 is asked for 4 s after the strip was used, too.
@@ -1102,14 +1125,14 @@ Numbers are dp at the default size step (1.15) unless marked as fixed.
   notification panel gain from it too.
 
 ## Task 021: search results from the bottom
-The setting is `results_from_bottom` (Search, Results, "Result order"); the default is from the top. From the top nothing changed but the field's place.
+The setting is `results_from_bottom` (Search, Results, "Search field": At the top, At the bottom); the default is the top. What follows is for the bottom unless it says "both".
 - **One list, turned:** `SearchLayout.build` makes the same rows for both orders; `fromField` then moves each heading behind its rows, and the list's layout manager runs
   in reverse, so that item 0 is the row at the field. The best row ends 12 dp above the field, as from the top.
 - **The step (B4):** `Answers` holds what the slower sources bring until all have answered or 300 ms after the last change of the query (`WAIT_MS`). Till then a section shows what it showed when the
   query changed, as far as it still fits. The app-store row and the web row come at once. While the step is waited for, the web row carries no hint, unless it carried it before.
 - **Late rows** wait for `SearchList.atRest`: no finger, no scrolling, no stretch, and the tap of a lifting finger done. A tap that began before the query changed is canceled. The place kept is the lower edge of
   the lowest row in full view, or of the next one up that is still in the list. The same query again (a permission given, back from settings) counts as late rows, so the list stays where it is.
-- **The room (C1), both orders:** `KeyboardEdge` takes the highest of the navigation bar, the keyboard's reported height and the lower end of the visible area. While search is open it
+- **The room (C1), both places of the field:** `KeyboardEdge` takes the highest of the navigation bar, the keyboard's reported height and the lower end of the visible area. While search is open it
   reads the visible area before each drawn frame on Android 11 and later (nobody outside the process is asked there), before that after each layout.
 - **A suggestions bar is only seen where the platform reports it.** On the Android 14 image a bar in the platform's candidates view is left out of the visible area when the keyboard's window begins exactly
   at the bar: a keyboard's inset of 0 px is dropped, and the visible area then ends at the keys. No public call tells an app about such a bar. With a window that begins above the bar (the
@@ -1117,7 +1140,7 @@ The setting is `results_from_bottom` (Search, Results, "Result order"); the defa
 - **Movement (C2):** on Android 11 and later the field goes by the animation's height in every frame and the rows with it, as the list's lower end is the field's upper edge. Earlier, and for keyboards that
   change without an animation, all go to the place in one step.
 - **With 3 buttons** the field stands 12 dp higher than needed when no keyboard is up, as before; a closing keyboard now ends at that place without a jump.
-- **Low screens (C1), both orders:** in a window under 600 dp high the spaces around the field shrink from 8, 4 and 8 dp to 2, 2 and 4. On 320 x 569 dp with 300 dp of keys and the navigation bar
+- **Low screens (C1), both places of the field:** in a window under 600 dp high the spaces around the field shrink from 8, 4 and 8 dp to 2, 2 and 4. On 320 x 569 dp with 300 dp of keys and the navigation bar
   below them, the largest font and the default size step, two results are whole. It goes by the window, not by the keyboard, so nothing shifts during its movement.
 - **The web and store rows' titles** take a short form ("App store: “al”", "Web: “al”") where the sentence leaves no room for the query, and then the query alone.
 - **Rows of the same query again** stay, the messages too, until the new ones are there; before, the messages section went and came back.
