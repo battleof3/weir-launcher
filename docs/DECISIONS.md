@@ -38,7 +38,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Is a package gone?** `notInstalled` asks with `MATCH_UNINSTALLED_PACKAGES` and looks at the installed flag, so an app on unmounted storage is not taken for uninstalled (favorites and the dot button use this too).
 - **Section gap (answer 006 S1):** 24 dp (scaled by the size step) above the first row of every section including `#` and the extra section, as an item decoration; the same gap in the action picker between letters.
 - **Most-used ordering:** the usage snapshot is taken when the list opens; it never reorders on screen. Package changes while open animate as row insert/remove (120 ms) and keep the snapshot. Usage = 28-day counts with the 60 s rule; search history is a separate table; rows older than 30 days are pruned.
-- **Package changes:** every callback or profile broadcast triggers a debounced (120 ms) re-read of all profiles; a profile that fails to read keeps its previous entries. A removal is confirmed after 2.5 s before the favorite slot is dropped.
+- **Package changes:** every callback or profile broadcast triggers a debounced (120 ms) re-read of all profiles; a profile that fails to read keeps its previous entries. What is remembered for an entry that isn't listed: "Unavailable apps".
 - **Work profile:** a locked profile is treated like an unavailable one; a paused profile's entries are drawn dimmed. Tapping a dimmed row launches through `LauncherApps.startMainActivity` (the system's own unpause prompt); not recorded in usage. Dimmed launches never call `requestQuietModeEnabled`.
 - **Caching:** labels and normalized forms cached on disk per component (APK stamp); icons of all entries likewise (24 MB memory cache, about 430 icons at 400 dpi, demand-first queue, failed loads retry after 1, 2, 3 s; availability callbacks do not evict icons). The entry list itself is never cached (live query every start).
 - **Pull-down at the top of the list** (more than 1/8 of the list's height) returns to Home; so does a quick flick down there (released within 300 ms after at least 1/16 of the height, `PULL_FLICK_MS`), however few move events the drag delivers (QA r19 part 1, 001 #29).
@@ -61,7 +61,12 @@ answer numbers name what an entry implements; later answers and tasks win over e
 
 ## Home, favorites and top area
 - **Favorites (spec 03):** not pre-filled; soft limit hint toast when an add moves the count from 9 to above 9; hint when none saved ("No favorites yet") or all temporarily unavailable ("Your favorites are unavailable ..."; stored favorites untouched). The empty-state hint hides while the list loads. Favorite icons are persisted (`files/fav-icons`) and read at process start; Home is revealed once every visible favorite has its icon, or after a 600 ms grace. Favorites use the app list's column geometry (16 dp + 34 dp letter column).
-- **Unavailable apps:** a favorite whose package is definitely not installed in an unlocked, non-quiet profile is dropped at once (answer 001); present-but-unavailable ones are kept 14 days. Dot assignments follow the same rule; assignments of a profile that no longer exists are cleared at once.
+- **Unavailable apps (answer 021):** an entry that isn't listed while its app is installed is remembered for 14 days, whatever other entries the app has; its favorite, dot button actions and icon come back with it.
+  - **Gone** means that the system, asked for the app itself, says twice, at least a second apart, that it isn't installed in an unlocked, running profile (`GoneLooks`). One look isn't enough: during an update or right after a start it can be wrong. An empty or short list deletes nothing.
+  - **Moving:** if exactly one entry is left and it is no favorite, the first remembered favorite takes it and keeps the entry the user chose as its way back for 14 days, over several moves (`FavoritesLogic`, `WayBack`). Dot button actions do the same, whatever else uses the entry.
+  - **After a favorite that had moved is removed,** none of the app's other remembered favorites takes the freed entry: to the user it would look as if the removal had failed. They still return with their own entries.
+  - **Stored** in tables of their own (`favorite_ways`, `assignment_ways`), and icons on loan as lines that older builds skip. The old tables keep their form, so 0.8.0 can still read them.
+  - Assignments of a profile that no longer exists are cleared at once.
 - **Default placement (answer 007 §1):** with the top-area height on automatic the favorites sit low: the bottom edge of the last row is at `min(0.9 x full screen height, top of the dot button's band)` (`LowPlacement`), the list stacks from the end and grows upward, scrolling from its first row when it no longer fits. Nine rows fit with "Nothing". A set height uses the older placement directly below the top area (0 dp starts them just under the status bar).
 - **Heads-up room:** upper limit with "Nothing" = status bar + system UI's `heads_up_status_bar_padding` + `notification_min_height` (read by name at run time on a worker thread started 1.5 s after Home; fallbacks 8 dp and 88 dp) + 36 dp per unit of font scale above 1 + an 8 dp margin (320 px on the emulator). With a clock or widget the limit is directly below it. The hint card still pushes the list below it. Only verified on the emulator image.
 - **Top area (task 004 B4):** content nothing (default) / clock / widget; height automatic (default) or set. Clock (answer 009 §1): 76 sp time on one line (`FitTextView`, shrinks to fit, at least 24 sp; day period at 40 %), 19 sp date 2 dp under it; time and date are not scaled by the size step (as before), the padding is; locale patterns from `getBestDateTimePattern`; refreshes on time, zone and locale changes and the 12/24 h setting. Widget: one; automatic height = max(minHeight, minResizeHeight); the size is pushed to the provider on creation, layout and size change; choosing "Widget" keeps a valid stored widget, otherwise starts the picker; a broken widget acts as "nothing" while the setting stays. A set height is capped at 85 % of the usable height and leaves one row plus the dot band.
@@ -367,6 +372,12 @@ Kept, with the reason:
 - **Weather location shown as "device" (O12):** the setting is stored as "device" only in the permission's granted callback; "location read: none" is the emulator without a last known location (with the permission granted).
 - **Test theme row title and "now" in cream (QA r18):** titles use the primary text color; the wallpaper accent is for sublines, strip and the dot button (007 T10).
 
+### QA r38 (round 39), kept as they are
+- **Agenda at a set height of 250 dp:** no row is drawn, because whole rows only are kept and the room left is smaller than one.
+- **A row faintly visible through Glass's sheets:** they are 94% opaque, see "Glass and Aero".
+- **Skeuomorphic's rows below the 90% line:** its panel cuts them at the stitch line ("Task 026 B").
+- **Letters close to each other, or over icons, at the bulge:** the owner approved the look.
+
 ### QA r22 parts 1 to 3 (round 24)
 Kept as they are:
 - **Light status icons over the dimmed sheet, faint strip letters over a busy wallpaper in Default, One line at the start side, 40 dp clocks, high and low after choosing Glance, steps from 0, contacts question:** as in "QA r21" below.
@@ -419,7 +430,7 @@ Changed:
 - **Source:** `MediaSessionManager` sessions through the launcher's notification-listener component (spec 06 §1 item 1; the notifications toggle need not be on). Registered only between Home's onStart and onStop, 450 ms after onStart (never on the start-up path), and only with the setting on and access granted; with either missing nothing runs.
 - **Which session** (one that was swiped away is passed over, "Task 026"): the playing one (also buffering, connecting, skipping) with the latest "went to playing" time, per session token in memory; a session first seen while playing ranks by the platform's order. Otherwise the most recently paused one within the grace.
 - **Times:** after a pause the element stays 10 minutes with play shown (debug knob `--el media_grace_ms N`); a stopped, errored or gone session removes it at once.
-- **Place:** directly above the first favorite row, never above the favorites' upper limit (below the top area, the heads-up room or the hint card). While shown it counts as content: on automatic height the favorites' bottom edge stays and they may scroll; with a set height they move down by its height (answer 007 §1 as amended by 006 B2). The picture starts where the favorites' icons or plates start and the buttons end before the strip's touch area. In right-to-left the places mirror with the rows. Not shown in the app list or search.
+- **Place:** directly above the first favorite row, never above the favorites' upper limit (below the top area, the heads-up room or the hint card). While shown it counts as content: on automatic height the favorites' bottom edge stays and they may scroll; with a set height they move down by its height (answer 007 §1 as amended by 006 B2). The picture starts where "Task 026 A" says and the buttons end before the strip's touch area. In right-to-left the places mirror with the rows. Not shown in the app list or search.
 - **Look and measures:** see "Task 019".
 - **Actions:** controls call the session's transport controls; a tap elsewhere on the controls, the gaps included, opens the session's activity (background start allowed on API 34+), else the app's launch intent.
 - **Motion:** fades with `Motion.FAST`/`EXIT`, track change cross-fades the content; instant with animations off. While it fades out the slot keeps the card's height (`mediaSlotH`) and follows the rows as they slide up (004 T27 FAIL in QA r19 part 2: the slot shrank to 1 px at once, so the fade was clipped and the card vanished in one frame).
@@ -545,6 +556,7 @@ Changed:
 - **Keys:** a chosen icon adds pack, pack version, drawable, theme dark value, tint and palette to the entry's cache key; "own icon" is the system's file. All choices together add a hash to the key of the favorites kept for the first frame. A choice therefore goes through the same redraw as a change of pack (010 E3).
 - **Gone and back:** pack not installed or disabled, or drawable missing: drawn as if nothing were chosen, the choice stays, and the chooser's "Use the launcher's icon setting" is not offered while nothing is in effect. Choices go with the app by the rules for favorites, but without their time limit for apps that are only out of reach. An update that renames the app's only activity takes the choice along.
 - **Catalog:** headings and rows show as soon as the pack's list is read; names that turn out to have no picture leave afterward. Resource names are listed once by id (`PackCatalog.resolve`), because looking up 16,000 names one by one takes the platform far longer. The catalog is read each time a pack is opened and let go with the screen. Without a catalog the drawables of the appfilter's item rows are listed; calendar prefixes are not drawables and are left out. A long press shows an icon's name.
+- **On loan (answer 021):** while an entry with a chosen icon isn't listed and one entry of the app is left, that one shows the icon if it has none of its own. The loan ends when the entry returns; the count on the Icons screen leaves it out.
 - **Names** are the drawable's, without a leading `ic_`, with spaces and a capital first letter.
 - **Icons screen:** the count and the reset are one row; settings search finds it as "Reset chosen icons".
 
@@ -699,6 +711,7 @@ Changed:
 - **Swipe down (B1):** the default is the notification shade. 0.8.0 and earlier wrote `swipe_down` with every change of any setting, so a stored "search" doesn't tell a choice from the old default: that key isn't read any
   more. `swipe_down_v2` holds the choice from now on. The shade is the first option in the list.
 - **Zone (B2):** the outer quarter of the root view's width on the strip's side, compared with where the finger went down. The strip's touch area, the dot button and a companion with Follow on are asked first, as for every swipe.
+  On Home the strip's area starts at its first entry's upper edge. The half slot above it belongs to the strip only while the app list is shown; on Home a swipe down from there opens the quick settings (T7).
 - **Way to the quick settings:** `expandSettingsPanel` of the status-bar service, also for the dot button's action. An error counts as failed at once; without one, Home has to lose the window focus within 500 ms. If Home had
   no focus at the start, or was paused meanwhile, nothing is concluded. Then the accessibility service's action, if it is on, else the shade. Two failures in a row are kept with `Build.FINGERPRINT` (preferences file `routes`), a success clears them.
 - **The access row (B2):** the switch's row says what is missing; since a tap on that row turns the switch, a row of its own below it, "Allow opening the quick settings", offers the access. It exists only then.
@@ -728,6 +741,7 @@ Changed:
   named families stand in.
 - **Default** draws the texts beside its clock light (300) from now on; every other theme keeps its own weights until the owner of the phone picks one.
 - **The weekday,** where a theme makes it bolder, stays bolder: by 200 or more if the font has that, else its boldest.
+- **Shadow under thin letters, four dark themes:** in Wallpaper tint, Aero, Skeuomorphic and Hive in dark the thinnest weight stayed under the target over a busy wallpaper (024 T14). Its shadow is drawn four times under the time and six times under the other texts there. The agenda's lines keep the theme's own weight (C1), so they keep their shadow too, although QA read some of them below the target.
 - **Shadow under thin letters:** a clock text thinner than the theme's own casts a weaker shadow and lost up to 17% contrast over a busy wallpaper. Its shadow is drawn twice, below 300 three times. Contrast is then what it was (1% less at most).
 - **Size** is 60 to 140% of the size drawn before, in steps of 10. Above 100% the width is the limit, measured with the small day period; the panel says when it was reached. The One line layout scales everything on its line.
   Analog's face takes at most 0.46 of the width. The first favorite stays where it is.
@@ -857,9 +871,9 @@ Numbers are dp at the default size step (1.15) unless marked as fixed.
 ### A. Rows
 - **The app list's rows are the measure:** row 48, icon about 31, label at 112 at the default step; the five steps give 37.6, 41.6, 48, 54.4 and 62.8 dp. At the two smaller steps rows on Home are under the usual 48 dp for touch, as in the list; the task asks for
   it. The reorder screen, the favorites page and search keep 48 at the least.
-- **The media controls keep their size** (T6). Their picture starts as near the icons' new edge as its size allows; only the texts' room may be a few dp narrower.
+- **The media controls keep their size** (T6). Their picture starts at the icons' edge only where that is at most 1 dp later than before 026, else where it started then (48 dp at the default step, the icons at 52.4), so that title and artist keep their width.
 - **More rows are on screen,** so a scroll of Home draws more: with 20 favorites 95% of the frames within 57 to 61 ms instead of 48 on the emulator. Accepted, because it comes from the sizes asked for: with as many rows on screen (the largest step
-  against ea13a43's default) both builds have 48, and ea13a43 at its smallest step has 57.
+  against ea13a43's default) both builds have 48, and ea13a43 at its smallest step has 57. Painting every row into a layer while it scrolls, as Glass does, was tried in round 39 and changed nothing beyond the spread between runs.
 
 ### B. The ends of the list
 - **One lower edge for every placement:** 90% of the screen or the upper edge of the dot button's band, whichever is higher. At a set height the list reached the bottom bar before.

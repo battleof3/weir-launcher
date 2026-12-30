@@ -1,11 +1,11 @@
 # Status
 
-Round 38: the feedback of QA round 37 and task 026, which complete version 0.9.0 (versionCode 13). Weir (package
+Round 39: a repair round for version 0.9.0 (versionCode 14): answer 021 and the feedback of QA round 38. Weir (package
 `dev.cleanroom.launcher`) is a home-screen launcher built with Android Views, minSdk 26, targetSdk 36. Full check:
-`gradle assembleDebug assembleRelease testDebugUnitTest lintDebug` (720 unit tests, 0 failed; lint without errors) and
+`gradle assembleDebug assembleRelease testDebugUnitTest lintDebug` (742 unit tests, 0 failed; lint without errors) and
 `tools/spelling.py` (nothing found). The APKs in `app/build/outputs` are built from the round's last commit; the release one is unsigned,
 because no release key is kept here. Building, signing and the scripts named below are in `docs/BUILDING.md`. The previous reports are in
-`docs/history` (`STATUS-r37.md` for task 024).
+`docs/history` (`STATUS-r38.md` for task 026).
 
 ## What the build does
 Everything edition 2 describes, with:
@@ -23,7 +23,7 @@ Everything edition 2 describes, with:
 - **Clock (008 B, 024 C):** layouts Standard, Big, One line, Analog, Glance; next alarm, battery, steps, screen time. Clock style sets the weight of the time and of the other texts, the size (60 to 140%) and the alignment.
 - **Weather (005, 024 D):** a tap opens a weather app (found automatically or picked) or the weather card; a long press always opens the card.
 - **Widget (004, 024 E):** picked by app, with previews; centered, a square one stays square.
-- **Favorites (024 A):** a page of their own to choose and order them.
+- **Favorites (024 A):** a page of their own to choose and order them. A favorite, dot button action or icon whose entry isn't listed is remembered for 14 days, or moves to the app's only other entry and finds its way back (answer 021).
 - **Gestures (024 B):** swipe down for the notifications (or search), on the strip's side for the quick settings; double tap to lock on empty space, the strip or the top edge (off by default).
 - **Icons (010, 013, 015, 016):** any installed pack, plates, sticky notes, category icons, an icon of its own for any app. The Icons screen
   gets and updates Arcticons. `-PnoInstaller`, `-PnoSteps`, `-PnoScreenTime`, `-PnoSms` leave parts out.
@@ -32,43 +32,31 @@ Everything edition 2 describes, with:
   wallpaper first.
 
 ## This round, item by item
-**For the owner:** the pictures T12 asks for, light and dark, are in `~/owner-sheets` (`026-*.png`), not in git. Key pictures are in `docs/screenshots/038`: Home beside the list, the letters, the media controls before and after, being swiped away and their setting, 20 favorites, the update.
-
-**Feedback of QA round 37**
 | Item | Result |
 |---|---|
-| 024 C3, a centered date cut off at large text | **fixed**: the date takes its short form, then smaller letters, and is never cut; looked at in all layouts at 320 dp and font size 2.0 |
-| Favorites page: the check box lost its role for screen readers | **fixed**: the role was right in 4 of 4 node dumps, after ticking too; ea13a43 showed the fault |
-| 024 T17, memory after the first opening of the widget picker | **left, explained**: +3.7 MB after the first closing, +0.8 and +1.3 MB after the second and third (one run, debug build). It is mostly native memory. Probably the apps' icons, the platform's code for widgets and what its allocator keeps; that is inferred, no heap dump was made. No small and safe way to give it back was found, and 0.8.0 is over the limit as well |
-| 024 T22, the letters' edges on Pure black | **left on purpose**: last round's contrast fix (`478e45f`) draws the letters' shadow four times instead of three, which makes their edges look heavier. Compact's letters now have it too (026 C4) |
-| The quick settings helper that makes the route fail | **documented** in `docs/BUILDING.md` and run: error, silence, and back to normal |
+| Answer 021: a favorite lost because its entry isn't listed | **fixed**, with dot button actions and chosen icons. Four new tests failed on the old code first. Details below |
+| 024 T7: a swipe down that starts right above the strip | **fixed**: on Home the strip reached half a letter's slot (8 dp) above its first letter. Swipes starting 4 to 40 px (1.6 to 16 dp) above it at two speeds opened the quick settings 41 of 42 times: strip on the right, on the left with the dot button hidden, force-RTL, 3 buttons with animations off. The one miss (left, 8 px) came while the computer was compiling; the same swipe then worked 20 of 20 times on each side. Scrubs from just inside the area: 10 of 10 opened nothing. QA's other scrub paths weren't repeated |
+| 026 T6: title and artist narrower than in ea13a43 | **fixed**: as wide as there in six combinations of screen width and size (224.0 to 108.4 dp), picture and buttons in the same places |
+| 024 T14: 13 readings under the target | **5 improved, 8 left**: the date in four dark themes and Wallpaper tint's colon have more shadow. By our own measure, which reads lower than QA's, the dates went from 4.12 to 6.18 (Wallpaper tint), 3.68 to 4.38 (Aero), 3.42 to 4.17 (Skeuomorphic) and 3.63 to 4.37 (Hive), the colon from 4.33 to 5.69. Carried over to QA's figures that is above the target, but QA's own measure has to show it. The 8 agenda lines keep the theme's own weight, so they aren't thin texts, and look as before. A test holds every other theme and weight to what it had |
+| Scrolling Home with 20 favorites | **left**: painting the rows into layers was tried, 4 runs each in turn: 95% of the frames within 55 and 50.5 ms, 90% within 48 in both, which is within the spread |
+| Smaller observations | kept, with the reasons in DECISIONS, "QA r38" |
 
-**Task 026**
-| Part | Result |
-|---|---|
-| A, favorites like the list (T1 to T7) | **met**, but for the last line. Rows, icons and labels are the list's at all five steps, on either side and right-to-left; the list itself hasn't changed by a pixel. Nine rows fit on 360 x 640 dp with 3 buttons. In the block a widget starts at the icons' line and the first icon is 24 dp below it. Dragging works on the reorder screen and the favorites page. **Not photographed:** 360 x 800 dp (implied by the smaller screen). T2 at the smallest and largest step was looked at in 5 of 12 themes, at the default step in all |
-| B, straight ends (T8) | **met** with 20 favorites in the three placements, with and without media, in Default, Glass and Skeuomorphic. The recording was made in Skeuomorphic. The springy pull past the end is shown by a unit test only |
-| C, the letters (T9 to T9f) | **met**: the table's numbers at d = 0, 30, 71, 130, 180 and 250 dp for both sizes, both edges, right-to-left; both ends of every slider on 432 and 320 dp; with animations off nothing tilts. **Two limits:** with a wide letter (W, X) on small screens or at 36 degrees the angle can change by up to 14 degrees over a twentieth of a slot; no jump was seen in recordings. T9f (same colors in twelve themes) was judged by eye, its contrast not measured |
-| D, swiping the media controls away (T13 to T16) | **met**, see below |
-| T10, speed | cold start and scrubbing **met**; **the scroll on Home is not**: see "Measurements" |
-| T11 | versionName 0.9.0, versionCode 13 |
+**Answer 021 on the emulator** (`tools/entries_test.py`, debug build, no check failed): an app with three entries, two of them favorites. One disabled and enabled, two of three, an update without the entry and one with it, each with the launcher running and
+stopped; 15 days later the favorite stays on the entry it moved to; five switches between two entries; uninstalling removes the favorites (after 2.3 s); ten framework restarts and three reboots with the same stored state each time. By hand: a moved favorite
+reordered on the reorder screen went back at its new place, and one removed after the move didn't return. Picture: `docs/screenshots/039/entry-off-and-back.png`.
 
-**The media swipe (D).** Long swipes and short flings to both sides from the title, the picture, play/pause and a dimmed button: the controls went and the player logged one pause and nothing else, also with force-RTL and with animations off (there from two of
-the four places each). Short swipes sprang back and sent nothing; vertical drags and taps work as before. T14 and T15 were run case by case: paused, setting off, a player that ignores the pause, Home left at once, buffering, a new track, short and long pauses, light and
-dark, the lock screen, two sessions, a new session. The screen reader's action is called "Dismiss and pause" or "Dismiss" and does the same (run with the probe).
-
-**Found on the way:** the speed of a sideways fling was measured relative to the moving row, so short flings on notification rows hardly ever dismissed: 1 of 20 in ea13a43, 28 of 30 now. On the media controls 20 of 20.
-
-**Update from 0.8.0** (`8fbd8d0`, its own stored data, this build installed over it), three cases: travel, spread, tilt and other settings changed; only another setting changed; nothing changed. Every one has the new curve and Compact; all other settings and
-the nine favorites are the same. Larger, new slider values and "Pause when swiped away" off, chosen afterward, survived a restart and another installation. The three old slider values and the old size stay in the file unread until the next change of a setting.
+**Update from 0.8.0** (`8fbd8d0`, its own stored data, two apps remembered as unavailable, this round's code installed over it, launcher running and stopped): favorites, dot button actions, launches, settings and icons are the same, and what was remembered came back when the
+apps were enabled. The new tables stand beside the old ones, whose form hasn't changed; 0.8.0 starts with them too.
 
 **Workers:** none; the round was done alone.
 
 ## Open or unverified items
 | Item | Source | State |
 |---|---|---|
-| Scrolling Home with 20 favorites is slower than in ea13a43 | 026 T10 | **not met on the emulator**, because more rows are on screen; see "Measurements". A phone has to judge |
-| A favorite ("Notifier") was gone after the system's framework was restarted | seen once this round | **open**: 0 of 3 later restarts. A favorite whose activity the system doesn't list while the app's others are there is dropped at once; whether that happened isn't proven |
+| Scrolling Home with 20 favorites is slower than in ea13a43 | 026 T10 | **not met on the emulator**: 95% of the frames within 61 ms against 53 (round 38), because more rows are on screen. A phone has to judge |
+| Contrast of the thin dates and the colon by QA's measure; agenda lines over a busy wallpaper in dark | 024 T14 | improved by our measure, not repeated with QA's; the agenda lines stay as they are |
+| Answer 021 in a work profile, with a real app that changes its icon, and on Android versions other than 14 | answer 021 | profiles by unit tests only; the rest not run |
+| Black screenshots of the settings after the update from 0.8.0 | QA r38 part B | seen once by QA, not in its four later updates; not seen here. Cause not known |
 | Real players: which of them report a pause between tracks, and how long | 026 D3 | only the media helper was used |
 | Quick settings and taps at the top edge on Android versions other than 14 | 024 B2, B3, T11 | **not tried**: only an Android 14 image exists here. Tried on 14 with gesture and with 3-button navigation: the quick settings open, and taps at the top edge arrive (3 of 3 each time). On every other version an error, or no panel within 500 ms, opens the quick settings through the accessibility service where it is on, else the notification shade |
 | Which widget the owner sees off center, and in which place | 024 E2 | the causes found with the helper are below; the owner's own widget wasn't tried |
@@ -131,29 +119,14 @@ the nine favorites are the same. Larger, new slider values and "Pause when swipe
 | Rows at the two smaller size steps are 37.6 and 41.6 dp high, in the app list and now on Home | 026 A2 | as the task asks; under the usual 48 dp for touch |
 | Real icon packs other than the test packs | 013 T3 | none can be installed here; a 16,000-icon test pack was used |
 
-## Measurements (29 December, release builds, interleaved, one emulator, no build and no other emulator running)
-Measured with the build before the last commit, which changes scripts and documents only.
+## Measurements (30 December, release builds, interleaved, one emulator, no build and no other emulator running)
+Measured with the build before the last commit, which changes documents only.
 
-| | 0.8.0 (8fbd8d0) | ea13a43 | this build |
-|---|---|---|---|
-| Cold start, clock and nine favorites, ms, median (range), 20 starts each | 274 (254-303) | 275 (264-294) | 276 (259-300) |
-| Memory, PSS 15 s after Home, Default, MB, median of 6 | 79.5 | | 79.0 |
-| Memory, previews and media, MB, median of 6 | 82.7 | | 82.7 |
-| Release APK, unsigned, bytes | 2,061,195 | 2,131,047 | 2,134,903 (+3.6% over 0.8.0, +0.2% over ea13a43) |
-
-**Scrubbing**, blocks of 20 s, Compact in every build, medians; two separate runs:
-| | 90% of frames within, ms | Missed, % | Memory 10 s after, MB |
-|---|---|---|---|
-| ea13a43 / this build / tilt at 36 degrees, 4 blocks | 48 / 48 / 48 | 17.2 / 17.4 / 17.0 | 70.4 / 69.3 / 69.5 |
-| 0.8.0 / this build, 3 blocks | 48 / 48 | 17.1 / 17.3 | 75.2 / 69.6 |
-
-Glass wasn't measured this round.
-
-**Scrolling Home with 20 favorites**, six swipes, medians:
-| | 90% / 95% of frames within, ms | Late frames |
+| | 0.8.0 (8fbd8d0) | this build |
 |---|---|---|
-| ea13a43 / this build, 5 runs each | 48 / 48 and 53 / 61 | 77 of 248 and 90 of 247 |
-| This build at the largest size, about as many rows as ea13a43 at the default, 3 runs | 48 / 48 | 80 of 253 |
-| ea13a43 at the smallest size, about as many rows as this build at the default, 3 runs | 48 / 57 | 89 of 246 |
+| Cold start, clock and nine favorites, ms, median (range), 20 starts each | 287 (264-306) | 284 (264-299) |
+| Memory, PSS 15 s after Home, Default, MB, median of 6 | 79.6 | 79.2 |
+| Memory, previews and media, MB, median of 6 | 82.6 | 82.5 |
+| Release APK, unsigned, bytes | 2,061,195 | 2,138,683 (+3.8%; round 38: 2,134,903) |
 
-So the scroll is slower than before (T10 not met), and the number of rows on screen explains it: at equal numbers of rows both builds are alike. The rows' size is what the task asks for (DECISIONS, "Task 026 A").
+Scrubbing wasn't measured again; the last figures are in `docs/history/STATUS-r38.md`.

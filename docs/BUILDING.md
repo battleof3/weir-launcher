@@ -107,6 +107,8 @@ empty counterparts of `app/src/release`. They are accepted from the shell only (
 `android.permission.DUMP`, which `adb shell` and the system have and apps don't), so `adb shell am broadcast` works as before.
 
 * `:samples` builds tiny labeled apps (`gradle :samples:assembleDebug`) so the app list and strip look realistic.
+  The flavors `multi`, `multiWithoutOne` and `multiOnlyThree` are one app with three entries, without the first, and with the third only
+  (`gradle :samples:assembleMultiDebug :samples:assembleMultiWithoutOneDebug :samples:assembleMultiOnlyThreeDebug`); `tools/entries_test.py` uses them.
 * `:notifier` is the debug test helper (notification scenarios, test widgets and, since task 005, a local test calendar;
   see its `CmdReceiver.kt` for the commands).
 * `:a11yprobe` is a debug accessibility-service probe (`am broadcast -a dev.cleanroom.a11yprobe.CMD --es cmd dump`, tag
@@ -216,6 +218,7 @@ start. They need the samples, the test packs `light`, `big` and `huge`, and the 
 | Script | What it does |
 |---|---|
 | `tools/state.py` | puts the launcher into a state (settings, favorites, icons chosen, dot button) by writing its files; `everything` is the task's "everything on" |
+| `tools/entries_test.py` | answer 021: favorites, icons and dot button actions while entries of their app aren't listed; parts for a running and a stopped launcher, 15 days, switching entries, uninstalling, framework restarts and reboots |
 | `tools/start_bench.py` | cold starts in every state of part A1 |
 | `tools/speed_bench.py` | part A2: reaction times and missed frames, two builds interleaved |
 | `tools/type_bench.py` | 021 T20: from a typed letter to its app rows, and missed frames while typing; the build before, results from the top and from the bottom, interleaved |
