@@ -57,6 +57,7 @@ open class HomeTextView(context: Context) : TextView(context) {
     private var shades: List<Shade> = emptyList()
     /** Several shadows, one over the other, as under the favorites' labels. */
     fun shade(list: List<Shade>) { shades = list; list.last().let { setShadowLayer(it.radius, 0f, it.down, it.color) }; invalidate() }
+    val shadeCount get() = shades.size
     /** A clock text's shadow; drawn [times] times, for letters thinner than the theme's own (task 024 T14). */
     fun clockShade(radius: Float, down: Float, color: Int, times: Int = 1) = shade(List(times) { Shade(radius, down, color) })
 
@@ -521,14 +522,76 @@ class TopArea(context: Context) : FrameLayout(context) {
     /** Task 025 M1: the weather as it is drawn now, what a screen reader says for it, and what else can be touched around it; null: not shown. */
     val weatherView: View? get() = (if (body != null) body?.weatherView else weatherBadge)?.takeIf { weather != null && it.isShown && it.width > 0 && it.height > 0 }
     val weatherSpoken: CharSequence? get() = weather?.description
-    fun weatherNeighbors(): List<View> {
+    fun weatherNeighbors(): List<View> = neighborViews().filter { it.isShown && it.width > 0 && it.height > 0 }
+    private fun neighborViews(): List<View> {
         val b = body
         val clock = if (b != null) b.neighbors else listOf(timeView, dateView) + extras?.neighbors.orEmpty()
         val rows = agendaList?.let { al -> List(al.childCount) { al.getChildAt(it) } }.orEmpty()
-        return (clock + rows).filterNotNull().filter { it.isShown && it.width > 0 && it.height > 0 }
+        return (clock + rows).filterNotNull()
     }
 
     fun inAgenda(v: View) = v.parent === agendaList
+
+    /**
+     * Task 029 A2: what [weather.ArrowPlace] has to know, in the coordinates of [root], an ancestor or this area itself. [outside]: what else stands there,
+     * [room]: where anything can be touched. Null while no weather shows. Views that aren't on the screen count too: Home asks this of an area of its own
+     * with everything in it.
+     */
+    fun arrowScene(root: View, outside: List<Box>, room: Box): dev.cleanroom.launcher.weather.ArrowPlace.Scene? {
+        val badge = weatherBadge ?: return null
+        val item = (if (body != null) body?.weatherView else badge) ?: return null
+        if (weather == null || !showing(badge) || !showing(item)) return null
+        fun box(v: View, letters: Boolean): Box? = if (letters && v is TextView && v.background == null) TouchRoom.of(v, root, TouchRoom.letters(v)) else TouchRoom.of(v, root)
+        val near = neighborViews().filter { showing(it) }
+        val whole = ArrayList<Box>(outside); val tight = ArrayList<Box>(outside)
+        for (n in near) { box(n, false)?.let { whole += it }; box(n, n is HomeTextView && n.isClickable && !inAgenda(n))?.let { tight += it } }
+        val drawn = ArrayList<Box>(outside)
+        fun walk(v: View) {
+            if (v === badge || v.visibility != View.VISIBLE || v.width == 0 || v.height == 0) return
+            if (v is dev.cleanroom.launcher.ui.clock.Tile && v !== item) { box(v, false)?.let { drawn += it }; return }
+            if (v is android.view.ViewGroup) { for (i in 0 until v.childCount) walk(v.getChildAt(i)) } else box(v, true)?.let { drawn += it }
+        }
+        clock?.let { walk(it) }
+        val seen = TouchRoom.of(badge, root, badge.seen) ?: return null
+        val own = (if (item === badge) TouchRoom.of(badge, root, badge.drawn) else TouchRoom.of(item, root)) ?: return null
+        val tile = if (item is dev.cleanroom.launcher.ui.clock.Tile) dpi(2f).let { m -> own.copy(l = own.l + m, t = own.t + m, r = own.r - m, b = own.b - m) } else null
+        return dev.cleanroom.launcher.weather.ArrowPlace.Scene(seen, own, whole, tight, drawn, room, tile, layoutDirection == LAYOUT_DIRECTION_RTL)
+    }
+
+    /** The height of the weather's symbol as it is drawn now, with the scale the clock has. */
+    fun symbolPx(root: View): Int = weatherBadge?.let { b -> TouchRoom.of(b, root, Box(0, 0, 0, b.symbolPx))?.h } ?: 0
+    /** The arrow stands on the weather's tile. */
+    val weatherOnTile get() = layout == dev.cleanroom.launcher.data.ClockLayout.GLANCE
+    /** The theme as the clock is drawn in it. */
+    val clockTheme get() = styled
+
+    /** Debug builds' check of [arrowScene]: this area on the screen with other contents, until the next change. */
+    fun pretendNow(w: WeatherDisplay, alarm: Boolean, events: List<AgendaEvent>) { clockData?.pretend(alarm); if (clockData != null) onData(); setWeather(w); setAgenda(events) }
+
+    /** This area is let go: it listens to nothing any more. */
+    fun stopData() { clockData?.stop() }
+
+    private fun showing(v: View): Boolean {
+        if (v.width <= 0 || v.height <= 0) return false
+        var x: View? = v
+        while (x != null && x !== this) { if (x.visibility != View.VISIBLE) return false; x = x.parent as? View }
+        return x === this
+    }
+
+    /**
+     * For [arrowScene]: this area, which is on no screen, with a [w] in it and with or without the next alarm and the agenda's lines, laid out in a
+     * width of [wide] as Home would; [height]: the area's height for a content that is so high.
+     */
+    fun pretend(w: WeatherDisplay, alarm: Boolean, events: List<AgendaEvent>, wide: Int, height: (Int) -> Int) {
+        clockData?.pretend(alarm); if (clockData != null) onData()
+        setWeather(w); setAgenda(events)
+        val top = height(autoHeight(wide))
+        repeat(2) { // the lines that find no place are known after the first time
+            measure(MeasureSpec.makeMeasureSpec(wide, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(top, MeasureSpec.EXACTLY))
+            layout(0, 0, wide, top)
+            fit(top)
+        }
+    }
 
     /** The gap above the agenda's first line. It opens the agenda too, but for the part that the weather's target takes. */
     private fun agendaGap(al: View) = (al.layoutParams as LinearLayout.LayoutParams).topMargin

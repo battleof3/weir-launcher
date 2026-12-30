@@ -15,6 +15,15 @@ object WeatherUi {
             view.context.getString(R.string.weather_card_open), null)
     }
 
+    /** Task 029 C: what a screen reader hears of a refresh by hand, once each; that one failed is in the message that shows. */
+    fun say(from: View, ev: ManualEvent) {
+        val text = when (ev) {
+            is ManualEvent.Started -> R.string.weather_refreshing
+            is ManualEvent.Finished -> when (ev.outcome) { ManualOutcome.NEW -> R.string.weather_refreshed; ManualOutcome.LIMITED -> R.string.weather_fresh; ManualOutcome.FAILED -> return }
+        }
+        @Suppress("DEPRECATION") from.announceForAccessibility(from.context.getString(text)) // nothing on the screen says it
+    }
+
     /**
      * The tap: opens the weather app, else the card. [left] is told that an app was started; [say] shows a message. No request is
      * made and nothing counts as a use.

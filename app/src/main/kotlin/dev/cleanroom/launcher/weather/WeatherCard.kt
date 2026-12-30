@@ -28,7 +28,7 @@ import java.util.Locale
 
 /**
  * Task 024 D2: the weather card, a bottom card in the materials of the options sheet. It shows what is stored and asks for nothing
- * by itself; "Refresh" is the manual refresh with its limits, played on the card's symbol.
+ * by itself; the arrow in its corner is the refresh by hand with its limits (029 B), played on the card's symbol.
  */
 object WeatherCard {
     var isOpen = false
@@ -50,7 +50,8 @@ object WeatherCard {
         fun part(v: View, top: Float = 0f) = body.addView(v, LinearLayout.LayoutParams(-1, -2).apply { topMargin = activity.dpi(top) })
         fun side(v: TextView) = v.apply { setPaddingRelative(dpi(24f), 0, dpi(24f), 0) }
 
-        val place = side(text(20f)).apply { ViewCompat.setAccessibilityHeading(this, true) }
+        // A long name gives way to the arrow.
+        val place = side(text(20f)).apply { ViewCompat.setAccessibilityHeading(this, true); setPaddingRelative(paddingStart, 0, dpi(72f), 0) }
         val updated = side(text(13f, dims))
         val badge = WeatherBadge(activity, card = true)
         badge.setPaddingRelative(activity.dpi(24f), 0, activity.dpi(24f), 0)
@@ -81,7 +82,6 @@ object WeatherCard {
             addView(text(16f).apply { text = label }, LinearLayout.LayoutParams(-1, -2))
             if (note != null) addView(text(13f, dims).apply { text = note }, LinearLayout.LayoutParams(-1, -2))
         }
-        val refresh = action(activity.getString(R.string.weather_card_refresh), null) { failed.visibility = View.GONE; weather.requestManual() }
         fun settings(target: String, expand: Boolean) {
             dialog.dismiss()
             activity.startActivity(Intents.settings(activity, SettingsCategory.CLOCK, target).putExtra(Intents.EXTRA_EXPAND, expand))
@@ -99,10 +99,13 @@ object WeatherCard {
             if (d == null || info == null) { dialog.dismiss(); return }
             val title = info.placeName ?: activity.getString(R.string.weather_card_near)
             place.text = title
-            val time = android.text.format.DateFormat.getTimeFormat(activity).format(java.util.Date(info.fetchedAt))
-            updated.text = activity.getString(if (info.old) R.string.weather_card_updated_old else R.string.weather_card_updated, time)
+            val far = !android.text.format.DateUtils.isToday(info.fetchedAt)
+            val time = android.text.format.DateUtils.formatDateTime(activity, info.fetchedAt, android.text.format.DateUtils.FORMAT_SHOW_TIME or
+                (if (far) android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_SHOW_WEEKDAY or android.text.format.DateUtils.FORMAT_ABBREV_ALL else 0))
+            updated.text = if (info.fetchedAt == 0L) activity.getString(R.string.weather_card_none) else activity.getString(if (info.old) R.string.weather_card_updated_old else R.string.weather_card_updated, time)
             badge.bind(d)
             condition.text = activity.getString(WeatherRepository.conditionName(d.condition)).replaceFirstChar { it.titlecase(Locale.getDefault()) }
+            condition.visibility = if (d.dash) View.GONE else View.VISIBLE // there is none to name
             highLow.text = d.hiLo; highLow.visibility = if (d.hiLo == null) View.GONE else View.VISIBLE
             val source = activity.getString(if (info.source == WeatherSource.MET_NORWAY) R.string.weather_credit_met else R.string.weather_credit_om)
             credit.text = source
@@ -118,7 +121,19 @@ object WeatherCard {
                 super.onMeasure(w, MeasureSpec.makeMeasureSpec(most, MeasureSpec.AT_MOST))
             }
         }
-        scroll.addView(body)
+        val arrow = RefreshArrow(activity, card = true).apply { setOnClickListener { failed.visibility = View.GONE; weather.requestManual() } }
+        val inside = android.widget.FrameLayout(activity).apply {
+            addView(body, android.widget.FrameLayout.LayoutParams(-1, -2))
+            // Its drawing ends where the texts do at the other side, level with the name's first line.
+            addView(arrow, android.widget.FrameLayout.LayoutParams(activity.dpi(48f), activity.dpi(48f), Gravity.TOP or Gravity.END).apply { marginEnd = activity.dpi(12f) })
+        }
+        val spare = (activity.dpi(48f) - activity.dpi(RefreshArrow.CARD_DP)) / 2
+        arrow.place(dev.cleanroom.launcher.ui.Box(spare, spare, activity.dpi(48f) - spare, activity.dpi(48f) - spare))
+        place.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            val line = place.layout?.let { place.top + place.totalPaddingTop + (it.getLineTop(0) + it.getLineBottom(0)) / 2 } ?: return@addOnLayoutChangeListener
+            arrow.translationY = (line - activity.dpi(24f)).coerceAtLeast(0).toFloat()
+        }
+        scroll.addView(inside)
         sheet.root.addView(scroll, LinearLayout.LayoutParams(-1, -2))
         sheet.root.scrolled = { scroll.canScrollVertically(-1) }
         ViewCompat.setAccessibilityPaneTitle(sheet.root, activity.getString(R.string.weather_card_title))
@@ -128,7 +143,7 @@ object WeatherCard {
             for (v in texts) { v.setTextColor(t.colors.textPrimary); v.typeface = ThemeKit.typeface(activity, t.type.body) }
             for (v in dims) { v.setTextColor(t.colors.textSecondary); v.typeface = ThemeKit.typeface(activity, t.type.body) }
             credit.setTextColor(t.colors.link); credit.typeface = ThemeKit.typeface(activity, t.type.body)
-            badge.applyTheme(t)
+            badge.applyTheme(t); arrow.applyTheme(t)
             badge.bind(weather.display.value)
             for (v in rows) v.background = ThemeKit.ripple(t.colors.rippleSubtle)
         }
@@ -139,21 +154,20 @@ object WeatherCard {
             scope.launch(start = CoroutineStart.UNDISPATCHED) { weather.display.collect { bind() } },
             scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 weather.manual.collect { ev ->
-                    when (ev) {
-                        is ManualEvent.Started -> badge.setWorking(true)
-                        is ManualEvent.Finished -> {
-                            bind()
-                            badge.playRefresh()
-                            failed.visibility = if (ev.outcome == ManualOutcome.FAILED) View.VISIBLE else View.GONE
-                            if (ev.outcome == ManualOutcome.FAILED) failed.post { failed.requestRectangleOnScreen(android.graphics.Rect(0, 0, failed.width, failed.height)) }
-                        }
+                    WeatherUi.say(arrow, ev)
+                    if (ev is ManualEvent.Finished) {
+                        bind()
+                        badge.playRefresh()
+                        failed.visibility = if (ev.outcome == ManualOutcome.FAILED) View.VISIBLE else View.GONE
+                        if (ev.outcome == ManualOutcome.FAILED) failed.post { failed.requestRectangleOnScreen(android.graphics.Rect(0, 0, failed.width, failed.height)) }
                     }
                 }
             },
+            scope.launch(start = CoroutineStart.UNDISPATCHED) { weather.refreshing.collect { arrow.turning = it } },
         )
         isOpen = true
         sheet.show(restyle) { isOpen = false; badge.cancelAnim(); jobs.forEach { it.cancel() } }
         HomeDialogs.track(dialog)
-        refresh.post { if (!refresh.isInTouchMode) refresh.requestFocus() }
+        arrow.post { if (!arrow.isInTouchMode) arrow.requestFocus() }
     }
 }

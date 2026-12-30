@@ -561,14 +561,15 @@ class HomeActivity : ComponentActivity(), SearchHost {
         lifecycleScope.launch { app.weather.display.collect { topArea.setWeather(it) } }
         // Task 006 A: the working sign, the short animation after a manual refresh, and the brief sign when it failed.
         lifecycleScope.launch { app.weather.manual.collect { ev ->
-            when (ev) {
-                is dev.cleanroom.launcher.weather.ManualEvent.Started -> topArea.setWeatherWorking(true)
-                is dev.cleanroom.launcher.weather.ManualEvent.Finished -> {
-                    topArea.playWeatherRefresh()
-                    if (ev.outcome == dev.cleanroom.launcher.weather.ManualOutcome.FAILED && !dev.cleanroom.launcher.weather.WeatherCard.isOpen) snack.show(getString(R.string.weather_refresh_failed))
-                }
+            val here = !dev.cleanroom.launcher.weather.WeatherCard.isOpen // else the card says it
+            if (here) dev.cleanroom.launcher.weather.WeatherUi.say(arrow, ev)
+            if (ev is dev.cleanroom.launcher.weather.ManualEvent.Finished) {
+                topArea.playWeatherRefresh()
+                if (here && ev.outcome == dev.cleanroom.launcher.weather.ManualOutcome.FAILED) snack.show(getString(R.string.weather_refresh_failed))
             }
         } }
+        // Task 029 C: the arrow turns; where Home has none, the symbol shows that a refresh is under way.
+        lifecycleScope.launch { app.weather.refreshing.collect { arrow.turning = it; topArea.setWeatherWorking(it && arrow.visibility != View.VISIBLE) } }
         lifecycleScope.launch { app.agenda.state.collect { st ->
             topArea.agendaMasked = keyguardLocked // task 011 C3: before the rows are there
             topArea.setAgenda(if (st.status == dev.cleanroom.launcher.agenda.AgendaState.Status.READY) st.events else emptyList())
@@ -616,6 +617,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         listSkeleton.applyTheme(t)
         scrubber.applyTheme(t)
         topArea.applyTheme(t)
+        styleArrow()
         applyBoard(t)
         media.applyTheme(t)
         for (rv in arrayOf<RecyclerView>(favs, listRv)) {
@@ -756,6 +758,10 @@ class HomeActivity : ComponentActivity(), SearchHost {
             addView(favs, FrameLayout.LayoutParams(-1, -1))
             addView(topArea, FrameLayout.LayoutParams(-1, 0, Gravity.TOP)) // above the list view, which spans the whole layer (padding only)
             addView(weatherTarget, FrameLayout.LayoutParams(0, 0, Gravity.TOP or Gravity.LEFT))
+            addView(arrow, FrameLayout.LayoutParams(0, 0, Gravity.TOP or Gravity.LEFT))
+            weatherTarget.beside = arrow; arrow.beside = weatherTarget
+            weatherTarget.id = View.generateViewId(); arrow.id = View.generateViewId()
+            arrow.accessibilityTraversalAfter = weatherTarget.id
             addView(hint, FrameLayout.LayoutParams(-1, -2))
             mediaSlot = FrameLayout(context).apply { visibility = View.GONE; clipChildren = false }
             addView(mediaSlot, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
@@ -1517,6 +1523,23 @@ class HomeActivity : ComponentActivity(), SearchHost {
      * Task 004 B4: the top area sits at the top of the usable area, the favorites start below it (just below the status bar
      * when it is empty) and scroll in the space that is left. A height the user set is kept; automatic is the content's.
      */
+    /** The most the top area may take: it never reaches the dot button's band, and the favorites always keep at least a row. */
+    private fun topMost(): Int = (root.height - bars.bottom - bars.top).let { room -> (room * 0.85f).toInt().coerceAtMost(room - (if (settings.dotShown) dot.bandReserve else 0) - rowH) }
+    /** The favorites' bottom edge: 90 % of the full screen height, but never below the top of the dot button's band (and the system bar). */
+    private fun lowest(minTop: Int): Int = dev.cleanroom.launcher.ui.LowPlacement.bottomLine(root.height, LOW_BOTTOM_FRACTION, root.height - bars.bottom, if (settings.dotShown) dot.bandReserve else 0, minTop, rowH)
+    /** In the block: from the content's last drawn line to the first row. */
+    private fun blockAfter(): Int = dev.cleanroom.launcher.ui.BlockPlacement.let { b ->
+        b.rowsAfter(dev.cleanroom.launcher.ui.HomeRows.px(this, b.GAP), (rowH - sdpi(dev.cleanroom.launcher.ui.CompactRows.ICON)) / 2, dpi(b.PANEL_GAP), rowPanelTop()) }
+    /** The block's height [top] with a row's room left below it; [ink]: what its content draws. */
+    private fun blockTop(top: Int, ink: IntArray, padTop: Int): Int = min(top, lowest(0) - rowH - blockAfter() - (bars.top + padTop)).coerceAtLeast(0)
+    /** Where the block's content and the first row are; [later]: room kept for lines to come. */
+    private fun blockPlace(top: Int, ink: IntArray, padTop: Int, later: Int): dev.cleanroom.launcher.ui.BlockPlacement.Place {
+        val shown = top > 0
+        val least = if (shown) bars.top + padTop + ink[0] else dev.cleanroom.launcher.ui.HeadsUp.bottomPx(this, bars.top)
+        val end = if (shown) min(ink[1] + later, top) else 0
+        return dev.cleanroom.launcher.ui.BlockPlacement.place(root.height, if (shown) end - ink[0] else 0, blockAfter(), favAdapter.itemCount * rowH, lowest(0), least)
+    }
+
     private fun layoutFavs(animate: Boolean = false) {
         val h = root.height
         if (h == 0) return
@@ -1527,8 +1550,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         favAdapter.startInset = startInset
         val usableTop = bars.top
         val usableBottom = h - bars.bottom
-        // The top area never reaches the dot button's band; the favorites always keep at least a row.
-        val maxTop = ((usableBottom - usableTop) * 0.85f).toInt().coerceAtMost(usableBottom - usableTop - (if (settings.dotShown) dot.bandReserve else 0) - rowH)
+        val maxTop = topMost()
         // Answer 009 §1: the clock (and a widget) uses the width, with equal sides, so that centered content is centered on the screen. The strip's band and
         // the dot button are below the top area, so their columns take nothing from it, on whichever edges they are (QA r27 p1 V3).
         val clockTop = settings.topContent.hasClock
@@ -1552,20 +1574,14 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val want = if (!block && settings.topHeightDp >= 0) dpi(settings.topHeightDp.toFloat()) else auto
         // A height the user set is kept (004 B4); the clock shrinks to it and is hidden when it cannot fit (DECISIONS r13-home).
         var topTarget = want.coerceIn(0, maxTop.coerceAtLeast(0))
-        // The bottom edge: 90 % of the full screen height, but never below the top of the dot button's band (and the system bar).
-        fun lowest(minTop: Int) = dev.cleanroom.launcher.ui.LowPlacement.bottomLine(h, LOW_BOTTOM_FRACTION, usableBottom, if (settings.dotShown) dot.bandReserve else 0, minTop, rowH)
         var areaTop = usableTop
         var blockRows = 0
         if (block) {
             val shown = topTarget > 0
             if (shown) topArea.ink(blockInk) else blockInk.fill(0)
-            val iconTop = (rowH - sdpi(dev.cleanroom.launcher.ui.CompactRows.ICON)) / 2
-            val after = dev.cleanroom.launcher.ui.BlockPlacement.let { b -> b.rowsAfter(dev.cleanroom.launcher.ui.HomeRows.px(this, b.GAP), iconTop, dpi(b.PANEL_GAP), rowPanelTop()) }
-            val least = if (shown) usableTop + topArea.padTop + blockInk[0] else dev.cleanroom.launcher.ui.HeadsUp.bottomPx(this, bars.top)
             // Lines of the agenda that come later keep their room ([heldTop]); what leaves no row below it gives up lines ([TopArea.fit]).
-            if (shown) topTarget = min(topTarget, lowest(0) - rowH - after - (least - blockInk[0])).coerceAtLeast(0)
-            val inkEnd = if (shown) min(blockInk[1] + (auto - natural).coerceAtLeast(0), topTarget) else 0
-            val at = dev.cleanroom.launcher.ui.BlockPlacement.place(h, if (shown) inkEnd - blockInk[0] else 0, after, favAdapter.itemCount * rowH, lowest(0), least)
+            if (shown) topTarget = blockTop(topTarget, blockInk, topArea.padTop)
+            val at = blockPlace(topTarget, blockInk, topArea.padTop, (auto - natural).coerceAtLeast(0))
             if (shown) areaTop = at.inkTop - blockInk[0]
             blockRows = at.firstRow
         }
@@ -1582,6 +1598,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val bottomLine = lowest(padTarget) // 026 B: the same lower edge in every placement
         val padBottomTarget = h - bottomLine
         lowMode = low
+        areaLeft = topL; areaWide = topW
+        findArrowPlace()
         val favTopTarget = if (low) dev.cleanroom.launcher.ui.LowPlacement.firstRowTop(padTarget, bottomLine, favContentHeight()) else padTarget // where the first row is expected to start
         val hintDown = if (block) 0 else dpi(16f)
         val atTop = !favs.canScrollVertically(-1)
@@ -1733,20 +1751,139 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     /** Task 025 M1: what takes the touches for the weather: a view of its own over it, at least 48 dp each way where its neighbors leave the room. */
     private val weatherTarget by lazy {
-        View(this).apply {
+        dev.cleanroom.launcher.ui.TouchTarget(this).apply {
             visibility = View.INVISIBLE
             setOnClickListener { topArea.weatherView?.let { topArea.onWeatherTap(it) } }
             dev.cleanroom.launcher.weather.WeatherUi.holdOpensCard(this) { topArea.weatherView?.let { topArea.onWeatherHold(it) } }
         }
     }
 
-    /** Lays [weatherTarget] over the weather as it is about to be drawn; runs before every draw, and does nothing while no weather shows. */
+    /** Task 029 A: the refresh arrow at the weather, its view being its touch target. */
+    private val arrow by lazy {
+        dev.cleanroom.launcher.weather.RefreshArrow(this).apply {
+            visibility = View.INVISIBLE
+            setOnClickListener { notifPanel.close(); app.weather.requestManual() }
+            dev.cleanroom.launcher.weather.WeatherUi.holdOpensCard(this) { topArea.weatherView?.let { topArea.onWeatherHold(it) } }
+        }
+    }
+    private fun styleArrow() = arrow.applyTheme(topArea.clockTheme, topArea.weatherOnTile)
+
+    /** The top area's left edge and width of the last [layoutFavs]. */
+    private var areaLeft = 0
+    private var areaWide = 0
+    /** What [arrowSpot] was worked out for. */
+    private var arrowLook = ""
+    /** Where the arrow stands with the settings in force; null: nowhere, there is no room, or it isn't known yet. */
+    private var arrowSpot: dev.cleanroom.launcher.weather.ArrowPlace.Spot? = null
+    private val searchArrowPlace = Runnable { workOutArrowPlace() }
+
+    /** Task 029 A2: the arrow's corner depends on nothing but this, so it is worked out once for each and kept. */
+    private fun findArrowPlace() {
+        if (!settings.weatherOn || !settings.topContent.hasClock) return
+        val s = settings; val c = resources.configuration
+        val look = listOf(dev.cleanroom.launcher.BuildConfig.VERSION_CODE, s.topContent, s.clockLayout, s.clockLook, s.sizeStep, s.showAlarm, s.showBattery, s.showSteps, s.showScreenTime,
+            s.favoritesInBlock, s.topHeightDp, favAdapter.itemCount, s.notificationsOn, s.mediaOnHome, s.stripLeft, s.stripBothEdges, s.stripShownOnHome, s.dotShown, root.height, areaLeft, areaWide,
+            bars, c.densityDpi, c.fontScale, c.locales.toLanguageTags(), rtlNow, android.text.format.DateFormat.is24HourFormat(this), appliedTheme.id, appliedTheme.dark).joinToString(" ")
+        if (look == arrowLook) return
+        arrowLook = look
+        root.removeCallbacks(searchArrowPlace)
+        val known = app.arrowPlace(look)
+        arrowSpot = known?.let { k -> dev.cleanroom.launcher.weather.ArrowPlace.Spot.entries.firstOrNull { it.name == k } }
+        styleArrow()
+        if (known == null) root.post(searchArrowPlace) // after this layout: no first frame waits for it
+    }
+
+    /**
+     * Lays the clock out off the screen with a long and a short temperature, with and without the next alarm and the agenda's lines, whatever of them
+     * shows now, and takes the first corner that has the room each time. Below the clock stand the favorites, and the media controls where they may show.
+     */
+    private fun workOutArrowPlace() {
+        if (isDestroyed || root.height == 0) return
+        val s = settings
+        val probe = TopArea(this)
+        probe.layoutDirection = window.decorView.layoutDirection
+        probe.block = s.favoritesInBlock
+        probe.setContent(s)
+        val now = System.currentTimeMillis()
+        val lines = List(dev.cleanroom.launcher.agenda.AgendaTopList.MAX_ROWS) { k ->
+            dev.cleanroom.launcher.agenda.AgendaEvent(-1L - k, now + (k + 1) * 3_600_000L, now + (k + 2) * 3_600_000L, false, "M".repeat(60), 0, 0)
+        }
+        val scenes = ArrayList<dev.cleanroom.launcher.weather.ArrowPlace.Scene>()
+        var symbol = 0
+        for (t in listOf(-23.0, 5.0)) for (alarm in if (s.showAlarm) listOf(true, false) else listOf(false)) for (agenda in if (s.topContent == dev.cleanroom.launcher.data.TopContent.CLOCK_AGENDA) listOf(lines, emptyList()) else listOf(emptyList())) {
+            val high = getString(R.string.clock_hi_lo, "23°", "-23°")
+            val text = dev.cleanroom.launcher.weather.WeatherFormat.text(t, false, resources.configuration.locales[0])
+            var top = 0; var areaTop = bars.top; var below = 0
+            probe.pretend(dev.cleanroom.launcher.weather.WeatherDisplay(text, dev.cleanroom.launcher.weather.WeatherCondition.CLEAR, true, false, "", high), alarm, agenda, areaWide) { natural ->
+                top = (if (!s.favoritesInBlock && s.topHeightDp >= 0) dpi(s.topHeightDp.toFloat()) else natural).coerceIn(0, topMost().coerceAtLeast(0))
+                if (s.favoritesInBlock) {
+                    val ink = IntArray(2); probe.ink(ink)
+                    top = blockTop(top, ink, probe.padTop)
+                    val at = blockPlace(top, ink, probe.padTop, 0)
+                    if (top > 0) areaTop = at.inkTop - ink[0]
+                    below = at.firstRow
+                } else {
+                    val media = if (s.mediaOnHome) mediaGap + (if (mediaSlotH > 0) mediaSlotH else sdpi(MEDIA_DP)) else 0
+                    below = areaTop + top + dpi(BELOW_CLOCK_DP)
+                    // Previews of notifications make the rows higher: with them they can reach up to the clock.
+                    if (s.topHeightDp == Settings.TOP_HEIGHT_AUTO && !s.notificationsOn) below = max(below, lowest(below) - favAdapter.itemCount * rowH - media)
+                }
+                top
+            }
+            if (top == 0) continue
+            fun Box(l: Int, t0: Int, r: Int, b: Int) = dev.cleanroom.launcher.ui.Box(l - areaLeft, t0 - areaTop, r - areaLeft, b - areaTop)
+            val around = arrayListOf(Box(bars.left, below, root.width - bars.right, root.height))
+            for (r in stripBoxes()) around += Box(r.l, r.t, r.r, r.b)
+            symbol = probe.symbolPx(probe)
+            probe.arrowScene(probe, around, Box(bars.left, bars.top, root.width - bars.right, root.height - bars.bottom))?.let { scenes += it }
+        }
+        val d = resources.displayMetrics.density
+        val spot = if (scenes.isEmpty()) null else dev.cleanroom.launcher.weather.ArrowPlace.choose(scenes, dev.cleanroom.launcher.weather.RefreshArrow.size(symbol, d), dpi(dev.cleanroom.launcher.weather.RefreshArrow.GAP_DP), targetLeast)
+        probe.stopData()
+        app.saveArrowPlace(arrowLook, spot?.name ?: "-")
+        arrowSpot = spot
+        homeLayer.invalidate() // placed before the next draw
+    }
+
+    private val targetLeast get() = Math.ceil(48.0 * resources.displayMetrics.density).toInt()
+
+    /** Where the strip takes touches on Home. */
+    private fun stripBoxes(): List<dev.cleanroom.launcher.ui.Box> = if (scrubber.visibility != View.VISIBLE) emptyList() else
+        listOf(true, false).filter { it == settings.stripLeft || settings.stripBothEdges }.map { left ->
+            scrubber.touchRect(left).let { dev.cleanroom.launcher.ui.Box(it.left + scrubber.left, it.top + scrubber.top, it.right + scrubber.left, it.bottom + scrubber.top) }
+        }
+
+    /** Lays [weatherTarget] and [arrow] over the weather as it is about to be drawn; runs before every draw, and does nothing while no weather shows. */
     private fun placeWeatherTarget() {
-        val drawn = if (homeLayer.isShown && topArea.alpha > 0f) topArea.weatherView?.let { w ->
-            if (w is dev.cleanroom.launcher.weather.WeatherBadge) dev.cleanroom.launcher.ui.TouchRoom.of(w, homeLayer, w.drawn) else dev.cleanroom.launcher.ui.TouchRoom.of(w, homeLayer)
-        } else null
         val v = weatherTarget
-        if (drawn == null) { if (v.visibility != View.INVISIBLE) v.visibility = View.INVISIBLE; return }
+        val scene = if (homeLayer.isShown && topArea.alpha > 0f && topArea.weatherView != null) topArea.arrowScene(homeLayer, aroundClock(),
+            dev.cleanroom.launcher.ui.Box(bars.left, bars.top, homeLayer.width - bars.right, homeLayer.height - bars.bottom)) else null
+        if (scene == null) { for (x in listOf(v, arrow)) if (x.visibility != View.INVISIBLE) x.visibility = View.INVISIBLE; return }
+        val least = targetLeast
+        val at = arrowSpot?.let { spot ->
+            val size = dev.cleanroom.launcher.weather.RefreshArrow.size(topArea.symbolPx(homeLayer), resources.displayMetrics.density)
+            dev.cleanroom.launcher.weather.ArrowPlace.fit(scene, spot, size, dpi(dev.cleanroom.launcher.weather.RefreshArrow.GAP_DP), least, anyway = true)
+        }
+        put(v, at?.weatherTarget ?: dev.cleanroom.launcher.weather.ArrowPlace.alone(scene, least).first)
+        if (v.contentDescription != topArea.weatherSpoken) v.contentDescription = topArea.weatherSpoken
+        if (at == null) { if (arrow.visibility != View.INVISIBLE) arrow.visibility = View.INVISIBLE; return }
+        put(arrow, at.arrowTarget)
+        arrow.place(at.arrow.let { a -> dev.cleanroom.launcher.ui.Box(a.l - at.arrowTarget.l, a.t - at.arrowTarget.t, a.r - at.arrowTarget.l, a.b - at.arrowTarget.t) })
+        if (arrow.alpha != topArea.alpha) arrow.alpha = topArea.alpha
+    }
+
+    /** Placed by hand, right before the draw; a later layout pass finds the same place in its parameters. */
+    private fun put(v: View, at: dev.cleanroom.launcher.ui.Box) {
+        if (v.left != at.l || v.top != at.t || v.right != at.r || v.bottom != at.b) {
+            (v.layoutParams as FrameLayout.LayoutParams).let { it.leftMargin = at.l; it.topMargin = at.t; it.width = at.w; it.height = at.h }
+            v.measure(View.MeasureSpec.makeMeasureSpec(at.w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(at.h, View.MeasureSpec.EXACTLY))
+            v.layout(at.l, at.t, at.r, at.b)
+        }
+        if (v.visibility != View.VISIBLE) v.visibility = View.VISIBLE
+    }
+
+    /** What can be touched around the clock, besides its own parts, as it is about to be drawn. */
+    private fun aroundClock(): List<dev.cleanroom.launcher.ui.Box> {
         val near = ArrayList<dev.cleanroom.launcher.ui.Box>()
         val listTop = favs.top + (favs.translationY).toInt() + favs.paddingTop // rows that scrolled away are cut there
         for (i in 0 until favs.childCount) favs.getChildAt(i).let { r ->
@@ -1754,25 +1891,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
             if (r.height > 0 && top + r.height > listTop) near += dev.cleanroom.launcher.ui.Box(favs.left + r.left, max(top, listTop), favs.left + r.right, top + r.height)
         }
         for (n in listOf(mediaSlot, notifHint, hint)) if (n.visibility == View.VISIBLE && n.height > 0) dev.cleanroom.launcher.ui.TouchRoom.of(n, homeLayer)?.let { near += it }
-        if (scrubber.visibility == View.VISIBLE) for (left in listOf(true, false)) if (left == settings.stripLeft || settings.stripBothEdges) scrubber.touchRect(left).let {
-            near += dev.cleanroom.launcher.ui.Box(it.left + scrubber.left, it.top + scrubber.top, it.right + scrubber.left, it.bottom + scrubber.top)
-        }
-        val room = dev.cleanroom.launcher.ui.Box(bars.left, bars.top, homeLayer.width - bars.right, homeLayer.height - bars.bottom)
-        val least = Math.ceil(48.0 * resources.displayMetrics.density).toInt()
-        val clock = topArea.weatherNeighbors()
-        var at = dev.cleanroom.launcher.ui.TouchRoom.grow(drawn, room, near + clock.mapNotNull { dev.cleanroom.launcher.ui.TouchRoom.of(it, homeLayer) }, least)
-        // Too little room: the empty edges of the clock's own texts may go to the weather.
-        if (at.w < least || at.h < least) at = dev.cleanroom.launcher.ui.TouchRoom.grow(drawn, room, near + clock.mapNotNull { n ->
-            if (n is dev.cleanroom.launcher.ui.HomeTextView && n.isClickable && !topArea.inAgenda(n)) dev.cleanroom.launcher.ui.TouchRoom.of(n, homeLayer, dev.cleanroom.launcher.ui.TouchRoom.letters(n)) else dev.cleanroom.launcher.ui.TouchRoom.of(n, homeLayer)
-        }, least)
-        if (v.left != at.l || v.top != at.t || v.right != at.r || v.bottom != at.b) {
-            // Placed by hand, right before the draw; a later layout pass finds the same place in its parameters.
-            (v.layoutParams as FrameLayout.LayoutParams).let { it.leftMargin = at.l; it.topMargin = at.t; it.width = at.w; it.height = at.h }
-            v.measure(View.MeasureSpec.makeMeasureSpec(at.w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(at.h, View.MeasureSpec.EXACTLY))
-            v.layout(at.l, at.t, at.r, at.b)
-        }
-        if (v.contentDescription != topArea.weatherSpoken) v.contentDescription = topArea.weatherSpoken
-        if (v.visibility != View.VISIBLE) v.visibility = View.VISIBLE
+        near += stripBoxes()
+        return near
     }
 
     /** Keeps the media slot right above the first favorite row (never above [mediaUpper]); runs before every draw, cheap. */
@@ -2873,6 +2993,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
         const val ROW_END_DP = 12f
         /** Task 012 H: extra room between a clock above the favorites and the first favorite. */
         const val BELOW_CLOCK_DP = 8f
+        /** About as high as the media controls, before they have shown once. */
+        const val MEDIA_DP = 96f
         /** A HOME intent this soon after the settings screen finished itself is its return, not a Home press. */
         const val SETTINGS_RETURN_MS = 1500L
         /** The pull down at the list's top: a release within this time counts as a flick (DECISIONS, app list). */

@@ -111,6 +111,7 @@ class LauncherApp : Application() {
             stripLetters = try { if (stripFile.length() < 10_000) stripFile.readText().trim() else "" } catch (e: Exception) { "" }
             gpuPrograms = dev.cleanroom.launcher.ui.RenderWarmUp.hasPrograms(this@LauncherApp)
             topHeight = try { if (topFile.length() < 1000) topFile.readText() else "" } catch (e: Exception) { "" }
+            arrowPlaces = try { if (arrowFile.length() < 20_000) arrowFile.readText() else "" } catch (e: Exception) { "" }
             icons.preloadPersisted(java.io.File(filesDir, "fav-icons")); Perf.once("iconsPreloaded")
         }
         dot = DotAssignmentsStore(DotDb(this), scope, io)
@@ -165,6 +166,16 @@ class LauncherApp : Application() {
     @Volatile var gpuPrograms = true
         private set
     /** How high the top area last was with everything in it, and what for (its layout, width and text size): "<what>\t<px>". */
+    private val arrowFile by lazy { java.io.File(filesDir, "arrow-places.txt") }
+    /** Task 029 A2: for the last looks of the clock, a line each, newest first: what the look is, a tab, and where the refresh arrow stands ("-": nowhere). */
+    @Volatile private var arrowPlaces = ""
+    fun arrowPlace(look: String): String? = arrowPlaces.lineSequence().firstOrNull { it.startsWith("$look\t") }?.substringAfter('\t')
+    fun saveArrowPlace(look: String, place: String) {
+        arrowPlaces = (listOf("$look\t$place") + arrowPlaces.lines().filter { it.isNotEmpty() && !it.startsWith("$look\t") }).take(12).joinToString("\n")
+        val text = arrowPlaces
+        scope.launch(io) { try { arrowFile.writeText(text) } catch (e: Exception) { /* worked out again */ } }
+    }
+
     @Volatile var topHeight = ""
         private set
     fun saveTopHeight(v: String) { if (v != topHeight) { topHeight = v; scope.launch(io) { try { topFile.writeText(v) } catch (e: Exception) { /* best effort */ } } } }

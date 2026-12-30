@@ -75,3 +75,21 @@ object TouchRoom {
         return Box(Math.floor(l.toDouble()).toInt(), Math.floor(t.toDouble()).toInt(), Math.ceil(r.toDouble()).toInt(), Math.ceil(b.toDouble()).toInt())
     }
 }
+
+/**
+ * A view that only takes the touches for something small ([TouchRoom]). [beside]: another such target at its side. The border between the two is
+ * sharp (029 A3): a touch that goes down in one of them and ends in the other does nothing, though the platform would let it reach a little out.
+ */
+open class TouchTarget(context: android.content.Context) : View(context) {
+    var beside: View? = null
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility") // the click itself stays the platform's
+    override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+        val o = beside
+        if (e.actionMasked == android.view.MotionEvent.ACTION_UP && o != null && o.visibility == VISIBLE) {
+            val x = left + e.x; val y = top + e.y
+            if (x >= o.left && x < o.right && y >= o.top && y < o.bottom) e.action = android.view.MotionEvent.ACTION_CANCEL
+        }
+        return super.onTouchEvent(e)
+    }
+}

@@ -3,9 +3,12 @@ package dev.cleanroom.launcher.weather
 import dev.cleanroom.launcher.R
 import dev.cleanroom.launcher.data.TempUnit
 import dev.cleanroom.launcher.data.WeatherWhere
+import dev.cleanroom.launcher.settings.PanelScope
+import dev.cleanroom.launcher.settings.Panels
 import dev.cleanroom.launcher.settings.RowPart
 import dev.cleanroom.launcher.settings.SectionBuilder
 import dev.cleanroom.launcher.settings.SettingsContext
+import dev.cleanroom.launcher.ui.dpi
 
 /** Task 005 B settings rows: show weather, weather location (place search / device location), units, credit. Task 007: described as items of the Clock, weather and agenda category. */
 object WeatherSettings {
@@ -16,11 +19,55 @@ object WeatherSettings {
             keywords = listOf("forecast", "temperature")) { on -> turn(ctx, on) }
         val off = if (s.weatherOn) null else ctx.str(R.string.needs_on, ctx.str(R.string.weather_show))
         where(b, ctx, off)
+        b.rows(off, changed = if (s.weatherEvery == WeatherSchedule.DEFAULT_MINUTES) 0 else 1) {
+            panel("weather_every", ctx.str(R.string.weather_every), every(ctx, s.weatherEvery), ctx.str(R.string.weather_every_note),
+                keywords = listOf("update", "refresh", "interval", "how often")) { p -> EveryPanel(ctx, p) }
+        }
         WeatherTapSettings.build(b, ctx, off)
         b.rows(off, changed = if (s.tempUnit == TempUnit.AUTO) 0 else 1) {
             choice("weather_unit", ctx.str(R.string.weather_unit), if (s.tempUnit == TempUnit.AUTO) ctx.str(R.string.weather_unit_note) else null,
                 listOf(ctx.str(R.string.weather_unit_auto), ctx.str(R.string.weather_unit_c), ctx.str(R.string.weather_unit_f)), s.tempUnit.ordinal,
                 keywords = listOf("celsius", "fahrenheit")) { i -> ctx.store.update { it.copy(tempUnit = TempUnit.entries[i]) } }
+        }
+    }
+
+    /** Task 029 D1: an interval in words. */
+    internal fun every(ctx: SettingsContext, minutes: Int): String = when {
+        minutes == 0 -> ctx.str(R.string.weather_every_off)
+        minutes < 60 -> ctx.str(R.string.weather_every_minutes, minutes)
+        minutes == 60 -> ctx.str(R.string.weather_every_hour)
+        else -> ctx.str(R.string.weather_every_hours, minutes / 60)
+    }
+
+    /** The slider with the eight intervals. What it shows follows the finger; it is stored when the finger lifts, or at each step of a key or a screen reader. */
+    private class EveryPanel(ctx: SettingsContext, p: PanelScope) : android.widget.LinearLayout(ctx.activity) {
+        init {
+            orientation = VERTICAL
+            setPaddingRelative(p.views.padPx, 0, p.views.padPx, dpi(12f))
+            val stops = WeatherSchedule.STOPS
+            val usual = stops.indexOf(WeatherSchedule.DEFAULT_MINUTES)
+            val label = p.views.panelText("", secondary = false)
+            val bar = Panels.slider(p, stops.size - 1, stops.indexOf(ctx.store.current().weatherEvery), usual)
+            var held = false
+            fun show(at: Int) {
+                val words = every(ctx, stops[at])
+                label.text = words; p.value(words)
+                if (android.os.Build.VERSION.SDK_INT >= 30) bar.stateDescription = words else bar.contentDescription = "${ctx.str(R.string.weather_every)}, $words"
+            }
+            fun keep(at: Int) { if (ctx.store.current().weatherEvery != stops[at]) ctx.store.update { it.copy(weatherEvery = stops[at]) } }
+            bar.contentDescription = ctx.str(R.string.weather_every); bar.keyProgressIncrement = 1
+            show(bar.progress)
+            bar.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: android.widget.SeekBar, at: Int, fromUser: Boolean) {
+                    show(at)
+                    if (fromUser && at == usual) sb.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                    if (!held) keep(at)
+                }
+                override fun onStartTrackingTouch(sb: android.widget.SeekBar) { held = true }
+                override fun onStopTrackingTouch(sb: android.widget.SeekBar) { held = false; keep(sb.progress) }
+            })
+            addView(label); addView(bar, LayoutParams(-1, dpi(48f)))
+            addView(p.views.panelButtons(p.views.panelButton(ctx.str(R.string.weather_every_default)) { bar.progress = usual }), LayoutParams(-1, -2))
         }
     }
 

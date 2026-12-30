@@ -61,6 +61,8 @@ data class WeatherDisplay(
     val description: String,
     /** Task 008 B: today's high and low ("High 12° · Low 4°") where the source gives them (Glance asks for them); else null. */
     val hiLo: String? = null,
+    /** Task 029 D3: a dash is drawn in the place of [text], and the neutral symbol: there is no value, or a very old one. */
+    val dash: Boolean = false,
 )
 
 /** A geocoding match for the place search (task 005 B2). */

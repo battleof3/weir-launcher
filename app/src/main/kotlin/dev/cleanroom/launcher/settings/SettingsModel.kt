@@ -135,7 +135,9 @@ class PanelScope(val activity: android.app.Activity, val theme: dev.cleanroom.la
     /** False once the section is closing: it is still on the screen then. */
     val isOpen: () -> Boolean = { true },
     /** Keeps a row and the part that opens below it on the screen while that part grows. */
-    val follow: (View, View) -> Unit = { _, _ -> }) {
+    val follow: (View, View) -> Unit = { _, _ -> },
+    /** Shows another value in the section's row, for one that isn't stored yet (029 D1). */
+    val value: (CharSequence) -> Unit = {}) {
     /** Asked first when Back is pressed: whether the section closed something of its own. */
     var back: () -> Boolean = { false }
     /** Called after every change of a setting while the section is open, for contents that follow by themselves. */

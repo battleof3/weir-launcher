@@ -8,32 +8,59 @@ import org.junit.Test
 import java.util.Locale
 
 class WeatherLogicTest {
-    @Test fun releaseIntervalIsAlwaysThirtyMinutes() {
-        for (o in listOf(0L, 1L, 1000L, 60_000L, Long.MAX_VALUE, -5L)) {
-            assertEquals(30 * 60_000L, WeatherSchedule.interval(false, o))
-            assertEquals(30 * 60_000L, WeatherSchedule.fresh(false, o) / 2)
-            assertEquals(6 * 60 * 60_000L, WeatherSchedule.hide(false, o))
+    private val min = 60_000L; private val hour = 60 * min
+    private val now = 1_000 * 24 * hour
+
+    @Test fun aRequestIsDueWhenTheIntervalHasPassed() {
+        assertEquals(listOf(0, 30, 60, 120, 240, 360, 720, 1440), WeatherSchedule.STOPS)
+        for (m in WeatherSchedule.STOPS.drop(1)) {
+            assertTrue(WeatherSchedule.due(now, 0, false, m))
+            assertFalse("$m", WeatherSchedule.due(now, now - m * min + 1, false, m))
+            assertTrue("$m", WeatherSchedule.due(now, now - m * min, false, m))
+            // After a failure half an hour is enough, and never less.
+            assertFalse(WeatherSchedule.due(now, now - 30 * min + 1, true, m))
+            assertTrue(WeatherSchedule.due(now, now - 30 * min, true, m))
         }
-        assertEquals(30 * 60_000L, WeatherSchedule.interval(true, 0))
-        assertEquals(60_000L, WeatherSchedule.interval(true, 60_000))
     }
 
-    @Test fun dueRespectsTheInterval() {
-        val i = WeatherSchedule.interval(false, 0)
-        assertTrue(WeatherSchedule.due(1000, 0, i))
-        assertFalse(WeatherSchedule.due(100_000_000, 100_000_000 - i + 1, i))
-        assertTrue(WeatherSchedule.due(100_000_000, 100_000_000 - i, i))
-        assertTrue(WeatherSchedule.due(500, 1000, i)) // clock went back
+    @Test fun offMakesNoRequest() {
+        for (last in listOf(0L, 1L, now - 1000 * hour, now, now + 1000 * hour)) for (f in listOf(false, true)) assertFalse(WeatherSchedule.due(now, last, f, 0))
+        assertEquals(null, WeatherSchedule.wait(0, true))
     }
 
-    @Test fun freshFadedHidden() {
-        val f = WeatherSchedule.FRESH_MS; val h = WeatherSchedule.HIDE_MS
-        assertEquals(WeatherSchedule.Shown.NORMAL, WeatherSchedule.shown(f - 1, f, h))
-        assertEquals(WeatherSchedule.Shown.FADED, WeatherSchedule.shown(f, f, h))
-        assertEquals(WeatherSchedule.Shown.FADED, WeatherSchedule.shown(h - 1, f, h))
-        assertEquals(WeatherSchedule.Shown.HIDDEN, WeatherSchedule.shown(h, f, h))
-        assertEquals(WeatherSchedule.Shown.NORMAL, WeatherSchedule.shown(-5, f, h))
+    @Test fun aLastAttemptAheadOfTheClockCounts() {
+        assertFalse(WeatherSchedule.due(now, now + 5 * min, false, 240))
+        assertTrue(WeatherSchedule.due(now, now + 5 * min + 1, false, 240))
     }
+
+    @Test fun oldWeatherFadesAndBecomesADash() {
+        fun look(age: Long, m: Int) = WeatherSchedule.look(age, m)
+        val fades = mapOf(0 to 4 * hour, 30 to hour, 60 to 90 * min, 120 to 150 * min, 240 to 270 * min, 360 to 390 * min, 720 to 750 * min, 1440 to 1470 * min)
+        for ((m, at) in fades) {
+            val gone = maxOf(at, 24 * hour)
+            assertEquals(WeatherSchedule.Look.NORMAL, look(0, m)); assertEquals("$m", WeatherSchedule.Look.NORMAL, look(at - 1, m))
+            if (at < gone) { assertEquals("$m", WeatherSchedule.Look.FADED, look(at, m)); assertEquals(WeatherSchedule.Look.FADED, look(gone - 1, m)) }
+            assertEquals("$m", WeatherSchedule.Look.GONE, look(gone, m))
+            assertEquals(WeatherSchedule.Look.NORMAL, look(-5 * min, m)); assertEquals(WeatherSchedule.Look.FADED, look(-5 * min - 1, m))
+        }
+    }
+
+    @Test fun theNextLookIsNotMissed() {
+        for (m in WeatherSchedule.STOPS) for (speed in listOf(1L, 60L)) {
+            var age = -10 * min / speed; var look = WeatherSchedule.look(age, m, speed); var steps = 0
+            while (age < 30 * hour / speed) {
+                val next = WeatherSchedule.nextLook(age, m, speed)
+                assertTrue(next > 0)
+                // Nothing changes before that.
+                assertEquals(look, WeatherSchedule.look(age + next - 1, m, speed))
+                age += next; look = WeatherSchedule.look(age, m, speed); steps++
+            }
+            assertTrue("$m: $steps", steps < 40)
+        }
+        assertEquals("the spoken age moves on each hour", hour, WeatherSchedule.nextLook(5 * hour, 0))
+    }
+
+    @Test fun aStoredIntervalThatIsNoneIsTheDefault() { assertEquals(240, WeatherSchedule.valid(7)); assertEquals(0, WeatherSchedule.valid(0)); assertEquals(1440, WeatherSchedule.valid(1440)) }
 
     @Test fun unitsAutoFollowsPlatformThenRegion() {
         val us = Locale.US; val de = Locale.GERMANY
@@ -57,20 +84,14 @@ class WeatherLogicTest {
 class WeatherManualTest {
     private val lim = WeatherSchedule.MANUAL_LIMIT_MS
 
-    @Test fun limitIsFiveMinutesInRelease() {
-        assertEquals(5 * 60_000L, lim)
-        for (o in listOf(0L, 1L, 1000L, -5L, Long.MAX_VALUE)) assertEquals(lim, WeatherSchedule.manualLimit(false, o))
-        assertEquals(lim, WeatherSchedule.manualLimit(true, 0))
-        assertEquals(lim, WeatherSchedule.manualLimit(true, -1))
-        assertEquals(2000L, WeatherSchedule.manualLimit(true, 2000))
-    }
+    @Test fun limitIsFiveMinutes() { assertEquals(5 * 60_000L, lim) }
 
     @Test fun manualAllowedRespectsTheLimit() {
         val now = 100_000_000L
-        assertTrue(WeatherSchedule.manualAllowed(now, 0, lim))
-        assertFalse(WeatherSchedule.manualAllowed(now, now - lim + 1, lim))
-        assertTrue(WeatherSchedule.manualAllowed(now, now - lim, lim))
-        assertFalse(WeatherSchedule.manualAllowed(now, now, lim))
-        assertTrue(WeatherSchedule.manualAllowed(500, 1000, lim)) // clock went back
+        assertTrue(WeatherSchedule.manualAllowed(now, 0))
+        assertFalse(WeatherSchedule.manualAllowed(now, now - lim + 1))
+        assertTrue(WeatherSchedule.manualAllowed(now, now - lim))
+        assertFalse(WeatherSchedule.manualAllowed(now, now))
+        assertTrue(WeatherSchedule.manualAllowed(500, 1000)) // clock went back
     }
 }

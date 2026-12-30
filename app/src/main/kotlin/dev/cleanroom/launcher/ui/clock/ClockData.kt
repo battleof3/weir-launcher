@@ -104,6 +104,14 @@ class ClockData(private val context: Context, private val onChange: () -> Unit) 
         onChange()
     }
 
+    /** Task 029 A2: values to lay a clock out with that is on no screen: everything that is wanted is there, the next alarm only if [alarm]. */
+    fun pretend(alarm: Boolean) {
+        alarmAt = if (wantAlarm && alarm) startOfToday() + 2 * 86_400_000L - 72 * 60_000L else null
+        if (wantBattery) { batteryLevel = 100; charging = true }
+        if (wantSteps && StepSource.state(context) == StepSource.State.OK) steps = 12_345
+        if (wantScreen && ScreenTime.state(context) == ScreenTime.State.OK) screenMs = 12 * 3_600_000L
+    }
+
     fun stop() = update(wantAlarm, wantBattery, wantSteps, wantScreen, false)
 
     private fun readAlarm() {

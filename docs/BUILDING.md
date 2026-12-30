@@ -199,13 +199,13 @@ stand-in instead; release builds always use the real services.
 python3 tools/weather-standin.py --port 8765 --log /tmp/standin.jsonl &      # on the host
 adb reverse tcp:8765 tcp:8765        # the device reaches it as 127.0.0.1:8765
 adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es base http://127.0.0.1:8765
-# shorter durations for tests: refresh interval, fresh (normal look) and hide times in ms
-adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --el refresh_ms 60000 --el fresh_ms 30000 --el hide_ms 90000
-adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --ez reset true   # back to the real services and durations
+# all of the weather's times (interval, limits, looks) divided by one factor: 600 makes an hour 6 seconds
+adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --el weather_speed 600
+adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --ez reset true   # back to the real services and times
 ```
 
 The stand-in logs every request (JSON lines) and can make each service fail or hang separately:
-`/_control?service=openmeteo|geo|metno&mode=ok|fail|block|refuse|empty`, `/_log`, `/_reset` (see the script's header).
+`/_control?service=openmeteo|geo|metno&mode=ok|fail|block|refuse|empty`, `/_control?delay=SECONDS` (slow answers), `/_log`, `/_reset` (see the script's header).
 Debug builds also log each request in logcat under the tag `WeirNet`.
 
 The User-Agent sent to the weather services names the app and the project's address, taken from the Gradle property
@@ -236,6 +236,8 @@ $R --es op reset                                       # all back to the default
 "More in Advanced", the reasons of dimmed rows and the search. It needs one icon chosen by hand on the device (row 25 has no effect without).
 
 `tools/touch.sh --es op weather` measures the weather's touch target in every clock layout (025 M1; lines under `WeirTouch`).
+`tools/touch.sh --es op arrow [--es layouts big,glance] [--es case TEXT]` checks the refresh arrow in every clock layout, alignment, clock size and placement
+of the favorites (029 T1), at the size step and direction in use.
 
 ### Start-up, speed, memory and long sessions (task 011)
 
@@ -425,7 +427,7 @@ artist (two names, then none) along with the title, for long sessions. Made-up c
 Two sessions at once: start "A", then `--es s B`. The launcher reads sessions only with notification access
 (`adb shell cmd notification allow_listener dev.cleanroom.launcher/dev.cleanroom.launcher.notif.LauncherNotificationListener`).
 Debug knobs on the weather broadcast: `--el media_grace_ms N` (how long a paused session stays), `--ez manual true` (a manual
-weather refresh, as the card's control), `--el manual_ms N` (the manual-refresh limit, normally 5 minutes).
+weather refresh, as the arrow's).
 
 ### Test keyboard (task 021 F)
 

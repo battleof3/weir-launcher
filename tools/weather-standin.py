@@ -15,6 +15,7 @@ Control (not logged as service requests):
         block:  accept the connection and never answer (the app's timeout ends it)
         refuse: close the connection at once without an answer
         empty:  HTTP 200 without data (no "current" / empty timeseries / no results)
+  /_control?delay=8                                every service answers that many seconds later (0: at once)
   /_control?temp=21.5&code=61&met_symbol=rain     weather the services report
   /_log                                           the request log so far (JSON lines)
   /_reset                                         clear the log, all services back to ok
@@ -50,6 +51,7 @@ PLACES = [
 state = {
     "mode": {"openmeteo": "ok", "geo": "ok", "metno": "ok"},
     "temp": 12.4,
+    "delay": 0.0,
     "code": 61,
     "met_symbol": "lightrain",
 }
@@ -95,8 +97,10 @@ class Handler(BaseHTTPRequestHandler):
                    "metno" if u.path.startswith("/metno/") else "unknown")
         with lock:
             mode = state["mode"].get(service, "ok")
+            delay = state["delay"]
         record({"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "epoch": round(time.time(), 3), "client": self.client_address[0],
                 "service": service, "mode": mode, "path": u.path, "query": q, "headers": dict(self.headers.items())})
+        time.sleep(delay)
         if mode == "block":
             time.sleep(120)
             self.close_connection = True
@@ -181,10 +185,13 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/_reset":
                 log_lines.clear()
                 state["mode"] = {"openmeteo": "ok", "geo": "ok", "metno": "ok"}
+                state["delay"] = 0.0
             elif path == "/_control":
                 svc, mode = q.get("service"), q.get("mode")
                 if svc in state["mode"] and mode in ("ok", "fail", "block", "refuse", "empty"):
                     state["mode"][svc] = mode
+                if "delay" in q:
+                    state["delay"] = float(q["delay"])
                 if "temp" in q:
                     state["temp"] = float(q["temp"])
                 if "code" in q:

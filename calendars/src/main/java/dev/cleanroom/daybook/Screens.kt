@@ -58,7 +58,7 @@ class ForwardScreen : Activity() {
         val to = when { intent.action == Intent.ACTION_MAIN -> StartScreen::class.java; day -> DayScreen::class.java; else -> EventScreen::class.java }
         val go = { startActivity(Intent(this, to).setData(intent.data)); finish() }
         val late = if (to == StartScreen::class.java) Runtime.getRuntime().exec("getprop debug.daybook.late").inputStream.bufferedReader().readText().trim().toLongOrNull() ?: 0L else 0L
-        Log.i("Daybook", "forwards to ${to.simpleName} after $late ms")
+        Log.i("Daybook", "passes on to ${to.simpleName} after $late ms")
         if (late > 0) Handler(Looper.getMainLooper()).postDelayed(go, late) else go()
     }
 }

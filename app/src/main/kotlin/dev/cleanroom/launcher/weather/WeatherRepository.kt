@@ -34,10 +34,10 @@ import java.util.Locale
 /**
  * Task 005 B: weather state, refresh schedule and storage. The display is always served from the stored response.
  *
- * Requests (B3): a refresh attempt only while Home is started and the screen is interactive, at most one per refresh interval
- * ([WeatherSchedule], 30 minute floor), plus one when weather is turned on and one when the place (or the device-location
- * reading, rounded) changes. Each attempt is one Open-Meteo request, plus at most one MET Norway request if that failed or had
- * no data. No service, alarm or WorkManager: a Handler timer runs only while Home is started. All state is touched on the main
+ * Requests (B3, 029 D): an automatic attempt only while Home is started and the screen is interactive, when the interval that is set has passed
+ * ([WeatherSchedule]; none with Off), plus one when weather is turned on and one when the user chooses another place. The phone's location is
+ * read for an attempt and at no other time; a phone that has moved makes none. Each attempt is one Open-Meteo request, plus at most one MET
+ * Norway request if that failed or had no data. No service, alarm or WorkManager: a Handler timer runs only while Home is started. All state is touched on the main
  * thread; the network runs on Dispatchers.IO (never the app's single io executor).
  *
  * With weather off nothing is read, scheduled or registered at start-up. Turning it off deletes the stored data.
@@ -50,10 +50,10 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
     @Volatile private var writeAllowed = false
 
     private val _display = MutableStateFlow<WeatherDisplay?>(null)
-    /** What the top area shows (null: nothing). */
+    /** What the top area shows: with weather on and a place always something, if only a dash (029 D3); null: nothing. */
     val display: StateFlow<WeatherDisplay?> = _display
 
-        /**
+    /**
      * Task 006 A: what a manual refresh request does, for the weather on Home: [ManualEvent.Started] when a request goes out (the
      * quiet "working" sign), then [ManualEvent.Finished] with the outcome; a request within the 5-minute limit gives Finished
      * with [ManualOutcome.LIMITED] at once. Automatic refreshes emit nothing.
@@ -61,9 +61,14 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
     private val _manual = MutableSharedFlow<ManualEvent>(extraBufferCapacity = 8)
     val manual: SharedFlow<ManualEvent> = _manual
 
+    private val _refreshing = MutableStateFlow(false)
+    /** Task 029 C: whether a refresh that the user asked for is under way. */
+    val refreshing: StateFlow<Boolean> = _refreshing
+
     /** What weather.json holds; [devLat] and [devLon] are kept in the settings only ([DevicePlace]). */
     internal class Stored(
         var obs: WeatherObs? = null, var met: MetNo.Cache? = null, var lastAttempt: Long = 0L, var lastManual: Long = 0L,
+        /** The last attempt brought nothing, or was cut off: the next automatic one may come sooner. */ var failed: Boolean = false,
         var devLat: Double = Double.NaN, var devLon: Double = Double.NaN, var key: String = "",
     ) {
         val hasDev get() = !devLat.isNaN() && !devLon.isNaN()
@@ -75,7 +80,6 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
     private var started = false
     private var inFlight = false
     private var reading = false
-    private var lastLocationRead = 0L
     private var gen = 0
     private var screenReceiverOn = false
     private var localeReceiverOn = false
@@ -86,6 +90,7 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
     private val refreshTimer = Runnable { run("timer", false); scheduleNext() }
     private val displayTimer = Runnable { publish(); scheduleDisplay() }
     private val screenReceiver = object : BroadcastReceiver() {
+        /** The screen came on, or the clock was changed. */
         override fun onReceive(c: Context, i: Intent) { publish(); run("screen_on", false); scheduleNext(); scheduleDisplay() }
     }
     private val localeReceiver = object : BroadcastReceiver() {
@@ -94,7 +99,7 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
 
     init {
         // Debug builds only; empty in release builds.
-        DebugKnobs.hook({ handler.post { publish(); scheduleNext(); scheduleDisplay() } }, { handler.post { requestManual() } })
+        DebugKnobs.hook({ handler.post { publish(); if (started) run("debug", false); scheduleNext(); scheduleDisplay() } }, { handler.post { requestManual() } })
     }
 
     // ---- settings ----
@@ -116,11 +121,16 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
             run("enabled", true)
             if (started) { registerScreen(); scheduleNext(); scheduleDisplay() }
         } else if (placeKey(prev) != placeKey(st)) {
-            gen++; inFlight = false
-            data = Stored(met = null, key = placeKey(st), devLat = data.devLat, devLon = data.devLon, lastAttempt = data.lastAttempt, lastManual = data.lastManual)
+            gen++; inFlight = false; reading = false
+            data = Stored(met = null, key = placeKey(st), devLat = data.devLat, devLon = data.devLon, lastAttempt = data.lastAttempt, lastManual = data.lastManual, failed = data.failed)
             persist(); publish()
             run("place", true)
+            if (!busy) finishManual(ManualOutcome.FAILED) // else the new place's answer is the one the user waits for
             scheduleNext()
+        } else if (prev.weatherEvery != st.weatherEvery) {
+            publish()
+            if (started && loaded) run("interval", false)
+            scheduleNext(); scheduleDisplay()
         } else if (prev.tempUnit != st.tempUnit) publish()
     }
 
@@ -129,6 +139,7 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
 
     private fun turnOff() {
         gen++; inFlight = false; reading = false
+        manualPending = false; _refreshing.value = false
         handler.removeCallbacks(refreshTimer); handler.removeCallbacks(displayTimer)
         unregisterScreen(); unregisterLocale()
         data = Stored(); loaded = false
@@ -150,7 +161,7 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
 
     fun onHomeStopped() {
         started = false
-        if (manualPending && !inFlight) finishManual(ManualOutcome.FAILED)
+        if (manualPending && !inFlight) { gen++; reading = false; finishManual(ManualOutcome.FAILED) } // no request once Home has gone
         handler.removeCallbacks(refreshTimer); handler.removeCallbacks(displayTimer)
         unregisterScreen()
     }
@@ -164,32 +175,33 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
 
     private fun scheduleNext() {
         handler.removeCallbacks(refreshTimer)
-        if (!started || s?.weatherOn != true || !loaded) return
+        val st = s
+        if (!started || st?.weatherOn != true || !loaded || busy) return // an attempt under way goes on from here itself
         if (!interactive()) return // the screen-on receiver restarts it
-        val interval = interval()
-        // A last attempt in the future (clock set back, damaged record) must not put the timer off.
-        val d = (data.lastAttempt + interval - System.currentTimeMillis()).let { if (it <= 0 || it > interval) interval else it }
-        handler.postDelayed(refreshTimer, d)
+        val wait = WeatherSchedule.wait(st.weatherEvery, data.failed, speed()) ?: return
+        val left = data.lastAttempt + wait - System.currentTimeMillis()
+        // Due and still here: nothing could be asked (no access to the location). Not again before the shortest interval has passed.
+        handler.postDelayed(refreshTimer, if (due(st)) WeatherSchedule.RETRY_MS / speed() else left.coerceIn(0, wait + WeatherSchedule.AHEAD_MS))
     }
 
-    /** Re-evaluates the display when the data turn faded and when they turn hidden (no request). */
+    /** Shows the value anew when its look changes, and each full hour while its age is spoken (no request). */
     private fun scheduleDisplay() {
         handler.removeCallbacks(displayTimer)
         val o = data.obs ?: return
-        if (!started || s?.weatherOn != true) return
-        val now = System.currentTimeMillis()
-        val next = listOf(o.fetchedAt + fresh(), o.fetchedAt + hide()).filter { it > now }.minOrNull() ?: return
-        handler.postDelayed(displayTimer, next - now + 50)
+        val st = s
+        if (!started || st?.weatherOn != true) return
+        handler.postDelayed(displayTimer, WeatherSchedule.nextLook(System.currentTimeMillis() - o.fetchedAt, st.weatherEvery, speed()) + 20)
     }
 
-    private fun interval() = WeatherSchedule.interval(BuildConfig.DEBUG, DebugKnobs.refreshOverride())
-    private fun fresh() = WeatherSchedule.fresh(BuildConfig.DEBUG, DebugKnobs.freshOverride())
-    private fun hide() = WeatherSchedule.hide(BuildConfig.DEBUG, DebugKnobs.hideOverride())
+    private fun due(st: Settings) = WeatherSchedule.due(System.currentTimeMillis(), data.lastAttempt, data.failed, st.weatherEvery, speed())
+    private fun speed() = DebugKnobs.weatherSpeed()
+    /** An attempt is under way, its request or the reading of the location before it. */
+    private val busy get() = inFlight || reading
     private fun interactive() = (app.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
 
     private fun registerScreen() {
         if (screenReceiverOn) return
-        androidx.core.content.ContextCompat.registerReceiver(app, screenReceiver, IntentFilter(Intent.ACTION_SCREEN_ON), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        androidx.core.content.ContextCompat.registerReceiver(app, screenReceiver, IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_TIME_CHANGED) }, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         screenReceiverOn = true
     }
     private fun unregisterScreen() { if (screenReceiverOn) { try { app.unregisterReceiver(screenReceiver) } catch (e: Exception) { }; screenReceiverOn = false } }
@@ -205,31 +217,26 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
     private var manualPending = false
 
     /**
-     * A manual refresh from the user. At most one manual attempt per [WeatherSchedule.MANUAL_LIMIT_MS]: then one forecast request
-     * to the primary only (never the fallback). Within the limit, or with nothing to fetch, no request: [ManualOutcome.LIMITED]
-     * at once, so the weather still answers with its animation over the stored value. A manual attempt also counts as the
-     * automatic schedule's last attempt (the next automatic one is a full interval later).
+     * A refresh the user asks for. At most one attempt per [WeatherSchedule.MANUAL_LIMIT_MS] that didn't fail: one request to the primary only
+     * (never the fallback). Within the limit no request: [ManualOutcome.LIMITED] at once, so the weather still answers with its animation over the
+     * stored value. While an automatic attempt runs, its answer is this one's. It counts as the schedule's last attempt too.
      */
     fun requestManual() {
         val st = s
         if (st == null || !st.weatherOn || !loaded) return
         val now = System.currentTimeMillis()
         if (manualPending) return // one at a time; the running one will answer
-        if (!WeatherSchedule.manualAllowed(now, data.lastManual, manualLimit())) {
+        if (!WeatherSchedule.manualAllowed(now, data.lastManual, speed())) {
             dbg { "manual: within the limit, no request" }
             _manual.tryEmit(ManualEvent.Finished(ManualOutcome.LIMITED)); return
         }
         manualBefore = data.lastManual
-        if (inFlight) { // an automatic attempt is running: its answer is the manual one's
-            manualPending = true; data.lastManual = now; persist()
-            _manual.tryEmit(ManualEvent.Started); return
-        }
-        manualPending = true
+        manualPending = true; _refreshing.value = true
         data.lastManual = now
         _manual.tryEmit(ManualEvent.Started)
-        if (st.weatherWhere == WeatherWhere.DEVICE && !data.hasDev) { run("manual", true); if (!inFlight && !reading) finishManual(ManualOutcome.FAILED); return }
-        attempt("manual", true, manual = true)
-        if (!inFlight) finishManual(ManualOutcome.FAILED) // nothing could be asked (no place, screen off)
+        if (busy) { persist(); return }
+        run("manual", true)
+        if (!busy) finishManual(ManualOutcome.FAILED) // nothing could be asked (no access to the location and no earlier reading, screen off)
     }
 
     /** The last manual time before the running manual attempt: a failed attempt does not start the 5-minute window (QA r15 part 1). */
@@ -237,72 +244,70 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
 
     private fun finishManual(o: ManualOutcome) {
         if (!manualPending) return
-        manualPending = false
+        manualPending = false; _refreshing.value = false
         if (o == ManualOutcome.FAILED) { data.lastManual = manualBefore; persist() }
         dbg { "manual: finished $o" }
         _manual.tryEmit(ManualEvent.Finished(o))
     }
 
-    private fun manualLimit() = WeatherSchedule.manualLimit(BuildConfig.DEBUG, DebugKnobs.manualOverride())
-
     // ---- attempts ----
 
-    /** The one entry for every attempt reason: location first in device mode, then [attempt]. */
+    /**
+     * The one way to an attempt, automatic or not ([force]: whatever the interval). For the device's place its location is read first, for this
+     * attempt alone (029 D2); without a new reading the last one is used.
+     */
     private fun run(reason: String, force: Boolean) {
         val st = s ?: return
-        if (!st.weatherOn || !loaded || !interactive()) return
-        if (st.weatherWhere != WeatherWhere.DEVICE) { attempt(reason, force); return }
-        if (!WeatherLocation.granted(app)) return
-        val now = System.currentTimeMillis()
-        if (reading) return
-        if (data.hasDev && now - lastLocationRead < LOCATION_REUSE_MS && lastLocationRead <= now) { attempt(reason, force); return }
+        if (!st.weatherOn || !loaded || busy || !interactive()) return
+        if (!force && !due(st)) return
+        if (st.weatherWhere != WeatherWhere.DEVICE) { attempt(reason); return }
+        if (!WeatherLocation.granted(app)) {
+            if (reason == "manual") attempt(reason) // the user asks: the last place, if there is one
+            return
+        }
         reading = true
         val g = gen
         WeatherLocation.read(app) { loc ->
+            if (g != gen) return@read // turned off, another place, or Home has gone
             reading = false
-            val st2 = s
-            if (g != gen || st2 == null || !st2.weatherOn || st2.weatherWhere != WeatherWhere.DEVICE) return@read
-            lastLocationRead = System.currentTimeMillis()
+            if (!force && !started) return@read // an automatic attempt is Home's alone
             dbg { "location read: ${if (loc == null) "none" else "got a reading"}" }
-            var f = force; var why = reason
             if (loc != null) {
                 // Only the rounded reading is ever kept or sent (task 005 B2).
                 val la = roundForPrivacy(loc.first); val lo = roundForPrivacy(loc.second)
-                if (!data.hasDev || data.devLat != la || data.devLon != lo) {
-                    data.devLat = la; data.devLon = lo; persist(); storeDevicePlace(la to lo)
-                    if (!f) { f = true; why = "location" }
-                }
+                if (!data.hasDev || data.devLat != la || data.devLon != lo) { data.devLat = la; data.devLon = lo; persist(); storeDevicePlace(la to lo) }
             }
-            attempt(why, f)
+            attempt(reason)
+            if (!inFlight) finishManual(ManualOutcome.FAILED)
             scheduleNext()
         }
     }
 
-    private fun attempt(reason: String, force: Boolean, manual: Boolean = false) {
+    private fun attempt(reason: String) {
         val st = s ?: return
-        if (!st.weatherOn || !loaded || inFlight || !interactive()) return
         val now = System.currentTimeMillis()
-        if (!force && !WeatherSchedule.due(now, data.lastAttempt, interval())) return
+        // Until there is an answer it counts as failed, also when the process ends before that.
         val lat: Double; val lon: Double
         if (st.weatherWhere == WeatherWhere.DEVICE) {
-            if (!data.hasDev) return
+            if (!data.hasDev) { data.lastAttempt = now; data.failed = true; persist(); return }
             lat = data.devLat; lon = data.devLon
         } else { val p = st.weatherPlace ?: return; lat = p.lat; lon = p.lon }
         inFlight = true
-        data.lastAttempt = now
+        data.lastAttempt = now; data.failed = true
         data.key = placeKey(st)
         persist()
-        dbg { "attempt reason=$reason where=${st.weatherWhere} interval=${interval()}" }
+        dbg { "attempt reason=$reason where=${st.weatherWhere} every=${st.weatherEvery}" }
         val g = gen; val cache = data.met
         // A manual attempt asks the primary only (task 006 A1); one that rides on a running automatic attempt takes its answer.
-        val primaryOnly = manual || reason == "manual"
+        val primaryOnly = reason == "manual"
         scope.launch {
             val out = withContext(Dispatchers.IO) { fetch(lat, lon, now, cache, primaryOnly) }
-            if (g != gen) { if (manualPending) finishManual(ManualOutcome.FAILED); return@launch } // place changed or weather turned off meanwhile
+            if (g != gen) return@launch // place changed or weather turned off meanwhile
             inFlight = false
             if (s?.weatherOn != true) return@launch
             if (out != null) {
                 data.obs = out.obs; if (out.met != null) data.met = out.met
+                data.failed = false
                 dbg { "result ok source=${out.obs.source} tempC=${out.obs.tempC} condition=${out.obs.condition}" }
                 persist(); publish(); scheduleDisplay()
                 finishManual(ManualOutcome.NEW)
@@ -334,31 +339,44 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
     /** Rebuilds [display] from the stored observation, the current unit and language. Cheap; no request. */
     fun publish() {
         val st = s; val o = data.obs
-        if (st == null || !st.weatherOn || o == null) { _display.value = null; return }
-        val shown = WeatherSchedule.shown(System.currentTimeMillis() - o.fetchedAt, fresh(), hide())
-        if (shown == WeatherSchedule.Shown.HIDDEN) { _display.value = null; return }
+        if (st == null || !st.weatherOn || st.weatherWhere == WeatherWhere.PLACE && st.weatherPlace == null) { _display.value = null; return }
         val locale = Locale.getDefault()
         val f = WeatherFormat.fahrenheit(st.tempUnit, locale, platformUnit())
+        if (o == null) {
+            _display.value = WeatherDisplay(WeatherFormat.text(NO_VALUE_C, f, locale), WeatherCondition.UNKNOWN, true, true, app.getString(R.string.wx_none_yet), dash = true); return
+        }
+        val age = System.currentTimeMillis() - o.fetchedAt
+        val look = WeatherSchedule.look(age, st.weatherEvery, speed())
         val text = WeatherFormat.text(o.tempC, f, locale)
+        if (look == WeatherSchedule.Look.GONE) {
+            _display.value = WeatherDisplay(text, WeatherCondition.UNKNOWN, true, true, app.getString(R.string.wx_gone, ago(age)), dash = true); return
+        }
+        val faded = look == WeatherSchedule.Look.FADED
         val cond = app.getString(conditionName(o.condition))
         var desc = app.getString(if (f) R.string.wx_desc_f else R.string.wx_desc_c, WeatherFormat.number(o.tempC, f, locale), cond)
-        val faded = shown == WeatherSchedule.Shown.FADED
-        if (faded) desc += ", " + app.getString(R.string.wx_stale)
+        if (faded) desc += ", " + if (age < 0) app.getString(R.string.wx_stale) else ago(age)
         // Task 008 B: today's high and low for the Glance layout, where the source gave them for today.
         val hiLo = if (o.hiC != null && o.loC != null && sameDay(o.fetchedAt, System.currentTimeMillis()))
             app.getString(R.string.clock_hi_lo, WeatherFormat.text(o.hiC, f, locale), WeatherFormat.text(o.loC, f, locale)) else null
         _display.value = WeatherDisplay(text, o.condition, o.isDay, faded, desc, hiLo)
     }
 
+    /** The age of an old value for a screen reader, in whole hours, or days from two on. */
+    private fun ago(age: Long): String {
+        val hours = (age * speed() / 3_600_000L).toInt().coerceAtLeast(1)
+        return if (hours < 48) app.resources.getQuantityString(R.plurals.wx_updated_hours, hours, hours)
+            else (hours / 24).let { app.resources.getQuantityString(R.plurals.wx_updated_days, it, it) }
+    }
+
     private fun platformUnit(): String? = try { androidx.core.text.util.LocalePreferences.getTemperatureUnit() } catch (e: Throwable) { null }
 
-    /** For the tap card: where, when and from which service (null: nothing shown). */
+    /** For the weather card: where, when (0: not yet) and from which service (null: nothing shown). */
     class Info(val placeName: String?, val fetchedAt: Long, val source: WeatherSource, val old: Boolean = false)
 
     fun info(): Info? {
-        val st = s ?: return null; val o = data.obs ?: return null
-        if (_display.value == null) return null
-        return Info(if (st.weatherWhere == WeatherWhere.DEVICE) null else st.weatherPlace?.name, o.fetchedAt, o.source, _display.value?.faded == true)
+        val st = s ?: return null; val d = _display.value ?: return null
+        val o = data.obs
+        return Info(if (st.weatherWhere == WeatherWhere.DEVICE) null else st.weatherPlace?.name, o?.fetchedAt ?: 0L, o?.source ?: WeatherSource.OPEN_METEO, d.faded)
     }
 
     // ---- storage ----
@@ -429,13 +447,13 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
         /** Any thread but the main one, at the start of the process, when there may be no repository yet: reads what the first frame shows (task 011 A1). */
         fun readAhead(c: Context) { ahead = Ahead(read(File(c.filesDir, FILE))) }
 
-        /** A device reading younger than this is reused instead of asking the location service again. */
-        const val LOCATION_REUSE_MS = 5 * 60_000L
+        /** The number whose place the dash takes while there is none yet. */
+        private const val NO_VALUE_C = 12.0
 
         /** The stored record; a damaged part is left out and the others stay (011 B4). Null when it is not a record at all. */
         internal fun parseStored(text: String): Stored? = try {
             val j = JSONObject(text)
-            val st = Stored(lastAttempt = j.optLong("last"), lastManual = j.optLong("manual"), key = j.optString("key"))
+            val st = Stored(lastAttempt = j.optLong("last"), lastManual = j.optLong("manual"), failed = j.optBoolean("failed"), key = j.optString("key"))
             j.optJSONObject("dev")?.let {
                 val lat = it.optDouble("lat"); val lon = it.optDouble("lon")
                 if (validPlace(lat, lon)) { st.devLat = lat; st.devLon = lon }
@@ -476,7 +494,7 @@ class WeatherRepository(private val context: Context, private val scope: Corouti
         }
 
         private fun toJson(d: Stored): JSONObject {
-            val j = JSONObject().put("last", d.lastAttempt).put("manual", d.lastManual).put("key", d.key)
+            val j = JSONObject().put("last", d.lastAttempt).put("manual", d.lastManual).put("failed", d.failed).put("key", d.key)
             d.obs?.let { j.put("obs", obsTo(it)) }
             d.met?.let { m ->
                 val at = storedMetPlace(d.key, m.lat, m.lon, DevicePlace.of(d.devLat, d.devLon)) ?: return@let

@@ -52,6 +52,7 @@ object SettingsTable {
         e("35", "weather_show", "weather_show", SettingsCategory.CLOCK, "Weather", false, "Home"),
         e("36", "weather_where", "weather_where", SettingsCategory.CLOCK, "Weather", false, "–"),
         e("37", "weather_place", "weather_where", SettingsCategory.CLOCK, "Weather", false, "–"),
+        e("37a", "weather_every", "weather_every", SettingsCategory.CLOCK, "Weather", A, "–"),
         e("38", "weather_tap", "weather_tap", SettingsCategory.CLOCK, "Weather", A, "–"),
         e("39", "weather_unit", "weather_unit", SettingsCategory.CLOCK, "Weather", A, "Home"),
         e("40", "agenda_calendars", "agenda_calendars", SettingsCategory.CLOCK, "Agenda", false, "Home"),

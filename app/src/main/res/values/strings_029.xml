@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Task 029: refreshing the weather, and how often it updates. -->
+<resources>
+    <string name="weather_refresh">Refresh weather</string>
+    <string name="weather_refreshing">Refreshing the weather</string>
+    <string name="weather_refreshed">Weather updated</string>
+    <string name="weather_fresh">The weather is up to date</string>
+    <string name="weather_card_none">Not updated yet</string>
+    <string name="wx_none_yet">Weather, not updated yet</string>
+    <string name="wx_gone">Weather, %1$s</string>
+    <plurals name="wx_updated_hours">
+        <item quantity="one">last updated %1$d hour ago</item>
+        <item quantity="other">last updated %1$d hours ago</item>
+    </plurals>
+    <plurals name="wx_updated_days">
+        <item quantity="one">last updated %1$d day ago</item>
+        <item quantity="other">last updated %1$d days ago</item>
+    </plurals>
+    <string name="weather_every">Update weather automatically</string>
+    <string name="weather_every_off">Off</string>
+    <string name="weather_every_minutes">Every %1$d minutes</string>
+    <string name="weather_every_hour">Every hour</string>
+    <string name="weather_every_hours">Every %1$d hours</string>
+    <string name="weather_every_note">Only while Home is on the screen. The arrow at the weather refreshes it at any time.</string>
+    <string name="weather_every_default">Back to every 4 hours</string>
+</resources>

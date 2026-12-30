@@ -25,6 +25,9 @@ import kotlin.math.hypot
  *   --es op weather                                 the weather's touch target in every clock layout, size, alignment, placement, with and without the
  *                                                   agenda, at the size step in use (025 M1): "WeirTouch" gets a line for each case that is small or wrong, and the counts
  *
+ *   --es op arrow [--es layouts big,glance] [--es case TEXT]        the refresh arrow in every clock layout, size, alignment, placement, with and without the agenda (029 T1),
+ *                                                   each with -23° and 5°, with and without the next alarm and the agenda's lines: see ArrowCheck
+ *
  * One event a frame, with the time of the frame. "WeirTouch" in logcat tells when a movement has ended.
  */
 class TouchDebugReceiver : BroadcastReceiver() {
@@ -52,6 +55,7 @@ class TouchDebugReceiver : BroadcastReceiver() {
                 Log.i(TAG, "quick settings: ${dev.cleanroom.launcher.DebugAids.quickRouteFails ?: "as they are"}")
             }
             "weather" -> WeatherTargets(context.applicationContext as dev.cleanroom.launcher.LauncherApp).run()
+            "arrow" -> ArrowCheck(context.applicationContext as dev.cleanroom.launcher.LauncherApp, intent.getStringExtra("layouts"), intent.getStringExtra("case")).run()
             "state" -> Log.i(TAG, finger?.let { "down ${it.at(d)}" } ?: "no finger")
         }
     }

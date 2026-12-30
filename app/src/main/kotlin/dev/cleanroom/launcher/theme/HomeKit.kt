@@ -152,6 +152,16 @@ object HomeKit {
         Contrast.over(Contrast.withAlpha(t.colors.homeVeil, strength), wall)
     }
 
+    /**
+     * Task 029 A1: a quiet mark on Home, in the theme's secondary text color, moved where that isn't 3:1 on every wallpaper, and never clearer than
+     * the clock's text. [onTile]: on a card of the clock (Glance's tile) instead of the wallpaper itself.
+     */
+    fun quietMark(t: Theme, onTile: Boolean): Int {
+        val grounds = if (onTile) homeGrounds(t).flatMap { Legibility.over(t.colors.card, listOf(it)) }.distinct() else homeGrounds(t)
+        val c = Legibility.fit("refresh arrow", t.colors.textSecondary, grounds, Legibility.MARK)
+        return if (grounds.any { Contrast.ratio(c, it) > Contrast.ratio(t.colors.homeText, it) }) t.colors.homeText else c
+    }
+
     /** The shadow (or halo) under text on a panel (016 B): setShadowLayer takes a radius, whose standard deviation is 0.57735 x radius + 0.5. */
     fun shade(p: android.graphics.Paint, c: Context, s: TextShade) =
         p.setShadowLayer(((ThemeKit.dp(c, s.blur) - 0.5f) / 0.57735f).coerceAtLeast(0.01f), 0f, ThemeKit.dp(c, s.down), s.color)

@@ -4,39 +4,59 @@ import dev.cleanroom.launcher.data.TempUnit
 import java.text.NumberFormat
 import java.util.Locale
 
-/** Task 005 B3/B1: the pure rules of the weather schedule and of what is shown, kept apart so they can be unit tested. */
+/**
+ * Tasks 005 B and 029 D: when the weather updates and how old weather looks, kept apart so that it can be unit tested. Times are ms, the interval is
+ * the setting's, in minutes, 0 for Off. [speed]: debug builds can shorten all times by one factor; 1 everywhere else.
+ */
 object WeatherSchedule {
-    /** Hard floor of the refresh interval in release builds: at most one attempt per 30 minutes (task 005 B3). */
-    const val MIN_INTERVAL_MS = 30 * 60_000L
-    /** Data younger than this is shown normally; older (up to [HIDE_MS]) it is shown faded. */
-    const val FRESH_MS = 60 * 60_000L
-    /** Data older than this is hidden. */
-    const val HIDE_MS = 6 * 60 * 60_000L
+    private const val MIN = 60_000L
+    private const val HOUR = 60 * MIN
+    /** The stops of "Update weather automatically", in its order. */
+    val STOPS = listOf(0, 30, 60, 120, 240, 360, 720, 1440)
+    const val DEFAULT_MINUTES = 240
+    /** After a failed attempt the next one comes this much later, if that is sooner than the interval; no interval is shorter. */
+    const val RETRY_MS = 30 * MIN
+    /** Requests by hand: one in this time, counted from the last that didn't fail. */
+    const val MANUAL_LIMIT_MS = 5 * MIN
+    /** A time further ahead than this means that the clock was changed. */
+    const val AHEAD_MS = 5 * MIN
+    /** With Off a value counts as overdue after this. */
+    const val OFF_OVERDUE_MS = 4 * HOUR
+    const val GONE_MS = 24 * HOUR
 
-    /** Never below [MIN_INTERVAL_MS] unless this is a debug build and a positive [overrideMs] was set. */
-    fun interval(debug: Boolean, overrideMs: Long): Long = if (debug && overrideMs > 0) overrideMs else MIN_INTERVAL_MS
-    fun fresh(debug: Boolean, overrideMs: Long): Long = if (debug && overrideMs > 0) overrideMs else FRESH_MS
-    fun hide(debug: Boolean, overrideMs: Long): Long = if (debug && overrideMs > 0) overrideMs else HIDE_MS
+    fun valid(minutes: Int): Int = if (minutes in STOPS) minutes else DEFAULT_MINUTES
 
-    enum class Shown { NORMAL, FADED, HIDDEN }
+    /** How long after an attempt the next automatic one may come; null with Off. */
+    fun wait(minutes: Int, failed: Boolean, speed: Long = 1): Long? = if (minutes == 0) null else (minutes * MIN).let { if (failed) minOf(it, RETRY_MS) else it } / speed
 
-    /** [age] is now minus the time the data were received; a clock set back (negative age) counts as just received. */
-    fun shown(age: Long, freshMs: Long, hideMs: Long): Shown = when {
-        age >= hideMs -> Shown.HIDDEN
-        age >= freshMs -> Shown.FADED
-        else -> Shown.NORMAL
+    /** Whether an automatic attempt may be made now. */
+    fun due(now: Long, last: Long, failed: Boolean, minutes: Int, speed: Long = 1): Boolean {
+        val wait = wait(minutes, failed, speed) ?: return false
+        return last <= 0 || last - now > AHEAD_MS / speed || now - last >= wait
     }
 
-    /** Task 006 A1: manual refresh attempts are allowed at most once per 5 minutes; within that a manual request makes none. */
-    const val MANUAL_LIMIT_MS = 5 * 60_000L
+    /** Whether a request by hand may go out now. */
+    fun manualAllowed(now: Long, lastManual: Long, speed: Long = 1): Boolean = lastManual <= 0 || now < lastManual || now - lastManual >= MANUAL_LIMIT_MS / speed
 
-    fun manualLimit(debug: Boolean, overrideMs: Long): Long = if (debug && overrideMs > 0) overrideMs else MANUAL_LIMIT_MS
+    enum class Look { NORMAL, FADED, /** A dash and the neutral symbol. */ GONE }
 
-    /** Whether a manual request may make a network request now (the last manual attempt is older than [limitMs], never, or the clock went back). */
-    fun manualAllowed(now: Long, lastManual: Long, limitMs: Long): Boolean = lastManual <= 0 || now < lastManual || now - lastManual >= limitMs
+    /** The age from which a value counts as overdue. */
+    fun overdue(minutes: Int, speed: Long = 1): Long = (if (minutes == 0) OFF_OVERDUE_MS else maxOf(minutes * MIN + 30 * MIN, HOUR)) / speed
 
-    /** Whether an attempt is due: the last one is at least [intervalMs] ago (or never, or the clock went back). */
-    fun due(now: Long, lastAttempt: Long, intervalMs: Long): Boolean = lastAttempt <= 0 || now < lastAttempt || now - lastAttempt >= intervalMs
+    /** [age]: now minus the time of the last update that succeeded. */
+    fun look(age: Long, minutes: Int, speed: Long = 1): Look = when {
+        age >= maxOf(overdue(minutes, speed), GONE_MS / speed) -> Look.GONE
+        age >= overdue(minutes, speed) || age < -AHEAD_MS / speed -> Look.FADED
+        else -> Look.NORMAL
+    }
+
+    /** How long until the look changes, or the age in whole hours that is spoken with an old value. */
+    fun nextLook(age: Long, minutes: Int, speed: Long = 1): Long {
+        if (age < -AHEAD_MS / speed) return -AHEAD_MS / speed - age
+        val hour = (HOUR / speed).coerceAtLeast(1)
+        val marks = listOf(overdue(minutes, speed), GONE_MS / speed) + if (look(age, minutes, speed) == Look.NORMAL) emptyList() else listOf((age / hour + 1) * hour)
+        return marks.filter { it > age }.min() - age
+    }
 }
 
 /** Task 005 B1 units and number formatting. */

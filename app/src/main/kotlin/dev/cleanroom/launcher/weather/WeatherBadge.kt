@@ -29,7 +29,7 @@ import dev.cleanroom.launcher.ui.dpi
  */
 class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = false, onDateLine: Boolean = false, private val card: Boolean = false) : LinearLayout(context) {
     private val icon = SymbolView(context)
-    private val temp = dev.cleanroom.launcher.ui.HomeTextView(context).apply {
+    private val temp = DashText(context).apply {
         textSize = if (card) CARD_TEMP_SP else if (large) LARGE_TEMP_SP else if (onDateLine) LINE_TEMP_SP else (if (small) SMALL_TEMP_SP else 22f) * dev.cleanroom.launcher.ui.UiScale.factor
         includeFontPadding = false; maxLines = 1
         textDirection = View.TEXT_DIRECTION_LOCALE
@@ -57,6 +57,18 @@ class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = fa
 
     /** The symbol and the number, without the room around them (px, in this view). */
     val drawn: dev.cleanroom.launcher.ui.Box get() = listOf(icon, temp).let { l -> dev.cleanroom.launcher.ui.Box(l.minOf { it.left }, l.minOf { it.top }, l.maxOf { it.right }, l.maxOf { it.bottom }) }
+
+    /**
+     * Task 029 A2: what is really drawn of the two, for the arrow. The symbols are drawn of different sizes in their box; the room they take together
+     * counts for each of them, so that the arrow stays where it is when the weather changes.
+     */
+    val seen: dev.cleanroom.launcher.ui.Box get() {
+        val m = Math.round(icon.width * SYMBOL_MARGIN)
+        val i = dev.cleanroom.launcher.ui.Box(icon.left + m, icon.top + m, icon.right - m, icon.bottom - m)
+        val n = dev.cleanroom.launcher.ui.TouchRoom.letters(temp).let { dev.cleanroom.launcher.ui.Box(temp.left + it.l, temp.top + it.t, temp.left + it.r, temp.top + it.b) }
+        return dev.cleanroom.launcher.ui.Box(minOf(i.l, n.l), minOf(i.t, n.t), maxOf(i.r, n.r), maxOf(i.b, n.b))
+    }
+    val symbolPx: Int get() = icon.height
 
     private val fullTempPx = temp.textSize
     /** Draws the number at no more than [px] (an item beside it on the clock's small line had to shrink that far). */
@@ -96,8 +108,8 @@ class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = fa
         shown = d
         if (d == null) { cancelAnim(); visibility = GONE; return }
         visibility = VISIBLE
-        temp.text = d.text
-        icon.setImageResource(WeatherSymbols.drawable(d.condition, d.isDay))
+        temp.text = d.text; temp.dash = d.dash
+        icon.setImageResource(if (d.dash) dev.cleanroom.launcher.R.drawable.ic_wx_none else WeatherSymbols.drawable(d.condition, d.isDay))
         if (card) { icon.imageAlpha = if (d.faded) (255 * FADED_ALPHA).toInt() else 255; temp.setTextColor(if (d.faded) th.colors.textSecondary else th.colors.textPrimary) }
         else alpha = if (d.faded) FADED_ALPHA else 1f
         // QA r14 part 4: an old value must not look like a fresh one at a glance: gray symbol and a light, thin number.
@@ -163,6 +175,21 @@ class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = fa
 
     override fun onDetachedFromWindow() { cancelAnim(); super.onDetachedFromWindow() }
 
+    /** The temperature, or a dash in its place that takes the same room (029 D3). */
+    private class DashText(context: Context) : dev.cleanroom.launcher.ui.HomeTextView(context) {
+        var dash = false
+            set(v) { if (field != v) { field = v; invalidate() } }
+        override fun onDraw(canvas: Canvas) {
+            if (!dash) { super.onDraw(canvas); return }
+            if (width <= 0 || height <= 0) return
+            val b = dev.cleanroom.launcher.ui.TouchRoom.letters(this)
+            val half = textSize * 0.24f; val x = (b.l + b.r) / 2f; val y = (b.t + b.b) / 2f
+            paint.color = currentTextColor; paint.style = Paint.Style.STROKE; paint.strokeWidth = textSize * 0.085f; paint.strokeCap = Paint.Cap.ROUND
+            repeat(shadeCount.coerceAtLeast(1)) { canvas.drawLine(x - half, y, x + half, y, paint) }
+            paint.style = Paint.Style.FILL; paint.strokeWidth = 0f
+        }
+    }
+
     /** The symbol, with the animation's transform and overlay (drops, flakes, flash) drawn inside its own box. */
     private class SymbolView(context: Context) : ImageView(context) {
         var group = WeatherAnim.Group.UNKNOWN
@@ -219,6 +246,8 @@ class WeatherBadge(context: Context, large: Boolean = false, small: Boolean = fa
 
     companion object {
         const val FADED_ALPHA = 0.5f
+        /** The part of a symbol's box, on each side, that no weather symbol draws in. */
+        private const val SYMBOL_MARGIN = 1f / 24f
         /** Task 008 B: the weather on the small lines of the Big, One line and Analog clock layouts and in Glance's tile. */
         const val SMALL_TEMP_SP = 15f
         const val SMALL_ICON_DP = 20f

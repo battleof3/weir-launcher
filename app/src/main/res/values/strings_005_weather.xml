@@ -43,7 +43,7 @@
     <string name="weather_tap_auto_none">No weather app was found, so the weather card opens.</string>
     <string name="weather_tap_auto_several">There are several weather apps and none is the default, so the weather card opens.</string>
     <string name="weather_tap_app_note">Pick it from the list below.</string>
-    <string name="weather_tap_card_note">With the place, the last update and Refresh.</string>
+    <string name="weather_tap_card_note">With the place, the last update and an arrow that refreshes it.</string>
     <string name="weather_tap_value_auto">Automatic: %1$s</string>
     <string name="weather_tap_value_auto_none">Automatic: no weather app found</string>
     <string name="weather_tap_value_auto_several">Automatic: several apps, no default</string>
@@ -52,7 +52,6 @@
     <string name="weather_tap_answering">Weather apps</string>
     <string name="weather_tap_all">All apps</string>
     <string name="weather_tap_no_match">No app matches</string>
-    <string name="weather_card_refresh">Refresh</string>
     <string name="weather_refresh_failed">Couldn\'t refresh the weather. Showing the last update.</string>
     <string name="wx_clear">clear</string>
     <string name="wx_partly">partly cloudy</string>

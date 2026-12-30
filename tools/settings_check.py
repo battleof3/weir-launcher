@@ -118,7 +118,7 @@ for t in T:
     if t[1] in inside and ' › ' in t[5] and t[1] not in ('weather_where',):
         if inside[t[1]] != norm(t[5].split(' › ')[1]):
             check('T1 name inside ' + t[1], False, (inside[t[1]], t[5]))
-check('counts 30 and 66', counts == {'simple': 30, 'advanced': 66}, counts)
+check('counts 30 and 67', counts == {'simple': 30, 'advanced': 67}, counts)
 
 # T10: the numbers of "More in Advanced".
 NO_COUNT = {'companion_same', 'picks_reset'}

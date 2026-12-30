@@ -31,7 +31,7 @@ object CalendarStack {
         ALONE,
         /** Both in one request: the start screen isn't even created before Back leads to it. */
         TOGETHER,
-        /** First the start screen, and the day or the event once it shows: an app that forwards could otherwise put its start screen on top. */
+        /** First the start screen, and the day or the event once it shows: an app that passes it on could otherwise put its start screen on top. */
         IN_TURN,
     }
 

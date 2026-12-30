@@ -223,7 +223,7 @@ class SettingsViews(private val a: Activity, private val t: Theme,
         if (marked) texts.addView(advancedMark())
         texts.addView(text(t.type.rowSp, if (on) t.colors.textPrimary else t.colors.textDisabled).apply { text = item.title }, lp(-1, -2))
         if (value != null) texts.addView(text(t.type.secondarySp, if (!on) t.colors.textDisabled else if (link) t.colors.link else t.colors.accent).apply {
-            text = value
+            text = value; tag = VALUE
             if (link) paintFlags = paintFlags or Paint.UNDERLINE_TEXT_FLAG
         }, lp(-1, -2))
         item.line?.let { n -> texts.addView(text(t.type.captionSp, if (on || item.meta.needs != null) t.colors.textSecondary else t.colors.textDisabled).apply { text = n }, lp(-1, -2)) }
@@ -546,6 +546,8 @@ class SettingsViews(private val a: Activity, private val t: Theme,
         private const val SWITCH = "row-switch"
         /** The current value's row in an expanded section: keyboard and screen-reader focus go there first. */
         const val CURRENT = "current-value"
+        /** The value in a row. */
+        const val VALUE = "row-value"
         /** The room beside a card, and beside the words on a button. */
         const val CARD_DP = 12f
         private const val PILL_DP = 14f

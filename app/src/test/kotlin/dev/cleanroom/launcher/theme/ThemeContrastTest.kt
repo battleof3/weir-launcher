@@ -51,6 +51,19 @@ class ThemeContrastTest {
         if (bad.isNotEmpty()) fail("Contrast below 4.5:1:\n" + bad.distinct().joinToString("\n"))
     }
 
+    /** Task 029 A1: the refresh arrow is 3:1 on every ground of Home, and no clearer than the temperature beside it. */
+    @Test fun theRefreshArrowReadsAndStaysQuiet() {
+        val bad = ArrayList<String>()
+        for (spec in Themes.ALL) for (dark in listOf(false, true)) for (wp in wallpapers) for (tile in listOf(false, true)) {
+            val t = spec.resolve(dark, wp); val c = HomeKit.quietMark(t, tile)
+            for (g in HomeKit.homeGrounds(t).let { l -> if (tile) l.map { Contrast.over(t.colors.card, it) } else l }) {
+                val r = Contrast.ratio(c, g); val text = Contrast.ratio(t.colors.homeText, g)
+                if (r < Legibility.MARK && text >= Legibility.MARK || r > text + 0.01) bad += "${t.id} dark=$dark tile=$tile on ${Integer.toHexString(g)}: ${"%.2f".format(r)}, text ${"%.2f".format(text)}"
+            }
+        }
+        if (bad.isNotEmpty()) fail(bad.distinct().joinToString("\n"))
+    }
+
     /** Task 025 A3 and T3: a settings card's text and its icons' grounds read, and the card stands out from the page, by its surface or by its edge. */
     @Test fun settingsCardsReadAndStandOut() {
         for (spec in Themes.ALL) for (dark in listOf(false, true)) for (wp in wallpapers) {

@@ -17,7 +17,7 @@ import dev.cleanroom.launcher.weather.WeatherEndpoints
  *
  *   adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es base http://127.0.0.1:8765 \
  *       --el media_grace_ms 20000 (task 006: the media element's pause grace)
- *       --el refresh_ms 60000 --el fresh_ms 30000 --el hide_ms 90000 --el manual_ms 20000
+ *       --el weather_speed 60 (task 029: all of the weather's times are that many times shorter)
  *   adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --ez manual true   # a manual refresh (task 006), as the card's control
  *   adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es base real     # back to the real services
  *   adb shell am broadcast -a dev.cleanroom.launcher.DEBUG_WEATHER --es theme test       # task 007: switch the theme setting
@@ -32,10 +32,7 @@ object DebugKnobs {
     const val ACTION = "dev.cleanroom.launcher.DEBUG_WEATHER"
     private const val PREFS = "debug_knobs"
     @Volatile private var base = ""
-    @Volatile private var refreshMs = 0L
-    @Volatile private var freshMs = 0L
-    @Volatile private var hideMs = 0L
-    @Volatile private var manualMs = 0L
+    @Volatile private var weatherSpeed = 1L
     @Volatile private var mediaGraceMs = 0L
     /** Called after a knob changed (the weather code re-evaluates its schedule and display). */
     @Volatile private var onChanged: (() -> Unit)? = null
@@ -52,14 +49,10 @@ object DebugKnobs {
         return if (base.isNotEmpty()) WeatherEndpoints.standIn(base) else WeatherEndpoints.REAL
     }
 
-    /** Overrides in ms, or 0 for "use the normal value". */
-    fun refreshOverride() = refreshMs
-    fun freshOverride() = freshMs
-    fun hideOverride() = hideMs
+    /** Task 029 E: the weather's intervals, limits and ages are this many times shorter. */
+    fun weatherSpeed() = weatherSpeed
     /** Task 006 B1: how long the media element stays after a pause (normally 10 minutes). */
     fun mediaGraceOverride() = mediaGraceMs
-    /** Task 006: the manual-refresh limit (normally 5 minutes). */
-    fun manualOverride() = manualMs
 
     /** Task 021 F, not kept over a restart. By section: contacts, settings, messages. */
     @Volatile private var slow = LongArray(3)
@@ -76,7 +69,7 @@ object DebugKnobs {
         val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         fun load() {
             base = p.getString("base", "") ?: ""
-            refreshMs = p.getLong("refresh_ms", 0); freshMs = p.getLong("fresh_ms", 0); hideMs = p.getLong("hide_ms", 0); manualMs = p.getLong("manual_ms", 0); mediaGraceMs = p.getLong("media_grace_ms", 0)
+            weatherSpeed = p.getLong("weather_speed", 1).coerceAtLeast(1); mediaGraceMs = p.getLong("media_grace_ms", 0)
         }
         load()
         DebugAids.stepsFake = p.getLong("steps_fake", -1L)
@@ -92,10 +85,10 @@ object DebugKnobs {
                 val e = p.edit()
                 if (i.getBooleanExtra("reset", false)) { e.clear(); slow = LongArray(3); oldKeyboard = false }
                 i.getStringExtra("base")?.let { e.putString("base", if (it == "real") "" else it.trimEnd('/')) }
-                for (k in listOf("refresh_ms", "fresh_ms", "hide_ms", "manual_ms", "media_grace_ms")) i.getLongExtra(k, 0L).takeIf { it > 0 }?.let { e.putLong(k, it) }
+                for (k in listOf("weather_speed", "media_grace_ms")) i.getLongExtra(k, 0L).takeIf { it > 0 }?.let { e.putLong(k, it) }
                 e.commit()
                 load()
-                Log.i("WeirNet", "knobs base=${if (base.isEmpty()) "real" else LogSafe.host(base)} refresh=$refreshMs fresh=$freshMs hide=$hideMs manual=$manualMs")
+                Log.i("WeirNet", "knobs base=${if (base.isEmpty()) "real" else LogSafe.host(base)} speed=$weatherSpeed")
                 if (i.getBooleanExtra("manual", false)) onManual?.invoke() else onChanged?.invoke()
             }
         }

@@ -575,7 +575,7 @@ class SettingsActivity : ComponentActivity() {
 
     private fun fill(slot: Slot) {
         val i = slot.item
-        val p = PanelScope(this, ThemeManager.current, views, { if (openId == i.id) expand(null) }, { openId == i.id }, ::keepInView)
+        val p = PanelScope(this, ThemeManager.current, views, { if (openId == i.id) expand(null) }, { openId == i.id }, ::keepInView) { v -> slots[i.id]?.row?.findViewWithTag<android.widget.TextView>(SettingsViews.VALUE)?.text = v }
         openScope = p
         slot.bodySig = bodySig(i)
         slot.box.setBody(when (i) {

@@ -280,6 +280,8 @@ data class Settings(
     /** B1 */
     val tempUnit: TempUnit = TempUnit.AUTO,
     val weatherTap: WeatherTapMode = WeatherTapMode.AUTO,
+    /** Task 029 D1: how often the weather updates by itself, in minutes; 0 = Off. */
+    val weatherEvery: Int = dev.cleanroom.launcher.weather.WeatherSchedule.DEFAULT_MINUTES,
     val weatherApp: WeatherApp? = null,
     /** C3 */
     val agendaRangeDays: Int = AgendaRange.DEFAULT,
@@ -467,6 +469,7 @@ class SettingsStore(private val context: Context, scope: CoroutineScope, io: Cor
         weatherPlace = WeatherPlace.decode(str(K_WEATHER_PLACE, null)),
         tempUnit = TempUnit.fromId(str(K_TEMP_UNIT, null)),
         weatherTap = WeatherTapMode.fromId(str(K_WEATHER_TAP, null)),
+        weatherEvery = dev.cleanroom.launcher.weather.WeatherSchedule.valid(int(K_WEATHER_EVERY, dev.cleanroom.launcher.weather.WeatherSchedule.DEFAULT_MINUTES)),
         weatherApp = WeatherApp.decode(str(K_WEATHER_APP, null)),
         agendaRangeDays = AgendaRange.valid(int(K_AGENDA_RANGE, AgendaRange.DEFAULT)),
         calendars = CalendarChoices.decode(str(K_CALENDARS, null)),
@@ -557,6 +560,7 @@ class SettingsStore(private val context: Context, scope: CoroutineScope, io: Cor
             .putString(K_WEATHER_PLACE, n.weatherPlace?.encode() ?: "")
             .putString(K_TEMP_UNIT, n.tempUnit.id)
             .putString(K_WEATHER_TAP, n.weatherTap.id)
+            .putInt(K_WEATHER_EVERY, n.weatherEvery)
             .putString(K_WEATHER_APP, n.weatherApp?.encode() ?: "")
             .putInt(K_AGENDA_RANGE, n.agendaRangeDays)
             .putString(K_CALENDARS, n.calendars.encode())
@@ -666,6 +670,7 @@ class SettingsStore(private val context: Context, scope: CoroutineScope, io: Cor
         const val K_WEATHER_PLACE = "weather_place"
         const val K_TEMP_UNIT = "temp_unit"
         const val K_WEATHER_TAP = "weather_tap"
+        const val K_WEATHER_EVERY = "weather_every"
         const val K_WEATHER_APP = "weather_tap_app"
         const val K_AGENDA_RANGE = "agenda_range_days"
         const val K_CALENDARS = "calendars_shown"
