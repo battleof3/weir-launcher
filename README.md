@@ -47,15 +47,24 @@ Status: early, usable daily, still changing.
 
 ## Install
 
-No release builds yet. Build it yourself:
+1. Download the APK from the [latest release](https://github.com/battleof3/weir-launcher/releases/latest). One file fits all
+   phones with Android 8.0 or later.
+2. Open it on your phone and allow the install. Android may warn about an unknown developer, because Weir isn't in an app store.
+
+A newer release installs over an older one and keeps your settings. Earlier versions are on the
+[releases page](https://github.com/battleof3/weir-launcher/releases); to go back to one, uninstall Weir first, which removes its
+settings.
+
+### Build it yourself
+
 
 1. Install JDK 21 and the Android SDK (platform `android-36`, build-tools `37.0.0`).
 2. Point Gradle at the SDK: set `ANDROID_HOME`, or put `sdk.dir=/path/to/sdk` in `local.properties`.
 3. `./gradlew assembleDebug`
 4. `adb install -r app/build/outputs/apk/debug/app-debug.apk`
 
-Requires Android 8.0 (API 26) or later. This is a development build, signed with a key that belongs to your own
-computer. More options, such as builds without the icon pack installer or message search, are in
+This is a development build, signed with a key that belongs to your own computer. It can't replace a release, or the other way
+around, without uninstalling first. More options, such as builds without the icon pack installer or message search, are in
 [docs/BUILDING.md](docs/BUILDING.md).
 
 ## Usage
@@ -109,7 +118,7 @@ review, and was logged. How the separation works, and its limits: [docs/CLEANROO
 - [x] Gestures for notifications, quick settings and locking the screen
 - [ ] Simpler settings with a Simple and an Advanced mode
 - [ ] Tests on 50 common screen sizes and 5 foldables
-- [ ] Signed release builds
+- [x] Signed release builds
 - [x] Icon packs
 - [ ] More widgets
 - [x] Wallpaper options
