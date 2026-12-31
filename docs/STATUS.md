@@ -2,7 +2,7 @@
 
 Round 42: still version 0.10.0, versionCode 17. A short follow-up to round 41: answers 022 to 024 and two points of QA r40 part B. The version is
 finished with the second part of the settings redesign (025 F to I). Weir (package `dev.cleanroom.launcher`) is a home-screen launcher built with Android
-Views, minSdk 26, targetSdk 36. Full check: `gradle assembleDebug assembleRelease testDebugUnitTest lintDebug` (821 unit tests, 0 failed; lint without errors) and
+Views, minSdk 26, targetSdk 36. Full check: `gradle assembleDebug assembleRelease testDebugUnitTest lintDebug` (822 unit tests, 0 failed; lint without errors) and
 `tools/spelling.py` (nothing found). The APKs in `app/build/outputs` are built from the round's last commit; the release one is unsigned,
 because no release key is kept here. Building, signing and the scripts named below are in `docs/BUILDING.md`. The previous reports are in
 `docs/history` (`STATUS-r41.md` for the last round). The lead worked alone.
