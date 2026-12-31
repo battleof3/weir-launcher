@@ -1,17 +1,17 @@
 # Status
 
-Round 40: version 0.10.0 (versionCode 15), the first of its two parts: task 025 A to E and M, and J to L where they apply. The version is finished
-with the second part. Weir (package `dev.cleanroom.launcher`) is a home-screen launcher built with Android Views, minSdk 26, targetSdk 36. Full check:
-`gradle assembleDebug assembleRelease testDebugUnitTest lintDebug` (761 unit tests, 0 failed; lint without errors) and
+Round 41: still version 0.10.0, versionCode 16. A small round between the two parts of the settings redesign: tasks 027 to 031. The version is
+finished with the second part (025 F to I). Weir (package `dev.cleanroom.launcher`) is a home-screen launcher built with Android Views, minSdk 26,
+targetSdk 36. Full check: `gradle assembleDebug assembleRelease testDebugUnitTest lintDebug` (800 unit tests, 0 failed; lint without errors) and
 `tools/spelling.py` (nothing found). The APKs in `app/build/outputs` are built from the round's last commit; the release one is unsigned,
 because no release key is kept here. Building, signing and the scripts named below are in `docs/BUILDING.md`. The previous reports are in
-`docs/history` (`STATUS-r39.md` for 0.9.0). The lead did this round alone; no workers were used.
+`docs/history` (`STATUS-r40.md` for the first part). The lead did 027, 029, 030 and 031; 028 was done by one worker on the model "sonnet".
 
 ## What the build does
 Everything edition 2 describes, with:
 - **Themes (008, 014, 016):** Default, Daylight, Night, Pure black, Wallpaper tint, Paper, Frosted glass, Glass, Aero, Skeuomorphic, Hive,
   Cat café, each in light and dark. "Light or dark" is kept per theme: Light, Dark, Follow the system, Day and night. A dot button action
-  and a quick settings tile flip it. 28 matching wallpapers. 21 accents, and up to three from the wallpaper.
+  and a quick settings tile flip it. 28 matching wallpapers. 21 accents, up to three from the wallpaper, and a custom color from a wheel or a hex value, made readable on each theme (028).
 - **Movement (017):** lists pulled past an end follow the finger and spring back (on by default). Parallax while scrolling, per theme, and
   parallax with tilt, Subtle or Full (both off by default).
 - **Strip companions (018):** Off, the theme's own, or one of ten small characters. Off by default.
@@ -19,41 +19,59 @@ Everything edition 2 describes, with:
   without a background. Shown above the favorites while something plays and ten minutes after a pause. A sideways swipe removes them until the player starts anew, and pauses it (026; a switch turns the pausing off).
 - **Home (020):** favorites low on the screen (default), in one block with the clock, or below a top area of a set height. Rows, icons and labels as in the app list (026): 48 dp at the default size. A list that doesn't fit is cut along a straight line.
 - **Letter strip (020, 026):** Letter size Compact (default) or Larger, both in the bright colors. The letters follow the finger along a curve, stop at 29% of the screen's width, and lean toward the finger, a little differently at each pass. How far letters come out, Distance from your finger and Letter tilt change these.
-- **Search results (021):** from the top (default) or from the bottom, upward from the field.
+- **Search (021, 031):** the field and its results at the top (default) or at the bottom. The swipe that opens search moves Home with the finger; the lift decides, and going back takes it back.
 - **Clock (008 B, 024 C):** layouts Standard, Big, One line, Analog, Glance; next alarm, battery, steps, screen time. Clock style sets the weight of the time and of the other texts, the size (60 to 140%) and the alignment.
-- **Weather (005, 024 D):** a tap opens a weather app (found automatically or picked) or the weather card; a long press always opens the card. It takes touches in at least 48 by 48 dp where its neighbors leave room (025 M1).
+- **Weather (005, 024 D):** a tap opens a weather app (found automatically or picked) or the weather card; a long press always opens the card. An arrow beside it, where there is room, and in the card refreshes it. It updates by itself every 30 minutes to 24 hours, 4 hours by default, or not at all; old weather is faded, then a dash (029). It takes touches in at least 48 by 48 dp where its neighbors leave room (025 M1).
 - **Widget (004, 024 E):** picked by app, with previews; centered, a square one stays square.
+- **Dot button (027):** every icon on it has one visible size, 25.5 dp on its longer side as drawn.
 - **Favorites (024 A):** a page of their own to choose and order them. A favorite, dot button action or icon whose entry isn't listed is remembered for 14 days, or moves to the app's only other entry and finds its way back (answer 021).
 - **Gestures (024 B, 025 M3):** swipe down for the notifications (or search), in the screen's outer 24 dp on the strip's side for the quick settings; double tap to lock on empty space, the strip or the top edge (off by default).
 - **Icons (010, 013, 015, 016):** any installed pack, plates, sticky notes, category icons, an icon of its own for any app. The Icons screen
   gets and updates Arcticons. `-PnoInstaller`, `-PnoSteps`, `-PnoScreenTime`, `-PnoSms` leave parts out.
-- **Settings (007, 012, 025):** nine pages of cards in three groups. Simple shows the 30 most used rows, Advanced all 66; a new install starts in Simple, an update in Advanced. The search knows every name and word of 0.9.0. Every choice, explanation and question opens in the page; settings are a task of their own in the recent apps.
+- **Settings (007, 012, 025):** nine pages of cards in three groups. Simple shows the 30 most used rows, Advanced all 67; a new install starts in Simple, an update in Advanced. The search knows every name and word of 0.9.0. Every choice, explanation and question opens in the page; settings are a task of their own in the recent apps.
 - **Start:** Home's first frame is Home, with its favorites, icons, plates, strip, dot button and top area in place. 0.5.0 showed the
   wallpaper first.
 
 ## This round, item by item
+Pictures are in `docs/screenshots/041/`.
+
 | Item | Result |
 |---|---|
-| M1 weather's touch target (T17a) | 1224 cases by script: five layouts, sizes 60, 100, 140%, each alignment, low and in the block, with and without the agenda, at three size steps, normal and right to left. 0 wrong: nothing overlaps, and a target is under 48 dp only where neighbors leave no room (72 cases at the smallest step, 73 mirrored; 44 at the default; none at the largest). The smallest: Analog 48 x 30 dp in the block, 48 x 35.6 at 60%; Big 48 x 39.6 with the agenda; One line at 60% 43.6 x 48; at the default step Analog 52.8 x 38.4. Tap and long press at the middle and the edges work in all five layouts (long press not run for Standard). 15 pictures against 0.9.0: 14 identical, one differs in the status bar only |
-| M2 icon on loan (T17b) | returned after 1, 13, 15 and 75 days, running and restarted, and with an icon of its own chosen before or during the loan: 0 failed |
-| M3 the quick settings' zone (T17c) | 4, 12 and 20 dp from the edge open the quick settings, 28, 48 and 90 dp the shade (or search): strip right, left, hidden, mirrored, both kinds of navigation. **At 12 dp 10 of 10 with gestures, 9 of 10 with 3 buttons** (the first swipe right after the navigation was switched got the shade). Scrubs on the letters open neither. 024 T7: 3 of 3. `docs/screenshots/040/zone.png` |
-| A, B pages and modes (T1, T2, T9, T10) | the built pages equal the task's table, read by script: **30 rows in Simple, 66 in Advanced**, none dimmed with everything in effect. The numbers in "More in Advanced" are right with none, one and all changed (all: Appearance 6, Icons 7, Clock 5, Home 3, App list 8, Dot button 1, Search 2, Notifications 5). A new install starts in Simple, updates in Advanced, and it stays so. Pictures in `docs/screenshots/040/`: `simple.png`, `advanced.png`, `simple-dark.png`, `advanced-dark.png` |
-| Rows without effect (T11), Custom (T12), mode changes nothing (T8) | 29 rows dimmed in Advanced, each with its reason; Simple leaves out 11. Custom asks in place, keeps on cancel, replaces on confirm. Switching the mode changes one stored value and no pixel of Home and the app list |
-| Merged rows, companion (T5, T15), ways in (T6, T7) | right; the companion comes back after off and on and a force stop. 91 of 91 links lead to their row in both modes; the weather card, the search panel's button, the long press on Home's top and the message after hiding the dot button tapped by hand in both. After the process was ended, the recent apps bring back the same page at the same place (012 D) |
-| C search (T13, T14) | 2012 names and words of the table and of 0.9.0, in both modes: 0 not found. `search.png` |
-| Updates with real data (T9, T16) | from 2e6c591 with every value changed: 80 of 80 stored values the same before and after. From 8fbd8d0: 68 of 68; the first change of a setting then brings the changes 0.9.0 made once (letter values at their defaults, Compact). A damaged mode counts as Advanced and nothing else changes |
-| Themes (T3) | first screen and Appearance with an open section looked at in twelve themes, light and dark; the contrast test covers cards and edges. `themes.png` |
-| Layout (T4) | 0 texts cut off or overlapping on any page at five size steps, mirrored, with 3 buttons and animations off, and in 39 opened sections. Font size 2.0 on a 320 dp wide screen: only addresses in About break inside a word. `rtl.png`, `large-font.png` |
-| Screen reader's view, keyboard (T17) | headings, chosen mode, expanded state and the reasons of dimmed rows are there; a keyboard alone switches the mode, reaches every row and answers a Custom row |
-| QA round 39 | part A = M2, part B = M1, both fixed. Part C: scrolling with 20 favorites and the memory after the widget picker are left (below) |
+| 030 Clock contents, the calendar's start screen, a Hebrew note | the row stands below Clock layout under its new name, found by all its search words. A day or an event opens with the calendar's start screen beneath, five times each way with gestures and 3 buttons, the calendar running or stopped; without a start screen, or with one that refuses, as before. The untrue Hebrew note is gone, and nothing else in Hebrew changed |
+| 027 icons on the dot button | 25.5 dp on the longer side in all themes, light and dark, at rest and in the previews; wide, tall, solid and empty pictures; menu, picker and chooser moved nothing. `027-one-size.png` |
+| 029 where the arrow stands (T1) | 204 cases by script (five layouts, 60, 100, 140%, each alignment, low and in the block, with and without the agenda) at the smallest, default and largest size step, mirrored, and at 320 dp with font 2.0: 0 wrong. It covers nothing, both targets have 48 dp, and it doesn't move with the temperature, the alarm or the agenda. `029-arrow.png` |
+| 029 no room for the arrow, so only the card has it | with alarm and battery shown, at the default size: One line in the block (all) and low with the agenda; Analog in the block (all), low with the agenda (all) and low without it from 100% (7 of 12); Big low, aligned to the start (12 of 24). At 320 dp with font 2.0 there are 124 of 204 |
+| 029 requests (T3, T5 to T8, T11, T12) | against the stand-in's log: one tap, one request; ten more within five minutes, also in the card, none; 20 of 20 taps on each side of the border do what their side says. Every interval sent what it should over four of them, none with another app in front or the screen off; failures every 30 minutes. A dropped connection made the platform send a request twice; each forecast has a connection of its own now |
+| 029 old weather, slider (T13, T16) | normal, faded and dash at each limit for 30 minutes, 4 hours, 24 hours and Off, with the age in the card and for a screen reader; the arrow stays. Eight stops, nothing stored or sent before the lift. Right at 320 dp with font 2.0, mirrored too. `029-slider-card.png` |
+| 029 Home against abbc03c | five layouts and looks: nothing differs but the arrow, and the dot button's icon (027) |
+| 028 custom accent color | wheel, lightness, hex field; 2992 colors in 16 theme variants by unit test and 4390 color pairs read from the screen: 0 under the limits. The picker at 320 dp, font 2.0, largest size and mirrored looked at from top to bottom. `028-picker-adjusted.png`, `028-picker-rtl.png`, `028-picked-colors-drawn.png` |
+| 031 field's place (T8, T17 to T22) | at the top for all who chose nothing; a stored choice stays. Changed while search is open it keeps text, cursor and rows. Keyboards of 200, 300 and 420 dp, a bar, a bar alone and a hardware keyboard, with gestures, 3 buttons, 320 x 569 dp, font 2.0, a tall cutout, mirrored: field and first row stay, the last row is whole (the exception is below). Enter opens the same app in both places |
+| 031 the swipe (T1 to T3, T5, T10, T11) | 279 or 280 checks in each direction, 0 wrong: B's curve, C's limits ten times each, a second finger, a busy main thread, two flicks right after each other, Back, Home, letters, the screen going off and another window during the pull. Home is always whole again. Also mirrored, with 3 buttons and at 320 x 569 dp. With animations off Home stands still and the lift decides |
+| 031 the motion (T4, T6, T13) | frames of flick, slow drag and drag taken back looked at, both directions, field at the top and at the bottom, and all twelve themes in light and dark. Home follows from the first frame. Letters typed at once arrive in order. `031-motion.png` |
+| 031 what lies under the finger (T12) | media controls, a row with a preview, a companion: pulled with Home, no command to the player. A widget that scrolls keeps its swipes now, in both directions |
+| Reader and keyboard | search walked from the field to the end and back; the arrow is the button "Refresh weather" after the weather, tells "Refreshing", then "Weather updated" or "up to date" once; reached with Tab, used with Enter; a swipe taken back says nothing |
+| Settings table | 30 rows in Simple, 67 in Advanced, equal to DECISIONS; 2013 names and words found in both modes |
+| Updates with real data | from abbc03c 88 of 88, 2e6c591 85 of 85, 8fbd8d0 90 of 90 stored values the same, favorites and dot button too. In 8fbd8d0's the first change of a setting brings the changes 0.9.0 made once |
+| Found on the way, fixed | at 320 dp with font 2.0 the Big clock could lose its last digit ("15:2") and the date broke in two; both were so in abbc03c. A swipe right after a small one could open nothing (new in this round's first build) |
+
+For the owner, not in git: recordings of the swipe in `/tmp/weir-r41/recordings` (12), and Home and search in every theme in `/tmp/weir-r41/themes`.
 
 ## Open or unverified items
 | Item | Source | State |
 |---|---|---|
+| How soon search can be used after the swipe, and late frames in the motion | 031 E, T7 | **not met on the emulator**, see Measurements. The keyboard comes as early as before but for the first opening after a flick (11 to 15 ms later); the first frame of search is 65 to 220 ms later once search has been opened before, a letter about 15 ms, in one case 40. The first opening after a start is later by more in Default. A phone has to judge |
+| A widget that scrolls by itself, swiped sideways or with two fingers | 031 T12 | up and down run with a list widget of our own; no other app's was tried |
+| Frames while the wheel is dragged | 028 T5 | **not proven**: 43% late in Night, where plain scrolling of the same page has 51%; the software-drawn emulator is over the limit of 5% by itself |
+| Light fixed accents over some themes | 028 | seen while testing, older than this round: on Frosted glass dark over a mid-gray wallpaper marks go down to 2.56:1, and white on chosen tiles in Skeuomorphic, Hive and Cat café dark is about 3.9:1. The custom color meets the limits. See QUESTIONS |
+| An emulator that ends at 320 dp with font 2.0 | seen this round | six times in the worker's instance ("Failed to find ColorBuffer" in its log), never in the lead's with the same size and font. Cause not known |
+| TalkBack on the arrow, the slider, the wheel and search from the top | 028, 029, 031 | names, order, values and announcements read and walked with the probe and a keyboard; not listened to |
+| The assist request | 031 T9 | the launcher has never offered itself for it, so there is nothing that opens search |
+| Ten letters typed at once right after the swipe | 031 T6 | all arrive, in order, 20 of 20; on the busy computer the last ones up to 2 s late |
+| The list under a keyboard of 420 dp on a screen 569 dp high | 031 T18 | 55 dp are left, less than one row; the rows are cut there |
+| Part C of 028 that depends on 025 G | 028 | comes with the theme page |
 | Theme page, live preview, Wallpaper row with own photos, companion offer | 025 F to I | **next round (025b)**. Until then the row Wallpaper opens the wallpaper screen of 0.9.0, and the small previews in rows are still there |
 | The mode switches, and search follows a letter, within 100 ms | 025 J | medians hold (59 to 63 and 59 to 84 ms); single tries took up to 152 ms on the software-drawn emulator. A phone has to judge. The page About was not timed |
 | TalkBack in the new settings | 025 T17 | names, states, headings, reasons and the order read with the probe; everything done with a keyboard alone; not listened to |
-| The Hebrew note under Weather says it is the only feature that uses the internet | seen this round | not true since the icon pack installer. The English text is corrected; Hebrew texts are to stay as they are, so the owner has to decide |
 | A phone that lacks the step sensor or the usage access; builds without the installer | 025, "Rows a build can leave out" | 751 unit tests pass in the build without the installer; not looked at on a device |
 | Memory after the widget picker, above its limit by one of two baselines | QA r39 part C | not looked into this round, so the cause is not known |
 | Scrolling Home with 20 favorites is slower than in ea13a43 | 026 T10, QA r39 part C | **not met on the emulator**. Not worked on this round. More rows are on screen. A phone has to judge |
@@ -69,7 +87,6 @@ Everything edition 2 describes, with:
 | A weather app that was uninstalled (disabling was run) | 024 D1 | unit test only |
 | Double tap on the media controls, and with a screen reader on | 024 B3 | ruled out in the code, not run |
 | A message in search swiped away; messages of the wallpaper screen and the notification panel | 024 F2 | the same code, not run; the system's own toast (weather, some gestures) can't be swiped |
-| 006 T5 (the weather's refresh schedule), 013 T1 to T6 in full | 024 D, F | not rerun; the schedule wasn't changed |
 | The session with everything on | 011 T17 | not run in this round (last in round 35) |
 | How the strip feels under a finger: lag, the changing tilt; how the media swipe feels | 026 | the emulator draws in software; for the owner's phone |
 | The sliders, their previews and the media controls' dismiss action with a screen reader | 026 C3, D1 | names, values and actions are set and read with the probe, not listened to |
@@ -123,27 +140,47 @@ Everything edition 2 describes, with:
 | Real icon packs other than the test packs | 013 T3 | none can be installed here; a 16,000-icon test pack was used |
 
 ## Measurements (30 December, release builds, interleaved, one emulator, no build and no other emulator running)
-Measured with the round's code; only one line of text was changed and unused texts were removed after it.
-
-| | 0.9.0 (2e6c591) | this build |
+| | first part of 0.10.0 (abbc03c) | this build |
 |---|---|---|
-| Cold start, ms, median (range), 36 starts each | 99.5 (90-330) | 99.5 (90-145) |
-| The same in an earlier run, 20 starts each, the computer busier | 154.5 (130-479) | 160.0 (125-375) |
-| Memory, PSS 15 s after Home, Default, MB, median of 4 | 81.7 | 81.8 |
-| Memory, previews and media, MB, median of 4 | 84.9 | 85.7 (+0.8%) |
-| Release APK, unsigned, bytes | 2,138,611 | 2,169,299 (+1.4%) |
+| Cold start, Default, ms, median (range), 24 starts each | 282 (262-296) | 276 (259-300) |
+| Cold start, everything on, ms | 280 (239-292), only 7 valid starts | 265 (260-268), only 4 |
+| Memory, PSS 15 s after Home, Default, MB, median of 4 | 79.6 | 80.1 (+0.7%) |
+| Memory, previews and media, MB, median of 4 | 83.8 | 83.9 (+0.1%) |
+| Release APK, unsigned, bytes | 2,169,227 | 2,217,243 (+2.2%) |
 
-The figures are lower than in round 39 for both builds: the computer was faster this time, so only the two columns can be compared.
+With everything on the system restarts the launcher by itself for its notification access, so most starts there didn't count.
+The computer was slower than in round 40; only the two columns can be compared.
 
-Settings (025 J), 200 apps and everything on, ms from the touch to the end of the third frame after it, median (range). First run (2 to 12 per figure):
+### The swipe to search (031 E), `tools/open_bench.py`
+Median ms from the moment the swipe is decided; 60 openings per figure, half up and half down. The build before decides 16 dp into the swipe and has its
+field at the bottom; this one decides as the finger lifts: figures for the field at the top / at the bottom. "Keyboard" is the moment its window is shown.
 
-| | 0.9.0 | this build | Limit |
-|---|---|---|---|
-| Settings open | 85 | 106 (64-236) | 300 |
-| Pages | 57 to 99 | 77 (Notifications) to 164 (Appearance, 70-233); App list and letters up to 252 | 300 |
-| Switching the mode | - | 63 (52-152) | 100 |
-| Search, first letter | 388 | 113 (76-151) | 100 |
-| Search, next letters | 164 | 63 (56-146) | 100 |
+| | Default, before | Default, now | Everything on, before | Everything on, now |
+|---|---|---|---|---|
+| Later openings, 80 ms flick: first frame | 26 | **93 / 92** | 45 | **265 / 266** |
+| letter in the field | 76 | **89 / 89** | 107 | 105 / 100 |
+| keyboard | 20 | 18 / 20 | 23 | 22 / **26** |
+| Later openings, 300 ms drag: first frame | 36 | **138 / 139** | 49 | **252 / 253** |
+| letter | 75 | **88 / 91** | 106 | **146** / 96 |
+| keyboard | 19 | 18 / 17 | 21 | 20 / 21 |
+| First after a start, 80 ms: first frame | 63 | **188 / 188** | 355 | **379** / 345 |
+| letter | 78 | **172 / 172** | 246 | 159 / 132 |
+| keyboard | 19 | **30 / 34** | 210 | 108 / 104 |
+| First after a start, 300 ms: first frame | 76 | **203 / 198** | 362 | 287 / 285 |
+| letter | 78 | **171 / 166** | 236 | 154 / 152 |
+| keyboard | 36 | 27 / 28 | 188 | 96 / 87 |
 
-Second, shorter run with the search prepared when its field gets the focus (1 to 6 per figure): settings open 69 against 76 (65-185); Appearance 94 against 134;
-the other pages 55 to 102; mode 59 (48-148); **first letter 267 against 84**, next letters 161 against 59 (57-75).
+From the finger's first touch, before against now: first frame 34 to 60 against 175 to 445 ms in Default later on, letter 85 to 100 against 170 to 398,
+keyboard 28 to 43 against 102 to 324. That includes the wait for the lift, which the task wants.
+
+**The limit "no median longer" is missed** where the figures are bold. Frame by frame, the launcher's own work is about 1 ms; the rest is the emulator
+painting a full screen in software, 22 to 29 ms each time. The pull's frames are still in line when the finger lifts, where the build before started from
+rest, and the first opening builds its drawing programs in one frame of about 100 ms. Two remedies were tried and made it worse (DECISIONS, "Task 031").
+
+Late frames, share of all (48 runs per figure), limit one point more than before:
+
+| | Default, before | Default, now, top / bottom | Everything on, before | Everything on, now |
+|---|---|---|---|---|
+| Opening search | 15.2% | **22.0 / 23.2%** | 61.8% | **63.8 / 65.2%** |
+| List's springy end, before; the pull now | 33.2% | **41.8 / 41.3%** | 84.4% | **87.6 / 88.2%** |
+| the spring back now | | **41.2 / 40.3%** | | **92.0 / 90.9%** |

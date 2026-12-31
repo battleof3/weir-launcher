@@ -5,7 +5,7 @@
 
 Setups: default, everything. The old build has the field at the bottom; the new one is measured with the field at the top and at the bottom.
 Touches and a letter come from tools/inject/Swipe.java with their own times. The clock starts when the swipe is decided: in the old build at the first
-event more than 1/8 of the screen from the start, in the new one when the finger lifts. Each number: the first frame begun after that and done
+event 16 dp from the start (its rule: that far and faster than 50 dp/s, or 1/8 of the screen; these swipes are always faster), in the new one when the finger lifts. Each number: the first frame begun after that and done
 (dumpsys gfxinfo framestats), the letter (sent 20 ms after the decision) handled, and the test keyboard's window shown; the platform's animation
 to its full height takes the same time in both builds and is not in the number. The same from the finger's first touch.
 Frames: the platform's share that missed the deadline in the opening and, in the old build, at a list's springy end; in the new one also in the pull and the spring.
@@ -50,19 +50,19 @@ def shares(x):
     n = re.search(r"Total frames rendered: (\d+)", x); j = re.search(r"Janky frames: (\d+)", x)
     return (int(n[1]), int(j[1])) if n and j else (0, 0)
 
-W, H = 0, 0
-def path(way, ms):
+W, H, SLOP = 0, 0, 40
+def path(way, ms, far=None):
     a, b = (.62, .37) if way == "up" else (.37, .62)
-    return f"{H / 8:.0f} {W // 2} {H * a:.0f} {ms},{H * b:.0f}"
+    return f"{far or H / 8:.0f} {W // 2} {H * a:.0f} {ms},{H * b:.0f}"
 CLOSE = "input keyevent 4; sleep 0.25; input keyevent 4; sleep 0.45; "  # the keyboard, then search; on Home the last one does nothing
 def opening(arm, way, ms, first):
     before = f"am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 0.5; am force-stop {P}; {HOME}; sleep 2.6; " if first else ""
-    x = sh(f"{before}logcat -c; dumpsys gfxinfo {P} reset >/dev/null; {SWIPE} {path(way, ms)} letter={'far' if arm == 'old' else 'up'}; sleep 0.9; logcat -d -s TestKeyboard:I; dumpsys gfxinfo {P} framestats; {CLOSE}")
+    x = sh(f"{before}logcat -c; dumpsys gfxinfo {P} reset >/dev/null; {SWIPE} {path(way, ms, SLOP)} letter={'far' if arm == 'old' else 'up'}; sleep 0.9; logcat -d -s TestKeyboard:I; dumpsys gfxinfo {P} framestats; {CLOSE}")
     t = {k: int(v) for k, v in re.findall(r"^(down|far|up|sent|typed) (-?\d+)", x, re.M)}
     shown = re.search(r"shown at (\d+)", x)
     if len(t) < 5 or t["typed"] < 0 or not shown or not t["far"]: return None
     zero = t["far"] if arm == "old" else t["up"]
-    f = [d for v, d in frames(x) if v > zero]
+    f = [d for v, d in frames(x) if v > zero and d > v]
     if not f or min(f) - zero > 1500: return None
     return {"frame": min(f) - zero, "letter": t["typed"] - zero, "keyboard": int(shown[1]) - zero, "frame, touch": min(f) - t["down"], "letter, touch": t["typed"] - t["down"], "keyboard, touch": int(shown[1]) - t["down"]}
 
@@ -125,6 +125,7 @@ def motions(setup, got):
 
 build()
 W, H = [int(v) for v in re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1]]
+SLOP = int(re.findall(r"density: (\d+)", sh("wm density"))[-1]) / 160 * 16 - 1
 sh(f"settings put system screen_off_timeout 1800000; svc power stayon true; cmd role add-role-holder android.app.role.HOME {P}; settings put secure show_ime_with_hard_keyboard 1; ime enable dev.cleanroom.notifier/.TestKeyboard; ime set dev.cleanroom.notifier/.TestKeyboard; {KBD} --ez reset true")
 got = {}
 for setup in setups: (times if what == "times" else motions)(setup, got)

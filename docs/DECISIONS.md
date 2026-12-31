@@ -1001,6 +1001,11 @@ Changed:
 - **A finger on Home while it springs back** holds it where it is until the finger lifts or pulls on, as the lists' ends do. Otherwise the row would leave from under a tap.
 - **The opening:** Home out in 100 ms and back on its spring meanwhile, search in within 100 ms of fading and 180 ms of moving over 24 dp. All of it goes by one clock and by the real time, so a slow first frame doesn't make it longer.
 - **Search is prepared during the pull** (031 B): its sources are looked up and its first layout is made while it is invisible, one step a frame. It has no focus and asks for nothing; what isn't used is dropped when Home springs back, and the lookups are good for 5 seconds.
+- **What was tried for E's limits and left out** (round 41, software-drawn emulator): Home as one hardware layer while it moves made late frames more (48%
+  against 41% in the pull); fading Home and search part by part, without a picture of the whole screen, made the first opening of a process later (the
+  painting step 164 to 177 ms against 95 to 109). The launcher's own work is about 1 ms a frame; painting a full screen takes the emulator 22 to 29 ms,
+  so every frame there misses 16.7 ms and the shares tell only how the misses are counted. The first opening of a process has one frame of about 100 ms
+  while the drawing programs are built; later ones 24 to 35 ms.
 - **A keyboard that arrives after search was closed** (closed in the moment in which it opened) is sent away again.
 - **The system's assist request** doesn't open search: the launcher has never offered itself for it. Typing, the dot button, the search key and Home pressed on Home do, as before.
 - **Home pressed during a pull** may reach the launcher after the pull has ended: a HOME intent within 700 ms of it opens nothing.
