@@ -1,5 +1,6 @@
 package dev.cleanroom.launcher
 
+import dev.cleanroom.launcher.settings.EverydayWords
 import dev.cleanroom.launcher.settings.OldWords
 import dev.cleanroom.launcher.settings.SettingsSearchMatcher
 import dev.cleanroom.launcher.settings.SettingsTable
@@ -43,5 +44,22 @@ class SettingsTableTest {
             val found = (listOf(r[0], place!!.row) + SettingsTable.ALL.filter { it.row == place.row }.map { it.id }).flatMap { OldWords.of(it) }.toSet()
             for (t in r.drop(1)) for (w in SettingsSearchMatcher.words(t)) assertTrue("\"$w\" of ${r[0]}", w in found)
         }
+    }
+
+    /** QA r40 part B: every row has words of its own beyond those of 0.9.0, a word is in few rows, and DECISIONS has the same table. */
+    @Test fun everydayWords() {
+        val words = EverydayWords.WORDS
+        val ids = SettingsTable.ALL.flatMap { listOf(it.id, it.row) }.toSet()
+        assertEquals(emptySet<String>(), words.keys - ids)
+        for (row in SettingsTable.ALL.map { it.row }.distinct()) assertTrue(row, words.keys.any { k -> k == row || SettingsTable.ALL.any { it.id == k && it.row == row } })
+        for ((id, all) in words) {
+            assertEquals(id, all.split(' '), SettingsSearchMatcher.words(all)); assertEquals(id, all.split(' ').size, all.split(' ').toSet().size)
+            for (w in all.split(' ')) assertTrue("$w of $id is an old word already", OldWords.of(id).none { it.startsWith(w) })
+        }
+        val often = words.values.flatMap { it.split(' ') }.groupingBy { it }.eachCount().filter { it.value > 3 }
+        assertTrue("$often", often.isEmpty())
+        val inDocs = File(repo, "docs/DECISIONS.md").readLines().dropWhile { it != "| Id | Everyday words |" }.drop(2).takeWhile { it.startsWith("|") }
+            .associate { l -> l.trim('|').split('|').map { it.trim() }.let { it[0] to it[1] } }
+        assertEquals(inDocs, words)
     }
 }

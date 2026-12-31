@@ -168,6 +168,12 @@ for q, i in (('how the clock is drawn', 'clock_size'), ('how the clock is drawn'
              ('category', 'icons_uncovered'), ('travel', 'letter_travel'), ('spread', 'letter_distance'), ('night mode', 'light_dark'), ('gyroscope', 'parallax_tilt'), ('music', 'media'),
              ('thumb', 'letter_distance'), ('sleep', 'lock_taps')):
     queries.append((q, i))
+# QA r40 part B: the row's whole name in the table, its ten everyday words, and those of settings/EverydayWords.kt.
+for q, i in (("weather for this phone's location or a place", 'weather_where'), ('font', 'size'), ('font size', 'size'), ('bigger', 'size'), ('photo', 'wallpaper'), ('shake', 'parallax_tilt'), ('left handed', 'strip_side'),
+             ('play store', 'store'), ('badge', 'notif'), ('badge', 'applist_preview'), ('privacy', 'notif_hide'), ('hide', 'notif_hide'), ('hide', 'strip')):
+    queries.append((q, i))
+for i, words in re.findall(r'"(\w+)" to "([^"]*)"', open(ROOT + '/app/src/main/kotlin/dev/cleanroom/launcher/settings/EverydayWords.kt').read()):
+    queries += [(w, i) for w in words.split()]
 gone = {'clock_look': ['clock_size', 'clock_align', 'clock_weight', 'clock_date_weight']}
 row_of = {t[1]: t[2] for t in T}
 for l in open(ROOT + '/app/src/test/resources/settings-0.9.0.tsv'):

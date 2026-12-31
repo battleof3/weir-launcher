@@ -234,6 +234,93 @@ answer numbers name what an entry implements; later answers and tasks win over e
 | 82 | notif_call | notif_call | Notifications | Details | Calls and progress | On, **Off** | Show call and progress notifications | Advanced | Notice, Home |
 
 - **Rows that aren't settings (task 025 A5)** show in both modes: notif_broken (first in Notifications while notifications don't arrive), quick_access (below quick_side while the access is missing), and all of About: about_version, about_license, about_license_link, about_source, about_network, the credits and the weather data's links.
+- **Search finds rows that are there.** "All settings" (025 C1) means also those the mode hides and those without effect. A row that only exists for a reason (Reset the icons you chose, Help open the quick settings, the note about missing notifications) is found only
+  while it exists: with no icon chosen neither "Reset the icons you chose" nor "Reset chosen icons" finds a row (QA r40 part B).
+- **Everyday words (QA r40 part B, `settings/EverydayWords.kt`).** Words people type that neither a row nor the words of 0.9.0 have. They count like a note's words, after names and values. None was added where the word led to that setting first already, or where it would have put another row
+  before the right one ("style", for "clock style"). "handed" serves "left handed", "right handed" and "one handed"; "play" the "play store". The row Weather for is found by its whole name in the table, "Weather for this phone's location or a place".
+
+<details><summary>The words by setting</summary>
+
+| Id | Everyday words |
+|---|---|
+| theme | skins design |
+| light_dark | schedule bedtime |
+| wallpaper | photos images gallery |
+| accent | hue |
+| size | fonts bigger zoom scale enlarge tiny huge |
+| companion | animals buddy |
+| companion_animate | animated |
+| companion_follow | move |
+| parallax_scroll | 3d effects |
+| parallax_tilt | shake 3d effects wobble |
+| springy_ends | bouncy elastic rubber |
+| icons | logos symbols |
+| icons_uncovered | fallback |
+| icon_color | themed |
+| icons_updates | wifi automatically |
+| show_arcticons | visible |
+| icon_plate | frames borders |
+| plate_shape | rounded |
+| note_color | stickers |
+| picks_reset | restore undo |
+| clock_layout | digital watch |
+| clock_alarm | wake |
+| clock_battery | percentage |
+| clock_steps | pedometer walking fitness |
+| clock_screen_time | wellbeing |
+| clock_size | bigger |
+| clock_align | centered middle |
+| clock_weight | thickness thicker |
+| clock_date_weight | thickness thicker |
+| weather_show | rain degrees |
+| weather_where | this phone s or gps |
+| weather_every | frequency hourly sync |
+| weather_tap | click |
+| weather_unit | degrees metric imperial |
+| agenda_calendars | events appointments meetings schedule |
+| agenda_range | upcoming events week month |
+| favorites | pinned dock |
+| top_height | handed reachable higher lower |
+| top_content | header widgets |
+| top_widget | widgets |
+| swipe_down | slide |
+| quick_side | toggles bluetooth |
+| lock_taps | power |
+| home_search | key |
+| media | songs audio podcasts |
+| media_pause | silence |
+| recent_apps | latest newest downloaded |
+| order | sorting usage frequent |
+| strip_side | handed |
+| strip | hide remove alphabet |
+| strip_size | bigger |
+| strip_both | sides |
+| strip_scrub | filter |
+| letter_travel | wave curve |
+| letter_distance | covers |
+| letter_tilt | rotation crooked |
+| dot_show | hide remove floating |
+| dot_position | handed move |
+| dot_gestures | actions shortcuts |
+| dot_icon | symbols |
+| contacts | people friends address book |
+| device_settings | options |
+| messages | chats |
+| web | internet |
+| web_target | engine |
+| store | play install download |
+| result_order | bar |
+| density | more less amount |
+| notif | badges alerts unread |
+| notif_hide | privacy private sensitive secret |
+| applist_preview | badges unread |
+| applist_swipes | slide |
+| notif_group | bundle stack |
+| notif_last | chats history |
+| notif_call | incoming downloads |
+
+</details>
+
 - **Search words of 0.9.0 (task 025 C1).** The names, values, notes and search words that found a setting in 0.9.0 go on finding it (`settings/OldWords.kt`; each word once, folded):
 
 <details><summary>The words by setting</summary>

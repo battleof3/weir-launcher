@@ -235,7 +235,7 @@ $R --es op reset                                       # all back to the default
 ```
 
 `tools/settings_check.py emulator-5554` compares the built pages with the table in DECISIONS, counts the rows of both modes, and checks
-"More in Advanced", the reasons of dimmed rows and the search. It needs one icon chosen by hand on the device (row 25 has no effect without).
+"More in Advanced", the reasons of dimmed rows and the search. It needs one chosen icon on the device (row 25 is not there without): `tools/state.py -s SERIAL pick.com.android.settings=own`, then Home once.
 
 `tools/touch.sh --es op weather` measures the weather's touch target in every clock layout (025 M1; lines under `WeirTouch`).
 `tools/touch.sh --es op arrow [--es layouts big,glance] [--es case TEXT]` checks the refresh arrow in every clock layout, alignment, clock size and placement

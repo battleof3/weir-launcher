@@ -275,7 +275,7 @@ class SettingsHit(val category: SettingsCategory, val sectionTitle: CharSequence
 
 /**
  * Task 025 C: finds settings by the words of their name, their values, their note, their card and page, and by the names and words they had in
- * earlier builds ([OldWords]). Each word of the query must start a word of that text (accents and case folded). Built once from pages in their full
+ * earlier builds ([OldWords]) and by everyday words for it ([EverydayWords]). Each word of the query must start a word of that text (accents and case folded). Built once from pages in their full
  * form, for as long as no setting changes: a letter typed only looks things up.
  */
 class SettingsIndex(pages: List<SettingsPage>, pageTitle: (SettingsCategory) -> CharSequence) {
@@ -290,7 +290,7 @@ class SettingsIndex(pages: List<SettingsPage>, pageTitle: (SettingsCategory) -> 
                     val name = SettingsSearchMatcher.words(part?.title ?: i.title)
                     val values = (if (part != null) part.words + listOfNotNull(part.value) else SettingsSearchMatcher.values(i)).flatMap(SettingsSearchMatcher::words)
                     val rest = if (part != null) emptyList() else (listOfNotNull(i.note, i.meta.needs) + i.keywords).flatMap(SettingsSearchMatcher::words)
-                    return Entry(SettingsHit(p.category, s.title, i, part), name, values, name + values + rest + place + OldWords.of(part?.id ?: i.id))
+                    return Entry(SettingsHit(p.category, s.title, i, part), name, values, name + values + rest + place + OldWords.of(part?.id ?: i.id) + EverydayWords.of(part?.id ?: i.id))
                 }
                 listOf(entry(null)) + i.meta.parts.map(::entry)
             }
