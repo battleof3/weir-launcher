@@ -29,8 +29,8 @@ object Panels {
     )
 
     /** 05 §2a's explanation of the accessibility access, in the page; [later]: "Not now". */
-    fun lockAccess(ctx: SettingsContext, p: PanelScope, title: Int = R.string.dot_lock_dialog_title, later: () -> Unit): View = p.views.question(
-        ctx.str(title), ctx.str(R.string.dot_lock_dialog_message),
+    fun lockAccess(ctx: SettingsContext, p: PanelScope, title: Int = R.string.dot_lock_dialog_title, message: Int = R.string.dot_lock_dialog_message, later: () -> Unit): View = p.views.question(
+        ctx.str(title), ctx.str(message),
         p.views.panelButton(ctx.str(R.string.dot_lock_dialog_open)) { system(ctx, android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
         p.views.panelButton(ctx.str(R.string.dot_lock_dialog_info)) { NotificationAccess.openAppDetails(ctx.activity) },
         p.views.panelButton(ctx.str(R.string.dot_lock_dialog_later)) { later() },

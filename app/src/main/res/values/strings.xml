@@ -65,8 +65,9 @@
     <string name="setting_swipe_shade_note">Search then opens with a swipe up on Home.</string>
     <string name="setting_quick_side">Swipe down at the screen\u2019s edge on the letter strip\u2019s side opens quick settings</string>
     <string name="setting_quick_side_note">Start at the very edge of the screen, above the letters or below them. Farther in, a swipe down does what you chose above.</string>
-    <string name="setting_quick_side_needs">This phone opens the quick settings only with accessibility access. Until then the notifications open.</string>
-    <string name="setting_quick_access">Allow opening the quick settings</string>
+    <string name="setting_quick_side_needs">The quick settings didn\u2019t open lately, so the notifications open. Accessibility access can help.</string>
+    <string name="setting_quick_access">Help open the quick settings</string>
+    <string name="setting_quick_access_message">The quick settings didn\u2019t open lately when you asked for them. This launcher\u2019s accessibility service \u201cLock the screen, open quick settings\u201d can help: while it is on, it opens them when the usual way doesn\u2019t. It is used only for that and for the lock-screen action. It does not read what is on your screen.\n\nOn Android 13 and later, an app installed from outside a store may have the switch grayed out. Then open the launcher\u2019s App info, choose the three-dot menu, tap \u201cAllow restricted settings\u201d, and come back to Accessibility.</string>
     <string name="lock_tap">Double tap to lock</string>
     <string name="lock_tap_note">Two quick taps lock the screen.</string>
     <string name="lock_tap_unsupported">Locking needs Android 9 or later.</string>
@@ -272,9 +273,9 @@
     <string name="dot_msg_open_system">Open settings</string>
     <string name="lock_service_label">Lock the screen, open quick settings</string>
     <string name="lock_service_summary">Lets Weir lock the screen and open the quick settings. Reads nothing on screen.</string>
-    <string name="lock_service_description">Used only to press two of the system\u2019s own actions when you make a gesture for them: \u201clock screen\u201d (the dot button, a double tap on Home), and \u201cquick settings\u201d on phones where nothing else opens them. It does not read your screen, watch what you do or do anything else.</string>
+    <string name="lock_service_description">Used only to press two of the system\u2019s own actions when you make a gesture for them: \u201clock screen\u201d (the dot button, a double tap on Home), and \u201cquick settings\u201d when they don\u2019t open the usual way. It does not read your screen, watch what you do or do anything else.</string>
     <string name="dot_lock_dialog_title">Allow the lock action</string>
-    <string name="dot_lock_dialog_message">To lock the screen, this launcher needs its accessibility service \u201cLock the screen, open quick settings\u201d switched on. It is used only to press the lock-screen action, and the quick settings action where nothing else opens them. It does not read what is on your screen.\n\nOn Android 13 and later, an app installed from outside a store may have the switch grayed out. Then open the launcher\u2019s App info, choose the three-dot menu, tap \u201cAllow restricted settings\u201d, and come back to Accessibility.</string>
+    <string name="dot_lock_dialog_message">To lock the screen, this launcher needs its accessibility service \u201cLock the screen, open quick settings\u201d switched on. It is used only to press the lock-screen action, and the quick settings action when they don\u2019t open the usual way. It does not read what is on your screen.\n\nOn Android 13 and later, an app installed from outside a store may have the switch grayed out. Then open the launcher\u2019s App info, choose the three-dot menu, tap \u201cAllow restricted settings\u201d, and come back to Accessibility.</string>
     <string name="dot_lock_dialog_open">Open Accessibility</string>
     <string name="dot_lock_dialog_info">App info</string>
     <string name="dot_lock_dialog_later">Not now</string>

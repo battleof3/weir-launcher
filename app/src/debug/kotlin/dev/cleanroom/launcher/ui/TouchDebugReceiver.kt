@@ -20,7 +20,9 @@ import kotlin.math.hypot
  *   --es op move --es by 0,-192 [--ef speed 400]    the same, by a distance
  *   --es op up   --es op cancel   --es op state
  *
- *   --es op quick --es fails error|silent|no        the way to the quick settings fails from now on, or works; what was remembered about it is forgotten (024 B2)
+ *   --es op quick [--es fails error|silent|no] [--ei late MS] [--ei fallback_late MS] [--ei older HOURS]      the ordinary way to the quick settings fails,
+ *                                                   or it or the fallback is asked for late, until the process ends; the stored mark becomes older. What isn't given stays (answer 022)
+ *   --es op quick_forget                            what is remembered about that way is forgotten
  *
  *   --es op weather                                 the weather's touch target in every clock layout, size, alignment, placement, with and without the
  *                                                   agenda, at the size step in use (025 M1): "WeirTouch" gets a line for each case that is small or wrong, and the counts
@@ -54,10 +56,15 @@ class TouchDebugReceiver : BroadcastReceiver() {
             "up" -> { finger?.end(MotionEvent.ACTION_UP); finger = null; Log.i(TAG, "up") }
             "cancel" -> { finger?.end(MotionEvent.ACTION_CANCEL); finger = null; Log.i(TAG, "canceled") }
             "quick" -> {
-                dev.cleanroom.launcher.DebugAids.quickRouteFails = intent.getStringExtra("fails")?.takeIf { it != "no" }
-                QuickRoute.of(context).worked()
-                Log.i(TAG, "quick settings: ${dev.cleanroom.launcher.DebugAids.quickRouteFails ?: "as they are"}")
+                val aids = dev.cleanroom.launcher.DebugAids
+                intent.getStringExtra("fails")?.let { f -> aids.quickRouteFails = f.takeIf { it != "no" } }
+                aids.quickLate = intent.getIntExtra("late", aids.quickLate.toInt()).toLong()
+                aids.quickFallbackLate = intent.getIntExtra("fallback_late", aids.quickFallbackLate.toInt()).toLong()
+                val memory = QuickMemory.of(context)
+                intent.getIntExtra("older", 0).let { if (it != 0) memory.age(it) }
+                Log.i(TAG, "quick settings: fails ${aids.quickRouteFails ?: "no"}, late ${aids.quickLate}, fallback late ${aids.quickFallbackLate}; $memory")
             }
+            "quick_forget" -> { QuickMemory.of(context).forget(); Log.i(TAG, "quick settings: forgotten; ${QuickMemory.of(context)}") }
             "weather" -> WeatherTargets(context.applicationContext as dev.cleanroom.launcher.LauncherApp).run()
             "arrow" -> ArrowCheck(context.applicationContext as dev.cleanroom.launcher.LauncherApp, intent.getStringExtra("layouts"), intent.getStringExtra("case")).run()
             "search" -> searchPlaces(d)

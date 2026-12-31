@@ -58,20 +58,8 @@ class HomeGesturesTest {
     }
 
     @Test fun zoneIsTheOuter24Dp() {
-        assertEquals(24f, QuickRoute.ZONE_DP)
-        assertTrue(QuickRoute.inZone(1020f, 1080, false, 60f)); assertFalse(QuickRoute.inZone(1019f, 1080, false, 60f))
-        assertTrue(QuickRoute.inZone(59f, 1080, true, 60f)); assertFalse(QuickRoute.inZone(60f, 1080, true, 60f))
-    }
-
-    @Test fun twoFailuresInARowAreRememberedUntilTheSystemChanges() {
-        var stored: String? = null
-        fun route(build: String) = QuickRoute(build, { stored }, { stored = it })
-        val r = route("a;1")
-        r.failed(); assertFalse(r.broken)
-        r.worked(); r.failed(); assertFalse("not in a row", r.broken)
-        r.failed(); assertTrue(r.broken); assertTrue(route("a;1").broken)
-        assertFalse(route("a;2").broken)
-        route("a;2").failed(); assertFalse(route("a;2").broken)
-        for (bad in listOf("", "x", "x;a;1", ";")) { stored = bad; assertFalse(route("a;1").broken) }
+        assertEquals(24f, QuickWay.ZONE_DP)
+        assertTrue(QuickWay.inZone(1020f, 1080, false, 60f)); assertFalse(QuickWay.inZone(1019f, 1080, false, 60f))
+        assertTrue(QuickWay.inZone(59f, 1080, true, 60f)); assertFalse(QuickWay.inZone(60f, 1080, true, 60f))
     }
 }

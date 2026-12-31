@@ -777,7 +777,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         root.addView(homeLayer, FrameLayout.LayoutParams(-1, -1))
         media = dev.cleanroom.launcher.media.HomeMedia(this, mediaSlot, ::setMediaReserve, { settings.mediaPauseSwiped }) { awayFromHome = true }
         // The veil follows the favorites' real extent (rows added, previews growing, hint): checked before every draw, redrawn only when it moved.
-        watch(android.view.ViewTreeObserver.OnPreDrawListener { updateScrim(); placeMediaSlot(); placeWeatherTarget(); updateStatusBar(); updateFront(); if (timeListening) listOpener.place(); true })
+        watch(android.view.ViewTreeObserver.OnPreDrawListener { updateScrim(); placeMediaSlot(); placeWeatherTarget(); updateStatusBar(); updateFront(); quickWay?.look(); if (timeListening) listOpener.place(); true })
         watch(android.view.ViewTreeObserver.OnGlobalLayoutListener { syncStack() })
         topScrim = View(this).apply {
             background = topFade(ThemeManager.current)
@@ -942,7 +942,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             target.dispatchTouchEvent(c); c.recycle()
         }
         root.inStrip = { x, y -> dot.hits(x, y) || (scrubber.visibility == View.VISIBLE && scrubber.hits(x - scrubber.left, y - scrubber.top)) }
-        fun quick(x: Float) = settings.quickSettingsSide && dev.cleanroom.launcher.ui.QuickRoute.inZone(x, root.width, settings.stripLeft, dp(dev.cleanroom.launcher.ui.QuickRoute.ZONE_DP))
+        fun quick(x: Float) = settings.quickSettingsSide && dev.cleanroom.launcher.ui.QuickWay.inZone(x, root.width, settings.stripLeft, dp(dev.cleanroom.launcher.ui.QuickWay.ZONE_DP))
         // 031: the direction that opens search is the swipe's, which decides as the finger lifts; the shade and the quick settings open during the drag.
         root.allowed = { dir, x -> dir > 0 && (settings.swipeDown == SwipeDown.SHADE || quick(x)) && !favs.canScrollVertically(-1) }
         root.onSwipe = { _, x -> if (quick(x)) openQuickSettings() else expandShade() }
@@ -2557,7 +2557,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus && ::root.isInitialized) root.swipe?.giveUp()
-        if (!hasFocus && quickPending && resumedNow) { quickPending = false; quickRoute.worked() }
+        quickWay?.focusChanged(hasFocus)
         if (::homeLayer.isInitialized) updateFront()
         if (::homeLayer.isInitialized) updateStatusBar() // a sheet or card in a window of its own came or went (QA r24 p2, 012 T16)
         if (hasFocus) {
@@ -2606,7 +2606,8 @@ class HomeActivity : ComponentActivity(), SearchHost {
     override fun onSearchRequested(): Boolean { openSearch(); return true }
 
     /** Expands the notification shade through the status-bar service (needs EXPAND_STATUS_BAR). */
-    private fun expandShade() { if (!statusBar("expandNotificationsPanel")) toast(R.string.action_failed) }
+    private fun expandShade() { quickWay?.elseOpened(); statusBarShade() }
+    private fun statusBarShade() { if (!statusBar("expandNotificationsPanel")) toast(R.string.action_failed) }
 
     /** Whether the call went through; that says nothing about what opened. */
     private fun statusBar(method: String): Boolean = try {
@@ -2615,34 +2616,44 @@ class HomeActivity : ComponentActivity(), SearchHost {
         true
     } catch (e: Exception) { false }
 
-    private val quickRoute by lazy { dev.cleanroom.launcher.ui.QuickRoute.of(this) }
-    /** Set while it isn't known yet whether the quick settings opened. */
-    private var quickPending = false
-    private val quickCheck = Runnable {
-        if (!quickPending) return@Runnable
-        quickPending = false
-        if (resumedNow && hasWindowFocus()) { quickRoute.failed(); openQuickOtherwise() }
-    }
-
-    /**
-     * Task 024 B2: the quick settings, by the status-bar service. A call without an error may still open nothing: Home has to lose the window
-     * focus. If it doesn't, the accessibility service does it, where it is on already, or the notification shade opens.
-     */
+    // ---- task 024 B2, answer 022: the quick settings
+    /** Made by the first request. The swipe and the dot button's action share it. */
+    private var quickWay: dev.cleanroom.launcher.ui.QuickWay? = null
     private fun openQuickSettings() {
-        if (quickPending) return
-        DebugAids.log("WeirTap") { "quick settings asked for" }
-        if (quickRoute.broken) return openQuickOtherwise()
-        val fake = DebugAids.quickRouteFails
-        if (fake == "error" || fake == null && !statusBar("expandSettingsPanel")) { quickRoute.failed(); return openQuickOtherwise() }
-        if (!resumedNow || !hasWindowFocus()) return // nothing to tell it by
-        quickPending = true
-        root.removeCallbacks(quickCheck); root.postDelayed(quickCheck, dev.cleanroom.launcher.ui.QuickRoute.WAIT_MS)
+        (quickWay ?: dev.cleanroom.launcher.ui.QuickWay(quickHost, dev.cleanroom.launcher.ui.QuickMemory.of(this)).also { quickWay = it }).request()
+    }
+    private val quickHost = object : dev.cleanroom.launcher.ui.QuickWay.Host {
+        override fun now() = android.os.SystemClock.uptimeMillis()
+        override fun after(ms: Long, run: () -> Unit) { root.postDelayed(run, ms) }
+        // The queue looks for a new focus event before each message and puts the change itself behind those that wait: one turn to find it, one for the change.
+        override fun settled(run: () -> Unit) { root.post { root.post { root.post(run) } } }
+        override fun ordinary(failed: () -> Unit) = late(DebugAids.quickLate) {
+            val fake = DebugAids.quickRouteFails
+            if (fake == "error" || fake == null && !statusBar("expandSettingsPanel")) failed()
+        }
+        override fun fallback() = late(DebugAids.quickFallbackLate) {
+            val service = LockService.quickSettings()
+            log(if (service) "fallback: quick settings by the service" else "fallback: the notifications")
+            if (!service) statusBarShade()
+        }
+        private fun late(ms: Long, run: () -> Unit) { if (ms > 0) root.postDelayed(run, ms) else run() }
+        override val access get() = LockService.enabled(this@HomeActivity)
+        override val resumed get() = resumedNow
+        override val focused get() = hasWindowFocus()
+        override val opened: Int get() {
+            var bits = 0
+            fun add(open: Boolean) { bits = bits shl 1 or (if (open) 1 else 0) }
+            add(mode == Mode.SEARCH); add(listShown); add(reorderShown); add(dot.overlayOpen); add(notifPanel.isOpen); add(agendaSheet.isOpen)
+            add(choosingIcon); add(sheet?.isShowing == true); add(HomeDialogs.anyShowing); add(awayFromHome)
+            return bits
+        }
+        override fun log(text: String) = DebugAids.log("WeirQuick") { text }
     }
 
-    private fun openQuickOtherwise() {
-        val service = LockService.quickSettings()
-        DebugAids.log("WeirTap") { if (service) "quick settings by the service" else "the shade instead" }
-        if (!service) expandShade()
+    @Deprecated("The platform's own ways to start an activity all end here")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        @Suppress("DEPRECATION") super.startActivityForResult(intent, requestCode, options)
+        quickWay?.elseOpened()
     }
 
     // ---- task 024 B3: double tap to lock
@@ -2947,11 +2958,12 @@ class HomeActivity : ComponentActivity(), SearchHost {
     }
 
     /** Task 010 D5: Home is in front: the weekly check for icon pack updates (its conditions are in the installer). */
-    private val packCheck = Runnable { if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) app.packInstaller?.onHomeResumed() }
+    private val packCheck = Runnable { dev.cleanroom.launcher.ui.QuickMemory.of(this) /* drops what earlier versions stored */; if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) app.packInstaller?.onHomeResumed() }
 
     override fun onPause() {
         super.onPause()
         root.swipe?.giveUp()
+        quickWay?.paused()
         resumedNow = false
         updateFront()
     }

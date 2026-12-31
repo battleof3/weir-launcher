@@ -20,6 +20,9 @@ object DebugAids {
     @Volatile var stepsFake = -1L
     /** DEBUG_TOUCH `quick`: the status-bar service's way to the quick settings fails: "error", "silent"; null: as it is. */
     @Volatile var quickRouteFails: String? = null
+    /** DEBUG_TOUCH `quick`: the ordinary way, and the fallback, are asked for this many ms late. */
+    @Volatile var quickLate = 0L
+    @Volatile var quickFallbackLate = 0L
     /** DEBUG_LOOK `place`/`weather`: no request leaves. */
     @Volatile var netOff = false
 

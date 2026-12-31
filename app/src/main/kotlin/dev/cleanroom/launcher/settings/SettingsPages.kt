@@ -14,7 +14,7 @@ import dev.cleanroom.launcher.data.DotPosition
 import dev.cleanroom.launcher.data.GroupPreview
 import dev.cleanroom.launcher.data.SwipeDown
 import dev.cleanroom.launcher.dot.LockService
-import dev.cleanroom.launcher.ui.QuickRoute
+import dev.cleanroom.launcher.ui.QuickMemory
 import dev.cleanroom.launcher.data.TopContent
 import dev.cleanroom.launcher.data.WebTarget
 import dev.cleanroom.launcher.dot.DotSymbols
@@ -164,12 +164,12 @@ object SettingsPages {
                 listOf(ctx.str(R.string.setting_swipe_shade), ctx.str(R.string.setting_swipe_search)), if (s.swipeDown == SwipeDown.SHADE) 0 else 1) { i ->
                 ctx.store.update { it.copy(swipeDown = if (i == 0) SwipeDown.SHADE else SwipeDown.SEARCH) }
             }
-            val needsAccess = s.quickSettingsSide && QuickRoute.of(ctx.activity).broken && !LockService.enabled(ctx.activity)
+            val needsAccess = s.quickSettingsSide && QuickMemory.of(ctx.activity).recent && !LockService.enabled(ctx.activity)
             rows(changed = if (s.quickSettingsSide) 0 else 1, attention = needsAccess) {
                 toggle("quick_side", ctx.str(R.string.setting_quick_side), ctx.str(if (needsAccess) R.string.setting_quick_side_needs else R.string.setting_quick_side_note),
                     s.quickSettingsSide, keywords = listOf("panel", "tiles", "swipe", "edge")) { on -> ctx.store.update { it.copy(quickSettingsSide = on) }; true }
             }
-            if (needsAccess || ctx.expanded("quick_access")) panel("quick_access", ctx.str(R.string.setting_quick_access), null, null) { p -> Panels.lockAccess(ctx, p, R.string.setting_quick_access) { p.close() } }
+            if (needsAccess || ctx.expanded("quick_access")) panel("quick_access", ctx.str(R.string.setting_quick_access), null, null) { p -> Panels.lockAccess(ctx, p, R.string.setting_quick_access, R.string.setting_quick_access_message) { p.close() } }
             LockTaps.build(this, ctx)
             rows(changed = if (s.homeOpensSearch) 0 else 1) {
                 toggle("home_search", ctx.str(R.string.setting_home_search), ctx.str(R.string.setting_home_search_note), s.homeOpensSearch) { on ->
