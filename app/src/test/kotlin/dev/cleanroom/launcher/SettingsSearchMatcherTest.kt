@@ -58,4 +58,24 @@ class SettingsSearchMatcherTest {
     }
 
     @Test fun moreInAdvanced() { assertNull(Shown.more(pages[0])); assertEquals(1, Shown.more(pages[1])) }
+
+    /** QA r41 part C: either spelling finds the row from its first letters on; the words of the rows stay as they are. */
+    @Test fun otherSpellings() {
+        val i = SettingsIndex(listOf(SettingsPage(SettingsCategory.APPEARANCE, listOf(SettingsSection("a", "A", listOf(
+            choice("accent", "Accent color", null, "Gray"), choice("favorites", "Favorites", null, "Centered"), choice("x", "Customized labels", null, "Labeled"))))))) { "Look" }
+        fun ids(q: String) = i.search(q).map { it.item.id }
+        for (q in listOf("color", "colou", "col" + "our", "col" + "ours", "gray", "gr" + "ey")) assertEquals(q, listOf("accent"), ids(q))
+        for (q in listOf("favorite", "favou", "fav" + "ourites", "cent" + "red")) assertEquals(q, listOf("favorites"), ids(q))
+        for (q in listOf("custom" + "ised", "label" + "led", "label")) assertEquals(q, listOf("x"), ids(q))
+    }
+
+    /** QA r41 part C: the main setting of a plain name comes before a row that has the word in its name. */
+    @Test fun plainNamesFirst() {
+        val i = SettingsIndex(listOf(SettingsPage(SettingsCategory.CLOCK, listOf(SettingsSection("a", "A", listOf(
+            choice("weather_where", "Weather for", null, "Here"), choice("weather_show", "Contents", null, "Rain"), choice("companion", "Figure", null, "Dog"), choice("cats", "Cat ears", null, "a"))))))) { "Look" }
+        assertEquals(listOf("weather_show", "weather_where"), i.search("weather").map { it.item.id })
+        assertEquals("weather_show", i.search("weath").first().item.id)
+        for (q in listOf("cat", "Cats", "pet")) assertEquals(q, "companion", i.search(q).first().item.id)
+        assertEquals("weather_where", i.search("weather for").first().item.id)
+    }
 }

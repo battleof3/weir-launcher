@@ -128,7 +128,7 @@ class CustomPicker(
             textDirection = TEXT_DIRECTION_LTR; textAlignment = TEXT_ALIGNMENT_GRAVITY; gravity = Gravity.LEFT or Gravity.CENTER_VERTICAL // a hex value reads from left to right
             setTextSize(TypedValue.COMPLEX_UNIT_SP, t.type.rowSp)
             typeface = ThemeKit.typeface(c, t.type.body); setTextColor(t.colors.textPrimary)
-            background = HomeKit.surface(c, t, t.colors.field, ThemeKit.dp(c, t.shapes.fieldDp), trim = false)
+            background = HomeKit.cardField(c, t)
             ThemeKit.styleField(this, t)
             minHeight = c.dpi(48f)
             setPadding(c.dpi(14f), c.dpi(8f), c.dpi(14f), c.dpi(8f))

@@ -236,6 +236,48 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Rows that aren't settings (task 025 A5)** show in both modes: notif_broken (first in Notifications while notifications don't arrive), quick_access (below quick_side while the access is missing), and all of About: about_version, about_license, about_license_link, about_source, about_network, the credits and the weather data's links.
 - **Search finds rows that are there.** "All settings" (025 C1) means also those the mode hides and those without effect. A row that only exists for a reason (Reset the icons you chose, Help open the quick settings, the note about missing notifications) is found only
   while it exists: with no icon chosen neither "Reset the icons you chose" nor "Reset chosen icons" finds a row (QA r40 part B).
+- **Plain names and other spellings (QA r41 part C, `settings/SearchWords.kt`).** A word that is the plain name of a thing puts its main setting first,
+  before matches in names; so does a beginning of three letters that can mean only one of them. Each word of the index also stands there as it is
+  spelled in British English, made by rule, so that either spelling, and every beginning of it, finds the row. A plural that no row has finds its singular. No text on
+  screen changes. "strip" and "sidebar" mean the strip's side, because Letter strip on Home shows in Advanced only.
+
+<details><summary>The plain names by setting</summary>
+
+| Main setting | Plain names |
+|---|---|
+| theme | theme |
+| wallpaper | wallpaper, background, picture, photo |
+| accent | color, accent |
+| size | size, font, text |
+| light_dark | dark, light |
+| companion | companion, cat, pet |
+| parallax_scroll | parallax |
+| parallax_tilt | tilt |
+| icons | icon |
+| show_arcticons | arcticons |
+| clock_layout | clock, time |
+| clock_alarm | alarm |
+| clock_battery | battery |
+| clock_steps | step |
+| clock_screen_time | screen time |
+| weather_show | weather, show weather, temperature |
+| agenda_calendars | calendar, agenda |
+| favorites | favorite |
+| top_content | widget |
+| media | music, media |
+| swipe_down | gesture |
+| lock_taps | lock |
+| order | sort |
+| strip_side | strip, letter strip, sidebar |
+| dot_show | button, dot, dot button |
+| contacts | contact |
+| messages | message |
+| web | web |
+| store | store |
+| notif | notification, badge |
+
+</details>
+
 - **Everyday words (QA r40 part B, `settings/EverydayWords.kt`).** Words people type that neither a row nor the words of 0.9.0 have. They count like a note's words, after names and values. None was added where the word led to that setting first already, or where it would have put another row
   before the right one ("style", for "clock style"). "handed" serves "left handed", "right handed" and "one handed"; "play" the "play store". The row Weather for is found by its whole name in the table, "Weather for this phone's location or a place".
 
@@ -245,7 +287,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 |---|---|
 | theme | skins design |
 | light_dark | schedule bedtime |
-| wallpaper | photos images gallery |
+| wallpaper | photos pictures images gallery |
 | accent | hue |
 | size | fonts bigger zoom scale enlarge tiny huge |
 | companion | animals buddy |
@@ -291,8 +333,8 @@ answer numbers name what an entry implements; later answers and tasks win over e
 | media_pause | silence |
 | recent_apps | latest newest downloaded |
 | order | sorting usage frequent |
-| strip_side | handed |
-| strip | hide remove alphabet |
+| strip_side | handed sidebar |
+| strip | hide remove alphabet sidebar |
 | strip_size | bigger |
 | strip_both | sides |
 | strip_scrub | filter |

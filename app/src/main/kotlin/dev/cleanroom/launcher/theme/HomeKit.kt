@@ -123,6 +123,16 @@ object HomeKit {
         t.colors.divider.takeIf { Contrast.ratio(Contrast.over(it, cardColor(t)), t.colors.background) >= EDGE_APART } ?: Contrast.withAlpha(t.colors.textSecondary, 0x66)
     /** What a settings card's text stands on. */
     fun cardColor(t: Theme): Int = Contrast.over(t.colors.surface, t.colors.background)
+    /** A field on a settings card. Where its fill can't be told from the card's, and the theme gives it no edge, a line marks it (QA r41 part B, F3). */
+    fun cardField(c: Context, t: Theme): Drawable {
+        val d = surface(c, t, t.colors.field, ThemeKit.dp(c, t.shapes.fieldDp), trim = false)
+        if (fieldNeedsEdge(t) && d is android.graphics.drawable.GradientDrawable) d.setStroke(maxOf(1, Math.round(ThemeKit.dp(c, 1f))), fieldEdge(t))
+        return d
+    }
+    fun fieldNeedsEdge(t: Theme) = Contrast.ratio(Contrast.over(t.colors.field, cardColor(t)), cardColor(t)) < FIELD_APART
+    /** The theme's line color where it is seen on the card, else its secondary text's. */
+    fun fieldEdge(t: Theme): Int = t.colors.divider.takeIf { Contrast.ratio(Contrast.over(it, cardColor(t)), cardColor(t)) >= EDGE_APART } ?: Contrast.withAlpha(t.colors.textSecondary, 0x99)
+    const val FIELD_APART = 1.25
     const val CARD_APART = 1.12
     const val EDGE_APART = 1.5
 

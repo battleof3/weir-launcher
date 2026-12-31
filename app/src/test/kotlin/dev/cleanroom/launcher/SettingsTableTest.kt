@@ -2,6 +2,7 @@ package dev.cleanroom.launcher
 
 import dev.cleanroom.launcher.settings.EverydayWords
 import dev.cleanroom.launcher.settings.OldWords
+import dev.cleanroom.launcher.settings.SearchWords
 import dev.cleanroom.launcher.settings.SettingsSearchMatcher
 import dev.cleanroom.launcher.settings.SettingsTable
 import org.junit.Assert.assertEquals
@@ -61,5 +62,13 @@ class SettingsTableTest {
         val inDocs = File(repo, "docs/DECISIONS.md").readLines().dropWhile { it != "| Id | Everyday words |" }.drop(2).takeWhile { it.startsWith("|") }
             .associate { l -> l.trim('|').split('|').map { it.trim() }.let { it[0] to it[1] } }
         assertEquals(inDocs, words)
+    }
+
+    /** QA r41 part C: each plain name means a setting there is, and DECISIONS has the same table. */
+    @Test fun plainNames() {
+        assertEquals(emptySet<String>(), SearchWords.MAIN.values.toSet() - SettingsTable.ALL.flatMap { listOf(it.id, it.row) }.toSet())
+        val inDocs = File(repo, "docs/DECISIONS.md").readLines().dropWhile { it != "| Main setting | Plain names |" }.drop(2).takeWhile { it.startsWith("|") }
+            .flatMap { l -> l.trim('|').split('|').map { it.trim() }.let { c -> c[1].split(", ").map { it to c[0] } } }.toMap()
+        assertEquals(inDocs, SearchWords.MAIN)
     }
 }

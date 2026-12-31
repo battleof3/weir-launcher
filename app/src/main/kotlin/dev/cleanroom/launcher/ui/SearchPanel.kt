@@ -187,6 +187,24 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
         if (paddingBottom != room) setPadding(0, 0, 0, room)
     }
 
+    private var openedAt = 0L
+    private val straight = HashSet<Int>()
+
+    /**
+     * 031 D: letters of a hardware keyboard that come right with the lift go into the field in their order (QA r41 part A, F1). The keyboard app is only
+     * being started then: a letter that went by it came back after the next one, which had not. For this moment none goes by it.
+     */
+    override fun dispatchKeyEventPreIme(e: KeyEvent): Boolean {
+        if (e.action == KeyEvent.ACTION_UP) return straight.remove(e.keyCode) || super.dispatchKeyEventPreIme(e)
+        if (e.eventTime - openedAt > STRAIGHT_MS || !field.isFocused || e.isCtrlPressed || e.isAltPressed || e.isMetaPressed || !e.isPrintingKey) return super.dispatchKeyEventPreIme(e)
+        val c = e.unicodeChar
+        if (c <= 32) return super.dispatchKeyEventPreIme(e) // a dead key too: its bit makes the number negative
+        straight += e.keyCode
+        val t = field.text; val a = field.selectionStart.coerceAtLeast(0); val b = field.selectionEnd.coerceAtLeast(0)
+        t.replace(minOf(a, b), maxOf(a, b), String(Character.toChars(c)))
+        return true
+    }
+
     /** 021 D3, 031 A3: the arrows follow the screen from the field to the best match and on, and Tab goes the same way after the field's own buttons. */
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         if (e.action == KeyEvent.ACTION_DOWN && step(e)) return true
@@ -237,6 +255,7 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
         if (field.text.toString() != initial) field.setText(initial)
         field.setSelection(field.text.length)
         field.requestFocus()
+        openedAt = android.os.SystemClock.uptimeMillis(); straight.clear()
         // Ask for the keyboard in the same frame as focus so it slides up without extra delay.
         WindowInsetsControllerCompat(window, field).show(WindowInsetsCompat.Type.ime())
         context.getSystemService(InputMethodManager::class.java).showSoftInput(field, InputMethodManager.SHOW_IMPLICIT)
@@ -252,5 +271,7 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
         field.clearFocus()
     }
 
-    private companion object { const val LOW_SCREEN = 600f }
+    private companion object { const val LOW_SCREEN = 600f
+        /** Longer than it takes to start the keyboard app, and too soon for a person's first key. */
+        const val STRAIGHT_MS = 300L }
 }

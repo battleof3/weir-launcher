@@ -290,20 +290,30 @@ class SettingsIndex(pages: List<SettingsPage>, pageTitle: (SettingsCategory) -> 
                     val name = SettingsSearchMatcher.words(part?.title ?: i.title)
                     val values = (if (part != null) part.words + listOfNotNull(part.value) else SettingsSearchMatcher.values(i)).flatMap(SettingsSearchMatcher::words)
                     val rest = if (part != null) emptyList() else (listOfNotNull(i.note, i.meta.needs) + i.keywords).flatMap(SettingsSearchMatcher::words)
-                    return Entry(SettingsHit(p.category, s.title, i, part), name, values, name + values + rest + place + OldWords.of(part?.id ?: i.id) + EverydayWords.of(part?.id ?: i.id))
+                    fun List<String>.spelled() = flatMap(SearchWords::spellings)
+                    return Entry(SettingsHit(p.category, s.title, i, part), name.spelled(), values.spelled(),
+                        (name + values + rest + place + OldWords.of(part?.id ?: i.id) + EverydayWords.of(part?.id ?: i.id)).spelled())
                 }
                 listOf(entry(null)) + i.meta.parts.map(::entry)
             }
         }
     }
 
-    /** C2: matches in the name first, then in the values, then all others; within each, the order of the pages. */
+    /**
+     * C2: matches in the name first, then in the values, then all others; within each, the order of the pages. The setting that a plain name means
+     * comes before them all (QA r41 part C, [SearchWords.MAIN]).
+     */
     fun search(query: String): List<SettingsHit> {
         val q = SettingsSearchMatcher.words(query)
         if (q.isEmpty()) return emptyList()
-        fun List<String>.has() = q.all { w -> any { it.startsWith(w) } }
-        return entries.mapNotNull { e -> (if (e.name.has()) 0 else if (e.values.has()) 1 else if (e.all.has()) 2 else return@mapNotNull null) to e.hit }
-            .sortedBy { it.first }.map { it.second }
+        val main = SearchWords.main(q)
+        fun find(q: List<String>): List<SettingsHit> {
+            fun List<String>.has() = q.all { w -> any { it.startsWith(w) } }
+            return entries.mapNotNull { e -> (if (main != null && (e.hit.part?.id ?: e.hit.item.id) == main) -1 else if (e.name.has()) 0 else if (e.values.has()) 1 else if (e.all.has()) 2 else return@mapNotNull null) to e.hit }
+                .sortedBy { it.first }.map { it.second }
+        }
+        // A plural that no row has, as "colors" may be: its singular.
+        return find(q).takeIf { it.size > (if (main == null) 0 else 1) } ?: run { find(q.map { SearchWords.singular(it) ?: it }) }
     }
 }
 
