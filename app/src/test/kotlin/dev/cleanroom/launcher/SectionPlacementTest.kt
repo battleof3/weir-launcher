@@ -1,5 +1,6 @@
 package dev.cleanroom.launcher
 
+import dev.cleanroom.launcher.list.SECTION_GAP_DP
 import dev.cleanroom.launcher.list.SectionPlacement
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -150,5 +151,12 @@ class R20PlacementTest {
         val area = 3000
         val top = SectionPlacement.firstEntryTop(rows(n), gaps(n, starts), 10, area, alphaEnd = 12)
         assert(top >= 0) { "top=$top" }
+    }
+
+    /** Answer 023: 32 dp as drawn at the default size step, in proportion at the others. */
+    @Test fun theSpaceBetweenSectionsAtEverySizeStep() {
+        val drawn = dev.cleanroom.launcher.ui.UiScale.STEPS.map { SECTION_GAP_DP * it }
+        assertEquals(32f, drawn[dev.cleanroom.launcher.ui.UiScale.DEFAULT_STEP], 0.01f)
+        assertEquals(25f, drawn.first(), 0.1f); assertEquals(41.7f, drawn.last(), 0.1f)
     }
 }

@@ -743,7 +743,7 @@ class ScrubberView(context: Context) : View(context) {
         val at = StripGeometry.Spot()
         placeIndicator(at, fingerY, restOffset + b.p, drawLeft)
         return "touching=$touching left=$drawLeft grown=$touchAnim lean=$leaning d=${b.d / d} P=${b.p / d} cap=${b.capNow() / d} " +
-            "reach=${b.reach} larger=$larger travel=$travel distance=$distance tilt=$tilt band=${bandTop() / d}..${bandBottom() / d} letter=${restSize(drawLeft) / d} slot=${slot() / d} line=${restOffset / d} width=${width / d} selected=${items.getOrNull(selected)?.let { glyph(it) }} " +
+            "reach=${b.reach} larger=$larger travel=$travel distance=$distance tilt=$tilt band=${bandTop() / d}..${bandBottom() / d} letter=${restSize(drawLeft) / d} slot=${slot() / d} line=${restOffset / d} width=${width / d} highlight=${items.getOrNull(highlightIndex)?.let(::glyph)} selected=${items.getOrNull(selected)?.let { glyph(it) }} " +
             "peak=${b.spread.peak} " +
             "indicator=${at.u / d},${at.y / d} finger=${fromEdge(fingerX, drawLeft) / d},${fingerY / d} letters=" +
             items.indices.joinToString(";") { "${glyph(items[it])}:%.1f,%.1f,%.2f,%.0f".format(java.util.Locale.ROOT, b.u[it] / d, b.y[it] / d, b.scale[it], b.angle[it]) }

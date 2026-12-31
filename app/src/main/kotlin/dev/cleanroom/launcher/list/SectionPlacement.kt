@@ -1,7 +1,10 @@
 package dev.cleanroom.launcher.list
 
-/** Space above the first row of every section at the default size (scaled with the size setting), answer 006 S1. */
-const val SECTION_GAP_DP = 24f
+/**
+ * Space above the first row of every section, at size factor 1: 32 dp as drawn at the default size step (answer 023), scaled with the size
+ * setting (answer 006 S1).
+ */
+const val SECTION_GAP_DP = 32f / 1.15f
 
 /** The other sections fade back in over this long when the strip is released (answer 006; decelerating, so most of it is visible within 100 ms like the strip's return). */
 const val SPOT_RETURN_MS = 140L
