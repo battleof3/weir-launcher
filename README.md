@@ -115,6 +115,7 @@ Last updated December 30, 2026. Plans can change.
 - [x] Icon packs, and an icon choice for each app
 - [x] Companions on the letter strip, and parallax
 - [x] Size setting, right-to-left layouts, screen-reader actions
+- [x] Any accent color you like, a quick weather refresh, and a search field at the top or bottom that moves with your finger (in the code, not in a release yet)
 - [x] First security review
 - [x] Signed releases for every version
 
@@ -124,7 +125,6 @@ Last updated December 30, 2026. Plans can change.
 
 **Next**
 
-- [ ] Any accent color you like, a quick weather refresh, a search field at the top or bottom with its own motion
 - [ ] Lock animations, such as the classic CRT effect
 - [ ] Optional Shizuku support: lock without accessibility access, close floating videos, pause or force-stop apps, real switches for Wi-Fi and more
 - [ ] "Report a problem" in settings: you read the report and send it yourself
