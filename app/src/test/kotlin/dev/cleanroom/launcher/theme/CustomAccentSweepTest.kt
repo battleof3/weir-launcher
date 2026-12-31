@@ -62,19 +62,19 @@ class CustomAccentSweepTest {
     }
 
     /** The pairs of 014 E3 (what the debug list shows), with every kind of icon plate (015, 016 C). */
-    private fun listed(spec: ThemeSpec, dark: Boolean, color: Int): List<Legibility.Pair> {
+    private fun listed(spec: ThemeSpec, dark: Boolean, color: Int, checked: Boolean): List<Legibility.Pair> {
         val l = ArrayList<Legibility.Pair>()
         Legibility.record(l) {
-            val t = spec.resolve(dark, null, color, picked = true)
+            val t = spec.resolve(dark, null, color, checked = checked)
             for (k in PlateKind.entries) for (n in if (k == PlateKind.NOTE) listOf("", "yellow", "mixed") else listOf("")) Plates.of(t, k.id, "", n, false, 0)
         }
         return l
     }
 
-    private fun sweep(colors: List<Int>, plates: Boolean): String {
+    private fun sweep(colors: List<Int>, plates: Boolean, checked: Boolean = true): String {
         val worst = HashMap<String, Triple<Double, Int, Int>>() // lowest ratio, its color, how many fail
         for (spec in specs) for (dark in variants(spec)) for (color in colors) {
-            val t = spec.resolve(dark, null, color, picked = true)
+            val t = spec.resolve(dark, null, color, checked = checked)
             fun check(name: String, c: Int, grounds: List<Int>, target: Double) {
                 val r = grounds.minOf { Contrast.ratio(c, it) }
                 if (r >= target) return
@@ -83,7 +83,7 @@ class CustomAccentSweepTest {
                 worst[key] = if (old == null || r < old.first) Triple(r, color, (old?.third ?: 0) + 1) else Triple(old.first, old.second, old.third + 1)
             }
             for (u in uses(t)) check(u.name, u.color, u.grounds, u.target)
-            if (plates) for (p in listed(spec, dark, color)) if (!p.ok) check("014 E3: ${p.name}", p.color, listOf(p.ground), p.target)
+            if (plates) for (p in listed(spec, dark, color, checked)) if (!p.ok) check("014 E3: ${p.name}", p.color, listOf(p.ground), p.target)
         }
         return worst.entries.sortedBy { it.key }.joinToString("\n") { "${it.key}: ${it.value.third} colors, worst ${"%.2f".format(it.value.first)} at ${CustomAccent.format(it.value.second)}" }
     }
@@ -103,5 +103,17 @@ class CustomAccentSweepTest {
         val thin = grid.filterIndexed { i, _ -> i % 9 == 0 } + ten
         val bad = sweep(thin, plates = true)
         assertTrue(bad, bad.isEmpty())
+    }
+
+    /** Answer 024: every fixed color of the accent setting, the Mono ones too, over the same wallpapers. */
+    @Test fun everyFixedColorReadsToo() {
+        ColorMemo.clear()
+        val colors = Accents.ALL.map { it.color }
+        val bad = sweep(colors, plates = true)
+        assertTrue(bad, bad.isEmpty())
+        // Without the checks the same colors fail, in the two places of question 1 only.
+        val without = sweep(colors, plates = true, checked = false)
+        println(without)
+        for (case in listOf("glass/dark marks on Home", "skeuomorphic/dark text on a chosen tile", "cat_cafe/dark text on a chosen tile")) assertTrue("$case in $without", case in without)
     }
 }

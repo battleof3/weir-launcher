@@ -267,12 +267,12 @@ class ThemeSpec(
     val modeKey: String get() = if (only != null) PAIR_KEY else id
 
     /**
-     * The theme's variant [dark] with [accent] (a chosen color, or null for the theme's own). [picked]: it is the custom color
-     * (task 028), which is checked once more ([PickedAccent]).
+     * The theme's variant [dark] with [accent] (a chosen color, or null for the theme's own). [checked]: it was chosen in
+     * the accent setting, as a fixed or a picked color, and is checked once more ([PickedAccent]).
      */
-    fun resolve(dark: Boolean, wallpaper: WallpaperTones?, accent: Int?, picked: Boolean = false): Theme =
+    fun resolve(dark: Boolean, wallpaper: WallpaperTones?, accent: Int?, checked: Boolean = false): Theme =
         if (accent != null && accentRule == AccentRule.FOLLOWS && resolveAccent != null)
-            resolveAccent.invoke(only ?: dark, accent).let { if (picked) PickedAccent.readable(it) else it }
+            resolveAccent.invoke(only ?: dark, accent).let { if (checked) PickedAccent.readable(it) else it }
         else resolve(dark, wallpaper)
 
     companion object { const val PAIR_KEY = "daylight_night" }

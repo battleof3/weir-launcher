@@ -49,7 +49,7 @@ class ThemeManager(private val app: Application, scope: CoroutineScope, private 
     private var homeExists = false
 
     /** What the current theme was made of; the same again is not resolved again. */
-    private data class Inputs(val spec: ThemeSpec, val dark: Boolean, val accent: Int?, val picked: Boolean, val wallpaper: WallpaperTones?)
+    private data class Inputs(val spec: ThemeSpec, val dark: Boolean, val accent: Int?, val checked: Boolean, val wallpaper: WallpaperTones?)
     private var made: Inputs? = null
 
     init {
@@ -112,11 +112,11 @@ class ThemeManager(private val app: Application, scope: CoroutineScope, private 
         val st = s ?: return
         val sh = shown(st)
         val accent = if (sh.spec.accentRule == AccentRule.FOLLOWS) accentFor(st.accentId, st.accentCustom, sh.dark) else null
-        val picked = accent != null && st.accentId == CustomAccent.ID
-        val inputs = Inputs(sh.spec, sh.dark, accent, picked, if (sh.spec.usesWallpaper) _colors.value else null)
+        val checked = accent != null && PickedAccent.appliesTo(st.accentId)
+        val inputs = Inputs(sh.spec, sh.dark, accent, checked, if (sh.spec.usesWallpaper) _colors.value else null)
         if (inputs == made) return
         made = inputs
-        val t = sh.spec.resolve(sh.dark, inputs.wallpaper, accent, picked)
+        val t = sh.spec.resolve(sh.dark, inputs.wallpaper, accent, checked)
         current = t
         _theme.value = t
         ThemeKit.dropUnused(t)
@@ -139,7 +139,7 @@ class ThemeManager(private val app: Application, scope: CoroutineScope, private 
         val place = WallpaperAccent.place(accentId)
         val wp = if (spec.usesWallpaper || place >= 0) known() else null
         val custom = if (accentId == CustomAccent.ID) store.current().accentCustom else ""
-        return spec.resolve(dark, if (spec.usesWallpaper) wp else null, accentFor(accentId, custom, dark), accentId == CustomAccent.ID)
+        return spec.resolve(dark, if (spec.usesWallpaper) wp else null, accentFor(accentId, custom, dark), PickedAccent.appliesTo(accentId))
     }
 
     /**
@@ -147,7 +147,7 @@ class ThemeManager(private val app: Application, scope: CoroutineScope, private 
      * main thread. [wallpaper] is [colors]'s value, read on the main thread.
      */
     fun picking(spec: ThemeSpec, dark: Boolean, color: Int, wallpaper: WallpaperTones?): Theme =
-        ColorMemo.passing { spec.resolve(dark, if (spec.usesWallpaper) wallpaper else null, color, picked = true) }
+        ColorMemo.passing { spec.resolve(dark, if (spec.usesWallpaper) wallpaper else null, color, checked = true) }
 
     /** B1: the theme's other variant, stored as Light or Dark. Returns the value it replaced. */
     fun flip(): LightDark {
@@ -244,7 +244,7 @@ class ThemeManager(private val app: Application, scope: CoroutineScope, private 
             if (c != _colors.value && st != null && sh != null) try {
                 val place = WallpaperAccent.place(st.accentId)
                 val accent = if (sh.spec.accentRule != AccentRule.FOLLOWS) null else if (place >= 0) WallpaperAccent.color(c, sh.dark, place) else accentFor(st.accentId, st.accentCustom, sh.dark)
-                val t = sh.spec.resolve(sh.dark, if (sh.spec.usesWallpaper) c else null, accent, accent != null && st.accentId == CustomAccent.ID)
+                val t = sh.spec.resolve(sh.dark, if (sh.spec.usesWallpaper) c else null, accent, accent != null && PickedAccent.appliesTo(st.accentId))
                 Plates.of(t, st.iconPlate, st.plateShape, st.noteColor, st.notesRandom, st.noteSeed)
             } catch (_: Exception) { }
             val use = Runnable { if (listening) { dev.cleanroom.launcher.Perf.once("wallpaperChecked"); report(c, true) } }
