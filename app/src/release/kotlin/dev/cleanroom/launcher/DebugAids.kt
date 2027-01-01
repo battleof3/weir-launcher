@@ -18,5 +18,6 @@ object DebugAids {
     fun request(purpose: Any, url: String) {}
     fun cleartext(protocol: String) = false
     fun loadDelay(context: Context) {}
+    fun livePage(l: dev.cleanroom.launcher.preview.LivePreview) {}
     fun settingsOpened(a: SettingsActivity) {}
 }

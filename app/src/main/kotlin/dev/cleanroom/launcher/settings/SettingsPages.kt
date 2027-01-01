@@ -65,10 +65,9 @@ object SettingsPages {
         section("theme", ctx.str(R.string.sec_theme)) {
             val offered = Themes.offered(BuildConfig.DEBUG)
             val themes = (ctx.activity.application as dev.cleanroom.launcher.LauncherApp).themes
-            choice("theme", ctx.str(R.string.setting_theme), ctx.str(ThemeSettings.note(s)),
-                offered.map { ctx.str(it.nameRes) }, offered.indexOf(themes.shown(s).spec).coerceAtLeast(0) /* task 014 A3: of the pair, the one shown now */,
-                keywords = listOf("colors", "dark", "light", "look"), optionNotes = offered.map { ctx.str(ThemeSettings.description(it.id)) },
-                optionArt = { i -> ThemeSettings.preview(ctx, offered[i]) }) { i -> ctx.store.update { dev.cleanroom.launcher.theme.Variants.choose(it, offered[i].id, BuildConfig.DEBUG) } }
+            // Task 025 G: a page of its own. Of the pair of 014 A3 the one shown now.
+            action("theme", ctx.str(R.string.setting_theme), ctx.str(themes.shown(s).spec.nameRes), ctx.str(ThemeSettings.note(s)),
+                keywords = listOf("colors", "dark", "light", "look") + offered.map { ctx.str(it.nameRes) }) { ctx.activity.startActivity(ThemeActivity.intent(ctx.activity, wallpapers = false)) }
             LightDarkSettings.row(this, ctx) // task 014 A4: directly under the theme
             ThemeSettings.wallpaperRow(this, ctx) // task 012 A
             val colors = Accents.ALL

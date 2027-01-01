@@ -1,6 +1,5 @@
 package dev.cleanroom.launcher.settings
 
-import android.content.Intent
 import android.view.View
 import dev.cleanroom.launcher.BuildConfig
 import dev.cleanroom.launcher.LauncherApp
@@ -13,12 +12,10 @@ import dev.cleanroom.launcher.theme.Accents
 import dev.cleanroom.launcher.theme.CustomAccent
 import dev.cleanroom.launcher.theme.ThemeKit
 import android.widget.LinearLayout
-import dev.cleanroom.launcher.theme.ThemePreview
 import dev.cleanroom.launcher.theme.ThemeSpec
 import dev.cleanroom.launcher.theme.Themes
 import dev.cleanroom.launcher.theme.WallpaperAccent
 import dev.cleanroom.launcher.theme.Wallpapers
-import dev.cleanroom.launcher.wallpaper.WallpaperActivity
 import dev.cleanroom.launcher.wallpaper.WallpaperSetter
 
 /** Task 008 A8: texts, previews and swatches of the Theme and Accent color rows (Appearance). */
@@ -44,19 +41,19 @@ object ThemeSettings {
     /** The Theme row's note: the usual one, or for Wallpaper tint where its colors come from (A5). */
     fun note(s: Settings): Int = if (spec(s).id == Themes.WALLPAPER_TINT_ID) R.string.theme_desc_wallpaper_tint else R.string.setting_theme_note
 
-    /** Task 012 A1: "Matching wallpaper", for themes that have some (not Default). Opens its own screen. */
+    /** Task 025 H: the wallpaper's row, there with every theme: what lies behind Home if the launcher knows it, else what there is to choose from. */
     fun wallpaperRow(b: SectionBuilder, ctx: SettingsContext) {
         val count = Wallpapers.of(spec(ctx.settings).id).size
-        val summary = if (count == 0) null else if (WallpaperSetter.supported(ctx.activity)) ctx.activity.resources.getQuantityString(R.plurals.wallpaper_count, count, count)
-            else ctx.str(R.string.wallpaper_count_blocked)
-        b.rows(if (count == 0) ctx.str(R.string.wallpaper_off) else null) { action("wallpaper", ctx.str(R.string.wallpaper_title), summary, null, keywords = listOf("background", "picture", "lock screen")) {
-            ctx.activity.startActivity(Intent(ctx.activity, WallpaperActivity::class.java))
-        } }
-    }
-
-    fun preview(ctx: SettingsContext, spec: ThemeSpec): View = ctx.settings.let { s ->
-        val dotLeft = s.dotPosition == DotPosition.LEFT || s.dotPosition == DotPosition.STRIP && s.stripLeft
-        ThemePreview(ctx.activity, themes(ctx).preview(spec, s.accentId), ctx.str(R.string.theme_preview_label), ctx.str(R.string.theme_preview_line), dotLeft)
+        val now = dev.cleanroom.launcher.motion.WallpaperOwn.behind.value
+        val summary = when {
+            !WallpaperSetter.supported(ctx.activity) -> ctx.str(R.string.wallpaper_count_blocked)
+            now != null -> ctx.str(now.nameRes)
+            count > 0 -> ctx.activity.resources.getQuantityString(R.plurals.wallpaper_count, count, count)
+            else -> ctx.str(R.string.wallpaper_own_photos)
+        }
+        b.action("wallpaper", ctx.str(R.string.wallpaper_title), summary, null, keywords = listOf("background", "picture", "lock screen")) {
+            ctx.activity.startActivity(ThemeActivity.intent(ctx.activity, wallpapers = true))
+        }
     }
 
     fun accentName(id: String): Int = when (id) {

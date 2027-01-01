@@ -39,6 +39,9 @@ import java.io.File
  *   --es op fill                              every setting at another value than its default
  *   --es op one                               one setting of Advanced on each page at another value (after reset)
  *   --es op hold --ez on true|false           a page that turns transparent stays so, for pictures; a touch or Back still ends it
+ *   --es op theme_page [--ez wallpapers true]   the theme page, at its wallpapers
+ *   --es op photo --es file name               the theme page as if files/name had been picked (the system's picker hides damaged ones)
+ *   --es op forget_companion_offer            the companion's card may come once more
  *   --es op effect --es pack <package>        values with which every row has an effect; accesses are given by the script
  *   --es op nothing                           task 025 T11: no clock, agenda, pack, companion, weather, notifications, dot button
  *   --es op fill090                           the same as 0.9.0 stored it: without what came later; end the process right after it
@@ -69,7 +72,10 @@ class SettingsDebugReceiver : BroadcastReceiver() {
                 app.dot.setIcon(dev.cleanroom.launcher.dot.DotSymbols.ALL[2].id)
                 say("one each")
             }
-            "hold" -> open { a -> a.live.held = i.getBooleanExtra("on", true); say("hold ${a.live.held}") }
+            "hold" -> DebugAids.live?.let { it.held = i.getBooleanExtra("on", true); say("hold ${it.held}") }
+            "theme_page" -> c.startActivity(Intent(c, ThemeActivity::class.java).putExtra(ThemeActivity.EXTRA_WALLPAPERS, i.getBooleanExtra("wallpapers", false)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            "photo" -> (DebugAids.live?.a as? ThemeActivity)?.onPhoto(android.net.Uri.fromFile(File(c.filesDir, i.getStringExtra("file") ?: "photo")))
+            "forget_companion_offer" -> { app.settings.companionOffered = false; say("companion offer forgotten") }
             "effect" -> {
                 app.settings.update { s -> s.copy(themeId = "hive", companion = "own", iconPlate = "note", noteColor = "mixed", topContent = TopContent.CLOCK_AGENDA, clockLayout = ClockLayout.STANDARD, weatherOn = true,
                     weatherPlace = WeatherPlace("Springfield", 39.8, -89.6), notificationsOn = true, dotShown = true, mediaOnHome = true, webSearchRow = true) }

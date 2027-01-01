@@ -22,7 +22,6 @@
     <string name="setting_companion_same">Always use the same one</string>
     <string name="setting_companion_same_note">The one you choose stays with every theme.</string>
     <string name="setting_companion_same_now">Always: %1$s</string>
-    <string name="wallpaper_off">This theme has no wallpapers of its own.</string>
 
     <string name="sec_background">Background</string>
     <string name="icons_no_pack">Choose an icon pack first.</string>
@@ -51,4 +50,25 @@
     <string name="setting_notif_hide_later">Once they are on, their text can be hidden.</string>
     <string name="sec_notif_list">In the app list</string>
     <string name="sec_notif_details">Details</string>
+
+    <!-- Task 025 G and H: the theme page -->
+    <string name="wallpaper_own_photos">Your photos and other apps\' wallpapers</string>
+    <string name="wallpapers_title">Wallpapers</string>
+    <string name="wallpaper_photos">Your photos</string>
+    <string name="wallpaper_more">More on this phone</string>
+    <string name="wallpaper_light_home">Light, on Home</string>
+    <string name="wallpaper_dark_home">Dark, on Home</string>
+    <string name="wallpaper_use">Use %1$s as your wallpaper?</string>
+    <string name="wallpaper_use_photo">Use this photo as your wallpaper?</string>
+    <string name="wallpaper_goes">Where it goes</string>
+    <string name="wallpaper_drag">Drag the picture to choose the part that shows.</string>
+    <string name="wallpaper_hidden_by">%1$s hides the wallpaper on Home.</string>
+    <string name="wallpaper_reading">Opening the picture…</string>
+    <string name="wallpaper_photo_failed">This picture couldn\'t be opened</string>
+    <string name="wallpaper_blocked">Your device doesn\'t allow changing the wallpaper.</string>
+    <!-- Task 025 I: the companion's card -->
+    <string name="companion_offer_title">%1$s goes with this theme</string>
+    <string name="companion_offer_text">A small companion on the letter strip. Turn it on? You can change this later in settings, under Appearance.</string>
+    <string name="companion_offer_yes">Turn on</string>
+    <string name="companion_offer_no">No thanks</string>
 </resources>

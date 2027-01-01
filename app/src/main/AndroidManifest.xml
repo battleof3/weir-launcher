@@ -84,6 +84,14 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="geo" />
         </intent>
+        <!-- Task 025 H: whether an app offers a photo, and whether one offers wallpapers. -->
+        <intent><action android:name="androidx.activity.result.contract.action.PICK_IMAGES" /></intent>
+        <intent><action android:name="com.google.android.gms.provider.action.PICK_IMAGES" /></intent>
+        <intent>
+            <action android:name="android.intent.action.OPEN_DOCUMENT" />
+            <data android:mimeType="image/*" />
+        </intent>
+        <intent><action android:name="android.intent.action.SET_WALLPAPER" /></intent>
         <!-- Search sources (07): settings actions (curated pages and index entries), the default browser, the settings app. -->
         <package android:name="com.android.settings" />
         <!-- Task 012 F: a day heading asks a calendar app to show that time. -->
@@ -267,12 +275,12 @@
             android:windowSoftInputMode="stateHidden"
             android:screenOrientation="portrait" />
 
-        <!-- Task 012 A: the matching wallpapers of the chosen theme (Appearance › Matching wallpaper). -->
+        <!-- Task 025 G: the themes and the wallpapers (Appearance › Theme, Wallpaper). -->
         <activity
-            android:name=".wallpaper.WallpaperActivity"
+            android:name=".settings.ThemeActivity"
             android:exported="false"
             android:taskAffinity="${applicationId}.settings"
-            android:label="@string/wallpaper_title"
+            android:label="@string/setting_theme"
             android:screenOrientation="portrait" />
     </application>
 </manifest>

@@ -149,6 +149,16 @@ class ThemeManager(private val app: Application, scope: CoroutineScope, private 
     fun picking(spec: ThemeSpec, dark: Boolean, color: Int, wallpaper: WallpaperTones?): Theme =
         ColorMemo.passing { spec.resolve(dark, if (spec.usesWallpaper) wallpaper else null, color, checked = true) }
 
+    /** Task 025 G4: what is shown now, as it would look over a wallpaper with the colors [c]. */
+    fun over(c: WallpaperTones?): Theme {
+        val st = store.current(); val sh = shown(st); val place = WallpaperAccent.place(st.accentId)
+        val accent = if (sh.spec.accentRule != AccentRule.FOLLOWS) null else if (place >= 0) WallpaperAccent.color(c, sh.dark, place) else accentFor(st.accentId, st.accentCustom, sh.dark)
+        return sh.spec.resolve(sh.dark, if (sh.spec.usesWallpaper) c else null, accent, accent != null && PickedAccent.appliesTo(st.accentId))
+    }
+
+    /** The colors the platform will report for [b] as a wallpaper. Not on the main thread. */
+    fun tonesOf(b: android.graphics.Bitmap): WallpaperTones? = if (Build.VERSION.SDK_INT < 27 || !colorsSupported) null else try { tones(android.app.WallpaperColors.fromBitmap(b)) } catch (_: Exception) { null }
+
     /** B1: the theme's other variant, stored as Light or Dark. Returns the value it replaced. */
     fun flip(): LightDark {
         val st = store.current()

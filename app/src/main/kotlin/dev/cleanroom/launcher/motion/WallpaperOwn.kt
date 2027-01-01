@@ -29,6 +29,12 @@ object WallpaperOwn {
         return Stored(theme, p.stringOr("wallpaper", "").orEmpty(), p.intOr("id", -1), p.intOr("width", 0), p.intOr("height", 0), p.intOr("density", 0))
     }
 
+    private val _behind = kotlinx.coroutines.flow.MutableStateFlow<Wallpaper?>(null)
+    /** The launcher's own wallpaper behind Home as far as it was looked at last ([look]); null: none or not known. */
+    val behind: kotlinx.coroutines.flow.StateFlow<Wallpaper?> = _behind
+    /** Not on the main thread. */
+    fun look(c: Context) { _behind.value = current(c) }
+
     /** The platform's id of the current Home wallpaper. Not on the main thread. */
     fun currentId(c: Context): Int = try { WallpaperManager.getInstance(c).getWallpaperId(WallpaperManager.FLAG_SYSTEM) } catch (e: Exception) { -1 }
 

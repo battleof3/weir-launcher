@@ -575,3 +575,13 @@ adb shell am broadcast -n dev.cleanroom.launcher/dev.cleanroom.launcher.settings
 ```
 Both need a debug build as the home app, with a setup of `tools/state.py` (clock, weather, favorites, notification access). The log tag `WeirPreview`
 (debug builds only) says when the page turned transparent, for which setting, after how many milliseconds, and when it was back.
+
+## The theme page, photos and the companion's card (task 025 G to I)
+
+```
+gradle :helpers:assembleDebug                                          # three helper apps: wallpapers (answers SET_WALLPAPER), bright (a magenta second launcher), screenoff (only a package name, task 032 E)
+tools/sample_photos.py /tmp/photos [-s emulator-5554]                  # very large, very wide, turned, damaged, animated, no picture
+tools/theme_page.py -s emulator-5554 [-p /tmp/pictures] [name ...]     # themes, offer, ask, targets, photos, more, card, card2, memory
+```
+Debug commands (the receiver above): `--es op theme_page [--ez wallpapers true]`, `--es op photo --es file name` (files/name as if picked),
+`--es op forget_companion_offer`.

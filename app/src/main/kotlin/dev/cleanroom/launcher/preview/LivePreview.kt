@@ -40,7 +40,7 @@ import kotlin.math.ceil
  * as a picture ([HomeBehind]), the page [root], and what stays of the page. The page fades as a whole; the control in use is drawn once
  * more above it, from the page itself, at its own place. So nothing is rebuilt, and the control goes on taking its touches where it stands.
  */
-class LivePreview(private val a: ComponentActivity, private val root: View, private val scroll: SettingsScroll, private val theme: () -> Theme) {
+class LivePreview(internal val a: ComponentActivity, private val root: View, private val scroll: SettingsScroll, private val theme: () -> Theme) {
     /** One change by one control. */
     internal class Use(
         /** What tells controls apart: the same one again keeps the page transparent (F2). */
@@ -144,7 +144,7 @@ class LivePreview(private val a: ComponentActivity, private val root: View, priv
     private val am = a.getSystemService(AccessibilityManager::class.java)
     private fun reader() = am?.isTouchExplorationEnabled == true
 
-    fun onResume() { resumed = true }
+    fun onResume() { resumed = true; DebugAids.livePage(this) }
     fun onPause() { resumed = false; drop(); if (use != null) opaque() }
     /** What F needs is let go when the user leaves (J); it is made again with the next page. */
     fun onStop() { drop(); opaque(); behind.close(); stage.removeCallbacks(prepare) }
@@ -241,7 +241,7 @@ class LivePreview(private val a: ComponentActivity, private val root: View, priv
         bars(home = true)
         onChange(true)
         DebugAids.log("WeirPreview") { "transparent ${u.key} ${u.scene} after ${SystemClock.uptimeMillis() - waitingSince} ms" }
-        fadeTo(0f, OUT_MS) { }
+        fadeTo(GONE, OUT_MS) { out = true; place() }
         u.once?.let(h::moveOnce)
         arm()
     }
@@ -263,7 +263,7 @@ class LivePreview(private val a: ComponentActivity, private val root: View, priv
     fun back(): Boolean {
         val u = use ?: return false
         if (leaving) return true
-        leaving = true
+        leaving = true; whole()
         stage.removeCallbacks(timer); drop()
         if (u.then != null) { pieces.keepPicture(); u.finish() }
         bars(home = false)
@@ -275,7 +275,7 @@ class LivePreview(private val a: ComponentActivity, private val root: View, priv
     private fun opaque() {
         stage.removeCallbacks(timer)
         fade?.cancel(); fade = null
-        root.alpha = 1f
+        root.alpha = 1f; whole()
         val u = use ?: return
         use = null; leaving = false; swallow = fingerDown
         u.finish()
@@ -289,6 +289,10 @@ class LivePreview(private val a: ComponentActivity, private val root: View, priv
         onChange(false)
         DebugAids.log("WeirPreview") { "opaque ${u.key}" }
     }
+
+    /** The page has faded out: only the control's part of it is still there for services that look for views (not for the eye, see [GONE]). */
+    private var out = false
+    private fun whole() { out = false; root.clipBounds = null }
 
     private fun fadeTo(to: Float, ms: Long, end: () -> Unit) {
         fade?.cancel(); fade = null
@@ -315,19 +319,22 @@ class LivePreview(private val a: ComponentActivity, private val root: View, priv
                 val u = use
                 if (u == null) { if (waiting?.control?.invoke()?.let { inside(it, ev) } == false) drop() } // the same control goes on
                 else if (!leaving && u.control()?.let { inside(it, ev) } == true) stage.removeCallbacks(timer)
-                else if (u.hold == STAYS && !leaving) swallow = outside(ev)
+                else if (u.hold == STAYS && !leaving) { swallow = true; outside(ev) }
                 else { swallow = true; back() }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 fingerDown = false; touchedAt = ev.eventTime
-                if (swallow) { swallow = false; return true }
+                if (swallow) { if (use?.hold == STAYS) outside(ev); swallow = false; return true }
                 arm()
             }
+            MotionEvent.ACTION_MOVE -> if (swallow && use?.hold == STAYS) outside(ev)
         }
         return swallow
     }
-    /** For a state that stays (025 G4): gets the touches beside the control; true: used. */
-    var outside: (MotionEvent) -> Boolean = { true }
+    /** For a state that stays (025 G4): gets the touches beside the control, which do nothing else. */
+    var outside: (MotionEvent) -> Unit = {}
+    /** For a state that stays: [v] in place of the system's wallpaper, below Home or [alone]. */
+    fun under(v: View?, alone: Boolean = false) = behind.under(v, alone)
 
     private val at = IntArray(2)
     private fun inside(v: View, ev: MotionEvent): Boolean {
@@ -371,6 +378,7 @@ class LivePreview(private val a: ComponentActivity, private val root: View, priv
         r.offset(-at[0], -at[1])
         if (u.around > 0) r.inset(-u.around, 0)
         pieces.put(r, if (h == null) u.caption else null)
+        if (out && root.clipBounds != r) root.clipBounds = r
     }
 
     /** What stays of the page: the control on the card's own color, with the setting's name joined to it where its row is elsewhere. */
@@ -454,6 +462,8 @@ class LivePreview(private val a: ComponentActivity, private val root: View, priv
         const val STAYS = 86_400_000L
         const val OUT_MS = 150L
         const val BACK_MS = 200L
+        /** Too little to be seen; at 0 the system would count the control in use as invisible too. */
+        private const val GONE = 0.001f
         /** After a page was opened: it is drawn and its opening motion is over. */
         private const val PREPARE_MS = 350L
         private const val QUIET_MS = 250L

@@ -27,6 +27,7 @@ object CompanionSettings {
             CompanionKind.entries.map { ctx.str(it.nameRes) }, advanced = true, needs = if (on) null else ctx.str(R.string.needs_on, ctx.str(R.string.setting_companion))))) {
             toggle("companion", ctx.str(R.string.setting_companion), note, on, keywords = words, inside = if (ctx.full("companion")) { p -> inside(ctx, p) } else null,
                 insideKey = s.companion + theme + themes.shown(s).dark) { want ->
+                ctx.store.companionOffered = true // 025 I: whoever found the switch needs no offer
                 ctx.store.update { CompanionChoice.turn(it, want) }; true
             }
         }

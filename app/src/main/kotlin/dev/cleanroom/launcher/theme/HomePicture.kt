@@ -4,26 +4,24 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.RectF
 import android.view.View
-import android.view.accessibility.AccessibilityNodeInfo
 
 /**
- * Task 012 A1: one wallpaper's preview at the screen's shape ([ratio] = height / width) with the theme's Home drawn small on
- * top: time, date, four favorite rows, the strip and the dot button. The wallpaper is never mirrored; the small Home follows
+ * Tasks 012 A1 and 025 G1: a theme's Home drawn small over [wallpaper] (null: a plain ground; a theme that covers the wallpaper shows its
+ * cover): time, date, four favorite rows, the strip and the dot button. The wallpaper is never mirrored; the small Home follows
  * the layout direction as Home does (the strip's and the dot button's sides are screen edges and do not).
  */
-class WallpaperPreviewView(
-    context: Context, private val t: Theme, wallpaper: Wallpaper, private val ratio: Float, private val label: String, private val line: String,
-    private val date: String, private val dotLeft: Boolean?, private val stripLeft: Boolean, private val selectedText: String,
+class HomePicture(
+    context: Context, private val t: Theme, wallpaper: Wallpaper?, private val label: String, private val line: String,
+    private val date: String, private val dotLeft: Boolean?, private val stripLeft: Boolean,
 ) : View(context) {
     var image: Bitmap? = null
         set(value) { field = value; invalidate() }
-    private val tone = wallpaper.tone?.let { (0xFF shl 24) or (it.r.toInt() shl 16) or (it.g.toInt() shl 8) or it.b.toInt() } ?: OPAQUE
+    private val plain = wallpaper == null
+    private val tone = wallpaper?.tone?.let { (0xFF shl 24) or (it.r.toInt() shl 16) or (it.g.toInt() shl 8) or it.b.toInt() } ?: OPAQUE
     private val d = context.resources.displayMetrics.density
     private val r = RectF()
-    private val clip = Path()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val picture = Paint(Paint.FILTER_BITMAP_FLAG)
     /** As Home lays it over this wallpaper (the six themes: over the whole screen). */
@@ -33,53 +31,23 @@ class WallpaperPreviewView(
     private val plate = HomeKit.rowPanel(context, t)
     private val button = t.look.materials?.button?.let { PanelPainters.button(it) }
 
-    init {
-        isFocusable = true
-        isClickable = true
-        defaultFocusHighlightEnabled = false
-    }
+    private val cover = HomeKit.cover(context, t)
+
+    init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
 
     override fun onDetachedFromWindow() { super.onDetachedFromWindow(); ThemeKit.dropUnused(ThemeManager.current) }
 
-    override fun onMeasure(w: Int, h: Int) {
-        val width = MeasureSpec.getSize(w)
-        setMeasuredDimension(width, Math.round(width * ratio))
-    }
-
-    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
-        super.onInitializeAccessibilityNodeInfo(info)
-        info.className = "android.widget.Button"
-        info.isSelected = isSelected
-        if (android.os.Build.VERSION.SDK_INT >= 30) info.stateDescription = if (isSelected) selectedText else null
-    }
-
-    override fun drawableStateChanged() { super.drawableStateChanged(); invalidate() }
-
     override fun onDraw(c: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()
-        val corner = 16f * d
         r.set(0f, 0f, w, h)
-        clip.reset(); clip.addRoundRect(r, corner, corner, Path.Direction.CW)
-        val save = c.save()
-        c.clipPath(clip)
         val img = image
-        if (img == null) c.drawColor(t.colors.iconPlaceholder) else {
-            c.drawBitmap(img, null, r, picture)
-            if (veil != 0) c.drawColor(veil)
-            home(c, w, h)
+        when {
+            cover != null -> { cover.setBounds(0, 0, width, height); cover.draw(c) }
+            plain -> c.drawColor(t.colors.background)
+            img == null -> { c.drawColor(t.colors.iconPlaceholder); return }
+            else -> { c.drawBitmap(img, null, r, picture); if (veil != 0) c.drawColor(veil) }
         }
-        c.restoreToCount(save)
-        // A hairline all around (a black wallpaper on a black page), the accent when picked, and a second ring for the keyboard.
-        paint.style = Paint.Style.STROKE
-        fun frame(inset: Float, width: Float, color: Int) {
-            paint.strokeWidth = width; paint.color = color
-            r.set(inset, inset, w - inset, h - inset)
-            c.drawRoundRect(r, corner - inset, corner - inset, paint)
-        }
-        frame(d / 2f, d, t.colors.textSecondary)
-        if (isSelected) frame(2f * d, 4f * d, t.colors.accent)
-        if (isFocused) { frame(2f * d, 4f * d, t.colors.textPrimary); frame(5f * d, 2f * d, t.colors.background) }
-        paint.style = Paint.Style.FILL
+        home(c, w, h)
     }
 
     /** Laid out in the wallpaper frame's units, so it looks the same at every preview size. */

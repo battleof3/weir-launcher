@@ -98,6 +98,9 @@ class Parallax(private val context: Context, private val host: Host) : HomeFront
     internal var art: ArtView? = null
         private set
     private var artAsk = 0
+    /** Another wallpaper lies over the system's (025 G4): the one behind Home isn't drawn here. */
+    var covered = false
+        set(v) { if (field != v) { field = v; checkArt() } }
     private var rendering: String? = null
     private val renderer by lazy { java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "parallax-art").apply { priority = Thread.NORM_PRIORITY - 1 } } }
     private var receiver: BroadcastReceiver? = null
@@ -348,7 +351,7 @@ class Parallax(private val context: Context, private val host: Host) : HomeFront
     fun checkArt() {
         val t = theme ?: return
         val ask = ++artAsk
-        if (!active || t.look.cover != null) { removeArt(started); return }
+        if (!active || covered || t.look.cover != null) { removeArt(started && !covered); return }
         if (!firstFrame) return
         val app = context.applicationContext
         val w = max(host.root.width, 0); val h = max(host.root.height, 0)
@@ -374,7 +377,7 @@ class Parallax(private val context: Context, private val host: Host) : HomeFront
 
     private fun show(drawn: ArtRender.Art, key: String) {
         val t = theme
-        if (t == null || !active || t.look.cover != null) { drawn.free(); return }
+        if (t == null || !active || covered || t.look.cover != null) { drawn.free(); return }
         val old = art
         val view = ArtView(context, drawn).apply { tag = key }
         art = view

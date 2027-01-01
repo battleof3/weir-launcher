@@ -247,7 +247,9 @@ fun roomForMessage(content: ViewGroup, message: () -> View?) {
 
 /** A message with a control beside its text (the Icons screen). */
 class MessageBox(context: Context) : android.widget.LinearLayout(context), MessageSurface {
-    private val gone = { visibility = View.GONE }
+    /** It has gone, by itself or by a swipe. */
+    var onGone: () -> Unit = {}
+    private val gone = { visibility = View.GONE; onGone() }
     private val swipe = SwipeAway(this, expire = gone, swiped = gone)
 
     /** Shows the message for [ms]; [parts] are its text and control, which a screen reader may dismiss it from. */

@@ -31,6 +31,11 @@ object DebugAids {
     val settings: SettingsActivity? get() = settingsRef?.get()?.takeIf { !it.isDestroyed }
     fun settingsOpened(a: SettingsActivity) { settingsRef = java.lang.ref.WeakReference(a) }
 
+    /** The live preview of the page in front, for DEBUG_SETTINGS `hold`. */
+    @Volatile private var liveRef: java.lang.ref.WeakReference<dev.cleanroom.launcher.preview.LivePreview>? = null
+    val live: dev.cleanroom.launcher.preview.LivePreview? get() = liveRef?.get()
+    fun livePage(l: dev.cleanroom.launcher.preview.LivePreview) { liveRef = java.lang.ref.WeakReference(l) }
+
     /** A debug-only log line. The message must follow the rules of every log: no label, name, typed text or full address. */
     inline fun log(tag: String, message: () -> String) { Log.i(tag, message()) }
 

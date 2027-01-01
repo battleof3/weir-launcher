@@ -19,6 +19,8 @@ class HomeBehind(private val host: ComponentActivity) {
     /** Passes the insets on to Home and leaves them whole for the page beside it. */
     val holder = object : FrameLayout(host) {
         override fun dispatchApplyWindowInsets(i: WindowInsets): WindowInsets { super.dispatchApplyWindowInsets(WindowInsets(i)); return i }
+        /** Not even for services that ask for unimportant views: Home's own window root below the page's made a loop in their tree. */
+        override fun addChildrenForAccessibility(out: java.util.ArrayList<View>) {}
         override fun dispatchTouchEvent(ev: MotionEvent) = false
         override fun dispatchGenericMotionEvent(ev: MotionEvent) = false
     }.apply {
@@ -26,6 +28,14 @@ class HomeBehind(private val host: ComponentActivity) {
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         visibility = View.INVISIBLE
     }
+    /** Task 025 G4: [v] stands in place of the system's wallpaper, below Home or [alone]; null: as it was. */
+    fun under(v: View?, alone: Boolean = false) {
+        under?.let { if (it !== v) holder.removeView(it) }
+        under = v
+        if (v != null && v.parent == null) holder.addView(v, 0, FrameLayout.LayoutParams(-1, -1))
+        home?.window?.decorView?.visibility = if (v != null && alone) View.INVISIBLE else View.VISIBLE
+    }
+    private var under: View? = null
     private var manager: LocalActivityManager? = null
     private var failed = false
     var home: PreviewHome? = null
@@ -54,7 +64,7 @@ class HomeBehind(private val host: ComponentActivity) {
 
     fun close() {
         val m = manager ?: return
-        manager = null; home = null
+        manager = null; home = null; under = null
         try { m.dispatchPause(true); m.dispatchStop(); m.dispatchDestroy(true) } catch (e: Throwable) { android.util.Log.w("Weir", "Home behind the settings: ${e.javaClass.simpleName}") }
         holder.removeAllViews()
     }

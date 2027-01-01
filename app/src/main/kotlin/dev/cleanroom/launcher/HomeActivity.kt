@@ -1270,13 +1270,13 @@ open class HomeActivity : ComponentActivity(), SearchHost, dev.cleanroom.launche
 
     /** The wallpaper's colors ([dev.cleanroom.launcher.theme.ThemeManager.colors], listened to there): the veil follows them. */
     private fun initWallpaperHint() {
-        lifecycleScope.launch { app.themes.colors.collect { c ->
-            val cols = c?.let { listOfNotNull(it.primary, it.secondary, it.tertiary) }
-            wpDarkText = c?.darkText == true
-            wpColors = cols
-            updateVeil()
-            updateBarAppearance()
-        } }
+        lifecycleScope.launch { app.themes.colors.collect { if (!parallax.covered) lieOver(it) } }
+    }
+    private fun lieOver(c: dev.cleanroom.launcher.theme.WallpaperTones?) {
+        wpDarkText = c?.darkText == true
+        wpColors = c?.let { listOfNotNull(it.primary, it.secondary, it.tertiary) }
+        updateVeil()
+        updateBarAppearance()
     }
 
     /** Task 021 C2: one frame of the keyboard's movement, or a new place at once. */
@@ -3090,6 +3090,13 @@ open class HomeActivity : ComponentActivity(), SearchHost, dev.cleanroom.launche
     internal fun iconsShown(): List<Any?> = visibleFavs.map { app.icons.cached(it) }
     /** A look that isn't stored yet: a finger is choosing a color (028 C). */
     internal fun wear(t: dev.cleanroom.launcher.theme.Theme) { if (inert && ::root.isInitialized) applyTheme(t) }
+    /** Task 025 G4: as it will look in [t] over a wallpaper with the colors [c]; [t] null: as it is. */
+    internal fun over(t: dev.cleanroom.launcher.theme.Theme?, c: dev.cleanroom.launcher.theme.WallpaperTones?) {
+        if (!inert || !::root.isInitialized) return
+        parallax.covered = t != null
+        applyTheme(t ?: ThemeManager.current)
+        lieOver(if (t != null) c else app.themes.colors.value)
+    }
     internal val hasFavorites get() = visibleFavs.isNotEmpty()
     internal val mediaShown get() = mediaReserve > 0
     private val drawIcons: () -> Unit = { redrawIcons() }

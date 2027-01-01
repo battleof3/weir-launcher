@@ -619,6 +619,11 @@ class SettingsStore(private val context: Context, scope: CoroutineScope, io: Cor
         get() = bool(K_NOTIF_HINT, false)
         set(v) { edit().putBoolean(K_NOTIF_HINT, v).apply() }
 
+    /** Task 025 I: the theme page's companion card was drawn once, or the Companion switch was used; it never comes again then. */
+    var companionOffered: Boolean
+        get() = bool(K_COMPANION_OFFERED, false)
+        set(v) { edit().putBoolean(K_COMPANION_OFFERED, v).apply() }
+
     /** C07.4: the launcher asks for the contacts permission on its own only once (first time a search could show contacts). */
     var contactsPermissionAsked: Boolean
         get() = bool(K_CONTACTS_ASKED, false)
@@ -704,6 +709,7 @@ class SettingsStore(private val context: Context, scope: CoroutineScope, io: Cor
         const val K_SPRINGY = "springy_list_ends"
         const val K_TILT = "parallax_tilt"
         const val K_TILT_FULL = "parallax_tilt_full"
+        const val K_COMPANION_OFFERED = "companion_offered"
         const val K_COMPANION = "strip_companion"
         const val K_COMPANION_KEPT = "strip_companion_kept"
         const val K_COMPANION_NAME = "strip_companion_name"

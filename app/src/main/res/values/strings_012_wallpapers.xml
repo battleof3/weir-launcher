@@ -7,17 +7,9 @@
         <item quantity="other">%d to choose from</item>
     </plurals>
     <string name="wallpaper_count_blocked">Your device does not allow changing the wallpaper</string>
-    <string name="wallpaper_intro">Choose a wallpaper to see where it can go. Nothing changes until you confirm.</string>
-    <string name="wallpaper_not_allowed">Your device does not allow changing the wallpaper. These are previews only.</string>
-    <string name="wallpaper_selected">Selected</string>
-    <string name="wallpaper_where">Where should %1$s go?</string>
-    <string name="wallpaper_where_note">You are asked to confirm next.</string>
     <string name="wallpaper_home">Home screen</string>
     <string name="wallpaper_lock">Lock screen</string>
     <string name="wallpaper_both">Both</string>
-    <string name="wallpaper_confirm_home">Set %1$s behind Home?</string>
-    <string name="wallpaper_confirm_lock">Set %1$s on the lock screen?</string>
-    <string name="wallpaper_confirm_both">Set %1$s on both screens?</string>
     <string name="wallpaper_confirm_note">Your current wallpaper will be replaced. The launcher can\'t bring it back.</string>
     <string name="wallpaper_confirm_lock_follows">The lock screen has no wallpaper of its own, so Android may show this one there too.</string>
     <string name="wallpaper_set">Set wallpaper</string>
