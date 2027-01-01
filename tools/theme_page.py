@@ -52,7 +52,7 @@ def themes():
         sh("logcat -c"); sh(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}"); time.sleep(.7); a = shown()
         if o.p: shot("chosen_" + n.replace(" ", "_"))
         time.sleep(1.5); c = find(n)
-        check(f"{n}: seen on Home, back at the same place", a and not shown() and c == b, f"{b} {c}")
+        check(f"{n}: seen on Home, back at the same place", a and not shown() and c and (c == b or b[3] - b[1] < c[3] - c[1] and c[3] == b[3]), f"{b} {c}")  # one that was partly under the bottom part comes clear of it (G4)
         m = [x for x in log() if x.startswith("transparent")]; print("      ", m[:1])
     check("twelve tiles", seen == NAMES); check("no wallpaper was set", ids() == was, f"{was} {ids()}"); leave()
 def offer():

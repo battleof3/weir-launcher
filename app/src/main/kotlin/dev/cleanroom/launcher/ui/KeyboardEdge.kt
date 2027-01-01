@@ -34,8 +34,14 @@ class KeyboardEdge(private val root: View, private val changed: () -> Unit) {
 
     init {
         // On Android 11 and later this asks nobody outside the process; before, it does, so only after a layout.
-        if (Build.VERSION.SDK_INT >= 30) root.viewTreeObserver.addOnPreDrawListener { !(watching && !moving && settle()) }
-        else root.viewTreeObserver.addOnGlobalLayoutListener { if (watching) settle() }
+        // Only while the root is in a window: the Home behind the settings (025 F) shares theirs, which outlives it.
+        val draw = ViewTreeObserver.OnPreDrawListener { !(watching && !moving && settle()) }
+        val layout = ViewTreeObserver.OnGlobalLayoutListener { if (watching) settle() }
+        val comes = object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) { if (Build.VERSION.SDK_INT >= 30) v.viewTreeObserver.addOnPreDrawListener(draw) else v.viewTreeObserver.addOnGlobalLayoutListener(layout) }
+            override fun onViewDetachedFromWindow(v: View) { v.viewTreeObserver.removeOnPreDrawListener(draw); v.viewTreeObserver.removeOnGlobalLayoutListener(layout) }
+        }
+        root.addOnAttachStateChangeListener(comes); if (root.isAttachedToWindow) comes.onViewAttachedToWindow(root)
         if (Build.VERSION.SDK_INT >= 30) ViewCompat.setWindowInsetsAnimationCallback(root, object : WindowInsetsAnimationCompat.Callback(DISPATCH_MODE_STOP) {
             private fun mine(a: WindowInsetsAnimationCompat) = a.typeMask and WindowInsetsCompat.Type.ime() != 0
             override fun onPrepare(animation: WindowInsetsAnimationCompat) { if (mine(animation) && !DebugKnobs.oldKeyboardPath()) moving = true }

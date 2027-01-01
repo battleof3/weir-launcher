@@ -594,6 +594,7 @@ class SettingsActivity : ComponentActivity() {
         val end = view - dpi(if (dot || behind.any { it == "Strip" }) DOT_ROOM_DP else END_ROOM_DP)
         val half = view / 2
         val top = when {
+            behind.any { it == "Notice, Home" } -> 0 // the sample stands on the favorites, which are low themselves
             foot && tall > end -> end - tall // its lower end matters
             behind.any { it == "Strip" } -> maxOf(0, end - tall) // below the bulge
             tall >= end - half -> maxOf(0, end - tall).coerceAtMost(half) // as low as it goes
