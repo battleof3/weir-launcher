@@ -55,7 +55,7 @@ object CompanionSettings {
         addView(p.views.itemRow(item, { item }, { false }) {}.apply { tag = "keep:companion_same" }, LinearLayout.LayoutParams(-1, -2))
         if (CompanionChoice.same(s)) for (k in CompanionKind.entries) {
             val art = CompanionPicture(ctx.activity, k, themes.variant(shown.spec, shown.dark, s.accentId))
-            addView(p.views.optionRow(ctx.str(k.nameRes), null, art, k.id == s.companion) { ctx.store.update { CompanionChoice.pick(it, k.id) }; ctx.render() }, LinearLayout.LayoutParams(-1, -2))
+            addView(p.views.optionRow(ctx.str(k.nameRes), null, art, k.id == s.companion, part = "companion_same") { ctx.store.update { CompanionChoice.pick(it, k.id) }; ctx.render() }, LinearLayout.LayoutParams(-1, -2))
         }
     }
 }

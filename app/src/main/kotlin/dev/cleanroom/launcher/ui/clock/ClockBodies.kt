@@ -23,6 +23,9 @@ import dev.cleanroom.launcher.weather.WeatherDisplay
 import java.util.Date
 import java.util.Locale
 
+/** The platform keeps a text's lines when only its alignment changes, and shows the new one with the next other change: the lines are made anew here. */
+internal fun TextView.alignTo(a: Int) { if (textAlignment != a) { textAlignment = a; text = text } }
+
 /** What a clock layout can ask of the top area: open the clock app, the calendar, the weather card; the long press. */
 class ClockActions(
     val openClock: (View) -> Unit,
@@ -75,7 +78,7 @@ abstract class ClockBody(protected val c: Context, protected val act: ClockActio
     open val limited: Boolean get() = false
 
     protected fun edge(v: TextView) {
-        if (look.align != ClockAlign.OWN) v.textAlignment = if (look.align == ClockAlign.CENTER) View.TEXT_ALIGNMENT_CENTER else View.TEXT_ALIGNMENT_VIEW_START
+        if (look.align != ClockAlign.OWN) v.alignTo(if (look.align == ClockAlign.CENTER) View.TEXT_ALIGNMENT_CENTER else View.TEXT_ALIGNMENT_VIEW_START)
     }
     protected fun line(v: FlowLine, dir: Int) { if (look.align != ClockAlign.OWN) v.layoutDirection = dir; v.align = look.align }
     open fun setWeather(w: WeatherDisplay?) { wx = w; weatherBadge?.bind(w) }

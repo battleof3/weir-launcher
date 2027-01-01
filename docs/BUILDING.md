@@ -565,3 +565,13 @@ adb shell pm enable dev.cleanroom.widgets
 for n in $(seq -w 1 20); do adb shell pm disable-user --user 0 dev.cleanroom.widgets.bulk$n; done
 for n in $(seq -w 1 20); do adb shell pm enable dev.cleanroom.widgets.bulk$n; done
 ```
+
+## The live preview of the settings (task 025 F)
+
+```
+tools/preview_check.py -s emulator-5554 [-p /tmp/pictures] [id ...]   # every setting once: what stands behind the page against the table's mark
+tools/preview_rules.py -s emulator-5554 [name ...]                    # what ends the transparent state, the times, and when there is none
+adb shell am broadcast -n dev.cleanroom.launcher/dev.cleanroom.launcher.settings.SettingsDebugReceiver --es op hold --ez on true   # hold it for pictures; false lets go
+```
+Both need a debug build as the home app, with a setup of `tools/state.py` (clock, weather, favorites, notification access). The log tag `WeirPreview`
+(debug builds only) says when the page turned transparent, for which setting, after how many milliseconds, and when it was back.

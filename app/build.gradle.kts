@@ -22,7 +22,7 @@ android {
         applicationId = appId
         minSdk = 26
         targetSdk = 36
-        versionCode = 17
+        versionCode = 18
         versionName = "0.10.0"
         // Message search (READ_SMS) can be left out: ./gradlew assembleDebug -PnoSms. The setting is then hidden.
         val sms = !project.hasProperty("noSms")
@@ -87,10 +87,9 @@ android {
         if (installer) getByName("test").java.srcDir("src/testInstaller/kotlin")
     }
     // Task 008: the bundled font is read in place (memory-mapped), not unpacked.
-    testOptions { unitTests.all { it.maxParallelForks = 4 } }
     androidResources { noCompress += "ttf" }
     lint { abortOnError = true; disable += "MissingTranslation" } // en-rGB overrides only the few strings that differ
-    testOptions { unitTests { isReturnDefaultValues = true; all { it.maxParallelForks = 3; it.maxHeapSize = "512m" } } }
+    testOptions { unitTests { isReturnDefaultValues = true; all { it.maxParallelForks = 6; it.maxHeapSize = "512m" } } }
 }
 
 // Task 008 B3: the permissions of steps and screen time live in their own manifest overlays, added unless left out.

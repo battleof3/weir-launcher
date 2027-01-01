@@ -69,20 +69,29 @@ object Panels {
             contentDescription = ctx.str(R.string.setting_top_height)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 private var busy = false
-                override fun onProgressChanged(sb: SeekBar, p: Int, fromUser: Boolean) {
+                override fun onProgressChanged(sb: SeekBar, at: Int, fromUser: Boolean) {
                     if (busy || !fromUser) return
                     val prev = value
-                    val v = HeightSnap.step(prev, p, point, touching)
-                    if (v != p) { busy = true; sb.progress = v; busy = false }
-                    value = v; showLabel()
+                    val v = HeightSnap.step(prev, at, point, touching)
+                    if (v != at) { busy = true; sb.progress = v; busy = false }
+                    value = v
+                    showLabel()
                     if (point != null && v == point && prev != point) sb.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                    ctx.store.update { it.copy(topHeightDp = value) } // live: Home behind follows once it is resumed
+                    p.views.used.by(sb.parent as View, "top_height_value", true) { ctx.store.update { it.copy(topHeightDp = value) } }
                 }
                 override fun onStartTrackingTouch(sb: SeekBar) { touching = true }
                 override fun onStopTrackingTouch(sb: SeekBar) { touching = false }
             })
         }
-        return p.views.panelBox().apply { addView(label); addView(bar, LinearLayout.LayoutParams(-1, a.dpi(48f))) }
+        return p.views.panelBox().apply { setPaddingRelative(0, paddingTop, 0, paddingBottom); addView(sliderBox(p, label, bar)) }
+    }
+
+    /** A slider with its value above it: what stays drawn of the page while it moves (task 025 F1). */
+    internal fun sliderBox(p: PanelScope, label: View, bar: View) = LinearLayout(p.activity).apply {
+        orientation = LinearLayout.VERTICAL
+        setPaddingRelative(p.views.padPx, 0, p.views.padPx, 0)
+        addView(label); addView(bar, LinearLayout.LayoutParams(-1, p.activity.dpi(48f)))
+        layoutParams = LinearLayout.LayoutParams(-1, -2)
     }
 
     internal fun slider(p: PanelScope, most: Int, value: Int, tick: Int) = TickSeekBar(p.activity).apply {
@@ -95,13 +104,13 @@ object Panels {
     }
 
     /** Tasks 020 C7, 023 E and 026 C3: the three sliders of the strip's bulge. [spoken] is a plural-free text with the number in it. */
-    enum class Bulge(val title: Int, val from: Int, val to: Int, val step: Int, val default: Int, private val shown: Int, private val spoken: Int, val back: Int,
+    enum class Bulge(val id: String, val title: Int, val from: Int, val to: Int, val step: Int, val default: Int, private val shown: Int, private val spoken: Int, val back: Int,
         val get: (dev.cleanroom.launcher.data.Settings) -> Int, val with: (dev.cleanroom.launcher.data.Settings, Int) -> dev.cleanroom.launcher.data.Settings) {
-        TRAVEL(R.string.setting_letter_travel, StripTuning.TRAVEL_FROM, StripTuning.TRAVEL_TO, 1, StripTuning.TRAVEL_DEFAULT,
+        TRAVEL("letter_travel", R.string.setting_letter_travel, StripTuning.TRAVEL_FROM, StripTuning.TRAVEL_TO, 1, StripTuning.TRAVEL_DEFAULT,
             R.string.setting_percent, R.string.setting_letter_travel_spoken, R.string.setting_percent_default, { it.letterTravel }, { s, v -> s.copy(letterTravel = v) }),
-        DISTANCE(R.string.setting_letter_distance, StripTuning.DISTANCE_FROM, StripTuning.DISTANCE_TO, 1, StripTuning.DISTANCE_DEFAULT,
+        DISTANCE("letter_distance", R.string.setting_letter_distance, StripTuning.DISTANCE_FROM, StripTuning.DISTANCE_TO, 1, StripTuning.DISTANCE_DEFAULT,
             R.string.setting_dp, R.string.setting_dp, R.string.setting_dp_default, { it.letterDistance }, { s, v -> s.copy(letterDistance = v) }),
-        TILT(R.string.setting_letter_tilt, 0, StripTuning.TILT_TO, StripTuning.TILT_STEP, StripTuning.TILT_DEFAULT,
+        TILT("letter_tilt", R.string.setting_letter_tilt, 0, StripTuning.TILT_TO, StripTuning.TILT_STEP, StripTuning.TILT_DEFAULT,
             R.string.setting_letter_tilt_value, R.string.setting_letter_tilt_spoken, R.string.setting_letter_tilt_default, { it.letterTilt }, { s, v -> s.copy(letterTilt = v) });
 
         fun label(ctx: SettingsContext, v: Int): String = if (this == TILT && v == 0) ctx.str(R.string.setting_letter_tilt_upright) else ctx.str(shown, v)
@@ -110,19 +119,18 @@ object Panels {
 
     fun label(ctx: SettingsContext, b: Bulge): String = b.label(ctx, b.get(ctx.settings))
 
-    /** One of the bulge's sliders, with a piece of the strip that shows it. */
+    /** One of the bulge's sliders. It leaves the strip's side of the card free, for the letters behind it (025 F5). */
     fun bulge(ctx: SettingsContext, p: PanelScope, b: Bulge): View {
         val a = p.activity
         var value = b.get(ctx.settings)
         val label = p.views.panelText("", secondary = false)
-        val preview = StripPreview(a, ctx.settings, p.theme, onLine = b == Bulge.DISTANCE)
         val bar = slider(p, (b.to - b.from) / b.step, (value - b.from) / b.step, (b.default - b.from) / b.step)
         fun show() {
-            label.text = b.label(ctx, value); preview.show(b.with(ctx.settings, value))
+            label.text = b.label(ctx, value)
             val spoken = b.say(ctx, value)
             if (android.os.Build.VERSION.SDK_INT >= 30) bar.stateDescription = spoken else bar.contentDescription = "${ctx.str(b.title)}, $spoken"
         }
-        fun take(v: Int) { value = v; show(); ctx.store.update { b.with(it, v) } }
+        fun take(v: Int) { p.views.used.by(bar.parent as View, b.id, true) { value = v; show(); ctx.store.update { b.with(it, v) } } }
         bar.contentDescription = ctx.str(b.title)
         bar.keyProgressIncrement = 1
         show()
@@ -137,9 +145,15 @@ object Panels {
             override fun onStopTrackingTouch(sb: SeekBar) {}
         })
         return p.views.panelBox().apply {
-            addView(preview, LinearLayout.LayoutParams(-1, -2)); addView(label)
-            addView(bar, LinearLayout.LayoutParams(-1, a.dpi(48f)))
-            addView(p.views.panelButtons(p.views.panelButton(ctx.str(b.back, b.default)) { bar.progress = (b.default - b.from) / b.step }), LinearLayout.LayoutParams(-1, -2))
+            setPaddingRelative(0, paddingTop, 0, paddingBottom)
+            layoutDirection = View.LAYOUT_DIRECTION_LTR // the strip's side is a side of the screen
+            val rtl = a.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+            fun turned(v: View) = v.apply { layoutDirection = if (rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR }
+            addView(turned(sliderBox(p, label, bar)), LinearLayout.LayoutParams(a.dpi(NARROW_DP) + 2 * p.views.padPx, -2).apply { gravity = if (ctx.settings.stripLeft) android.view.Gravity.RIGHT else android.view.Gravity.LEFT })
+            addView(turned(p.views.panelButtons(p.views.panelButton(ctx.str(b.back, b.default)) { bar.progress = (b.default - b.from) / b.step })), LinearLayout.LayoutParams(-1, -2).apply { marginStart = p.views.padPx; marginEnd = p.views.padPx })
         }
     }
+
+    /** The least a slider is long (025 F5). */
+    private const val NARROW_DP = 190f
 }

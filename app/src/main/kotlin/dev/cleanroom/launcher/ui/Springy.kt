@@ -195,6 +195,9 @@ class Stretch(
         release(dir * abs(velocity) / density)
     }
 
+    /** Pulls the end [px] out and lets it go: how it springs (task 025 F3). */
+    fun show(px: Float) { set(px); release(0f) }
+
     /** Debug builds (017 E): the content held [px] from its end. */
     fun debugHold(px: Float) { loop?.stop(); set(px) }
     /** The list closes under the finger: it fades from where it is (B1). */

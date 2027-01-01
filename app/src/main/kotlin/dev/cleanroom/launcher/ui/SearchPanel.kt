@@ -187,6 +187,15 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
         if (paddingBottom != room) setPadding(0, 0, 0, room)
     }
 
+    /** It is drawn once, unseen, so that the first opening doesn't pay for that: no touch, no focus and no screen reader finds it. */
+    var warming = false
+        set(v) {
+            field = v
+            descendantFocusability = if (v) FOCUS_BLOCK_DESCENDANTS else FOCUS_BEFORE_DESCENDANTS
+            importantForAccessibility = if (v) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        }
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent) = !warming && super.dispatchTouchEvent(ev)
+
     private var openedAt = 0L
     private val straight = HashSet<Int>()
 
@@ -259,6 +268,15 @@ class SearchPanel(context: Context, adapter: RecyclerView.Adapter<*>) : LinearLa
         // Ask for the keyboard in the same frame as focus so it slides up without extra delay.
         WindowInsetsControllerCompat(window, field).show(WindowInsetsCompat.Type.ime())
         context.getSystemService(InputMethodManager::class.java).showSoftInput(field, InputMethodManager.SHOW_IMPLICIT)
+    }
+
+    /** Task 025 F3: [text] in the field without the focus, the keyboard or a search. */
+    fun showText(text: String) {
+        if (field.text.toString() == text) return
+        val told = onQueryChanged
+        onQueryChanged = {}
+        field.setText(text)
+        onQueryChanged = told
     }
 
     fun hideKeyboard() {

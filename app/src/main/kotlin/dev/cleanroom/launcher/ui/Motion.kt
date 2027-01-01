@@ -28,7 +28,7 @@ object Motion {
     val decel: Interpolator = DecelerateInterpolator(1.6f)
 
     /** Whether the user has system animations on (Developer options / "Remove animations"). */
-    fun enabled(c: Context): Boolean =
+    fun enabled(c: Context): Boolean = (c as? Still)?.still != true &&
         Settings.Global.getFloat(c.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
 
     /** Appears with a fade and a rise from [dy] px below (negative: from above), settling with a little overshoot. */
@@ -62,3 +62,6 @@ object Motion {
         v.animate().alpha(0f).scaleX(to).scaleY(to).setDuration(EXIT).setInterpolator(decel).withEndAction { end() }.start()
     }
 }
+
+/** A screen whose own changes come at once: the picture of Home behind the settings (task 025 F2: the new value is there from the first frame). */
+interface Still { val still: Boolean }

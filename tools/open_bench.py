@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Task 031 E, T7: the swipe that opens search, on release builds, two builds interleaved: how soon search can be used, and missed frames.
 
-    tools/open_bench.py [-s serial] [-w times|frames] [-b blocks] [-n openings per block] [-o out.json] old.apk new.apk [setup ...]
+    tools/open_bench.py [-s serial] [-w times|frames] [-b blocks] [-n openings per block] [-o out.json] [-l] [-a arm,arm] [-d up|down] old.apk new.apk [setup ...]
 
 Setups: default, everything. The old build has the field at the bottom; the new one is measured with the field at the top and at the bottom.
 Touches and a letter come from tools/inject/Swipe.java with their own times. The clock starts when the swipe is decided: in the old build at the first
@@ -9,17 +9,22 @@ event 16 dp from the start (its rule: that far and faster than 50 dp/s, or 1/8 o
 (dumpsys gfxinfo framestats), the letter (sent 20 ms after the decision) handled, and the test keyboard's window shown; the platform's animation
 to its full height takes the same time in both builds and is not in the number. The same from the finger's first touch.
 Frames: the platform's share that missed the deadline in the opening and, in the old build, at a list's springy end; in the new one also in the pull and the spring.
+-l: the old build decides at the lift too (bd8a13a and later): its clock starts there, and its field is at the top. -a: only these of the arms old, top
+and bottom. -d: only swipes in this direction.
 Needs the notifier module (its keyboard is selected and stays so), a rooted emulator, and builds signed with the same key.
 """
 import importlib.util, json, os, re, statistics as st, subprocess, sys, tempfile, time
 HERE = os.path.dirname(os.path.abspath(__file__))
-args = sys.argv[1:]; serial = os.environ.get("ANDROID_SERIAL", "emulator-5554"); what = "times"; blocks = 3; count = 10; out = None
-while args and args[0] in ("-s", "-w", "-b", "-n", "-o"):
+args = sys.argv[1:]; serial = os.environ.get("ANDROID_SERIAL", "emulator-5554"); what = "times"; blocks = 3; count = 10; out = None; lifts = False; only = None; ways = ("up", "down")
+while args and args[0] in ("-s", "-w", "-b", "-n", "-o", "-l", "-a", "-d"):
+    if args[0] == "-l": lifts, args = True, args[1:]; continue
     k, v, args = args[0], args[1], args[2:]
     if k == "-s": serial = v
     elif k == "-w": what = v
     elif k == "-b": blocks = int(v)
     elif k == "-n": count = int(v)
+    elif k == "-a": only = v.split(",")
+    elif k == "-d": ways = (v,)
     else: out = v
 old, new, setups = args[0], args[1], args[2:] or ["default", "everything"]
 sys.argv = ["start_bench.py", "-s", serial]; sys.dont_write_bytecode = True
@@ -55,20 +60,21 @@ def path(way, ms, far=None):
     a, b = (.62, .37) if way == "up" else (.37, .62)
     return f"{far or H / 8:.0f} {W // 2} {H * a:.0f} {ms},{H * b:.0f}"
 CLOSE = "input keyevent 4; sleep 0.25; input keyevent 4; sleep 0.45; "  # the keyboard, then search; on Home the last one does nothing
+def early(arm): return arm == "old" and not lifts
 def opening(arm, way, ms, first):
     before = f"am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 0.5; am force-stop {P}; {HOME}; sleep 2.6; " if first else ""
-    x = sh(f"{before}logcat -c; dumpsys gfxinfo {P} reset >/dev/null; {SWIPE} {path(way, ms, SLOP)} letter={'far' if arm == 'old' else 'up'}; sleep 0.9; logcat -d -s TestKeyboard:I; dumpsys gfxinfo {P} framestats; {CLOSE}")
+    x = sh(f"{before}logcat -c; dumpsys gfxinfo {P} reset >/dev/null; {SWIPE} {path(way, ms, SLOP)} letter={'far' if early(arm) else 'up'}; sleep 0.9; logcat -d -s TestKeyboard:I; dumpsys gfxinfo {P} framestats; {CLOSE}")
     t = {k: int(v) for k, v in re.findall(r"^(down|far|up|sent|typed) (-?\d+)", x, re.M)}
     shown = re.search(r"shown at (\d+)", x)
     if len(t) < 5 or t["typed"] < 0 or not shown or not t["far"]: return None
-    zero = t["far"] if arm == "old" else t["up"]
+    zero = t["far"] if early(arm) else t["up"]
     f = [d for v, d in frames(x) if v > zero and d > v]
     if not f or min(f) - zero > 1500: return None
     return {"frame": min(f) - zero, "letter": t["typed"] - zero, "keyboard": int(shown[1]) - zero, "frame, touch": min(f) - t["down"], "letter, touch": t["typed"] - t["down"], "keyboard, touch": int(shown[1]) - t["down"]}
 
 def put(setup, arm, way):
     B.access(True)
-    more = [f"swipe_down_v2={'search' if way == 'down' else 'notifications'}"] + ([] if arm == "old" else [f"results_from_bottom={'true' if arm == 'bottom' else 'false'}"])
+    more = [f"swipe_down_v2={'search' if way == 'down' else 'notifications'}"] + ([] if early(arm) else [f"results_from_bottom={'true' if arm == 'bottom' else 'false'}"])
     if setup == "everything": B.wallpaper("clear_glass:beam-dark"); B.state("everything", "fav=9", *B.hours(True), *B.PLACE, *more); B.media(True); B.previews(True)
     else: B.wallpaper("busy"); B.state("fav=9", "top_content=clock", *more)
     B.warm(1)
@@ -78,14 +84,14 @@ def install(apk):
     r = subprocess.run(["adb", "-s", serial, "install", "-r", "-d", "-g", apk], capture_output=True, text=True)
     if "Success" not in r.stdout: sys.exit(r.stdout + r.stderr)
 
-ARMS = {"old": old, "top": new, "bottom": new}
-def order(b): n = list(ARMS); return n[b % 3:] + n[:b % 3]
+ARMS = {k: v for k, v in {"old": old, "top": new, "bottom": new}.items() if not only or k in only}
+def order(b): n = list(ARMS); return n[b % len(n):] + n[:b % len(n)]
 
 def times(setup, got):
     for b in range(blocks):
         for arm in order(b):
             install(ARMS[arm])
-            for way in ("up", "down"):
+            for way in ways:
                 put(setup, arm, way)
                 for i in range(count):
                     for ms in (80, 300):
@@ -107,11 +113,11 @@ def motions(setup, got):
     for b in range(blocks):
         for arm in order(b):
             install(ARMS[arm])
-            for way in ("up", "down"):
+            for way in ways:
                 put(setup, arm, way)
                 a, z = (.62, .37) if way == "up" else (.37, .62); L = f"{H / 8:.0f} {W // 2} {H * a:.0f}"
                 todo = {"opening": f"{reset}{SWIPE} {path(way, 80)}; sleep 0.8; {end}; {CLOSE}"}
-                if arm != "old":
+                if not early(arm):
                     todo["pull"] = f"({SWIPE} {L} 900,{H * z:.0f} 1500,{H * z:.0f} 1900,{H * a:.0f}) & sleep 0.45; {reset}sleep 0.75; {end}; wait; sleep 0.5"
                     todo["spring"] = f"{SWIPE} {L} 300,{H * z:.0f} 420,{H * (.7 * a + .3 * z):.0f}; {reset}sleep 0.6; {end}"
                 else:
@@ -125,6 +131,7 @@ def motions(setup, got):
 
 build()
 W, H = [int(v) for v in re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1]]
+install(old) # the Home role needs the launcher to be there
 SLOP = int(re.findall(r"density: (\d+)", sh("wm density"))[-1]) / 160 * 16 - 1
 sh(f"settings put system screen_off_timeout 1800000; svc power stayon true; cmd role add-role-holder android.app.role.HOME {P}; settings put secure show_ime_with_hard_keyboard 1; ime enable dev.cleanroom.notifier/.TestKeyboard; ime set dev.cleanroom.notifier/.TestKeyboard; {KBD} --ez reset true")
 got = {}
@@ -133,8 +140,8 @@ if what == "times":
     for case, arms in got.items():
         print(case)
         for k in ("frame", "letter", "keyboard", "frame, touch", "letter, touch", "keyboard, touch"):
-            o = st.median(arms["old"][k]); s = f"  {k:16} before {o:6.0f} ms (n={len(arms['old'][k])})"
-            for a in ("top", "bottom"): m = st.median(arms[a][k]); s += f"   {a} {m:6.0f} ms {100 * (m / o - 1):+6.1f} % (n={len(arms[a][k])})"
+            base = arms.get("old") or next(iter(arms.values())); o = st.median(base[k]); s = f"  {k:16} before {o:6.0f} ms (n={len(base[k])})"
+            for a in [a for a in arms if a != "old"]: m = st.median(arms[a][k]); s += f"   {a} {m:6.0f} ms {100 * (m / o - 1):+6.1f} % (n={len(arms[a][k])})"
             print(s)
 else:
     for case, arms in got.items(): print(f"{case:28}" + "   ".join(f"{a} {100 * v[1] / max(1, v[0]):5.1f} % of {v[0]}" for a, v in arms.items()))

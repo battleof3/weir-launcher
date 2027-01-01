@@ -197,6 +197,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Task 025 F: Home as a picture inside the settings' own window. Nothing starts it. -->
+        <activity
+            android:name=".preview.PreviewHome"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.Launcher.Home" />
+
         <!-- Notifications mirror (06). The service is bound by the system once the user grants notification access. -->
         <service
             android:name=".notif.LauncherNotificationListener"

@@ -70,6 +70,8 @@ fun hexText(color: Int): String = BidiFormatter.getInstance().unicodeWrap(Custom
 class CustomPicker(
     private val c: Context, private val t: Theme, private val views: SettingsViews, private val state: PickerState,
     private val change: (color: Int, dragging: Boolean) -> Unit, private val commit: (color: Int) -> Unit,
+    /** The wheel or the slider changed the color, before [change] says to which (025 F: the page may turn transparent; never for a typed value). */
+    private val used: () -> Unit = {},
 ) : LinearLayout(c) {
     private val focusMark = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val wheel = Wheel()
@@ -196,6 +198,7 @@ class CustomPicker(
         dragging = drag
         error.visibility = INVISIBLE
         write(); show()
+        used()
         change(color, drag)
         if (!drag) commit(color)
     }
@@ -466,8 +469,8 @@ class CustomPicker(
     /** The whole picker is brought on the screen, as far as it fits. */
     fun reveal() = post { requestRectangleOnScreen(Rect(0, 0, width, height), false) }
 
-    private companion object {
+    companion object {
         const val WHEEL_DP = 244f
-        const val REST_MS = 700L
+        private const val REST_MS = 700L
     }
 }

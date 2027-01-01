@@ -117,7 +117,7 @@ object SettingsPages {
                 keywords = listOf("depth", "layers", "motion", "gyroscope", "sensor"), insideKey = s.tiltFull, inside = { p ->
                     p.views.panelBox().apply {
                         addView(p.views.panelText(ctx.str(R.string.setting_tilt_strength), secondary = false))
-                        addView(p.views.pills(ctx.str(R.string.setting_tilt_strength), strengths, if (s.tiltFull) 1 else 0) { i -> ctx.store.update { it.copy(tiltFull = i == 1) } })
+                        addView(p.views.pills(ctx.str(R.string.setting_tilt_strength), strengths, if (s.tiltFull) 1 else 0, part = "tilt_strength") { i -> ctx.store.update { it.copy(tiltFull = i == 1) } })
                     }
                 }) { on -> ctx.store.update { it.copy(parallaxTilt = on) }; true }
         }

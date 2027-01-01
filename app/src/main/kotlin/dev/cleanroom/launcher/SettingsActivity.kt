@@ -21,6 +21,8 @@ import dev.cleanroom.launcher.data.Settings
 import dev.cleanroom.launcher.data.SettingsStore
 import dev.cleanroom.launcher.data.TopContent
 import dev.cleanroom.launcher.notif.NotificationAccess
+import dev.cleanroom.launcher.preview.LivePreview
+import dev.cleanroom.launcher.preview.Samples
 import dev.cleanroom.launcher.settings.ExpandBox
 import dev.cleanroom.launcher.settings.PanelScope
 import dev.cleanroom.launcher.settings.SettingsCategory
@@ -62,6 +64,9 @@ class SettingsActivity : ComponentActivity() {
     private lateinit var scroll: SettingsScroll
     private lateinit var messageBar: dev.cleanroom.launcher.ui.MessageText
     private lateinit var views: SettingsViews
+    /** Task 025 F: the page turns transparent over Home while a setting changes. */
+    internal lateinit var live: LivePreview
+        private set
     private var renderedTheme: Theme? = null
 
     /** The open category; null on the first screen. */
@@ -94,6 +99,8 @@ class SettingsActivity : ComponentActivity() {
         lateinit var row: View
         var sig = ""
         var bodySig = ""
+        /** What the row says when it doesn't say that it is being prepared. */
+        var value: CharSequence? = null
         init { view.addView(box, LinearLayout.LayoutParams(-1, -2)) }
     }
     private val slots = LinkedHashMap<String, Slot>()
@@ -111,6 +118,7 @@ class SettingsActivity : ComponentActivity() {
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         permissionCallback?.let { permissionCallback = null; it(ok) }
         render()
+        asked?.let { asked = null; if (ok) onGranted(it) }
     }
 
     /** Always on: also on the first screen, where Back must remove the task from the recent apps (task 012 D). */
@@ -128,8 +136,26 @@ class SettingsActivity : ComponentActivity() {
         override val accentOffer = dev.cleanroom.launcher.theme.AccentOffer.Memory()
         override val picker = dev.cleanroom.launcher.settings.PickerState()
         override fun previewAccent(color: Int?, shown: (Int) -> Unit) = preview.ask(color, shown)
+        override fun picking(picker: View) {
+            val slot = slots["accent"] ?: return
+            present(slot, "accent", { picker.takeIf { it.isAttachedToWindow } }, true, null, null, isRow = false, spotOf(slot.view), around = dpi(12f))
+        }
+        override fun lower(id: String): Boolean {
+            val slot = slots[id] ?: return false
+            val to = lowPlace(slot, foot = true) ?: return false
+            val from = scroll.place
+            val long = scroll.length - slot.box.height + slot.box.fullHeight
+            if (!dev.cleanroom.launcher.ui.Motion.enabled(this@SettingsActivity)) scroll.placeAt(to, long)
+            else android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = dev.cleanroom.launcher.ui.Motion.ROW; interpolator = dev.cleanroom.launcher.ui.Motion.decel
+                addUpdateListener { if (openId == id) scroll.placeAt(from + ((to - from) * (it.animatedValue as Float)).toInt(), long) }
+                start()
+            }
+            return true
+        }
         override fun requestPermission(permission: String, onResult: (Boolean) -> Unit) {
             permissionCallback = onResult
+            asked = using
             this@SettingsActivity.permission.launch(permission)
         }
         override fun open(category: SettingsCategory, target: String?) = openCategory(category, target)
@@ -165,8 +191,10 @@ class SettingsActivity : ComponentActivity() {
             addView(scroll, FrameLayout.LayoutParams(-1, -1))
             addView(messageBar, views.messageParams())
         }
+        live = LivePreview(this, root, scroll) { ThemeManager.current }
+        live.ground(t)
         dev.cleanroom.launcher.ui.roomForMessage(content) { messageBar }
-        setContentView(root)
+        setContentView(live.stage)
         syncLayoutDirection(resources.configuration)
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
@@ -207,8 +235,8 @@ class SettingsActivity : ComponentActivity() {
     /** Task 014 D3: the cross-fade after a wallpaper change. */
     private val lookFade by lazy { dev.cleanroom.launcher.theme.LookFade(window, root, seeThrough = false) }
     override fun onStart() { super.onStart(); lookFade.register() }
-    override fun onStop() { super.onStop(); lookFade.unregister() }
-    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean { (application as LauncherApp).themes.onTouch(ev); return super.dispatchTouchEvent(ev) }
+    override fun onStop() { super.onStop(); lookFade.unregister(); live.onStop() }
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean { (application as LauncherApp).themes.onTouch(ev); return if (live.onTouch(ev)) true else super.dispatchTouchEvent(ev) }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
@@ -230,6 +258,7 @@ class SettingsActivity : ComponentActivity() {
         openId = null; closing.clear(); extra.clear(); shownCategory = null; pendingTarget = null; query = ""; listBox = null; firstScrollY = 0
         ctx.accentOffer.clear()
         ctx.picker.clear()
+        scroll.noRoom()
         takeIntent(intent)
         render()
         scroll.scrollTo(0, 0)
@@ -252,18 +281,21 @@ class SettingsActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
+        live.onPause()
         if (isFinishing) (application as LauncherApp).settingsFinishedAt = android.os.SystemClock.uptimeMillis()
     }
 
     override fun onResume() {
         super.onResume()
+        live.onResume()
         if (awaitingAccess) { // back from the system screen: on if access was granted, otherwise nothing more happens
             awaitingAccess = false
-            if (NotificationAccess.isGranted(this)) store.update { it.copy(notificationsOn = true) }
+            if (NotificationAccess.isGranted(this)) { store.update { it.copy(notificationsOn = true) }; onGranted("notif") }
         } else if (store.current().notificationsOn && !NotificationAccess.isGranted(this)) {
             store.update { it.copy(notificationsOn = false) } // access was revoked in system settings (06 §1.6)
         }
         render()
+        if (category != null) live.prepare()
     }
 
     // ------------------------------------------------------------------ navigation
@@ -271,6 +303,7 @@ class SettingsActivity : ComponentActivity() {
     /** Back: an open section closes first; a category returns to the first screen; there a search is cleared; then settings is left. */
     private fun goBack() {
         when {
+            live.back() -> Unit // task 025 F2: only the page comes back
             openId != null -> if (openScope?.back?.invoke() != true) expand(null)
             category != null -> leaveCategory()
             query.isNotEmpty() -> searchField?.setText("")
@@ -279,6 +312,7 @@ class SettingsActivity : ComponentActivity() {
     }
 
     private fun leaveCategory() {
+        scroll.noRoom()
         category = null; pendingTarget = null; openId = null; touched = null; closing.clear(); extra.clear()
         ctx.picker.clear()
         render(); scroll.post { scroll.scrollTo(0, firstScrollY) }
@@ -295,6 +329,7 @@ class SettingsActivity : ComponentActivity() {
         ctx.picker.clear()
         pendingTarget = place?.row ?: target; pendingExpand = expand
         pendingTarget?.let(::showRow)
+        scroll.noRoom()
         scroll.scrollTo(0, 0)
         render()
     }
@@ -324,6 +359,7 @@ class SettingsActivity : ComponentActivity() {
             renderedTheme = t
             views = newViews(t)
             ThemeKit.applyWindow(this, t)
+            live.ground(t)
             root.removeView(messageBar)
             messageBar = views.messageBar().also { root.addView(it, views.messageParams()) }
             listBox = null; shownCategory = null // built again in the new look
@@ -376,7 +412,7 @@ class SettingsActivity : ComponentActivity() {
                 runOnUiThread {
                     busy = false
                     if (wanted == null || isDestroyed) return@runOnUiThread
-                    if (openId == "accent") accentInPlace(t)
+                    if (openId == "accent") { accentInPlace(t); live.wear(t) }
                     shown(t.colors.accent)
                     wanted?.takeIf { it != color }?.let(::next)
                 }
@@ -388,6 +424,157 @@ class SettingsActivity : ComponentActivity() {
     private val preview = AccentPreview()
 
     override fun onDestroy() { preview.close(); super.onDestroy() }
+
+    // ------------------------------------------------------------------ the live preview (task 025 F)
+
+    /** The part whose control is changing something right now, and the one that asked for a permission meanwhile. */
+    private var using: String? = null
+    private var asked: String? = null
+
+    /** Everything a page can change, wherever it is stored. */
+    private fun stored(): List<Any?> = (application as LauncherApp).let { listOf(store.current(), it.iconPacks.settings.current, it.dot.icon.value) }
+
+    /**
+     * A control of the page changes something ([change]). Where that can be seen on Home, the page turns transparent and [then] runs once it
+     * can't be seen; else at once.
+     */
+    private fun use(v: View?, part: String?, slider: Boolean, then: (() -> Unit)?, change: () -> Unit) {
+        val slot = v?.let { x -> slots.values.firstOrNull { it.view === x || within(x, it.view) } } ?: slots[part]
+        val id = part ?: slot?.item?.id
+        val before = stored()
+        val icons = live.home?.iconsShown()
+        val at = slot?.let { spotOf(it.view) } ?: 0
+        val own = v != null && v === slot?.row
+        val outer = using
+        using = id
+        try { change() } finally { using = outer }
+        if (slot == null || id == null || before == stored() || asked != null || awaitingAccess) { then?.invoke(); return }
+        val slotId = slot.item.id
+        // The control where it is now: its row may have been built again with the new value.
+        val control: () -> View? = {
+            val s = slots[slotId]
+            if (s == null) null
+            else if (v != null && v.isAttachedToWindow && within(v, s.view)) v
+            else if (own || v != null && id == slotId && openId != slotId) s.row
+            else (v?.tag as? String)?.let { s.box.findViewWithTag<View>(it) } ?: s.box.findViewWithTag<View>(SettingsViews.CURRENT)?.let(::line)
+        }
+        present(slot, id, control, slider, then, icons, isRow = own, at)
+    }
+
+    private fun within(x: View, box: View): Boolean { var p: View? = x; while (p != null) { if (p === box) return true; p = p.parent as? View }; return false }
+    /** The line of buttons or circles that [v] belongs to. */
+    private fun line(v: View): View = if (v is dev.cleanroom.launcher.settings.Swatch || v is dev.cleanroom.launcher.settings.CustomCircle || v.parent is dev.cleanroom.launcher.settings.WrapRow) v.parent as View else v
+
+    /** An access or a place came first (F3): its setting shows itself now, if the user is still on its page. */
+    private fun onGranted(id: String) {
+        val row = SettingsTable.place(id)?.row ?: id
+        root.post { slots[row]?.let { s -> present(s, id, { slots[row]?.let { x -> x.box.findViewWithTag<View>(id) ?: x.row } }, false, null, null, isRow = true, spotOf(s.view)) } }
+    }
+
+    private fun present(slot: Slot, id: String, control: () -> View?, slider: Boolean, then: (() -> Unit)?, icons: List<Any?>?, isRow: Boolean, at: Int, around: Int = 0) {
+        val slotId = slot.item.id
+        val s = store.current()
+        val app = application as LauncherApp
+        val moving = dev.cleanroom.launcher.ui.Motion.enabled(this)
+        val behind = SettingsTable.behind(id)
+        val samples = if (behind.startsWith("Notice")) Samples.Notice(this, progress = id == "notif_call") else null
+        val scene = when (behind) {
+            "Home" -> HomeActivity.Scene.HOME
+            "List" -> if (id == "recent_apps") HomeActivity.Scene.LIST_END else HomeActivity.Scene.LIST
+            "Strip" -> if (id == "letter_distance") HomeActivity.Scene.STRIP_LINE else HomeActivity.Scene.STRIP
+            "Search" -> HomeActivity.Scene.SEARCH
+            "Notice, Home" -> HomeActivity.Scene.NOTICE
+            "Notice, list" -> HomeActivity.Scene.NOTICE_LIST
+            else -> { then?.invoke(); return }
+        }
+        // F6 and F3: a movement with nothing that moves, or a value that Home can't show now.
+        val motion = id in MOVEMENTS
+        val hasClock = s.topContent.hasClock
+        if (motion && !moving || id == "accent" && !dev.cleanroom.launcher.settings.ThemeSettings.accentWorks(s) ||
+            (id == "weather_unit" || id == "weather_show") && (!hasClock || id == "weather_unit" && app.weather.display.value == null)) { then?.invoke(); return }
+        val once = if (!motion) null else when (id) {
+            "parallax_scroll" -> id.takeIf { app.themes.shown(s).spec.modeKey in s.parallaxThemes }
+            "springy_ends" -> id.takeIf { s.springyEnds }
+            "companion_animate" -> id.takeIf { s.companionAnimate }
+            else -> null
+        }
+        val media = live.home?.mediaShown
+        val picture = id in PICTURES
+        val item = slot.item
+        val head: () -> View? = {
+            val r = slots[slotId]?.row; val c = control()
+            // The setting's own row right above its buttons or its slider belongs to them.
+            if (isRow || r == null || c == null || c === r || behind == "Strip" || slotId == "accent" || !(slider || c is dev.cleanroom.launcher.settings.WrapRow)) null
+            else if (gap(r, c) in 0..dpi(24f)) r else null
+        }
+        val check = isRow || (item is SettingItem.Panel && !slider) || item is SettingItem.Toggle && !slider && slot.box.findViewWithTag<View>("keep:$id") != null
+        live.changed(LivePreview.Use(key = id, scene = scene, control = control, head = head, caption = if (check) null else item.title, anchor = { slots[slotId]?.view }, at = at, slider = slider, around = around,
+            hold = if (slider && live.byFinger) LivePreview.SLIDER_MS else if (id == "parallax_tilt" && s.parallaxTilt || id == "tilt_strength") LivePreview.TILT_MS else LivePreview.CHOICE_MS,
+            notice = samples, once = once, then = then,
+            give = if (picture) 600 else 0,
+            ready = { !picture || app.iconPacks.drawn },
+            slow = { on -> slots[slotId]?.let { x -> preparing(x, on) } },
+            worth = { h ->
+                when {
+                    id == "media" -> h.mediaShown || media == true
+                    picture && scene == HomeActivity.Scene.HOME -> icons == null || h.iconsShown() != icons
+                    scene == HomeActivity.Scene.NOTICE -> h.hasFavorites && !(id == "notif_group" && s.hideNotificationText)
+                    else -> true
+                }
+            }))
+    }
+
+    /** F2: the row of [slot] says that its value is being prepared, until Home can show it. */
+    private fun preparing(slot: Slot, on: Boolean) {
+        val v = slot.row.findViewWithTag<android.widget.TextView>(SettingsViews.VALUE) ?: return
+        if (on) { slot.value = v.text; v.text = getString(R.string.setting_preparing) }
+        else if (slot.value != null) { v.text = slot.value; slot.value = null }
+    }
+
+    private fun gap(a: View, b: View): Int { a.getLocationInWindow(spot); val end = spot[1] + a.height; b.getLocationInWindow(spot); return spot[1] - end }
+    private val spot = IntArray(2)
+    private fun spotOf(v: View): Int { v.getLocationInWindow(spot); return spot[1] }
+
+    /** F5: where the page has to stand so that the open section of [slot] is in the lower part of the screen; null: the preview isn't used for it. [foot]: what was opened is at its end. */
+    private fun lowPlace(slot: Slot, foot: Boolean = false): Int? {
+        val id = slot.item.id
+        if (!live.may()) return null
+        val behind = SettingsTable.of(id).map { it.behind }
+        val dot = id == "dot_position" || id == "dot_icon"
+        if (behind.none { it == "Home" || it == "Strip" || it.startsWith("Notice") }) return null
+        val view = scroll.height - scroll.paddingTop - scroll.paddingBottom
+        if (view <= 0) return null
+        slot.box.measure(View.MeasureSpec.makeMeasureSpec(slot.view.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        val tall = slot.row.height + slot.box.fullHeight
+        val rowTop = scroll.topOf(slot.row) - (scroll.scrollY - scroll.place) // in the page's own measure
+        val now = rowTop - scroll.place
+        val end = view - dpi(if (dot || behind.any { it == "Strip" }) DOT_ROOM_DP else END_ROOM_DP)
+        val half = view / 2
+        val top = when {
+            foot && tall > end -> end - tall // its lower end matters
+            behind.any { it == "Strip" } -> maxOf(0, end - tall) // below the bulge
+            tall >= end - half -> maxOf(0, end - tall).coerceAtMost(half) // as low as it goes
+            now < half -> half
+            now + tall > end -> end - tall
+            else -> now
+        }
+        return rowTop - top
+    }
+
+    /** The page gives back the room above its first card while [slot]'s section closes. */
+    private fun glideBack(slot: Slot) {
+        val from = scroll.place
+        if (from >= 0) return
+        val rest = scroll.length - slot.box.height
+        slot.box.onStep = { p -> scroll.placeAt((from * p).toInt(), rest + (slot.box.fullHeight * p).toInt()) }
+    }
+
+    /** The page moves to [to] while [slot]'s section opens. */
+    private fun glide(slot: Slot, to: Int) {
+        val from = scroll.place
+        val before = scroll.length - slot.box.height
+        slot.box.onStep = { p -> scroll.placeAt(from + ((to - from) * p).toInt(), before + (slot.box.fullHeight * p).toInt()) }
+    }
 
     private fun focusedKeepTag(v: View): Any? {
         if ((v.isFocused || v.isAccessibilityFocused) && (v.tag as? String)?.startsWith("keep:") == true) return v.tag
@@ -412,7 +599,7 @@ class SettingsActivity : ComponentActivity() {
         fillFirstList()
     }
 
-    private fun newViews(t: Theme) = SettingsViews(this, t, pad = 16f)
+    private fun newViews(t: Theme) = SettingsViews(this, t, pad = 16f).apply { used = SettingsViews.Used { v, part, slider, change -> use(v, part, slider, null, change) } }
 
     /** The mode and the pages in their groups, or the search results while the field has text. */
     private fun fillFirstList() {
@@ -482,6 +669,7 @@ class SettingsActivity : ComponentActivity() {
             listBox = null; searchField = null; shownCategory = c
             content.removeAllViews(); slots.clear(); cards.clear()
             content.addView(views.titleBar(getString(c.titleRes)) { goUp() })
+            live.prepare()
         }
         val built = SettingsPages.of(c).build(ctx)
         val more = if (advanced) null else Shown.more(built)
@@ -609,16 +797,21 @@ class SettingsActivity : ComponentActivity() {
         openId = id
         if (id == "accent") ctx.picker.open = null // task 028 C: the picker is open with the row only where the custom color is chosen
         if (id != "top_content") pickingWidget = false
-        if (old != null) slots[old]?.let { closing.add(old); close(it, old) }
+        if (old != null) slots[old]?.let { closing.add(old); close(it, old, animate || id != null) }
         if (old != null && hadFocus) getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.hideSoftInputFromWindow(root.windowToken, 0)
         category?.let { syncCategory(it) } // rows that exist only while they are used
         val slot = id?.let { slots[it] }
+        if (slot == null && animate && old != null) slots[old]?.let(::glideBack)
         if (slot == null) { openId = null; if (old != null) focus { slots[old]?.row }; return }
+        scroll.follow = null; slot.box.onStep = null
         fill(slot)
         views.turnArrow(slot.row, true)
+        val low = lowPlace(slot)
         val follow = { scroll.keepVisible(slot.row, slot.box) }
-        scroll.follow = follow
+        if (low == null) scroll.follow = follow
+        else if (animate) glide(slot, low) else scroll.post { slots[id]?.let { s -> lowPlace(s)?.let { scroll.placeAt(it, scroll.length) } } }
         slot.box.open(animate) {
+            slot.box.onStep = null
             scroll.postDelayed({ if (scroll.follow === follow) scroll.follow = null }, 50) // after the last layout pass
             focus { if (openId != id) null else slots[id]?.box?.let { b -> b.findViewWithTag<View>(SettingsViews.CURRENT) ?: firstFocusable(b) } }
         }
@@ -631,10 +824,11 @@ class SettingsActivity : ComponentActivity() {
         scroll.postDelayed({ if (scroll.follow === follow) scroll.follow = null }, dev.cleanroom.launcher.ui.Motion.ROW + 100L)
     }
 
-    private fun close(slot: Slot, id: String) {
+    private fun close(slot: Slot, id: String, animate: Boolean = true) {
         if (openId == null) openScope = null // it holds the section's views
         views.turnArrow(slot.row, false)
-        slot.box.close(true) { if (closing.remove(id) && !isDestroyed) scroll.post { if (category != null) render() } }
+        slot.box.onStep = null
+        slot.box.close(animate) { if (closing.remove(id) && !isDestroyed) scroll.post { if (category != null) render() } }
     }
 
     private fun fill(slot: Slot) {
@@ -647,8 +841,8 @@ class SettingsActivity : ComponentActivity() {
                 val pick = { n: Int ->
                     val now = slot.item as? SettingItem.Choice
                     val stays = now?.stays?.invoke(n) == true
-                    if (!stays) expand(null)
-                    now?.onChoose?.invoke(n); render()
+                    // Task 025 F2: a section that closes does so while the page can't be seen, or at once where the page stays.
+                    use(null, i.id, false, then = if (stays) null else { { if (openId == i.id) expand(null, animate = !live.showing) } }) { now?.onChoose?.invoke(n); render() }
                     // Task 014 A4: the section stays open and was built again; the focus stays on the value chosen.
                     if (stays) focus { slot.box.body?.findViewWithTag(SettingsViews.CURRENT) ?: slots[i.id]?.box?.body?.findViewWithTag(SettingsViews.CURRENT) }
                 }
@@ -762,6 +956,12 @@ class SettingsActivity : ComponentActivity() {
     internal companion object {
         /** The line "More in Advanced" (B2). */
         const val MORE = "more_advanced"
+        /** Settings that only move something (025 F6), and those that change the icons (F3). */
+        val MOVEMENTS = setOf("parallax_scroll", "parallax_tilt", "tilt_strength", "springy_ends", "companion_animate")
+        val PICTURES = setOf("icon_color", "icons_uncovered", "icon_plate", "plate_shape", "note_color", "note_mixed")
+        const val END_ROOM_DP = 16f
+        /** The dot button's place in the corner. */
+        const val DOT_ROOM_DP = 104f
         const val REQ_WIDGET_BIND = 7100
         const val REQ_WIDGET_CONFIG = 7101
         const val STATE_CATEGORY = "category"

@@ -185,6 +185,17 @@ object ThemeSettings {
         }
     }
 
+    /** Task 028 C: the picker leaves the dot button's side of the screen free, as far as the wheel has room beside it. */
+    private fun besideDot(ctx: SettingsContext, p: PanelScope, l: LinearLayout.LayoutParams) {
+        val s = ctx.settings
+        if (!s.dotShown) return
+        val m = p.activity.resources.displayMetrics
+        val room = m.widthPixels - 2 * p.views.padPx - ((2 * SettingsViews.CARD_DP + CustomPicker.WHEEL_DP) * m.density).toInt()
+        val free = (DOT_SIDE_DP * m.density).toInt().coerceIn(0, maxOf(0, room))
+        if (s.dotPosition == DotPosition.LEFT || s.dotPosition == DotPosition.STRIP && s.stripLeft) l.leftMargin = free else l.rightMargin = free
+    }
+    private const val DOT_SIDE_DP = 60f
+
     /** Task 028: the custom color's circle at the end of the last group, and the picker below the circles. */
     private fun custom(ctx: SettingsContext, p: PanelScope, v: AccentViews) {
         val a = p.activity; val t = p.theme; val state = ctx.picker
@@ -225,9 +236,9 @@ object ThemeSettings {
                 sync()
                 ctx.previewAccent(color) { adjusted -> circle.middle = adjusted; picker?.onTheme(adjusted) }
             } else picker?.onTheme(onTheme(ctx, color))
-        }, commit = { color -> store(color); sync() }).also {
+        }, commit = { color -> store(color); sync() }, used = { picker?.let { ctx.picking(it) } }).also {
             picker = it
-            v.box.addView(it, LinearLayout.LayoutParams(-1, -2))
+            v.box.addView(it, LinearLayout.LayoutParams(-1, -2).apply { besideDot(ctx, p, this) })
             it.onTheme(onTheme(ctx, state.hsl.color))
         }
 
@@ -249,7 +260,7 @@ object ThemeSettings {
             val kept = CustomAccent.parse(s.accentCustom)
             if (kept != null && CustomAccent.chosen(s.accentId, s.accentCustom) == null) store(kept)
             open(true)
-            picker?.reveal()
+            if (!ctx.lower("accent")) picker?.reveal()
         }
         sync()
         if (state.open ?: (CustomAccent.chosen(ctx.settings.accentId, ctx.settings.accentCustom) != null)) open(true)

@@ -54,6 +54,8 @@ class IconsActivity : ComponentActivity() {
     private lateinit var content: LinearLayout
     private lateinit var scroll: SettingsScroll
     private lateinit var views: SettingsViews
+    /** Task 025 F: Home behind the page after a pack was chosen. */
+    private lateinit var live: dev.cleanroom.launcher.preview.LivePreview
     private lateinit var bar: dev.cleanroom.launcher.ui.MessageBox
     private lateinit var barText: TextView
     private lateinit var barAction: Button
@@ -90,7 +92,8 @@ class IconsActivity : ComponentActivity() {
         scroll = SettingsScroll(this).apply { addView(content); defaultFocusHighlightEnabled = false }
         root = FrameLayout(this).apply { addView(scroll, FrameLayout.LayoutParams(-1, -1)) }
         dev.cleanroom.launcher.ui.roomForMessage(content) { if (this::bar.isInitialized) bar else null }
-        setContentView(root)
+        live = dev.cleanroom.launcher.preview.LivePreview(this, root, scroll) { t }
+        setContentView(live.stage)
         syncLayoutDirection(resources.configuration)
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -104,6 +107,8 @@ class IconsActivity : ComponentActivity() {
             openKey = st.getString(S_OPEN); restoreY = st.getInt(S_SCROLL, -1)
         }
         onBackPressedDispatcher.addCallback(this, closeOnBack)
+        onBackPressedDispatcher.addCallback(this, previewBack)
+        live.onChange = { previewBack.isEnabled = it }
         applyTheme(ThemeManager.current)
         packs.refreshPacks()
         lifecycleScope.launch {
@@ -133,8 +138,9 @@ class IconsActivity : ComponentActivity() {
      */
     /** Task 014 D3: the cross-fade after a wallpaper change. */
     private val lookFade by lazy { dev.cleanroom.launcher.theme.LookFade(window, root, seeThrough = false) }
-    override fun onStop() { super.onStop(); lookFade.unregister() }
-    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean { app.themes.onTouch(ev); return super.dispatchTouchEvent(ev) }
+    override fun onStop() { super.onStop(); lookFade.unregister(); live.onStop() }
+    override fun onPause() { super.onPause(); live.onPause() }
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean { app.themes.onTouch(ev); return live.onTouch(ev) || super.dispatchTouchEvent(ev) }
 
     override fun onStart() {
         super.onStart()
@@ -145,6 +151,7 @@ class IconsActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        live.onResume(); live.prepare()
         awaitingPermission?.let { v ->
             awaitingPermission = null
             if (installer?.canInstall() == true) { permissionOff = null; begin(v) } else permissionOff = v
@@ -160,6 +167,18 @@ class IconsActivity : ComponentActivity() {
     }
 
     // ------------------------------------------------------------------ sections in the page (task 012 C)
+
+    private val previewBack = object : androidx.activity.OnBackPressedCallback(false) { override fun handleOnBackPressed() { live.back() } }
+
+    /** A tap on a pack ([pkg] empty: the system icons): once Home can show its icons, it stands behind the page. */
+    private fun chosen(pkg: String) {
+        val icons = live.home?.iconsShown()
+        val row = { content.findViewWithTag<View>("pack:$pkg") }
+        val at = IntArray(2).also { row()?.getLocationInWindow(it) }[1]
+        packs.choose(pkg.ifEmpty { null })
+        live.changed(dev.cleanroom.launcher.preview.LivePreview.Use(key = "pack", scene = dev.cleanroom.launcher.HomeActivity.Scene.HOME, control = row, caption = getString(R.string.setting_icons), anchor = row, at = at, give = 1000,
+            ready = { packs.failed.value != null || packs.chosen == pkg && packs.drawn }, worth = { h -> packs.failed.value == null && (icons == null || h.iconsShown() != icons) }))
+    }
 
     private val closeOnBack = object : androidx.activity.OnBackPressedCallback(false) {
         override fun handleOnBackPressed() { closeSection() }
@@ -219,6 +238,7 @@ class IconsActivity : ComponentActivity() {
         t = theme
         views = SettingsViews(this, theme, pad = 16f)
         ThemeKit.applyWindow(this, theme)
+        live.ground(theme)
         if (this::bar.isInitialized) root.removeView(bar)
         buildBar()
         render()
@@ -285,12 +305,12 @@ class IconsActivity : ComponentActivity() {
         val current = if (packs.unavailable.value) "" else chosen
         val card = views.card() // task 025 A3
         content.addView(card, views.cardParams().apply { topMargin = dp(8f) })
-        card.addView(choiceRow(getString(R.string.setting_icons_system), null, current.isEmpty()) { if (chosen.isNotEmpty()) packs.choose(null) }) // also lets go of a pack that is gone
+        card.addView(choiceRow(getString(R.string.setting_icons_system), null, current.isEmpty()) { if (chosen.isNotEmpty()) chosen("") }.apply { tag = "pack:" }) // also lets go of a pack that is gone
         for (p in installed) {
             val v = Families.variant(p.pkg)
             val upd = v?.let { installer?.updateFor(it) }
             val sub = if (upd != null) getString(R.string.icons_update_available, listingVersion()) else null
-            val pick = choiceRow(p.label, sub, current == p.pkg) { if (packs.preparing.value == null && current != p.pkg) packs.choose(p.pkg) }
+            val pick = choiceRow(p.label, sub, current == p.pkg) { if (packs.preparing.value == null && current != p.pkg) chosen(p.pkg) }.apply { tag = "pack:" + p.pkg }
             if (v == null) { card.addView(pick); continue }
             val key = MORE + p.pkg
             val more = android.widget.ImageButton(this).apply {

@@ -363,4 +363,33 @@
     <string name="notif_time_now">now</string>
     <string name="notif_time_min">%1$dm</string>
     <string name="notif_time_days">%1$dd</string>
+    <!-- Task 025 F2: in place of a row's value while Home can't show it yet. -->
+    <string name="setting_preparing">Preparing…</string>
+
+    <!-- Task 025 F3: invented contents behind the settings. The text typed starts the names and words of the others. -->
+    <string name="sample_query">da</string>
+    <string name="sample_name_1">Dana Whitlock</string>
+    <string name="sample_name_2">Omar Keller</string>
+    <string name="sample_name_3">Ruth Lindley</string>
+    <string name="sample_text_1">Are we still on for Friday?</string>
+    <string name="sample_text_2">I can bring the folding chairs</string>
+    <string name="sample_text_3">Great, see you both at six</string>
+    <string name="sample_summary">Garden evening</string>
+    <string name="sample_summary_text">3 new messages</string>
+    <string name="sample_download">Downloading</string>
+    <string name="sample_download_text">Trail map, 45%</string>
+    <string name="sample_contact_1">Dana Whitlock</string>
+    <string name="sample_contact_2">Daniel Osei</string>
+    <string name="sample_contact_3">Dahlia Crane</string>
+    <string name="sample_contact_4">Dario Lunt</string>
+    <string name="sample_contact_5">Dagmar Holt</string>
+    <string name="sample_contact_6">David Marsh</string>
+    <string name="sample_contact_7">Damian Frey</string>
+    <string name="sample_contact_8">Dalia Noor</string>
+    <string name="sample_message_1">Which day suits you best?</string>
+    <string name="sample_message_2">The dates are on the calendar now</string>
+    <string name="sample_message_3">What a lovely day it was</string>
+    <string name="sample_message_4">Can you send me the date again?</string>
+    <string name="sample_message_5">The dahlias are out already</string>
+    <string name="sample_message_6">Same day, same place</string>
 </resources>

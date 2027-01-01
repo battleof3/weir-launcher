@@ -38,6 +38,7 @@ import java.io.File
  *   --es op search                            every query of files/settings-queries.txt, what it finds into files/settings-hits.tsv
  *   --es op fill                              every setting at another value than its default
  *   --es op one                               one setting of Advanced on each page at another value (after reset)
+ *   --es op hold --ez on true|false           a page that turns transparent stays so, for pictures; a touch or Back still ends it
  *   --es op effect --es pack <package>        values with which every row has an effect; accesses are given by the script
  *   --es op nothing                           task 025 T11: no clock, agenda, pack, companion, weather, notifications, dot button
  *   --es op fill090                           the same as 0.9.0 stored it: without what came later; end the process right after it
@@ -68,6 +69,7 @@ class SettingsDebugReceiver : BroadcastReceiver() {
                 app.dot.setIcon(dev.cleanroom.launcher.dot.DotSymbols.ALL[2].id)
                 say("one each")
             }
+            "hold" -> open { a -> a.live.held = i.getBooleanExtra("on", true); say("hold ${a.live.held}") }
             "effect" -> {
                 app.settings.update { s -> s.copy(themeId = "hive", companion = "own", iconPlate = "note", noteColor = "mixed", topContent = TopContent.CLOCK_AGENDA, clockLayout = ClockLayout.STANDARD, weatherOn = true,
                     weatherPlace = WeatherPlace("Springfield", 39.8, -89.6), notificationsOn = true, dotShown = true, mediaOnHome = true, webSearchRow = true) }

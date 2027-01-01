@@ -146,6 +146,31 @@ class SearchController(
     /** The rows of an empty query are those of [prepare], a moment ago. */
     private var ready = false
 
+    // ---- task 025 F3: what stands behind the settings of the search
+
+    private var sample = false
+    /** Invented results from every source that is on, for an invented text. Nothing is searched, asked for or remembered; the apps are the user's own. */
+    fun showSample() {
+        val s = app.settings.current()
+        if (!sample) { sample = true; refreshWeb(); storeOk = storeIntent("x").resolveActivity(ctx.packageManager) != null }
+        webLabel = web.targetLabel(s.webTarget, ctx.getString(R.string.search_web_target_any))
+        val q = dev.cleanroom.launcher.preview.Samples.query(ctx)
+        val hint = ctx.getString(R.string.search_enter_hint)
+        val found = app.search.search(host.entries(), app.search.query(q), emptyMap()).map { it.entry }.ifEmpty { host.entries() }.take(3)
+        panel.fromBottom = s.resultsFromBottom
+        panel.showText(q)
+        val rows = SearchLayout.build(LayoutInput(q, found.mapIndexed { i, e -> SearchItem.Result(e, if (i == 0) hint else null) },
+            contactsOn = s.searchContacts, settingsOn = s.searchSettings, messagesOn = BuildConfig.SMS_SEARCH && s.searchMessages,
+            webRowShown = s.webSearchRow && webOk, webTarget = webLabel, storeAvailable = storeOk && s.appStoreRow, density = s.density,
+            contacts = SectionData(q, dev.cleanroom.launcher.preview.Samples.contacts(ctx)),
+            settings = SectionData(q, CuratedPages.all.filter { e -> "${e.title} ${e.keywords}".lowercase().split(' ').any { it.startsWith(q) } }.take(s.density.settings)),
+            messages = SectionData(q, dev.cleanroom.launcher.preview.Samples.messages(ctx).take(s.density.messages)),
+            contactsExpanded = false, noAppsText = ctx.getString(R.string.search_no_results)))
+        adapter.submit(if (s.resultsFromBottom) SearchLayout.fromField(rows) else rows)
+        panel.results.scrollToPosition(0)
+    }
+    fun endSample() { sample = false; adapter.submit(emptyList()); panel.showText("") }
+
     fun onClose() {
         active = false
         handler.removeCallbacks(askContacts)
@@ -360,7 +385,7 @@ class SearchController(
         if (messages.open(h)) host.opened(false) else toast(R.string.action_failed)
     }
 
-    override fun senderName(address: String) = messages.senderName(address)
+    override fun senderName(address: String) = if (sample) address else messages.senderName(address)
 
     override fun onShowMore() { state.expandContacts(); render() }
 

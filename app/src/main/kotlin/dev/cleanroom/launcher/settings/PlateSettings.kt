@@ -75,8 +75,8 @@ object PlateSettings {
         val random = ctx.settings.notesRandom
         addView(p.views.sectionHeader(ctx.str(R.string.note_mixed_group)).apply { setPaddingRelative(p.views.padPx, dp(p, 8), p.views.padPx, 0) })
         fun pick(value: Boolean) { ctx.store.update { it.copy(notesRandom = value) }; ctx.render() }
-        addView(p.views.optionRow(ctx.str(R.string.note_patterned), ctx.str(R.string.note_patterned_note), null, !random) { pick(false) })
-        addView(p.views.optionRow(ctx.str(R.string.note_random), ctx.str(R.string.note_random_note), null, random) { pick(true) })
+        addView(p.views.optionRow(ctx.str(R.string.note_patterned), ctx.str(R.string.note_patterned_note), null, !random, part = "note_mixed") { pick(false) })
+        addView(p.views.optionRow(ctx.str(R.string.note_random), ctx.str(R.string.note_random_note), null, random, part = "note_mixed") { pick(true) })
         if (random) addView(p.views.panelButton(ctx.str(R.string.note_shuffle)) {
             ctx.store.update { it.copy(noteSeed = kotlin.random.Random.nextInt()) }
         }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(p, 4) })

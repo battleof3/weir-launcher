@@ -1160,6 +1160,9 @@ class CompanionController(private val host: Host, private val root: FrameLayout,
     /** The center, in dp, for a test finger to start a drag on. */
     fun debugCenter(): Pair<Float, Float> = (if (walks) cat.x else x) / dp to (if (walks) cat.y else y) / dp
 
+    /** Task 025 F3: one act, to show that it moves. */
+    fun playOnce() { idleAct(SystemClock.uptimeMillis()); apply(); arm() }
+
     fun debugAct(name: String) {
         val now = SystemClock.uptimeMillis()
         moved = 0f

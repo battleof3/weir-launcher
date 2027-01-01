@@ -33,7 +33,7 @@ class CheckPanel(private val p: PanelScope, private val checks: () -> List<Check
         shown = sig()
         for (c in checks()) {
             val note = if (c.attention) resources.getString(R.string.setting_access_missing) else c.why ?: c.note
-            val row = p.views.optionRow(c.title, note, null, c.on, multi = true, on = c.why == null || c.attention) {
+            val row = p.views.optionRow(c.title, note, null, c.on, multi = true, on = c.why == null || c.attention, part = c.id) {
                 asking = if (c.set(!c.on)) null else c.id
                 post { fill() }
             }

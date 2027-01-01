@@ -331,6 +331,8 @@ class IconPackManager(private val app: LauncherApp, private val scope: Coroutine
     /** The chosen pack's profile (null with System icons or while unavailable). */
     val profile: PackProfile? get() = packState?.profile
     val chosen: String get() = if (ready) settings.current.pack else ""
+    /** Nothing is being read or drawn anew for the icon settings as they are. */
+    val drawn: Boolean get() = _preparing.value == null && (_style.value == null || _style.value?.fullKey == app.icons.styleKey)
     /** The pack whose icons are shown now (null: system icons). */
     val activePack: String? get() = packState?.pkg?.takeIf { it == chosen }
 

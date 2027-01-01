@@ -1,5 +1,6 @@
 package dev.cleanroom.launcher.ui
 
+import dev.cleanroom.launcher.ui.clock.alignTo
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
@@ -312,8 +313,8 @@ class TopArea(context: Context) : FrameLayout(context) {
             if (p.topMargin != up) { p.topMargin = up; l.layoutParams = p }
         } }
         val ta = if (centered) View.TEXT_ALIGNMENT_CENTER else View.TEXT_ALIGNMENT_VIEW_START
-        timeView?.textAlignment = ta
-        dateView?.textAlignment = ta
+        timeView?.alignTo(ta)
+        dateView?.alignTo(ta)
         weatherBadge?.visibility = if (weather == null) View.GONE else View.VISIBLE
         agendaList?.side(look.align, own = if (centered) Gravity.CENTER_HORIZONTAL else Gravity.START)
         // QA r16: the paddings differ (44 and 16 dp), which put centered content about 40 px right of the screen's center.
@@ -522,7 +523,7 @@ class TopArea(context: Context) : FrameLayout(context) {
         clock = col; head = b.head; dateLine = b.dateLine; weatherBadge = b.weatherBadge
         styleClock(ThemeManager.current)
         b.setWeather(weather)
-        pad()
+        applyArrangement()
         agendaList?.let { it.visibility = if (it.bind(agenda)) View.VISIBLE else View.GONE }
         applyFormats()
         onData()
@@ -949,7 +950,7 @@ class TopArea(context: Context) : FrameLayout(context) {
     }
 
     private fun updateListening() {
-        val want = listening && content == TopContent.WIDGET
+        val want = listening && content == TopContent.WIDGET && (context as? Still)?.still != true // the platform tells one listener per app: Home itself
         if (want) {
             try { host.startListening() } catch (e: Exception) { /* the widget service may be busy; the next start retries */ }
             if (!receiverOn) {
@@ -960,7 +961,7 @@ class TopArea(context: Context) : FrameLayout(context) {
                     addDataScheme("package")
                 }, Context.RECEIVER_NOT_EXPORTED)
             }
-        } else {
+        } else if ((context as? Still)?.still != true) {
             try { host.stopListening() } catch (e: Exception) { }
             if (receiverOn) { receiverOn = false; try { context.unregisterReceiver(packageReceiver) } catch (e: Exception) { } }
         }

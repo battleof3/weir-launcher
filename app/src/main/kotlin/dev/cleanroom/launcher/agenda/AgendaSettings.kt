@@ -70,7 +70,7 @@ object AgendaSettings {
                 if (act.isFinishing || act.isDestroyed) return@runOnUiThread
                 if (list.isEmpty()) { text(R.string.setting_calendars_none); return@runOnUiThread }
                 val choices = ctx.store.current().calendars
-                for (c in list) box.addView(p.views.optionRow(c.name, c.account.takeIf { it.isNotEmpty() && it != c.name }, null, choices.shown(c.id, c.systemVisible), multi = true) { mark ->
+                for (c in list) box.addView(p.views.optionRow(c.name, c.account.takeIf { it.isNotEmpty() && it != c.name }, null, choices.shown(c.id, c.systemVisible), multi = true, part = "agenda_calendars") { mark ->
                     mark.isChecked = !mark.isChecked
                     ctx.store.update { it.copy(calendars = it.calendars.with(c.id, mark.isChecked)) }
                 }, LinearLayout.LayoutParams(-1, -2))

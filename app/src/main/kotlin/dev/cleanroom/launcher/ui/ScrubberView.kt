@@ -590,6 +590,7 @@ class ScrubberView(context: Context) : View(context) {
             drawStrip(c, drawLeft, ta, fingerU, fingerY, ta)
             if (restVisible && ta < 1f) drawStrip(c, leftSide, 0f, fingerU, fingerY, 1f - ta)
         }
+        if (marked) { markPaint.color = dev.cleanroom.launcher.theme.Contrast.withAlpha(th.markAccent, 0x60); c.drawCircle(fingerX, fingerY, dp(FINGER_DP), markPaint) }
     }
 
     /**
@@ -713,7 +714,8 @@ class ScrubberView(context: Context) : View(context) {
     }
 
     /** 020 C7, 026 C3: a still picture of the bulge with [item] selected, for the settings' previews: at its limit, or with the finger on the resting line. The indicator is left out. */
-    fun showStill(item: Int, onLine: Boolean) {
+    fun showStill(item: Int, onLine: Boolean, mark: Boolean = false) {
+        animator.cancel(); marked = mark
         picture = true; touching = true; leaning = ValueAnimator.areAnimatorsEnabled(); touchAnim = 1f; drawLeft = leftSide
         selected = item
         val b = bulgeFor(leftSide, 0f, 0f, 1f)
@@ -724,6 +726,16 @@ class ScrubberView(context: Context) : View(context) {
         invalidate()
     }
     private var picture = false
+    /** Where the finger is, drawn as a mark (026 C3). */
+    private var marked = false
+    private val markPaint by lazy { Paint(Paint.ANTI_ALIAS_FLAG) }
+    /** After [showStill]: as nobody touches it. */
+    fun letGo() {
+        if (!picture) return
+        picture = false; marked = false; touching = false; touchAnim = 0f; drawLeft = leftSide
+        bulge.kept = 0f
+        invalidate()
+    }
     /** How far above the selected letter the bulge of [showStill] ends at most (px), whatever the settings. */
     fun flank(item: Int): Float {
         val t = travel; val w = distance; travel = StripTuning.TRAVEL_TO; distance = StripTuning.DISTANCE_FROM
@@ -774,6 +786,8 @@ class ScrubberView(context: Context) : View(context) {
         const val LETTER_HALF = 0.42f
         /** About 1/255: drawn, but not to be seen. */
         private const val UNSEEN = 0.004f
+        /** The mark of a finger: about a fingertip. */
+        private const val FINGER_DP = 16f
         /** Set by the debug build's strip command only: the previews' shares of the tilt in place of drawn ones. */
         var fixedShares = false
         /** Debug builds only: the strips now in a window, for the debug strip command. */

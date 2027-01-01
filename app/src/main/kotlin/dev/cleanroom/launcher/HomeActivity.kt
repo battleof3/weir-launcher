@@ -106,7 +106,14 @@ import kotlin.math.min
  * The single home activity. Three states layered over the wallpaper: Home (favorites), the app list and search,
  * plus the reorder screen as an overlay of Home. The letter strip bridges Home and the app list.
  */
-class HomeActivity : ComponentActivity(), SearchHost {
+open class HomeActivity : ComponentActivity(), SearchHost, dev.cleanroom.launcher.ui.Still {
+
+    /**
+     * Task 025 F: this Home is the picture behind the settings ([dev.cleanroom.launcher.preview.PreviewHome]): it shows what Home shows and does nothing.
+     * It asks for nothing, counts and stores nothing, starts no request and tells the system nothing, and its changes come without a motion of their own.
+     */
+    protected open val inert get() = false
+    override val still get() = inert
 
     private enum class Mode { HOME, LIST, SEARCH }
 
@@ -299,7 +306,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     /** Runs before every draw and when the focus or the activity's state changes: whatever opens over Home draws a frame. */
     private fun updateFront() {
         if (!homeFront.used) return
-        homeFront.front = resumedNow && hasWindowFocus() && ready && revealed && mode != Mode.SEARCH && !reorderShown && !notifPanel.isOpen && !agendaSheet.isOpen &&
+        homeFront.front = (!inert || seen) && resumedNow && hasWindowFocus() && ready && revealed && mode != Mode.SEARCH && !reorderShown && !notifPanel.isOpen && !agendaSheet.isOpen &&
             !dot.overlayOpen && !choosingIcon && sheet?.isShowing != true && !HomeDialogs.anyShowing
     }
     // ---- task 017 A, C: parallax
@@ -474,7 +481,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         app = application as LauncherApp
         UiScale.factor = UiScale.forStep(app.settings.sizeStepNow()) // before any row view exists (task 004 B6)
         builtScale = UiScale.factor
-        app.repo.modelBuilder = { list -> val n = System.currentTimeMillis(); val recent = app.settings.recentAppsNow(); Built(list, false, emptyMap(), n, AppListBuilder.build(list, false, emptyMap(), n, recent, ::hides), recent) }
+        if (!inert) app.repo.modelBuilder = { list -> val n = System.currentTimeMillis(); val recent = app.settings.recentAppsNow(); Built(list, false, emptyMap(), n, AppListBuilder.build(list, false, emptyMap(), n, recent, ::hides), recent) }
         lastDensity = resources.configuration.densityDpi; lastFontScale = resources.configuration.fontScale
         WindowCompat.setDecorFitsSystemWindows(window, false)
         if (Build.VERSION.SDK_INT >= 28) window.attributes.layoutInDisplayCutoutMode =
@@ -485,14 +492,16 @@ class HomeActivity : ComponentActivity(), SearchHost {
             systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE // task 012 H
         }
         Perf.once("activityCreate")
-        app.themes.homeCreated() // task 014: the variant and the kept colors are known before anything is built
+        if (!inert) app.themes.homeCreated() // task 014: the variant and the kept colors are known before anything is built
         appliedTheme = ThemeManager.current
         buildViews()
         Perf.once("viewsBuilt")
         app.prepareHome()
         dot.atOnce = true
-        if (!app.gpuPrograms && !homeWasBuilt) root.drawFirstAsPicture()
-        homeWasBuilt = true
+        if (!inert) {
+            if (!app.gpuPrograms && !homeWasBuilt) root.drawFirstAsPicture()
+            homeWasBuilt = true
+        }
         loadCachedStrip()
         setContentView(root)
         syncLayoutDirection(resources.configuration)
@@ -533,7 +542,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         }
         root.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, orr, ob -> if (b - t != ob - ot || r - l != orr - ol) { layoutFavs(); root.post { companion?.refresh() } } }
 
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+        if (!inert) onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = onBack()
         })
 
@@ -556,14 +565,15 @@ class HomeActivity : ComponentActivity(), SearchHost {
         root.postDelayed({ revealed = true; updateScrubberVisibility() }, ICON_GRACE_MS)
         lifecycleScope.launch { app.dot.state.filterNotNull().collect { dot.onAssignments(it) } }
         lifecycleScope.launch { app.dot.icon.collect { dot.onIcon(it) } }
-        app.onDotPackageTouched = { dot.onPackageTouched(it) }
-        app.icons.onFirstKey = { if (!revealed) updateScrubberVisibility(); if (entriesLoaded) app.icons.keepOnDisk(visibleFavs) } // task 010 E2: the icon style is known now
+        if (inert) { app.icons.restyleListeners += drawIcons }
+        if (!inert) app.onDotPackageTouched = { dot.onPackageTouched(it) }
+        if (!inert) app.icons.onFirstKey = { if (!revealed) updateScrubberVisibility(); if (entriesLoaded) app.icons.keepOnDisk(visibleFavs) } // task 010 E2: the icon style is known now
         firstRunSession = !app.settings.homePromptShown
-        lifecycleScope.launch { app.notifications.previews.collect { previewMap = it; applyPreviews() } }
+        lifecycleScope.launch { app.notifications.previews.collect { if (samples == null) { previewMap = it; applyPreviews() } } }
         // Task 005: weather and the agenda's next events in the top area (served from memory; Home never waits for them).
         lifecycleScope.launch { app.weather.display.collect { topArea.setWeather(it) } }
         // Task 006 A: the working sign, the short animation after a manual refresh, and the brief sign when it failed.
-        lifecycleScope.launch { app.weather.manual.collect { ev ->
+        if (!inert) lifecycleScope.launch { app.weather.manual.collect { ev ->
             val here = !dev.cleanroom.launcher.weather.WeatherCard.isOpen // else the card says it
             if (here) dev.cleanroom.launcher.weather.WeatherUi.say(arrow, ev)
             if (ev is dev.cleanroom.launcher.weather.ManualEvent.Finished) {
@@ -885,6 +895,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             }
         }
         root.addView(scrubber, FrameLayout.LayoutParams(-1, -1)) // full width: the strip can be drawn on, and started from, either edge (B1)
+        fadeInPlace()
         dot = DotController(dotHome, app)
         dot.attach(root)
         watch(android.view.ViewTreeObserver.OnGlobalLayoutListener { applyModalA11y() })
@@ -963,6 +974,12 @@ class HomeActivity : ComponentActivity(), SearchHost {
         })
     }
 
+    /**
+     * QA r42: Home and search fade as single drawings, not each through a picture of the whole screen of its own: two of those took most of the first
+     * frames after the lift. Where drawings lie over each other the fade differs by a little for the tenth of a second it lasts.
+     */
+    private fun fadeInPlace() { for (v in listOf(homeLayer, topScrim, scrubber, searchPanel)) v.forceHasOverlappingRendering(false) }
+
     /** Task 031: Home under the finger, and search coming in. */
     private val motion by lazy { dev.cleanroom.launcher.ui.HomeMotion(resources.displayMetrics.density, object : dev.cleanroom.launcher.ui.HomeMotion.Host {
         override fun shift(px: Float) { homeBody.translationY = px }
@@ -973,6 +990,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     /** 031 B: during the pull search is made ready out of sight, a little in each frame: what the lift would have to wait for. It asks nobody for anything. */
     private val prepareSearch = Runnable {
         if (mode != Mode.HOME || root.swipe?.pulling != true) return@Runnable
+        endWarmSearch()
         searchCtl.prepare()
         root.post(layOutSearch)
     }
@@ -1110,7 +1128,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
      * exist, the list layer is drawn once at an alpha that cannot be seen (about 1/255), then hidden again.
      */
     private fun warmList() {
-        if (warmed || !revealedOnce || !entriesLoaded || !::listLayer.isInitialized) return
+        if (inert || warmed || !revealedOnce || !entriesLoaded || !::listLayer.isInitialized) return
         warmed = true
         root.postDelayed({
             if (listShown || mode != Mode.HOME) return@postDelayed
@@ -1120,8 +1138,34 @@ class HomeActivity : ComponentActivity(), SearchHost {
             root.postDelayed({
                 warming = false
                 if (!listShown) { listLayer.visibility = View.INVISIBLE; listLayer.alpha = 0f }
+                root.postDelayed(warmSearch, 60)
             }, 150)
         }, 700)
+    }
+
+    /**
+     * QA r42: nor must the first swipe pay for the first draw of search, nor for the GPU's programs that draw it and Home while they fade: with its
+     * rows for an empty query it is drawn for a moment, unseen, and takes no touch.
+     */
+    private val warmSearch = Runnable {
+        if (mode != Mode.HOME || listShown || root.swipe?.pulling == true || motion.opening || searchPanel.visibility != View.GONE || homeLayer.alpha != 1f) return@Runnable
+        searchCtl.prepare()
+        searchPanel.applyInsets(bars.left, bars.right, bars.top, bars.bottom, keyboard.edge)
+        searchPanel.warming = true
+        // As the opening draws them: between two pixels, and none of them whole.
+        searchPanel.enter(-10.5f); searchPanel.alpha = UNSEEN; searchPanel.visibility = View.VISIBLE
+        homeBody.translationY = -0.25f
+        for (v in listOf(homeLayer, scrubber, topScrim)) v.alpha = ALL_BUT
+        root.postDelayed(warmSearchEnd, 80)
+    }
+    private val warmSearchEnd = Runnable { endWarmSearch() }
+    private fun endWarmSearch() {
+        if (!searchPanel.warming) return
+        root.removeCallbacks(warmSearchEnd)
+        searchPanel.warming = false
+        searchPanel.enter(0f); searchPanel.alpha = 1f; searchPanel.visibility = View.GONE
+        homeBody.translationY = motion.s
+        homeLayer.alpha = 1f; scrubber.alpha = 1f; topScrim.alpha = 1f
     }
 
     /** Warms the magnified glyphs on a hidden copy of the strip; the visible strip is not touched (it must stay drawn). */
@@ -1163,6 +1207,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
      */
     private fun settle() {
         if (!::searchPanel.isInitialized || revealing) return
+        endWarmSearch()
         motion.finish()
         listLayer.animate().cancel(); homeLayer.animate().cancel(); searchPanel.animate().cancel()
         listLayer.alpha = if (listShown) 1f else 0f
@@ -1180,7 +1225,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         // Home's labels are white, so the veil behind them darkens the top and the status-bar icons stay light on every wallpaper.
         // Task 008: a light theme (Daylight, Paper) has dark text and a light veil or cover: the icons are dark there.
         val light = !ThemeManager.current.dark
-        if (light != barsLight) { barsLight = light; dev.cleanroom.launcher.theme.SurfaceKit.bars(window, ThemeManager.current) }
+        if (light != barsLight && !inert) { barsLight = light; dev.cleanroom.launcher.theme.SurfaceKit.bars(window, ThemeManager.current) }
         // White icons need a soft darkening behind them unless the wallpaper is known to be dark at the top (DECISIONS r2 #1).
         if (::topScrim.isInitialized) topScrim.visibility = if ((mode == Mode.HOME || motion.leaving) && !listShown && !reorderShown) View.VISIBLE else View.GONE
     }
@@ -1190,6 +1235,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
      * bring it back, the options sheet and cards in windows of their own too. Checked before every draw and when the window's focus changes; the system is only told about changes.
      */
     private fun updateStatusBar() {
+        if (inert) return
         val plain = hasWindowFocus() && plainHome()
         if (plain != homePlain) { homePlain = plain; if (plain) homeSince = android.os.SystemClock.uptimeMillis() }
         val rest = mode == Mode.HOME && !listShown && !reorderShown && !scrubbing && !notifPanel.isOpen && !agendaSheet.isOpen && !dot.overlayOpen && !choosingIcon &&
@@ -1262,6 +1308,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun applySettings(s: Settings) {
         val oldTopHeight = settings.topHeightDp
         settings = s
+        if (inert && UiScale.forStep(s.sizeStep) != builtScale) { outdated = true; return } // the host makes another one
         media.onSetting(s.mediaOnHome)
         if (s.topHeightDp != oldTopHeight && homeCovered()) pendingHome = true
         if (UiScale.forStep(s.sizeStep) != builtScale && !isDestroyed) { // size changed: rows are rebuilt (no process restart)
@@ -1277,8 +1324,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
         applyPreviews()
         root.removeCallbacks(enableAnim); root.postDelayed(enableAnim, 400)
         updateHint()
-        if (app.takeDotMenuAsk()) openDotMenu() // settings asked for it, and Home was made anew or came without an intent
-        if (mode == Mode.SEARCH) searchCtl.refresh(searchPanel.field.text.toString())
+        if (!inert && app.takeDotMenuAsk()) openDotMenu() // settings asked for it, and Home was made anew or came without an intent
+        if (inert) root.post { restand() }
+        else if (mode == Mode.SEARCH) searchCtl.refresh(searchPanel.field.text.toString())
         scrubber.leftSide = s.stripLeft
         scrubber.bothEdges = s.stripBothEdges
         scrubber.larger = s.stripLarger; scrubber.tilt = s.letterTilt; scrubber.travel = s.letterTravel; scrubber.distance = s.letterDistance
@@ -1337,11 +1385,11 @@ class HomeActivity : ComponentActivity(), SearchHost {
         applyPendingSelect()
         updateLoadingState(animate = true)
         tryRestore()
-        if (mode == Mode.SEARCH) refreshSearch(searchPanel.field.text.toString())
+        if (mode == Mode.SEARCH && !inert) refreshSearch(searchPanel.field.text.toString())
         // Rows that were showing a placeholder (or a just-evicted icon) draw again and reload it; warm the rest.
         for (rv in listOf(favs, listRv, searchPanel.results)) for (i in 0 until rv.childCount) rv.getChildAt(i).invalidate()
-        app.icons.onChanged = { for (i in 0 until favs.childCount) favs.getChildAt(i).invalidate() }
-        app.icons.onRetry = { for (rv in listOf(favs, listRv, searchPanel.results, reorderPanel.list)) for (i in 0 until rv.childCount) rv.getChildAt(i).invalidate() }
+        if (!inert) app.icons.onChanged = { for (i in 0 until favs.childCount) favs.getChildAt(i).invalidate() }
+        if (!inert) app.icons.onRetry = { for (rv in listOf(favs, listRv, searchPanel.results, reorderPanel.list)) for (i in 0 until rv.childCount) rv.getChildAt(i).invalidate() }
         app.icons.prefetch(visibleFavs + model.rows.mapNotNull { (it as? AppRow)?.entry })
     }
 
@@ -1389,7 +1437,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             appliedTheme.id, s.favoritesInBlock).joinToString(" ")
         val held = if (topHeld) app.topHeight.split('\t').let { p -> if (p.size == 2 && p[0] == what) p[1].toIntOrNull()?.takeIf { it in 1..root.height } else null } else null
         val top = dev.cleanroom.launcher.ui.LowPlacement.heldHeight(natural, topArea.clockHeight(), held, free)
-        if (top > 0) app.saveTopHeight("$what\t$top")
+        if (top > 0 && !inert) app.saveTopHeight("$what\t$top")
         return top
     }
 
@@ -1893,7 +1941,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         val d = resources.displayMetrics.density
         val spot = if (scenes.isEmpty()) null else dev.cleanroom.launcher.weather.ArrowPlace.choose(scenes, dev.cleanroom.launcher.weather.RefreshArrow.size(symbol, d), dpi(dev.cleanroom.launcher.weather.RefreshArrow.GAP_DP), targetLeast)
         probe.stopData()
-        app.saveArrowPlace(arrowLook, spot?.name ?: "-")
+        if (!inert) app.saveArrowPlace(arrowLook, spot?.name ?: "-")
         arrowSpot = spot
         homeLayer.invalidate() // placed before the next draw
     }
@@ -2021,6 +2069,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     private fun showList(animate: Boolean) {
         if (listShown) return
+        endWarmSearch()
         listShown = true
         warming = false
         listRv.stretch.drop()
@@ -2313,7 +2362,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         favs.post { favs.scrollToPosition(0) }
     }
 
-    private fun toast(res: Int) = snack.show(getString(res))
+    private fun toast(res: Int) { if (!inert) snack.show(getString(res)) }
 
     // ------------------------------------------------------------------ search
 
@@ -2321,6 +2370,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
     private fun openSearch(initial: String = "", swiped: Boolean = false) {
         searchPanel.results.stretch.drop()
         if (mode == Mode.SEARCH || !ready) return
+        endWarmSearch()
         val moves = swiped && Motion.enabled(this)
         if (!moves) { root.swipe?.giveUp(); motion.drop() }
         root.removeCallbacks(prepareSearch); root.removeCallbacks(layOutSearch)
@@ -2423,8 +2473,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
             Context.RECEIVER_NOT_EXPORTED)
         topArea.start()
         media.onStart(settingsLoaded && settings.mediaOnHome)
-        app.weather.onHomeStarted()
-        app.agenda.onHomeStarted()
+        if (!inert) { app.weather.onHomeStarted(); app.agenda.onHomeStarted() }
         // Not on the start-up path: the listeners are registered once the first frames are out (cold start must not get slower).
         root.removeCallbacks(registerTime); root.postDelayed(registerTime, 350)
         refreshTimes()
@@ -2502,8 +2551,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         topArea.cancelWeatherAnim()
         media.onStop()
         favHintPending = false // the hint belongs to the moment of adding; not shown after the user left
-        app.weather.onHomeStopped()
-        app.agenda.onHomeStopped()
+        if (!inert) { app.weather.onHomeStopped(); app.agenda.onHomeStopped() }
         agendaSheet.close(animate = false)
         settle()
         sheet?.dismiss()
@@ -2540,9 +2588,10 @@ class HomeActivity : ComponentActivity(), SearchHost {
         watching.clear()
     }
 
-    private val turn = ++turns
+    private val turn = if (inert) -1 else ++turns
     override fun onDestroy() {
         unwatch()
+        app.icons.restyleListeners -= drawIcons
         if (turn == turns) { // no newer Home has put its own there
             app.onDotPackageTouched = null
             app.icons.onChanged = null; app.icons.onRetry = null; app.icons.onFirstKey = null; app.repo.modelBuilder = null
@@ -2560,6 +2609,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         quickWay?.focusChanged(hasFocus)
         if (::homeLayer.isInitialized) updateFront()
         if (::homeLayer.isInitialized) updateStatusBar() // a sheet or card in a window of its own came or went (QA r24 p2, 012 T16)
+        if (inert) return
         if (hasFocus) {
             settle(); applyPreviews()
             // Asked again with the focus: a request made while the window was still coming up was once seen without effect.
@@ -2932,13 +2982,14 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     /** Access revoked in system settings: the toggle turns off and held data goes (06 §1.6). */
     private fun verifyAccess() {
+        if (inert) return
         val granted = NotificationAccess.isGranted(this)
         if (settings.notificationsOn && !granted && settingsLoaded) app.settings.update { it.copy(notificationsOn = false) }
         app.notifications.checkHealth(granted)
     }
 
     private fun updateHint() {
-        if (!::notifHint.isInitialized) return
+        if (!::notifHint.isInitialized || inert) return
         if (settingsLoaded && settings.notificationsOn && !app.settings.notifHintDone) app.settings.notifHintDone = true // data from before: on once = done
         val show = settingsLoaded && ready && !settings.notificationsOn && !app.settings.notifHintDone && !firstRunSession &&
             (mode == Mode.HOME || motion.leaving) && !listShown && !reorderShown
@@ -2979,6 +3030,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
         applyPreviews()
         root.removeCallbacks(enableAnim); root.postDelayed(enableAnim, 400)
         updateHint()
+        if (inert) return
         if (app.takeDotMenuAsk()) openDotMenu() // settings asked for it, and Home was made anew or came without an intent
         if (mode == Mode.SEARCH) searchCtl.onResume() // permission or settings may have changed meanwhile
         root.removeCallbacks(packCheck); root.postDelayed(packCheck, 2500) // well after Home's first frames
@@ -3019,6 +3071,82 @@ class HomeActivity : ComponentActivity(), SearchHost {
     }
     private var picturedBars: Insets? = null
 
+    // ------------------------------------------------------------------ task 025 F3: what stands behind the settings
+
+    /** What the picture shows. */
+    internal enum class Scene { HOME, LIST, LIST_END, STRIP, STRIP_LINE, SEARCH, NOTICE, NOTICE_LIST }
+    private var scene = Scene.HOME
+    /** Sample notifications in place of the real ones, while they are asked for. */
+    private var samples: dev.cleanroom.launcher.preview.Samples.Notice? = null
+    /** The picture is on the screen. */
+    internal var seen = false
+        set(v) { if (field == v) return; field = v; updateFront(); if (v) { topArea.refreshClock(); applyPreviews() } }
+    /** It was built for another size of text and icons. */
+    internal var outdated = false
+        private set
+    /** It shows Home as it will stay: nothing it needs is still being read or drawn. */
+    internal val settled get() = ready && revealed && entriesLoaded && favIconsSettled() && root.width > 0
+    /** What the first favorites look like, to see whether a change of icons can be seen. */
+    internal fun iconsShown(): List<Any?> = visibleFavs.map { app.icons.cached(it) }
+    /** A look that isn't stored yet: a finger is choosing a color (028 C). */
+    internal fun wear(t: dev.cleanroom.launcher.theme.Theme) { if (inert && ::root.isInitialized) applyTheme(t) }
+    internal val hasFavorites get() = visibleFavs.isNotEmpty()
+    internal val mediaShown get() = mediaReserve > 0
+    private val drawIcons: () -> Unit = { redrawIcons() }
+    private fun redrawIcons() { for (rv in listOf(favs, listRv, searchPanel.results)) for (i in 0 until rv.childCount) rv.getChildAt(i).invalidate() }
+
+    internal fun stand(s: Scene, notice: dev.cleanroom.launcher.preview.Samples.Notice? = null) {
+        val list = s != Scene.HOME && s != Scene.SEARCH && s != Scene.NOTICE
+        scrubber.letGo(); scrubbing = false
+        if (spotActive) endSpotlight()
+        if (mode == Mode.SEARCH && s != Scene.SEARCH) { mode = Mode.HOME; searchCtl.endSample(); searchPanel.visibility = View.GONE }
+        if (!list) hideList(false) else if (!listShown) showList(false)
+        scene = s
+        samples = notice
+        if (notice != null) previewMap = notice.previews(settings.groupPreview, settings.showCallProgress, if (list) listOfNotNull(firstOfList()) else visibleFavs.take(1)) else previewMap = app.notifications.previews.value
+        applyPreviews()
+        homeLayer.alpha = if (list) 0f else 1f; scrubber.alpha = 1f
+        when (s) {
+            Scene.LIST, Scene.NOTICE_LIST -> { listRv.stopScroll(); (listRv.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(0, 0); scrubber.highlightIndex = 1 }
+            Scene.LIST_END -> { listRv.stopScroll(); scrollListTo(scrubber.items.size - 1, jump = true); scrubber.highlightIndex = scrubber.items.size - 1 }
+            Scene.STRIP, Scene.STRIP_LINE -> hold(s == Scene.STRIP_LINE)
+            Scene.SEARCH -> {
+                mode = Mode.SEARCH
+                searchPanel.applyInsets(bars.left, bars.right, bars.top, bars.bottom, bars.bottom)
+                searchPanel.enter(0f); searchPanel.alpha = 1f; searchPanel.visibility = View.VISIBLE
+                searchCtl.showSample()
+                updateScrubberVisibility()
+            }
+            else -> { favs.stopScroll(); favs.scrollToPosition(0) }
+        }
+        updateScrubberVisibility(); refreshDot()
+        if (pendingHome && !homeCovered()) flushPending.run()
+        parallaxList()
+    }
+    private fun restand() { if (!isDestroyed && ready) stand(scene, samples) }
+    private fun firstOfList() = model.rows.firstNotNullOfOrNull { (it as? AppRow)?.entry }
+
+    /** The strip as under a finger at mid-height, at the bulge's limit or on the letters' line. */
+    private fun hold(onLine: Boolean) {
+        val items = scrubber.items
+        val i = (items.size / 2).coerceIn(0, items.size - 1)
+        scrubbing = true; refreshDot()
+        spotActive = settings.scrubOnlySection
+        touchedItem = items.getOrNull(i)
+        if (entriesLoaded && i > 0) scrollListTo(i, jump = true)
+        scrubber.highlightIndex = i
+        scrubber.showStill(i, onLine, mark = onLine)
+    }
+
+    /** Movement shows itself once (F3). */
+    internal fun moveOnce(what: String) {
+        when (what) {
+            "parallax_scroll" -> { listRv.smoothScrollBy(0, dpi(220f)); listRv.postDelayed({ if (listShown) listRv.smoothScrollBy(0, -dpi(220f)) }, 700) }
+            "springy_ends" -> { listRv.scrollToPosition(0); listRv.post { listRv.stretch.show(dp(72f)) } }
+            "companion_animate" -> root.postDelayed({ companion?.playOnce() }, 200)
+        }
+    }
+
     // ------------------------------------------------------------------ default home prompt
 
 
@@ -3026,7 +3154,7 @@ class HomeActivity : ComponentActivity(), SearchHost {
 
     /** A single, dismissible offer to become the default home app (first launch only). */
     private fun maybePromptHome() {
-        if (app.settings.homePromptShown) return
+        if (inert || app.settings.homePromptShown) return
         app.settings.homePromptShown = true
         if (isDefaultHome()) return
         AlertDialog.Builder(this)
@@ -3080,6 +3208,9 @@ class HomeActivity : ComponentActivity(), SearchHost {
         /** The pull down at the list's top: a release within this time counts as a flick (DECISIONS, app list). */
         const val PULL_FLICK_MS = 300L
         const val STATE_SEARCH = "search_query"
+        /** Drawn, but not seen; and nearly all there. */
+        const val UNSEEN = 0.004f
+        const val ALL_BUT = 0.996f
         /** A HOME intent this soon after a pull was taken back belongs to the press that did it. */
         const val GAVE_UP_MS = 700L
         const val REVEAL_GRACE_MS = 600L

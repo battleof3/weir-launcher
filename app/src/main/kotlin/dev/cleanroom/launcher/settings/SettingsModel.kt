@@ -229,6 +229,10 @@ interface SettingsContext {
      * [shown] gets the color as the theme shows it, a moment later. null: the drag is over.
      */
     fun previewAccent(color: Int?, shown: (Int) -> Unit)
+    /** Task 025 F: the wheel or the slider of [picker] changes the accent: the page turns transparent around it. */
+    fun picking(picker: View) {}
+    /** Task 025 F5: the open section of row [id] changed its height: the page brings it as low as it goes. False: it stays where it is. */
+    fun lower(id: String): Boolean = false
     fun requestPermission(permission: String, onResult: (Boolean) -> Unit)
     /** Opens [category] (at [target], an item or section id, when given), e.g. a link row from one category to another. */
     fun open(category: SettingsCategory, target: String? = null)

@@ -30,6 +30,10 @@ import dev.cleanroom.launcher.theme.ThemeKit
 class SettingsViews(private val a: Activity, private val t: Theme,
     /** From a row's text to the edge of what holds it: the screen, or a card ([card]), which has [CARD_DP] around it. */
     private val pad: Float = 24f) {
+    /** Task 025 F: a control changes something: its view, the setting it belongs to where that isn't the row's own, whether it is a slider, and the change. */
+    fun interface Used { fun by(v: View, part: String?, slider: Boolean, change: () -> Unit) }
+    var used = Used { _, _, _, change -> change() }
+
     private fun dp(v: Float) = (v * a.resources.displayMetrics.density).toInt()
     /** The room beside a row's text, for contents that are laid out elsewhere. */
     val padPx get() = dp(pad)
@@ -303,10 +307,10 @@ class SettingsViews(private val a: Activity, private val t: Theme,
      * Task 024 C1: a value picked from a few short [options], side by side on as many lines as they need; [faces]: the font each is written in.
      * Each is a radio button named with [group]. [onPick] gets its place.
      */
-    fun pills(group: CharSequence, options: List<CharSequence>, current: Int, faces: List<android.graphics.Typeface>? = null, onPick: (Int) -> Unit): View {
+    fun pills(group: CharSequence, options: List<CharSequence>, current: Int, faces: List<android.graphics.Typeface>? = null, part: String? = null, onPick: (Int) -> Unit): View {
         val row = WrapRow(a, dp(8f))
         fun mark(at: Int) { for (i in 0 until row.childCount) markPill(row.getChildAt(i) as TextView, i == at) }
-        for ((i, o) in options.withIndex()) row.addView(pill(o, group, faces?.get(i)) { mark(i); onPick(i) }, ViewGroup.LayoutParams(-2, -2))
+        for ((i, o) in options.withIndex()) row.addView(pill(o, group, faces?.get(i)) { mark(i); if (part == null) onPick(i) else used.by(row, part, false) { onPick(i) } }, ViewGroup.LayoutParams(-2, -2))
         mark(current)
         return row
     }
@@ -344,7 +348,7 @@ class SettingsViews(private val a: Activity, private val t: Theme,
     }
 
     /** One value of a setting: the mark, its name, a note and a picture. [multi]: a check box (several may be on), else a radio button. */
-    fun optionRow(name: CharSequence, note: CharSequence?, art: View?, checked: Boolean, multi: Boolean = false, on: Boolean = true, face: android.graphics.Typeface? = null, onClick: (android.widget.CompoundButton) -> Unit): View {
+    fun optionRow(name: CharSequence, note: CharSequence?, art: View?, checked: Boolean, multi: Boolean = false, on: Boolean = true, face: android.graphics.Typeface? = null, part: String? = null, onClick: (android.widget.CompoundButton) -> Unit): View {
         val r = LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPaddingRelative(dp(pad), dp(4f), dp(pad), dp(4f)); minimumHeight = dp(48f)
@@ -376,7 +380,7 @@ class SettingsViews(private val a: Activity, private val t: Theme,
                 info.isCheckable = true; info.isChecked = mark.isChecked
             }
         })
-        if (on) r.setOnClickListener { onClick(mark) } else { r.isEnabled = false; mark.isEnabled = false } // still read, with its reason
+        if (on) r.setOnClickListener { if (part == null) onClick(mark) else used.by(r, part, false) { onClick(mark) } } else { r.isEnabled = false; mark.isEnabled = false } // still read, with its reason
         if (checked && !multi) r.tag = CURRENT
         return r
     }
@@ -427,7 +431,7 @@ class SettingsViews(private val a: Activity, private val t: Theme,
     /** Every value of [item], the current one marked: buttons beside each other where two to four short ones fit on one line, else a list (task 025 A3). */
     fun optionList(item: SettingItem.Choice, pick: (Int) -> Unit): View {
         val plain = item.options.size in 2..4 && item.optionNotes.all { it.isEmpty() } && item.optionArt == null && item.optionOff.isEmpty()
-        if (plain && onOneLine(item.options, item.faces)) return panelBox().apply { addView(pills(item.title, item.options, item.current, item.faces, pick), lp(-1, -2)) }
+        if (plain && onOneLine(item.options, item.faces)) return panelBox().apply { addView(pills(item.title, item.options, item.current, item.faces, onPick = pick), lp(-1, -2)) }
         return LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(8f))
             for ((i, name) in item.options.withIndex())
@@ -491,8 +495,10 @@ class SettingsViews(private val a: Activity, private val t: Theme,
         }
         fun flip() {
             val now = !sw.isChecked
-            sw.isChecked = now
-            if (!latest().onChange(now)) sw.isChecked = !now
+            used.by(r, item.id, false) {
+                sw.isChecked = now
+                if (!latest().onChange(now)) sw.isChecked = !now
+            }
         }
         if (split) {
             r.addView(sw, lp(-2, dp(48f)).apply { marginStart = dp(8f) })
