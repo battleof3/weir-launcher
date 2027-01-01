@@ -71,6 +71,7 @@ KNOWN = {t[2] for t in T}
 first = {}
 for t in T:
     first.setdefault(t[2], t)
+UNCOUNTED = ('lock_preview', 'lock_help', 'lock_why', 'lock_own')  # 032 D1, D2, E
 norm = lambda s: s.replace('’', "'")
 
 for p in ('READ_CALENDAR', 'READ_CONTACTS', 'READ_SMS', 'ACTIVITY_RECOGNITION'):
@@ -105,7 +106,7 @@ counts = {}
 for mode in ('simple', 'advanced'):
     dbg('--es', 'mode', mode)
     got, _, _ = rows()
-    here = [(r['page'], r['card'], r['id'], norm(r['name'])) for r in got if r['page'] != 'About']
+    here = [(r['page'], r['card'], r['id'], norm(r['name'])) for r in got if r['page'] != 'About' and r['id'] not in UNCOUNTED]
     w = [(a, b, c, norm(d)) for a, b, c, d in want(mode)]
     counts[mode] = len(here)
     check(f'T1 {mode}: pages, cards, rows, names and order, {len(here)} rows', here == w, [x for x in zip(here, w) if x[0] != x[1]][:3] or (len(here), len(w), set(w) ^ set(here)))
@@ -118,7 +119,7 @@ for t in T:
     if t[1] in inside and ' › ' in t[5] and t[1] not in ('weather_where',):
         if inside[t[1]] != norm(t[5].split(' › ')[1]):
             check('T1 name inside ' + t[1], False, (inside[t[1]], t[5]))
-check('counts 30 and 67', counts == {'simple': 30, 'advanced': 67}, counts)
+check('counts 32 and 70', counts == {'simple': 32, 'advanced': 70}, counts)
 
 # T10: the numbers of "More in Advanced".
 NO_COUNT = {'companion_same', 'picks_reset'}
@@ -141,14 +142,14 @@ time.sleep(1)
 dbg('--es', 'mode', 'advanced')
 a, _, _ = rows()
 dim = {r['id'] for r in a if r['dimmed']}
-expect = set('wallpaper companion_animate companion_follow parallax_scroll parallax_tilt icons_uncovered icon_color plate_shape note_color clock_layout clock_size clock_align clock_weight clock_date_weight clock_show '
+expect = set('lock_speed lock_length lock_preview companion_animate companion_follow parallax_scroll parallax_tilt icons_uncovered icon_color plate_shape note_color clock_layout clock_size clock_align clock_weight clock_date_weight clock_show '
              'weather_where weather_tap weather_every weather_unit agenda_calendars agenda_range dot_position dot_gestures dot_icon notif_hide applist_preview applist_swipes notif_group notif_last notif_call'.split())
 check(f'T11 advanced: {len(dim)} dimmed', dim == expect, dim ^ expect)
 check('T11 each with its reason', all(r['line'] for r in a if r['dimmed']))
 dbg('--es', 'mode', 'simple')
 s, _, _ = rows()
 left = {t[2] for t in first.values() if t[7] == 'both'} - {r['id'] for r in s}
-check(f'T11 simple: left out {sorted(left)}', left == {i for i in expect if first[i][7] == 'both'}, left ^ expect)
+check(f'T11 simple: left out {sorted(left)}', left == {i for i in expect if i in first and first[i][7] == 'both'}, left ^ expect)
 check('T11 the clock\'s line stands in both', all(any(r['id'] == 'clock_off' for r in x) for x in (a, s)))
 
 # T13: search.
@@ -166,7 +167,8 @@ for t in T:
 for q, i in (('how the clock is drawn', 'clock_size'), ('how the clock is drawn', 'clock_align'), ('how the clock is drawn', 'clock_weight'), ('how the clock is drawn', 'clock_date_weight'),
              ('top area height', 'top_height'), ('parallax', 'parallax_scroll'), ('parallax', 'parallax_tilt'), ('plate', 'icon_plate'), ('plate', 'plate_shape'), ('density', 'density'),
              ('category', 'icons_uncovered'), ('travel', 'letter_travel'), ('spread', 'letter_distance'), ('night mode', 'light_dark'), ('gyroscope', 'parallax_tilt'), ('music', 'media'),
-             ('thumb', 'letter_distance'), ('sleep', 'lock_taps')):
+             ('thumb', 'letter_distance'), ('sleep', 'lock_taps'), ('lock', 'lock_anim'), ('screen off', 'lock_anim'), ('turn off', 'lock_anim'), ('TV', 'lock_anim'), ('television', 'lock_anim'), ('duration', 'lock_speed'),
+             ('duration', 'lock_length'), ('speed', 'lock_speed'), ('lock animation', 'lock_anim'), ('CRT sideways', 'lock_anim'), ('Relaxed', 'lock_speed'), ('iris', 'lock_anim')):
     queries.append((q, i))
 # QA r40 part B: the row's whole name in the table, its ten everyday words, and those of settings/EverydayWords.kt.
 for q, i in (("weather for this phone's location or a place", 'weather_where'), ('font', 'size'), ('font size', 'size'), ('bigger', 'size'), ('photo', 'wallpaper'), ('shake', 'parallax_tilt'), ('left handed', 'strip_side'),

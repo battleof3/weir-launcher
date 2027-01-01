@@ -306,7 +306,7 @@ open class HomeActivity : ComponentActivity(), SearchHost, dev.cleanroom.launche
     /** Runs before every draw and when the focus or the activity's state changes: whatever opens over Home draws a frame. */
     private fun updateFront() {
         if (!homeFront.used) return
-        homeFront.front = (!inert || seen) && resumedNow && hasWindowFocus() && ready && revealed && mode != Mode.SEARCH && !reorderShown && !notifPanel.isOpen && !agendaSheet.isOpen &&
+        homeFront.front = (!inert || seen) && lockPlayer == null && resumedNow && hasWindowFocus() && ready && revealed && mode != Mode.SEARCH && !reorderShown && !notifPanel.isOpen && !agendaSheet.isOpen &&
             !dot.overlayOpen && !choosingIcon && sheet?.isShowing != true && !HomeDialogs.anyShowing
     }
     // ---- task 017 A, C: parallax
@@ -554,6 +554,11 @@ open class HomeActivity : ComponentActivity(), SearchHost, dev.cleanroom.launche
         lifecycleScope.launch { app.favorites.state.filterNotNull().collect { storedFavs = it; favsLoaded = true; refreshFavorites(); checkReady() } }
         lifecycleScope.launch { app.repo.quickFavorites.filterNotNull().collect { Perf.once("quickLoaded"); quick = it; refreshFavorites(); checkReady() } }
         lifecycleScope.launch { firstFrame.await(); app.repo.entries.filterNotNull().collect { onEntriesPublished(it) } }
+        // Task 032 E: with an animation chosen, once, long after the first frame: whether the phone has one of its own.
+        if (!inert) lifecycleScope.launch {
+            firstFrame.await(); kotlinx.coroutines.delay(2000)
+            if (app.settings.state.value?.lockStyle.orEmpty().isNotEmpty() && dev.cleanroom.launcher.lock.LockAnimation.own.value == null) dev.cleanroom.launcher.lock.LockAnimation.look(app)
+        }
         lifecycleScope.launch { app.iconPacks.hiddenTick.drop(1).collect { if (entriesLoaded) { modelEntries = null; refreshListModel(snapshot = false); dot.onOrderChanged() } } }
         initWallpaperHint()
         // The system UI's heads-up dimensions are read off the main thread; the layout uses the fallbacks (the same values on the emulator image) until then.
@@ -1235,7 +1240,7 @@ open class HomeActivity : ComponentActivity(), SearchHost, dev.cleanroom.launche
      * bring it back, the options sheet and cards in windows of their own too. Checked before every draw and when the window's focus changes; the system is only told about changes.
      */
     private fun updateStatusBar() {
-        if (inert) return
+        if (inert || lockPlayer != null) return
         val plain = hasWindowFocus() && plainHome()
         if (plain != homePlain) { homePlain = plain; if (plain) homeSince = android.os.SystemClock.uptimeMillis() }
         val rest = mode == Mode.HOME && !listShown && !reorderShown && !scrubbing && !notifPanel.isOpen && !agendaSheet.isOpen && !dot.overlayOpen && !choosingIcon &&
@@ -2447,6 +2452,7 @@ open class HomeActivity : ComponentActivity(), SearchHost, dev.cleanroom.launche
 
     private fun onBack() {
         when {
+            lockPlayer != null -> Unit
             choosingIcon -> iconChooser?.goBack()
             dot.onBack() -> Unit
             agendaSheet.onBack() -> Unit
@@ -2483,6 +2489,7 @@ open class HomeActivity : ComponentActivity(), SearchHost, dev.cleanroom.launche
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (lockPlayer != null) return // 032 C: Home does nothing meanwhile
         calendarNext = null // Home was asked for meanwhile
         if (app.takeDotMenuAsk()) { openDotMenu(); return }
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
@@ -2539,6 +2546,7 @@ open class HomeActivity : ComponentActivity(), SearchHost, dev.cleanroom.launche
 
     override fun onStop() {
         super.onStop()
+        lockPlayer?.left()
         openCalendarNext("covered")
         lockedFrom?.let { lockedFrom = null; showAgain(it) } // task 024 B3: unlocking shows what was there before the first tap
         lookFade.unregister()
@@ -2605,6 +2613,7 @@ open class HomeActivity : ComponentActivity(), SearchHost, dev.cleanroom.launche
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        lockPlayer?.let { if (inert) Unit else if (hasFocus) it.returned() else it.interrupted() }
         if (!hasFocus && ::root.isInitialized) root.swipe?.giveUp()
         quickWay?.focusChanged(hasFocus)
         if (::homeLayer.isInitialized) updateFront()
@@ -2789,13 +2798,68 @@ open class HomeActivity : ComponentActivity(), SearchHost, dev.cleanroom.launche
             MotionEvent.ACTION_UP -> {
                 val done = doubleTap.up(ev.eventTime, stripTapKey()) ?: return
                 val from = tapFrom
-                if (!LockService.lock(this)) return
+                if (!lockScreen(ev.x, ev.y)) return
                 root.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                 DebugAids.log("WeirTap") { "locked by $done" }
                 lockedFrom = from
             }
             else -> doubleTap.other()
         }
+    }
+
+    // ---- task 032: the animation before the lock
+
+    /** From the gesture until Home is whole again. */
+    private var lockPlayer: dev.cleanroom.launcher.lock.LockPlayer? = null
+
+    /** Locks now, or after the chosen animation, which closes on (x, y). False: the access is missing. */
+    private fun lockScreen(x: Float, y: Float): Boolean {
+        if (settings.lockStyle.isEmpty() || LockService.instance == null) return LockService.lock(this)
+        if (lockPlayer != null) return true
+        val (style, ms) = dev.cleanroom.launcher.lock.LockAnimation.now(this, settings) ?: return LockService.lock(this)
+        val p = lockPicture(style, ms, x, y)
+        favs.stopScroll(); listRv.stopScroll()
+        if (DebugAids.lockStop >= 0) { p.still(DebugAids.lockStop); return true }
+        p.lock({ dev.cleanroom.launcher.lock.LockAnimation.request(this) }) {
+            lockedFrom = null
+            if (LockService.instance == null) dot.lockMissing() else toast(R.string.lock_failed)
+        }
+        return true
+    }
+
+    private fun lockPicture(style: dev.cleanroom.launcher.lock.LockStyle, ms: Long, x: Float, y: Float) = dev.cleanroom.launcher.lock.LockPlayer(window, root, style, ms, x, y).also {
+        lockPlayer = it
+        updateFront()
+        it.onDark = { if (!inert) dev.cleanroom.launcher.lock.LockPlayer.darkBars(window) }
+        it.onWhole = {
+            lockPlayer = null
+            if (!inert) { dev.cleanroom.launcher.theme.SurfaceKit.bars(window, ThemeManager.current); updateStatusBar() }
+            updateFront()
+        }
+    }
+
+    /** D3: for the settings' preview, closing on the dot button or the middle of the screen. */
+    internal fun lockPicture(style: dev.cleanroom.launcher.lock.LockStyle, ms: Long) = lockFrom(null).let { (x, y) -> lockPicture(style, ms, x, y) }
+
+    /** A: the place touched a moment ago ([at]), else the middle of the dot button, else of the screen. */
+    private fun lockFrom(at: Pair<Float, Float>?): Pair<Float, Float> = at
+        ?: dot.button.takeIf { it.visibility == View.VISIBLE && it.width > 0 }?.let { it.x + it.width / 2f to it.y + it.height / 2f } ?: (root.width / 2f to root.height / 2f)
+    private var touchX = 0f; private var touchY = 0f; private var touchAt = 0L
+
+    /** C: touches reach nothing until Home is whole, and a finger that is down then stays without effect until it lifts. */
+    private var lockTouch = false
+    private fun lockTakes(ev: MotionEvent): Boolean {
+        if (lockPlayer == null && !lockTouch) return false
+        val a = ev.actionMasked
+        if (!lockTouch && a != MotionEvent.ACTION_DOWN) MotionEvent.obtain(ev).let { it.action = MotionEvent.ACTION_CANCEL; super.dispatchTouchEvent(it); it.recycle() }
+        lockTouch = a != MotionEvent.ACTION_UP && a != MotionEvent.ACTION_CANCEL
+        return true
+    }
+
+    @android.annotation.SuppressLint("RestrictedApi") // the platform's own method, which androidx has marked
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (lockPlayer != null && !(event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || event.keyCode == KeyEvent.KEYCODE_VOLUME_MUTE)) return true
+        return super.dispatchKeyEvent(event)
     }
 
     private fun stripTapKey(): Any? = if (doubleTap.on == DoubleTap.Area.STRIP) touchedItem else null
@@ -2884,6 +2948,7 @@ open class HomeActivity : ComponentActivity(), SearchHost, dev.cleanroom.launche
             mode == Mode.LIST || listShown -> DotView.LIST
             else -> DotView.HOME
         }
+        override fun lockScreen() = lockFrom((touchX to touchY).takeIf { android.os.SystemClock.uptimeMillis() - touchAt < 1000 }).let { (x, y) -> this@HomeActivity.lockScreen(x, y) }
         override fun openAccessibilitySettings() = launchSystem(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
         override fun openAppInfo() = launchSystem(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", packageName, null)))
         private fun launchSystem(i: Intent) { try { startActivity(i); awayFromHome = true } catch (e: Exception) { toast(R.string.action_failed) } }
@@ -3022,6 +3087,7 @@ open class HomeActivity : ComponentActivity(), SearchHost, dev.cleanroom.launche
     override fun onResume() {
         super.onResume()
         resumedNow = true
+        lockPlayer?.returned()
         openCalendarNext("the start screen went away by itself")
         updateFront()
         topArea.refreshClock() // 12/24-hour or locale may have changed while away
@@ -3185,6 +3251,8 @@ open class HomeActivity : ComponentActivity(), SearchHost, dev.cleanroom.launche
     private var ignoreTouchUntil = 0L
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (lockTakes(ev)) return true
+        touchX = ev.x; touchY = ev.y; touchAt = ev.eventTime
         app.themes.onTouch(ev)
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) parallax.touched()
         if (ev.actionMasked == MotionEvent.ACTION_DOWN && ev.eventTime < ignoreTouchUntil) return true

@@ -122,6 +122,7 @@ class StoredNamesTest {
             "strip_letters_larger" to false, "letter_lean" to 24, "letter_limit" to 29, "letter_distance" to 26, "media_pause_swiped" to true,
             "weather_tap" to "auto", "weather_tap_app" to "", // 0.9.0
             "weather_every" to 240, // 0.10.0, task 029
+            "lock_animation" to "", "lock_animation_ms" to 300, "lock_animation_anyway" to false, // task 032
             "settings_mode" to "advanced", "strip_companion_kept" to "own", "strip_companion_name" to "",
             "accent_custom" to "") // 0.10.0
         assertEquals(before + later, p.all)

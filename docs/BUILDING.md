@@ -585,3 +585,14 @@ tools/theme_page.py -s emulator-5554 [-p /tmp/pictures] [name ...]     # themes,
 ```
 Debug commands (the receiver above): `--es op theme_page [--ez wallpapers true]`, `--es op photo --es file name` (files/name as if picked),
 `--es op forget_companion_offer`.
+
+### The lock animation (task 032)
+
+`tools/lock_check.py SERIAL NAME...` locks a rooted emulator (debug build, a lock screen without a PIN, the launcher's accessibility access on, nothing at 540, 800 on
+Home) and interrupts, blocks or refuses the lock; `unlock N [pin] [quick]` judges every frame of a recording from before the lock to after the unlock; `times N MS [SCALE]`
+prints the first frame and the request. Its list of names is at the top of the file.
+
+Debug commands: `am broadcast -a dev.cleanroom.launcher.DEBUG_LOCK -n dev.cleanroom.launcher/.lock.LockDebugReceiver` with `--es style crt --ei ms 300 --ez anyway true` (the
+settings), `--ef stop 0.5` (the next lock stands still there, `-1` ends that) and `--ez whole true` (takes it away), `--el block 2000` (the main thread after the first frame),
+`--es fails refused|silent|no`, `--es throws system|secure|global|no` and `--ez look true` (the checks for the phone's own animation). The log tag is `WeirLock`.
+`gradle :helpers:assembleDebug` builds the empty app with the add-on's package name.

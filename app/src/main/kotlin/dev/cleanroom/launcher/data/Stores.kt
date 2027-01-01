@@ -360,6 +360,10 @@ data class Settings(
     val tapStrip: Boolean = false,
     val tapEdge: Boolean = false,
     /** C7: the largest angle of the strip's letters, in degrees. */
+    /** Task 032: the animation before the launcher locks the screen ("": none), its length, and whether it plays beside the phone's own. */
+    val lockStyle: String = "",
+    val lockMs: Int = dev.cleanroom.launcher.lock.LockMath.QUICK,
+    val lockAnyway: Boolean = false,
     val letterTilt: Int = dev.cleanroom.launcher.ui.StripTuning.TILT_DEFAULT,
     /** Task 026 C3: how far the strip's letters come out, in percent of the width, and how far beyond the finger they start, in dp. */
     val letterTravel: Int = dev.cleanroom.launcher.ui.StripTuning.TRAVEL_DEFAULT,
@@ -501,6 +505,9 @@ class SettingsStore(private val context: Context, scope: CoroutineScope, io: Cor
         favoritesInBlock = bool(K_BLOCK, false), resultsFromBottom = bool(K_FROM_BOTTOM, false), recentApps = bool(K_RECENT_APPS, true), stripLarger = bool(K_STRIP_LARGER, false),
         clockLook = clockLook(),
         quickSettingsSide = bool(K_QUICK_SIDE, true), tapEmpty = bool(K_TAP_EMPTY, false), tapStrip = bool(K_TAP_STRIP, false), tapEdge = bool(K_TAP_EDGE, false),
+        lockStyle = str(K_LOCK_STYLE, "")!!.let { if (it.isEmpty()) it else dev.cleanroom.launcher.lock.LockStyle.fromId(it).id },
+        lockMs = int(K_LOCK_MS, dev.cleanroom.launcher.lock.LockMath.QUICK).let { if (it == dev.cleanroom.launcher.lock.LockMath.QUICK) it else dev.cleanroom.launcher.lock.LockMath.length(it) },
+        lockAnyway = bool(K_LOCK_ANYWAY, false),
         letterTilt = int(K_LETTER_TILT, dev.cleanroom.launcher.ui.StripTuning.TILT_DEFAULT).coerceIn(0, dev.cleanroom.launcher.ui.StripTuning.TILT_TO),
         letterTravel = int(K_LETTER_TRAVEL, dev.cleanroom.launcher.ui.StripTuning.TRAVEL_DEFAULT).coerceIn(dev.cleanroom.launcher.ui.StripTuning.TRAVEL_FROM, dev.cleanroom.launcher.ui.StripTuning.TRAVEL_TO),
         letterDistance = int(K_LETTER_DISTANCE, dev.cleanroom.launcher.ui.StripTuning.DISTANCE_DEFAULT).coerceIn(dev.cleanroom.launcher.ui.StripTuning.DISTANCE_FROM, dev.cleanroom.launcher.ui.StripTuning.DISTANCE_TO),
@@ -573,6 +580,7 @@ class SettingsStore(private val context: Context, scope: CoroutineScope, io: Cor
             .putInt(K_CLOCK_WEIGHT, n.clockLook.timeWeight).putInt(K_DATE_WEIGHT, n.clockLook.textWeight).putInt(K_CLOCK_SIZE, n.clockLook.size).putString(K_CLOCK_ALIGN, n.clockLook.align.id)
             .putBoolean(K_QUICK_SIDE, n.quickSettingsSide)
             .putBoolean(K_TAP_EMPTY, n.tapEmpty).putBoolean(K_TAP_STRIP, n.tapStrip).putBoolean(K_TAP_EDGE, n.tapEdge)
+            .putString(K_LOCK_STYLE, n.lockStyle).putInt(K_LOCK_MS, n.lockMs).putBoolean(K_LOCK_ANYWAY, n.lockAnyway)
             .putInt(K_LETTER_TILT, n.letterTilt).putInt(K_LETTER_TRAVEL, n.letterTravel).putInt(K_LETTER_DISTANCE, n.letterDistance)
             .also { e -> DROPPED.forEach { e.remove(it) } }
             .putString(K_THEME, n.themeId)
@@ -725,6 +733,9 @@ class SettingsStore(private val context: Context, scope: CoroutineScope, io: Cor
         const val K_TAP_EMPTY = "double_tap_empty"
         const val K_TAP_STRIP = "double_tap_strip"
         const val K_TAP_EDGE = "double_tap_edge"
+        const val K_LOCK_STYLE = "lock_animation"
+        const val K_LOCK_MS = "lock_animation_ms"
+        const val K_LOCK_ANYWAY = "lock_animation_anyway"
         const val K_LETTER_TILT = "letter_lean"
         const val K_LETTER_TRAVEL = "letter_limit"
         const val K_LETTER_DISTANCE = "letter_distance"

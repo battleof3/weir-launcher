@@ -77,13 +77,13 @@ class SettingsDebugReceiver : BroadcastReceiver() {
             "photo" -> (DebugAids.live?.a as? ThemeActivity)?.onPhoto(android.net.Uri.fromFile(File(c.filesDir, i.getStringExtra("file") ?: "photo")))
             "forget_companion_offer" -> { app.settings.companionOffered = false; say("companion offer forgotten") }
             "effect" -> {
-                app.settings.update { s -> s.copy(themeId = "hive", companion = "own", iconPlate = "note", noteColor = "mixed", topContent = TopContent.CLOCK_AGENDA, clockLayout = ClockLayout.STANDARD, weatherOn = true,
+                app.settings.update { s -> s.copy(themeId = "hive", lockStyle = "crt", tapEmpty = true, companion = "own", iconPlate = "note", noteColor = "mixed", topContent = TopContent.CLOCK_AGENDA, clockLayout = ClockLayout.STANDARD, weatherOn = true,
                     weatherPlace = WeatherPlace("Springfield", 39.8, -89.6), notificationsOn = true, dotShown = true, mediaOnHome = true, webSearchRow = true) }
                 app.iconPacks.choose(i.getStringExtra("pack"))
                 say("in effect")
             }
             "nothing" -> {
-                app.settings.update { s -> s.copy(themeId = "", companion = "", topContent = TopContent.NOTHING, clockLayout = ClockLayout.STANDARD, weatherOn = false, notificationsOn = false, dotShown = false, iconPlate = "") }
+                app.settings.update { s -> s.copy(themeId = "", companion = "", topContent = TopContent.NOTHING, clockLayout = ClockLayout.STANDARD, weatherOn = false, notificationsOn = false, dotShown = false, iconPlate = "", lockStyle = "") }
                 app.iconPacks.choose(null)
                 say("nothing in effect")
             }
@@ -165,7 +165,8 @@ class SettingsDebugReceiver : BroadcastReceiver() {
                 lightDark = mapOf("paper" to LightDark.DARK), dayTimes = DayTimes.FIXED, lightFrom = 400, darkFrom = 1200, iconPlate = "note", plateShape = "circle", noteColor = "mixed",
                 notesRandom = true, noteSeed = 5, parallaxThemes = setOf("paper"), springyEnds = false, parallaxTilt = true, tiltFull = true, companion = "cat", companionKept = "cat", companionName = "cat",
                 companionAnimate = false, companionFollow = false, favoritesInBlock = false, resultsFromBottom = true, recentApps = false, stripLarger = true,
-                clockLook = ClockLook(500, 300, 120, ClockAlign.CENTER), quickSettingsSide = false, tapEmpty = true, tapStrip = false, tapEdge = true, letterTilt = 10, letterTravel = 55, letterDistance = 60)
+                clockLook = ClockLook(500, 300, 120, ClockAlign.CENTER), quickSettingsSide = false, tapEmpty = true, tapStrip = false, tapEdge = true, letterTilt = 10, letterTravel = 55, letterDistance = 60,
+                lockStyle = "iris", lockMs = 600)
         }
         app.iconPacks.settings.update { it.copy(matchTheme = true, uncovered = Uncovered.entries.first { u -> u.id != IconSettings().uncovered.id && u != Uncovered.entries[0] }, checkUpdates = false, showArcticons = true) }
         app.dot.setIcon(dev.cleanroom.launcher.dot.DotSymbols.ALL[2].id)

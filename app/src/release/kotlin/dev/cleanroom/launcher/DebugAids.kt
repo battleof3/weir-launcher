@@ -13,6 +13,11 @@ object DebugAids {
     val quickRouteFails: String? get() = null
     val quickLate: Long get() = 0L
     val quickFallbackLate: Long get() = 0L
+    val lockStop: Float get() = -1f
+    val lockBlock: Long get() = 0L
+    val lockFails: String? get() = null
+    val lockTableThrows: String? get() = null
+    fun locking(p: dev.cleanroom.launcher.lock.LockPlayer) {}
     val netOff: Boolean get() = false
     inline fun log(tag: String, message: () -> String) {}
     fun request(purpose: Any, url: String) {}

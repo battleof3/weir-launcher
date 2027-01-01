@@ -23,6 +23,15 @@ object DebugAids {
     /** DEBUG_TOUCH `quick`: the ordinary way, and the fallback, are asked for this many ms late. */
     @Volatile var quickLate = 0L
     @Volatile var quickFallbackLate = 0L
+    /** DEBUG_LOCK: the animation stands still at this t; the main thread stops for this many ms after its first frame; the request is "refused" or has no effect ("silent"). */
+    @Volatile var lockStop = -1f
+    @Volatile var lockBlock = 0L
+    @Volatile var lockFails: String? = null
+    /** DEBUG_LOCK: the settings table that can't be read. */
+    @Volatile var lockTableThrows: String? = null
+    @Volatile private var lockRef: java.lang.ref.WeakReference<dev.cleanroom.launcher.lock.LockPlayer>? = null
+    val locking: dev.cleanroom.launcher.lock.LockPlayer? get() = lockRef?.get()
+    fun locking(p: dev.cleanroom.launcher.lock.LockPlayer) { lockRef = java.lang.ref.WeakReference(p) }
     /** DEBUG_LOOK `place`/`weather`: no request leaves. */
     @Volatile var netOff = false
 

@@ -461,7 +461,7 @@ class SettingsViews(private val a: Activity, private val t: Theme,
             minimumHeight = dp(64f)
             isFocusable = true
         }
-        r.addView(text(t.type.rowSp, t.colors.textPrimary).apply { text = item.title }, lp(-1, -2))
+        r.addView(text(if (item.help) t.type.captionSp else t.type.rowSp, if (item.help) t.colors.textSecondary else t.colors.textPrimary).apply { text = item.title }, lp(-1, -2))
         item.text?.let { r.addView(text(t.type.secondarySp, t.colors.textSecondary).apply { text = it }, lp(-1, -2)) }
         return r
     }

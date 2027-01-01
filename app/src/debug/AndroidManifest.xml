@@ -65,5 +65,14 @@
                 <action android:name="dev.cleanroom.launcher.DEBUG_SETTINGS" />
             </intent-filter>
         </receiver>
+        <!-- Task 032 G: the lock animation held, a blocked main thread, a lock that fails (tools/lock_check.py). -->
+        <receiver
+            android:name=".lock.LockDebugReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="dev.cleanroom.launcher.DEBUG_LOCK" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

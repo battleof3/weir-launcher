@@ -107,7 +107,11 @@ object DotWork {
  * and does nothing else. It reads no window content and receives no events.
  */
 class LockService : AccessibilityService() {
-    override fun onServiceConnected() { instance = this }
+    override fun onServiceConnected() {
+        instance = this
+        // Task 032: the process ended while a lock was under way: it is still locked.
+        kotlin.concurrent.thread(name = "lock-undone") { if (dev.cleanroom.launcher.lock.LockAnimation.leftUndone(this)) lock(this) }
+    }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
     override fun onInterrupt() = Unit
     override fun onUnbind(intent: android.content.Intent?): Boolean { if (instance === this) instance = null; return super.onUnbind(intent) }

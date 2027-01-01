@@ -25,6 +25,8 @@
         <!-- Answer 007: the system UI's own heads-up size (HeadsUp.kt reads two of its dimensions by name). -->
         <package android:name="com.android.systemui" />
         <package android:name="com.google.android.googlequicksearchbox" />
+        <!-- Task 032 E: an add-on that plays its own animation when the screen goes off. -->
+        <package android:name="com.zst.xposed.screenoffanimation" />
         <intent>
             <action android:name="android.intent.action.WEB_SEARCH" />
         </intent>

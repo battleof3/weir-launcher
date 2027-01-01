@@ -124,6 +124,8 @@ sealed class SettingItem {
     class Info(
         override val id: String, override val title: CharSequence, val text: CharSequence?,
         override val keywords: List<String> = emptyList(),
+        /** A line of help below a card's controls: small, and no result of the search. */
+        val help: Boolean = false,
     ) : SettingItem() { override val note: CharSequence? get() = null; override val enabled get() = true }
 }
 
@@ -192,8 +194,8 @@ class SectionBuilder {
     fun action(id: String, title: CharSequence, value: CharSequence?, note: CharSequence?, enabled: Boolean = true,
                keywords: List<String> = emptyList(), link: Boolean = false, onClick: () -> Unit) =
         add(SettingItem.Action(id, title, value, note, enabled, keywords, link, onClick))
-    fun info(id: String, title: CharSequence, text: CharSequence?, keywords: List<String> = emptyList()) =
-        add(SettingItem.Info(id, title, text, keywords))
+    fun info(id: String, title: CharSequence, text: CharSequence?, keywords: List<String> = emptyList(), help: Boolean = false) =
+        add(SettingItem.Info(id, title, text, keywords, help))
 }
 
 /** A category's content and summary. Implementations live next to the features they configure (one per category). */
@@ -233,6 +235,8 @@ interface SettingsContext {
     fun picking(picker: View) {}
     /** Task 025 F5: the open section of row [id] changed its height: the page brings it as low as it goes. False: it stays where it is. */
     fun lower(id: String): Boolean = false
+    /** Task 032 D3: plays the lock animation on the full screen, without locking. */
+    fun previewLock() {}
     fun requestPermission(permission: String, onResult: (Boolean) -> Unit)
     /** Opens [category] (at [target], an item or section id, when given), e.g. a link row from one category to another. */
     fun open(category: SettingsCategory, target: String? = null)
@@ -289,7 +293,7 @@ class SettingsIndex(pages: List<SettingsPage>, pageTitle: (SettingsCategory) -> 
         val page = SettingsSearchMatcher.words(pageTitle(p.category))
         p.sections.flatMap { s ->
             val place = page + SettingsSearchMatcher.words(s.title)
-            s.items.flatMap { i ->
+            s.items.filter { (it as? SettingItem.Info)?.help != true }.flatMap { i ->
                 fun entry(part: RowPart?): Entry {
                     val name = SettingsSearchMatcher.words(part?.title ?: i.title)
                     val values = (if (part != null) part.words + listOfNotNull(part.value) else SettingsSearchMatcher.values(i)).flatMap(SettingsSearchMatcher::words)

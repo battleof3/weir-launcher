@@ -201,6 +201,9 @@ answer numbers name what an entry implements; later answers and tasks win over e
 | 50 | lock_strip | lock_taps | Home | Gestures | Double tap to lock › Letter strip | On, **Off** | Double tap to lock | both | – |
 | 51 | lock_edge | lock_taps | Home | Gestures | Double tap to lock › Top edge | On, **Off** | Double tap to lock | both | – |
 | 52 | home_search | home_search | Home | Gestures | Home button opens search | **On**, Off | Home button on Home opens search | Advanced | – |
+| 52a | lock_anim | lock_anim | Home | Lock animation | Animation | **None**, CRT, CRT sideways, Fade, Shrink, Iris, Shutter, Tiles, Blinds, Random | – | both | Home |
+| 52b | lock_speed | lock_speed | Home | Lock animation | Speed | **Quick**, Relaxed | – | both | Home |
+| 52c | lock_length | lock_length | Home | Lock animation | Exact length | 0.15 to 1.5 s, **0.3 s** | – | Advanced | Home |
 | 53 | media | media | Home | Media | Media controls | **On**, Off. Needs notification access | Media controls on Home | both | Home |
 | 53a | media_pause | media_pause | Home | Media | Pause when swiped away | **On**, Off (026 D2) | Pause when swiped away | Advanced | – |
 | 54 | recent_apps | recent_apps | App list and letters | App list | Recently installed apps at the end | **On**, Off | Recently installed apps | both | List |
@@ -329,6 +332,9 @@ answer numbers name what an entry implements; later answers and tasks win over e
 | quick_side | toggles bluetooth |
 | lock_taps | power |
 | home_search | key |
+| lock_anim | television shut closing |
+| lock_speed | duration faster slower |
+| lock_length | duration timing |
 | media | songs audio podcasts |
 | media_pause | silence |
 | recent_apps | latest newest downloaded |

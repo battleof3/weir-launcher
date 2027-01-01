@@ -176,6 +176,7 @@ object SettingsPages {
                 }
             }
         }
+        section("lock_animation", ctx.str(R.string.sec_lock_anim)) { LockAnimationSettings.build(this, ctx) }
         section("media", ctx.str(R.string.sec_media)) {
             val access = NotificationAccess.isGranted(ctx.activity)
             toggle("media", ctx.str(R.string.setting_media), ctx.str(if (access) R.string.setting_media_note else R.string.setting_media_needs_access),

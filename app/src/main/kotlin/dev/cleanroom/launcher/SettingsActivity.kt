@@ -136,6 +136,7 @@ class SettingsActivity : ComponentActivity() {
         override val accentOffer = dev.cleanroom.launcher.theme.AccentOffer.Memory()
         override val picker = dev.cleanroom.launcher.settings.PickerState()
         override fun previewAccent(color: Int?, shown: (Int) -> Unit) = preview.ask(color, shown)
+        override fun previewLock() = this@SettingsActivity.previewLock()
         override fun picking(picker: View) {
             val slot = slots["accent"] ?: return
             present(slot, "accent", { picker.takeIf { it.isAttachedToWindow } }, true, null, null, isRow = false, spotOf(slot.view), around = dpi(12f))
@@ -236,7 +237,10 @@ class SettingsActivity : ComponentActivity() {
     private val lookFade by lazy { dev.cleanroom.launcher.theme.LookFade(window, root, seeThrough = false) }
     override fun onStart() { super.onStart(); lookFade.register() }
     override fun onStop() { super.onStop(); lookFade.unregister(); live.onStop() }
-    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean { (application as LauncherApp).themes.onTouch(ev); return if (live.onTouch(ev)) true else super.dispatchTouchEvent(ev) }
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) closingTouch = endClosing()
+        if (closingTouch) return true
+        (application as LauncherApp).themes.onTouch(ev); return if (live.onTouch(ev)) true else super.dispatchTouchEvent(ev) }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
@@ -281,6 +285,7 @@ class SettingsActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
+        endClosing()
         live.onPause()
         if (isFinishing) (application as LauncherApp).settingsFinishedAt = android.os.SystemClock.uptimeMillis()
     }
@@ -295,6 +300,7 @@ class SettingsActivity : ComponentActivity() {
             store.update { it.copy(notificationsOn = false) } // access was revoked in system settings (06 §1.6)
         }
         render()
+        lookForOwnAnimation()
         if (category != null) live.prepare()
     }
 
@@ -303,6 +309,7 @@ class SettingsActivity : ComponentActivity() {
     /** Back: an open section closes first; a category returns to the first screen; there a search is cleared; then settings is left. */
     private fun goBack() {
         when {
+            endClosing() -> Unit
             live.back() -> Unit // task 025 F2: only the page comes back
             openId != null -> if (openScope?.back?.invoke() != true) expand(null)
             category != null -> leaveCategory()
@@ -487,6 +494,12 @@ class SettingsActivity : ComponentActivity() {
             "Notice, list" -> HomeActivity.Scene.NOTICE_LIST
             else -> { then?.invoke(); return }
         }
+        if (id in dev.cleanroom.launcher.settings.LockAnimationSettings.ROWS) { // 032 D3
+            if (!moving || s.lockStyle.isEmpty()) { then?.invoke(); return }
+            live.changed(LivePreview.Use(key = id, scene = scene, control = control, caption = item(slot, control, isRow), anchor = { slots[slotId]?.view }, at = at, slider = slider,
+                lock = ::closes, hold = if (slider && !live.byFinger) 600 else 0, then = then))
+            return
+        }
         // F6 and F3: a movement with nothing that moves, or a value that Home can't show now.
         val motion = id in MOVEMENTS
         val hasClock = s.topContent.hasClock
@@ -522,6 +535,36 @@ class SettingsActivity : ComponentActivity() {
                     else -> true
                 }
             }))
+    }
+
+    /** What stands above the control in use: the setting's name, unless the row with it is drawn itself. */
+    private fun item(slot: Slot, control: () -> View?, isRow: Boolean): CharSequence? = if (isRow || control() === slot.row) null else slot.item.title
+
+    /** 032 E: looked at whenever the page Home opens. */
+    private fun lookForOwnAnimation() {
+        if (category != SettingsCategory.HOME) return
+        lifecycleScope.launch {
+            val before = dev.cleanroom.launcher.lock.LockAnimation.own.value
+            dev.cleanroom.launcher.lock.LockAnimation.look(applicationContext)
+            if (dev.cleanroom.launcher.lock.LockAnimation.own.value != (before ?: false)) render()
+        }
+    }
+
+    private fun closes() = dev.cleanroom.launcher.lock.LockAnimation.now(this, store.current(), preview = true)
+    /** Task 032 D3: the button's preview where the page stays opaque: in this window. */
+    private var windowPlayer: dev.cleanroom.launcher.lock.LockPlayer? = null
+    private var closingTouch = false
+    private fun endClosing(): Boolean = windowPlayer?.let { windowPlayer = null; it.whole(); true } ?: false
+    private fun previewLock() {
+        if (windowPlayer != null) return
+        val row = slots["lock_preview"]?.view ?: return
+        if (live.changed(LivePreview.Use(key = "lock_preview", scene = HomeActivity.Scene.HOME, control = { null }, anchor = { slots["lock_preview"]?.view }, at = spotOf(row), lock = ::closes, hold = 0))) return
+        val (style, ms) = closes() ?: return
+        windowPlayer = dev.cleanroom.launcher.lock.LockPlayer(window, live.stage, style, ms, live.stage.width / 2f, live.stage.height / 2f).also { p ->
+            p.onDark = { dev.cleanroom.launcher.lock.LockPlayer.darkBars(window) }
+            p.onWhole = { dev.cleanroom.launcher.theme.SurfaceKit.bars(window, ThemeManager.current) }
+            p.show { windowPlayer = null }
+        }
     }
 
     /** F2: the row of [slot] says that its value is being prepared, until Home can show it. */
@@ -670,6 +713,7 @@ class SettingsActivity : ComponentActivity() {
             content.removeAllViews(); slots.clear(); cards.clear()
             content.addView(views.titleBar(getString(c.titleRes)) { goUp() })
             live.prepare()
+            root.post { lookForOwnAnimation() }
         }
         val built = SettingsPages.of(c).build(ctx)
         val more = if (advanced) null else Shown.more(built)

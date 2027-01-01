@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Task 032: the animation before the launcher locks the screen. New text is American English only (owner's decision). -->
+<resources>
+    <string name="sec_lock_anim">Lock animation</string>
+    <string name="lock_anim">Animation</string>
+    <string name="lock_anim_note">How Home closes when you lock the screen from the launcher</string>
+    <string name="lock_anim_none">None</string>
+    <string name="lock_anim_crt">CRT</string>
+    <string name="lock_anim_crt_sideways">CRT sideways</string>
+    <string name="lock_anim_fade">Fade</string>
+    <string name="lock_anim_shrink">Shrink</string>
+    <string name="lock_anim_iris">Iris</string>
+    <string name="lock_anim_shutter">Shutter</string>
+    <string name="lock_anim_tiles">Tiles</string>
+    <string name="lock_anim_blinds">Blinds</string>
+    <string name="lock_anim_random">Random</string>
+    <string name="lock_speed">Speed</string>
+    <string name="lock_speed_quick">Quick</string>
+    <string name="lock_speed_relaxed">Relaxed</string>
+    <string name="lock_length">Exact length</string>
+    <string name="lock_seconds">%1$s s</string>
+    <string name="lock_seconds_spoken">%1$s seconds</string>
+    <string name="lock_length_default">Default (%1$s s)</string>
+    <string name="lock_needs_style">Choose an animation first.</string>
+    <string name="lock_preview">Preview</string>
+    <string name="lock_preview_still">System animations are off.</string>
+    <string name="lock_help">If two animations play one after the other, choose None here or turn the other one off where it was set up.</string>
+    <string name="lock_why_still">System animations are off, so nothing plays</string>
+    <string name="lock_why_still_go">Open Accessibility</string>
+    <string name="lock_why_no_gesture">No gesture locks the screen yet</string>
+    <string name="lock_why_no_gesture_note">Lock from Home with a double tap or with the dot button.</string>
+    <string name="lock_why_access">Locking needs accessibility access, which is off</string>
+    <string name="lock_own">This phone seems to have its own lock animation</string>
+    <string name="lock_own_note">Both could play, one after the other.</string>
+    <string name="lock_own_rests">Both could play, so this one rests.</string>
+    <string name="lock_own_go">Play anyway</string>
+    <string name="lock_failed">The screen couldn\'t be locked</string>
+</resources>

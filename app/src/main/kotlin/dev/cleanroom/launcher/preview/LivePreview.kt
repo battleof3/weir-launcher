@@ -58,6 +58,8 @@ class LivePreview(internal val a: ComponentActivity, private val root: View, pri
         val slider: Boolean = false,
         /** Room beside a control that has none of its own. */
         val around: Int = 0,
+        /** Task 032 D3: what closes Home instead of standing there for a while, asked for every time it plays; the page comes back after it. [hold] is then the wait before it. */
+        val lock: (() -> Pair<dev.cleanroom.launcher.lock.LockStyle, Long>?)? = null,
         val hold: Long = if (slider) SLIDER_MS else CHOICE_MS,
         val notice: Samples.Notice? = null,
         /** A movement that shows itself once (F3). */
@@ -234,7 +236,7 @@ class LivePreview(internal val a: ComponentActivity, private val root: View, pri
         use = u; leaving = false
         behind.holder.visibility = View.VISIBLE
         h.seen = true
-        pieces.look(theme()); pieces.old = null; pieces.visibility = View.VISIBLE
+        pieces.look(theme()); pieces.old = null; pieces.visibility = if (u.control() == null) View.GONE else View.VISIBLE
         stage.viewTreeObserver.addOnPreDrawListener(hold)
         a.window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener(focus)
         scroll.locked = true
@@ -247,11 +249,29 @@ class LivePreview(internal val a: ComponentActivity, private val root: View, pri
     }
 
     private val timer = Runnable { back() }
+    private var closing: dev.cleanroom.launcher.lock.LockPlayer? = null
+    private val close = object : Runnable {
+        override fun run() {
+            val u = use ?: return
+            if (!out) { stage.postOnAnimation(this); return } // it starts once the page is gone
+            val (style, ms) = u.lock?.invoke() ?: run { back(); return }
+            closing = behind.home?.lockPicture(style, ms)?.also { p ->
+                p.onDark = { dev.cleanroom.launcher.lock.LockPlayer.darkBars(a.window) }
+                p.show { closing = null; back() }
+            }
+            DebugAids.log("WeirPreview") { "plays $style, $ms ms" }
+        }
+    }
+    private fun disarm() {
+        stage.removeCallbacks(timer); stage.removeCallbacks(close)
+        closing?.let { closing = null; it.whole(); if (use != null) bars(home = true) }
+    }
     /** The time until the page comes back, from now; a finger that is down holds it. */
     private fun arm() {
-        stage.removeCallbacks(timer)
+        disarm()
         val u = use ?: return
         if (fingerDown || held || leaving) return
+        if (u.lock != null) { stage.postDelayed(close, u.hold); return }
         stage.postDelayed(timer, wait(u.hold))
     }
 
@@ -263,8 +283,9 @@ class LivePreview(internal val a: ComponentActivity, private val root: View, pri
     fun back(): Boolean {
         val u = use ?: return false
         if (leaving) return true
+        disarm()
         leaving = true; whole()
-        stage.removeCallbacks(timer); drop()
+        drop()
         if (u.then != null) { pieces.keepPicture(); u.finish() }
         bars(home = false)
         fadeTo(1f, BACK_MS) { opaque() }
@@ -273,7 +294,7 @@ class LivePreview(internal val a: ComponentActivity, private val root: View, pri
 
     /** At once, whatever was under way. */
     private fun opaque() {
-        stage.removeCallbacks(timer)
+        disarm()
         fade?.cancel(); fade = null
         root.alpha = 1f; whole()
         val u = use ?: return
@@ -318,7 +339,7 @@ class LivePreview(internal val a: ComponentActivity, private val root: View, pri
                 fingerDown = true; touchedAt = ev.eventTime; swallow = false
                 val u = use
                 if (u == null) { if (waiting?.control?.invoke()?.let { inside(it, ev) } == false) drop() } // the same control goes on
-                else if (!leaving && u.control()?.let { inside(it, ev) } == true) stage.removeCallbacks(timer)
+                else if (!leaving && u.control()?.let { inside(it, ev) } == true) disarm()
                 else if (u.hold == STAYS && !leaving) { swallow = true; outside(ev) }
                 else { swallow = true; back() }
             }

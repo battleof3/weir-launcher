@@ -22,15 +22,15 @@ class SettingsTableTest {
     private val before = javaClass.getResourceAsStream("/settings-0.9.0.tsv")!!.bufferedReader().readLines().map { it.split('\t') }
 
     @Test fun theCodeHasTheTable() {
-        assertEquals(85, table.size)
+        assertEquals(88, table.size)
         assertEquals(table.map { listOf(it[0], it[1], it[2], pageNames[it[3]], it[4], it[8] == "Advanced", it[9]) },
             SettingsTable.ALL.map { listOf(it.no, it.id, it.row, it.page.name, it.card, it.advanced, it.behind) })
     }
 
     @Test fun rowsInEachMode() {
         val rows = SettingsTable.ALL.map { it.row }.distinct()
-        assertEquals(67, rows.size)
-        assertEquals(30, rows.count { !SettingsTable.advanced(it) })
+        assertEquals(70, rows.size)
+        assertEquals(32, rows.count { !SettingsTable.advanced(it) })
     }
 
     @Test fun everySettingIsOnOnePage() {

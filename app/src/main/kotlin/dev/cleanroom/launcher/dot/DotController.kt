@@ -38,6 +38,8 @@ interface DotHome {
     fun expandShade()
     fun expandQuickSettings()
     fun openSettings()
+    /** Locks, after the chosen animation (032); false: the access is missing. */
+    fun lockScreen(): Boolean
     /** Starts an external activity from [from]; false if it could not be started. */
     fun startExternal(i: Intent, from: View): Boolean
     fun markAway()
@@ -316,9 +318,7 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
                 DotAction.Builtin.FLIP_LIGHT_DARK -> flipLightDark()
                 DotAction.Builtin.CAMERA -> if (!home.startExternal(Intent(MediaStore.ACTION_IMAGE_CAPTURE), button)) home.toast(R.string.dot_unavailable)
                 DotAction.Builtin.FLASHLIGHT -> if (torch.toggle() == DotTorch.Result.UNAVAILABLE) home.toast(R.string.dot_msg_flash_unavailable)
-                DotAction.Builtin.LOCK_SCREEN -> if (!LockService.lock(ctx)) {
-                    snack.show(ctx.getString(R.string.dot_msg_lock_missing), ctx.getString(R.string.dot_msg_open_system)) { home.openAccessibilitySettings() }
-                }
+                DotAction.Builtin.LOCK_SCREEN -> if (!home.lockScreen()) lockMissing()
                 DotAction.Builtin.WORK_PROFILE -> when (DotWork.toggle(ctx)) {
                     DotWork.Result.NONE -> home.toast(R.string.dot_msg_no_work)
                     DotWork.Result.REFUSED -> home.toast(R.string.dot_msg_work_refused)
@@ -328,6 +328,8 @@ class DotController(private val home: DotHome, private val app: LauncherApp) : D
             }
         }
     }
+
+    fun lockMissing() { snack.show(ctx.getString(R.string.dot_msg_lock_missing), ctx.getString(R.string.dot_msg_open_system)) { home.openAccessibilitySettings() } }
 
     /** Task 014 B1/B2: the open view stays. Leaving "Follow the system" or "Day and night" is said, with one tap back. */
     private fun flipLightDark() {
