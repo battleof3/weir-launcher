@@ -592,6 +592,8 @@ Debug commands (the receiver above): `--es op theme_page [--ez wallpapers true]`
 Home) and interrupts, blocks or refuses the lock; `unlock N [pin] [quick]` judges every frame of a recording from before the lock to after the unlock; `times N MS [SCALE]`
 prints the first frame and the request. Its list of names is at the top of the file.
 
+What a viewer sees of a lock is recorded from outside the device, because its own recorder goes on after the display is off: `adb emu screenrecord start --fps 60 /tmp/lock.webm`, lock and wake, `adb emu screenrecord stop`.
+
 Debug commands: `am broadcast -a dev.cleanroom.launcher.DEBUG_LOCK -n dev.cleanroom.launcher/.lock.LockDebugReceiver` with `--es style crt --ei ms 300 --ez anyway true` (the
 settings), `--ef stop 0.5` (the next lock stands still there, `-1` ends that) and `--ez whole true` (takes it away), `--el block 2000` (the main thread after the first frame),
 `--es fails refused|silent|no`, `--es throws system|secure|global|no` and `--ez look true` (the checks for the phone's own animation). The log tag is `WeirLock`.

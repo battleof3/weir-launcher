@@ -566,6 +566,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Round 29 size:** the release APK shrinks from 4.37 to 2.03 MB (signed): the libraries' and the app's code and resources that nothing uses are taken out by the shrinker. Names in the code are kept, so that a stack trace in a report can be read.
 - **Size of 0.9.0:** the release APK grows by about 70 KB (3.4%) over 0.8.0 for task 024: the favorites page, the weather card, the widget picker, the clock's settings, the gestures and their texts. No pictures or libraries.
 - **Size of 0.10.0, first part (task 025 A to E, M):** the release APK grows by 31 KB (1.4%): the pages' and modes' code, their texts, and the words of 0.9.0 for the search. Cold start and memory are level (STATUS).
+- **Size and memory of 0.10.0, second part (task 025 F to I, 032):** the release APK grows by 53 KB (2.4%), 16 KB of it for the lock animation (its limit is 30 KB): new pages, the preview, eight styles drawn in code, and texts. No pictures or libraries. Memory after Home settles reads 77.2 MB against 76.4 (+1.1%). The cause was not measured apart; the added code and texts are the likely one. Nothing of the preview, the theme page or the lock animation is made before it is used. Accepted.
 - **Opening settings (025 J)** takes about 10 to 20 ms longer than in 0.9.0, and Appearance about 40 ms to 70 ms: a page builds all its rows, also those the mode leaves out, so that the counts, links and the switch of the mode need no second build. Far below the task's 300 ms.
 - **Memory after scrubbing:** the runtime is asked once, 4 s after the strip was used, to give back pictures no longer used.
 - **Typing with results from the bottom** is left as it is: no cost of its own was found, and the difference is within what runs of the same build differ by.
@@ -1383,7 +1384,7 @@ The setting is `results_from_bottom` (Search, Results, "Search field": At the to
 - **Times:** 0.6 s after a finger leaves a slider, 1.5 s after a choice, 3 s for tilt; a longer "time to take action" in the system counts. The same control again keeps the page away.
 - **Opaque always:** with touch exploration, in a window that doesn't fill the screen, for what can't be seen on Home ("–" in the table), for a value that changes nothing there, and for movements while system animations are off.
 - **The faded page has an alpha of 0.001, not 0**, and is clipped to the control: at 0 the accessibility services would lose the control in use.
-- **Where the open section stands (F5):** in the lower part of the screen; for the strip's sliders as low as it goes, and narrower on the strip's side, so that the letters stay free.
+- **Where the open section stands (F5):** in the lower part of the screen; for the strip's sliders as low as it goes, and narrower on the strip's side, so that the letters stay free. What shows an example on the favorites opens at the top instead, because the favorites are low themselves.
 - **Examples:** notices use invented ones ("sample" texts); weather, agenda and media show only what there is.
 
 ## Task 025 G, H: the theme page
@@ -1397,13 +1398,18 @@ The setting is `results_from_bottom` (Search, Results, "Search field": At the to
 ## Task 025 I: the companion offer
 - **Once, whatever happens:** `companion_offered` is stored when the card is drawn for the first time, or when the Companion switch is used. Not offered while a companion is on or the theme has none.
 
+## Kept after the checks of round 42
+- **A swipe up at the edge opposite the letter strip** goes to the strip: "Use the strip from both edges" (on by default) makes that edge a second strip. With the switch off the same swipe opens search.
+- **Two cards in the recent apps after a tap on an event:** the calendar app that was tried hands the event to a screen of its own with a task of its own, and drops the launcher's wish to leave it out of the recent apps. The launcher can't reach that.
+- **Back from a day opened in the calendar** leads Home in one step, because that calendar keeps one screen for all its days.
+
 ## Task 032: the lock animation (`lock/`)
 - **`LockStyle`/`LockMath`** hold every number as a function of t, `LockCurtain` draws one frame, `LockPlayer` runs one lock, `LockAnimation` decides whether it plays. With None none of them is touched: the lock is the line it was.
 - **CRT:** the line draws in with (1 − u)^2.6, u the share of the time after t = 0.58; its glow is 16% of white, 3 dp wide. **Tiles** and bands stand on whole pixels, so that no thread of light is left between two black ones.
 - **CRT and Shrink** squeeze the launcher's root view; the other styles only draw black. In all of them that view is kept in a layer of the GPU from the first changed frame on: without it the other styles lost 2 to 4 of 18 frames on the emulator, with it none or one.
 - **The request** goes out when the first black frame has been handed to the screen (`registerFrameCommitCallback`; two frames' callbacks before Android 10). **The watchdog** is a thread of its own that asks 180 ms after the end if nobody has. Whoever is first asks; the other does nothing.
 - **The icons of the bars** turn as dark as the ground instead of being hidden: hiding them would move Home, and the system could show its hint about full screen.
-- **No wallpaper while it is black:** from the first black frame until the screen is off, Home's window doesn't ask for the wallpaper. Otherwise Android shows the bare wallpaper for one or two frames while the lock screen comes up (seen with None and in the build before, too).
+- **No wallpaper while it is black:** from the first black frame until the screen is off, Home's window doesn't ask for the wallpaper. Otherwise Android shows the bare wallpaper for one or two frames while the lock screen comes up (seen with None and in the build before, too). The system's own lock screen can still show for one frame before the display goes dark; the launcher has no part in it, and it is there with None too.
 - **Home is put back** when the display reports that it is off (or dozing), when it is in front or the screen is on again, or a second after a request without effect.
 - **What ends it early:** loss of the window's focus or a stopped Home. With the screen still on, Home is whole at once; with the screen on its way off, the black stays until it is.
 - **The process ends meanwhile:** a small file marks a lock under way. When the system starts the accessibility service again within 15 s, it asks for the lock. Nothing is read from that file on the main thread.
