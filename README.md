@@ -121,11 +121,11 @@ Last updated December 30, 2026. Plans can change.
 
 **In progress**
 
-- [ ] Simpler settings with a Simple and an Advanced mode, live preview and better search
+- [ ] Simpler settings with a Simple and an Advanced mode, live preview, a theme page and better search (built, being tested)
 
 **Next**
 
-- [ ] Lock animations, such as the classic CRT effect
+- [ ] Lock animations, such as the classic CRT effect (built, being tested)
 - [ ] Optional Shizuku support: lock without accessibility access, close floating videos, pause or force-stop apps, real switches for Wi-Fi and more
 - [ ] "Report a problem" in settings: you read the report and send it yourself
 - [ ] More icon styles, and a Home without icons
