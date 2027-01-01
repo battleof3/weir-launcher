@@ -171,13 +171,15 @@ def times():
     n, length = int(sys.argv[3]), int(sys.argv[4]); scale = float(sys.argv[5]) if len(sys.argv) > 5 else 1
     want = min(length * scale, 3000); L(f'--ei ms {length}'); sh(f'settings put global animator_duration_scale {scale}')
     for st in STYLES if n >= 8 else ['crt']:
-        L(f'--es style {st}'); f, r, missed, total = [], [], 0, 0
+        L(f'--es style {st}'); f, r, fr = [], [], []
         for _ in range(n if n < 8 else max(n // 8, 4)):
             lock(); time.sleep(want / 1000 + 1.1); g = ' '.join(log())
             x = re.search(r'first frame after (\d+) ms', g); y = re.search(r'asked by the \w+ after (\d+) ms', g)
+            z = re.search(r'whole after \d+ ms, (\d+) frames', g)
+            if z: fr.append(int(z[1]))
             if x and y: f.append(int(x[1])); r.append(int(y[1]) - want)
             wake()
-        if f: print(f'{st:13} {length} ms x {scale}: first frame {statistics.median(f):.0f} ms (most {max(f)}), request {statistics.median(r):.0f} ms after the end (most {max(r):.0f})', flush=True)
+        if f: print(f'{st:13} {length} ms x {scale}: first frame {statistics.median(f):.0f} ms (most {max(f)}), request {statistics.median(r):.0f} ms after the end (most {max(r):.0f}), frames {statistics.median(fr or [0]):.0f} of {want * 60 / 1000:.0f}', flush=True)
     sh('settings put global animator_duration_scale 1')
 
 

@@ -251,7 +251,7 @@ All of these work on release builds, on a rooted emulator with nothing else runn
 start. They need the samples, the test packs `light`, `big` and `huge`, and the notifier with four copies of it
 (`gradle :notifier:assembleDebug -PnotifierSuffix=n1`, and so on to `n4`; copy each APK away before the next build).
 
-"Everything on" uses Glass's dark wallpaper from `/data/local/tmp/walls/clear_glass-beam-dark.png`: set it once from the Matching wallpaper screen, pull
+"Everything on" uses Glass's dark wallpaper from `/data/local/tmp/walls/clear_glass-beam-dark.png`: set it once from the theme page, pull
 `/data/system/users/0/wallpaper_orig`, and push it under that name.
 
 | Script | What it does |
@@ -343,7 +343,7 @@ tools/touch.sh --es op move --es by 0,-192 --ef speed 400 ; tools/touch.sh --es 
 tools/parallax.sh --es op set --ez scroll true --ez tilt true --ez full true --ez springy true    # the settings; scroll for the chosen theme
 tools/parallax.sh --es op hold --ef p 0.5 --ef s 48 --es end top --ef r 1 --ef q 0 ; tools/parallax.sh --es op release
 tools/parallax.sh --es op list | frames [--ez reset true] | wallpaper
-WAIT=6 tools/parallax.sh --es op matching --es id clear_glass-beam-dark     # sets a matching wallpaper as the wallpaper screen does
+WAIT=6 tools/parallax.sh --es op matching --es id clear_glass-beam-dark     # sets a matching wallpaper as the theme page does
 tools/parallax.sh --es op tilt --es mode sine|fixed|off                     # scripted tilt
 tools/parallax.sh --es op contrast --ef p 1 --ef s 0 --ef r 0 --ef q 0      # contrast of every named text and icon in the picture
 tools/tilt_sensors.sh 60                                                    # moves the emulator's accelerometer for 60 s

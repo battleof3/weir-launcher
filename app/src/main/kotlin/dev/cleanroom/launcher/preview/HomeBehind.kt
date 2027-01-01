@@ -65,7 +65,8 @@ class HomeBehind(private val host: ComponentActivity) {
     fun close() {
         val m = manager ?: return
         manager = null; home = null; under = null
-        try { m.dispatchPause(true); m.dispatchStop(); m.dispatchDestroy(true) } catch (e: Throwable) { android.util.Log.w("Weir", "Home behind the settings: ${e.javaClass.simpleName}") }
+        // One by its name: only that empties the record, which the system may hold on to for long, and with it this Home and the page.
+        try { m.dispatchPause(true); m.dispatchStop(); m.destroyActivity(ID, true); m.dispatchDestroy(true) } catch (e: Throwable) { android.util.Log.w("Weir", "Home behind the settings: ${e.javaClass.simpleName}") }
         holder.removeAllViews()
     }
 

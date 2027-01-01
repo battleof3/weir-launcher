@@ -11,6 +11,7 @@ import android.os.Build
 import android.view.View
 import dev.cleanroom.launcher.lock.LockMath as M
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 
 /**
@@ -38,6 +39,8 @@ class LockCurtain(c: Context, private val content: View, private val style: Lock
 
     private fun squeeze() {
         if (t <= 0f) return
+        // Drawn once and then only moved or covered, for as long as this lasts.
+        if (content.layerType != LAYER_TYPE_HARDWARE) content.setLayerType(LAYER_TYPE_HARDWARE, null)
         val (x, y) = when {
             t >= 1f -> 1f to 1f // black lies over it
             style == LockStyle.CRT -> 1f to 1f - M.squeeze(t)
@@ -45,8 +48,6 @@ class LockCurtain(c: Context, private val content: View, private val style: Lock
             style == LockStyle.SHRINK -> M.shrink(t).let { it to it }
             else -> return
         }
-        // Drawn once and then only squeezed, for as long as this lasts.
-        if (content.layerType != LAYER_TYPE_HARDWARE) content.setLayerType(LAYER_TYPE_HARDWARE, null)
         content.pivotX = content.width / 2f; content.pivotY = content.height / 2f
         content.scaleX = x; content.scaleY = y
     }
@@ -75,9 +76,11 @@ class LockCurtain(c: Context, private val content: View, private val style: Lock
                 val open = M.farthest(px, py, w, h) * (1 - e)
                 hole.set(px - open, py - open, px + open, py + open)
                 black()
-                // The outer edge reaches past the opening: one may not stand out of the other.
-                all.set(minOf(0f, hole.left), minOf(0f, hole.top), maxOf(w, hole.right), maxOf(h, hole.bottom))
-                if (Build.VERSION.SDK_INT >= 29) c.drawDoubleRoundRect(all, 0f, 0f, hole, open, open, ink) // the GPU's own shape: no path to fill each frame
+                // A square of whole pixels around the opening; beside it there is only black, which costs the GPU nothing to work out.
+                all.set(floor(hole.left), floor(hole.top), ceil(hole.right), ceil(hole.bottom))
+                c.drawRect(0f, 0f, w, all.top, ink); c.drawRect(0f, all.bottom, w, h, ink)
+                c.drawRect(0f, all.top, all.left, all.bottom, ink); c.drawRect(all.right, all.top, w, all.bottom, ink)
+                if (Build.VERSION.SDK_INT >= 29) c.drawDoubleRoundRect(all, 0f, 0f, hole, open, open, ink)
                 else { path.rewind(); path.fillType = Path.FillType.EVEN_ODD; path.addRect(all, Path.Direction.CW); path.addOval(hole, Path.Direction.CW); c.drawPath(path, ink) }
             }
             LockStyle.SHUTTER -> { black(); c.drawRect(0f, 0f, w, h / 2 * e, ink); c.drawRect(0f, h - h / 2 * e, w, h, ink) }

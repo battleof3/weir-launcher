@@ -40,7 +40,7 @@ State on 2026-12-25. Checked by reading the sources, the merged release manifest
 | `<applicationId>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | added by androidx.core: closes receivers on Android 12 and earlier | signature permission of the app itself |
 
 Access that is not a permission: notification access (previews, media controls; system screen, from the Home hint or
-settings), accessibility service (the dot button's lock-screen action only; reads no window content), widget binding (the
+settings), accessibility service (locking the screen from the dot button or a double tap, and the quick settings where the ordinary way fails; reads no window content), widget binding (the
 system's dialog, for a top-area widget), the home role. Every permission has a feature; tasks 013 to 018 add none. Release
 builds declare nothing for debug helpers (the debug manifest adds receivers only).
 
@@ -54,7 +54,7 @@ checks.
 |---|---|---|
 | `HomeActivity` | yes (home) | Reads only the action and the HOME category; no extras. The dot button's menu is asked for inside the process, never by an extra |
 | `notif.LauncherNotificationListener` | bound by the system only (`BIND_NOTIFICATION_LISTENER_SERVICE`) | notification mirror |
-| `dot.LockService` | system only (`BIND_ACCESSIBILITY_SERVICE`) | global lock action |
+| `dot.LockService` | system only (`BIND_ACCESSIBILITY_SERVICE`) | global lock and quick settings actions |
 | `tile.FlipTileService` | system only (`BIND_QUICK_SETTINGS_TILE`) | a tap flips light and dark; shows its label and state only; opens nothing |
 | `SettingsActivity`, `icons.IconsActivity`, `wallpaper.WallpaperActivity` | no | the icon chooser is a view inside these and Home |
 | `androidx.startup.InitializationProvider` (library) | no | |
@@ -86,6 +86,8 @@ URI grant flags.
 | VIEW `time/epoch`, `content://com.android.calendar`, MAIN/APP_CALENDAR | opening events and the calendar |
 | `org.adw.launcher.THEMES`, `com.novalauncher.THEME` | finding icon packs |
 | VIEW `https://f-droid.org` | the pack's F-Droid page |
+| `com.zst.xposed.screenoffanimation` | whether an add-on plays its own animation when the screen goes off (032 E); looked at on the device, never stored or sent |
+| photo picker, SET_WALLPAPER | the theme page's "Your photo" and "More on this phone" (025 G) |
 
 Every action listed is used by the code or the settings index; none was removed.
 
@@ -98,6 +100,7 @@ All in the app's private storage. Backups and device transfer: none of it.
 | `shared_prefs/settings.xml` | choices; weather place chosen by name (name, coordinates); `device_place` (rounded device location, one decimal); widget provider; calendars switched on or off (ids only); wallpaper colors; color memo; companion | no |
 | `shared_prefs/icons.xml`, `files/chosen-icons.tsv`, `files/iconpacks/` | the icon pack, icons chosen per app | no |
 | `shared_prefs/wallpaper_own.xml` | which matching wallpaper was set, its id, screen size | no |
+| `no_backup/lock-under-way` | empty; there only while a lock animation plays, so that the lock still comes if the process ends (032) | no |
 | `shared_prefs/steps.xml` | one step counter value (day and count at its start) | no |
 | `shared_prefs/agenda.xml`, `search_permissions.xml` | that a permission was asked or refused | no |
 | `shared_prefs/pack_installer.xml`, `cache/packdl/` | listing version, weekly check time; a download in progress | no |
