@@ -575,6 +575,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 - **Cold start of 0.8.0:** its median is 3.5 to 7 ms (1 to 2%) above 0.7.0's on the emulator, with equal means in one of the runs. Task 023 adds nothing to it: a build from the middle of round 35 is as slow. Which part of tasks 020 to 022 it comes from was not looked for: it is less than one start differs from the next (270 to 339 ms). Accepted for that reason.
 - **Round 32 size:** the release APK grows by 7,412 bytes (0.4 %) for the fixes of QA rounds 28 and 29; no new pictures or libraries.
 - **Round 42 size:** the release APK grows by 5,168 bytes (0.2%) over round 41 for the way to the quick settings, the everyday words of the settings search and one explanation.
+- **Round 44 size:** the release APK grows by 28,728 bytes (1.3%), nearly all for Report a problem; no new pictures or libraries.
 - **Debug builds store their code uncompressed:** it was unpacked at every start, which made debug cold start grow with the code (393 to 417 ms; 382 against 403 ms after the change). The debug APK is therefore about 11 MB. Release is not changed.
 
 ## Testing tools
