@@ -74,5 +74,14 @@
                 <action android:name="dev.cleanroom.launcher.DEBUG_LOCK" />
             </intent-filter>
         </receiver>
+        <!-- Task 035 F: crashes on demand, and the report's address into a file (tools/report_check.py). -->
+        <receiver
+            android:name=".report.ReportDebugReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="dev.cleanroom.launcher.DEBUG_REPORT" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

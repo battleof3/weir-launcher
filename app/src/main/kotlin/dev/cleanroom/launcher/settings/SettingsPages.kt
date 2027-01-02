@@ -458,6 +458,17 @@ object SettingsPages {
                 }
             }
         }
+        section("help", ctx.str(R.string.sec_about_help)) { // task 035 A
+            val crashes = (ctx.activity.application as LauncherApp).crashes
+            action("report", ctx.str(R.string.report_title), null, ctx.str(R.string.report_note), keywords = listOf("report", "problem", "bug", "issue", "feedback", "crash", "idea", "wish", "suggestion", "help", "GitHub")) {
+                dev.cleanroom.launcher.report.ReportActivity.open(ctx.activity)
+            }
+            crashes.state.value?.takeIf { !it.told }?.let { c ->
+                action("report_crash", ctx.str(R.string.report_crash_line, android.text.format.DateFormat.getLongDateFormat(ctx.activity).format(java.util.Date(c.crash.at))), null, null, remove = { crashes.remove() }) {
+                    dev.cleanroom.launcher.report.ReportActivity.open(ctx.activity, crash = true)
+                }
+            }
+        }
         dev.cleanroom.launcher.icons.IconSettingsRows.about(this, ctx) // task 010 D6: network uses and the Arcticons credit
         section("weather", ctx.str(R.string.weather_credit_title)) { WeatherSettings.credits(this, ctx) }
         section("credits", ctx.str(R.string.sec_about_credits)) {

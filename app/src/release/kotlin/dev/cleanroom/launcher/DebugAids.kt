@@ -25,4 +25,7 @@ object DebugAids {
     fun loadDelay(context: Context) {}
     fun livePage(l: dev.cleanroom.launcher.preview.LivePreview) {}
     fun settingsOpened(a: SettingsActivity) {}
+    fun reportAddress(c: Context, url: String) = false
+    fun reportPage(a: dev.cleanroom.launcher.report.ReportActivity) {}
+    fun crashNow(base: Context) {}
 }

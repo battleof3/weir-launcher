@@ -1,0 +1,30 @@
+name: Idea or wish
+description: Something you would like Weir to do.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! This is public. Please leave out names, addresses and anything else that is private.
+        Please use your own words, without code, text or pictures from another launcher.
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like?
+      description: It helps to say what it would be good for.
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Weir version and other details
+      description: Weir fills this in when you start from Settings > About > Report a problem. You can leave it empty.
+    validations:
+      required: false
+  - type: checkboxes
+    id: rule
+    attributes:
+      label: Only if you offer code, or describe how another app does something
+      options:
+        - label: The code is my own work, or the description is in my own words, without code, text or pictures from the other app.
+          required: false

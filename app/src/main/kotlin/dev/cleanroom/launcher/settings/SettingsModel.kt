@@ -117,6 +117,8 @@ sealed class SettingItem {
         override val enabled: Boolean = true, override val keywords: List<String> = emptyList(),
         /** Shown as a link (opens something outside the launcher). */
         val link: Boolean = false,
+        /** Task 035 A: a quiet line with a small button that removes it. */
+        val remove: (() -> Unit)? = null,
         val onClick: () -> Unit,
     ) : SettingItem()
 
@@ -192,8 +194,8 @@ class SectionBuilder {
               keywords: List<String> = emptyList(), ready: () -> Boolean = { true }, body: (PanelScope) -> android.view.View) =
         add(SettingItem.Panel(id, title, value, note, enabled, keywords, ready, body))
     fun action(id: String, title: CharSequence, value: CharSequence?, note: CharSequence?, enabled: Boolean = true,
-               keywords: List<String> = emptyList(), link: Boolean = false, onClick: () -> Unit) =
-        add(SettingItem.Action(id, title, value, note, enabled, keywords, link, onClick))
+               keywords: List<String> = emptyList(), link: Boolean = false, remove: (() -> Unit)? = null, onClick: () -> Unit) =
+        add(SettingItem.Action(id, title, value, note, enabled, keywords, link, remove, onClick))
     fun info(id: String, title: CharSequence, text: CharSequence?, keywords: List<String> = emptyList(), help: Boolean = false) =
         add(SettingItem.Info(id, title, text, keywords, help))
 }

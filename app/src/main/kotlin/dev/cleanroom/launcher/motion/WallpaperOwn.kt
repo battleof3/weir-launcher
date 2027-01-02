@@ -23,6 +23,11 @@ object WallpaperOwn {
             .putInt("height", size.y).putInt("density", c.resources.configuration.densityDpi).apply()
     }
 
+    /** Task 035 B2: that the user's own photo went behind Home, by the platform's id alone; nothing of the photo is kept. */
+    fun savePhoto(c: Context, id: Int) { prefs(c).edit().putInt("photo", id).apply() }
+    /** Not on the main thread. */
+    fun isPhoto(c: Context) = prefs(c).intOr("photo", -1).let { it > 0 && it == currentId(c) }
+
     fun stored(c: Context): Stored? {
         val p = prefs(c)
         val theme = p.stringOr("theme", null) ?: return null

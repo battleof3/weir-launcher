@@ -284,5 +284,14 @@
             android:taskAffinity="${applicationId}.settings"
             android:label="@string/setting_theme"
             android:screenOrientation="portrait" />
+
+        <!-- Task 035: a report the user reads, and sends with a browser or another app. -->
+        <activity
+            android:name=".report.ReportActivity"
+            android:exported="false"
+            android:taskAffinity="${applicationId}.settings"
+            android:label="@string/report_title"
+            android:windowSoftInputMode="stateHidden|adjustResize"
+            android:screenOrientation="portrait" />
     </application>
 </manifest>

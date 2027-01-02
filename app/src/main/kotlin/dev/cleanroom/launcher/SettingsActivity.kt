@@ -214,6 +214,7 @@ class SettingsActivity : ComponentActivity() {
             awaitingAccess = savedInstanceState.getBoolean(STATE_AWAITING)
             ctx.accentOffer.restore(savedInstanceState.getStringArrayList(STATE_ACCENTS))
             ctx.picker.restore(savedInstanceState.getBundle(STATE_PICKER))
+            (application as LauncherApp).report.restore(savedInstanceState)
             val y = savedInstanceState.getInt(STATE_Y)
             scroll.post { scroll.scrollTo(0, y) }
         } else takeIntent(intent)
@@ -228,6 +229,7 @@ class SettingsActivity : ComponentActivity() {
                 launch { (application as LauncherApp).themes.colors.drop(1).collect { render() } } // task 014 D3: an open accent section shows the new swatches
                 // Task 010 B1/B4/D5: icon messages show when settings are opened; the loss of the pack also at once while they are open.
                 launch { showIconNotices(opening = true); (application as LauncherApp).iconPacks.notices.collect { if (it.isNotEmpty()) showIconNotices(opening = false) } }
+                launch { (application as LauncherApp).crashes.state.drop(1).collect { if (category == SettingsCategory.ABOUT) render() } } // task 035
                 launch { (application as LauncherApp).iconPacks.packagesTick.drop(1).collect { render() } }
                 launch { (application as LauncherApp).iconPacks.style.drop(1).collect { render() } }
             }
@@ -254,6 +256,7 @@ class SettingsActivity : ComponentActivity() {
         outState.putStringArrayList(STATE_EXTRA, ArrayList(extra))
         outState.putStringArrayList(STATE_ACCENTS, ctx.accentOffer.save())
         outState.putBundle(STATE_PICKER, ctx.picker.save())
+        (application as LauncherApp).report.save(outState)
     }
 
     /** Settings were opened again while their task exists: it came to the front, now to the requested place (task 012 D). */
@@ -375,6 +378,7 @@ class SettingsActivity : ComponentActivity() {
         }
         val c = category
         index = null
+        if (c == SettingsCategory.ABOUT && shownCategory != c) (application as LauncherApp).crashes.look() // task 035 D: only now
         if (c == null) renderFirst() else syncCategory(c)
         openScope?.takeIf { openId != null }?.changed?.invoke()
         keep?.let { tag -> focus { root.findViewWithTag(tag) } }
@@ -432,7 +436,7 @@ class SettingsActivity : ComponentActivity() {
     }
     private val preview = AccentPreview()
 
-    override fun onDestroy() { preview.close(); super.onDestroy() }
+    override fun onDestroy() { if (isFinishing) (application as LauncherApp).report.clear(); preview.close(); super.onDestroy() }
 
     // ------------------------------------------------------------------ the live preview (task 025 F)
 

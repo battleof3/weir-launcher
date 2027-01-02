@@ -10,7 +10,7 @@ import dev.cleanroom.launcher.theme.ThemeManager
 
 /** Task 015 B and D2: the card "Background" of Icons: what is drawn behind the icons, its shape and the sticky notes' color. */
 object PlateSettings {
-    private fun name(k: PlateKind) = when (k) {
+    fun name(k: PlateKind) = when (k) {
         PlateKind.NONE -> R.string.plate_none
         PlateKind.DISC -> R.string.plate_disc
         PlateKind.OUTLINE -> R.string.plate_outline
@@ -23,7 +23,7 @@ object PlateSettings {
         PlateKind.EARED -> R.string.plate_eared
     }
 
-    private fun name(s: PlateShape) = when (s) {
+    fun name(s: PlateShape) = when (s) {
         PlateShape.CIRCLE -> R.string.shape_circle
         PlateShape.SQUIRCLE -> R.string.shape_squircle
         PlateShape.HEXAGON -> R.string.shape_hexagon

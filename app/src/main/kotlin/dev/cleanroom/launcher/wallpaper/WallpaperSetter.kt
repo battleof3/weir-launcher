@@ -62,7 +62,7 @@ object WallpaperSetter {
 
     fun set(app: LauncherApp, wallpaper: Wallpaper, target: WallpaperTarget) = set(app, target, wallpaper) { WallpaperRenderer.render(wallpaper, it.x, it.y) }
 
-    /** [own]: which of the launcher's wallpapers it is (null: a photo, of which nothing is kept); [draw] makes it at the screen's size, off the main thread. */
+    /** [own]: which of the launcher's wallpapers it is (null: a photo, of which only the platform's id is kept); [draw] makes it at the screen's size, off the main thread. */
     fun set(app: LauncherApp, target: WallpaperTarget, own: Wallpaper?, draw: (Point) -> Bitmap) {
         if (_status.value == Status.WORKING) return
         _status.value = Status.WORKING
@@ -81,7 +81,7 @@ object WallpaperSetter {
             val id = WallpaperManager.getInstance(c).setBitmap(bitmap, Rect(0, 0, size.x, size.y), true, target.flags)
             if (id != 0 && target.flags and WallpaperManager.FLAG_SYSTEM != 0) {
                 // 017 A3: what now lies behind Home, so it can be drawn by the launcher while parallax is on. A photo isn't known by its id.
-                if (own != null) dev.cleanroom.launcher.motion.WallpaperOwn.save(c, own, id, size)
+                if (own != null) dev.cleanroom.launcher.motion.WallpaperOwn.save(c, own, id, size) else dev.cleanroom.launcher.motion.WallpaperOwn.savePhoto(c, id)
                 dev.cleanroom.launcher.motion.WallpaperOwn.look(c)
                 // The platform's "wallpaper changed" can arrive before the id is stored: look again now that it is.
                 android.os.Handler(c.mainLooper).post { dev.cleanroom.launcher.motion.Parallax.live?.get()?.checkArt() }

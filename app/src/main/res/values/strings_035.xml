@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Task 035: Report a problem. What the report itself says is in report/, always in US English. -->
+<resources>
+    <string name="sec_about_help">Help</string>
+    <string name="report_title">Report a problem</string>
+    <string name="report_note">Or an idea. You see all of it before you send it yourself.</string>
+    <string name="report_crash_line">Weir closed unexpectedly on %1$s</string>
+    <string name="report_crash_remove">Remove the stored crash</string>
+    <string name="report_sec_words">Your words</string>
+    <string name="report_kind">Kind of report</string>
+    <string name="report_problem">Something\u2019s wrong</string>
+    <string name="report_idea">Idea or wish</string>
+    <string name="report_words_problem">What happened, and what did you expect?</string>
+    <string name="report_words_idea">What would you like?</string>
+    <plurals name="report_left">
+        <item quantity="one">%1$d character left</item>
+        <item quantity="other">%1$d characters left</item>
+    </plurals>
+    <string name="report_clear">Clear the text</string>
+    <string name="report_sec_along">What goes along</string>
+    <string name="report_part_phone">Phone and screen</string>
+    <string name="report_part_phone_note">Android version, model, screen and font size</string>
+    <string name="report_part_settings">Theme and changed settings</string>
+    <string name="report_part_settings_note">Without the names of apps, places or calendars</string>
+    <string name="report_part_access">Access that is on</string>
+    <string name="report_part_access_note">What you have allowed Weir to use</string>
+    <string name="report_part_crash">Last crash</string>
+    <string name="report_part_crash_note">Where in the code it happened, without any messages</string>
+    <string name="report_sec_whole">The whole report</string>
+    <string name="report_english">The report is in English, so that everyone in the project can read it. Your own words stay as they are.</string>
+    <string name="report_sec_send">Send it</string>
+    <string name="report_public">Open on GitHub hands this report to GitHub in your browser right away. It becomes public when you submit it there, together with your GitHub name.</string>
+    <string name="report_open">Open on GitHub</string>
+    <string name="report_share">Share another way</string>
+    <string name="report_copy">Copy</string>
+    <string name="report_need_words">Write a few words first to open it on GitHub.</string>
+    <string name="report_no_browser">No browser can open it. Share the report another way or copy it.</string>
+    <string name="report_copied">Report copied</string>
+    <string name="report_open_with">Open with</string>
+    <string name="report_too_long">The report is too long to hand over in full. What won\u2019t fit: %1$s. Copy gives you everything.</string>
+    <string name="report_miss_crash">part of the last crash</string>
+    <string name="report_miss_crash_all">the last crash</string>
+    <string name="report_miss_settings">part of the changed settings</string>
+    <string name="report_miss_settings_all">the changed settings</string>
+    <string name="report_miss_access">part of the access that is on</string>
+    <string name="report_miss_access_all">the access that is on</string>
+    <string name="report_miss_words">the end of your text</string>
+    <string name="report_miss_title">the end of the title</string>
+</resources>

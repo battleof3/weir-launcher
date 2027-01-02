@@ -49,7 +49,9 @@ import kotlinx.coroutines.withContext
 
 /** Names and symbols of the built-in actions. */
 object DotBuiltins {
-    fun name(c: Context, id: String) = c.getString(
+    fun name(c: Context, id: String) = c.getString(nameRes(id))
+
+    fun nameRes(id: String): Int =
         when (id) {
             DotAction.Builtin.SEARCH -> R.string.dot_b_search
             DotAction.Builtin.AGENDA -> R.string.dot_b_agenda
@@ -62,8 +64,7 @@ object DotBuiltins {
             DotAction.Builtin.LOCK_SCREEN -> R.string.dot_b_lock
             DotAction.Builtin.WORK_PROFILE -> R.string.dot_b_work
             else -> R.string.dot_b_settings
-        },
-    )
+        }
 
     fun symbol(id: String) = when (id) {
         DotAction.Builtin.SEARCH -> R.drawable.ic_dot_search

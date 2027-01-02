@@ -59,4 +59,21 @@ object DebugAids {
         val ms = try { java.io.File(context.filesDir, "debug-load-delay").readText().trim().toLong() } catch (e: Exception) { 0L }
         if (ms > 0) Thread.sleep(ms)
     }
+
+    /** DEBUG_REPORT `address`: the report's address goes into files/report-address.txt instead of a browser. */
+    @Volatile var reportToFile = false
+    fun reportAddress(c: Context, url: String): Boolean {
+        if (!reportToFile) return false
+        java.io.File(c.filesDir, "report-address.txt").writeText(url); return true
+    }
+    @Volatile private var reportRef: java.lang.ref.WeakReference<dev.cleanroom.launcher.report.ReportActivity>? = null
+    val report: dev.cleanroom.launcher.report.ReportActivity? get() = reportRef?.get()?.takeIf { !it.isDestroyed }
+    fun reportPage(a: dev.cleanroom.launcher.report.ReportActivity) { reportRef = java.lang.ref.WeakReference(a) }
+    /** DEBUG_REPORT `start`: the next start of the process crashes at its very beginning, once. */
+    fun crashNow(base: Context) {
+        val f = java.io.File(base.applicationInfo.dataDir, "files/debug-crash-at-start")
+        if (!f.exists()) return
+        val message = f.readText(); f.delete()
+        throw IllegalStateException(message)
+    }
 }

@@ -1,0 +1,32 @@
+name: Something's wrong
+description: Something in Weir doesn't work as you expect.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! This report is public. Please leave out names, addresses and anything else that is private.
+        Please describe Weir only, without code, text or pictures from another launcher.
+        Is it a security problem? Then please don't write it here: report it privately, on the repository's Security page.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Your own words are fine. You can add pictures here, but check them for private things first.
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Weir version, phone and settings
+      description: Weir fills this in when you start from Settings > About > Report a problem. Otherwise, please give your Weir version, Android version and phone.
+    validations:
+      required: false
+  - type: textarea
+    id: crash
+    attributes:
+      label: Crash details
+      description: Weir fills this in if it closed unexpectedly. Otherwise leave it empty.
+      render: text
+    validations:
+      required: false

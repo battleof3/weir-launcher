@@ -51,10 +51,15 @@ class LauncherApp : Application() {
     /** Task 005 B and C. Created at start but idle until their features are used (no network, no calendar reads). */
     lateinit var weather: dev.cleanroom.launcher.weather.WeatherRepository
     lateinit var agenda: dev.cleanroom.launcher.agenda.AgendaRepository
+    /** Task 035: the stored crash and what was written on the report page; neither is looked at on the way to Home. */
+    val crashes by lazy { dev.cleanroom.launcher.report.CrashStore(this, scope, io) }
+    val report = dev.cleanroom.launcher.report.ReportDraft()
 
     override fun attachBaseContext(base: android.content.Context) {
+        dev.cleanroom.launcher.report.CrashCatcher.start(base)
         dev.cleanroom.launcher.ui.RenderWarmUp.start()
         super.attachBaseContext(base)
+        DebugAids.crashNow(base)
     }
 
     /**

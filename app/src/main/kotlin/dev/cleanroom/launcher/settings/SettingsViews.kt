@@ -220,8 +220,25 @@ class SettingsViews(private val a: Activity, private val t: Theme,
         is SettingItem.Toggle -> toggleRow(shown, { item() as SettingItem.Toggle }, open, marked, onExpand)
         is SettingItem.Choice -> textRow(shown, shown.value, false, open, marked, onExpand)
         is SettingItem.Panel -> textRow(shown, shown.value, false, open, marked, onExpand)
-        is SettingItem.Action -> textRow(shown, shown.value, shown.link, null, marked) { (item() as SettingItem.Action).onClick() }
+        is SettingItem.Action -> if (shown.remove != null) quietRow(shown.title, { (item() as SettingItem.Action).onClick() }, { (item() as SettingItem.Action).remove?.invoke() }) else textRow(shown, shown.value, shown.link, null, marked) { (item() as SettingItem.Action).onClick() }
         is SettingItem.Info -> infoRow(shown)
+    }
+
+    /** Task 035 A: a line in small letters that leads somewhere, and the button that removes it. */
+    private fun quietRow(title: CharSequence, onClick: () -> Unit, onRemove: () -> Unit): View = LinearLayout(a).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        addView(text(t.type.secondarySp, t.colors.textSecondary).apply {
+            text = title; gravity = Gravity.CENTER_VERTICAL; minHeight = dp(48f)
+            setPaddingRelative(dp(pad), dp(8f), dp(8f), dp(8f))
+            pressable(); isFocusable = true
+            setOnClickListener { onClick() }
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        addView(ImageButton(a).apply {
+            setImageResource(R.drawable.ic_close); ThemeKit.tintIcon(this, t.colors.textSecondary)
+            contentDescription = a.getString(R.string.report_crash_remove)
+            background = ThemeKit.rippleOval(t.colors.ripple)
+            setOnClickListener { onRemove() }
+        }, lp(dp(48f), dp(48f)).apply { marginEnd = dp(4f) })
     }
 
     private fun textRow(item: SettingItem, value: CharSequence?, link: Boolean, open: (() -> Boolean)?, marked: Boolean, onClick: () -> Unit): View {
@@ -487,7 +504,7 @@ class SettingsViews(private val a: Activity, private val t: Theme,
         if (split) r.addView(arrow(open()))
         val sw = Switch(a).apply {
             isChecked = item.checked
-            isClickable = false // the whole row is the target
+            isClickable = false; isFocusable = false // the whole row is the target, for the keyboard too
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             isEnabled = on
             tag = SWITCH

@@ -41,6 +41,10 @@ android {
         create("webA") { dimension = "app"; applicationIdSuffix = ".webA"; resValue("string", "app_label", "Test Browser A"); resValue("color", "icon_bg", "#EF5350") }
         create("webB") { dimension = "app"; applicationIdSuffix = ".webB"; resValue("string", "app_label", "Test Browser B"); resValue("color", "icon_bg", "#42A5F5") }
     }
+    // Task 035 F: an app that takes GitHub's addresses without being a browser (src/hub).
+    productFlavors {
+        create("hub") { dimension = "app"; applicationIdSuffix = ".hub"; resValue("string", "app_label", "Hub Reader"); resValue("color", "icon_bg", "#8D6E63") }
+    }
     // Labels that start with a symbol (QA r9 visual 4: "#Tags" must not turn into "Tags#" in right-to-left rows).
     productFlavors {
         create("tags") { dimension = "app"; applicationIdSuffix = ".tags"; resValue("string", "app_label", "#Tags"); resValue("color", "icon_bg", "#26A69A") }
