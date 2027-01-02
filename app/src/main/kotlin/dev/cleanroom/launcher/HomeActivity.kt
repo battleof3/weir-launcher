@@ -1310,6 +1310,9 @@ open class HomeActivity : ComponentActivity(), SearchHost, dev.cleanroom.launche
         dot.setShown(settings.dotShown && ready && revealed && (mode == Mode.HOME || mode == Mode.LIST) && !reorderShown && !scrubbing, withHome = motion.leaving)
     }
 
+    /** The settings the previews were last built with. */
+    private var previewRules: List<Any>? = null
+
     private fun applySettings(s: Settings) {
         val oldTopHeight = settings.topHeightDp
         settings = s
@@ -1326,7 +1329,9 @@ open class HomeActivity : ComponentActivity(), SearchHost, dev.cleanroom.launche
         }
         verifyAccess()
         media.recheck()
-        applyPreviews()
+        // Nobody sees this Home but through the settings: its previews follow their own settings only, not each step of a slider.
+        val rules = listOf(s.notificationsOn, s.hideNotificationText, s.appListPreview, s.groupPreview, s.showCallProgress, s.showLastMessages, s.appListSwipes)
+        if (rules != previewRules || !(inert || homeCovered())) { previewRules = rules; applyPreviews() }
         root.removeCallbacks(enableAnim); root.postDelayed(enableAnim, 400)
         updateHint()
         if (!inert && app.takeDotMenuAsk()) openDotMenu() // settings asked for it, and Home was made anew or came without an intent

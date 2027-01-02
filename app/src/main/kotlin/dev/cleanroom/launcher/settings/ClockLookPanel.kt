@@ -32,6 +32,7 @@ import dev.cleanroom.launcher.ui.dpi
 
 /** Tasks 024 C and 025 A4: how the clock is drawn, in four rows: size, alignment and two weights, the clock itself shows behind them (025 F). */
 object ClockLookPanel {
+    private const val NOTE_MS = 150L
     val NAMES = mapOf(200 to R.string.weight_thin, 300 to R.string.weight_light, 400 to R.string.weight_regular, 500 to R.string.weight_medium,
         700 to R.string.weight_bold, 900 to R.string.weight_extra_bold)
     private val SIDES = mapOf(ClockAlign.OWN to R.string.clock_align_own, ClockAlign.LEFT to R.string.clock_align_left, ClockAlign.CENTER to R.string.clock_align_center,
@@ -105,10 +106,12 @@ object ClockLookPanel {
             show()
         }
 
+        private val note = Runnable { sizeNote.visibility = if (limited(ctx.store.current())) View.VISIBLE else View.INVISIBLE } // keeps its room: nothing moves under the finger
+
         private fun show() {
             val s = ctx.store.current()
             sizeLabel.text = ctx.str(R.string.setting_percent, s.clockLook.size)
-            sizeNote.visibility = if (limited(s)) View.VISIBLE else View.INVISIBLE // keeps its room: nothing moves under the finger
+            removeCallbacks(note); postDelayed(note, NOTE_MS) // measuring a clock takes longer than a frame: not at every step of a drag
         }
     }
 }

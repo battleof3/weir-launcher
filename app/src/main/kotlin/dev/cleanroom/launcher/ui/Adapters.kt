@@ -167,7 +167,7 @@ class AppListAdapter(
 ) : RecyclerView.Adapter<RowHolder>() {
 
     var animatePreviews: PreviewAnimation = { true }
-    private val shown = HashMap<String, RowPreview?>()
+    private val shown = HashMap<dev.cleanroom.launcher.model.EntryKey, RowPreview?>()
     private val host = PreviewHost()
     override fun onAttachedToRecyclerView(recyclerView: RecyclerView) { host.attach(recyclerView); attachedRv = recyclerView; recyclerView.addOnChildAttachStateChangeListener(childListener) }
     override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) { host.detach(recyclerView); recyclerView.removeOnChildAttachStateChangeListener(childListener); attachedRv = null }
@@ -195,19 +195,19 @@ class AppListAdapter(
     fun refreshPreviews() {
         // An app can have two rows (its section and the extra section's "new" block, QA r14 06 §9 FAIL): first find what
         // changed by app, then update every row of those apps.
-        val changed = HashMap<String, RowPreview?>()
+        val changed = HashMap<dev.cleanroom.launcher.model.EntryKey, RowPreview?>() // by the key itself: this runs over all rows at every change of a setting
         for (r in rows) {
             val e = (r as? AppRow)?.entry ?: (r as? NewAppRow)?.entry ?: continue
-            if (e.key.id in changed) continue
+            if (e.key in changed) continue
             val p = previewFor(e)
-            if (shown[e.key.id] != p) changed[e.key.id] = p
+            if (shown[e.key] != p) changed[e.key] = p
         }
         if (changed.isEmpty()) return
         for (i in rows.indices) {
             val e = (rows[i] as? AppRow)?.entry ?: (rows[i] as? NewAppRow)?.entry ?: continue
-            if (e.key.id !in changed) continue
-            val p = changed[e.key.id]
-            shown[e.key.id] = p
+            if (e.key !in changed) continue
+            val p = changed[e.key]
+            shown[e.key] = p
             host.update(i, { it.row.setPreview(p, animate = animatePreviews()) }) { notifyItemChanged(i, PREVIEW_PAYLOAD) }
         }
     }
@@ -343,7 +343,7 @@ class AppListAdapter(
 
     private fun bindApp(v: AppRowView, e: AppEntry, marker: String?) {
         val p = previewFor(e)
-        shown[e.key.id] = p
+        shown[e.key] = p
         v.endInset = endInset; if (startInset > 0) v.startInset = startInset
         v.markerAlpha = markerAlpha
         v.bind(e, marker, null, icons, preview = p)
@@ -360,7 +360,7 @@ class FavoritesAdapter(
     private val previewFor: (AppEntry) -> RowPreview? = { null },
 ) : RecyclerView.Adapter<RowHolder>() {
     var animatePreviews: PreviewAnimation = { true }
-    private val shown = HashMap<String, RowPreview?>()
+    private val shown = HashMap<dev.cleanroom.launcher.model.EntryKey, RowPreview?>()
     private val host = PreviewHost()
     override fun onAttachedToRecyclerView(recyclerView: RecyclerView) = host.attach(recyclerView)
     override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) = host.detach(recyclerView)
@@ -376,14 +376,14 @@ class FavoritesAdapter(
 
     /** Redraws only the rows whose preview changed; returns whether any did. */
     fun refreshPreviews(): Boolean {
-        val changed = HashMap<String, RowPreview?>()
-        for (e in items) if (e.key.id !in changed) { val p = previewFor(e); if (shown[e.key.id] != p) changed[e.key.id] = p }
+        val changed = HashMap<dev.cleanroom.launcher.model.EntryKey, RowPreview?>() // by the key itself: this runs over all rows at every change of a setting
+        for (e in items) if (e.key !in changed) { val p = previewFor(e); if (shown[e.key] != p) changed[e.key] = p }
         val any = changed.isNotEmpty()
         for (i in items.indices) {
             val e = items[i]
-            if (e.key.id !in changed) continue
-            val p = changed[e.key.id]
-            shown[e.key.id] = p
+            if (e.key !in changed) continue
+            val p = changed[e.key]
+            shown[e.key] = p
             host.update(i, { it.row.setPreview(p, animate = animatePreviews()) }) { notifyItemChanged(i, PREVIEW_PAYLOAD) }
         }
         return any
@@ -421,7 +421,7 @@ class FavoritesAdapter(
         val v = h.row
         v.place = i
         val p = previewFor(e)
-        shown[e.key.id] = p
+        shown[e.key] = p
         v.endInset = endInset; if (startInset > 0) v.startInset = startInset
         v.bind(e, null, null, icons, preview = p)
         v.wireNotifications(e, cb)
