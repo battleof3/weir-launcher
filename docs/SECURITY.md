@@ -56,7 +56,7 @@ checks.
 | `notif.LauncherNotificationListener` | bound by the system only (`BIND_NOTIFICATION_LISTENER_SERVICE`) | notification mirror |
 | `dot.LockService` | system only (`BIND_ACCESSIBILITY_SERVICE`) | global lock and quick settings actions |
 | `tile.FlipTileService` | system only (`BIND_QUICK_SETTINGS_TILE`) | a tap flips light and dark; shows its label and state only; opens nothing |
-| `SettingsActivity`, `icons.IconsActivity`, `wallpaper.WallpaperActivity` | no | the icon chooser is a view inside these and Home |
+| `SettingsActivity`, `icons.IconsActivity`, `report.ReportActivity`, `wallpaper.WallpaperActivity` | no | the icon chooser is a view inside these and Home |
 | `androidx.startup.InitializationProvider` (library) | no | |
 | `androidx.profileinstaller.ProfileInstallReceiver` (library) | shell and system only (`DUMP`) | writes and saves startup profiles |
 
@@ -79,7 +79,7 @@ URI grant flags.
 |---|---|
 | MAIN/LAUNCHER, MAIN/HOME | app list; knowing whether the launcher is the default home |
 | `com.android.systemui` | the heads-up card's size (answer 007) |
-| `com.google.android.googlequicksearchbox`, WEB_SEARCH, VIEW https (browsable) | web search row and its target |
+| `com.google.android.googlequicksearchbox`, WEB_SEARCH, VIEW https (browsable) | web search row and its target; the browsers a report can open in (035) |
 | VIEW `market` (plain, search, details; browsable) | app store row |
 | IMAGE_CAPTURE, DIAL, SENDTO smsto/mailto, VIEW https/geo | the dot button's role symbols and camera action |
 | `com.android.settings`, the settings actions | settings results in search (curated pages and the index) |
@@ -99,7 +99,9 @@ All in the app's private storage. Backups and device transfer: none of it.
 |---|---|---|
 | `shared_prefs/settings.xml` | choices; weather place chosen by name (name, coordinates); `device_place` (rounded device location, one decimal); widget provider; calendars switched on or off (ids only); wallpaper colors; color memo; companion | no |
 | `shared_prefs/icons.xml`, `files/chosen-icons.tsv`, `files/iconpacks/` | the icon pack, icons chosen per app | no |
-| `shared_prefs/wallpaper_own.xml` | which matching wallpaper was set, its id, screen size | no |
+| `shared_prefs/wallpaper_own.xml` | which matching wallpaper was set, its id, screen size; the system's id of a photo that was set (035: a report says "own photo") | no |
+| `no_backup/last-crash.txt`, `last-crash.told` | the last crash without any message: date, version, types of the errors, places in the code (at most 8 KB, 30 days); that a report with it went out (035) | no |
+| `files/arrow-corners.txt` | at which corner of the weather the refresh arrow stands, for the last clock layouts | no |
 | `no_backup/lock-under-way` | empty; there only while a lock animation plays, so that the lock still comes if the process ends (032) | no |
 | `shared_prefs/steps.xml` | one step counter value (day and count at its start) | no |
 | `shared_prefs/agenda.xml`, `search_permissions.xml` | that a permission was asked or refused | no |
@@ -117,6 +119,7 @@ image is never read. The system may add its own records about the app; they are 
 
 **Typed search text** is not written to disk: Home's and settings' search text go only into saved instance state, which the
 platform keeps in memory. The keyboard's own learning is the keyboard's.
+The same holds for what is written under About > Report a problem (035 B3), and its field asks the keyboard not to learn from it.
 
 ## What leaves the device
 
@@ -127,6 +130,11 @@ platform keeps in memory. The keyboard's own learning is the keyboard's.
 
 Nothing else opens a connection (`net/Http.kt` and the installer are the only two users). Links opened in a browser are the
 browser's traffic. Wallpapers, plates, companions, sunrise and sunset are computed on the device.
+
+**Report a problem (035)** sends nothing. The page shows the whole report; "Open on GitHub" hands it to a browser in an address (`<projectUrl>/issues/new?...`), "Share another way" to
+the app the user picks, "Copy" to the clipboard. There is no token and no server of ours. What a report can hold of each setting is a list in the code (`report/ReportSettings.kt`) with a unit test that fails
+for a setting without a mark. Never in it: the phone's own name, serial numbers or other identifiers, the build's fingerprint, accounts, the list of apps, names of apps, places, calendars or widgets.
+A crash is kept without its messages, because those can hold anything.
 
 **Installer path.** Each address, also each redirect, must be HTTPS to the hosts above without a user part or other port; the
 listing only offers assets with the exact expected name, a positive size and a SHA-256; a download longer or shorter than

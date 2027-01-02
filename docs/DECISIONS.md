@@ -236,7 +236,7 @@ answer numbers name what an entry implements; later answers and tasks win over e
 | 81 | notif_last | notif_last | Notifications | Details | Last three messages of a conversation | On, **Off** | Show last messages of conversations in the panel | Advanced | – |
 | 82 | notif_call | notif_call | Notifications | Details | Calls and progress | On, **Off** | Show call and progress notifications | Advanced | Notice, Home |
 
-- **Rows that aren't settings (task 025 A5)** show in both modes: notif_broken (first in Notifications while notifications don't arrive), quick_access (below quick_side while the access is missing), and all of About: about_version, about_license, about_license_link, about_source, about_network, the credits and the weather data's links.
+- **Rows that aren't settings (task 025 A5)** show in both modes: notif_broken (first in Notifications while notifications don't arrive), quick_access (below quick_side while the access is missing), and all of About: about_version, about_license, about_license_link, about_source, report and report_crash (task 035), about_network, the credits and the weather data's links.
 - **Search finds rows that are there.** "All settings" (025 C1) means also those the mode hides and those without effect. A row that only exists for a reason (Reset the icons you chose, Help open the quick settings, the note about missing notifications) is found only
   while it exists: with no icon chosen neither "Reset the icons you chose" nor "Reset chosen icons" finds a row (QA r40 part B).
 - **Plain names and other spellings (QA r41 part C, `settings/SearchWords.kt`).** A word that is the plain name of a thing puts its main setting first,
@@ -1112,7 +1112,7 @@ Changed:
 - **Files:** `weather/ArrowPlace.kt` (where it can stand; plain numbers, unit-tested), `weather/RefreshArrow.kt` (the view, which is also its touch target), `HomeActivity` (what is around it).
 - **Size:** 70% of the height of the weather symbol's box, 8 to 14 dp, 4 dp from the weather as drawn. The box is the same for every weather, so the arrow stands still when rain turns into sun.
 - **Color:** the theme's secondary text color, strengthened as far as 3:1 over the wallpaper asks for and never stronger than the temperature (`HomeKit.quietMark`, `ThemeContrastTest`). In Glance the contrast is measured on the tile.
-- **Place:** the order is upper end, lower end, upper start, lower start; at each one beside the weather first, then above or below. It is worked out off the screen for each layout, alignment, size and placement of the favorites, with -23° and 5° and with the next alarm, battery and agenda lines all there; a place counts only if it has room every time. Rows of favorites count by their number, not by which apps they are. The twelve newest answers are kept in `cache/arrow-places.txt`, so the arrow is right in the first frame that has the weather.
+- **Place:** the order is lower end, upper end, lower start, upper start (answer 025: the owner wants it at the bottom right); at each one beside the weather first, then above or below. It is worked out off the screen for each layout, alignment, size and placement of the favorites, with -23° and 5° and with the next alarm, battery and agenda lines all there; a place counts only if it has room every time. Rows of favorites count by their number, not by which apps they are. The twelve newest answers are kept in `files/arrow-corners.txt` (the file of the earlier order is deleted at the start), so the arrow is right in the first frame that has the weather.
 - **Touch:** the weather keeps what 025 M1 gives it up to 48 by 48 dp; the arrow takes its 48 by 48 dp from the rest. The border between the two is sharp.
 ### Automatic updates
 - **Rules in one place:** `WeatherSchedule`, unit-tested. Stops 0, 30, 60, 120, 240, 360, 720 and 1440 minutes, 240 by default, stored as `weather_every`; an unknown value reads as 240. After a failure the next attempt comes after 30 minutes or the interval, whichever is shorter.
@@ -1385,6 +1385,9 @@ The setting is `results_from_bottom` (Search, Results, "Search field": At the to
 - **Opaque always:** with touch exploration, in a window that doesn't fill the screen, for what can't be seen on Home ("–" in the table), for a value that changes nothing there, and for movements while system animations are off.
 - **The faded page has an alpha of 0.001, not 0**, and is clipped to the control: at 0 the accessibility services would lose the control in use.
 - **Where the open section stands (F5):** in the lower part of the screen; for the strip's sliders as low as it goes, and narrower on the strip's side, so that the letters stay free. What shows an example on the favorites opens at the top instead, because the favorites are low themselves.
+- **While a value changes again and again (round 44):** a Home that is only seen through the settings redoes its rows' previews when a setting about notifications changed, not at each step of a slider; and "The time already fills its width" is worked out 0.15 s after the last step.
+- **The Home behind** knows nothing of the settings' keyboard: its insets and their animations end at the layer that holds it. Laying it out again for each of them held up letters typed right after a page was left (QA r42 part B).
+- **A touch counts for the control where it was last seen:** while the page comes back, the check marks are still where the finger saw them. A panel of check marks changes its marks only, never its rows (QA r42 part A).
 - **Examples:** notices use invented ones ("sample" texts); weather, agenda and media show only what there is.
 
 ## Task 025 G, H: the theme page
@@ -1395,13 +1398,35 @@ The setting is `results_from_bottom` (Search, Results, "Search field": At the to
 - **"More on this phone"** opens the system's chooser of wallpaper apps. What is set there is the other app's doing.
 - **The tile of Wallpaper tint** takes its colors from the wallpaper that is set.
 
+- **Beside an open question** the wallpapers keep their names and the headings above them; where the height isn't there for that, the question stands beside them.
+
 ## Task 025 I: the companion offer
 - **Once, whatever happens:** `companion_offered` is stored when the card is drawn for the first time, or when the Companion switch is used. Not offered while a companion is on or the theme has none.
 
 ## Kept after the checks of round 42
 - **A swipe up at the edge opposite the letter strip** goes to the strip: "Use the strip from both edges" (on by default) makes that edge a second strip. With the switch off the same swipe opens search.
-- **Two cards in the recent apps after a tap on an event:** the calendar app that was tried hands the event to a screen of its own with a task of its own, and drops the launcher's wish to leave it out of the recent apps. The launcher can't reach that.
+- **Two cards in the recent apps after a tap on an event:** the calendar app that was tried hands the event to a screen of its own with a task of its own, and drops the launcher's wish to leave it out of the recent apps. The launcher can't reach that. **The owner's answer:** it stays so; a tap on an event keeps opening the event, not its day.
 - **Back from a day opened in the calendar** leads Home in one step, because that calendar keeps one screen for all its days.
+
+- **The symbols of Android's three buttons** are dark gray (#666666) on a light ground, as the platform draws them, also over the picture of the lock animation alone: an app can only choose between its light and its dark set. Hiding the bar would move Home.
+
+## Task 035: Report a problem (`report/`)
+- **The text is made once** (`Report`): the page, Share and Copy use the same call. What the address carries are blocks of that text. The report's own words are constants in the code, in US English; names and values of settings come from the US English resources, whatever the app's language is.
+- **A setting's mark** is in `ReportSettings`, one line for each entry of the settings table, with what may be said of it. "Never": favorites, chosen icons, the two times of day, and the theme, which has the line above the settings. A name that says little by itself has its card or page before it ("Dot button › Position"). Light or dark and Depth while scrolling are the chosen theme's.
+- **A custom accent** shows its color; a color says nothing about the user.
+- **"own photo"** needs to know that a photo was set by this launcher: the platform's id of that wallpaper is kept beside the one of the launcher's own (`wallpaper_own.xml`), nothing of the photo.
+- **Shown in the report with no mark of its own:** the exact length of a lock animation beside its speed, and that it also plays beside the phone's own.
+- **Characters** are counted with the platform's rules for what a user sees as one. Since one of them can consist of any number of marks, 30,000 units is a second limit, for the saved state.
+- **Cutting the user's words** goes back to the end of a word if one ends within the last 100 characters, else it cuts right there: a text with one space near its beginning would lose nearly all. A title is cut at a word wherever that is, as the task says.
+- **Shortening** counts the report's lines: the theme's line is the first of the settings and goes last of them. When a part is gone, so is its heading.
+- **"What won't fit"** appears 0.12 s after the last letter.
+- **A browser** is what answers `https://any-address.invalid/`; an app that names its sites doesn't. Opening goes to that browser by name, so no other app can step in. With several and no default the page itself lists them; the system's chooser would offer GitHub's app too.
+- **With an empty field** Share's subject is the kind of report.
+- **What was written** is an object of the process, cleared when the settings' first screen is finished, and in the saved state of both screens, since either may be the one that is left when the system ends the process.
+- **The crash** is written by a thread of its own, for which the crashing one waits 200 ms at most; first into `last-crash.part`, then renamed. Its last line says "end": without it the file counts as none. The date has no time of day. Names longer than 200 characters are cut.
+- **That a report with the crash went out** is a second small file with the crash's time, so that the catcher never has to look at it.
+- **A full report is long** and its buttons are below it, as the task orders them.
+- **The switch rows of settings** are one stop for the keyboard; before, the switch in them was a second one that did nothing by itself.
 
 ## Task 032: the lock animation (`lock/`)
 - **`LockStyle`/`LockMath`** hold every number as a function of t, `LockCurtain` draws one frame, `LockPlayer` runs one lock, `LockAnimation` decides whether it plays. With None none of them is touched: the lock is the line it was.

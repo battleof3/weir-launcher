@@ -216,6 +216,13 @@ The User-Agent sent to the weather services names the app and the project's addr
 holds the placeholder `https://example.org/weir` the app never contacts the real MET Norway service (the fallback counts as
 failed); the primary source is unaffected. Debug builds pointed at the stand-in may still use the fallback.
 
+The same address, where it is a project on GitHub (`https://github.com/<owner>/<project>`), is where **Report a problem** (035) leads: `<projectUrl>/issues/new`, with the forms in
+`.github/ISSUE_TEMPLATE`. In any other build the button "Open on GitHub" isn't there; Share and Copy are. Tests and documents use `https://github.com/example/project`.
+
+`tools/report_check.py -s emulator-5554 text long marker crash line keep browsers` checks the page, the addresses, the stored crash and the browsers on a device with a debug build
+made with `-PprojectUrl=https://github.com/example/project`; `browsers` needs `gradle :samples:assembleWebADebug :samples:assembleWebBDebug :samples:assembleHubDebug`. The debug
+commands are in `ReportDebugReceiver` (a crash now, in another thread, at the start of the process, without memory; the address into a file).
+
 ### The settings (task 025)
 
 Debug builds take `DEBUG_SETTINGS` and answer in logcat under `WeirSettings`:
