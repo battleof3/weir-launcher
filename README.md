@@ -134,16 +134,18 @@ Last updated December 30, 2026. Plans can change.
 - [ ] Weir's own theme with nature photos, and a full weather page
 - [ ] Speed, memory and stability pass, with published targets
 - [ ] Tests on 50 common screen sizes and 5 foldables
+- [ ] Backup and restore: all settings, themes and app list changes in one file you keep
 
 **Before the big release**
 
 - [ ] A couple of months of everyday use on real phones
+- [ ] A place inside Weir to find and use open-source icon packs
+- [ ] Animated wallpapers
 - [ ] A full security and quality audit
 
 **Later**
 
-- [ ] A place inside Weir to find and use open-source icon packs
-- [ ] Animated wallpapers, and a way to share wallpapers
+- [ ] A way to share wallpapers
 - [ ] Weir's own app switcher
 
 ## License
