@@ -86,9 +86,12 @@ class SettingsScroll(c: Context) : dev.cleanroom.launcher.ui.SpringyScrollView(c
     private var below = 0
     private fun room(a: Int, b: Int) {
         if (a == above && b == below) return
-        getChildAt(0)?.let { it.setPadding(it.paddingLeft, it.paddingTop - above + a, it.paddingRight, it.paddingBottom - below + b) }
+        getChildAt(0)?.let { (it as? ViewGroup)?.clipToPadding = false; it.setPadding(it.paddingLeft, it.paddingTop - above + a, it.paddingRight, it.paddingBottom - below + b) }
         above = a; below = b
+        settleTitle()
     }
+    /** The page's title stands at the top while there is room above the first card, which is then between the two, and scrolls away with the cards (QA r42 part A). */
+    private fun settleTitle() { (getChildAt(0) as? ViewGroup)?.getChildAt(0)?.let { val y = minOf(0, place).toFloat(); if (it.translationY != y) it.translationY = y } }
     /** Where the page stands: its scroll position without the room above, so less than 0 where that is in use. */
     val place get() = scrollY - above
     private var wanted = -1
@@ -132,13 +135,14 @@ class SettingsScroll(c: Context) : dev.cleanroom.launcher.ui.SpringyScrollView(c
     private var due = false
     override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
         super.onScrollChanged(l, t, oldl, oldt)
+        settleTitle()
         if (above + below > 0 && due) { removeCallbacks(trim); postDelayed(trim, REST_MS) } // a fling goes on
     }
     private companion object { const val REST_MS = 200L }
     override fun onInterceptTouchEvent(ev: android.view.MotionEvent) = !locked && super.onInterceptTouchEvent(ev)
     override fun onTouchEvent(ev: android.view.MotionEvent) = !locked && super.onTouchEvent(ev)
 
-    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) { super.onLayout(changed, l, t, r, b); if (wanted >= 0) { scrollTo(0, wanted); wanted = -1 }; follow?.invoke() }
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) { super.onLayout(changed, l, t, r, b); if (wanted >= 0) { scrollTo(0, wanted); wanted = -1 }; follow?.invoke(); settleTitle() }
 
     /** Where [v]'s top is in what scrolls. */
     fun topOf(v: View): Int { var y = 0; var x: View? = v; while (x != null && x !== this) { y += x.top; x = x.parent as? View }; return y }

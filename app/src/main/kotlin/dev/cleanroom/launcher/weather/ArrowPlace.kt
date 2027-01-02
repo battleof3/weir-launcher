@@ -10,12 +10,12 @@ import kotlin.math.min
  * the settings in force with everything in place that can be ([choose]); [fit] then follows the weather with it.
  */
 object ArrowPlace {
-    /** In the order in which they are tried; beside the weather first, then above or below it. */
+    /** In the order in which they are tried (answer 025: the lower corner first); beside the weather first, then above or below it. */
     enum class Spot(val upper: Boolean, val end: Boolean, val beside: Boolean) {
-        UPPER_END(true, true, true), UPPER_END_OUT(true, true, false),
         LOWER_END(false, true, true), LOWER_END_OUT(false, true, false),
-        UPPER_START(true, false, true), UPPER_START_OUT(true, false, false),
+        UPPER_END(true, true, true), UPPER_END_OUT(true, true, false),
         LOWER_START(false, false, true), LOWER_START_OUT(false, false, false),
+        UPPER_START(true, false, true), UPPER_START_OUT(true, false, false),
     }
 
     /**

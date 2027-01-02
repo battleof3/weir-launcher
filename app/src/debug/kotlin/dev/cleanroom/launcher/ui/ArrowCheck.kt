@@ -84,8 +84,12 @@ internal class ArrowCheck(private val app: LauncherApp, private val only: String
     private fun say(c: Case, spots: List<ArrowPlace.Spot?>, could: List<Set<ArrowPlace.Spot>>, bad: MutableList<String>) {
         if (spots.distinct().size > 1) bad += "moves: ${spots.distinct()}"
         if (spots.all { it == null }) { without++; could.reduce { a, b -> a intersect b }.let { if (it.isNotEmpty()) bad += "not shown, but there is room at $it" } } else with++
+        // What answer 025 changed: the first corner with room in the order before it.
+        val room = could.reduce { a, b -> a intersect b }
+        val before = listOf("UPPER_END", "UPPER_END_OUT", "LOWER_END", "LOWER_END_OUT", "UPPER_START", "UPPER_START_OUT", "LOWER_START", "LOWER_START_OUT").firstOrNull { n -> room.any { it.name == n } } ?: "none"
+        spots.firstOrNull()?.let { s -> if (room.minByOrNull { it.ordinal } != s) bad += "the first corner with room is ${room.minByOrNull { it.ordinal }}" }
         if (bad.isNotEmpty()) wrong++
-        val line = "${if (bad.isEmpty()) "ok" else "WRONG"} ${c.what}: ${spots.firstOrNull() ?: "none"}${bad.distinct().take(4).joinToString("; ", " ").trimEnd()}"
+        val line = "${if (bad.isEmpty()) "ok" else "WRONG"} ${c.what}: ${spots.firstOrNull() ?: "none"} was $before${bad.distinct().take(4).joinToString("; ", " ").trimEnd()}"
         Log.i("WeirTouch", line)
     }
 

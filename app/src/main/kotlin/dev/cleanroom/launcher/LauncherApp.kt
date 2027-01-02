@@ -111,6 +111,7 @@ class LauncherApp : Application() {
             stripLetters = try { if (stripFile.length() < 10_000) stripFile.readText().trim() else "" } catch (e: Exception) { "" }
             gpuPrograms = dev.cleanroom.launcher.ui.RenderWarmUp.hasPrograms(this@LauncherApp)
             topHeight = try { if (topFile.length() < 1000) topFile.readText() else "" } catch (e: Exception) { "" }
+            java.io.File(filesDir, "arrow-places.txt").delete() // found with the order of corners before answer 025
             arrowPlaces = try { if (arrowFile.length() < 20_000) arrowFile.readText() else "" } catch (e: Exception) { "" }
             icons.preloadPersisted(java.io.File(filesDir, "fav-icons")); Perf.once("iconsPreloaded")
         }
@@ -166,7 +167,7 @@ class LauncherApp : Application() {
     @Volatile var gpuPrograms = true
         private set
     /** How high the top area last was with everything in it, and what for (its layout, width and text size): "<what>\t<px>". */
-    private val arrowFile by lazy { java.io.File(filesDir, "arrow-places.txt") }
+    private val arrowFile by lazy { java.io.File(filesDir, "arrow-corners.txt") }
     /** Task 029 A2: for the last looks of the clock, a line each, newest first: what the look is, a tab, and where the refresh arrow stands ("-": nowhere). */
     @Volatile private var arrowPlaces = ""
     fun arrowPlace(look: String): String? = arrowPlaces.lineSequence().firstOrNull { it.startsWith("$look\t") }?.substringAfter('\t')

@@ -373,15 +373,15 @@ class ThemeActivity : ComponentActivity() {
         addView(views.sectionHeader(getString(title)).apply { setPadding(paddingLeft, dp(10f), paddingRight, dp(4f)) })
     }
 
-    /** The wallpapers side by side, no higher than [room]; [small]: only their pictures, above a confirmation. */
+    /** The wallpapers side by side with their names, no higher than [room]; [small]: above a confirmation, which says itself what the part is. */
     private fun row(room: Int, small: Boolean): View {
         val box = if (small) LinearLayout(this).apply { orientation = LinearLayout.VERTICAL } else part(R.string.wallpapers_title)
         val line = TextView(this).apply { text = "X"; textSize = t.type.captionSp; typeface = ThemeKit.typeface(context, t.type.medium); measure(0, 0) }
         val head = if (small) 0 else box.getChildAt(0).apply { measure(0, 0) }.measuredHeight
         val free = room - head - dp(if (small) 16f else 12f)
         // The names stand below; where that leaves too little of the picture, beside it.
-        val below = free - (if (small) 0 else 2 * line.measuredHeight + dp(6f))
-        val beside = !small && below < dp(64f)
+        val below = free - 2 * line.measuredHeight - dp(6f)
+        val beside = below < dp(64f)
         val high = (if (beside) free else below).coerceIn(dp(40f), dp(180f)); val wide = (high / ROW_RATIO).toInt()
         val tiles = ArrayList<Tile>()
         val now = WallpaperOwn.behind.value
@@ -390,14 +390,14 @@ class ThemeActivity : ComponentActivity() {
             val home = now?.themeId == w.themeId && now.id == w.id
             val kind = getString(if (home) { if (w.dark) R.string.wallpaper_dark_home else R.string.wallpaper_light_home } else if (w.dark) R.string.wallpaper_group_dark else R.string.wallpaper_group_light)
             val p = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_XY; setBackgroundColor(t.colors.iconPlaceholder) }
-            val tile = Tile(this, getString(w.nameRes), null, kind, home, wide, high, 12f, showText = !small, beside = beside) { ask(w) }
+            val tile = Tile(this, getString(w.nameRes), null, kind, home, wide, high, 12f, beside = beside) { ask(w) }
             tile.put(p, null); tile.look(if (small) picked == w.id else false)
             draw(w, wide, high, drawingRow) { p.setImageBitmap(it) }
             add(tile)
         }
         fun other(name: Int, icon: Int, go: () -> Unit) {
             val p = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER; setImageResource(icon); ThemeKit.tintIcon(this, t.colors.textPrimary); setBackgroundColor(t.colors.field) }
-            add(Tile(this, getString(name), null, null, null, wide, high, 12f, showText = !small, beside = beside, button = true, onClick = go).apply { put(p, null); look(small && name == R.string.wallpaper_photos && picked == PHOTO) })
+            add(Tile(this, getString(name), null, null, null, wide, high, 12f, beside = beside, button = true, onClick = go).apply { put(p, null); look(small && name == R.string.wallpaper_photos && picked == PHOTO) })
         }
         if (photos) other(R.string.wallpaper_photos, R.drawable.ic_role_photo) { pickPhoto() }
         if (others) other(R.string.wallpaper_more, R.drawable.ic_more) { more() }
@@ -657,7 +657,7 @@ class ThemeActivity : ComponentActivity() {
      */
     @SuppressLint("ViewConstructor")
     private inner class Tile(c: Context, private val name: String, private val about: String?, kind: String?, private val mark: Boolean?, private val wide: Int, private val high: Int, private val cornerDp: Float,
-                             showText: Boolean = true, beside: Boolean = false, private val button: Boolean = false, onClick: () -> Unit) : LinearLayout(c) {
+                             beside: Boolean = false, private val button: Boolean = false, onClick: () -> Unit) : LinearLayout(c) {
         var shown: Theme? = null
             private set
         private val frame = Frame(c)
@@ -669,11 +669,9 @@ class ThemeActivity : ComponentActivity() {
             gravity = if (beside) Gravity.CENTER_VERTICAL else Gravity.CENTER_HORIZONTAL
             isFocusable = true; defaultFocusHighlightEnabled = false
             addView(frame, LayoutParams(wide, high))
-            if (showText) {
-                val words = LinearLayout(c).apply { orientation = VERTICAL; if (beside) setPaddingRelative(dp(10f), 0, 0, 0) else setPadding(0, dp(6f), 0, 0) }
-                for ((v, s) in listOf(title to name, second to kind)) if (v != null) words.addView(v.apply { text = s; gravity = if (beside) Gravity.START else Gravity.CENTER_HORIZONTAL }, LayoutParams(-1, -2))
-                addView(words, LayoutParams(-2, -2))
-            }
+            val words = LinearLayout(c).apply { orientation = VERTICAL; if (beside) setPaddingRelative(dp(10f), 0, 0, 0) else setPadding(0, dp(6f), 0, 0) }
+            for ((v, s) in listOf(title to name, second to kind)) if (v != null) words.addView(v.apply { text = s; gravity = if (beside) Gravity.START else Gravity.CENTER_HORIZONTAL }, LayoutParams(-1, -2))
+            addView(words, LayoutParams(-2, -2))
             if (about != null) title.apply { height = (TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, t.type.rowSp, resources.displayMetrics) * 1.5f).toInt(); gravity = Gravity.CENTER; maxLines = 1 }
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
             contentDescription = listOfNotNull(name, kind, about).joinToString(", ")

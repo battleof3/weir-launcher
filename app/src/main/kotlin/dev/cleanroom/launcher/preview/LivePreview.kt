@@ -136,7 +136,13 @@ class LivePreview(internal val a: ComponentActivity, private val root: View, pri
         a.window.setBackgroundDrawable(ColorDrawable(0)) // the wallpaper; the page and Home draw everything else
     }
 
-    private fun bars(home: Boolean) { SurfaceKit.bars(a.window, if (home) dev.cleanroom.launcher.theme.ThemeManager.current else theme()) }
+    private fun bars(home: Boolean) {
+        val p = alone
+        if (!home || p == null) { SurfaceKit.bars(a.window, if (home) dev.cleanroom.launcher.theme.ThemeManager.current else theme()); return }
+        // A picture alone: the bars' symbols go by what is behind them, not by the theme (QA r42 part A).
+        androidx.core.view.WindowCompat.getInsetsController(a.window, a.window.decorView).run { isAppearanceLightStatusBars = p.first; isAppearanceLightNavigationBars = p.second }
+    }
+    private var alone: Pair<Boolean, Boolean>? = null
 
     // ------------------------------------------------------------------ when
 
@@ -357,7 +363,11 @@ class LivePreview(internal val a: ComponentActivity, private val root: View, pri
     /** For a state that stays (025 G4): gets the touches beside the control, which do nothing else. */
     var outside: (MotionEvent) -> Unit = {}
     /** For a state that stays: [v] in place of the system's wallpaper, below Home or [alone]. */
-    fun under(v: View?, alone: Boolean = false) = behind.under(v, alone)
+    fun under(v: View?, alone: Boolean = false) {
+        behind.under(v, alone)
+        this.alone = (v as? dev.cleanroom.launcher.wallpaper.BackdropView)?.takeIf { alone }?.lightEnds()
+        if (use != null && !leaving) bars(home = true)
+    }
 
     private val at = IntArray(2)
     private fun inside(v: View, ev: MotionEvent): Boolean {

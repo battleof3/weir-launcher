@@ -108,6 +108,18 @@ class BackdropView(c: Context, val picture: Bitmap, var at: Float = 0.5f, privat
     private var y0 = 0f
     override fun onDraw(c: Canvas) = Photo.draw(c, picture, width, height, at, paint)
 
+    /** Whether the picture is light at its upper and at its lower end, as it is shown. */
+    fun lightEnds(): Pair<Boolean, Boolean> {
+        val w = 8; val h = 40 // small is enough: an average of each end
+        val s = Photo.cut(picture, at, Point(w, h))
+        fun light(rows: IntRange): Boolean {
+            var sum = 0.0
+            for (y in rows) for (x in 0 until w) sum += androidx.core.graphics.ColorUtils.calculateLuminance(s.getPixel(x, y) or (0xFF shl 24))
+            return sum / (rows.count() * w) > LIGHT
+        }
+        return (light(0..1) to light(h - 2 until h)).also { s.recycle() }
+    }
+
     /** A touch beside the confirmation. */
     fun drag(ev: MotionEvent) {
         if (moves && ev.actionMasked == MotionEvent.ACTION_MOVE && width > 0) {
@@ -118,4 +130,7 @@ class BackdropView(c: Context, val picture: Bitmap, var at: Float = 0.5f, privat
         }
         x0 = ev.x; y0 = ev.y
     }
+
+    /** From here on a dark symbol stands out more than a white one. */
+    private companion object { const val LIGHT = 0.18 }
 }
