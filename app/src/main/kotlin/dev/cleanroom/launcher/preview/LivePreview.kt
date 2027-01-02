@@ -148,8 +148,9 @@ class LivePreview(internal val a: ComponentActivity, private val root: View, pri
 
     fun onResume() { resumed = true; DebugAids.livePage(this) }
     fun onPause() { resumed = false; drop(); if (use != null) opaque() }
-    /** What F needs is let go when the user leaves (J); it is made again with the next page. */
-    fun onStop() { drop(); opaque(); behind.close(); stage.removeCallbacks(prepare) }
+    /** What F needs is let go when the user leaves (J), also for a page that has no use for it; it is made again with the next one. */
+    fun leave() { drop(); opaque(); behind.close(); stage.removeCallbacks(prepare) }
+    fun onStop() = leave()
 
     private val prepare = object : Runnable {
         override fun run() {
@@ -213,6 +214,7 @@ class LivePreview(internal val a: ComponentActivity, private val root: View, pri
             return
         }
         if (saidSlow) { saidSlow = false; u.slow(false) }
+        h.coveredFrom = if (u.scene == HomeActivity.Scene.STRIP || u.scene == HomeActivity.Scene.STRIP_LINE) pieces.topOf(u) else 0
         h.stand(u.scene, u.notice)
         if (late < u.give && !u.worth(h)) { stage.postDelayed(tryShow, 30); return }
         if (!u.worth(h)) { DebugAids.log("WeirPreview") { "nothing to see ${u.key}" }; drop(); return }
@@ -233,7 +235,7 @@ class LivePreview(internal val a: ComponentActivity, private val root: View, pri
     // ------------------------------------------------------------------ out and back
 
     private fun show(u: Use, h: PreviewHome) {
-        use = u; leaving = false
+        use = u; leaving = false; seenAt.setEmpty()
         behind.holder.visibility = View.VISIBLE
         h.seen = true
         pieces.look(theme()); pieces.old = null; pieces.visibility = if (u.control() == null) View.GONE else View.VISIBLE
@@ -339,7 +341,7 @@ class LivePreview(internal val a: ComponentActivity, private val root: View, pri
                 fingerDown = true; touchedAt = ev.eventTime; swallow = false
                 val u = use
                 if (u == null) { if (waiting?.control?.invoke()?.let { inside(it, ev) } == false) drop() } // the same control goes on
-                else if (!leaving && u.control()?.let { inside(it, ev) } == true) disarm()
+                else if (!leaving && hits(u, ev)) disarm()
                 else if (u.hold == STAYS && !leaving) { swallow = true; outside(ev) }
                 else { swallow = true; back() }
             }
@@ -362,6 +364,12 @@ class LivePreview(internal val a: ComponentActivity, private val root: View, pri
         if (!v.isAttachedToWindow) return false
         v.getLocationInWindow(at)
         return ev.x >= at[0] && ev.x < at[0] + v.width && ev.y >= at[1] && ev.y < at[1] + v.height
+    }
+    /** Where the control was seen last, in the window: a row that is just being built again has no place of its own yet. */
+    private val seenAt = Rect()
+    private fun hits(u: Use, ev: MotionEvent): Boolean {
+        val v = u.control()
+        return if (v != null && v.isLaidOut && v.height > 0 && !v.isLayoutRequested) inside(v, ev) else seenAt.contains(ev.x.toInt(), ev.y.toInt())
     }
     private fun top(v: View): Int { v.getLocationInWindow(at); return at[1] }
 
@@ -392,7 +400,7 @@ class LivePreview(internal val a: ComponentActivity, private val root: View, pri
         if (leaving && u.ran) return
         val v = u.control()?.takeIf { it.isAttachedToWindow && it.height > 0 } ?: return
         val r = Rect()
-        v.getLocationInWindow(at); r.set(at[0], at[1], at[0] + v.width, at[1] + v.height)
+        v.getLocationInWindow(at); r.set(at[0], at[1], at[0] + v.width, at[1] + v.height); seenAt.set(r)
         val h = u.head()?.takeIf { it.isAttachedToWindow && it.height > 0 }
         if (h != null) { h.getLocationInWindow(at); r.union(at[0], at[1], at[0] + h.width, at[1] + h.height) }
         stage.getLocationInWindow(at)
@@ -430,10 +438,18 @@ class LivePreview(internal val a: ComponentActivity, private val root: View, pri
             invalidate()
         }
 
+        private fun strip() = ceil(ink.descent() - ink.ascent()).toInt() + dpi(16f)
+        /** Where what stays of the page for [u] will begin in the window; 0: nothing stays. */
+        fun topOf(u: Use): Int {
+            look(theme())
+            val v = u.head()?.takeIf { it.isLaidOut } ?: u.control()?.takeIf { it.isLaidOut && it.height > 0 } ?: return 0
+            return (top(v) - if (u.head() == null && u.caption != null) strip() else 0).coerceAtLeast(1)
+        }
+
         fun put(r: Rect, name: CharSequence?) {
             if (r == box && name == caption) return
             box.set(r); caption = name
-            strip = if (name == null) 0 else ceil(ink.descent() - ink.ascent()).toInt() + dpi(16f)
+            strip = if (name == null) 0 else strip()
             words = if (name == null) "" else TextUtils.ellipsize(name, ink, (r.width() - dp(32f)).coerceAtLeast(1f), TextUtils.TruncateAt.END)
             shape.set(r.left.toFloat(), (r.top - strip).toFloat(), r.right.toFloat(), r.bottom.toFloat())
             invalidate()

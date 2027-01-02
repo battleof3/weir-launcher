@@ -725,6 +725,12 @@ class ScrubberView(context: Context) : View(context) {
         b.begin(false); b.turned = 1f; takeShares()
         invalidate()
     }
+    /** Where the bulge of [showStill] ends below [item] (px): the letter itself and the next ones, which stand out with it. */
+    fun stillFoot(item: Int): Float {
+        val b = bulgeFor(leftSide, restOffset + width, centerY(item, leftSide), 1f)
+        val last = (item + STILL_BELOW).coerceAtMost(items.size - 1)
+        return b.y[last] + b.scale[last] * b.letter / 2f
+    }
     private var picture = false
     /** Where the finger is, drawn as a mark (026 C3). */
     private var marked = false
@@ -773,6 +779,8 @@ class ScrubberView(context: Context) : View(context) {
     }
 
     companion object {
+        /** The letters below the finger's that a still picture keeps clear with it. */
+        private const val STILL_BELOW = 2
         /** Task 020 C2, larger strip: the letters' size and their pitch at the default size step (dp). */
         const val LETTER = 16f
         const val PITCH = 18f

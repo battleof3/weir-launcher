@@ -17,6 +17,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import dev.cleanroom.launcher.data.DotPosition
 import dev.cleanroom.launcher.data.Settings
 import dev.cleanroom.launcher.data.SettingsStore
 import dev.cleanroom.launcher.data.TopContent
@@ -322,6 +323,7 @@ class SettingsActivity : ComponentActivity() {
         scroll.noRoom()
         category = null; pendingTarget = null; openId = null; touched = null; closing.clear(); extra.clear()
         ctx.picker.clear()
+        live.leave()
         render(); scroll.post { scroll.scrollTo(0, firstScrollY) }
     }
 
@@ -591,7 +593,9 @@ class SettingsActivity : ComponentActivity() {
         val tall = slot.row.height + slot.box.fullHeight
         val rowTop = scroll.topOf(slot.row) - (scroll.scrollY - scroll.place) // in the page's own measure
         val now = rowTop - scroll.place
-        val end = view - dpi(if (dot || behind.any { it == "Strip" }) DOT_ROOM_DP else END_ROOM_DP)
+        // Room for the dot button: its own settings, and the strip's where it is in the strip's corner. Without it there the letters reach farther down, and so does the control.
+        val inCorner = store.current().let { it.dotShown && (it.dotPosition == DotPosition.STRIP || (it.dotPosition == DotPosition.LEFT) == it.stripLeft) }
+        val end = view - dpi(if (dot || inCorner && behind.any { it == "Strip" }) DOT_ROOM_DP else END_ROOM_DP)
         val half = view / 2
         val top = when {
             behind.any { it == "Notice, Home" } -> 0 // the sample stands on the favorites, which are low themselves

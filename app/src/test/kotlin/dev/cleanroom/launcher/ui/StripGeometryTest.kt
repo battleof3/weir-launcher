@@ -115,4 +115,13 @@ class StripGeometryTest {
         assertEquals(0f, g.indicatorLift(0f, u, u + 54f, 600f, 28f, 24f, 24f), 0f)
         assertEquals(0f, g.indicatorLift(-52f, u, u + 58f, 600f, 28f, 24f, 24f), 0f)
     }
+
+    @org.junit.Test fun `a held letter moves up only as far as the control needs`() {
+        val foot = { i: Int -> i * 20f + 50f }
+        org.junit.Assert.assertEquals(14, StripGeometry.clearItem(28, Float.MAX_VALUE, foot))
+        org.junit.Assert.assertEquals(14, StripGeometry.clearItem(28, 330f, foot))
+        org.junit.Assert.assertEquals(10, StripGeometry.clearItem(28, 250f, foot))
+        org.junit.Assert.assertEquals(2, StripGeometry.clearItem(28, 0f, foot))
+        org.junit.Assert.assertEquals(0, StripGeometry.clearItem(0, 0f, foot))
+    }
 }

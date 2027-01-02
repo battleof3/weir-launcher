@@ -18,7 +18,12 @@ import androidx.activity.ComponentActivity
 class HomeBehind(private val host: ComponentActivity) {
     /** Passes the insets on to Home and leaves them whole for the page beside it. */
     val holder = object : FrameLayout(host) {
-        override fun dispatchApplyWindowInsets(i: WindowInsets): WindowInsets { super.dispatchApplyWindowInsets(WindowInsets(i)); return i }
+        override fun dispatchApplyWindowInsets(i: WindowInsets): WindowInsets { super.dispatchApplyWindowInsets(withoutKeyboard(i)); return i }
+        /** The keyboard is the page's. Home laid itself out at every step of its way in, and letters typed meanwhile changed places (QA r42 part B, F1). */
+        override fun dispatchWindowInsetsAnimationPrepare(a: android.view.WindowInsetsAnimation) {}
+        override fun dispatchWindowInsetsAnimationStart(a: android.view.WindowInsetsAnimation, b: android.view.WindowInsetsAnimation.Bounds) = b
+        override fun dispatchWindowInsetsAnimationProgress(i: WindowInsets, running: MutableList<android.view.WindowInsetsAnimation>) = i
+        override fun dispatchWindowInsetsAnimationEnd(a: android.view.WindowInsetsAnimation) {}
         /** Not even for services that ask for unimportant views: Home's own window root below the page's made a loop in their tree. */
         override fun addChildrenForAccessibility(out: java.util.ArrayList<View>) {}
         override fun dispatchTouchEvent(ev: MotionEvent) = false
@@ -28,6 +33,12 @@ class HomeBehind(private val host: ComponentActivity) {
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         visibility = View.INVISIBLE
     }
+    private fun withoutKeyboard(i: WindowInsets): WindowInsets {
+        if (android.os.Build.VERSION.SDK_INT < 30) return WindowInsets(i)
+        val none = android.graphics.Insets.NONE
+        return WindowInsets.Builder(i).setInsets(WindowInsets.Type.ime(), none).setVisible(WindowInsets.Type.ime(), false).build()
+    }
+
     /** Task 025 G4: [v] stands in place of the system's wallpaper, below Home or [alone]; null: as it was. */
     fun under(v: View?, alone: Boolean = false) {
         under?.let { if (it !== v) holder.removeView(it) }

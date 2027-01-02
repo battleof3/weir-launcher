@@ -3199,10 +3199,17 @@ open class HomeActivity : ComponentActivity(), SearchHost, dev.cleanroom.launche
     private fun restand() { if (!isDestroyed && ready) stand(scene, samples) }
     private fun firstOfList() = model.rows.firstNotNullOfOrNull { (it as? AppRow)?.entry }
 
-    /** The strip as under a finger at mid-height, at the bulge's limit or on the letters' line. */
+    /** Where the control in front begins (px in the window), while the strip is held for it: the letters it changes stay above. 0: nothing in front. */
+    internal var coveredFrom = 0
+
+    /**
+     * The strip as under a finger at mid-height, at the bulge's limit or on the letters' line. Where a control would lie over the letter (the strip
+     * reaches farther down without the dot button in its corner), the finger is higher (QA r42 part A, F1).
+     */
     private fun hold(onLine: Boolean) {
         val items = scrubber.items
-        val i = (items.size / 2).coerceIn(0, items.size - 1)
+        val at = IntArray(2).also(scrubber::getLocationInWindow)
+        val i = dev.cleanroom.launcher.ui.StripGeometry.clearItem(items.size, if (coveredFrom > 0) (coveredFrom - at[1]).toFloat() else Float.MAX_VALUE, scrubber::stillFoot)
         scrubbing = true; refreshDot()
         spotActive = settings.scrubOnlySection
         touchedItem = items.getOrNull(i)

@@ -24,17 +24,24 @@ class CheckPanel(private val p: PanelScope, private val checks: () -> List<Check
 
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) { super.onWindowFocusChanged(hasWindowFocus); if (hasWindowFocus) follow() }
 
-    private fun sig() = checks().joinToString { "${it.id}${it.on}${it.why}${it.attention}" } + asking
-    private fun follow() { if (asking != null && checks().any { it.id == asking && it.on }) asking = null; if (sig() != shown) fill() }
+    /** What the rows are made of; a mark alone changes where it stands. */
+    private fun sig(all: List<Check>) = all.joinToString { "${it.id}${it.why}${it.attention}" } + asking
+    private fun follow() { if (asking != null && checks().any { it.id == asking && it.on }) asking = null; fill() }
 
     private fun fill() {
+        val all = checks()
+        if (sig(all) == shown) { // a row built again would lose the next quick tap: it has no place until it is laid out (QA r42 part A, F3)
+            for (c in all) findViewWithTag<View>(c.id)?.let { (it as? android.view.ViewGroup)?.getChildAt(0) as? android.widget.CompoundButton }?.isChecked = c.on
+            return
+        }
         val focused = findFocus()?.let { f -> (0 until childCount).firstOrNull { getChildAt(it) === f }?.let { getChildAt(it).tag } }
         removeAllViews()
-        shown = sig()
-        for (c in checks()) {
+        shown = sig(all)
+        for (c in all) {
             val note = if (c.attention) resources.getString(R.string.setting_access_missing) else c.why ?: c.note
             val row = p.views.optionRow(c.title, note, null, c.on, multi = true, on = c.why == null || c.attention, part = c.id) {
-                asking = if (c.set(!c.on)) null else c.id
+                val now = checks().firstOrNull { it.id == c.id } ?: c
+                asking = if (now.set(!now.on)) null else c.id
                 post { fill() }
             }
             row.tag = c.id

@@ -14,6 +14,13 @@ import kotlin.math.sin
  * to know which edge it is. Lengths are in any one unit (the view uses pixels); distances along the strip are in slots.
  */
 object StripGeometry {
+    /** The entry of [n] nearest to the middle, from there up, whose bulge ends ([foot]) above [limit]; the topmost letters where none does. */
+    fun clearItem(n: Int, limit: Float, foot: (Int) -> Float): Int {
+        var i = (n / 2).coerceIn(0, maxOf(0, n - 1))
+        while (i > 2 && foot(i) > limit) i--
+        return i
+    }
+
     /** The reach of the magnification and of the room between letters (02 §3, answer 015), in slots, with both strip sizes. */
     const val NEAR = 3.5f
 
