@@ -60,7 +60,7 @@ checks.
 | `androidx.startup.InitializationProvider` (library) | no | |
 | `androidx.profileinstaller.ProfileInstallReceiver` (library) | shell and system only (`DUMP`) | writes and saves startup profiles |
 
-Widget hosting uses the platform's `AppWidgetHost`. Debug builds add five receivers in `app/src/debug/AndroidManifest.xml`
+Widget hosting uses the platform's `AppWidgetHost`. Debug builds add 9 receivers in `app/src/debug/AndroidManifest.xml`
 and two registered at run time, all requiring `DUMP`. Run-time receivers in release builds: none is exported. They listen
 for system broadcasts (time, packages, screen, profiles, battery, alarm, wallpaper, power save) and the installer's own
 status. On Android 13 and later `ACTION_USER_PRESENT` is sent by the system UI, which is not the system user, so it may not

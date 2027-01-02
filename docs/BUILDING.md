@@ -247,6 +247,7 @@ $R --es op reset                                       # all back to the default
 `tools/touch.sh --es op weather` measures the weather's touch target in every clock layout (025 M1; lines under `WeirTouch`).
 `tools/touch.sh --es op arrow [--es layouts big,glance] [--es case TEXT]` checks the refresh arrow in every clock layout, alignment, clock size and placement
 of the favorites (029 T1), at the size step and direction in use.
+The launcher also keeps room for the media controls where they may show; the check knows only what is there. Run it with `media_on_home=false` (`tools/state.py`), or it calls a few cases with low favorites wrong.
 `tools/touch.sh --es op swipes [--es part decide|curve|fingers|early|back|list]` checks the swipe that opens search (031 G) with touches that carry
 their own times, in the direction that is set. `list` needs favorites that scroll. `--es op search` writes what is where in search (031 A), in dp:
 field, first and last row, list, keyboard, focus and cursor; `--es op place --es at top|bottom` changes the field's place and `--es op message --es text ...`

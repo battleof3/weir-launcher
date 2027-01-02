@@ -1887,6 +1887,8 @@ open class HomeActivity : ComponentActivity(), SearchHost, dev.cleanroom.launche
     /** Where the arrow stands with the settings in force; null: nowhere, there is no room, or it isn't known yet. */
     private var arrowSpot: dev.cleanroom.launcher.weather.ArrowPlace.Spot? = null
     private val searchArrowPlace = Runnable { workOutArrowPlace() }
+    /** [searchArrowPlace] is waiting. Before Home's first frame it isn't left to wait: the arrow is there from that frame on (answer 025), at the cost of the one start after an update. */
+    private var arrowUnknown = false
 
     /** Task 029 A2: the arrow's corner depends on nothing but this, so it is worked out once for each and kept. */
     private fun findArrowPlace() {
@@ -1901,7 +1903,8 @@ open class HomeActivity : ComponentActivity(), SearchHost, dev.cleanroom.launche
         val known = app.arrowPlace(look)
         arrowSpot = known?.let { k -> dev.cleanroom.launcher.weather.ArrowPlace.Spot.entries.firstOrNull { it.name == k } }
         styleArrow()
-        if (known == null) root.post(searchArrowPlace) // after this layout: no first frame waits for it
+        arrowUnknown = known == null
+        if (arrowUnknown) root.post(searchArrowPlace) // after this layout
     }
 
     /**
@@ -1909,6 +1912,7 @@ open class HomeActivity : ComponentActivity(), SearchHost, dev.cleanroom.launche
      * shows now, and takes the first corner that has the room each time. Below the clock stand the favorites, and the media controls where they may show.
      */
     private fun workOutArrowPlace() {
+        arrowUnknown = false
         if (isDestroyed || root.height == 0) return
         val s = settings
         val probe = TopArea(this)
@@ -1967,7 +1971,8 @@ open class HomeActivity : ComponentActivity(), SearchHost, dev.cleanroom.launche
     /** Lays [weatherTarget] and [arrow] over the weather as it is about to be drawn; runs before every draw, and does nothing while no weather shows. */
     private fun placeWeatherTarget() {
         val v = weatherTarget
-        val scene = if (homeLayer.isShown && topArea.alpha > 0f && topArea.weatherView != null) topArea.arrowScene(homeBody, aroundClock(),
+        if (arrowUnknown && !firstFrame.isCompleted) { root.removeCallbacks(searchArrowPlace); workOutArrowPlace() }
+        val scene = if (visibleOnHome(topArea) && topArea.alpha > 0f) topArea.arrowScene(homeBody, aroundClock(),
             dev.cleanroom.launcher.ui.Box(bars.left, bars.top, homeBody.width - bars.right, homeBody.height - bars.bottom)) else null
         if (scene == null) { for (x in listOf(v, arrow)) if (x.visibility != View.INVISIBLE) x.visibility = View.INVISIBLE; return }
         val least = targetLeast
@@ -1982,6 +1987,9 @@ open class HomeActivity : ComponentActivity(), SearchHost, dev.cleanroom.launche
         arrow.place(at.arrow.let { a -> dev.cleanroom.launcher.ui.Box(a.l - at.arrowTarget.l, a.t - at.arrowTarget.t, a.r - at.arrowTarget.l, a.b - at.arrowTarget.t) })
         if (arrow.alpha != topArea.alpha) arrow.alpha = topArea.alpha
     }
+
+    /** [v] shows on Home as far as Home decides it. `isShown` says no while the first frame is drawn ahead: there is no window yet ([layOutAhead]). */
+    private fun visibleOnHome(v: View): Boolean = v.visibility == View.VISIBLE && (v === root || (v.parent as? View)?.let { visibleOnHome(it) } == true)
 
     /** Placed by hand, right before the draw; a later layout pass finds the same place in its parameters. */
     private fun put(v: View, at: dev.cleanroom.launcher.ui.Box) {
@@ -3135,7 +3143,7 @@ open class HomeActivity : ComponentActivity(), SearchHost, dev.cleanroom.launche
             syncStack()
             if (!askAgain(root)) break
         }
-        updateScrim(); placeMediaSlot()
+        updateScrim(); placeMediaSlot(); placeWeatherTarget()
         root.takePicture()
         picturedBars = bars
         Perf.once("pictureDrawn")
