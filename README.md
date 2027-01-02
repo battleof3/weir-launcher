@@ -135,12 +135,12 @@ Last updated December 30, 2026. Plans can change.
 - [ ] Speed, memory and stability pass, with published targets
 - [ ] Tests on 50 common screen sizes and 5 foldables
 - [ ] Backup and restore: all settings, themes and app list changes in one file you keep
+- [ ] A place inside Weir to find and use open-source icon packs
+- [ ] Animated wallpapers
 
 **Before the big release**
 
 - [ ] A couple of months of everyday use on real phones
-- [ ] A place inside Weir to find and use open-source icon packs
-- [ ] Animated wallpapers
 - [ ] A full security and quality audit
 
 **Later**
